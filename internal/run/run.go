@@ -438,7 +438,8 @@ func handedScope(p *plan.Plan, s *plan.Source) *scope.Document {
 
 // merged is the merge of every outcome not omitted, or, where every outcome
 // is, the report merged from none over last's target, under the run's minimum
-// confidence and with the narrowing findings of every language patterns roots
+// confidence and with the narrowing findings of every language patterns, the
+// resolved roots.patterns each analyzer's configuration file holds, roots
 // withheld. Facts are merged only where last keeps the schema reader, so a
 // run that left the schema language out merges as one that never had it.
 func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, version string, minimum vocab.Class, patterns []string) (*report.Report, error) {
@@ -457,10 +458,6 @@ func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, versi
 	if err != nil {
 		return nil, err
 	}
-	var languages []vocab.Language
-	for i := range inputs {
-		languages = append(languages, inputs[i].Report.Analyzer.Languages...)
-	}
 	caller := &merge.Caller{
 		SchemaVersion:   vocab.SchemaVersion,
 		ContractVersion: vocab.ContractVersion,
@@ -468,7 +465,7 @@ func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, versi
 		Version:         version,
 		MinConfidence:   minimum,
 		Conformance:     conformance,
-		RootedLanguages: merge.RootedLanguages(languages, patterns),
+		RootedLanguages: merge.RootedLanguages(patterns),
 	}
 	if len(inputs) > 0 {
 		return merge.Merge(inputs, accepted, caller)

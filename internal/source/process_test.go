@@ -21,6 +21,7 @@ import (
 	"github.com/cplieger/deadset-spec/v8/report"
 	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/source"
 )
@@ -353,5 +354,65 @@ func TestAdmitRefusesACommandItCannotRun(t *testing.T) {
 	}
 	if _, err := os.Stat(entry.Describe()); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Admit() kept a describe file: %v, want nothing kept", err)
+	}
+}
+
+// A report is bound to the languages the run hands its analyzer: one handed
+// ts that names ts and go in analyzer.languages, consistent with a Go stale
+// record it carries, is the run failure unadmitted-analyzer, and the control,
+// naming ts alone beside an edge whose peer side is a Go symbol, is read.
+func TestProduceRefusesAReportNamingALanguageTheRunDidNotHand(t *testing.T) {
+	t.Parallel()
+
+	edge := []any{map[string]any{"edge": "wire/ServerEvent", "side": "used_by", "symbol": "ts://@example/app/src/wire.ts#ServerEvent", "state": "live"}}
+	record := map[string]any{
+		"code": "DS9003", "mechanism": "ignore",
+		"entry":    map[string]any{"code": "DS1501", "symbol": "go://example.com/app#Open", "path": "main.go", "reason": "kept"},
+		"position": map[string]any{"path": "deadset-ignore.json", "line": 4, "column": 5},
+		"symbol":   "go://example.com/app#Open", "message": "ignore entry for DS1501 matches no current finding",
+	}
+	for _, c := range []struct {
+		name    string
+		edit    func(map[string]any)
+		refused bool
+	}{
+		{name: "enlarged", refused: true, edit: func(d map[string]any) {
+			d["analyzer"].(map[string]any)["languages"] = []any{"ts", "go"}
+			d["stale_suppressions"] = []any{record}
+			d["edge_evaluations"] = edge
+		}},
+		{name: "edge-only", edit: func(d map[string]any) { d["edge_evaluations"] = edge }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			var document map[string]any
+			if err := json.Unmarshal(published(t, tsReport), &document); err != nil {
+				t.Fatalf("Setup: decode %s: %v", tsReport, err)
+			}
+			c.edit(document)
+			written, err := json.Marshal(document)
+			if err != nil {
+				t.Fatalf("Setup: encode the report: %v", err)
+			}
+			if _, err := report.Decode(written); err != nil {
+				t.Fatalf("Setup: the %s report is not one the schema admits: %v", c.name, err)
+			}
+			analyzer := fakeAnalyzer(t, nil, 0, written)
+			got := opened(t, "deadset-ts", analyzer.command, nil, vocab.TS).Produce(t.Context(), files(t))
+			if !c.refused {
+				if got.Err != nil || got.Report == nil {
+					t.Fatalf("Produce(%s) = %v, want the report read", c.name, got.Err)
+				}
+				return
+			}
+			failures := failure.Of(got.Err)
+			if !errors.Is(got.Err, source.ErrReportLanguages) || len(failures) != 1 || failures[0].Class != vocab.RunUnadmittedAnalyzer || got.Report != nil {
+				t.Fatalf("Produce(%s) = %v, want ErrReportLanguages as the run failure %s", c.name, got.Err, vocab.RunUnadmittedAnalyzer)
+			}
+			if !strings.Contains(got.Err.Error(), "it names go, and the run hands it ts") {
+				t.Errorf("Produce(%s) = %q, want it to name go and the handed ts", c.name, got.Err)
+			}
+		})
 	}
 }

@@ -40,25 +40,25 @@ type Caller struct {
 	Conformance     report.Conformance
 
 	// RootedLanguages is every language whose analysis reads an entry of the
-	// target's roots.patterns ([RootedLanguages]): the merge withholds every
-	// unnecessary-export and unnecessary-exposure finding of those languages.
+	// target's roots.patterns ([RootedLanguages]): after the component union,
+	// the merge withholds every unnecessary-export and unnecessary-exposure
+	// finding of those languages and every stale record of either code they
+	// own, which is dormant.
 	RootedLanguages []string
 }
 
-// RootedLanguages is every language of languages that reads an entry of patterns,
-// the target's resolved roots.patterns, by the rule merge.md's DS9004 paragraph
-// states, each once and ordered bytewise: a target that roots a language reports
-// no narrowing finding of it, so the merge withholds one an analyzer implementing
-// an earlier contract still wrote.
-func RootedLanguages(languages []vocab.Language, patterns []string) []string {
+// RootedLanguages is every language of the Contract's vocabulary whose
+// analysis reads an entry of patterns, the target's effective roots.patterns,
+// by the rule [vocab.ReadsRoot] states (no scheme, a wildcard scheme, or the
+// language's own), in the vocabulary's order. It reads no report, so a report
+// claiming fewer or other languages changes nothing a run withholds.
+func RootedLanguages(patterns []string) []string {
 	var rooted []string
-	for _, language := range languages {
-		reads := slices.ContainsFunc(patterns, func(entry string) bool { return vocab.ReadsRoot([]vocab.Language{language}, entry) })
-		if reads && !slices.Contains(rooted, string(language)) {
+	for _, language := range vocab.Languages() {
+		if slices.ContainsFunc(patterns, func(entry string) bool { return vocab.ReadsRoot([]vocab.Language{language}, entry) }) {
 			rooted = append(rooted, string(language))
 		}
 	}
-	slices.Sort(rooted)
 	return rooted
 }
 

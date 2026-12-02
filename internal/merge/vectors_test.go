@@ -35,6 +35,7 @@ var refusedCases = map[string]error{
 	"conformance-not-passed":                 errConformance,
 	"consumer-entries-differ":                errEntryIdentity,
 	"consumer-loaded-and-unavailable":        errEntryState,
+	"finding-outside-its-report-languages":   errFindingLanguage,
 	"findings-omitted":                       errOmitted,
 	"one-analyzer-name-twice":                errAnalyzerName,
 	"one-artifact-run-twice":                 errAnalyzerName,
@@ -197,6 +198,13 @@ func TestMergeRefusesThePublishedCasesNamingWhatFailed(t *testing.T) {
 			check: func(err error) bool {
 				refused, ok := errors.AsType[*factsError](err)
 				return ok && errors.Is(err, errFactsFinding) && refused.Analyzer == "deadset-go" && strings.HasPrefix(refused.Named, "deadset-go/c-1 ")
+			},
+		},
+		{
+			name: "finding-outside-its-report-languages", named: []string{"deadset-ts", "go", "DS1501"},
+			check: func(err error) bool {
+				refused, ok := errors.AsType[*languageError](err)
+				return ok && errors.Is(err, errFindingLanguage) && refused.Analyzer == "deadset-ts" && refused.Language == "go"
 			},
 		},
 		{

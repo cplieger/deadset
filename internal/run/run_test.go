@@ -49,8 +49,10 @@ type recorder struct {
 	dir   string
 	// consumer is the id its report names the scope's first consumer by where
 	// the scope it is handed names none, as an analyzer names one by its load.
-	consumer  string
-	report    string
+	consumer string
+	report   string
+	// body is the report document written where report names none.
+	body      []byte
 	printed   string
 	languages []vocab.Language
 	runs      []source.Files
@@ -81,8 +83,11 @@ func (r *recorder) Produce(_ context.Context, files source.Files) source.Outcome
 		Analyzer: r.name, Languages: r.languages, Digest: "sha256:" + strings.Repeat("0", 64),
 		Err: answer.err, Exit: answer.exit, Printed: []byte(answer.printed),
 	}
-	if answer.report != "" {
-		body, _ := spec.Vectors.ReadFile(answer.report)
+	if answer.report != "" || answer.body != nil {
+		body := answer.body
+		if answer.report != "" {
+			body, _ = spec.Vectors.ReadFile(answer.report)
+		}
 		_ = os.WriteFile(files.Report, body, 0o600)
 		out.Report, out.Err = report.Decode(body)
 	}
@@ -110,9 +115,17 @@ func loadedConsumer(path, id string) report.Consumers {
 func request(t *testing.T, target, document string, declared *scope.Document, recorders map[string]*recorder) *run.Request {
 	t.Helper()
 
-	resolved, err := config.Resolve(&config.Inputs{
+	return requestFrom(t, target, &config.Inputs{
 		Repository: config.Document{Path: filepath.Join(target, config.RepositoryFile), Data: []byte(document)},
-	})
+	}, declared, recorders)
+}
+
+// requestFrom is a run over target under the configuration in resolves to,
+// opening the recorders by entry name.
+func requestFrom(t *testing.T, target string, in *config.Inputs, declared *scope.Document, recorders map[string]*recorder) *run.Request {
+	t.Helper()
+
+	resolved, err := config.Resolve(in)
 	if err != nil {
 		t.Fatalf("Setup: resolve: %v", err)
 	}

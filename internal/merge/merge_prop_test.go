@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset-spec/v8/report"
@@ -44,9 +45,13 @@ var (
 	}
 )
 
-// drawFinding draws one finding of a component the named analyzer minted.
+// drawFinding draws one finding of a component the named analyzer minted, at
+// a path of the analyzer's language, so the report owns it (merge.md step 1
+// rule 11).
 func drawFinding(t *rapid.T, analyzer, label string) report.Finding {
-	path := rapid.SampledFrom(drawnPaths).Draw(t, label+": the path")
+	suffix := "." + analyzer[len(analyzer)-2:]
+	paths := slices.DeleteFunc(slices.Clone(drawnPaths), func(p string) bool { return !strings.HasSuffix(p, suffix) })
+	path := rapid.SampledFrom(paths).Draw(t, label+": the path")
 	f := finding(analyzer+"/c-"+strconv.Itoa(rapid.IntRange(1, 3).Draw(t, label+": the component")),
 		path, rapid.IntRange(1, 3).Draw(t, label+": the line"), rapid.SampledFrom(drawnNames).Draw(t, label+": the name"))
 	f.Position.Column = rapid.IntRange(1, 2).Draw(t, label+": the column")
@@ -74,7 +79,7 @@ func drawReport(t *rapid.T, analyzer string, states []report.State) *report.Repo
 		label := analyzer + " stale suppression " + strconv.Itoa(i)
 		r.StaleSuppressions = append(r.StaleSuppressions, stale("deadset-ignore.json",
 			rapid.IntRange(1, 3).Draw(t, label+": the line"),
-			"go://example.com/app#"+rapid.SampledFrom(drawnNames).Draw(t, label+": the symbol")))
+			language+"://example.com/app#"+rapid.SampledFrom(drawnNames).Draw(t, label+": the symbol")))
 	}
 	for i := range rapid.IntRange(0, 2).Draw(t, analyzer+": the declared gaps") {
 		r.DeclaredGaps = append(r.DeclaredGaps, gap(rapid.SampledFrom(drawnFixtures).Draw(t, analyzer+" gap "+strconv.Itoa(i))))

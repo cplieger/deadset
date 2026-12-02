@@ -106,6 +106,10 @@ func (index edgeIndex) strongestOther(e *report.EdgeEvaluation, dropped map[comp
 // and united; one stale-edge finding is emitted per edge with a wholly absent
 // side. The caller's name prefixes the component of every finding resolve
 // emits, and its minimum confidence withholds a schema finding below it.
+// After the union, every narrowing finding of a language the caller roots and
+// every stale record of either narrowing code such a language owns leave the
+// working set, so every step before runs as with no rooted language; the
+// listing names only components a remaining finding names ([records.components]).
 func (r *records) resolve(inputs []Input, caller *Caller) error {
 	report.SortTotal(r.evaluations, report.CompareEvaluations)
 	index := indexEvaluations(r.evaluations)
@@ -130,6 +134,8 @@ func (r *records) resolve(inputs []Input, caller *Caller) error {
 	r.findings = run.kept
 	r.findings = append(r.findings, emitted...)
 	r.listings = append(r.listings, listings...)
+	r.findings = slices.DeleteFunc(r.findings, func(f report.Finding) bool { return r.rootedNarrowing(&f) })
+	r.stale = slices.DeleteFunc(r.stale, func(s report.StaleSuppression) bool { return r.dormantNarrowing(&s) })
 
 	live := r.evaluations[:0:0]
 	for i := range r.evaluations {
@@ -159,14 +165,13 @@ func (r *records) decide(dead []*report.EdgeEvaluation, index edgeIndex, minimum
 	fixpoint(func() bool { return dropEdges(dead, index, pass.dropped) }, pass.drop)
 	kept := r.findings[:0:0]
 	for i := range r.findings {
-		if !pass.dropped[componentOfFinding(&r.findings[i])] && !r.rootedNarrowing(&r.findings[i]) {
+		if !pass.dropped[componentOfFinding(&r.findings[i])] {
 			kept = append(kept, r.findings[i])
 		}
 	}
 	carriers := pass.carriers()
 	blocked := pass.blocked(dead, carriers)
 	promoted := promoteBindings(promote(dead, blocked), carriers, blocked)
-	promoted = slices.DeleteFunc(promoted, func(p promotion) bool { return r.rootedNarrowing(&p.finding) })
 	base := len(kept)
 	for i := range promoted {
 		kept = append(kept, promoted[i].finding)
@@ -177,17 +182,33 @@ func (r *records) decide(dead []*report.EdgeEvaluation, index edgeIndex, minimum
 
 // rootedNarrowing reports whether the merge withholds f as merge.md's rooted
 // languages paragraph states: an unnecessary-export or unnecessary-exposure
-// finding of a language the caller roots. It reads after the fixpoint, so a
-// pending one still decides its edge, and before the union, so none joins a
-// component.
+// finding of a language the caller roots. It reads after the component union,
+// so a pending one still decides its edge and joins its component, and the
+// component keeps the confidence it had with it.
 func (r *records) rootedNarrowing(f *report.Finding) bool {
-	return (f.Code == vocab.UnnecessaryExport || f.Code == vocab.UnnecessaryExposure) && slices.Contains(r.rooted, string(f.Language))
+	return narrowing(f.Code) && slices.Contains(r.rooted, string(f.Language))
+}
+
+// dormantNarrowing reports whether the merge removes the stale record s as
+// merge.md's rooted languages paragraph states: a record of either narrowing
+// code whose symbol's scheme names a language the caller roots is dormant,
+// never stale. Every record names its symbol, and every reference its scheme.
+func (r *records) dormantNarrowing(s *report.StaleSuppression) bool {
+	scheme, _, _ := strings.Cut(s.Symbol, "://")
+	return narrowing(s.Entry.Code) && slices.Contains(r.rooted, scheme)
+}
+
+// narrowing reports whether code is unnecessary-export or unnecessary-exposure.
+func narrowing(code vocab.Code) bool {
+	return code == vocab.UnnecessaryExport || code == vocab.UnnecessaryExposure
 }
 
 // withheldBelow is binding rule 3's withheld count: for each confidence below
 // minimum, from the highest, every finding a merge withholding below that
 // confidence promotes and no merge at a higher one does, counted at it, so
-// lowering the minimum to a confidence shows the findings counted there.
+// lowering the minimum to a confidence shows the findings counted there. A
+// narrowing finding of a rooted language is not counted, because no minimum
+// shows it.
 func (r *records) withheldBelow(dead []*report.EdgeEvaluation, index edgeIndex, minimum vocab.Class, run *resolution) report.Withheld {
 	var counted report.Withheld
 	if minimum == "" {
@@ -199,19 +220,28 @@ func (r *records) withheldBelow(dead []*report.EdgeEvaluation, index edgeIndex, 
 	}
 	classes := vocab.Classes()
 	for _, level := range classes[slices.Index(classes, minimum)+1:] {
-		lower := r.decide(dead, index, level)
-		for i := range lower.promoted {
-			if key := keyOf(&lower.promoted[i].finding); !shown[key] {
-				shown[key] = true
-				if level == vocab.Probable {
-					counted.Probable++
-				} else {
-					counted.Possible++
-				}
-			}
+		n := r.newlyShown(r.decide(dead, index, level), shown)
+		if level == vocab.Probable {
+			counted.Probable += n
+		} else {
+			counted.Possible += n
 		}
 	}
 	return counted
+}
+
+// newlyShown is how many findings lower promotes that shown does not hold,
+// each then added to shown, a narrowing finding of a rooted language aside.
+func (r *records) newlyShown(lower *resolution, shown map[findingKey]bool) int {
+	n := 0
+	for i := range lower.promoted {
+		f := &lower.promoted[i].finding
+		if key := keyOf(f); !shown[key] && !r.rootedNarrowing(f) {
+			shown[key] = true
+			n++
+		}
+	}
+	return n
 }
 
 func unresolved(e *report.EdgeEvaluation, inputs []Input) *unresolvedError {

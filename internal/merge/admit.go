@@ -20,19 +20,39 @@ var errNoInput = errors.New("merge: no input report")
 // fourth, a [*targetError] the fifth, a [*kindClaimError] the sixth, an
 // [*entryError] one of the next two and a [*nameError] the last.
 var (
-	errSchemaVersion = errors.New("the report's schema version is outside the accepted range")
-	errConformance   = errors.New("the report's analyzer has no conformance pass")
-	errOmitted       = errors.New("the report omits findings its analysis produced")
-	errLanguageKinds = errors.New("the report's language kinds are not the kinds of its languages")
-	errTarget        = errors.New("two reports name different targets")
-	errKindClaims    = errors.New("two reports give one language two kinds")
-	errEntryIdentity = errors.New("two reports hold different entries under one id")
-	errEntryState    = errors.New("two reports place one id in two states")
-	errAnalyzerName  = errors.New("two reports carry one analyzer name")
-	errFactsAnalyzer = errors.New("the report's facts document names another analyzer or version")
-	errFactsLanguage = errors.New("the report's facts document is about a language the report does not cover")
-	errFactsFinding  = errors.New("the report's facts document carries a finding the report names")
+	errSchemaVersion   = errors.New("the report's schema version is outside the accepted range")
+	errConformance     = errors.New("the report's analyzer has no conformance pass")
+	errOmitted         = errors.New("the report omits findings its analysis produced")
+	errLanguageKinds   = errors.New("the report's language kinds are not the kinds of its languages")
+	errTarget          = errors.New("two reports name different targets")
+	errKindClaims      = errors.New("two reports give one language two kinds")
+	errEntryIdentity   = errors.New("two reports hold different entries under one id")
+	errEntryState      = errors.New("two reports place one id in two states")
+	errAnalyzerName    = errors.New("two reports carry one analyzer name")
+	errFactsAnalyzer   = errors.New("the report's facts document names another analyzer or version")
+	errFactsLanguage   = errors.New("the report's facts document is about a language the report does not cover")
+	errFactsFinding    = errors.New("the report's facts document carries a finding the report names")
+	errFindingLanguage = errors.New("the report owns a finding or a stale record of a language its analyzer.languages does not name")
 )
+
+// languageError is an input owning a record of a language its
+// analyzer.languages does not name, merge.md step 1 rule 11: a finding of its
+// findings, the finding of one of its edge evaluations, a finding its facts
+// document carries, or a stale record, whose language its symbol's scheme
+// names. Record is the record's code and symbol reference.
+type languageError struct {
+	Analyzer string
+	Language string
+	Record   string
+}
+
+// Error names the report, the language and the record.
+func (e *languageError) Error() string {
+	return fmt.Sprintf("merge: %s: %v: %s, of %s", e.Analyzer, errFindingLanguage, e.Record, e.Language)
+}
+
+// Unwrap is [errFindingLanguage].
+func (*languageError) Unwrap() error { return errFindingLanguage }
 
 // factsError is an input whose facts document the admission step refuses,
 // merge.md step 1 rules 8 to 10. Err is [errFactsAnalyzer],
@@ -232,6 +252,8 @@ func admit(ordered []Input, accepted []string) error {
 			refused = append(refused, err)
 		} else if err := admitFacts(&ordered[i]); err != nil {
 			refused = append(refused, err)
+		} else if err := admitLanguages(&ordered[i]); err != nil {
+			refused = append(refused, err)
 		}
 	}
 	if len(refused) == 1 {
@@ -312,6 +334,55 @@ func admitFacts(in *Input) error {
 		}
 	}
 	return nil
+}
+
+// admitLanguages runs rule 11 over an input: every finding the report owns,
+// carried, pending on one of its edge evaluations or carried by its facts
+// document, and every stale record it carries, by its symbol's scheme, is of
+// a language its analyzer.languages names. An edge side's symbol is a peer
+// endpoint of the edge and is not read.
+func admitLanguages(in *Input) error {
+	r := in.Report
+	for _, f := range ownedFindings(in) {
+		if !slices.Contains(r.Analyzer.Languages, f.Language) {
+			return &languageError{Analyzer: r.Analyzer.Name, Language: string(f.Language), Record: string(f.Code) + " " + f.Symbol.Ref}
+		}
+	}
+	for i := range r.StaleSuppressions {
+		s := &r.StaleSuppressions[i]
+		if scheme, _, _ := strings.Cut(s.Symbol, "://"); !slices.Contains(r.Analyzer.Languages, vocab.Language(scheme)) {
+			return &languageError{Analyzer: r.Analyzer.Name, Language: scheme, Record: string(s.Entry.Code) + " " + s.Symbol}
+		}
+	}
+	return nil
+}
+
+// ownedFindings is every finding an input owns: its findings, the pending
+// finding of each of its edge evaluations, and every finding its facts
+// document carries.
+func ownedFindings(in *Input) []*report.Finding {
+	r := in.Report
+	owned := make([]*report.Finding, 0, len(r.Findings))
+	for i := range r.Findings {
+		owned = append(owned, &r.Findings[i])
+	}
+	for i := range r.EdgeEvaluations {
+		if f := r.EdgeEvaluations[i].Finding; f != nil {
+			owned = append(owned, f)
+		}
+	}
+	if d := in.Facts; d != nil {
+		for i := range d.Bindings {
+			b := &d.Bindings[i]
+			for j := range b.Carried {
+				owned = append(owned, &b.Carried[j])
+			}
+			if b.Finding != nil {
+				owned = append(owned, b.Finding)
+			}
+		}
+	}
+	return owned
 }
 
 // coversItsLanguages reports whether a mixed report's language kinds name

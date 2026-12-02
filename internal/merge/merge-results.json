@@ -1,6 +1,6 @@
 {
   "description": "The merge's result over the published merge vectors of the corpus version named, those marked pending aside: a case passes when the merge writes its expected report byte for byte with its expected exit code, or refuses it with the refusal and the exit code it states. result is fail when any case fails.",
-  "corpus_version": "6.5.0",
+  "corpus_version": "6.6.0",
   "result": "pass",
   "cases": [
     {
@@ -212,6 +212,10 @@
       "result": "pass"
     },
     {
+      "case": "finding-outside-its-report-languages",
+      "result": "pass"
+    },
+    {
       "case": "findings-omitted",
       "result": "pass"
     },
@@ -268,7 +272,19 @@
       "result": "pass"
     },
     {
-      "case": "rooted-narrowing-pending-beside-a-dead-pair",
+      "case": "rooted-narrowing-keeps-the-unrooted-floor",
+      "result": "pass"
+    },
+    {
+      "case": "rooted-narrowing-keeps-the-unrooted-floor-reversed",
+      "result": "pass"
+    },
+    {
+      "case": "rooted-narrowing-platform-alternative",
+      "result": "pass"
+    },
+    {
+      "case": "rooted-narrowing-stale-record-dormant",
       "result": "pass"
     },
     {

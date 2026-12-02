@@ -206,7 +206,7 @@ func TestMergeCarriesEveryRecordOfEveryInputUnderItsAnalyzer(t *testing.T) {
 	golang.EdgeEvaluations = []report.EdgeEvaluation{evaluation("wire/Event", report.SideProvides, report.StateLive)}
 	typescript := analyzerReport("deadset-ts", "ts")
 	typescript.Findings = []report.Finding{finding("deadset-ts/c-1", "web/a.ts", 1, "a"), finding("deadset-ts/c-1", "web/a.ts", 1, "a")}
-	typescript.StaleSuppressions = []report.StaleSuppression{stale("deadset-ignore.json", 4, "go://example.com/app#b")}
+	typescript.StaleSuppressions = []report.StaleSuppression{stale("deadset-ignore.json", 4, "ts://web/a.ts#b")}
 	typescript.DeclaredGaps = []report.DeclaredGap{gap("private-member-unread")}
 	typescript.EdgeEvaluations = []report.EdgeEvaluation{evaluation("wire/Event", report.SideUsedBy, report.StateLive)}
 

@@ -88,6 +88,10 @@ var (
 	// ErrFactsVersion reports an analyzer asked for facts whose describe
 	// document names no facts version the Contract lists.
 	ErrFactsVersion = errors.New("the analyzer writes no facts version the run reads")
+
+	// ErrReportLanguages reports an analyzer whose report names in
+	// analyzer.languages a language the run did not hand it.
+	ErrReportLanguages = errors.New("the report names a language the run did not hand the analyzer")
 )
 
 // ErrRelativeCommand reports a command that is a path but not an absolute one,
@@ -290,7 +294,9 @@ func (p *Process) admit(described *description, accepted []string) error {
 // Produce runs the analyze verb with the three paths the analyzer CLI
 // contract passes and reads the report it wrote, which must name the provider
 // entry as its analyzer. A report path already taken is the run failure
-// unwritten-output, and a command that does not start missing-analyzer.
+// unwritten-output, a command that does not start missing-analyzer, and a
+// report naming in analyzer.languages a language the run did not hand the
+// analyzer unadmitted-analyzer.
 func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	out := Outcome{Analyzer: p.name, Languages: p.languages, Digest: p.digest, Exit: -1}
 	refuse := func(err error) Outcome {
@@ -338,11 +344,11 @@ func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	if err != nil {
 		return refuse(err)
 	}
-	if read.Analyzer.Name != p.name {
-		return refuse(fmt.Errorf("the report names the analyzer %q, not its provider entry %q", read.Analyzer.Name, p.name))
+	if err = p.written(read); err != nil {
+		return refuse(err)
 	}
-	if read.MergedFrom != nil {
-		return refuse(errors.New("the report names merged_from, and a report an analyzer writes omits merged_from"))
+	if err = p.handed(read); err != nil {
+		return classed(vocab.RunUnadmittedAnalyzer, err)
 	}
 	if files.Facts != "" {
 		if out.Facts, err = readFacts(files.Facts, exit); err != nil {
@@ -351,6 +357,38 @@ func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	}
 	out.Report = read
 	return out
+}
+
+// written is the refusal of a report the analyzer did not write as its own:
+// one naming another analyzer than the provider entry, or naming merged_from.
+func (p *Process) written(read *report.Report) error {
+	if read.Analyzer.Name != p.name {
+		return fmt.Errorf("the report names the analyzer %q, not its provider entry %q", read.Analyzer.Name, p.name)
+	}
+	if read.MergedFrom != nil {
+		return errors.New("the report names merged_from, and a report an analyzer writes omits merged_from")
+	}
+	return nil
+}
+
+// handed is [ErrReportLanguages] for a report naming in analyzer.languages a
+// language the run did not hand the analyzer, or nil.
+func (p *Process) handed(read *report.Report) error {
+	for _, language := range read.Analyzer.Languages {
+		if !slices.Contains(p.languages, language) {
+			return fmt.Errorf("%w: it names %s, and the run hands it %s", ErrReportLanguages, language, joinLanguages(p.languages))
+		}
+	}
+	return nil
+}
+
+// joinLanguages is languages as a refusal lists them.
+func joinLanguages(languages []vocab.Language) string {
+	names := make([]string, len(languages))
+	for i, language := range languages {
+		names[i] = string(language)
+	}
+	return strings.Join(names, ", ")
 }
 
 // readFacts reads the facts document an analyzer wrote, absent being
