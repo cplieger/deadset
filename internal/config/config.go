@@ -28,6 +28,10 @@ type config struct {
 	// schema finding the bindings lower below.
 	MinConfidence vocab.Class
 
+	// RootsPatterns is roots.patterns: a target that roots a language reports no
+	// narrowing finding of it, which the merge withholds ([merge.RootedLanguages]).
+	RootsPatterns []string
+
 	Reporters Reporters
 }
 

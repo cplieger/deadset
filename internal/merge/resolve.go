@@ -115,6 +115,7 @@ func (r *records) resolve(inputs []Input, caller *Caller) error {
 			return failure.Wrap(vocab.RunUnresolvedEdge, unresolved(e, inputs))
 		}
 	}
+	r.rooted = caller.RootedLanguages
 	run := r.decide(dead, index, caller.MinConfidence)
 	r.withheld = r.withheldBelow(dead, index, caller.MinConfidence, run)
 	for i := range run.promoted {
@@ -158,19 +159,29 @@ func (r *records) decide(dead []*report.EdgeEvaluation, index edgeIndex, minimum
 	fixpoint(func() bool { return dropEdges(dead, index, pass.dropped) }, pass.drop)
 	kept := r.findings[:0:0]
 	for i := range r.findings {
-		if !pass.dropped[componentOfFinding(&r.findings[i])] {
+		if !pass.dropped[componentOfFinding(&r.findings[i])] && !r.rootedNarrowing(&r.findings[i]) {
 			kept = append(kept, r.findings[i])
 		}
 	}
 	carriers := pass.carriers()
 	blocked := pass.blocked(dead, carriers)
 	promoted := promoteBindings(promote(dead, blocked), carriers, blocked)
+	promoted = slices.DeleteFunc(promoted, func(p promotion) bool { return r.rootedNarrowing(&p.finding) })
 	base := len(kept)
 	for i := range promoted {
 		kept = append(kept, promoted[i].finding)
 	}
 	renamed := unite(kept[base:], kept, promoted, pass, pass.unpromoted(kept[:base], dead, carriers, blocked))
 	return &resolution{pass: pass, kept: kept, promoted: promoted, renamed: renamed}
+}
+
+// rootedNarrowing reports whether the merge withholds f as merge.md's rooted
+// languages paragraph states: an unnecessary-export or unnecessary-exposure
+// finding of a language the caller roots. It reads after the fixpoint, so a
+// pending one still decides its edge, and before the union, so none joins a
+// component.
+func (r *records) rootedNarrowing(f *report.Finding) bool {
+	return (f.Code == vocab.UnnecessaryExport || f.Code == vocab.UnnecessaryExposure) && slices.Contains(r.rooted, string(f.Language))
 }
 
 // withheldBelow is binding rule 3's withheld count: for each confidence below

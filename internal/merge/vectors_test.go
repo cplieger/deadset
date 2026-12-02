@@ -397,6 +397,7 @@ func readCase(t *testing.T, name string) vectorCase {
 		Name:            caller.Analyzer.Name,
 		Version:         caller.Analyzer.Version,
 		MinConfidence:   caller.MinConfidence,
+		RootedLanguages: caller.RootedLanguages,
 		Conformance:     caller.Analyzer.Conformance,
 	}
 	c.failOn = caller.FailOn
@@ -439,6 +440,7 @@ type callerFile struct {
 	ContractVersion string            `json:"contract_version"`
 	FailOn          vocab.Severity    `json:"fail_on"`
 	MinConfidence   vocab.Class       `json:"min_confidence"`
+	RootedLanguages []string          `json:"rooted_languages"`
 	Analyzer        struct {
 		Name        string             `json:"name"`
 		Version     string             `json:"version"`

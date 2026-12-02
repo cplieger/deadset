@@ -38,6 +38,28 @@ type Caller struct {
 	Version         string
 	MinConfidence   vocab.Class
 	Conformance     report.Conformance
+
+	// RootedLanguages is every language whose analysis reads an entry of the
+	// target's roots.patterns ([RootedLanguages]): the merge withholds every
+	// unnecessary-export and unnecessary-exposure finding of those languages.
+	RootedLanguages []string
+}
+
+// RootedLanguages is every language of languages that reads an entry of patterns,
+// the target's resolved roots.patterns, by the rule merge.md's DS9004 paragraph
+// states, each once and ordered bytewise: a target that roots a language reports
+// no narrowing finding of it, so the merge withholds one an analyzer implementing
+// an earlier contract still wrote.
+func RootedLanguages(languages []vocab.Language, patterns []string) []string {
+	var rooted []string
+	for _, language := range languages {
+		reads := slices.ContainsFunc(patterns, func(entry string) bool { return vocab.ReadsRoot([]vocab.Language{language}, entry) })
+		if reads && !slices.Contains(rooted, string(language)) {
+			rooted = append(rooted, string(language))
+		}
+	}
+	slices.Sort(rooted)
+	return rooted
 }
 
 // Merge admits every input against the accepted schema versions, carries every

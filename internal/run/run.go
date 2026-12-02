@@ -155,7 +155,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if result.Merged, err = merged(outcomes, last, accepted, req.Version, req.Resolved.Config.MinConfidence); err != nil {
+	if result.Merged, err = merged(outcomes, last, accepted, req.Version, req.Resolved.Config.MinConfidence, req.Resolved.Config.RootsPatterns); err != nil {
 		return result, err
 	}
 	result.Failing = policy.Apply(result.Merged, &policy.Options{
@@ -438,9 +438,10 @@ func handedScope(p *plan.Plan, s *plan.Source) *scope.Document {
 
 // merged is the merge of every outcome not omitted, or, where every outcome
 // is, the report merged from none over last's target, under the run's minimum
-// confidence. Facts are merged only where last keeps the schema reader, so a
+// confidence and with the narrowing findings of every language patterns roots
+// withheld. Facts are merged only where last keeps the schema reader, so a
 // run that left the schema language out merges as one that never had it.
-func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, version string, minimum vocab.Class) (*report.Report, error) {
+func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, version string, minimum vocab.Class, patterns []string) (*report.Report, error) {
 	read := slices.ContainsFunc(last.Sources, func(s plan.Source) bool { return s.InProcess })
 	inputs := make([]merge.Input, 0, len(outcomes))
 	for i := range outcomes {
@@ -456,6 +457,10 @@ func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, versi
 	if err != nil {
 		return nil, err
 	}
+	var languages []vocab.Language
+	for i := range inputs {
+		languages = append(languages, inputs[i].Report.Analyzer.Languages...)
+	}
 	caller := &merge.Caller{
 		SchemaVersion:   vocab.SchemaVersion,
 		ContractVersion: vocab.ContractVersion,
@@ -463,6 +468,7 @@ func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, versi
 		Version:         version,
 		MinConfidence:   minimum,
 		Conformance:     conformance,
+		RootedLanguages: merge.RootedLanguages(languages, patterns),
 	}
 	if len(inputs) > 0 {
 		return merge.Merge(inputs, accepted, caller)

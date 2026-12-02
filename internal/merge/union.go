@@ -29,6 +29,9 @@ type records struct {
 	// mints; lists records whether any input lists components.
 	listings []listing
 
+	// rooted is the caller's rooted languages ([Caller.RootedLanguages]).
+	rooted []string
+
 	// bindings is every binding record of every input's facts document, and
 	// notes the notes the binding pass writes.
 	bindings []binding
