@@ -37,6 +37,8 @@ var refusedCases = map[string]error{
 	"consumer-loaded-and-unavailable":          errEntryState,
 	"finding-outside-its-report-languages":     errFindingLanguage,
 	"narrowing-finding-about-another-language": errDeclaration,
+	"pending-narrowing-about-another-language": errDeclaration,
+	"carried-narrowing-about-another-language": errDeclaration,
 	"findings-omitted":                         errOmitted,
 	"one-analyzer-name-twice":                  errAnalyzerName,
 	"one-artifact-run-twice":                   errAnalyzerName,
@@ -214,6 +216,20 @@ func TestMergeRefusesThePublishedCasesNamingWhatFailed(t *testing.T) {
 			check: func(err error) bool {
 				refused, ok := errors.AsType[*languageError](err)
 				return ok && errors.Is(err, errDeclaration) && refused.Analyzer == "deadset-ts" && refused.Language == "ts"
+			},
+		},
+		{
+			name: "pending-narrowing-about-another-language", named: []string{"deadset-go", "go", "DS1501", "ts://"},
+			check: func(err error) bool {
+				refused, ok := errors.AsType[*languageError](err)
+				return ok && errors.Is(err, errDeclaration) && refused.Analyzer == "deadset-go" && refused.Language == "go"
+			},
+		},
+		{
+			name: "carried-narrowing-about-another-language", named: []string{"deadset-go", "go", "DS1501", "ts://"},
+			check: func(err error) bool {
+				refused, ok := errors.AsType[*languageError](err)
+				return ok && errors.Is(err, errDeclaration) && refused.Analyzer == "deadset-go" && refused.Language == "go"
 			},
 		},
 		{

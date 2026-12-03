@@ -168,6 +168,10 @@
       "result": "pass"
     },
     {
+      "case": "carried-narrowing-about-another-language",
+      "result": "pass"
+    },
+    {
       "case": "components-listed-and-joined",
       "result": "pass"
     },
@@ -260,6 +264,10 @@
       "result": "pass"
     },
     {
+      "case": "pending-narrowing-about-another-language",
+      "result": "pass"
+    },
+    {
       "case": "pending-pair-absent",
       "result": "pass"
     },
@@ -289,6 +297,10 @@
     },
     {
       "case": "rooted-narrowing-platform-alternative",
+      "result": "pass"
+    },
+    {
+      "case": "rooted-narrowing-stale-legacy-message-kept",
       "result": "pass"
     },
     {

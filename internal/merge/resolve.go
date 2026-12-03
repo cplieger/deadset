@@ -192,11 +192,11 @@ func (r *records) rootedNarrowing(f *report.Finding) bool {
 
 // dormantNarrowing reports whether the merge removes the stale record s as
 // merge.md's rooted languages paragraph states: a record whose symbol's scheme
-// names a language the caller roots and whose site names only the narrowing
-// codes is dormant, never stale. Every record names its symbol, and every
-// reference its scheme. A site's codes are the list its message opens with; a
-// record whose message spells none, or whose site names another code beside
-// them, is kept as its producer wrote it.
+// names a language the caller roots and whose message, as a whole in the
+// Contract's form, names only the narrowing codes is dormant, never stale. Every
+// record names its symbol, and every reference its scheme. A record whose message
+// is in no form the Contract gives, or whose site names another code beside them,
+// is kept as its producer wrote it.
 func (r *records) dormantNarrowing(s *report.StaleSuppression) bool {
 	if !slices.Contains(r.rooted, schemeOf(s.Symbol)) {
 		return false
@@ -205,11 +205,13 @@ func (r *records) dormantNarrowing(s *report.StaleSuppression) bool {
 	return slices.Contains(codes, s.Entry.Code) && !slices.ContainsFunc(codes, func(c vocab.Code) bool { return !narrowing(c) })
 }
 
-// siteCodes is the codes a stale record's message names for its site: the list
-// after its mechanism's " for ", up to " on " or " matches" (suppression.md
-// "Staleness"), and nil where the message spells no such list.
+// siteCodes is the codes a stale record's message names for its site, where the
+// message as a whole is one of the forms suppression.md "Staleness" gives: the
+// mechanism, " for ", the code list, an optional " on " and reference, " matches
+// no current finding", and an optional list of what its declaration reports. It
+// is nil for any other message, which the merge keeps as its producer wrote it.
 func siteCodes(message string) []vocab.Code {
-	match := siteCodeList.FindStringSubmatch(message)
+	match := staleMessage.FindStringSubmatch(message)
 	if match == nil {
 		return nil
 	}
@@ -220,8 +222,16 @@ func siteCodes(message string) []vocab.Code {
 	return codes
 }
 
-// siteCodeList reads the code list a stale record's message opens with.
-var siteCodeList = regexp.MustCompile(`^(?:inline directive|ignore entry|baseline row) for (DS[0-9]{4}(?:(?:, | and )DS[0-9]{4})*) (?:on |matches )`)
+// staleMessage is the whole of a stale record's message in the Contract's form.
+var staleMessage = regexp.MustCompile(`^(?:inline directive|ignore entry|baseline row) for (` + besideCode + `(?:(?:, | and )` + besideCode + `)*)` +
+	`(?: on [^ ]+)? matches no current finding(?:, and its declaration reports ` + besideEntry + `(?:(?:; ` + besideEntry + `)*; and ` + besideEntry + `)?)?$`)
+
+// besideCode and besideEntry are a code and one entry of what a stale record's
+// declaration reports, as suppression.md "Staleness" spells them.
+const (
+	besideCode  = `DS[0-9]{4}`
+	besideEntry = besideCode + ` at (?:certain|probable|possible)(?:, withheld by (?:a type error|a configured root|severity allow|analysis\.min_confidence|an inline directive|an ignore entry|a baseline row))?`
+)
 
 // narrowing reports whether code is unnecessary-export or unnecessary-exposure.
 func narrowing(code vocab.Code) bool {
