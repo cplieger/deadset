@@ -300,6 +300,14 @@
       "result": "pass"
     },
     {
+      "case": "rooted-narrowing-stale-baseline-row-dormant",
+      "result": "pass"
+    },
+    {
+      "case": "rooted-narrowing-stale-inline-message-unread",
+      "result": "pass"
+    },
+    {
       "case": "rooted-narrowing-stale-legacy-message-kept",
       "result": "pass"
     },

@@ -94,8 +94,7 @@ func lessNarrowing(t *testing.T, in []Input, accepted []string, caller *Caller, 
 	merged.Findings = slices.DeleteFunc(merged.Findings, func(f report.Finding) bool { return removed(&f) })
 	merged.StaleSuppressions = slices.DeleteFunc(merged.StaleSuppressions, func(s report.StaleSuppression) bool {
 		scheme, _, _ := strings.Cut(s.Symbol, "://")
-		codes := siteCodes(s.Message)
-		return slices.Contains(rooted, scheme) && slices.Contains(codes, s.Entry.Code) && !slices.ContainsFunc(codes, func(c vocab.Code) bool { return !narrowing(c) })
+		return (s.Mechanism == "ignore" || s.Mechanism == "baseline") && narrowing(s.Entry.Code) && slices.Contains(rooted, scheme)
 	})
 	if merged.Components != nil {
 		members := map[string][]report.Positioned{}

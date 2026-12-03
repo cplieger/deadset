@@ -3,11 +3,11 @@ package merge
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset-spec/v8/suppress"
 	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/failure"
 )
@@ -191,47 +191,16 @@ func (r *records) rootedNarrowing(f *report.Finding) bool {
 }
 
 // dormantNarrowing reports whether the merge removes the stale record s as
-// merge.md's rooted languages paragraph states: a record whose symbol's scheme
-// names a language the caller roots and whose message, as a whole in the
-// Contract's form, names only the narrowing codes is dormant, never stale. Every
-// record names its symbol, and every reference its scheme. A record whose message
-// is in no form the Contract gives, or whose site names another code beside them,
-// is kept as its producer wrote it.
+// merge.md's rooted languages paragraph states: an ignore entry or a baseline
+// row, which names one code, whose entry.code is a narrowing code and whose
+// symbol's scheme names a language the caller roots is dormant, never stale.
+// Every record names its symbol, and every reference its scheme. No message is
+// read, so an inline directive's record, which can stand for several codes, is
+// kept as its producer wrote it.
 func (r *records) dormantNarrowing(s *report.StaleSuppression) bool {
-	if !slices.Contains(r.rooted, schemeOf(s.Symbol)) {
-		return false
-	}
-	codes := siteCodes(s.Message)
-	return slices.Contains(codes, s.Entry.Code) && !slices.ContainsFunc(codes, func(c vocab.Code) bool { return !narrowing(c) })
+	return (s.Mechanism == string(suppress.Ignore) || s.Mechanism == string(suppress.Baseline)) &&
+		narrowing(s.Entry.Code) && slices.Contains(r.rooted, schemeOf(s.Symbol))
 }
-
-// siteCodes is the codes a stale record's message names for its site, where the
-// message as a whole is one of the forms suppression.md "Staleness" gives: the
-// mechanism, " for ", the code list, an optional " on " and reference, " matches
-// no current finding", and an optional list of what its declaration reports. It
-// is nil for any other message, which the merge keeps as its producer wrote it.
-func siteCodes(message string) []vocab.Code {
-	match := staleMessage.FindStringSubmatch(message)
-	if match == nil {
-		return nil
-	}
-	var codes []vocab.Code
-	for code := range strings.SplitSeq(strings.ReplaceAll(match[1], " and ", ", "), ", ") {
-		codes = append(codes, vocab.Code(code))
-	}
-	return codes
-}
-
-// staleMessage is the whole of a stale record's message in the Contract's form.
-var staleMessage = regexp.MustCompile(`^(?:inline directive|ignore entry|baseline row) for (` + besideCode + `(?:(?:, | and )` + besideCode + `)*)` +
-	`(?: on [^ ]+)? matches no current finding(?:, and its declaration reports ` + besideEntry + `(?:(?:; ` + besideEntry + `)*; and ` + besideEntry + `)?)?$`)
-
-// besideCode and besideEntry are a code and one entry of what a stale record's
-// declaration reports, as suppression.md "Staleness" spells them.
-const (
-	besideCode  = `DS[0-9]{4}`
-	besideEntry = besideCode + ` at (?:certain|probable|possible)(?:, withheld by (?:a type error|a configured root|severity allow|analysis\.min_confidence|an inline directive|an ignore entry|a baseline row))?`
-)
 
 // narrowing reports whether code is unnecessary-export or unnecessary-exposure.
 func narrowing(code vocab.Code) bool {
