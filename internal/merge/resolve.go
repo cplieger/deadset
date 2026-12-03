@@ -3,6 +3,7 @@ package merge
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -190,13 +191,37 @@ func (r *records) rootedNarrowing(f *report.Finding) bool {
 }
 
 // dormantNarrowing reports whether the merge removes the stale record s as
-// merge.md's rooted languages paragraph states: a record of either narrowing
-// code whose symbol's scheme names a language the caller roots is dormant,
-// never stale. Every record names its symbol, and every reference its scheme.
+// merge.md's rooted languages paragraph states: a record whose symbol's scheme
+// names a language the caller roots and whose site names only the narrowing
+// codes is dormant, never stale. Every record names its symbol, and every
+// reference its scheme. A site's codes are the list its message opens with; a
+// record whose message spells none, or whose site names another code beside
+// them, is kept as its producer wrote it.
 func (r *records) dormantNarrowing(s *report.StaleSuppression) bool {
-	scheme, _, _ := strings.Cut(s.Symbol, "://")
-	return narrowing(s.Entry.Code) && slices.Contains(r.rooted, scheme)
+	if !slices.Contains(r.rooted, schemeOf(s.Symbol)) {
+		return false
+	}
+	codes := siteCodes(s.Message)
+	return slices.Contains(codes, s.Entry.Code) && !slices.ContainsFunc(codes, func(c vocab.Code) bool { return !narrowing(c) })
 }
+
+// siteCodes is the codes a stale record's message names for its site: the list
+// after its mechanism's " for ", up to " on " or " matches" (suppression.md
+// "Staleness"), and nil where the message spells no such list.
+func siteCodes(message string) []vocab.Code {
+	match := siteCodeList.FindStringSubmatch(message)
+	if match == nil {
+		return nil
+	}
+	var codes []vocab.Code
+	for code := range strings.SplitSeq(strings.ReplaceAll(match[1], " and ", ", "), ", ") {
+		codes = append(codes, vocab.Code(code))
+	}
+	return codes
+}
+
+// siteCodeList reads the code list a stale record's message opens with.
+var siteCodeList = regexp.MustCompile(`^(?:inline directive|ignore entry|baseline row) for (DS[0-9]{4}(?:(?:, | and )DS[0-9]{4})*) (?:on |matches )`)
 
 // narrowing reports whether code is unnecessary-export or unnecessary-exposure.
 func narrowing(code vocab.Code) bool {

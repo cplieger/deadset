@@ -27,23 +27,25 @@ const vectorsDir = "vectors/merge"
 // reason its refusal names: every admission refusal, and the pending finding
 // no report resolves.
 var refusedCases = map[string]error{
-	"binding-facts-analyzer-mismatch":        errFactsAnalyzer,
-	"binding-facts-finding-in-report":        errFactsFinding,
-	"binding-facts-language-not-handed":      errFactsLanguage,
-	"configuration-built-and-not-built":      errEntryState,
-	"configuration-entries-differ":           errEntryIdentity,
-	"conformance-not-passed":                 errConformance,
-	"consumer-entries-differ":                errEntryIdentity,
-	"consumer-loaded-and-unavailable":        errEntryState,
-	"finding-outside-its-report-languages":   errFindingLanguage,
-	"findings-omitted":                       errOmitted,
-	"one-analyzer-name-twice":                errAnalyzerName,
-	"one-artifact-run-twice":                 errAnalyzerName,
-	"pending-pair-unevaluated":               errUnresolvedEdge,
-	"schema-version-out-of-range":            errSchemaVersion,
-	"target-kind-claims-differ":              errKindClaims,
-	"target-kinds-not-the-reports-languages": errLanguageKinds,
-	"targets-differ":                         errTarget,
+	"binding-facts-analyzer-mismatch":          errFactsAnalyzer,
+	"binding-facts-finding-in-report":          errFactsFinding,
+	"binding-facts-language-not-handed":        errFactsLanguage,
+	"configuration-built-and-not-built":        errEntryState,
+	"configuration-entries-differ":             errEntryIdentity,
+	"conformance-not-passed":                   errConformance,
+	"consumer-entries-differ":                  errEntryIdentity,
+	"consumer-loaded-and-unavailable":          errEntryState,
+	"finding-outside-its-report-languages":     errFindingLanguage,
+	"narrowing-finding-about-another-language": errDeclaration,
+	"findings-omitted":                         errOmitted,
+	"one-analyzer-name-twice":                  errAnalyzerName,
+	"one-artifact-run-twice":                   errAnalyzerName,
+	"pending-pair-unevaluated":                 errUnresolvedEdge,
+	"schema-version-out-of-range":              errSchemaVersion,
+	"stale-record-entry-of-another-language":   errDeclaration,
+	"target-kind-claims-differ":                errKindClaims,
+	"target-kinds-not-the-reports-languages":   errLanguageKinds,
+	"targets-differ":                           errTarget,
 }
 
 // vectorCase is one case directory of vectors/merge, decoded.
@@ -205,6 +207,20 @@ func TestMergeRefusesThePublishedCasesNamingWhatFailed(t *testing.T) {
 			check: func(err error) bool {
 				refused, ok := errors.AsType[*languageError](err)
 				return ok && errors.Is(err, errFindingLanguage) && refused.Analyzer == "deadset-ts" && refused.Language == "go"
+			},
+		},
+		{
+			name: "narrowing-finding-about-another-language", named: []string{"deadset-ts", "ts", "DS1501", "go://"},
+			check: func(err error) bool {
+				refused, ok := errors.AsType[*languageError](err)
+				return ok && errors.Is(err, errDeclaration) && refused.Analyzer == "deadset-ts" && refused.Language == "ts"
+			},
+		},
+		{
+			name: "stale-record-entry-of-another-language", named: []string{"deadset-go", "go", "DS1002", "ts://"},
+			check: func(err error) bool {
+				refused, ok := errors.AsType[*languageError](err)
+				return ok && errors.Is(err, errDeclaration) && refused.Analyzer == "deadset-go" && refused.Language == "go"
 			},
 		},
 		{

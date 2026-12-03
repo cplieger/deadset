@@ -115,6 +115,37 @@ func TestSuppressionUnderAnotherCode(t *testing.T) {
 	}
 }
 
+// TestARootTheReaderReadsHoldsANarrowingRecordBeforeItsSiteIsGrouped holds a
+// directive naming a narrowing code beside another stale code: where an entry of
+// roots.patterns is one the reader reads, the narrowing record is dormant, so the
+// site's stale finding names the other code alone, and with no such root, or with
+// another language's, both.
+func TestARootTheReaderReadsHoldsANarrowingRecordBeforeItsSiteIsGrouped(t *testing.T) {
+	const schema = "syntax = \"proto3\";\npackage v1;\n\nmessage A {\n  // deadset:ignore DS1501,DS1801 -- kept\n  int32 n = 1;\n}\n\nmessage B {}\n"
+	for _, c := range []struct {
+		name  string
+		roots []string
+		code  vocab.Code
+		named string
+	}{
+		{name: "no root", code: vocab.UnnecessaryExport, named: "DS1501 and DS1801"},
+		{name: "a go root", roots: []string{"go://example.com/app#Open"}, code: vocab.UnnecessaryExport, named: "DS1501 and DS1801"},
+		{name: "a proto root", roots: []string{"proto://v1#B"}, code: "DS1801", named: "DS1801"},
+		{name: "a scheme-less root", roots: []string{"v1#B"}, code: "DS1801", named: "DS1801"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := readTree(t, map[string]string{"v1/a.proto": schema}, Settings{Roots: c.roots})
+			if len(r.Report.StaleSuppressions) != 1 {
+				t.Fatalf("stale suppressions = %+v, want the one site", r.Report.StaleSuppressions)
+			}
+			s := r.Report.StaleSuppressions[0]
+			if want := "inline directive for " + c.named + " matches no current finding"; s.Entry.Code != c.code || !strings.HasPrefix(s.Message, want) {
+				t.Errorf("stale site = %s %q, want %s %q", s.Entry.Code, s.Message, c.code, want)
+			}
+		})
+	}
+}
+
 // TestStaleSuppressionNamesWhatWithholdsTheOtherCode holds the message of a
 // stale directive bound to a declaration that reports another code to
 // suppression.md "Staleness": each such code at its finding's confidence and,

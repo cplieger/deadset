@@ -90,6 +90,9 @@ func (r *reading) entries(ctx context.Context) ([]suppress.Record, []suppress.Re
 // decide decides the records against every record's pending finding, would,
 // each at its declaration's confidence and withheld by the dial that withholds
 // it, and holds each record whose finding they withhold or that a record marks.
+// Every record here is of the proto:// scheme, so where an entry of
+// roots.patterns is one the reader reads, a record of either narrowing code is
+// dormant before its site is grouped (suppression.md "Staleness").
 func (r *reading) decide(records []suppress.Record) (*suppress.Ledger, []suppress.Finding) {
 	var would []suppress.Finding
 	var held []*decl
@@ -105,8 +108,12 @@ func (r *reading) decide(records []suppress.Record) (*suppress.Ledger, []suppres
 			byKey[key(d)] = d
 		}
 	}
+	rooted := slices.ContainsFunc(r.in.Settings.Roots, readsRoot)
 	ledger := suppress.Decide(records, would, &suppress.Dials{
 		Allows: func(code vocab.Code) bool { return r.in.Settings.severity(code) == vocab.Allow },
+		Holds: func(code vocab.Code) bool {
+			return rooted && (code == vocab.UnnecessaryExport || code == vocab.UnnecessaryExposure)
+		},
 	})
 	for i := range would {
 		if ledger.Withheld(&would[i]) {

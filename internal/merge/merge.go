@@ -50,8 +50,9 @@ type Caller struct {
 // RootedLanguages is every language of the Contract's vocabulary whose
 // analysis reads an entry of patterns, the target's effective roots.patterns,
 // by the rule [vocab.ReadsRoot] states (no scheme, a wildcard scheme, or the
-// language's own), in the vocabulary's order. It reads no report, so a report
-// claiming fewer or other languages changes nothing a run withholds.
+// language's own), each once and ordered bytewise, as merge.md's caller member
+// is. It reads no report, so a report claiming fewer or other languages
+// changes nothing a run withholds.
 func RootedLanguages(patterns []string) []string {
 	var rooted []string
 	for _, language := range vocab.Languages() {
@@ -59,6 +60,7 @@ func RootedLanguages(patterns []string) []string {
 			rooted = append(rooted, string(language))
 		}
 	}
+	slices.Sort(rooted)
 	return rooted
 }
 

@@ -23,8 +23,8 @@ func TestRootedLanguagesReadsEachEntryAsRootMatchingDoes(t *testing.T) {
 		{patterns: []string{"go://example.com/app#Open"}, want: []string{"go"}},
 		{patterns: []string{"ts://src/a.ts#A"}, want: []string{"ts"}},
 		{patterns: []string{"ts://src/a.ts#A", "go://example.com/app#Open", "ts://src/b.ts#B"}, want: []string{"go", "ts"}},
-		{patterns: []string{"example.com/app#Open"}, want: []string{"go", "ts", "proto"}},
-		{patterns: []string{"*://x#Y"}, want: []string{"go", "ts", "proto"}},
+		{patterns: []string{"example.com/app#Open"}, want: []string{"go", "proto", "ts"}},
+		{patterns: []string{"*://x#Y"}, want: []string{"go", "proto", "ts"}},
 		{patterns: []string{"proto://a.proto#M"}, want: []string{"proto"}},
 		{patterns: []string{"js://a.js#M"}, want: nil},
 	} {
@@ -51,7 +51,7 @@ func TestARootedMergeIsTheUnrootedMergeLessNarrowing(t *testing.T) {
 	sets := [][]string{{"go"}, {"ts"}, {"proto"}, {"go", "ts"}}
 	for _, name := range caseNames(t) {
 		c := readCase(t, name)
-		if c.expected == nil || c.caller.RootedLanguages != nil {
+		if c.expected == nil {
 			continue
 		}
 		for _, rooted := range sets {
@@ -59,6 +59,7 @@ func TestARootedMergeIsTheUnrootedMergeLessNarrowing(t *testing.T) {
 				t.Parallel()
 
 				unrooted := c.caller
+				unrooted.RootedLanguages = nil
 				withRoot := c.caller
 				withRoot.RootedLanguages = rooted
 				reversed := slices.Clone(c.inputs)
@@ -93,7 +94,8 @@ func lessNarrowing(t *testing.T, in []Input, accepted []string, caller *Caller, 
 	merged.Findings = slices.DeleteFunc(merged.Findings, func(f report.Finding) bool { return removed(&f) })
 	merged.StaleSuppressions = slices.DeleteFunc(merged.StaleSuppressions, func(s report.StaleSuppression) bool {
 		scheme, _, _ := strings.Cut(s.Symbol, "://")
-		return narrowing(s.Entry.Code) && slices.Contains(rooted, scheme)
+		codes := siteCodes(s.Message)
+		return slices.Contains(rooted, scheme) && slices.Contains(codes, s.Entry.Code) && !slices.ContainsFunc(codes, func(c vocab.Code) bool { return !narrowing(c) })
 	})
 	if merged.Components != nil {
 		members := map[string][]report.Positioned{}

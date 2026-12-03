@@ -33,14 +33,18 @@ var (
 	errFactsLanguage   = errors.New("the report's facts document is about a language the report does not cover")
 	errFactsFinding    = errors.New("the report's facts document carries a finding the report names")
 	errFindingLanguage = errors.New("the report owns a finding or a stale record of a language its analyzer.languages does not name")
+	errDeclaration     = errors.New("the report owns a narrowing finding or a stale record about a declaration of another language")
 )
 
 // languageError is an input owning a record of a language its
 // analyzer.languages does not name, merge.md step 1 rule 11: a finding of its
 // findings, the finding of one of its edge evaluations, a finding its facts
 // document carries, or a stale record, whose language its symbol's scheme
-// names. Record is the record's code and symbol reference.
+// names. Record is the record's code and symbol reference. Err is
+// [errFindingLanguage], or [errDeclaration] where the language is the report's
+// and the record's declaration, by its reference's scheme, is another's.
 type languageError struct {
+	Err      error
 	Analyzer string
 	Language string
 	Record   string
@@ -48,11 +52,11 @@ type languageError struct {
 
 // Error names the report, the language and the record.
 func (e *languageError) Error() string {
-	return fmt.Sprintf("merge: %s: %v: %s, of %s", e.Analyzer, errFindingLanguage, e.Record, e.Language)
+	return fmt.Sprintf("merge: %s: %v: %s, of %s", e.Analyzer, e.Err, e.Record, e.Language)
 }
 
-// Unwrap is [errFindingLanguage].
-func (*languageError) Unwrap() error { return errFindingLanguage }
+// Unwrap is Err.
+func (e *languageError) Unwrap() error { return e.Err }
 
 // factsError is an input whose facts document the admission step refuses,
 // merge.md step 1 rules 8 to 10. Err is [errFactsAnalyzer],
@@ -339,22 +343,39 @@ func admitFacts(in *Input) error {
 // admitLanguages runs rule 11 over an input: every finding the report owns,
 // carried, pending on one of its edge evaluations or carried by its facts
 // document, and every stale record it carries, by its symbol's scheme, is of
-// a language its analyzer.languages names. An edge side's symbol is a peer
-// endpoint of the edge and is not read.
+// a language its analyzer.languages names. A narrowing finding's declaration,
+// by its reference's scheme, is of its own language, and so is a stale record's
+// entry where it names a symbol. An edge side's symbol is a peer endpoint of
+// the edge and is not read.
 func admitLanguages(in *Input) error {
 	r := in.Report
 	for _, f := range ownedFindings(in) {
+		record := string(f.Code) + " " + f.Symbol.Ref
 		if !slices.Contains(r.Analyzer.Languages, f.Language) {
-			return &languageError{Analyzer: r.Analyzer.Name, Language: string(f.Language), Record: string(f.Code) + " " + f.Symbol.Ref}
+			return &languageError{Err: errFindingLanguage, Analyzer: r.Analyzer.Name, Language: string(f.Language), Record: record}
+		}
+		if narrowing(f.Code) && schemeOf(f.Symbol.Ref) != string(f.Language) {
+			return &languageError{Err: errDeclaration, Analyzer: r.Analyzer.Name, Language: string(f.Language), Record: record}
 		}
 	}
 	for i := range r.StaleSuppressions {
 		s := &r.StaleSuppressions[i]
-		if scheme, _, _ := strings.Cut(s.Symbol, "://"); !slices.Contains(r.Analyzer.Languages, vocab.Language(scheme)) {
-			return &languageError{Analyzer: r.Analyzer.Name, Language: scheme, Record: string(s.Entry.Code) + " " + s.Symbol}
+		record := string(s.Entry.Code) + " " + s.Symbol
+		scheme := schemeOf(s.Symbol)
+		if !slices.Contains(r.Analyzer.Languages, vocab.Language(scheme)) {
+			return &languageError{Err: errFindingLanguage, Analyzer: r.Analyzer.Name, Language: scheme, Record: record}
+		}
+		if s.Entry.Symbol != "" && schemeOf(s.Entry.Symbol) != scheme {
+			return &languageError{Err: errDeclaration, Analyzer: r.Analyzer.Name, Language: scheme, Record: record + " " + s.Entry.Symbol}
 		}
 	}
 	return nil
+}
+
+// schemeOf is the language a symbol reference names by its scheme.
+func schemeOf(ref string) string {
+	scheme, _, _ := strings.Cut(ref, "://")
+	return scheme
 }
 
 // ownedFindings is every finding an input owns: its findings, the pending
