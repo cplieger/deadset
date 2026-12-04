@@ -70,9 +70,9 @@ func (s *InProcess) Admit(ctx context.Context, kept rundir.Entry, _ []string) er
 }
 
 // Produce reads the configuration files.Config holds and the target, and
-// writes the report at files.Report. A setup failure or a malformed
-// suppression ends it as the analyzer CLI contract's exit code would, with
-// the line a process would print.
+// writes the report at files.Report. A setup failure, a run failure or a
+// malformed suppression ends it as the analyzer CLI contract's exit code
+// would, with the line a process would print.
 func (s *InProcess) Produce(ctx context.Context, files Files) Outcome {
 	out := Outcome{Analyzer: schema.Name, Languages: []vocab.Language{vocab.Proto}, Digest: s.digest, Exit: -1}
 	refuse := func(err error) Outcome {
@@ -89,9 +89,13 @@ func (s *InProcess) Produce(ctx context.Context, files Files) Outcome {
 	}
 	result, err := schema.Read(ctx, &in)
 	var setup *schema.SetupError
+	var run *schema.RunError
 	switch {
 	case errors.As(err, &setup):
 		out.Exit, out.Printed = vocab.ExitFailure, []byte(vocab.SetupFailurePrefix+setup.Error()+"\n")
+		return refuse(fmt.Errorf("exited %d: %w", out.Exit, ErrExited))
+	case errors.As(err, &run):
+		out.Exit, out.Printed = vocab.ExitFailure, []byte(vocab.RunFailurePrefix+run.Error()+"\n")
 		return refuse(fmt.Errorf("exited %d: %w", out.Exit, ErrExited))
 	case errors.Is(err, suppress.ErrMalformed):
 		out.Exit, out.Printed = vocab.ExitUsage, []byte(err.Error()+"\n")

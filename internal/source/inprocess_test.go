@@ -29,11 +29,21 @@ func inProcessRun(t *testing.T, config string) (source.Outcome, rundir.Entry) {
 // over the entry once it is admitted.
 func inProcessRunWith(t *testing.T, config string, before func(rundir.Entry)) (source.Outcome, rundir.Entry) {
 	t.Helper()
+	return inProcessRunOver(t, config, map[string]string{"v1/ping.proto": pingProto}, before)
+}
+
+// inProcessRunOver is [inProcessRunWith] over a target holding files, each
+// named by its slash-separated target-relative path.
+func inProcessRunOver(t *testing.T, config string, files map[string]string, before func(rundir.Entry)) (source.Outcome, rundir.Entry) {
+	t.Helper()
 	target := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(target, "v1"), 0o750); err != nil {
-		t.Fatal(err)
+	for name, text := range files {
+		path := filepath.Join(target, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, path, []byte(text))
 	}
-	writeFile(t, filepath.Join(target, "v1", "ping.proto"), []byte(pingProto))
 	dir, err := rundir.Create(filepath.Join(t.TempDir(), "run"))
 	if err != nil {
 		t.Fatal(err)

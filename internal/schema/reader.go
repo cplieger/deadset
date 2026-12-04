@@ -56,8 +56,10 @@ func (e *SetupError) Error() string { return e.Class + ": " + e.Detail }
 
 // Read reads every schema file of the target. A target holding no schema file
 // and a directory proto.import_paths names that does not exist are each a
-// [*SetupError], a malformed suppression a [*suppress.MalformedError], and any
-// other error a failure to read the tree.
+// [*SetupError], a path the report would name that holds a character its path
+// form refuses a [*RunError] of the class unreportable-path, a malformed
+// suppression a [*suppress.MalformedError], and any other error a failure to
+// read the tree.
 func Read(ctx context.Context, in *Input) (*Result, error) {
 	root, openErr := os.OpenRoot(in.Target)
 	if openErr != nil {
@@ -69,6 +71,9 @@ func Read(ctx context.Context, in *Input) (*Result, error) {
 		return nil, err
 	}
 	r.generation()
+	if run := r.unreportablePaths(); run != nil {
+		return nil, run
+	}
 	r.declare()
 	r.exempt()
 	r.classify()

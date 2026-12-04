@@ -3,31 +3,35 @@
 package schema
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset-spec/v8/vocab"
 )
 
 // schemaFileClasses is one schema file name per class of character a reference
 // spells apart: a C0 control, a C1 control, a bidirectional control, the line
 // separator, a space, % and #. A report path holds each as the file name does,
 // and the report's path form refuses only a C0 control or DEL. A file system on
-// unix admits every one.
+// unix admits every one. A name the path form refuses ends the reading as the
+// run failure unreportable-path naming it as escaped.
 var schemaFileClasses = []struct {
 	label   string
 	name    string
-	refused bool
+	escaped string
 }{
-	{"c0-control", "a\x1bb.proto", true},
-	{"c1-control", "a\u009bb.proto", false},
-	{"bidi-control", "safe\u202e.proto", false},
-	{"line-separator", "a\u2028b.proto", false},
-	{"space", "a b.proto", false},
-	{"percent", "a%b.proto", false},
-	{"number-sign", "a#b.proto", false},
+	{"c0-control", "a\x1bb.proto", `a\u{1B}b.proto`},
+	{"delete", "a\x7fb.proto", `a\u{7F}b.proto`},
+	{"c1-control", "a\u009bb.proto", ""},
+	{"bidi-control", "safe\u202e.proto", ""},
+	{"line-separator", "a\u2028b.proto", ""},
+	{"space", "a b.proto", ""},
+	{"percent", "a%b.proto", ""},
+	{"number-sign", "a#b.proto", ""},
 }
 
 // schemaFileFindings is the report's findings over the tree of
@@ -38,8 +42,8 @@ var schemaFileFindings = []string{"DS9001 FILE:7", "stale DS1801 FILE:4"}
 
 // A schema file whose name holds any class of character the reference grammar
 // spells apart is read, and the report names it as the file system does, with the
-// same findings whatever the class; a report naming a C0 control breaks the
-// report's path form.
+// same findings whatever the class; a name holding a C0 control or DEL ends the
+// reading as unreportable-path, with no report.
 func TestASchemaFileNameOfEveryClassIsReportedAsTheFileNamesIt(t *testing.T) {
 	for _, class := range schemaFileClasses {
 		t.Run(class.label, func(t *testing.T) {
@@ -48,17 +52,15 @@ func TestASchemaFileNameOfEveryClassIsReportedAsTheFileNamesIt(t *testing.T) {
 				class.name: "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1801 -- bound to nothing\n\n" +
 					"message Hidden {\n  int32 n = 1; // deadset:ignore DS1802\n}\n",
 			}, Settings{})
-			if err == nil {
-				err = report.Validate(r.Report)
-			}
-			if class.refused {
-				if err == nil {
-					t.Fatal("the report naming the file is valid, want it refused by the path form")
-				}
+			if class.escaped != "" {
+				wantUnreportable(t, r, err, class.escaped)
 				return
 			}
 			if err != nil {
 				t.Fatalf("Read = %v", err)
+			}
+			if err := report.Validate(r.Report); err != nil {
+				t.Fatalf("the report is invalid: %v", err)
 			}
 			got := make([]string, len(r.Report.Findings))
 			for i := range r.Report.Findings {
@@ -76,6 +78,51 @@ func TestASchemaFileNameOfEveryClassIsReportedAsTheFileNamesIt(t *testing.T) {
 			if !slices.Equal(got, want) {
 				t.Errorf("the report holds\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
+		})
+	}
+}
+
+// wantUnreportable holds a reading to the run failure unreportable-path naming
+// exactly the escaped paths, and no result.
+func wantUnreportable(t *testing.T, r *Result, err error, escaped ...string) {
+	t.Helper()
+	var run *RunError
+	if !errors.As(err, &run) || run.Class != vocab.RunUnreportablePath || r != nil {
+		t.Fatalf("Read = %v, %v; want the run failure %s and no result", r != nil, err, vocab.RunUnreportablePath)
+	}
+	for _, name := range escaped {
+		if !strings.Contains(run.Detail, " "+name+" ") && !strings.Contains(run.Detail, " "+name+",") {
+			t.Errorf("the failure %q does not name %s", run.Detail, name)
+		}
+	}
+	if strings.ContainsFunc(run.Detail, func(c rune) bool { return c <= 0x1f || c == 0x7f }) {
+		t.Errorf("the failure %q holds a raw C0 or DEL character", run.Detail)
+	}
+}
+
+// A path the report would name ends the reading as unreportable-path whichever
+// component holds the character and whether or not the file holds a finding,
+// and the failure names every such path: a schema file under a directory whose
+// name holds one, a schema file with no declaration, and a note's path, the
+// out directory a generation configuration names.
+func TestEveryPathTheReportWouldNameIsHeldToThePathForm(t *testing.T) {
+	plain := "syntax = \"proto3\";\npackage v1;\n\nmessage Kept {}\n"
+	for _, c := range []struct {
+		label   string
+		files   map[string]string
+		escaped []string
+	}{
+		{"parent-directory", map[string]string{"v1/plain.proto": plain, "d\x01/x.proto": plain}, []string{`d\u{1}/x.proto`}},
+		{"no-finding", map[string]string{"v1/plain.proto": plain, "e\x02.proto": "syntax = \"proto3\";\npackage v2;\n"}, []string{`e\u{2}.proto`}},
+		{"every-path", map[string]string{"v1/plain.proto": plain, "a\x03.proto": plain, "b\x04.proto": plain}, []string{`a\u{3}.proto`, `b\u{4}.proto`}},
+		{"note-path", map[string]string{
+			"v1/plain.proto": plain,
+			"buf.gen.yaml":   "version: v2\nplugins:\n  - local: protoc-gen-go\n    out: gen\x05\n",
+		}, []string{`gen\u{5}`}},
+	} {
+		t.Run(c.label, func(t *testing.T) {
+			r, err := readTreeOrError(t, c.files, Settings{})
+			wantUnreportable(t, r, err, c.escaped...)
 		})
 	}
 }
