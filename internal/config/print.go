@@ -59,9 +59,10 @@ func (r *Resolved) Print(w io.Writer) error {
 
 // Split returns the configuration document an analyzer claiming languages
 // receives, in the form Print writes: every key the setting table delivers to
-// one of the languages, and the provenance of each setting it holds.
+// one of the languages, and the provenance of each setting it holds, with
+// reporters.finite set where the merged report keeps a positive maximum.
 func (r *Resolved) Split(languages ...vocab.Language) ([]byte, error) {
-	return r.render(func(key *vocab.ConfigKey) bool {
+	return r.finite().render(func(key *vocab.ConfigKey) bool {
 		return slices.ContainsFunc(languages, key.DeliveredTo)
 	})
 }

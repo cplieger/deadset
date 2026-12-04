@@ -49,7 +49,7 @@ The keys are those of the contract's [configuration schema](https://github.com/c
 | `reporters.formats` | `["text"]` | The formats, at least one |
 | `reporters.fail_on` | `deny` | The lowest severity that fails the run |
 | `reporters.sort` | `position` | `position`, or `size` to list the largest deletion first |
-| `reporters.max_findings` | `0` | The most findings the report lists. `0` lists every one, and the exit code always counts every finding |
+| `reporters.max_findings` | `0` | The most findings the report lists. `0` lists every one, and the exit code always counts every finding. A positive count turns off the published-API ceiling for every analyzer, so the limited report keeps the findings it would keep without it |
 
 ## Documents at the target root
 

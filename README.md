@@ -81,7 +81,7 @@ deadset analyze --target=lib --scope=scope.json
 }
 ```
 
-With every declared consumer loaded and `consumers.complete` set to `true` in `deadset.json`, the library's findings are `certain`. Without that declaration, or with no scope document, an unused export of the published API, and every finding that falls with it, is `possible` and hidden by default, because a consumer the scope does not name may call it. Because deadset never fetches a consumer, check each one out first. [Libraries and their consumers](docs/scope.md) gives the rules.
+With every declared consumer loaded and `consumers.complete` set to `true` in `deadset.json`, an unused export of the published API can be `certain`, though other evidence, such as a name literal, can still lower a finding. Without that declaration, or with no scope document, such an export and every finding that falls with it is at most `possible`, because a consumer the scope does not name may call it. The default minimum confidence, `probable`, hides a `possible` finding, and `--min-confidence=possible` shows it. Because deadset never fetches a consumer, check each one out first. [Libraries and their consumers](docs/scope.md) gives the rules.
 
 ## API
 

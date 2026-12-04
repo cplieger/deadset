@@ -116,7 +116,7 @@ func TestSplit_withholdsTheReporterSettingsTheMergedReportTakes(t *testing.T) {
 				t.Errorf("Split(%v) names the source of reporters.%s, %q, which it does not hold", languages, key, source)
 			}
 		}
-		want := map[string]any{"sort": "size", "cascade": "roots", "fail_on": "warn"}
+		want := map[string]any{"sort": "size", "cascade": "roots", "finite": true, "fail_on": "warn"}
 		if !reflect.DeepEqual(reporters, want) {
 			t.Errorf("Split(%v) reporters = %v, want %v", languages, reporters, want)
 		}
@@ -162,6 +162,45 @@ func TestSplit_readsBackAsTheValuesItHolds(t *testing.T) {
 	for key, value := range split {
 		if !reflect.DeepEqual(reread[key], value) {
 			t.Errorf("the split for ts read back holds %s = %v, want %v", key, reread[key], value)
+		}
+	}
+}
+
+// deadset applies a positive maximum finding count to the merged report alone, so
+// it hands every analyzer reporters.finite in its place, from the maximum's source,
+// and an analyzer then answers as for a finite report of its own.
+func TestSplit_marksAFiniteMergedReportForEveryAnalyzer(t *testing.T) {
+	t.Parallel()
+
+	for document, want := range map[string]bool{
+		`{"target": {"kind": "library"}, "reporters": {"max_findings": 5}}`: true,
+		`{"target": {"kind": "library"}, "reporters": {"max_findings": 0}}`: false,
+		`{"target": {"kind": "library"}}`:                                   false,
+	} {
+		r, err := config.Resolve(fromRepository(document))
+		if err != nil {
+			t.Fatalf("Setup: Resolve(%s) = error %v", document, err)
+		}
+		for _, languages := range [][]vocab.Language{{vocab.Go}, {vocab.TS}, {vocab.Go, vocab.TS}} {
+			split, err := r.Split(languages...)
+			if err != nil {
+				t.Fatalf("Split(%v) = error %v", languages, err)
+			}
+			got := decodePrinted(t, split)
+			reporters, _ := got.Values["reporters"].(map[string]any)
+			if finite, _ := reporters["finite"].(bool); finite != want {
+				t.Errorf("Split(%v) over %s holds reporters.finite = %v, want %v\n%s", languages, document, reporters["finite"], want, split)
+			}
+			wantSource := "default"
+			if want {
+				wantSource = got.Provenance["reporters.max_findings"]
+				if wantSource == "" {
+					wantSource = r.Provenance(vocab.KeyReportersMaxFindings)
+				}
+			}
+			if source := got.Provenance["reporters.finite"]; source != wantSource {
+				t.Errorf("Split(%v) over %s names reporters.finite's source %q, want %q", languages, document, source, wantSource)
+			}
 		}
 	}
 }

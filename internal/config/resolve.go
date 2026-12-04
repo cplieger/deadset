@@ -105,6 +105,23 @@ func Resolve(in *Inputs) (*Resolved, error) {
 	return r, nil
 }
 
+// finite is r with reporters.finite set where the merged report keeps a positive
+// maximum finding count, from the source that set the maximum, and r itself
+// otherwise: deadset applies that maximum to the merged report alone, so every
+// analyzer it runs answers as it would for a finite report of its own, with no
+// published-API ceiling. The resolved configuration deadset prints is r's.
+func (r *Resolved) finite() *Resolved {
+	if r.Config.Reporters.MaxFindings <= 0 {
+		return r
+	}
+	held := *r
+	held.values = maps.Clone(r.values)
+	held.provenance = maps.Clone(r.provenance)
+	held.values[vocab.KeyReportersFinite] = json.RawMessage("true")
+	held.provenance[string(vocab.KeyReportersFinite)] = r.provenance[string(vocab.KeyReportersMaxFindings)]
+	return &held
+}
+
 // readSources reads and checks the sources one resolution carries, in the
 // order they outrank each other, skipping each it does not carry. A flag is
 // checked as the one-setting document it supplies.
