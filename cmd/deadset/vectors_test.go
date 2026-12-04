@@ -11,7 +11,7 @@ import (
 )
 
 // TestCommandLineVectors runs every command-line vector naming this product
-// through the built command; a pending case reports what it awaits.
+// through the built command, and fails on any case that fails.
 func TestCommandLineVectors(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), run.Product)
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, ".")

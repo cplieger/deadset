@@ -118,15 +118,6 @@ func TestPublishedConfigurationVectors(t *testing.T) {
 			t.Parallel()
 
 			dir := path.Join("vectors/config", name)
-			var declared struct {
-				Pending string `json:"pending"`
-			}
-			if err := json.Unmarshal(caseFile(t, dir, "case.json"), &declared); err != nil {
-				t.Fatalf("Setup: decode %s/case.json: %v", dir, err)
-			}
-			if declared.Pending != "" {
-				t.Skipf("case %s is pending: %s", name, declared.Pending)
-			}
 			in := &config.Inputs{
 				Repository: config.Document{Path: "repository.json", Data: caseFile(t, dir, "repository.json")},
 				Central:    config.Document{Path: "central.json", Data: caseFile(t, dir, "central.json")},
