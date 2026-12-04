@@ -88,8 +88,8 @@ func (r *reading) entries(ctx context.Context) ([]suppress.Record, []suppress.Re
 }
 
 // decide decides the records against every record's pending finding, would,
-// each at its declaration's confidence and withheld by the dial that withholds
-// it, and holds each record whose finding they withhold or that a record marks.
+// each at its declaration's confidence and withheld by the unread schema file
+// or the dial that withholds it, and holds each record whose finding they withhold or that a record marks.
 func (r *reading) decide(records []suppress.Record) (*suppress.Ledger, []suppress.Finding) {
 	var would []suppress.Finding
 	var held []*decl
@@ -99,7 +99,7 @@ func (r *reading) decide(records []suppress.Record) (*suppress.Ledger, []suppres
 			code := codeOf[d.kind]
 			would = append(would, suppress.Finding{
 				Code: code, SymbolKind: d.kind, Ref: d.ref, Path: d.file.rel, File: d.file.rel, Decl: key(d), ID: key(d),
-				Confidence: d.class, Withheld: r.dialed(code, d.class),
+				Confidence: d.class, Withheld: r.pending(code, d.class),
 			})
 			held = append(held, d)
 			byKey[key(d)] = d
@@ -119,6 +119,16 @@ func (r *reading) decide(records []suppress.Record) (*suppress.Ledger, []suppres
 		}
 	}
 	return ledger, would
+}
+
+// pending is what withholds a pending finding of code at confidence class:
+// a schema file of the target not read cleanly (schemas.4) before the dials,
+// so a record that claims the finding is dormant while one is.
+func (r *reading) pending(code vocab.Code, class vocab.Class) suppress.Withholding {
+	if len(r.unclean) > 0 {
+		return suppress.WithheldByUnreadSchema
+	}
+	return r.dialed(code, class)
 }
 
 // dialed is the dial that withholds a finding of code at confidence class, the

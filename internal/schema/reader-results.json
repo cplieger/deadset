@@ -7,8 +7,8 @@
   },
   "result": "pass",
   "totals": {
-    "fixtures": 51,
-    "pass": 51,
+    "fixtures": 52,
+    "pass": 52,
     "gap": 0,
     "fail": 0,
     "pending": 0
@@ -318,6 +318,46 @@
       "fixture": "proto-well-known-copy-outside-the-buf-modules",
       "result": "pass",
       "expectations": [],
+      "unexpected": []
+    },
+    {
+      "fixture": "unclean-schema-record-is-dormant",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "BadEntry",
+          "result": "pass",
+          "actual": {
+            "report": "none"
+          }
+        },
+        {
+          "symbol": "RetiredEntry",
+          "result": "pass",
+          "actual": {
+            "report": "DS9003",
+            "symbol_kind": "suppression",
+            "confidence": "certain",
+            "details": {
+              "mechanism": "ignore"
+            },
+            "beside": [
+              {
+                "code": "DS1802",
+                "confidence": "possible",
+                "withheld": "a schema file not read cleanly"
+              }
+            ]
+          }
+        },
+        {
+          "symbol": "SpareDirective",
+          "result": "pass",
+          "actual": {
+            "report": "none"
+          }
+        }
+      ],
       "unexpected": []
     }
   ]
