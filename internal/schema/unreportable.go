@@ -1,7 +1,9 @@
 package schema
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -84,5 +86,21 @@ func unreportablePathsOf(paths []string) *RunError {
 	return &RunError{Class: vocab.RunUnreportablePath, Detail: fmt.Sprintf(
 		"a report of the target cannot name %s, since each holds a character in U+0000 to U+001F or U+007F, written here as \\u{H}; rename each such file or directory",
 		strings.Join(named, ", "),
+	)}
+}
+
+// unreadableSchema is the setup failure unreadable-document for a schema file of
+// the program whose read failed (analysis.3, setup-failures.9): the run ends
+// before any finding list rather than reading the program without it, which
+// would drop the references it makes. The path is the target-relative one, with
+// each character the path form refuses escaped.
+func unreadableSchema(rel string, err error) *SetupError {
+	reason := err.Error()
+	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+		reason = pathErr.Err.Error()
+	}
+	return &SetupError{Class: vocab.SetupUnreadableDocument, Detail: fmt.Sprintf(
+		"%s: a source file of the program the run cannot read: %s: make it a regular file inside the target root that the run can read, or remove it",
+		escapePath(rel), reason,
 	)}
 }

@@ -5,6 +5,7 @@ package schema
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -146,5 +147,36 @@ func TestAConfigurationDocumentAFindingWouldNameIsHeldToThePathForm(t *testing.T
 	wantUnreportable(t, r, err, `c\u{1}.json`)
 	if _, err := read([]string{"proto://v1#Kept"}); err != nil {
 		t.Errorf("Read with every root matched = %v, want the reading", err)
+	}
+}
+
+// A schema file of the program the reading cannot open ends it with the setup
+// failure unreadable-document naming the file (analysis.3, setup-failures.9),
+// rather than a fault that tells the user to reinstall. A mode of 0 binds only a
+// user other than root, so the case runs as one.
+func TestASchemaFileTheReadingCannotOpenIsUnreadableDocument(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of mode 0")
+	}
+	target := writeTree(t, map[string]string{
+		"v1/a.proto": "syntax = \"proto3\";\npackage v1;\nimport \"v1/b.proto\";\n\nmessage Ping { Inner i = 1; }\n",
+		"v1/b.proto": "syntax = \"proto3\";\npackage v1;\n\nmessage Inner {}\n",
+	})
+	unread := filepath.Join(target, "v1", "b.proto")
+	if err := os.Chmod(unread, 0); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(unread, 0o600) })
+	r, err := Read(t.Context(), &Input{
+		Target: target, Version: "1.0.0", Analyzed: []vocab.Language{vocab.Go, vocab.TS},
+		Settings:    Settings{MinConfidence: vocab.Possible},
+		Conformance: report.Conformance{CorpusVersion: "6.0.0", Result: report.ResultPass, Digest: "sha256:" + strings.Repeat("0", 64)},
+	})
+	var setup *SetupError
+	if !errors.As(err, &setup) || setup.Class != vocab.SetupUnreadableDocument || r != nil {
+		t.Fatalf("Read = %v, %v; want the setup failure %s and no result", r != nil, err, vocab.SetupUnreadableDocument)
+	}
+	if !strings.HasPrefix(setup.Detail, "v1/b.proto: a source file of the program the run cannot read: ") {
+		t.Errorf("the failure %q does not name v1/b.proto first", setup.Detail)
 	}
 }

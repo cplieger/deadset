@@ -180,7 +180,7 @@ func (r *reading) place(roots []importRoot) (*placement, error) {
 		}
 		var err error
 		if f.src, err = fs.ReadFile(r.tree, f.rel); err != nil {
-			return nil, fmt.Errorf("schema: %w", err)
+			return nil, unreadableSchema(f.rel, err)
 		}
 		if held {
 			p.held[f.rel] = f.importPath
