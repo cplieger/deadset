@@ -5,6 +5,7 @@ package schema
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -124,5 +125,26 @@ func TestEveryPathTheReportWouldNameIsHeldToThePathForm(t *testing.T) {
 			r, err := readTreeOrError(t, c.files, Settings{})
 			wantUnreportable(t, r, err, c.escaped...)
 		})
+	}
+}
+
+// A configuration document whose name holds a character the path form refuses
+// ends the reading as unreportable-path where a configuration finding would name
+// it at its position: a central configuration below the target that declares a
+// root matching nothing. The same document with every root matched reads.
+func TestAConfigurationDocumentAFindingWouldNameIsHeldToThePathForm(t *testing.T) {
+	plain := "syntax = \"proto3\";\npackage v1;\n\nmessage Kept {}\n"
+	target := writeTree(t, map[string]string{"v1/plain.proto": plain, "c\x01.json": "{}"})
+	read := func(roots []string) (*Result, error) {
+		return Read(t.Context(), &Input{
+			Target: target, Version: "1.0.0", Analyzed: []vocab.Language{vocab.Go, vocab.TS},
+			Settings:    Settings{MinConfidence: vocab.Possible, Roots: roots, RootsSource: "central: " + filepath.Join(target, "c\x01.json")},
+			Conformance: report.Conformance{CorpusVersion: "6.0.0", Result: report.ResultPass, Digest: "sha256:" + strings.Repeat("0", 64)},
+		})
+	}
+	r, err := read([]string{"proto://v1#Nothing"})
+	wantUnreportable(t, r, err, `c\u{1}.json`)
+	if _, err := read([]string{"proto://v1#Kept"}); err != nil {
+		t.Errorf("Read with every root matched = %v, want the reading", err)
 	}
 }

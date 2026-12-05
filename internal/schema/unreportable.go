@@ -43,17 +43,38 @@ func escapePath(name string) string {
 // does. It runs once every path is known and before any declaration is read,
 // so no finding list is written beside it.
 func (r *reading) unreportablePaths() *RunError {
+	paths := make([]string, 0, len(r.files)+len(r.notes))
+	for _, f := range r.files {
+		paths = append(paths, f.rel)
+	}
+	for _, n := range r.notes {
+		paths = append(paths, n.Path)
+	}
+	return unreportablePathsOf(paths)
+}
+
+// unreportableFindings is the run failure unreportable-path over the position of
+// every finding of the configuration family, which names the configuration
+// document that declared its key: a central configuration below the target may
+// hold a character the path form refuses. It runs once every such finding is
+// made and before the report is built.
+func (r *reading) unreportableFindings() *RunError {
+	paths := make([]string, 0, len(r.checks))
+	for i := range r.checks {
+		paths = append(paths, r.checks[i].Position.Path)
+	}
+	return unreportablePathsOf(paths)
+}
+
+// unreportablePathsOf is the run failure unreportable-path naming every path of
+// paths that holds a character the path form refuses, each escaped, sorted and
+// named once, or nil where none does.
+func unreportablePathsOf(paths []string) *RunError {
 	var named []string
-	add := func(p string) {
+	for _, p := range paths {
 		if strings.ContainsFunc(p, unreportable) {
 			named = append(named, escapePath(p))
 		}
-	}
-	for _, f := range r.files {
-		add(f.rel)
-	}
-	for _, n := range r.notes {
-		add(n.Path)
 	}
 	if len(named) == 0 {
 		return nil

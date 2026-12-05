@@ -85,6 +85,9 @@ func Read(ctx context.Context, in *Input) (*Result, error) {
 	}
 	r.withhold()
 	r.mint()
+	if run := r.unreportableFindings(); run != nil {
+		return nil, run
+	}
 	evaluations, err := r.edges(ctx)
 	if err != nil {
 		return nil, err
