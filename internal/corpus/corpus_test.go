@@ -1,9 +1,11 @@
 package corpus_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
@@ -12,11 +14,41 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// commands are the products this repository builds that answer the corpus as
-// a process, by language: the run finds each on PATH.
-var commands = map[string]string{
-	string(vocab.Go): "deadset-go",
-	string(vocab.TS): "deadset-ts",
+// tsVariable names the deadset-ts executable built from this tree; the TS
+// cases skip where it is unset, since go test cannot build the npm package.
+const tsVariable = "DEADSET_TS"
+
+// commands are the executables that answer the corpus as a process, by
+// language: TestMain builds deadset-go from this tree.
+var commands = map[string]string{}
+
+func TestMain(m *testing.M) {
+	os.Exit(run(m))
+}
+
+// run is TestMain's body, written so that the removal of the binary runs
+// before the exit.
+func run(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "deadset-corpus")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create the binary directory: %v\n", err)
+		return 1
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	binary := filepath.Join(dir, "deadset-go")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", binary, "../../cmd/deadset-go")
+	if out, err := build.CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "build deadset-go: %v\n%s", err, out)
+		return 1
+	}
+	commands[string(vocab.Go)] = binary
+	if ts := os.Getenv(tsVariable); ts != "" {
+		commands[string(vocab.TS)] = ts
+	}
+	return m.Run()
 }
 
 // gapsFiles are the gaps documents the products declare, by language.
@@ -51,9 +83,9 @@ func answerFixture(t *testing.T, fixture, language string) {
 	if language == string(vocab.Proto) {
 		analyzer.InProcess = protocorpus.Answer
 	} else {
-		command, err := exec.LookPath(commands[language])
-		if err != nil {
-			t.Skipf("%s is not on PATH", commands[language])
+		command, ok := commands[language]
+		if !ok {
+			t.Skipf("%s is not set", tsVariable)
 		}
 		analyzer.Command = []string{command}
 	}

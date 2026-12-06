@@ -7,6 +7,7 @@
 #7 internal/corpus TestCorpus/dead-store-overwritten-on-every-branch, member-held-only-by-a-possible-class: the fixture is pending
 #8 TestRegenerateProtoFixtures, TestRegenerateProtocOracle: regenerators that run only where their tools are set
 #9 internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange: the case carries no record the planted field changes
+#a internal/corpus TestCorpus/<fixture>/ts skips where DEADSET_TS is unset; this list holds a run with it set to the tree's deadset-ts
 github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant
 github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_directory_the_load_reads_and_the_user_cannot_list
 github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open
