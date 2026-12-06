@@ -1,0 +1,22 @@
+{
+  "target": {
+    "kind": "application"
+  },
+  "ts": {
+    "injection_registrations": [
+      {
+        "module": "@example/container",
+        "name": "Container.bind"
+      },
+      {
+        "module": "@example/container",
+        "name": "Module"
+      }
+    ]
+  },
+  "exemptions": {
+    "disabled": [
+      "serialization-contract"
+    ]
+  }
+}

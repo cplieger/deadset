@@ -1,0 +1,35 @@
+{
+  "name": "proto-field-read-by-getter",
+  "description": "A hand call of a getter reaches the getter, and the getter's read reaches its field, so both consumers of the field are live; the getter of a field hand code only writes is unreferenced, as is that field.",
+  "rules": ["references-go.9"],
+  "languages": ["go"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "facts": [
+    {
+      "symbol": "PingRequest.number",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.number",
+      "state": "live"
+    },
+    {
+      "symbol": "PingRequest.text",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.text",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "PingRequest.GetNumber",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.number",
+      "state": "live"
+    },
+    {
+      "symbol": "PingRequest.GetText",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.text",
+      "state": "unreferenced"
+    }
+  ],
+  "expect": []
+}

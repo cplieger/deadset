@@ -1,0 +1,11 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "touch": "@TARGET@/started",
+      "sleep_seconds": 60
+    }
+  ]
+}

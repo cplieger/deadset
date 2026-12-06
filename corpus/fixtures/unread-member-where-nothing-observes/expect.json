@@ -1,0 +1,18 @@
+{
+  "name": "unread-member-where-nothing-observes",
+  "description": "A program with no serializer, no key enumeration, no spread and no call of a function whose body the analysis does not read still holds back every data member: a value's static type does not bound the members its runtime object carries, and the open retention asks for no observing operation, so a data member nothing reads is retained rather than reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Counter.unused",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "symbols": {
+    "Bridge": { "file": "target/bridge.js", "line": 1 },
+    "dispatch": { "file": "target/bridge.js", "line": 2 },
+    "declarations": { "file": "target/bridge.d.ts", "line": 1 }
+  }
+}

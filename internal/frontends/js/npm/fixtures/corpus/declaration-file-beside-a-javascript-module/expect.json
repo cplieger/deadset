@@ -1,0 +1,53 @@
+{
+  "name": "declaration-file-beside-a-javascript-module",
+  "description": "A declaration file x.d.ts written beside a source module x.js types it, for a JavaScript entry file the runtime runs and a TypeScript test file alike: the compiler resolves an import of the source module to the declaration file, while the runtime loads the source module, so the analysis sees the source module's uses only through the declaration file and withholds every finding on the source module and its declarations, as it withholds a finding at allow. The source module and every export of it get no finding. The declaration file is judged as any other file: its function nothing imports is reported, and so is the export keyword of an interface only its own file names.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "entry_files": [
+    "view.js"
+  ],
+  "rules": [
+    "references-ts.45"
+  ],
+  "expect": [
+    {
+      "symbol": "views",
+      "report": "none"
+    },
+    {
+      "symbol": "view",
+      "report": "none"
+    },
+    {
+      "symbol": "spare",
+      "report": "none"
+    },
+    {
+      "symbol": "undeclared",
+      "report": "none"
+    },
+    {
+      "symbol": "Options",
+      "report": "DS1503",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface",
+      "details": {
+        "narrower_visibility": "file"
+      }
+    },
+    {
+      "symbol": "declaredView",
+      "report": "none"
+    },
+    {
+      "symbol": "declaredSpare",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ]
+}

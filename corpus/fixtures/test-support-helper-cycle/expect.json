@@ -1,0 +1,46 @@
+{
+  "name": "test-support-helper-cycle",
+  "description": "Test-support code is the largest set of files the definition admits, so two helper files that import each other and that only a test reaches are both test code, although each one's importers include the other. The helper a test calls and the helper only the other helper calls are live and reported under no code, a production function only the second helper file calls is reported as test-only use in a component of its own, because a reference from test-support code is a test reference, and a helper function nothing calls is reported under the unused code its visibility selects.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Live",
+      "report": "none"
+    },
+    {
+      "symbol": "Seed",
+      "report": "DS1102",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting",
+      "component": {
+        "root": true,
+        "symbol_count": 1
+      }
+    },
+    {
+      "symbol": "NewService",
+      "report": "none"
+    },
+    {
+      "symbol": "Label",
+      "report": "none"
+    },
+    {
+      "symbol": "Open",
+      "report": "none"
+    },
+    {
+      "symbol": "Unused",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

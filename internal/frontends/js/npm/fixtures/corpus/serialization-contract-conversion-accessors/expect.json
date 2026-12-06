@@ -1,0 +1,31 @@
+{
+  "name": "serialization-contract-conversion-accessors",
+  "description": "A toJSON member declared as a getter, on a class or on an interface a serialized value carries, is retained as a toJSON method is, because a serializer reads the name and calls what it answers. The program holds an observing operation, so the open retention of references-ts.41 holds back every other data member as well, any other getter of a serialized class included.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Odd.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Odd.label",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Shape.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

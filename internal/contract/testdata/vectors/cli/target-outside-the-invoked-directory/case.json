@@ -1,0 +1,32 @@
+{
+  "description": "A report names its target relative to the directory the run was invoked from, so a target outside that directory has no spelling the report admits: the run ends with exit code 3 and the run failure unreportable-path, and no report is written.",
+  "products": [
+    "deadset-go",
+    "deadset-ts"
+  ],
+  "rename": {
+    "go.mod.txt": "go.mod",
+    "main.go.txt": "main.go"
+  },
+  "argv": [
+    "analyze",
+    "--target=@OUT@",
+    "--config=@TARGET@/deadset.json",
+    "--report=@OUT@/report.json"
+  ],
+  "argv_by_product": {
+    "deadset-go": [
+      "analyze",
+      "--target=..",
+      "--config=@TARGET@/deadset.json",
+      "--report=@OUT@/report.json"
+    ]
+  },
+  "expect": {
+    "exit": 3,
+    "stderr_contains": [
+      "run failure: unreportable-path: "
+    ],
+    "report": "absent"
+  }
+}

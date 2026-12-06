@@ -1,0 +1,20 @@
+{
+  "symbols": {
+    "FakeContext": {
+      "file": "target/src/fake.ts",
+      "line": 1
+    },
+    "FakeContext.state": {
+      "file": "target/src/fake.ts",
+      "line": 2
+    },
+    "FakeContext.close": {
+      "file": "target/src/fake.ts",
+      "line": 4
+    },
+    "ContextLike": {
+      "file": "target/src/sound.ts",
+      "line": 1
+    }
+  }
+}

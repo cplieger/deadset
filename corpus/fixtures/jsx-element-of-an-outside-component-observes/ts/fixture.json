@@ -1,0 +1,8 @@
+{
+  "symbols": {
+    "Payload.wire": {
+      "file": "target/main.tsx",
+      "line": 4
+    }
+  }
+}

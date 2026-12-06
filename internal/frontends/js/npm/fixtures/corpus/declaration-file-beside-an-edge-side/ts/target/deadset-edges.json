@@ -1,0 +1,9 @@
+{
+  "description": "A host in another language calls the script function dispatch by name.",
+  "edges": {
+    "host/dispatch": {
+      "provides": "ts://@example/target/bridge.js#dispatch",
+      "used_by": "go://example.com/app/host#Caller"
+    }
+  }
+}

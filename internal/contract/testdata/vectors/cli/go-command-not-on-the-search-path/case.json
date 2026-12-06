@@ -1,0 +1,27 @@
+{
+  "description": "A run whose search path holds no go command ends with exit code 3 and the run failure missing-toolchain naming the command and the search path, before any report is written.",
+  "products": [
+    "deadset-go"
+  ],
+  "rename": {
+    "go.mod.txt": "go.mod",
+    "main.go.txt": "main.go"
+  },
+  "env": {
+    "PATH": "@TARGET@/no-go-command-here"
+  },
+  "argv": [
+    "analyze",
+    "--target=@TARGET@",
+    "--report=@OUT@/report.json"
+  ],
+  "expect": {
+    "exit": 3,
+    "stderr_contains": [
+      "run failure: missing-toolchain: ",
+      "the go command",
+      "no-go-command-here\""
+    ],
+    "report": "absent"
+  }
+}

@@ -1,0 +1,33 @@
+The Go rendering: one module holding a command and its test, under a declared
+matrix of android/amd64 alone, a platform the toolchain links only externally.
+
+-- fixture.json --
+{
+  "configurations": ["android-amd64"],
+  "symbols": {
+    "greeting": { "file": "target/main.go", "line": 5 },
+    "spare": { "file": "target/main.go", "line": 7 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { println(greeting()) }
+
+func greeting() string { return "hello" }
+
+func spare() {}
+-- target/main_test.go --
+package main
+
+import "testing"
+
+func TestGreeting(t *testing.T) {
+	if greeting() == "" {
+		t.Fatal("greeting() is empty")
+	}
+}

@@ -1,0 +1,36 @@
+{
+  "name": "private-member-unread",
+  "description": "A private member the constructor writes and nothing reads is reported as a write-only symbol, and a private member nothing names at all is reported as an unused member. A member declared with the private modifier and reached by name through a string index is retained instead, because that access is a name match rather than a reference.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "disabled_exemptions": [
+    {
+      "class": "serialization-contract",
+      "reason": "Isolates DS1003, DS1301 and the reflective-lookup class; serialization-contract's open retention is pinned by its own fixtures."
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "UnreadPrivate",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain"
+    },
+    {
+      "symbol": "UnreferencedPrivate",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "ReachedByStringIndex",
+      "report": "none",
+      "retained_by": [
+        "reflective-lookup"
+      ]
+    }
+  ]
+}

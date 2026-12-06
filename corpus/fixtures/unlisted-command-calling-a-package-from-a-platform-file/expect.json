@@ -1,0 +1,44 @@
+{
+  "name": "unlisted-command-calling-a-package-from-a-platform-file",
+  "description": "A command a declared configuration leaves unread, because its platform links only externally, counts no reference there, and its file built only for that platform calls an export of the target that no other configuration's build calls. Every export of a package of the target that such a file imports is possible, so that export is reported at possible and never certain, while an export of a package only files the run counts import is reported certain.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "closed_world": [
+    "matrix"
+  ],
+  "min_confidence": "possible",
+  "notes": [
+    {
+      "kind": "unlisted-command",
+      "path": "."
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "Used",
+      "report": "none"
+    },
+    {
+      "symbol": "Mobile",
+      "report": "DS1001",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Name",
+      "report": "none"
+    },
+    {
+      "symbol": "Extra",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

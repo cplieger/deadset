@@ -1,0 +1,31 @@
+{
+  "name": "@cplieger/deadset-ts-starters",
+  "private": true,
+  "type": "module",
+  "description": "The pinned generators of the official starter projects the convention rows are checked against, and the pinned version of each row's enabling package. Nothing installs this manifest: the starter test runs each generator at the version here and sets the enabling package to the version here.",
+  "devDependencies": {
+    "@builder.io/qwik-city": "1.20.4",
+    "@react-router/dev": "8.5.3",
+    "@remix-run/dev": "2.17.5",
+    "@solidjs/start": "2.2.4",
+    "@sveltejs/kit": "3.4.1",
+    "astro": "7.4.14",
+    "create-astro": "5.3.3",
+    "create-expo-app": "5.0.0",
+    "create-next-app": "16.5.0",
+    "create-nuxt": "4.1.1",
+    "create-qwik": "1.20.4",
+    "create-react-router": "8.5.3",
+    "create-remix": "2.16.8",
+    "create-solid": "0.13.0",
+    "create-storybook": "10.6.10",
+    "create-vite": "9.4.0",
+    "expo-router": "58.0.34",
+    "next": "16.5.0",
+    "nuxt": "4.7.1",
+    "storybook": "10.6.10",
+    "sv": "1.7.1",
+    "sv-sveltekit-2": "npm:sv@0.17.1",
+    "sveltekit-2": "npm:@sveltejs/kit@2.70.3"
+  }
+}

@@ -1,0 +1,296 @@
+The same eleven types as the firing archive, declared the same way, each handed to a
+declaration of the target whose parameter is typed as the value's own type instead of
+to its destination. Nothing in this archive flows into reflection, an encoder, a
+template engine, a scan, the sort interface or a logging call, nothing crosses out of
+the analysis through a parameter typed as an interface, and the one type converted to
+the log-value interface reaches the class by that conversion no more than the others,
+so the class records nothing. One value reaches a parameter typed as an interface
+carrying a map of pointers, which is no struct value and no pointer to one.
+
+-- go.mod --
+module example.com/flow
+
+go 1.27.1
+-- json.go --
+package flow
+
+// JSONPayload reaches no encoder.
+type JSONPayload struct {
+	Name   string `json:"name"`
+	Extra  int
+	secret string `json:"secret"`
+}
+
+// Describe is exported.
+func (p JSONPayload) Describe() string { return p.Name }
+
+func (p JSONPayload) hidden() int { return p.Extra }
+
+// StoreJSON hands a value to a declaration of the target typed as the value's own type.
+func StoreJSON(p JSONPayload) { keptJSONPayload = p }
+
+// keptJSONPayload is where the value goes, which crosses no boundary of the analysis.
+var keptJSONPayload JSONPayload
+-- xml.go --
+package flow
+
+// XMLPayload reaches no encoder.
+type XMLPayload struct {
+	Name   string `xml:"name"`
+	Extra  int
+	secret string `xml:"secret"`
+}
+
+// Describe is exported.
+func (p XMLPayload) Describe() string { return p.Name }
+
+func (p XMLPayload) hidden() int { return p.Extra }
+
+// StoreXML hands a value to a declaration of the target typed as the value's own type.
+func StoreXML(p XMLPayload) { keptXMLPayload = p }
+
+// keptXMLPayload is where the value goes, which crosses no boundary of the analysis.
+var keptXMLPayload XMLPayload
+-- gob.go --
+package flow
+
+// GobPayload reaches no encoder.
+type GobPayload struct {
+	Name   string `gob:"name"`
+	Extra  int
+	secret string `gob:"secret"`
+}
+
+// Describe is exported.
+func (p GobPayload) Describe() string { return p.Name }
+
+func (p GobPayload) hidden() int { return p.Extra }
+
+// StoreGob hands a value to a declaration of the target typed as the value's own type.
+func StoreGob(p GobPayload) { keptGobPayload = p }
+
+// keptGobPayload is where the value goes, which crosses no boundary of the analysis.
+var keptGobPayload GobPayload
+-- text_template.go --
+package flow
+
+// TextPayload reaches no engine.
+type TextPayload struct {
+	Name   string `template:"name"`
+	Extra  int
+	secret string `template:"secret"`
+}
+
+// Describe is exported.
+func (p TextPayload) Describe() string { return p.Name }
+
+func (p TextPayload) hidden() int { return p.Extra }
+
+// StoreText hands a value to a declaration of the target typed as the value's own type.
+func StoreText(p TextPayload) { keptTextPayload = p }
+
+// keptTextPayload is where the value goes, which crosses no boundary of the analysis.
+var keptTextPayload TextPayload
+-- html_template.go --
+package flow
+
+// HTMLPayload reaches no engine.
+type HTMLPayload struct {
+	Name   string `template:"name"`
+	Extra  int
+	secret string `template:"secret"`
+}
+
+// Describe is exported.
+func (p HTMLPayload) Describe() string { return p.Name }
+
+func (p HTMLPayload) hidden() int { return p.Extra }
+
+// StoreHTML hands a value to a declaration of the target typed as the value's own type.
+func StoreHTML(p HTMLPayload) { keptHTMLPayload = p }
+
+// keptHTMLPayload is where the value goes, which crosses no boundary of the analysis.
+var keptHTMLPayload HTMLPayload
+-- reflection.go --
+package flow
+
+// ReflectPayload reaches no reflection.
+type ReflectPayload struct {
+	Name   string `reflect:"name"`
+	Extra  int
+	secret string `reflect:"secret"`
+}
+
+// Describe is exported.
+func (p ReflectPayload) Describe() string { return p.Name }
+
+func (p ReflectPayload) hidden() int { return p.Extra }
+
+// StoreReflect hands a value to a declaration of the target typed as the value's own type.
+func StoreReflect(p ReflectPayload) { keptReflectPayload = p }
+
+// keptReflectPayload is where the value goes, which crosses no boundary of the analysis.
+var keptReflectPayload ReflectPayload
+-- sql.go --
+package flow
+
+// SQLPayload is no scan target.
+type SQLPayload struct {
+	Name   string `db:"name"`
+	Extra  int
+	secret string `db:"secret"`
+}
+
+// Describe is exported.
+func (p SQLPayload) Describe() string { return p.Name }
+
+func (p SQLPayload) hidden() int { return p.Extra }
+
+// StoreSQL hands a pointer to a declaration of the target typed as the value's own type.
+func StoreSQL(p *SQLPayload) { keptSQLPayload = p }
+
+// keptSQLPayload is where the value goes, which crosses no boundary of the analysis.
+var keptSQLPayload *SQLPayload
+
+// RowsPayload is the scan target of no row set.
+type RowsPayload struct {
+	Name   string `db:"name"`
+	Extra  int
+	secret string `db:"secret"`
+}
+
+// Describe is exported.
+func (p RowsPayload) Describe() string { return p.Name }
+
+func (p RowsPayload) hidden() int { return p.Extra }
+
+// StoreRows hands a pointer to a declaration of the target typed as the value's own type.
+func StoreRows(p *RowsPayload) { keptRowsPayload = p }
+
+// keptRowsPayload is where the value goes, which crosses no boundary of the analysis.
+var keptRowsPayload *RowsPayload
+
+// ValuePayload reaches no scan.
+type ValuePayload struct {
+	Name   string `db:"name"`
+	Extra  int
+	secret string `db:"secret"`
+}
+
+// Describe is exported.
+func (p ValuePayload) Describe() string { return p.Name }
+
+func (p ValuePayload) hidden() int { return p.Extra }
+
+// StoreValue hands a value to a declaration of the target typed as the value's own type.
+func StoreValue(p ValuePayload) { keptValuePayload = p }
+
+// keptValuePayload is where the value goes, which crosses no boundary of the analysis.
+var keptValuePayload ValuePayload
+-- sorting.go --
+package flow
+
+// SortPayload is never converted to the sort interface, although it could be.
+type SortPayload struct {
+	Names  []string `sort:"names"`
+	Extra  int
+	secret string `sort:"secret"`
+}
+
+// Len is one of the three the interface requires.
+func (p SortPayload) Len() int { return len(p.Names) }
+
+// Less is one of the three the interface requires.
+func (p SortPayload) Less(i, j int) bool { return p.Names[i] < p.Names[j] }
+
+// Swap is one of the three the interface requires.
+func (p SortPayload) Swap(i, j int) { p.Names[i], p.Names[j] = p.Names[j], p.Names[i] }
+
+// Describe is exported.
+func (p SortPayload) Describe() string { return p.Names[0] }
+
+func (p SortPayload) hidden() int { return p.Extra }
+
+// StoreSort hands a value to a declaration of the target typed as the value's own type.
+func StoreSort(p SortPayload) { keptSortPayload = p }
+
+// keptSortPayload is where the value goes, which crosses no boundary of the analysis.
+var keptSortPayload SortPayload
+-- logvalue.go --
+package flow
+
+import "log/slog"
+
+// LogPayload is converted to the log-value interface, which no destination of the
+// class is: what a handler reads of such a value is what the method returns.
+type LogPayload struct {
+	Name   string `log:"name"`
+	Extra  int
+	secret string `log:"secret"`
+}
+
+// LogValue is what the interface requires.
+func (p LogPayload) LogValue() slog.Value { return slog.StringValue(p.Name) }
+
+// Describe is exported.
+func (p LogPayload) Describe() string { return p.Name }
+
+func (p LogPayload) hidden() int { return p.Extra }
+
+// StoreLog hands a value to a declaration of the target typed as the value's own type.
+func StoreLog(p LogPayload) { keptLogPayload = p }
+
+// keptLogPayload is where the value goes, which crosses no boundary of the analysis.
+var keptLogPayload LogPayload
+
+var _ slog.LogValuer = LogPayload{}
+-- containers.go --
+package flow
+
+import "sync"
+
+// Deep reaches no encoder.
+type Deep struct {
+	Name   string `json:"name"`
+	Extra  int
+	secret string `json:"secret"`
+	Inner  Inner  `json:"inner"`
+}
+
+// Describe is exported.
+func (d Deep) Describe() string { return d.Name }
+
+func (d Deep) hidden() int { return d.Extra }
+
+// Inner is the type of a field of Deep.
+type Inner struct {
+	Label string `json:"label"`
+}
+
+// Describe is exported.
+func (i Inner) Describe() string { return i.Label }
+
+// StoreDeep hands a container to an unrelated package.
+func StoreDeep(m *sync.Map, values map[string][]*Deep) { m.Store("deep", values) }
+-- writer.go --
+package flow
+
+// Sink is the writer of no template execution.
+type Sink struct {
+	Buffer []byte `sink:"buffer"`
+	Extra  int
+}
+
+// Write is what an execution would need of it.
+func (s *Sink) Write(p []byte) (int, error) {
+	s.Buffer = append(s.Buffer, p...)
+	return len(p), nil
+}
+
+func (s *Sink) hidden() int { return s.Extra }
+
+// StoreSink hands the writer to a declaration of the target typed as its own type.
+func StoreSink(s *Sink) { keptSink = s }
+
+// keptSink is where the writer goes, which crosses no boundary of the analysis.
+var keptSink *Sink

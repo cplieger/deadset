@@ -1,0 +1,4 @@
+src/dead-importer.ts:1:1-5	DS1602	file	src/dead-importer.ts	5	ts://@example/non-code-artifacts-imports/src/dead-importer.ts#	no import reaches file src/dead-importer.ts and no root names it or a declaration in it
+src/imported-by-dead.ts:1:1-3	DS1602	file	src/imported-by-dead.ts	3	ts://@example/non-code-artifacts-imports/src/imported-by-dead.ts#	only code that is itself dead imports file src/imported-by-dead.ts, and no root names it or a declaration in it
+src/lone.ts:1:1-4	DS1602	file	src/lone.ts	4	ts://@example/non-code-artifacts-imports/src/lone.ts#	no import reaches file src/lone.ts and no root names it or a declaration in it
+src/orphan.ts:1:1-7	DS1602	file	src/orphan.ts	7	ts://@example/non-code-artifacts-imports/src/orphan.ts#	no import reaches file src/orphan.ts and no root names it or a declaration in it

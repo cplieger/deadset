@@ -1,0 +1,25 @@
+{
+  "name": "instance-enumerated-through-an-asserted-unknown-parameter",
+  "description": "A class instance passed at a parameter typed `unknown` that its function enumerates with `Object.keys` through an assertion to `object` keeps every data member, because the enumeration reads every property name the value holds.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

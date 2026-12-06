@@ -1,0 +1,26 @@
+{
+  "name": "private-member-unread-where-the-program-serializes",
+  "description": "A program that serializes a value holds back every data member of every class, but an ECMAScript #private member is no data member any serializer or name lookup reaches, so an unread #private member is still reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Holder.hidden",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "class-member",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Holder.shown",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

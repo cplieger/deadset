@@ -1,0 +1,17 @@
+{
+  "describe": {
+    "stdout": "describe.json",
+    "stderr": [
+      "setup failure: missing-module: a line describe printed"
+    ]
+  },
+  "arms": [
+    {
+      "stderr": [
+        "run failure: run failure: product-fault: a line the analysis printed",
+        ""
+      ],
+      "exit": 1
+    }
+  ]
+}

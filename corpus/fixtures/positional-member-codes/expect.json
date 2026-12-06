@@ -1,0 +1,46 @@
+{
+  "name": "positional-member-codes",
+  "description": "A positional member carries manual fixability and a component that removes no line whatever code its references select: a constant only a test file's constant names, and that test file's constant, whose deletion renumbers a constant only that test file names. So does a first constant whose list a later named one repeats, whose name a deletion replaces with a blank one because removing it alone does not compile, whichever code its references select: an exported constant of an importable package nothing references, an exported constant of a command, a constant only a test references and a constant carrying a deprecation marker. A constant whose deletion renumbers a named iota constant is retained by the enum-group class, and an interface only that constant's expression names stays live with it, its method reported as one no call invokes.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "expect": [
+    { "symbol": "Low", "report": "DS1001", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "constant", "liveness_relation": "reference-counting", "fixability": "manual", "component": { "root": true, "symbol_count": 1, "deletable_lines": 0 } },
+    { "symbol": "High", "report": "none" },
+    { "symbol": "Quiet", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "constant", "liveness_relation": "reference-counting", "fixability": "manual", "component": { "root": true, "symbol_count": 1, "deletable_lines": 0 } },
+    { "symbol": "loud", "report": "none" },
+    { "symbol": "probeA", "report": "DS1102", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "constant", "liveness_relation": "reference-counting", "fixability": "manual", "component": { "root": true, "symbol_count": 1, "deletable_lines": 0 } },
+    { "symbol": "probeB", "report": "none" },
+    {
+      "symbol": "retired",
+      "report": "DS1102",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "constant",
+      "liveness_relation": "reference-counting",
+      "fixability": "manual",
+      "component": { "root": true, "symbol_count": 2, "deletable_lines": 0 }
+    },
+    {
+      "symbol": "fixtureA",
+      "report": "DS1103",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "constant",
+      "liveness_relation": "reference-counting",
+      "fixability": "manual",
+      "component": { "root": true, "symbol_count": 2, "deletable_lines": 0 }
+    },
+    { "symbol": "fixtureB", "report": "none" },
+    { "symbol": "colorOld", "report": "DS1104", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "constant", "liveness_relation": "reference-counting", "fixability": "manual", "component": { "root": true, "symbol_count": 1, "deletable_lines": 0 } },
+    { "symbol": "colorRed", "report": "none" },
+    { "symbol": "sizer", "report": "none" },
+    {
+      "symbol": "sizer.size",
+      "report": "DS1202",
+      "confidence": "certain",
+      "reachability_class": "certain"
+    },
+    { "symbol": "sizerSlots", "report": "none", "retained_by": ["enum-group"] },
+    { "symbol": "slotIndex", "report": "none" }
+  ]
+}

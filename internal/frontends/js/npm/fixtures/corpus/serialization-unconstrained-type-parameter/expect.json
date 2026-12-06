@@ -1,0 +1,28 @@
+{
+  "name": "serialization-unconstrained-type-parameter",
+  "description": "A value passed for a parameter that a type parameter nothing constrains types, of a function the analyzed program declares only ambiently and whose result does not name that type parameter, has left the analysis as one passed to an unknown parameter has, so the data members of its type are retained, while one passed for a type parameter a type constrains keeps only what the program reads. The program holds an observing operation, so the open retention of references-ts.41 holds back every other data member as well.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Title",
+      "report": "none"
+    },
+    {
+      "symbol": "Id",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Note",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

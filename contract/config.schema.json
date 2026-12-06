@@ -1,0 +1,919 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "deadset configuration",
+  "description": "The closed key list every deadset product reads. A repository configuration (deadset.json at the target root) and a central configuration (the file the invocation names) are both instances of this schema; a command-line flag outranks the repository configuration, which outranks the central configuration, which outranks the default each key declares here. Each source is optional and neither has to be complete on its own, so no key is required at the root; the resolved configuration is what must name a target kind, and a run whose sources all omit it exits with the usage code. A key this list does not declare fails the decode of every product that reads the section holding it and exits with the usage code, so no product implements a parser or a validator for it. An analyzer checks and resolves only what its own language's analysis reads: the keys contract/settings.json's read_by names its language for and, of a key written per language, its own language's member. Every other key this list declares it accepts unread, checking nothing of its value, and its resolved configuration does not name it; the orchestrator checks the whole document. Every key carries its JSON type, its default where it has one, the product that reads it under x-owner (product: every product, read by the analyzer of each language of kind analyzed; analyzer: the analyzer of each language of kind analyzed; analysis: the analysis of every language contract/languages.json names an analyzer for, a reader the orchestrator runs in process included; orchestrator: the orchestrator; <language>-analyzer: the analyzer of that language, one contract/languages.json lists), and whether it is required through the enclosing object's required array. No key admits arbitrary nesting: every object closes with additionalProperties false. An object marked x-setting is one setting: a higher-ranked source replaces it whole, it carries the default a run uses when no source names it, it carries one provenance entry under its own dotted path, and every member it declares is required and carries no default of its own. A key whose value takes one of several shapes, the branches of its oneOf, is one setting too, whichever shape a source writes: a higher-ranked source replaces its whole value, and it carries one provenance entry under its own dotted path. An object one of those shapes declares is neither a section nor a setting of its own, so its members carry no default and no provenance entry. An object without the mark is a section, whose keys a higher-ranked source replaces one by one and which carries one provenance entry per key; a section of declared keys carries no default, because each of its keys carries its own, and a section keyed by a pattern carries the default a run uses when no source names a key. The one key resolution ignores is provenance, marked x-ignored-by-resolution. A key of type integer takes a number written as an optional minus sign and digits alone, with no fraction and no exponent: 100.0 and 1e2 are refused naming the key with the usage code, although each denotes an integer and JSON Schema's integer type admits both. A value of a type its key does not admit is refused naming the key with the usage code, null included: no key admits null, so a source writing a key as null is refused rather than read as a source that omits the key. A refusal of one entry of an array names the entry rather than the key alone: the key, the entry's index in square brackets counted from zero, and the path within the entry where the entry is an object, so the refusal of the second analyzer's name reads providers.analyzers[1].name. x-delivered on a key names the languages whose analyzers receive it in the document an orchestrator writes for each: an analyzer receives the keys every analyzer or every product reads and the section of its own language, and an orchestrator keeps the keys it alone reads and the reporter settings it applies to the merged report. Every closed list a value or a member name is drawn from another Contract document is written in here from that document: the languages contract/languages.json lists, the classes contract/exemptions.json declares, the severities, reachability classes and target kinds contract/kinds.json lists, and the severity keys, each the code of a live kind of contract/kinds.json whose severity the Contract does not fix or the family key of a range holding a live kind and no kind whose severity the Contract fixes. contract/settings.json lists every key of this schema with what a product reads of it, the vocabulary its entries or member names are drawn from and that vocabulary's values among them. x-max-bytes bounds the input documents a run is given: a configuration document, a scope document, and the ignore file, the baseline and the edges document at the target root; one larger is refused without being read whole. A report an analyzer writes and a package manifest are not among them.",
+  "type": "object",
+  "additionalProperties": false,
+  "x-max-bytes": 16777216,
+  "properties": {
+    "contract_version": {
+      "description": "The Contract version this configuration is written against, as a semantic version. A resolved configuration names the Contract version the product that printed it implements, and a product treats an absent key as its own version, so the key has no literal default.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "x-owner": "product",
+      "x-delivered": ["go", "ts"]
+    },
+    "target": {
+      "description": "What is being analyzed. Required, because its one key is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "x-owner": "product",
+      "x-delivered": ["go", "ts"],
+      "properties": {
+        "kind": {
+          "description": "Whether the target is an application, whose every caller is in the analyzed graph, or a library, whose published API has callers outside it, written as one kind for the whole target or as one kind per language. Required with no default, and never inferred from the presence of an executable entry point: a library that also ships a command would be misclassified. A string is the kind of every language of the target. The object names the kind of each language contract/languages.json marks takes_target_kind, every member required, because a kind is never defaulted or inferred: a language analysis.languages leaves out is named too, and a run that wants one kind writes the string. Every rule that reads the target kind reads, for a declaration, the kind of the declaration's language, as grammar/analysis/program.md states. Either shape is one setting: a higher-ranked source replaces the whole value whatever shape each source writes, no member is taken from a lower-ranked source, and the resolved configuration holds the value the winning source wrote, in its shape, under one provenance entry, target.kind. A string and an object whose members are equal are both accepted, and neither is rewritten as the other. A run whose sources both omit it exits with the usage code naming this key. An object is refused with the usage code, before any analysis, where it names a member this key does not declare, leaves a language out, or gives a language a value other than application or library. An analyzer reads its own language's member alone: it refuses a member this key does not declare and its own member left out or refused, and accepts every other language's member unread. The refusal names the first fault in that order: the first undeclared member by ascending name, then the first language left out, then the first language whose value is refused, the languages taken in the order contract/languages.json lists them, each named by its dotted path, as target.kind.ts names the TypeScript member. A member named twice is refused as every key named twice is, before any of these. The message names the source, the path and the values the path admits.",
+          "oneOf": [
+            {
+              "description": "One kind for every language of the target.",
+              "type": "string",
+              "enum": ["application", "library"]
+            },
+            {
+              "description": "The kind of each language of the target, one member per language contract/languages.json marks takes_target_kind, each required.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["go", "ts"],
+              "properties": {
+                "go": {
+                  "description": "The kind of the target's Go code.",
+                  "type": "string",
+                  "enum": ["application", "library"],
+                  "x-owner": "product"
+                },
+                "ts": {
+                  "description": "The kind of the target's TypeScript code.",
+                  "type": "string",
+                  "enum": ["application", "library"],
+                  "x-owner": "product"
+                }
+              }
+            }
+          ],
+          "x-owner": "product",
+          "x-delivered": ["go", "ts"]
+        }
+      }
+    },
+    "analysis": {
+      "description": "How the analysis is scoped and filtered.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "analysis",
+      "x-delivered": ["go", "ts"],
+      "properties": {
+        "languages": {
+          "description": "The languages in scope. An empty array, the default, means the orchestrator detects them from the target tree; a non-empty array replaces detection.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["go", "ts", "proto"]
+          },
+          "default": [],
+          "x-owner": "orchestrator",
+          "x-delivered": []
+        },
+        "min_confidence": {
+          "description": "The lowest reachability class a finding must reach to be reported. probable, the default, omits the findings about a library's published API, a member of a type the published API names included, when the run holds no consumer information, and the other findings grammar/analysis/confidence.md places at possible, and reports every other finding; possible reports every finding; certain reports only findings whose every caller is in the analyzed graph. The dial is the one place a library's published API is withheld: no kind carries a default that depends on the target kind. When the minimum withholds a root finding, it withholds with it every finding whose component.id names the root's component, whatever confidence those findings carry: every other root member of the component, the other root members of the root's own cycle among them, and every symbol that falls with a root, which is dead only through it. A root finding withheld only because production code only tests use lowers it, as grammar/analysis/confidence.md \"Confidence\" states, withholds itself alone.",
+          "type": "string",
+          "enum": ["certain", "probable", "possible"],
+          "default": "probable",
+          "x-owner": "analysis",
+          "x-delivered": ["go", "ts"]
+        },
+        "generated_files": {
+          "description": "Whether declarations in generated files are analyzed. exclude, the default, retains every declaration in a generated file under the generated-file exemption; include reports them, with every such finding marked as one no mechanical edit may act on.",
+          "type": "string",
+          "enum": ["exclude", "include"],
+          "default": "exclude",
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"]
+        },
+        "consumer_tests": {
+          "description": "How a reference from a consumer's test file counts. test, the default, counts it as a test reference, so a symbol only consumer tests reach is reported as test-only use; production counts it as a production reference.",
+          "type": "string",
+          "enum": ["test", "production"],
+          "default": "test",
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"]
+        },
+        "configurations": {
+          "description": "The build matrix. Each entry names one configuration the target builds under; a symbol is reported only when it is dead in every entry. An entry takes one of two shapes, the shape of the thing that decides what a language builds: a platform, which is an operating system and an architecture with the build tags in effect, or a project, which is one compiler configuration file. An entry carries one shape or the other and never a member of both, because a platform configuration has no configuration file and a compiler configuration has no operating system to name. An analysis reads the entries of the shape its language is built from and leaves the entries of the other shape to the analysis that reads them, so on a target holding both kinds of language the array holds one matrix per language. The entries of one shape are the matrix that language's analysis runs: they replace its derivation, so a configuration the target holds and the array does not name is not analyzed and a configuration the array names and the analysis cannot build ends the run. A language the array holds no entry for derives its matrix from the target tree, which for a language built under build constraints is the constraints present in the tree, a test file's as much as any other file's, plus the host platform, no derived configuration setting the ignore tag or derived from a file whose constraint holds only when that tag is set, as grammar/analysis/matrix.md states, and for a language built from compiler configuration files is the configuration files under the target root; an empty array, the default, derives every language's matrix, and a derived matrix is never complete.",
+          "type": "array",
+          "items": {
+            "description": "One configuration of the matrix, in exactly one of the two shapes the array admits.",
+            "oneOf": [
+              {
+                "description": "A platform configuration: an operating system, an architecture and the build tags in effect.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "os", "arch"],
+                "properties": {
+                  "id": {
+                    "description": "The name the report uses for this configuration. An identifier written here is the maintainer's and may take any spelling this key admits, so no pattern constrains it; an identifier the analysis derives instead, because the array holds no entry of this shape, is the configuration's operating system and architecture joined by a hyphen, with each of its tags appended after a further hyphen in the order the configuration lists them: linux-amd64, linux-amd64-integration. Every analyzer spells a derived identifier that way, so a document naming one names the same configuration to each of them.",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "analyzer"
+                  },
+                  "os": {
+                    "description": "The target operating system, as the toolchain names it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "analyzer"
+                  },
+                  "arch": {
+                    "description": "The target architecture, as the toolchain names it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "analyzer"
+                  },
+                  "tags": {
+                    "description": "The build tags in effect for this configuration.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "default": [],
+                    "x-owner": "analyzer"
+                  }
+                }
+              },
+              {
+                "description": "A project configuration: one compiler configuration file the target is built from, or a package.json naming the program grammar/analysis/program.md forms for that directory's JavaScript files.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "project"],
+                "properties": {
+                  "id": {
+                    "description": "The name the report uses for this configuration. An identifier written here is the maintainer's and may take any spelling this key admits, so no pattern constrains it; an identifier the analysis derives instead, because the array holds no entry of this shape, is the compiler configuration file's path relative to the target root, as project spells it: tsconfig.json, packages/app/tsconfig.json. Every analyzer spells a derived identifier that way, so a document naming one names the same configuration to each of them.",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "analyzer"
+                  },
+                  "project": {
+                    "description": "The compiler configuration file this configuration is built from, as a path relative to the target root, in the path form contract/finding.schema.json states for relative_path: segments joined by /, none of them empty, . or .., so never absolute, with no leading ./ and no trailing /; no control character, U+0000 to U+001F or U+007F; every other character, a space, a backslash, which is no separator, a +, a $, a bracket, a parenthesis or one outside ASCII, written as it is. It names a file rather than a directory, and never an absolute path or a path leading out of the target root, so that the identifier derived from it is the same on every machine that analyzes the target.",
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*$",
+                    "x-owner": "analyzer"
+                  }
+                }
+              }
+            ]
+          },
+          "default": [],
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"]
+        },
+        "matrix": {
+          "description": "Declarations about the build matrix.",
+          "type": "object",
+          "additionalProperties": false,
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"],
+          "properties": {
+            "complete": {
+              "description": "Declares that configurations lists every configuration the target builds. Only under a complete matrix is a source file no configuration builds reported (DS1601). The default is false, because a matrix the analysis derived cannot see every configuration a target has: a Boolean build constraint, and a platform no file of the tree names, are invisible to a derivation over build constraints, and a compiler configuration file outside the target root is invisible to a derivation over the files under it.",
+              "type": "boolean",
+              "default": false,
+              "x-owner": "analyzer",
+              "x-delivered": ["go", "ts"]
+            }
+          }
+        },
+        "template_dirs": {
+          "description": "Directory paths, relative to the target root, that the template-field exemption scans for member names: a field or member a template under one of these directories names is retained. An empty array, the default, means the class retains nothing.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"]
+        },
+        "template_delimiters": {
+          "description": "The action delimiters the template-field exemption parses a template with: left opens an action and right closes it. Both members are required when the object is present, because a pair with one member set names no delimiters at all. The default is the template grammar's own pair. The pair is one value: a higher-ranked source replaces both members together, and a resolved configuration carries one provenance entry for it, analysis.template_delimiters.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "right"],
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"],
+          "x-setting": true,
+          "properties": {
+            "left": {
+              "description": "The text that opens an action.",
+              "type": "string",
+              "minLength": 1,
+              "x-owner": "analyzer"
+            },
+            "right": {
+              "description": "The text that closes an action.",
+              "type": "string",
+              "minLength": 1,
+              "x-owner": "analyzer"
+            }
+          },
+          "default": {
+            "left": "{{",
+            "right": "}}"
+          }
+        }
+      }
+    },
+    "consumers": {
+      "description": "Declarations about the consumer set. The consumers themselves come from an already-populated workspace or from the explicit scope the invocation passes, never from this file.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "analyzer",
+      "x-delivered": ["go", "ts"],
+      "properties": {
+        "complete": {
+          "description": "Declares that every consumer of the target's published API is declared. While this holds and every declared consumer loads, the published packages are closed world and the too-visible kinds report on them. The default is false.",
+          "type": "boolean",
+          "default": false,
+          "x-owner": "analyzer",
+          "x-delivered": ["go", "ts"]
+        }
+      }
+    },
+    "roots": {
+      "description": "Symbols the analysis treats as live without a reference, in addition to the roots the analysis marks itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "analysis",
+      "x-delivered": ["go", "ts"],
+      "properties": {
+        "patterns": {
+          "description": "Symbol references, or patterns over them, in the grammar contract/grammar/symbol-ref.md states. Each entry is matched against the reference of every symbol the analysis enumerates: `*` matches any run of characters including the solidus, `?` matches exactly one character counted as a Unicode code point, no other character is special, and an entry holding neither wildcard matches only the symbol whose reference it spells exactly. `?` counts a code point, so an implementation on UTF-16 strings matches with a code-point-aware engine (the ECMAScript `u` flag) and never a unit-wise one. Every symbol an entry matches is a root, and an entry matching no symbol is reported as a finding (DS9004) rather than silently ignored.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "x-owner": "analysis",
+          "x-delivered": ["go", "ts"]
+        }
+      }
+    },
+    "severity": {
+      "description": "Per-issue-kind severity. A key is a code (DS1501) or a two-digit range prefix naming a whole family (DS14, the kinds inside functions); a value is allow, warn or deny, and a finding at or above the failing severity, reporters.fail_on, exits with the findings code. A finding whose resolved severity is allow is withheld, and a withheld root finding withholds with it every finding whose component.id names the root's component, whatever severity those findings carry: every other root member of the component, the other root members of the root's own cycle among them, and every symbol that falls with a root, which is dead only through it. A kind this object does not name takes the default severity contract/kinds.json declares for it. A key naming a kind whose severity the Contract fixes is an unimplemented key, and so is a family prefix whose range holds such a kind: DS90 is refused because DS9003 is fixed on at deny. A key naming no live kind of contract/kinds.json is refused the same way, a retired code, an unassigned code and a prefix whose range holds no live kind alike: DS2999 and DS29 are refused, so every key names something an analyzer reports. Only a code's severity changes here; its reachability class is derived by the analysis.",
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": {
+        "enum": ["DS10", "DS1001", "DS1002", "DS1003", "DS1004", "DS1005", "DS1006", "DS11", "DS1101", "DS1102", "DS1103", "DS1104", "DS12", "DS1201", "DS1202", "DS1203", "DS13", "DS1301", "DS14", "DS1401", "DS1402", "DS1403", "DS1404", "DS1405", "DS1406", "DS15", "DS1501", "DS1502", "DS1503", "DS16", "DS1601", "DS1602", "DS17", "DS1701", "DS1702", "DS18", "DS1801", "DS1802", "DS1803", "DS1804", "DS1805", "DS9001", "DS9002", "DS9005"]
+      },
+      "patternProperties": {
+        "^DS[0-9]{2}([0-9]{2})?$": {
+          "type": "string",
+          "enum": ["allow", "warn", "deny"]
+        }
+      },
+      "default": {},
+      "x-owner": "analysis",
+      "x-delivered": ["go", "ts"]
+    },
+    "exemptions": {
+      "description": "Switches over the computed exemption classes.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "analysis",
+      "x-delivered": ["go", "ts"],
+      "properties": {
+        "disabled": {
+          "description": "Exemption classes switched off, by the class names contract/exemptions.json declares, so that an exemption suspected of hiding a defect can be tested. A disabled class retains nothing.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["interface-satisfaction", "encoding-reflection", "format-verb-contract", "errors-duck-typing", "enum-group", "generated-file", "linkname-cgo-asm-plugin", "template-field", "reflective-lookup", "decorator", "injection-container", "framework-lifecycle", "serialization-contract", "schema-option", "schema-vendored", "schema-default-value"]
+          },
+          "default": [],
+          "x-owner": "analysis",
+          "x-delivered": ["go", "ts"]
+        }
+      }
+    },
+    "reporters": {
+      "description": "How findings are rendered.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "product",
+      "x-delivered": ["go", "ts"],
+      "properties": {
+        "formats": {
+          "description": "The output formats rendered from the one ordered finding list: text (one finding per line, position first), json (the report document), github (one workflow annotation per finding, stale suppression, type-error skip and note, each at the command contract/grammar/annotations.md names), sarif (SARIF 2.1.0 for code scanning, contract/grammar/sarif.md) and template (a user-supplied template in the language contract/grammar/template.md states).",
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["text", "json", "github", "sarif", "template"]
+          },
+          "default": ["text"],
+          "x-owner": "product",
+          "x-delivered": []
+        },
+        "sort": {
+          "description": "The order findings are rendered in. position, the default, is the canonical order (path, line, column, code, symbol, analyzer); size orders by deletable lines, largest first.",
+          "type": "string",
+          "enum": ["position", "size"],
+          "default": "position",
+          "x-owner": "product",
+          "x-delivered": ["go", "ts"]
+        },
+        "cascade": {
+          "description": "How a dead component is rendered: roots, the default, lists a component's root members with the count of symbols and lines that fall with it; full lists every member of every component as well.",
+          "type": "string",
+          "enum": ["roots", "full"],
+          "default": "roots",
+          "x-owner": "product",
+          "x-delivered": ["go", "ts"]
+        },
+        "max_findings": {
+          "description": "The most findings a rendering prints. 0, the default, prints every finding; a positive count prints at most that many and reports the number omitted. A count above 9007199254740991, the largest integer every JSON reader holds exactly (RFC 8259 section 6), is refused with the usage code.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "default": 0,
+          "x-owner": "product",
+          "x-delivered": []
+        },
+        "fail_on": {
+          "description": "The lowest severity at which a finding fails the run: deny, the default, fails only on a deny finding; warn fails on a warn or deny finding; allow fails on the same findings as warn, because a finding at allow is withheld. The committed form of the invocation's fail-on option, which outranks it.",
+          "type": "string",
+          "enum": ["allow", "warn", "deny"],
+          "default": "deny",
+          "x-owner": "product",
+          "x-delivered": ["go", "ts"]
+        }
+      }
+    },
+    "providers": {
+      "description": "The analyzers the orchestrator runs. The orchestrator reads this section and passes no part of it to an analyzer.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "orchestrator",
+      "x-delivered": [],
+      "properties": {
+        "analyzers": {
+          "description": "The provider list: one entry per analyzer the orchestrator may run. The orchestrator runs every entry whose languages include a language in scope, two entries claiming one language included, and executes an entry's command only where it already resolves to an executable on the local filesystem, so an analysis makes no network request. An entry may be added, edited or deleted, a default entry included, so a third-party analyzer joins a first-party one or replaces it. Two entries never share a name, because the run keys every file it writes for an analyzer by the entry's name: a list naming one name twice is refused with the usage code, naming the later entry's name. The default is the two first-party analyzers, deadset-go claiming go and deadset-ts claiming ts, each run by its own name. The default entries pin no artifact: an analysis executes only what is installed, and acquisition fetches only an entry that names its source, version and digest.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "description": "One analyzer, in exactly one of two shapes: an installed analyzer, which names its command alone, or an acquirable one, which also names the artifact acquisition fetches and verifies.",
+            "oneOf": [
+              {
+                "description": "An installed analyzer: run from its command, never fetched.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "languages", "command"],
+                "properties": {
+                  "name": {
+                    "description": "The analyzer's name, as its report's analyzer.name spells it: lowercase words joined by single hyphens, and never the name of a reader the orchestrator runs in process, which names that reader's report and run-directory entry.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                    "not": {
+                      "enum": ["deadset-proto"]
+                    },
+                    "x-owner": "orchestrator"
+                  },
+                  "languages": {
+                    "description": "The languages the analyzer claims, drawn from the languages contract/languages.json lists whose runner is process: a language the orchestrator reads in process is claimed by no provider entry.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": ["go", "ts"]
+                    },
+                    "x-owner": "orchestrator"
+                  },
+                  "command": {
+                    "description": "The analyzer's executable: a name resolved on PATH, or an absolute path taken as it is. A command that resolves to no executable ends the run with the failure code, naming the analyzer and this entry.",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "orchestrator"
+                  }
+                }
+              },
+              {
+                "description": "An acquirable analyzer: run from its command, and fetched by acquisition from its source at its version and verified against its digest before it is ever executed.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "languages", "command", "source", "version", "digest"],
+                "properties": {
+                  "name": {
+                    "description": "The analyzer's name, as its report's analyzer.name spells it: lowercase words joined by single hyphens, and never the name of a reader the orchestrator runs in process, which names that reader's report and run-directory entry.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                    "not": {
+                      "enum": ["deadset-proto"]
+                    },
+                    "x-owner": "orchestrator"
+                  },
+                  "languages": {
+                    "description": "The languages the analyzer claims, drawn from the languages contract/languages.json lists whose runner is process: a language the orchestrator reads in process is claimed by no provider entry.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": ["go", "ts"]
+                    },
+                    "x-owner": "orchestrator"
+                  },
+                  "command": {
+                    "description": "The analyzer's executable: a name resolved on PATH, or an absolute path taken as it is. A command that resolves to no executable ends the run with the failure code, naming the analyzer and this entry.",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "orchestrator"
+                  },
+                  "source": {
+                    "description": "Where acquisition fetches the analyzer from: go: followed by the package path of the analyzer's main package, or npm: followed by the package name.",
+                    "type": "string",
+                    "pattern": "^(go|npm):[^ \\t\\r\\n]+$",
+                    "x-owner": "orchestrator"
+                  },
+                  "version": {
+                    "description": "The version acquisition fetches, exactly: a semantic version with no leading v.",
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$",
+                    "x-owner": "orchestrator"
+                  },
+                  "digest": {
+                    "description": "sha256: followed by the lowercase hexadecimal SHA-256 of the artifact source names at version. Acquisition verifies the fetched artifact against it before the artifact is ever executed, and on a mismatch ends with the failure code, naming the artifact, and runs nothing.",
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "x-owner": "orchestrator"
+                  }
+                }
+              }
+            ]
+          },
+          "default": [
+            {
+              "name": "deadset-go",
+              "languages": ["go"],
+              "command": "deadset-go"
+            },
+            {
+              "name": "deadset-ts",
+              "languages": ["ts"],
+              "command": "deadset-ts"
+            }
+          ],
+          "x-owner": "orchestrator",
+          "x-delivered": []
+        }
+      }
+    },
+    "go": {
+      "description": "The section the Go analyzer owns; the orchestrator checks it against this schema, as it checks the whole document, and hands it to that analyzer alone. The Go analyzer classifies test files by the language's own rule and declares no key of its own in this Contract version.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "go-analyzer",
+      "x-delivered": ["go"],
+      "properties": {}
+    },
+    "ts": {
+      "description": "The section the TypeScript analyzer owns; the orchestrator checks it against this schema, as it checks the whole document, and hands it to that analyzer alone. Three of its keys name declarations, and each entry of those names one declaration in one of three shapes: symbol names a declaration of the analyzed program by its stable symbol reference; module and name name a declaration a module exports, by the bare specifier an import declaration of the target writes for the module and the declaration's path from that module's exports; global names a declaration of the global scope, the compiler's library declarations and any ambient global declaration included, by its path from that scope. A path is spelled as the fragment of a stable symbol reference in contract/grammar/symbol-ref.md: the name, then each member, joined by dots, with :static after a static member. A component in square brackets is a computed key, spelled as grammar/symbol-ref.md spells one, and names the member whose declaration writes that key, so Bag.[Symbol.iterator] names a member declared *[Symbol.iterator]() and Array.[Symbol.iterator] the library's array iterator. An entry names the declaration itself rather than an expression that reaches it: a call matches the entry when the declaration its callee resolves to, through every import, re-export and alias, is the declaration the entry names, so a method declared on an interface is named on the interface, CustomElementRegistry.define for a call written customElements.define. Where a key matches a class passed to a call, the class is passed when it is an argument of the call or an element of an array literal or a property value of an object literal written as an argument, at any depth, and a decorator written as a call is a call. An entry of the three keys that names no declaration in any project of the run is reported as a finding (DS9006) at the entry's own position rather than silently retaining nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "ts-analyzer",
+      "x-delivered": ["ts"],
+      "properties": {
+        "test_files": {
+          "description": "Glob patterns, relative to the target root, naming the files classified as test files. Each pattern is held to the bound grammar/analysis.md states in analysis.2. The default is the naming the common TypeScript and JavaScript test runners share: a file whose name carries a .test or a .spec qualifier or the .test-d or .spec-d qualifier of a type test, and every file under a __tests__, a __mocks__ or a test-d directory; a project whose tests are named otherwise sets its own so that a symbol only its tests reach is reported as test-only use. A file no pattern names is still test code when it is test-support code, which grammar/analysis/tests.md defines.",
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": ["**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "**/*.test-d.{ts,tsx,mts,cts}", "**/*.spec-d.{ts,tsx,mts,cts}", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**", "**/test-d/**"],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "entry_files": {
+          "description": "Glob patterns, relative to the target root, naming files whose exports are roots, beside the entry points the package manifest names and the roots grammar/analysis/roots.md lists. Each pattern is held to the bound grammar/analysis.md states in analysis.2. An empty array, the default, adds none. The patterns apply whatever convention row applies or is disabled, so a project whose framework configuration moves a directory to a value the analysis cannot read names the files here.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "component_extensions": {
+          "description": "The file name extensions of component files, each a full stop followed by letters and digits other than json, which names a file that declares nothing: a file whose name ends with one is read as markup holding script blocks, as grammar/analysis/program.md states. An empty array reads no file as a component file.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.(?:[A-Za-z0-9]{1,3}|[A-Za-ik-z0-9][A-Za-z0-9]{3}|j[A-Za-rt-z0-9][A-Za-z0-9]{2}|js[A-Za-np-z0-9][A-Za-z0-9]|jso[A-Za-mo-z0-9]|[A-Za-z0-9]{5,})$"
+          },
+          "default": [".vue", ".svelte", ".astro"],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "disabled_conventions": {
+          "description": "The names of the convention rows of the analyzer's table that do not apply, whatever the dependencies hold: a disabled row adds no root and raises no setup failure. A name the analyzer's table does not carry is refused with the usage code naming this key, so a misspelled name never leaves a row applying. An empty array, the default, disables none.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "default": [],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "injection_registrations": {
+          "description": "The declarations whose call registers a class with a dependency-injection container, read by the injection-container exemption: a registration function or method, and a decorator whose call lists the classes a container provides. Every class passed to a call of one of them, named as grammar/analysis/references-ts.md references-ts.39 states, is registered, so its constructor and the members the container injects are retained. An empty array, the default, registers no class through a call; the exemption's other half, a constructor parameter or a property that carries an injection decorator, needs no key and applies whatever this key holds.",
+          "type": "array",
+          "items": {
+            "description": "One declaration, in exactly one of the three shapes the ts section states.",
+            "oneOf": [
+              {
+                "description": "A declaration of the analyzed program, by its stable symbol reference.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["symbol"],
+                "properties": {
+                  "symbol": {
+                    "description": "The declaration's stable symbol reference in the TypeScript form contract/grammar/symbol-ref.md states, which matches only the declaration whose reference it spells exactly. A reference outside the shape every document checks for one is refused.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*://(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩#%*]|%[0-9A-F]{2})+#(?:(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩'\\[\\]*%]|%[0-9A-F]{2})|'(?:[^'\\\\\\x00-\\x08\\x0A-\\x1F\\x7F-\\x9F؜‎‏‪‫‬‭‮⁦⁧⁨⁩\u2028\u2029]|\\\\['\\\\nr]|\\\\u\\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\\})*'|\\[[^\\]\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩]+\\])*$",
+                    "allOf": [
+                      {
+                        "pattern": "^ts://"
+                      }
+                    ],
+                    "x-owner": "ts-analyzer"
+                  }
+                }
+              },
+              {
+                "description": "A declaration a module exports, by the module's specifier and the declaration's path from the module's exports.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["module", "name"],
+                "properties": {
+                  "module": {
+                    "description": "The bare specifier an import declaration of the target writes for the module, resolved as that import resolves it: a package name, a path inside a package, or a runtime built-in module (@example/container, @example/ui/decorators.js, node:v8). A relative or absolute specifier, and a specifier the package's own imports field maps, name a file of the analyzed program, which the symbol shape names instead.",
+                    "type": "string",
+                    "pattern": "^[^./#]",
+                    "x-owner": "ts-analyzer"
+                  },
+                  "name": {
+                    "description": "The declaration's path from the module's exports: the name the module exports it under, or the name of the export that contains it followed by each member, with :static after a static member (Container.bind, Testing.createModule:static, default).",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "ts-analyzer"
+                  }
+                }
+              },
+              {
+                "description": "A declaration of the global scope, by its path from that scope.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["global"],
+                "properties": {
+                  "global": {
+                    "description": "The declaration's path from the global scope, with :static after a static member (JSON.stringify, structuredClone, CustomElementRegistry.define).",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "ts-analyzer"
+                  }
+                }
+              }
+            ]
+          },
+          "default": [],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "lifecycle_contracts": {
+          "description": "The lifecycle contracts of the frameworks the project declares, read by the framework-lifecycle exemption, one entry per framework: the declarations that make a class one of the framework's components, the classes whose subclasses are its components, and the names of the members the framework calls on a component. An entry names at least one of the first two. A member of a component whose name an entry lists is retained. An empty array, the default, declares no framework, so the exemption retains only the members of the platform's custom elements, which references-ts.38 declares for every project.",
+          "type": "array",
+          "items": {
+            "description": "One framework's lifecycle contract.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["members"],
+            "anyOf": [
+              {
+                "required": ["components"],
+                "properties": {
+                  "components": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "required": ["bases"],
+                "properties": {
+                  "bases": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ],
+            "properties": {
+              "components": {
+                "description": "The declarations whose use makes a class a component of the framework: a decorator, which makes the class it is applied to a component when the decorator expression is the declaration or a call to it, and a registration function or method, which makes every class passed to a call of it a component, named as grammar/analysis/references-ts.md references-ts.39 states.",
+                "type": "array",
+                "default": [],
+                "items": {
+                  "description": "One declaration, in exactly one of the three shapes the ts section states.",
+                  "oneOf": [
+                    {
+                      "description": "A declaration of the analyzed program, by its stable symbol reference.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["symbol"],
+                      "properties": {
+                        "symbol": {
+                          "description": "The declaration's stable symbol reference in the TypeScript form contract/grammar/symbol-ref.md states, which matches only the declaration whose reference it spells exactly. A reference outside the shape every document checks for one is refused.",
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*://(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩#%*]|%[0-9A-F]{2})+#(?:(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩'\\[\\]*%]|%[0-9A-F]{2})|'(?:[^'\\\\\\x00-\\x08\\x0A-\\x1F\\x7F-\\x9F؜‎‏‪‫‬‭‮⁦⁧⁨⁩\u2028\u2029]|\\\\['\\\\nr]|\\\\u\\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\\})*'|\\[[^\\]\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩]+\\])*$",
+                          "allOf": [
+                            {
+                              "pattern": "^ts://"
+                            }
+                          ],
+                          "x-owner": "ts-analyzer"
+                        }
+                      }
+                    },
+                    {
+                      "description": "A declaration a module exports, by the module's specifier and the declaration's path from the module's exports.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["module", "name"],
+                      "properties": {
+                        "module": {
+                          "description": "The bare specifier an import declaration of the target writes for the module, resolved as that import resolves it: a package name, a path inside a package, or a runtime built-in module (@example/container, @example/ui/decorators.js, node:v8). A relative or absolute specifier, and a specifier the package's own imports field maps, name a file of the analyzed program, which the symbol shape names instead.",
+                          "type": "string",
+                          "pattern": "^[^./#]",
+                          "x-owner": "ts-analyzer"
+                        },
+                        "name": {
+                          "description": "The declaration's path from the module's exports: the name the module exports it under, or the name of the export that contains it followed by each member, with :static after a static member (Container.bind, Testing.createModule:static, default).",
+                          "type": "string",
+                          "minLength": 1,
+                          "x-owner": "ts-analyzer"
+                        }
+                      }
+                    },
+                    {
+                      "description": "A declaration of the global scope, by its path from that scope.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["global"],
+                      "properties": {
+                        "global": {
+                          "description": "The declaration's path from the global scope, with :static after a static member (JSON.stringify, structuredClone, CustomElementRegistry.define).",
+                          "type": "string",
+                          "minLength": 1,
+                          "x-owner": "ts-analyzer"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "x-owner": "ts-analyzer"
+              },
+              "bases": {
+                "description": "The classes whose subclasses are components of the framework: a class that extends one of them, directly or through a chain of classes, is a component (HTMLElement for custom elements).",
+                "type": "array",
+                "default": [],
+                "items": {
+                  "description": "One class declaration, in exactly one of the three shapes the ts section states.",
+                  "oneOf": [
+                    {
+                      "description": "A declaration of the analyzed program, by its stable symbol reference.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["symbol"],
+                      "properties": {
+                        "symbol": {
+                          "description": "The declaration's stable symbol reference in the TypeScript form contract/grammar/symbol-ref.md states, which matches only the declaration whose reference it spells exactly. A reference outside the shape every document checks for one is refused.",
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*://(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩#%*]|%[0-9A-F]{2})+#(?:(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩'\\[\\]*%]|%[0-9A-F]{2})|'(?:[^'\\\\\\x00-\\x08\\x0A-\\x1F\\x7F-\\x9F؜‎‏‪‫‬‭‮⁦⁧⁨⁩\u2028\u2029]|\\\\['\\\\nr]|\\\\u\\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\\})*'|\\[[^\\]\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩]+\\])*$",
+                          "allOf": [
+                            {
+                              "pattern": "^ts://"
+                            }
+                          ],
+                          "x-owner": "ts-analyzer"
+                        }
+                      }
+                    },
+                    {
+                      "description": "A declaration a module exports, by the module's specifier and the declaration's path from the module's exports.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["module", "name"],
+                      "properties": {
+                        "module": {
+                          "description": "The bare specifier an import declaration of the target writes for the module, resolved as that import resolves it: a package name, a path inside a package, or a runtime built-in module (@example/container, @example/ui/decorators.js, node:v8). A relative or absolute specifier, and a specifier the package's own imports field maps, name a file of the analyzed program, which the symbol shape names instead.",
+                          "type": "string",
+                          "pattern": "^[^./#]",
+                          "x-owner": "ts-analyzer"
+                        },
+                        "name": {
+                          "description": "The declaration's path from the module's exports: the name the module exports it under, or the name of the export that contains it followed by each member, with :static after a static member (Container.bind, Testing.createModule:static, default).",
+                          "type": "string",
+                          "minLength": 1,
+                          "x-owner": "ts-analyzer"
+                        }
+                      }
+                    },
+                    {
+                      "description": "A declaration of the global scope, by its path from that scope.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["global"],
+                      "properties": {
+                        "global": {
+                          "description": "The declaration's path from the global scope, with :static after a static member (JSON.stringify, structuredClone, CustomElementRegistry.define).",
+                          "type": "string",
+                          "minLength": 1,
+                          "x-owner": "ts-analyzer"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "x-owner": "ts-analyzer"
+              },
+              "members": {
+                "description": "The names of the members the framework calls on a component, each spelled as the last component of a member's stable symbol reference: an identifier name, a quoted string for a name that is not one, and :static after a static member (connectedCallback, attributeChangedCallback, observedAttributes:static).",
+                "type": "array",
+                "uniqueItems": true,
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "x-owner": "ts-analyzer"
+              }
+            }
+          },
+          "default": [],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "serializers": {
+          "description": "The declarations whose call reads its arguments' data members by name, a serializer or a schema validator's parse or validate method, read by the serialization-contract exemption beside JSON.stringify, which every run reads as one: an argument of a call to one of them is a destination of the exemption exactly as an argument of JSON.stringify is. An empty array, the default, adds none.",
+          "type": "array",
+          "items": {
+            "description": "One declaration, in exactly one of the three shapes the ts section states.",
+            "oneOf": [
+              {
+                "description": "A declaration of the analyzed program, by its stable symbol reference.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["symbol"],
+                "properties": {
+                  "symbol": {
+                    "description": "The declaration's stable symbol reference in the TypeScript form contract/grammar/symbol-ref.md states, which matches only the declaration whose reference it spells exactly. A reference outside the shape every document checks for one is refused.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*://(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩#%*]|%[0-9A-F]{2})+#(?:(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩'\\[\\]*%]|%[0-9A-F]{2})|'(?:[^'\\\\\\x00-\\x08\\x0A-\\x1F\\x7F-\\x9F؜‎‏‪‫‬‭‮⁦⁧⁨⁩\u2028\u2029]|\\\\['\\\\nr]|\\\\u\\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\\})*'|\\[[^\\]\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩]+\\])*$",
+                    "allOf": [
+                      {
+                        "pattern": "^ts://"
+                      }
+                    ],
+                    "x-owner": "ts-analyzer"
+                  }
+                }
+              },
+              {
+                "description": "A declaration a module exports, by the module's specifier and the declaration's path from the module's exports.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["module", "name"],
+                "properties": {
+                  "module": {
+                    "description": "The bare specifier an import declaration of the target writes for the module, resolved as that import resolves it: a package name, a path inside a package, or a runtime built-in module (@example/container, @example/ui/decorators.js, node:v8). A relative or absolute specifier, and a specifier the package's own imports field maps, name a file of the analyzed program, which the symbol shape names instead.",
+                    "type": "string",
+                    "pattern": "^[^./#]",
+                    "x-owner": "ts-analyzer"
+                  },
+                  "name": {
+                    "description": "The declaration's path from the module's exports: the name the module exports it under, or the name of the export that contains it followed by each member, with :static after a static member (Container.bind, Testing.createModule:static, default).",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "ts-analyzer"
+                  }
+                }
+              },
+              {
+                "description": "A declaration of the global scope, by its path from that scope.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["global"],
+                "properties": {
+                  "global": {
+                    "description": "The declaration's path from the global scope, with :static after a static member (JSON.stringify, structuredClone, CustomElementRegistry.define).",
+                    "type": "string",
+                    "minLength": 1,
+                    "x-owner": "ts-analyzer"
+                  }
+                }
+              }
+            ]
+          },
+          "default": [],
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        },
+        "roots_complete": {
+          "description": "Declares that the roots the analysis finds are every root the target has: a TypeScript finding about a declaration only dead declarations reference, or a file only dead code imports, is then certain rather than probable.",
+          "type": "boolean",
+          "default": false,
+          "x-owner": "ts-analyzer",
+          "x-delivered": ["ts"]
+        }
+      }
+    },
+    "proto": {
+      "description": "The section deadset's Protocol Buffers reader owns, grammar/analysis/schemas.md. The orchestrator checks it against this schema and reads it, and no analyzer receives any of its keys.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-owner": "proto-analyzer",
+      "x-delivered": [],
+      "properties": {
+        "closed": {
+          "description": "Every reader and writer of the target's schemas, stored data and outside callers included, is in this target. A schema finding then reaches certain where every language that binds its declaration is an application, and no cap of grammar/analysis/schemas.md lowers it, a binding's cap included, which the merge then disregards.",
+          "type": "boolean",
+          "default": false,
+          "x-owner": "proto-analyzer",
+          "x-delivered": []
+        },
+        "plugins": {
+          "description": "The plugins the target's schemas are generated with, for a target whose generation no buf.gen.yaml states: each a plugin contract/generators.json lists, or a token standing for a plugin that writes a language the suite does not analyze. Empty, the reader reads every buf.gen.yaml of the target.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["protoc-gen-go", "protoc-gen-gogo", "protoc-gen-go-grpc", "protoc-gen-connect-go", "protoc-gen-go-vtproto", "protoc-gen-grpc-gateway", "protoc-gen-es", "protoc-gen-connect-es", "ts-proto", "protoc-gen-js", "protoc-gen-grpc-web", "protobuf-ts", "ts-protoc-gen", "protoc-gen-openapiv2", "python", "java", "csharp", "rust", "ruby", "php", "cpp", "swift", "kotlin", "dart", "elixir", "objc", "other"]
+          },
+          "default": [],
+          "x-owner": "proto-analyzer",
+          "x-delivered": []
+        },
+        "import_paths": {
+          "description": "The import roots, each a directory relative to the target root, inside it. Empty, the roots are the module roots of the target's buf.yaml files and the directories its buf.work.yaml files list, as buf computes them, and otherwise, as buf reads a directory with neither, the target root, after the directory each kept copy of an upstream schema lies below, holding those copies alone; an import none of those roots holds then fails its file. A root that names no directory is the setup failure missing-import-path.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:\\.|(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*)$"
+          },
+          "default": [],
+          "x-owner": "proto-analyzer",
+          "x-delivered": []
+        },
+        "vendored_paths": {
+          "description": "Patterns, in the syntax of roots.patterns, over the target-relative paths of schema files that are copies of a dependency's schema, beyond the upstream files grammar/analysis/schemas.md lists. A declaration of such a file is kept live.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "x-owner": "proto-analyzer",
+          "x-delivered": []
+        }
+      }
+    },
+    "provenance": {
+      "description": "The source of each resolved setting, as the resolved-configuration printout writes it: a key is a setting's dotted path (target.kind, severity.DS1501) and a value is default, or repository, central or flag followed by a colon, a space and the file or flag that supplied the value. Accepted on input so that a printed resolved configuration reads back as a repository configuration, and ignored by resolution, so its presence in any source changes no resolved value.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z_]*(\\.[A-Za-z0-9_]+)*$": {
+          "type": "string",
+          "pattern": "^(default|(repository|central|flag): ([^\\r\\n]|[\\r\\n])+)$"
+        }
+      },
+      "x-ignored-by-resolution": true,
+      "x-owner": "analysis",
+      "x-delivered": ["go", "ts"]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "symbols": {
+    "Total": { "file": "target/store.ts", "line": 14 },
+    "Seed": { "file": "target/store.ts", "line": 19 },
+    "New": { "file": "target/fake/fake.ts", "line": 13 },
+    "Get": { "file": "target/fake/fake.ts", "line": 7 },
+    "Unused": { "file": "target/fake/fake.ts", "line": 18 }
+  }
+}

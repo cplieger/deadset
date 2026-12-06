@@ -1,0 +1,25 @@
+{
+  "name": "encoding-reflection-type-assert-to-a-type-parameter",
+  "description": "A call reflect.TypeAssert[T](v) whose type argument is a type parameter of the generic function it is written in asserts, in each instantiation, the type argument that instantiation gives it, which the parameter's constraint does not name, so a helper instantiated with an interface reaches a field type's method only through that assertion and the method is retained, while a method of a type the program never hands to reflection is reported.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "seq.Range",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "counter.Reset",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

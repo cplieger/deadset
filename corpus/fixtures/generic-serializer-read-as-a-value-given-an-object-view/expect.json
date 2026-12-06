@@ -1,0 +1,25 @@
+{
+  "name": "generic-serializer-read-as-a-value-given-an-object-view",
+  "description": "A generic function that serializes its argument, read as a value into an object literal and called through it, has bindings the walk cannot list, so its type parameter is open: a class instance asserted to `object` and passed through that call keeps every data member.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "instance-asserted-through-unknown-to-another-class-json",
+  "description": "A class instance asserted through `unknown` to another class and serialized through a generic identity function keeps every data member, because an assertion through `unknown` can give a value any type, so the type at the serializer does not name the value's class.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "proto-go-grpc-no-type-fallback",
+  "description": "A protoc-gen-go-grpc file and a protoc-gen-connect-go file are rpc-only: each publishes a consumer of the RPC, its client interface method, and no fallback record, because the messages they name are bound by the protoc-gen-go file.",
+  "rules": ["references-go.10", "references-go.11"],
+  "languages": ["go"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "facts": [
+    {
+      "symbol": "GrpcClient.Ping",
+      "role": "consumer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "live"
+    },
+    {
+      "symbol": "ConnectClient.Ping",
+      "role": "consumer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "live"
+    },
+    {
+      "symbol": "GrpcFile",
+      "role": "fallback",
+      "absent": true
+    },
+    {
+      "symbol": "ConnectFile",
+      "role": "fallback",
+      "absent": true
+    }
+  ],
+  "expect": []
+}

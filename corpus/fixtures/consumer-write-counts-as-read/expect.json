@@ -1,0 +1,30 @@
+{
+  "name": "consumer-write-counts-as-read",
+  "description": "A library member a loaded consumer writes counts as read, because deleting it would break the consumer, so nothing is reported about it; a member only the library writes and nothing reads is reported as write-only.",
+  "languages": [
+    "go",
+    "ts"
+  ],
+  "target_kind": "library",
+  "consumers": [
+    "consumer"
+  ],
+  "disabled_exemptions": [
+    {
+      "class": "serialization-contract",
+      "reason": "Isolates DS1301; serialization-contract's open retention is pinned by its own fixtures."
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "Options.label",
+      "report": "none"
+    },
+    {
+      "symbol": "Options.note",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "symbols": {
+    "views": { "file": "target/views.mjs", "line": 1 },
+    "view": { "file": "target/views.mjs", "line": 2 },
+    "spare": { "file": "target/views.mjs", "line": 6 },
+    "undeclared": { "file": "target/views.mjs", "line": 10 },
+    "Options": { "file": "target/views.d.mts", "line": 1 },
+    "declaredView": { "file": "target/views.d.mts", "line": 5 },
+    "declaredSpare": { "file": "target/views.d.mts", "line": 7 }
+  }
+}

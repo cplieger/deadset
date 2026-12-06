@@ -1,0 +1,15 @@
+{
+  "symbols": {
+    "view": { "file": "target/views.mjs", "line": 2 },
+    "spare": { "file": "target/views.mjs", "line": 6 },
+    "optionsFile": { "file": "target/options.ts", "line": 1 },
+    "Options": { "file": "target/options.ts", "line": 2 },
+    "shapeFile": { "file": "target/shape.ts", "line": 1 },
+    "Shape": { "file": "target/shape.ts", "line": 2 },
+    "lonely": { "file": "target/lonely.mjs", "line": 1 },
+    "area": { "file": "target/lonely.mjs", "line": 2 },
+    "declaredSpare": { "file": "target/views.d.mts", "line": 5 },
+    "lonelyDeclarations": { "file": "target/lonely.d.mts", "line": 1 },
+    "declaredArea": { "file": "target/lonely.d.mts", "line": 3 }
+  }
+}

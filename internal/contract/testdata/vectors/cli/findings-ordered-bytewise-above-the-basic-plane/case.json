@@ -1,0 +1,26 @@
+{
+  "description": "A report lists findings in the bytewise order of their paths' UTF-8 encoding: a path holding U+FF5E sorts before one holding U+1F600, whose encoding starts with a higher byte, though the latter's UTF-16 code unit is lower.",
+  "products": [
+    "deadset-ts"
+  ],
+  "argv": [
+    "analyze",
+    "--target=@TARGET@",
+    "--report=@OUT@/report.json",
+    "--exit-code=off"
+  ],
+  "rename": {
+    "src/a-ff5e.ts": "src/a～.ts",
+    "src/a-1f600.ts": "src/a😀.ts"
+  },
+  "expect": {
+    "exit": 0,
+    "report": "valid",
+    "finding_paths": [
+      "src/a～.ts",
+      "src/a～.ts",
+      "src/a😀.ts",
+      "src/a😀.ts"
+    ]
+  }
+}

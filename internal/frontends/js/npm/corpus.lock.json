@@ -1,0 +1,17 @@
+{
+  "description": "The deadset-spec release this analyzer implements, and the digest of the copy of that release's documents committed under fixtures/. tag and commit name the release; every file under fixtures/contract is byte-identical to that commit's contract/ tree, which the copy holds whole so that a page's links to its siblings resolve, every file under fixtures/vectors/<set> is byte-identical to the same commit's vectors/<set>/ case directories for each of the config, sarif, baseline and template sets, with the sarif and baseline sets' README.md, which the copied contract pages link to, every file under fixtures/examples/negatives, fixtures/examples/scope, fixtures/examples/describe and fixtures/examples/edges is byte-identical to the same commit's examples/negatives/, examples/scope/, examples/describe/ and examples/edges/ trees, fixtures/corpus-document holds the same commit's corpus/corpus.json, and fixtures/corpus holds, for every fixture whose expectation file lists ts, that fixture's directory under the same commit's corpus/fixtures/ less its go.txtar rendering, each file byte-identical, so `git diff` against a clone of the tag verifies each of them. digest is sha256 over, for each file below the named directory in ascending path order, the path, a newline, the file's sha256 in lowercase hexadecimal and a newline; the suite recomputes it, so an edit to a committed copy fails a test rather than moving the Contract this analyzer is tested against. contract_version is the version contract/contract.json carries at that commit, which the analyzer names in every resolved configuration it prints.",
+  "tag": "v8.0.0-dev.84",
+  "commit": "9313234acb1ce0a29ca854be7bf7f35960545694",
+  "contract_version": "8.0.0",
+  "reason": "The release whose closed configuration key list, exit-code table, issue-kind vocabulary, exemption classes, analysis rules, scope and describe documents, stable-symbol-reference grammar with its token and pattern corpora, template and SARIF pages, published configuration, SARIF, baseline and template vectors, refused documents and conformance corpus this analyzer is written against.",
+  "digests": {
+    "fixtures/contract": "fd107be791fd434b7f2b62f31142a678e9eb090b59a4533fc16f5eea04926a5b",
+    "fixtures/corpus": "b0063e6108b3f2bdd5667d1a1eee8051244a95a88acbc62871248a1457ea4e5f",
+    "fixtures/corpus-document": "42da815870e87d4a886ba9f827d7706c0cf5bff4bed52522ea87b2d7789b6010",
+    "fixtures/examples/describe": "f44ad2bd59e40d9cc66ee651d713cec8a22b9ebc1ff3d0ac3eb2f5ad5aac624c",
+    "fixtures/examples/edges": "49e02bd0769932bff8beac4b1b710c8ae85123d33e889af9016cdc44bf6f309e",
+    "fixtures/examples/negatives": "257fa641ea395bed8ece54e4ebc6af01eaacad194d962d117bee2d2bec571456",
+    "fixtures/examples/scope": "f49f66169cb5ec0580840a90b66f9009ff3c907495f0b35d4e3e0a17ffa93e6f",
+    "fixtures/vectors": "cd96a7cc9f29b4ecbe1a289d4d6de10bcdbf71409367bfd4e032f5531be16368"
+  }
+}

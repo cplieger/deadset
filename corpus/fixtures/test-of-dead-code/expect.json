@@ -1,0 +1,38 @@
+{
+  "name": "test-of-dead-code",
+  "description": "A test whose every referenced declaration of the target is dead is reported, and the test beside it that also references a live declaration is reported under no code. The two declarations the first test references carry the test-only code, and the helper both tests share is reported under no code because the live test references it. The reported test shares a cycle with each declaration it references, and no other declaration of a test file belongs to their component, so all three are its root members.",
+  "languages": ["go", "ts"],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "DeadOne",
+      "report": "DS1102",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting",
+      "component": { "root": true }
+    },
+    {
+      "symbol": "DeadTwo",
+      "report": "DS1102",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting",
+      "component": { "root": true }
+    },
+    {
+      "symbol": "TestDeadOnly",
+      "report": "DS1103",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting",
+      "component": { "root": true }
+    },
+    { "symbol": "Live", "report": "none" },
+    { "symbol": "TestMixed", "report": "none" },
+    { "symbol": "assertSum", "report": "none" }
+  ]
+}

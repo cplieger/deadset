@@ -1,0 +1,39 @@
+{
+  "name": "proto-field-read-in-one-language",
+  "description": "Each analyzer publishes the reads of its own language: Go hand code reads one field and TypeScript hand code the other, so each analyzer publishes the field it reads live and the other unreferenced, and the merge keeps both because each is read in one language.",
+  "rules": ["bindings.14", "bindings.16"],
+  "languages": ["go", "ts"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "facts": [
+    {
+      "symbol": "PingRequest.number",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.number",
+      "state": "live",
+      "languages": ["go"]
+    },
+    {
+      "symbol": "PingRequest.text",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.text",
+      "state": "unreferenced",
+      "languages": ["go"]
+    },
+    {
+      "symbol": "PingRequest.number",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.number",
+      "state": "unreferenced",
+      "languages": ["ts"]
+    },
+    {
+      "symbol": "PingRequest.text",
+      "role": "consumer",
+      "schema": "proto://v1#PingRequest.text",
+      "state": "live",
+      "languages": ["ts"]
+    }
+  ],
+  "expect": []
+}

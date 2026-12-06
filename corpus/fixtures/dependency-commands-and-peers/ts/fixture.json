@@ -1,0 +1,18 @@
+{
+  "symbols": {
+    "UnusedRuntime": { "file": "target/package.json", "line": 11 },
+    "UsedRuntime": { "file": "target/package.json", "line": 12 },
+    "CycleA": { "file": "target/package.json", "line": 15 },
+    "CycleB": { "file": "target/package.json", "line": 16 },
+    "Command": { "file": "target/package.json", "line": 17 },
+    "RequiredPeer": { "file": "target/package.json", "line": 18 },
+    "PeerHost": { "file": "target/package.json", "line": 19 },
+    "OptionalPeer": { "file": "target/package.json", "line": 20 },
+    "OrphanPeer": { "file": "target/package.json", "line": 21 },
+    "PeerOfPeer": { "file": "target/package.json", "line": 22 },
+    "ScriptCommand": { "file": "target/package.json", "line": 23 },
+    "UnusedDev": { "file": "target/package.json", "line": 24 },
+    "UnusedPeer": { "file": "target/package.json", "line": 27 },
+    "UsedPeer": { "file": "target/package.json", "line": 28 }
+  }
+}

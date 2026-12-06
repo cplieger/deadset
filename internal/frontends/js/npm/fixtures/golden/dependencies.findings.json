@@ -1,0 +1,100 @@
+[
+  {
+    "code": "DS1701",
+    "position": {
+      "path": "package.json",
+      "line": 12,
+      "column": 5,
+      "endLine": 12
+    },
+    "symbol": {
+      "ref": "ts://@example/dependencies/package.json#left-pad:dependency",
+      "kind": "dependency",
+      "name": "left-pad",
+      "sizeLines": 1
+    },
+    "message": "only code that is itself dead uses the declared dependency left-pad",
+    "details": {
+      "dependencyClass": "dependency"
+    },
+    "fallsWith": [
+      "src/main.ts:12:10"
+    ]
+  },
+  {
+    "code": "DS1701",
+    "position": {
+      "path": "package.json",
+      "line": 13,
+      "column": 5,
+      "endLine": 13
+    },
+    "symbol": {
+      "ref": "ts://@example/dependencies/package.json#unused-runtime:dependency",
+      "kind": "dependency",
+      "name": "unused-runtime",
+      "sizeLines": 1
+    },
+    "message": "no import in the target needs the declared dependency unused-runtime",
+    "details": {
+      "dependencyClass": "dependency"
+    }
+  },
+  {
+    "code": "DS1701",
+    "position": {
+      "path": "package.json",
+      "line": 17,
+      "column": 5,
+      "endLine": 17
+    },
+    "symbol": {
+      "ref": "ts://@example/dependencies/package.json#@types/bundled:dev-dependency",
+      "kind": "dependency",
+      "name": "@types/bundled",
+      "sizeLines": 1
+    },
+    "message": "no import in the target needs the declared development dependency @types/bundled",
+    "details": {
+      "dependencyClass": "dev-dependency"
+    }
+  },
+  {
+    "code": "DS1701",
+    "position": {
+      "path": "package.json",
+      "line": 27,
+      "column": 5,
+      "endLine": 27
+    },
+    "symbol": {
+      "ref": "ts://@example/dependencies/package.json#unused-dev:dev-dependency",
+      "kind": "dependency",
+      "name": "unused-dev",
+      "sizeLines": 1
+    },
+    "message": "no import in the target needs the declared development dependency unused-dev",
+    "details": {
+      "dependencyClass": "dev-dependency"
+    }
+  },
+  {
+    "code": "DS1701",
+    "position": {
+      "path": "package.json",
+      "line": 30,
+      "column": 5,
+      "endLine": 30
+    },
+    "symbol": {
+      "ref": "ts://@example/dependencies/package.json#peer-unused:peer-dependency",
+      "kind": "dependency",
+      "name": "peer-unused",
+      "sizeLines": 1
+    },
+    "message": "no import in the target needs the declared peer dependency peer-unused",
+    "details": {
+      "dependencyClass": "peer-dependency"
+    }
+  }
+]

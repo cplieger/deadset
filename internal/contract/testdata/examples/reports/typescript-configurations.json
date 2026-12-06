@@ -1,0 +1,49 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset-ts",
+    "version": "1.0.0",
+    "languages": ["ts"],
+    "schema_versions_accepted": ["9.0.0"],
+    "conformance": {
+      "corpus_version": "7.0.0",
+      "result": "pass",
+      "digest": "sha256:38e1d6dd6a720d1e0ac5e25106ae8473a3e99d09c9dc1c170f567147833da193"
+    }
+  },
+  "target": { "kind": "application", "root": ".", "identity": "@example/app" },
+  "configurations": [
+    { "id": "packages/app/tsconfig.json", "project": "packages/app/tsconfig.json" },
+    { "id": "tsconfig.json", "project": "tsconfig.json" }
+  ],
+  "configurations_not_built": [],
+  "consumers": { "declared": 0, "loaded": [], "unavailable": [] },
+  "findings": [],
+  "edge_evaluations": [],
+  "stale_suppressions": [],
+  "declared_gaps": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [{ "rule": "test-file-pattern-1", "matched": 12 }],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [{ "configuration": "packages/app/tsconfig.json", "questions": 3, "declarations": 2 }],
+  "conventions_applied": [
+    { "name": "file-routes", "package": "@example/router", "version": "2.1.0", "manifest": "package.json" }
+  ],
+  "totals": {
+    "findings": 0,
+    "by_severity": { "allow": 0, "warn": 0, "deny": 0 },
+    "deletable_lines": 0,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "pending": 0,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

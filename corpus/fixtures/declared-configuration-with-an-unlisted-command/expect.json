@@ -1,0 +1,43 @@
+{
+  "name": "declared-configuration-with-an-unlisted-command",
+  "description": "A declared configuration whose platform the toolchain links only externally, ios/arm64, is read with every package but the command, which the toolchain refuses to list there. The run writes one unlisted-command note for it, drops no module and no configuration, and lowers nothing but a declaration only that configuration declares, which is possible: an export nothing references that every configuration declares is reported certain, and one only the ios configuration declares is withheld at the default minimum confidence.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "closed_world": [
+    "matrix"
+  ],
+  "notes": [
+    {
+      "kind": "unlisted-command",
+      "path": "."
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "Used",
+      "report": "none"
+    },
+    {
+      "symbol": "Mobile",
+      "report": "none"
+    },
+    {
+      "symbol": "Name",
+      "report": "none"
+    },
+    {
+      "symbol": "Extra",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting",
+      "configurations": [
+        "ios-arm64",
+        "linux-amd64"
+      ]
+    }
+  ]
+}

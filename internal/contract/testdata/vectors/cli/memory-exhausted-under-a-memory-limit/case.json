@@ -1,0 +1,25 @@
+{
+  "description": "A run whose memory limit is below what the analysis needs ends with exit code 3 and the run failure memory-exhausted, whose line names the memory needed and the memory available, before any report is written.",
+  "products": [
+    "deadset-go"
+  ],
+  "rename": {
+    "go.mod.txt": "go.mod",
+    "main.go.txt": "main.go"
+  },
+  "env": {
+    "GOMEMLIMIT": "4MiB"
+  },
+  "argv": [
+    "analyze",
+    "--target=@TARGET@",
+    "--report=@OUT@/report.json"
+  ],
+  "expect": {
+    "exit": 3,
+    "stderr_contains": [
+      "run failure: memory-exhausted: at least "
+    ],
+    "report": "absent"
+  }
+}

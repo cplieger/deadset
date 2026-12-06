@@ -1,0 +1,73 @@
+{
+  "name": "encoding-reflection-field-walk-through-a-method-value",
+  "description": "The field walk of encoding-reflection names the reflect.Value method a call reaches through a method value or a method expression as it names a direct call's, and follows a reflect.Value through every value a local may hold and through the argument of each call of a function the program only calls by name. It judges every assertion on what Interface returns, whatever chain of reflect.Value methods produced the receiver. A walk through Field and Index, whatever their argument, constant FieldByIndex and FieldByName arguments, Elem on a pointer and no value of an interface type retains the methods the asserted interface requires on each type it computes, so a method nothing calls of a field's or an element's type is reported, and so is a method of a sibling field's type a constant index never reaches. Any other walk, Elem on an interface value among them, retains every method of every type reachable from the walked value's type. A value Interface returns that is printed rather than asserted is read by fmt's walk, which stops at its interface type, so its String method is reported.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "expect": [
+    { "symbol": "email.Validate", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "chat.Validate", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "pager.Validate", "report": "none", "retained_by": ["encoding-reflection"] },
+    {
+      "symbol": "chat.Mute",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    { "symbol": "R4.r4T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R5.r5T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R6.r6T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R6.r6U.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R7.r7T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R7.r7U.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R8.r8T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R12.r12T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    {
+      "symbol": "R12.r12T.hint",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    { "symbol": "R13.r13T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R14.r14T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R15.r15T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R15.r15U.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    {
+      "symbol": "R15.r15U.hint",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    { "symbol": "R16.r16T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    { "symbol": "R16.r16U.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    {
+      "symbol": "R16.r16U.hint",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    {
+      "symbol": "R17.r17T.String",
+      "report": "none",
+      "retained_by": ["encoding-reflection", "interface-satisfaction"]
+    },
+    { "symbol": "R18.r18T.String", "report": "none", "retained_by": ["encoding-reflection"] },
+    {
+      "symbol": "R18.r18U.String",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    {
+      "symbol": "R19.r19T.String",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "moduleDetection": "legacy",
+    "target": "es2022"
+  },
+  "files": ["bridge.js", "bridge.d.ts", "peer.js"]
+}

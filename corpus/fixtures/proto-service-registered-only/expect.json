@@ -1,0 +1,42 @@
+{
+  "name": "proto-service-registered-only",
+  "description": "A service hand code only registers is cut at its registration: the call of the registration function and the conversion of the server to the server interface bind nothing, so the service's consumers, the client interface, its constructor and the server interface, are unreferenced, the RPC's client method is unreferenced, and the handler is a dead implementer.",
+  "rules": ["references-go.10"],
+  "languages": ["go"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "facts": [
+    {
+      "symbol": "PingServiceServer",
+      "role": "consumer",
+      "schema": "proto://v1#PingService",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "PingServiceClient",
+      "role": "consumer",
+      "schema": "proto://v1#PingService",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "NewPingServiceClient",
+      "role": "consumer",
+      "schema": "proto://v1#PingService",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "GrpcClient.Ping",
+      "role": "consumer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "server.Ping",
+      "role": "implementer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "dead",
+      "report": "DS1101"
+    }
+  ],
+  "expect": []
+}

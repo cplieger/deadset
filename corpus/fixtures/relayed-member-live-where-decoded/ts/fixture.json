@@ -1,0 +1,6 @@
+{
+  "symbols": {
+    "Event.kind": { "file": "target/main.ts", "line": 2 },
+    "Event.seq": { "file": "target/main.ts", "line": 3 }
+  }
+}

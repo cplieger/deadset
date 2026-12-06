@@ -1,0 +1,150 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset-ts",
+    "version": "0.0.0",
+    "languages": [
+      "ts"
+    ],
+    "schema_versions_accepted": [
+      "9.0.0"
+    ],
+    "conformance": {
+      "corpus_version": "7.0.0",
+      "result": "pass",
+      "digest": "sha256:42a5222a3c8397fe8ce6f06fe4f95c74998c0adcd83227c8b4e7ae7a73b3620d"
+    }
+  },
+  "target": {
+    "kind": "application",
+    "root": "fixtures/projects/edge-evaluation",
+    "identity": "@example/edge-evaluation"
+  },
+  "configurations": [
+    {
+      "id": "tsconfig.json",
+      "project": "tsconfig.json"
+    }
+  ],
+  "configurations_not_built": [],
+  "consumers": {
+    "declared": 0,
+    "loaded": [],
+    "unavailable": []
+  },
+  "findings": [],
+  "edge_evaluations": [
+    {
+      "edge": "wire/live-helper",
+      "side": "provides",
+      "symbol": "ts://@example/edge-evaluation/src/wire.ts#liveHelper",
+      "state": "live"
+    },
+    {
+      "edge": "wire/renamed",
+      "side": "provides",
+      "symbol": "ts://@example/edge-evaluation/src/wire.ts#RenamedAway",
+      "state": "absent"
+    },
+    {
+      "edge": "wire/server-event",
+      "side": "used_by",
+      "symbol": "ts://@example/edge-evaluation/src/wire.ts#ServerEvent",
+      "state": "dead",
+      "finding": {
+        "code": "DS1001",
+        "kind": "unused-exported",
+        "language": "ts",
+        "position": {
+          "path": "src/wire.ts",
+          "line": 1,
+          "column": 14,
+          "end_line": 3
+        },
+        "symbol": {
+          "ref": "ts://@example/edge-evaluation/src/wire.ts#ServerEvent",
+          "kind": "class",
+          "name": "ServerEvent",
+          "size_lines": 3
+        },
+        "reachability_class": "certain",
+        "confidence": "certain",
+        "liveness_relation": "reference-counting",
+        "test_only": false,
+        "generated": false,
+        "component": {
+          "id": "deadset-ts/c-0001",
+          "root": true,
+          "symbol_count": 2,
+          "deletable_lines": 3
+        },
+        "retained_by": [],
+        "configurations": [
+          "tsconfig.json"
+        ],
+        "consumers_loaded": [],
+        "fixability": "deletable",
+        "severity": "deny",
+        "message": "exported class ServerEvent has no reference in the target and none from any loaded consumer",
+        "details": {}
+      }
+    }
+  ],
+  "stale_suppressions": [],
+  "declared_gaps": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [
+    {
+      "rule": "test-file-pattern-1",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-2",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-3",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-4",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-5",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-6",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-7",
+      "matched": 0
+    }
+  ],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 0,
+    "by_severity": {
+      "allow": 0,
+      "warn": 0,
+      "deny": 0
+    },
+    "deletable_lines": 0,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "pending": 1,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

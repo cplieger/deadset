@@ -1,0 +1,40 @@
+{
+  "name": "open-retention-leaves-other-declarations-as-swept",
+  "description": "The open retention removes the findings of the data members it holds back and makes nothing else live. A class only a test installs, through a constructor slot production code calls, keeps the one test-only finding the run gives it without the retention, and its method, which production code calls through an interface, gets no finding of its own, though the program logs a value and an outside constructor call observes.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "FakeContext",
+      "report": "DS1102",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "class",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "FakeContext.close",
+      "report": "none"
+    },
+    {
+      "symbol": "FakeContext.state",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "ContextLike",
+      "report": "DS1503",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface",
+      "details": {
+        "narrower_visibility": "file"
+      }
+    }
+  ]
+}

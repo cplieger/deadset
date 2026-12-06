@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "orphan": {
+      "file": "target/src/main.ts",
+      "line": 1
+    },
+    "made": {
+      "file": "target/tools/gen.ts",
+      "line": 1
+    }
+  }
+}

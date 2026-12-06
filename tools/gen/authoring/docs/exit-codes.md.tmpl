@@ -1,0 +1,35 @@
+# Exit codes
+
+{{.Exits.description}} Generated from `contract/exit-codes.json`.
+
+| Code | Name | Meaning |
+| --- | --- | --- |
+{{- range .Exits.exit_codes}}
+| `{{.code}}` | `{{.name}}` | {{.meaning}} |
+{{- end}}
+
+## Failure classes
+
+Every run that ends with code 3 prints exactly one class line on standard error, for the first failure that ended it. The line starts with its group's prefix, then the class, a colon and a space, and then names what fails and the fix. Each further failure follows on a line of its own that holds its class, a colon, a space, what fails and the fix, with no group prefix.
+{{with .Exits.failure_classes.setup}}
+### Setup failures
+
+{{.meaning}} Each line has the form `{{.prefix}}<class>: <detail>`.
+
+| Class | Languages | Meaning | Fix |
+| --- | --- | --- | --- |
+{{- range .classes}}
+| `{{.class}}` | {{range $i, $l := .languages}}{{if $i}}, {{end}}`{{$l}}`{{end}} | {{.meaning}} | {{.fix}} |
+{{- end}}
+{{- end}}
+{{with .Exits.failure_classes.run}}
+### Run failures
+
+{{.meaning}} Each line has the form `{{.prefix}}<class>: <detail>`.
+
+| Class | Products | Meaning | Fix |
+| --- | --- | --- | --- |
+{{- range .classes}}
+| `{{.class}}` | {{range $i, $p := .products}}{{if $i}}, {{end}}`{{$p}}`{{end}} | {{.meaning}} | {{.fix}} |
+{{- end}}
+{{- end}}

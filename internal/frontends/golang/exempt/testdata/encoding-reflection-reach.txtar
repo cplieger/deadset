@@ -1,0 +1,240 @@
+One module whose types an encoder reaches through the members of the value it is
+given: a field two struct levels below the argument, a field typed as the empty
+interface and one typed as a named interface, which reach the types the program
+stores in them, an embedded field, the field of a generic type instantiated at the
+call, and a type that holds a value of itself. A further file stores values in
+fields holding interface elements by append, by an index, by a literal and through
+two functions' parameters, and leaves one parameter no call passes. Each type
+declares one exported tagged field, one exported untagged field and one unexported
+untagged field, so the retained set states which of the three the class keeps.
+
+-- go.mod --
+module example.com/reach
+
+go 1.27.1
+-- nested.go --
+package reach
+
+import "encoding/json"
+
+// Root is the argument of the encoder.
+type Root struct {
+	Mid     Middle `json:"mid"`
+	Opaque  any    `json:"opaque"`
+	Printer Printer
+	secret  string
+}
+
+// Describe is exported.
+func (r Root) Describe() string { return r.secret }
+
+// Middle is one struct level below the argument.
+type Middle struct {
+	Leaf  Leaf `json:"leaf"`
+	Count int
+}
+
+// Leaf is two struct levels below the argument.
+type Leaf struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Describe is exported.
+func (l Leaf) Describe() string { return l.Label }
+
+func (l Leaf) hidden() string { return l.secret }
+
+// EncodeRoot hands the argument to the encoder.
+func EncodeRoot(r Root) ([]byte, error) { return json.Marshal(r) }
+
+var _ = Root{Mid: *new(Middle)}
+
+var _ = Middle{Count: *new(int), Leaf: *new(Leaf)}
+
+var _ = Leaf{Extra: *new(int), Label: *new(string)}
+-- opaque.go --
+package reach
+
+// Printer is the type of a field of the argument, and what an encoder reads there
+// is the value the field carries rather than this declaration.
+type Printer interface {
+	Print() string
+}
+
+// Opaque is a value the program puts in the field typed as the empty interface.
+type Opaque struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Describe is exported.
+func (o Opaque) Describe() string { return o.Label }
+
+// Printed is a value the program puts in the field typed as the interface.
+type Printed struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Print is what the interface requires.
+func (p Printed) Print() string { return p.Label }
+
+// NewRoot builds an argument whose two interface-typed fields carry a value.
+func NewRoot() Root {
+	return Root{Opaque: Opaque{Label: "o"}, Printer: Printed{Label: "p"}}
+}
+
+var _ = Opaque{Extra: *new(int)}
+
+var _ = Printed{Extra: *new(int)}
+-- embedded.go --
+package reach
+
+import "encoding/json"
+
+// Wrapper carries an embedded field, which an encoder reads as the fields of the
+// type embedded.
+type Wrapper struct {
+	Embedded
+	Count int
+}
+
+// Embedded is the type of the embedded field.
+type Embedded struct {
+	Tag    string `json:"tag"`
+	Extra  int
+	secret string
+}
+
+// Mark is exported and declared by the embedded type.
+func (e Embedded) Mark() string { return e.Tag }
+
+// EncodeWrapper hands a value carrying an embedded field to the encoder.
+func EncodeWrapper(w Wrapper) ([]byte, error) { return json.Marshal(w) }
+
+var _ = Wrapper{Count: *new(int)}
+
+var _ = Embedded{Extra: *new(int), Tag: *new(string)}
+-- generic.go --
+package reach
+
+import "encoding/json"
+
+// Box carries one value of the type it is instantiated at.
+type Box[T any] struct {
+	V     T `json:"v"`
+	Count int
+}
+
+// Boxed is the type the call instantiates the box at.
+type Boxed struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Describe is exported.
+func (b Boxed) Describe() string { return b.Label }
+
+// EncodeBox hands an instantiated box to the encoder.
+func EncodeBox(b Box[Boxed]) ([]byte, error) { return json.Marshal(b) }
+
+var _ = Boxed{Extra: *new(int), Label: *new(string)}
+
+var _ = Box[Boxed]{V: Boxed{}, Count: 1}
+-- recursive.go --
+package reach
+
+import "encoding/json"
+
+// Node holds a value of its own type, so the walk meets it a second time.
+type Node struct {
+	Next   *Node  `json:"next"`
+	Label  string `json:"label"`
+	secret string
+}
+
+// Describe is exported.
+func (n Node) Describe() string { return n.Label }
+
+// EncodeNode hands a value that holds itself to the encoder.
+func EncodeNode(n Node) ([]byte, error) { return json.Marshal(n) }
+
+var _ = Node{Label: *new(string), Next: *new(*Node)}
+-- stored.go --
+package reach
+
+import "encoding/json"
+
+// Feed holds interface values in a slice, a map and two plain fields.
+type Feed struct {
+	Items   []any          `json:"items"`
+	ByName  map[string]any `json:"by_name"`
+	Slot    any            `json:"slot"`
+	Pending any            `json:"pending"`
+}
+
+// Appended is appended to the items.
+type Appended struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Indexed is stored at an index of the map.
+type Indexed struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Listed is an element of a literal stored in the items.
+type Listed struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Relayed reaches the slot through two functions' parameters.
+type Relayed struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+// Ignored is built, and never handed to the one function that would store it.
+type Ignored struct {
+	Label  string `json:"label"`
+	Extra  int
+	secret string
+}
+
+func slotted(v any) Feed { return Feed{Slot: v} }
+
+func relay(v any) Feed { return slotted(v) }
+
+func pending(v any) Feed { return Feed{Pending: v} }
+
+// EncodeFeed fills a feed and hands it to the encoder.
+func EncodeFeed() ([]byte, error) {
+	f := relay(Relayed{})
+	f.Items = []any{Listed{}}
+	f.Items = append(f.Items, Appended{})
+	f.ByName = map[string]any{}
+	f.ByName["k"] = Indexed{}
+	_ = pending
+	println(len([]Ignored{{}}))
+	return json.Marshal(f)
+}
+
+var _ = Appended{Extra: *new(int), Label: *new(string)}
+
+var _ = Indexed{Extra: *new(int), Label: *new(string)}
+
+var _ = Listed{Extra: *new(int), Label: *new(string)}
+
+var _ = Relayed{Extra: *new(int), Label: *new(string)}

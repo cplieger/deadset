@@ -1,0 +1,27 @@
+{
+  "name": "template-event-handler-reads-every-member",
+  "description": "An html/template text holding an event-handler attribute whose value holds an action, which the engine's escaper escapes in a JavaScript context and writes with every field, is a set the analysis does not read by name, so every field and every exported method of what it renders is read.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Gadget.Label",
+      "report": "none"
+    },
+    {
+      "symbol": "Gadget.Spare",
+      "report": "none"
+    },
+    {
+      "symbol": "Gadget",
+      "report": "DS1501",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "details": {
+        "narrower_visibility": "file"
+      }
+    }
+  ]
+}

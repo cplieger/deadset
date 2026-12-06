@@ -1,0 +1,87 @@
+Functions a type error skips, each handing a value, or a function returning one,
+to a position whose type the compiler could not resolve, beside a type no
+skipped function hands anywhere and a type one assigns to a resolved position in
+the same statement. Two of the functions reach the unresolved position through a
+value of a defined function type: one calls it with a value, one hands it to an
+unresolved callee.
+
+-- go.mod --
+module example.com/app
+
+go 1.27
+-- main.go --
+package main
+
+type returned struct{}
+
+func (returned) Write(p []byte) (int, error) { return len(p), nil }
+
+type passed struct{}
+
+func (passed) Close() error { return nil }
+
+type stored struct{}
+
+func (stored) Len() int { return 0 }
+
+type built struct{}
+
+func (*built) Step() {}
+
+func newBuilt() *built { return &built{} }
+
+type assigned struct{}
+
+func (assigned) Shift() {}
+
+type resolved struct{}
+
+func (resolved) Hold() {}
+
+type untouched struct{}
+
+func (untouched) Reset() {}
+
+func result() Missing { return returned{} }
+
+func argument() { missing(passed{}) }
+
+func element() any { return []Absent{stored{}} }
+
+func registered() { register(newBuilt) }
+
+func paired() {
+	var known any
+	var unknown Gone
+	known, unknown = resolved{}, assigned{}
+	_, _ = known, unknown
+}
+
+type handed struct{}
+
+func (handed) Send() {}
+
+type made struct{}
+
+func (made) Build() {}
+
+type sink func(v Lost)
+
+type factory func() made
+
+func newMade() made { return made{} }
+
+func viaSink(s sink) {
+	s(handed{})
+	lost()
+}
+
+func viaFactory() {
+	var f factory = newMade
+	gone(f)
+}
+
+func main() {
+	var u untouched
+	_ = u
+}

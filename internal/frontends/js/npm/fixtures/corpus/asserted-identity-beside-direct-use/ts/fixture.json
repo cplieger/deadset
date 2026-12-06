@@ -1,0 +1,20 @@
+{
+  "symbols": {
+    "Asserted.first": {
+      "file": "target/main.ts",
+      "line": 8
+    },
+    "Asserted.second": {
+      "file": "target/main.ts",
+      "line": 9
+    },
+    "Direct.first": {
+      "file": "target/main.ts",
+      "line": 15
+    },
+    "Direct.second": {
+      "file": "target/main.ts",
+      "line": 16
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "deadset-ts",
+  "version": "3.12.0",
+  "contract_version": "8.0.0",
+  "schema_versions_accepted": [
+    "9.0.0"
+  ],
+  "languages": [
+    "ts"
+  ]
+}

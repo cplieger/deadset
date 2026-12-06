@@ -1,0 +1,15 @@
+{
+  "symbols": {
+    "view": { "file": "target/views.mjs", "line": 2 },
+    "render": { "file": "target/views.mjs", "line": 6 },
+    "spare": { "file": "target/views.mjs", "line": 10 },
+    "Panels": { "file": "target/panels.cjs", "line": 2 },
+    "show": { "file": "target/panels.cjs", "line": 3 },
+    "hide": { "file": "target/panels.cjs", "line": 7 },
+    "shown": { "file": "target/views.d.mts", "line": 1 },
+    "draw": { "file": "target/views.d.mts", "line": 4 },
+    "declaredSpare": { "file": "target/views.d.mts", "line": 7 },
+    "Typed": { "file": "target/panels.d.cts", "line": 1 },
+    "declaredHide": { "file": "target/panels.d.cts", "line": 3 }
+  }
+}

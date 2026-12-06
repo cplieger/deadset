@@ -1,0 +1,13 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "stderr": [
+        "the Go analyzer runs over no language the target holds"
+      ],
+      "exit": 4
+    }
+  ]
+}

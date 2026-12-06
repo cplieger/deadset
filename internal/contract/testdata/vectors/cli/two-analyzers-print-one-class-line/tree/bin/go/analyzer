@@ -1,0 +1,13 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "stderr": [
+        "setup failure: missing-module: main.go:3: example.com/target/gen names a module nothing provides; run go generate"
+      ],
+      "exit": 3
+    }
+  ]
+}

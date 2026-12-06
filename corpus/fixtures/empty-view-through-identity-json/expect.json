@@ -1,0 +1,25 @@
+{
+  "name": "empty-view-through-identity-json",
+  "description": "A class instance held in a variable typed `{}` and passed through a generic identity function to `JSON.stringify` keeps every data member, because the type argument the call infers names no class while the runtime value is the instance.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Viewed.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Viewed.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "test-support-package-tests-at-possible",
+  "description": "The packages of test-support-package-tests analyzed with every finding asked for. Test-support code is test code, so a function of it a test calls is reported under no code in both Go test styles, the test is not a test of dead code, and a function nothing calls is reported at certain in a component whose deletion removes its line.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Total",
+      "report": "none"
+    },
+    {
+      "symbol": "TestTotal",
+      "report": "none"
+    },
+    {
+      "symbol": "Count",
+      "report": "none"
+    },
+    {
+      "symbol": "TestCount",
+      "report": "none"
+    },
+    {
+      "symbol": "Unused",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting",
+      "component": {
+        "root": true,
+        "symbol_count": 1,
+        "deletable_lines": 1
+      }
+    }
+  ]
+}

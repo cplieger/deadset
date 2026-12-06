@@ -1,0 +1,26 @@
+{
+  "name": "directive-in-one-configuration",
+  "description": "An inline directive binds in every configuration of the run: a directive written in a file only one configuration of the matrix compiles suppresses the finding about the function below it, which is dead in that configuration, so the function is not reported and the directive is in effect.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "suppressions_in_effect": 1,
+  "expect": [
+    {
+      "symbol": "probeArm64",
+      "report": "none"
+    },
+    {
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "symbol": "unusedEverywhere",
+      "configurations": [
+        "linux-amd64",
+        "linux-arm64"
+      ]
+    }
+  ]
+}

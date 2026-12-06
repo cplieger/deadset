@@ -1,0 +1,12 @@
+{
+  "name": "@example/entry-files",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "next": "16.3.8"
+  },
+  "scripts": {
+    "build": "next build"
+  }
+}

@@ -1,0 +1,501 @@
+[
+  {
+    "input": { "comment": "//deadset:ignore DS1001 -- Reached only through the generated client; see client_gen.go:88.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "spelling-no-space",
+    "reason": "The Go spelling: no whitespace between // and the token, which is the form Go's comment convention treats as a directive and gofmt keeps at the end of the doc comment."
+  },
+  {
+    "input": { "comment": "// deadset:ignore DS1003 -- Read by the Vitest snapshot serializer through a string index.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "spelling-space",
+    "reason": "The TypeScript spelling: one space between // and the token, the form a formatter keeps."
+  },
+  {
+    "input": { "comment": "//\tdeadset:ignore DS1002 -- Called by name from the generated dispatcher in dispatch_gen.go.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "spelling-space",
+    "reason": "The whitespace between // and the token may be a tab; the grammar admits spaces and tabs in any number."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001,DS1501 -- Public by the v3 API promise; narrowing it is a major bump.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "code-list",
+    "reason": "Two codes separated by a comma and no whitespace; the directive yields one suppression record per code."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1401 -- kept -- the upstream callback signature fixes the arity.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "reason-text",
+    "reason": "The reason is everything after the first separator, so a reason may itself contain --."
+  },
+  {
+    "input": { "comment": "// deadset:ignore DS1301 -- see DS1301 in docs/adjudications.md: the binder writes it by reflection.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "reason-text",
+    "reason": "A reason may contain a code, a colon and a path; nothing after the separator is parsed."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 -- Kept for the plugin loader, which resolves it by name.   ", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "reason-text",
+    "reason": "Trailing whitespace after the reason is trimmed and does not refuse the directive."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 -- \u00a0", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "reason-text",
+    "reason": "A reason of one no-break space is a reason: whitespace is the space, the tab, the line feed and the carriage return alone, and every other character, U+00A0 included, is text."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 -- Reached only through the generated client.", "line_offset": 0 },
+    "kind": "inline",
+    "accepted": true,
+    "rule": "trailing",
+    "reason": "A trailing directive after the code on the line where its declaration begins: it binds that declaration and nothing on the next line."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "No separator and no reason: refused and reported as DS9001 (suppression-without-reason); the directive binds nothing."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 --", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "A separator with nothing after it: refused and reported as DS9001."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 --    ", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "A separator followed by whitespace only: an empty reason is no reason, DS9001."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001,DS1501", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "Two codes and no reason: one record per code, each refused and each reported as DS9001, so the directive is two findings at one line.",
+    "reports": ["DS9001", "DS9001"]
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 -- Reached only through the generated client.", "line_offset": -2 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "line-above",
+    "reason": "Two lines above the declaration, with a blank line or a doc-comment line between: it binds nothing and is reported as DS9003."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 -- Reached only through the generated client.", "line_offset": 1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "line-above",
+    "reason": "On the line below the declaration: it binds nothing and is reported as DS9003."
+  },
+  {
+    "input": { "comment": "//nolint:unused // legacy hook kept for the plugin loader", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "namespace",
+    "reason": "Another linter's namespace. Not a directive of this contract: it suppresses nothing, and the finding it sits above stays reported."
+  },
+  {
+    "input": { "comment": "//lint:ignore U1000 legacy hook kept for the plugin loader", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "namespace",
+    "reason": "Another linter's namespace. Not a directive of this contract."
+  },
+  {
+    "input": { "comment": "// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the snapshot serializer", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "namespace",
+    "reason": "Another linter's namespace, with a description after two hyphens. Not a directive of this contract."
+  },
+  {
+    "input": { "comment": "//revive:disable-next-line:unused-receiver", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "namespace",
+    "reason": "Another linter's namespace, with the rule name after a second colon. Not a directive of this contract."
+  },
+  {
+    "input": { "comment": "//deadset-ignore DS1001 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "namespace",
+    "reason": "A hyphen where the namespace has a colon: not in the deadset: namespace, so not a directive, and the finding above which it sits stays reported."
+  },
+  {
+    "input": { "comment": "// Deadset:ignore DS1001 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "namespace",
+    "reason": "The namespace is lowercase, as Go's tool-directive convention requires; a capital letter puts the comment outside it."
+  },
+  {
+    "input": { "comment": "// TODO deadset:ignore DS1001 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "first-token",
+    "reason": "deadset:ignore is not the first token of the comment, so the comment is prose, not a directive."
+  },
+  {
+    "input": { "comment": "/* deadset:ignore DS1001 -- Reached only through the generated client. */", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "line-comment-only",
+    "reason": "A block comment is never a directive; only a // line comment is read."
+  },
+  {
+    "input": { "comment": "/** @public */", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "line-comment-only",
+    "reason": "A documentation tag in a block comment: not a directive of this contract."
+  },
+  {
+    "input": { "comment": "//deadset:disable DS1001 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "directive-name",
+    "reason": "The namespace is this contract's but the directive name is not ignore, the only name the contract defines: the run ends with exit code 2 naming the line."
+  },
+  {
+    "input": { "comment": "//deadset:ignoreDS1001 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "directive-name",
+    "reason": "No whitespace after the directive name makes the name ignoreDS1001, which the contract does not define: exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "code-list",
+    "reason": "No code: a directive names at least one code. Malformed, exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001, DS1002 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "code-list",
+    "reason": "Whitespace inside the code list: the list is codes joined by a comma alone. Malformed, exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore U1000 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "code-list",
+    "reason": "A code outside the DS code space inside this contract's directive: a code is DS followed by four digits. Malformed, exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore ds1001 -- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "code-list",
+    "reason": "A lowercase code: the code is rendered identically on every surface, and that rendering is uppercase DS. Malformed, exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-separator",
+    "reason": "Text after the code list with no -- separator: the reason clause begins at the separator and nowhere else. Malformed, exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 --Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-separator",
+    "reason": "The separator is the token -- with whitespace on both sides; --Reached is neither the separator nor a reason. Malformed, exit code 2."
+  },
+  {
+    "input": { "comment": "//deadset:ignore DS1001 --- Reached only through the generated client.", "line_offset": -1 },
+    "kind": "inline",
+    "accepted": false,
+    "rule": "reason-separator",
+    "reason": "Three hyphens: the separator is exactly two, one spelling per form. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "Kept for the v3 API promise; removing it is a major bump. Revisit at v4." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "entry-shape",
+    "reason": "The four keys, each a non-empty string: a code in the code space, a stable symbol reference, a target-relative path and a reason."
+  },
+  {
+    "input": { "code": "DS1003", "symbol": "ts://@example/app/src/features/tabs/index.ts#TabStrip.cachedLayout", "path": "src/features/tabs/index.ts", "reason": "Read by the Vitest snapshot serializer through a string index." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "entry-shape",
+    "reason": "A TypeScript entry; the reference already carries the source path and the path key repeats it, because the shape is the same for every language."
+  },
+  {
+    "input": { "code": "DS1002", "symbol": "go://example.com/app/httpapi#routeTable", "path": "httpapi/routes.go", "reason": "Referenced from routes_gen.go, which the analysis excludes as generated." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "entry-shape",
+    "reason": "A symbol in a nested package: the reference carries the package directory and the path carries the file."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "\u00a0" },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "reason-text",
+    "reason": "A reason of one no-break space is a reason, as it is in an inline directive: U+00A0 is not one of the four whitespace characters, so the entry binds and reports nothing."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go" },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "No reason key: the entry is refused and reported as DS9001 (suppression-without-reason); it binds nothing."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "" },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "An empty reason is no reason: DS9001."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "   " },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "A whitespace-only reason is no reason: DS9001."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-required",
+    "reason": "A symbol and no path: the entry is refused and reported as DS9002 (unscoped-ignore-entry) rather than matched, so a bare name cannot mask a match in another file."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-required",
+    "reason": "An empty path is no path: DS9002."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias" },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "Neither a reason nor a path: the two rules are separate checks and both report, so the entry is DS9001 and DS9002 at one position and a maintainer who supplies the reason still sees the missing path.",
+    "reports": ["DS9001", "DS9002"]
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "/src/app/catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "An absolute path: the path is relative to the target root, as the finding's position renders it. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "./catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "A leading ./ is not part of the rendered path form. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal\\legacy\\catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A backslash is a character of a file name, never a separator, so the entry is well-formed; it names the file internal\\legacy\\catalog.go, and where the tree holds the symbol in internal/legacy/catalog.go instead it binds nothing and is stale, DS9003."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "ts://@example/app/src/routes/(app)/+layout.ts#load", "path": "src/routes/(app)/+layout.ts", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A SvelteKit route file: parentheses and a + are characters of a segment, so the entry binds."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "ts://@example/dashboard/src/routes/+page.server.ts#load", "path": "dashboard/src/routes/+page.server.ts", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A route file of a nested package: the reference is relative to that package's manifest and the path to the target root."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "ts://@example/app/app/$id.tsx#loader", "path": "app/$id.tsx", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A Remix route file: a $ is a character of a segment."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "ts://@example/app/pages/api/auth/[...nextauth].ts#default", "path": "pages/api/auth/[...nextauth].ts", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A Next.js catch-all route: brackets and a run of dots inside a segment are characters of it, and the segment is neither . nor .."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "ts://@example/app/src/lib/date%20utils/format.ts#format", "path": "src/lib/date utils/format.ts", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A space is a character of a path segment: the path writes it as it is, and the symbol percent-encodes it, as symbol-ref.md Path segments states, so the two agree once the symbol's path is decoded."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app/internal/catalog#Resolve", "path": "internal/catalog/r\u00e9sum\u00e9.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": true,
+    "rule": "path-form",
+    "reason": "A character outside ASCII is written as it is, never percent-encoded."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "..", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "A lone .. segment leads out of the target root. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal/../catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "A .. segment inside the path: the path names each file one way, so it holds no segment that steps back. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal//catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "An empty segment between two separators. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal/catalog.go/", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "A trailing / ends the path with an empty segment. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal/\tcatalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "A tab is a control character, which a text line would carry to a terminal. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal/\u001b[31mcatalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "An escape character, U+001B, would start a terminal escape sequence in a text line. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "internal/catalog\u007f.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "path-form",
+    "reason": "The delete character, U+007F, is a control character. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "Catalog.ResolveAlias", "path": "catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "symbol-form",
+    "reason": "A bare name where a stable symbol reference with a language scheme is required. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.*", "path": "catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "symbol-form",
+    "reason": "A pattern: the symbol is compared for equality and admits no glob or regular expression. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "EU1002", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "code-form",
+    "reason": "A code outside the DS code space. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "ds1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "code-form",
+    "reason": "A lowercase code: one rendering on every surface. Malformed, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "line": 214, "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "closed-keys",
+    "reason": "A line key: the key list is closed and a line-keyed entry goes stale on every edit above it. The decoder refuses the document, exit code 2."
+  },
+  {
+    "input": { "code": ["DS1001", "DS1002"], "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "Kept for the v3 API promise." },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "value-type",
+    "reason": "code is one string, never an array; one entry names one code. The decoder refuses the document, exit code 2."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": 42 },
+    "kind": "ignore-entry",
+    "accepted": false,
+    "rule": "value-type",
+    "reason": "reason is a string; a number is a type error the decoder refuses, exit code 2, not an empty reason."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "reason": "recorded by deadset-go 1.0.0" },
+    "kind": "baseline-row",
+    "accepted": true,
+    "rule": "row-shape",
+    "reason": "The same four keys as an ignore entry; the reason is the provenance the analyzer wrote, never a judgement."
+  },
+  {
+    "input": { "code": "DS1301", "symbol": "ts://@example/app/src/features/tabs/index.ts#TabStrip.cachedLayout", "path": "src/features/tabs/index.ts", "reason": "recorded by deadset-ts 1.0.0" },
+    "kind": "baseline-row",
+    "accepted": true,
+    "rule": "row-shape",
+    "reason": "A row the TypeScript analyzer wrote."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go" },
+    "kind": "baseline-row",
+    "accepted": false,
+    "rule": "reason-required",
+    "reason": "A row with no reason: refused and reported as DS9001, the same as an ignore entry; a hand-edited baseline does not get to drop the field."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "reason": "recorded by deadset-go 1.0.0" },
+    "kind": "baseline-row",
+    "accepted": false,
+    "rule": "path-required",
+    "reason": "A row with no path: refused and reported as DS9002, the same as an ignore entry."
+  },
+  {
+    "input": { "code": "DS1001", "symbol": "go://example.com/app#Catalog.ResolveAlias", "path": "catalog.go", "line": 214, "reason": "recorded by deadset-go 1.0.0" },
+    "kind": "baseline-row",
+    "accepted": false,
+    "rule": "closed-keys",
+    "reason": "A line key on a row: the key list is closed. The decoder refuses the document, exit code 2."
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "Sent.first": {
+      "file": "target/main.ts",
+      "line": 4
+    },
+    "Sent.second": {
+      "file": "target/main.ts",
+      "line": 5
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "deadset conformance rendering manifest",
+  "description": "The manifest of one language rendering of a conformance fixture, fixture.json: a section of the Go or Protocol Buffers rendering's txtar archive, a file at the root of the TypeScript rendering's directory, one schema for all three. Its first job is the binding the expectation file cannot make: it maps every fixture-local logical name the expectation file uses to the file and the line where this rendering declares that subject, in whatever spelling this language uses. Every name the expectation file uses must appear here, and no other name may, so a manifest never carries a subject the corpus does not test. Its second job is the build matrix, which is a property of one rendering and not of the fixture: a rendering whose files carry build constraints declares the identifiers a run derives from them, and an expectation names configurations from that list. The manifest does not restate the fixture's name or description; those live once, in the expectation file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["symbols"],
+  "properties": {
+    "configurations": {
+      "description": "The build matrix of this rendering, one identifier per configuration, ordered bytewise, each spelled as the operating system, the architecture and any tags joined by hyphens. It is what an expectation's configurations list is drawn from, and it is the matrix a runner configures where the expectation file declares the matrix complete; a language whose analysis has no build matrix declares none. It is present exactly when an expectation of the fixture names configurations or the expectation file declares the matrix complete, and one entry carries meaning under that declaration, because a file no configuration of a one-configuration matrix builds is what the never-built kind reports.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "configurations_not_built": {
+      "description": "The identifiers of the derived configurations a run of this rendering drops, each spelled as the report spells a configuration's id, ordered bytewise, none of them an entry of configurations. It names none where the expectation file declares the matrix complete, because a run then derives no configuration and a declared one that does not build ends the run. A runner compares the identifiers of the report's configurations_not_built array with this list and compares nothing there where the manifest omits the member, because which derived configuration builds can depend on the host's toolchain for a rendering whose constraints name another platform. An empty list states that the run drops no configuration.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "symbols": {
+      "description": "The binding table, keyed by logical name exactly as the expectation file spells it. Each value is the position of that subject in this rendering, and no two subjects share a file and a line, because a finding is matched to its subject by that position. It is empty for a fixture whose run ends with a setup failure, which names no subject.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line"],
+        "properties": {
+          "file": {
+            "description": "The path of the file that declares the subject, relative to the rendering root, in the path form of contract/finding.schema.json: segments joined by /, none of them empty, . or .., so never absolute, with no leading ./ and no trailing /; no control character, U+0000 to U+001F or U+007F; every other character, a space, a backslash, which is no separator, a +, a $, a bracket, a parenthesis or one outside ASCII, written as it is. The rendering root is the archive for Go and the ts/ directory for TypeScript, so target/ and each consumer directory are its first segments.",
+            "type": "string",
+            "pattern": "^(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*$"
+          },
+          "line": {
+            "description": "The 1-based line of the file on which the subject is declared: the line a finding for it carries in its position.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "ref": {
+            "description": "The stable symbol reference this rendering spells for the subject, as contract/grammar/symbol-ref.md states it: present for a subject a facts entry of the expectation file names, because a binding record names its subject by reference and not by position, and allowed besides only for a subject a row reports a finding about other than a stale suppression, whose finding must then carry it as its symbol.ref. It is a reference of the rendering's own language in a form of the grammar, its path segments spelled canonically.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

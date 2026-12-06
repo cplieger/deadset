@@ -1,0 +1,74 @@
+The Go rendering: a target whose root holds no module file, an application module
+with a command, a library module with a test and a file built only for ios, and a
+library module with no test, under a declared matrix of linux/amd64 and
+ios/arm64, a platform the toolchain links only externally.
+
+-- fixture.json --
+{
+  "configurations": ["ios-arm64", "linux-amd64"],
+  "symbols": {
+    "Used": { "file": "target/lib/lib.go", "line": 4 },
+    "Mobile": { "file": "target/lib/mobile_ios.go", "line": 4 },
+    "Name": { "file": "target/tool/tool.go", "line": 4 },
+    "Extra": { "file": "target/tool/tool.go", "line": 7 }
+  }
+}
+-- target/app/go.mod --
+module example.com/app
+
+go 1.27.0
+
+require (
+	example.com/lib v0.0.0
+	example.com/tool v0.0.0
+)
+
+replace (
+	example.com/lib => ../lib
+	example.com/tool => ../tool
+)
+-- target/app/main.go --
+package main
+
+import (
+	"example.com/lib"
+	"example.com/tool"
+)
+
+func main() { println(lib.Used(), tool.Name()) }
+-- target/lib/go.mod --
+module example.com/lib
+
+go 1.27.0
+-- target/lib/lib.go --
+package lib
+
+// Used is what the application calls.
+func Used() string { return "lib" }
+-- target/lib/mobile_ios.go --
+package lib
+
+// Mobile is called by nothing, and only the ios configuration declares it.
+func Mobile() {}
+-- target/lib/lib_test.go --
+package lib
+
+import "testing"
+
+func TestUsed(t *testing.T) {
+	if Used() == "" {
+		t.Fatal("Used() is empty")
+	}
+}
+-- target/tool/go.mod --
+module example.com/tool
+
+go 1.27.0
+-- target/tool/tool.go --
+package tool
+
+// Name is what the application calls.
+func Name() string { return "tool" }
+
+// Extra is called by nothing.
+func Extra() {}

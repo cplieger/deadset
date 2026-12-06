@@ -1,0 +1,25 @@
+{
+  "name": "instance-resolved-by-a-promise-executor-then-json",
+  "description": "A class instance a Promise executor resolves, typed only as `Promise<object>`, and serialized in a `then` callback keeps every data member, because the static type at the serializer names no class while the runtime value is the instance.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+The Go rendering: the files of edge-side-naming-a-declaration-per-platform,
+beside an edges document whose one Go side names another function, which the
+entry calls.
+
+-- fixture.json --
+{
+  "configurations": ["linux-amd64", "windows-amd64"],
+  "symbols": {
+    "GeneratedLinux": { "file": "target/gen_linux.go", "line": 4 },
+    "OtherLinux": { "file": "target/gen_linux.go", "line": 7 },
+    "GeneratedWindows": { "file": "target/gen_windows.go", "line": 4 },
+    "OtherWindows": { "file": "target/gen_windows.go", "line": 7 },
+    "helper": { "file": "target/gen_windows.go", "line": 10 },
+    "encode": { "file": "target/wire.go", "line": 4 }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { run(); encode() }
+-- target/run_linux.go --
+package main
+
+func run() { Generated() }
+-- target/run_windows.go --
+package main
+
+func run() { Other() }
+-- target/gen_linux.go --
+package main
+
+// Generated is called on linux.
+func Generated() {}
+
+// Other is called by nothing on linux.
+func Other() {}
+-- target/gen_windows.go --
+package main
+
+// Generated is called by nothing on windows.
+func Generated() { helper() }
+
+// Other is called on windows.
+func Other() {}
+
+// helper is called by the windows Generated alone.
+func helper() {}
+-- target/wire.go --
+package main
+
+// encode is the function the edge names, which the entry calls.
+func encode() {}
+-- target/deadset-edges.json --
+{
+  "description": "One edge whose Go side names a function declared once.",
+  "edges": {
+    "wire/encode": {
+      "because": "generated",
+      "provides": "go://example.com/app#encode",
+      "used_by": "ts://@example/web/src/wire.ts#encode"
+    }
+  }
+}

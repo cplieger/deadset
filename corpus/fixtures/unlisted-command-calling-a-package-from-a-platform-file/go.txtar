@@ -1,0 +1,57 @@
+The Go rendering: one module holding two packages and a command, under a declared
+matrix of linux/amd64 and android/amd64, a platform the toolchain links only
+externally. The command calls the first package from a file every configuration
+builds and from a file built only for android, and the second package from the
+file every configuration builds.
+
+-- fixture.json --
+{
+  "configurations": ["android-amd64", "linux-amd64"],
+  "symbols": {
+    "Used": { "file": "target/lib/lib.go", "line": 4 },
+    "Mobile": { "file": "target/lib/lib.go", "line": 7 },
+    "Name": { "file": "target/other/other.go", "line": 4 },
+    "Extra": { "file": "target/other/other.go", "line": 7 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/lib/lib.go --
+package lib
+
+// Used is what every configuration's command calls.
+func Used() string { return "lib" }
+
+// Mobile is what only the command's android file calls.
+func Mobile() string { return "android" }
+-- target/other/other.go --
+package other
+
+// Name is what every configuration's command calls.
+func Name() string { return "other" }
+
+// Extra is called by nothing.
+func Extra() {}
+-- target/cmd/app/main.go --
+package main
+
+import (
+	"example.com/target/lib"
+	"example.com/target/other"
+)
+
+func main() { println(lib.Used(), other.Name(), platform()) }
+-- target/cmd/app/platform_android.go --
+package main
+
+import "example.com/target/lib"
+
+func platform() string { return lib.Mobile() }
+-- target/cmd/app/platform_other.go --
+//go:build !android
+
+package main
+
+func platform() string { return "other" }

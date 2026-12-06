@@ -1,0 +1,21 @@
+{
+  "name": "configuration-error-in-no-file",
+  "description": "A derived configuration whose only error the compiler places in no file is a missing global type is built: the checker types every use of it against nothing and places no error in a file, so each file of the configuration is skipped whole as a type error at its first line, nothing about it is reported, and the run analyzes the other configurations as before.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "type_error_skips": [
+    "made"
+  ],
+  "expect": [
+    {
+      "symbol": "orphan",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

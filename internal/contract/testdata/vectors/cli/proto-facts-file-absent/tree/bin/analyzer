@@ -1,0 +1,13 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "writes": {
+        "report": "report.json"
+      },
+      "exit": 0
+    }
+  ]
+}
