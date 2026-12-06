@@ -40,13 +40,20 @@ jobs:
           set -euo pipefail
           run=true
           if [ "$EVENT" = pull_request ]; then
-            run=false
-            if git diff --name-only "$BASE" HEAD -- \
-              'internal/frontends/js/**' 'internal/frontend/testdata/**' \
-              'contract/**' 'corpus/**' 'tools/measure/**' '.github/workflows/js.yaml' \
-              | grep -q .; then
-              run=true
-            fi
+            # The Go paths are tools/corpus and the packages it imports: the
+            # TS conformance test runs that corpus runner from this tree.
+            status=0
+            git diff --quiet "$BASE" HEAD -- \
+              'internal/frontends/js/**' 'contract/**' 'corpus/**' \
+              'internal/contract/**' 'internal/corpus/**' 'internal/document/**' \
+              'internal/vocab/**' 'internal/report/**' 'internal/facts/**' \
+              'internal/host/suppress/**' 'tools/corpus/**' 'go.mod' 'go.sum' \
+              'tools/measure/**' '.github/workflows/js.yaml' || status=$?
+            case "$status" in
+              0) run=false ;;
+              1) run=true ;;
+              *) echo "git diff failed with status $status" >&2; exit "$status" ;;
+            esac
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
