@@ -26,7 +26,7 @@ import (
 // run failure opens with.
 func memoryExhaustionLine(t *testing.T) *regexp.Regexp {
 	t.Helper()
-	body, err := contract.FS.ReadFile("exit-codes.json")
+	body, err := contract.FS.ReadFile("contract/exit-codes.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/exit-codes.json: %v", err)
 	}

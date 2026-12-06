@@ -59,7 +59,7 @@ func enumAt(schema map[string]any, p string) []string {
 	return out
 }
 
-const findingSchemaPath = "finding.schema.json"
+const findingSchemaPath = "contract/finding.schema.json"
 
 // subjectKindLanguages reads, from the symbol.kind description of the finding
 // schema, the languages that declare each subject kind whose clause names a

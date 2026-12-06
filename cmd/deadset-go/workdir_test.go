@@ -308,8 +308,14 @@ func TestEveryPathOptionOfEveryVerbIsReadFromTheInvocationsDirectory(t *testing.
 func TestNoCodeBelowMainReadsTheProcesssWorkingDirectory(t *testing.T) {
 	t.Parallel()
 
-	root := filepath.Join("..", "..")
 	fset := token.NewFileSet()
+	for _, root := range []string{".", filepath.Join("..", "..", "internal", "frontends", "golang")} {
+		readsOfTheWorkingDirectory(t, fset, root)
+	}
+}
+
+func readsOfTheWorkingDirectory(t *testing.T, fset *token.FileSet, root string) {
+	t.Helper()
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		switch {
 		case err != nil:

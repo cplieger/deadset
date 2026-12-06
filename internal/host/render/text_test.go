@@ -17,7 +17,7 @@ import (
 func textLine(t *testing.T) *regexp.Regexp {
 	t.Helper()
 
-	page, err := contract.FS.ReadFile("grammar/text-line.md")
+	page, err := contract.FS.ReadFile("contract/grammar/text-line.md")
 	if err != nil {
 		t.Fatalf("Setup: read text-line.md: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestTextWritesOneLineThePageAcceptsPerRecord(t *testing.T) {
 func withheldLines(t *testing.T) map[string]report.Withheld {
 	t.Helper()
 
-	page, err := contract.FS.ReadFile("grammar/text-line.md")
+	page, err := contract.FS.ReadFile("contract/grammar/text-line.md")
 	if err != nil {
 		t.Fatalf("Setup: read text-line.md: %v", err)
 	}

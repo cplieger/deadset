@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	languagesPath  = "languages.json"
-	cliPath        = "cli.json"
-	confidencePath = "confidence.json"
-	analysisDir    = "grammar/analysis"
+	languagesPath  = "contract/languages.json"
+	cliPath        = "contract/cli.json"
+	confidencePath = "contract/confidence.json"
+	analysisDir    = "contract/grammar/analysis"
 )
 
 // strictDecode decodes an embedded Contract document, refusing a member the

@@ -101,7 +101,7 @@ type exitCode struct {
 func contractExitCodes(t *testing.T) map[string]int {
 	t.Helper()
 
-	body, err := contract.FS.ReadFile("exit-codes.json")
+	body, err := contract.FS.ReadFile("contract/exit-codes.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/exit-codes.json: %v", err)
 	}
@@ -124,7 +124,7 @@ func contractExitCodes(t *testing.T) map[string]int {
 func contractVersions(t *testing.T) (version string, schemas []string) {
 	t.Helper()
 
-	body, err := contract.FS.ReadFile("contract.json")
+	body, err := contract.FS.ReadFile("contract/contract.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/contract.json: %v", err)
 	}
@@ -144,7 +144,7 @@ func contractVersions(t *testing.T) (version string, schemas []string) {
 func analyzerPattern(t *testing.T, member string) *regexp.Regexp {
 	t.Helper()
 
-	body, err := contract.FS.ReadFile("report.schema.json")
+	body, err := contract.FS.ReadFile("contract/report.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/report.schema.json: %v", err)
 	}

@@ -153,11 +153,11 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 		t.Fatalf("Setup: decode examples/negatives/index.json: %v", err)
 	}
 	decoders := map[string]func([]byte) error{
-		"report.schema.json": func(body []byte) error {
+		"contract/report.schema.json": func(body []byte) error {
 			_, err := Decode(body)
 			return err
 		},
-		"finding.schema.json": func(body []byte) error {
+		"contract/finding.schema.json": func(body []byte) error {
 			_, err := decodeFinding(body)
 			return err
 		},
@@ -409,7 +409,7 @@ func TestEncodeRefusesEveryCountAboveItsSchemaMaximum(t *testing.T) {
 			Totals json.RawMessage `json:"totals"`
 		} `json:"properties"`
 	}
-	decodeSchema(t, read(t, contract.FS, "report.schema.json"), &root)
+	decodeSchema(t, read(t, contract.FS, "contract/report.schema.json"), &root)
 	walk("/totals", root.Properties.Totals)
 	if len(bounded) == 0 {
 		t.Fatal("Setup: the report schema gives no count of totals a maximum")
@@ -452,7 +452,7 @@ func fieldNamed(t *testing.T, held reflect.Type, name string) []int {
 // decodeFinding holds one finding document to the finding schema, the way a
 // report's decode holds each finding it carries.
 func decodeFinding(data []byte) (*Finding, error) {
-	compiled, err := document.Compile(contract.FS, "finding.schema.json")
+	compiled, err := document.Compile(contract.FS, "contract/finding.schema.json")
 	if err != nil {
 		return nil, err
 	}

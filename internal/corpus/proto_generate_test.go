@@ -90,10 +90,10 @@ func TestRegenerateProtoFixtures(t *testing.T) {
 	}
 	for _, run := range protoGenerations {
 		dir := t.TempDir()
-		rendering := filepath.Join("..", FixturesDir, run.fixture, run.language)
+		rendering := filepath.Join("..", "..", FixturesDir, run.fixture, run.language)
 		if run.language == "go" {
 			rendering = filepath.Join(dir, "rendering")
-			if err := extractArchive(filepath.Join("..", FixturesDir, run.fixture, "go.txtar"), rendering); err != nil {
+			if err := extractArchive(filepath.Join("..", "..", FixturesDir, run.fixture, "go.txtar"), rendering); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -138,7 +138,7 @@ func extractArchive(name, dir string) error {
 // placeGenerated writes every file the run generated below its out directory,
 // into the directory rendering or as a section of the archive one.
 func placeGenerated(run protocRun, out string) error {
-	archiveName := filepath.Join("..", FixturesDir, run.fixture, "go.txtar")
+	archiveName := filepath.Join("..", "..", FixturesDir, run.fixture, "go.txtar")
 	var archive *txtar.Archive
 	if run.language == "go" {
 		data, err := os.ReadFile(archiveName)
@@ -158,7 +158,7 @@ func placeGenerated(run protocRun, out string) error {
 		rel, _ := filepath.Rel(out, name)
 		at := path.Join(run.out, filepath.ToSlash(rel))
 		if archive == nil {
-			target := filepath.Join("..", FixturesDir, run.fixture, run.language, filepath.FromSlash(at))
+			target := filepath.Join("..", "..", FixturesDir, run.fixture, run.language, filepath.FromSlash(at))
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return err
 			}

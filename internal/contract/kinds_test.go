@@ -16,7 +16,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-const kindsPath = "kinds.json"
+const kindsPath = "contract/kinds.json"
 
 // The rules that govern the code space as a whole are pure functions over a
 // decoded document, so the committed document and a planted copy carrying one

@@ -86,7 +86,7 @@ type wireDocument struct {
 	Consumers []wireModule `json:"consumers"`
 }
 
-const schemaPath = "scope.schema.json"
+const schemaPath = "contract/scope.schema.json"
 
 var scopeSchema = sync.OnceValues(func() (*document.Schema, error) {
 	return document.Compile(contract.FS, schemaPath)

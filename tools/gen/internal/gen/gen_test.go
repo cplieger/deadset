@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,6 +16,15 @@ import (
 
 	"github.com/cplieger/deadset/v2/tools/gen/internal/gen"
 )
+
+// TestMain runs the tests from the repository root, where every path the
+// generator reads and writes is rooted.
+func TestMain(m *testing.M) {
+	if err := os.Chdir(filepath.Join("..", "..", "..", "..")); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
 
 // TestGeneratedFilesAreFresh regenerates every derived file from the sources on
 // disk and compares it byte for byte with the committed file: a source edit
@@ -71,7 +81,7 @@ func TestAPlantedKindsEditMovesTheGeneratedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gen.Generate(planted) = %v", err)
 	}
-	for _, name := range []string{"docs/kinds/unused.md", "contract/finding.schema.json", "vocab/vocab_gen.go"} {
+	for _, name := range []string{"docs/kinds/unused.md", "contract/finding.schema.json", "internal/vocab/vocab_gen.go"} {
 		if bytes.Equal(before[name], after[name]) {
 			t.Errorf("%s is unchanged by a planted contract/kinds.json edit, want it regenerated from the row", name)
 		}
@@ -82,7 +92,7 @@ func TestAPlantedKindsEditMovesTheGeneratedFiles(t *testing.T) {
 // grammar data is written from the pages: a planted building block and a
 // planted directive expression each reach the generated file.
 func TestAPlantedGrammarEditMovesTheSuppressData(t *testing.T) {
-	const generated = "suppress/grammar_gen.go"
+	const generated = "internal/host/suppress/grammar_gen.go"
 	inputs := generatorInputs(t)
 	plant(t, inputs, "contract/grammar/symbol-ref.md", "| `GO_VERSION` | `[A-Za-z0-9.+-]+` |", "| `GO_VERSION` | `[planted]+` |")
 	plant(t, inputs, "contract/grammar/suppression.md", "```text\n^//[ \\t]*deadset:\n```", "```text\n^//[ \\t]*planted:\n```")
@@ -101,7 +111,7 @@ func TestAPlantedGrammarEditMovesTheSuppressData(t *testing.T) {
 // identifier form has one authored source: a planted edit of the finding
 // schema's definition reaches every inline copy the corpus schemas state.
 func TestAPlantedEdgeIdentifierEditReachesEveryCorpusSchema(t *testing.T) {
-	const source, planted = "authoring/finding.schema.json", `"pattern": "^planted$"`
+	const source, planted = "tools/gen/authoring/finding.schema.json", `"pattern": "^planted$"`
 	inputs := generatorInputs(t)
 	var finding struct {
 		Defs struct {
@@ -164,7 +174,7 @@ func plant(t *testing.T, inputs fstest.MapFS, path, old, planted string) {
 // generatorInput reports whether the generator reads a file of the module.
 func generatorInput(path string) bool {
 	return path == "README.md" || path == "corpus/corpus.json" || strings.HasSuffix(path, "/expect.json") ||
-		slices.ContainsFunc([]string{"contract/", "authoring/", "vectors/config/"}, func(p string) bool { return strings.HasPrefix(path, p) })
+		slices.ContainsFunc([]string{"contract/", "tools/gen/authoring/", "internal/contract/testdata/vectors/config/"}, func(p string) bool { return strings.HasPrefix(path, p) })
 }
 
 // settingsRow is what the configuration tests read of a contract/settings.json row.
@@ -203,7 +213,7 @@ func settingsRowOf(t *testing.T, files map[string][]byte, key string) settingsRo
 func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 	t.Run("a setting", func(t *testing.T) {
 		inputs := generatorInputs(t)
-		plant(t, inputs, "authoring/config.schema.json", `        "formats": {`,
+		plant(t, inputs, "tools/gen/authoring/config.schema.json", `        "formats": {`,
 			`        "planted": { "description": "d", "type": "boolean", "default": false, "x-owner": "analyzer" },
         "formats": {`)
 		files, err := gen.Generate(inputs)
@@ -213,12 +223,12 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 		if got := settingsRowOf(t, files, "reporters.planted"); !slices.Equal(got.ReadBy, []string{"go", "ts"}) || !slices.Equal(got.Delivered, []string{"go", "ts"}) {
 			t.Errorf("reporters.planted read_by, delivered = %q, %q, want the analyzed languages, [go ts], for both", got.ReadBy, got.Delivered)
 		}
-		if !regexp.MustCompile(`KeyReportersPlanted\s+Key = "reporters.planted"`).Match(files["vocab/config_gen.go"]) {
+		if !regexp.MustCompile(`KeyReportersPlanted\s+Key = "reporters.planted"`).Match(files["internal/vocab/config_gen.go"]) {
 			t.Error("vocab/config_gen.go declares no KeyReportersPlanted, want the planted setting's handle")
 		}
 		for path, want := range map[string]string{
-			"vectors/config/template-delimiters-configured/expected.json":      `"reporters.planted": "default"`,
-			"vectors/config/resolved-configuration-round-trip/repository.json": `"reporters.planted": "repository: repository.json"`,
+			"internal/contract/testdata/vectors/config/template-delimiters-configured/expected.json":      `"reporters.planted": "default"`,
+			"internal/contract/testdata/vectors/config/resolved-configuration-round-trip/repository.json": `"reporters.planted": "repository: repository.json"`,
 		} {
 			if !bytes.Contains(files[path], []byte(want)) {
 				t.Errorf("the generated %s holds no %s, want the planted setting resolved", path, want)
@@ -227,7 +237,7 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 	})
 	t.Run("a setting every analysis reads", func(t *testing.T) {
 		inputs := generatorInputs(t)
-		plant(t, inputs, "authoring/config.schema.json", `        "formats": {`,
+		plant(t, inputs, "tools/gen/authoring/config.schema.json", `        "formats": {`,
 			`        "planted": { "description": "d", "type": "boolean", "default": false, "x-owner": "analysis" },
         "formats": {`)
 		files, err := gen.Generate(inputs)
@@ -259,7 +269,7 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 		if got := settingsRowOf(t, files, "analysis.min_confidence").Delivered; !slices.Contains(got, "py") {
 			t.Errorf("analysis.min_confidence delivered = %q, want the new analyzer among them", got)
 		}
-		if !regexp.MustCompile(`PY\s+Language = "py"`).Match(files["vocab/vocab_gen.go"]) {
+		if !regexp.MustCompile(`PY\s+Language = "py"`).Match(files["internal/vocab/vocab_gen.go"]) {
 			t.Error("vocab/vocab_gen.go declares no PY, want the Language constant the generated tables name")
 		}
 		for _, path := range []string{"contract/config.schema.json", "contract/report.schema.json", "corpus/expect.schema.json"} {
@@ -362,17 +372,17 @@ func TestAPlantedCommandLineEditReachesTheVocabulary(t *testing.T) {
 			name: "an analyzer verb's option", path: "contract/cli.json",
 			old:     `"go": ["target", "config", "central", "min-confidence"],`,
 			planted: `"go": ["target", "config", "central", "min-confidence", "sort"],`,
-			file:    "vocab/vocab_gen.go", want: `Go: []string{"target", "config", "central", "min-confidence", "sort"}`,
+			file:    "internal/vocab/vocab_gen.go", want: `Go: []string{"target", "config", "central", "min-confidence", "sort"}`,
 		},
 		{
 			name: "a kind of value", path: "contract/cli.json",
 			old: `"value": "integer"`, planted: `"value": "count"`,
-			file: "vocab/vocab_gen.go", want: `OptionValueCount OptionValue = "count"`,
+			file: "internal/vocab/vocab_gen.go", want: `OptionValueCount OptionValue = "count"`,
 		},
 		{
-			name: "a choice", path: "authoring/config.schema.json",
+			name: "a choice", path: "tools/gen/authoring/config.schema.json",
 			old: `"enum": ["position", "size"]`, planted: `"enum": ["position", "size", "planted"]`,
-			file: "vocab/config_gen.go", want: `ReportersSortPlanted Choice = "planted"`,
+			file: "internal/vocab/config_gen.go", want: `ReportersSortPlanted Choice = "planted"`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -435,7 +445,7 @@ func languageLists(t *testing.T, path string, doc []byte, languages []string) ma
 // TestAPlantedConfigurationDefectFailsGeneration proves each configuration
 // metadata defect it lists fails generation.
 func TestAPlantedConfigurationDefectFailsGeneration(t *testing.T) {
-	const schema = "authoring/config.schema.json"
+	const schema = "tools/gen/authoring/config.schema.json"
 	for _, tc := range []struct {
 		name, path, old, planted, want string
 	}{
@@ -443,18 +453,18 @@ func TestAPlantedConfigurationDefectFailsGeneration(t *testing.T) {
 		{name: "a delivery list written by hand", path: schema, old: `"x-delivered": false`, planted: `"x-delivered": ["go"]`, want: "x-delivered is"},
 		{name: "a section kept by the orchestrator", path: schema, old: `"x-owner": "go-analyzer",`, planted: `"x-owner": "go-analyzer", "x-delivered": false,`, want: "x-delivered on a section"},
 		{name: "an unknown value list", path: schema, old: `"x-enum": "severities"`, planted: `"x-enum": "planted"`, want: `x-enum "planted"`},
-		{name: "an added value the list holds", path: "authoring/report.schema.json", old: `"enum": ["mixed"]`, planted: `"enum": ["library"]`, want: `repeats "library"`},
+		{name: "an added value the list holds", path: "tools/gen/authoring/report.schema.json", old: `"enum": ["mixed"]`, planted: `"enum": ["library"]`, want: `repeats "library"`},
 		{name: "a per-language column that is none", path: schema, old: `"when": "takes_target_kind"`, planted: `"when": "kind"`, want: `when "kind"`},
 		{name: "an option naming no setting", path: "contract/cli.json", old: `"setting": "reporters.sort"`, planted: `"setting": "reporters.sorts"`, want: `"reporters.sorts", which is no setting`},
 		{name: "a language column the registry lacks", path: "contract/languages.json", old: `"language": "go",`, planted: `"language": "go", "planted": true,`, want: `unknown field "planted"`},
-		{name: "an inline copy of no definition", path: "authoring/expect.schema.json", old: `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "authoring/finding.schema.json#/$defs/planted"`, want: `x-inline "authoring/finding.schema.json#/$defs/planted" names no definition`},
-		{name: "an inline copy beside a member it writes", path: "authoring/expect.schema.json", old: `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"type": "string", ` + `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, want: `member "type" is both a sibling`},
-		{name: "an inline copy of a definition that references another", path: "authoring/expect.schema.json", old: `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "authoring/finding.schema.json#/$defs/position"`, want: "references another"},
-		{name: "an inline copy named by a number", path: "authoring/expect.schema.json", old: `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": 1`, want: "x-inline is not a non-empty string"},
-		{name: "an inline copy named by an empty string", path: "authoring/expect.schema.json", old: `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": ""`, want: "x-inline is not a non-empty string"},
-		{name: "an inline copy of a whole file", path: "authoring/expect.schema.json", old: `"x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "authoring/finding.schema.json"`, want: `x-inline "authoring/finding.schema.json" names no definition`},
-		{name: "an inline copy of a boolean definition", path: "authoring/finding.schema.json", old: `"edge_identifier": {`, planted: `"edge_identifier": false, "planted": {`, want: "not an object"},
-		{name: "an inline copy of a definition that inlines another", path: "authoring/finding.schema.json", old: `"edge_identifier": {`, planted: `"edge_identifier": { "x-inline": "authoring/finding.schema.json#/$defs/position",`, want: "inlines another"},
+		{name: "an inline copy of no definition", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/planted"`, want: `x-inline "tools/gen/authoring/finding.schema.json#/$defs/planted" names no definition`},
+		{name: "an inline copy beside a member it writes", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"type": "string", ` + `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, want: `member "type" is both a sibling`},
+		{name: "an inline copy of a definition that references another", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/position"`, want: "references another"},
+		{name: "an inline copy named by a number", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": 1`, want: "x-inline is not a non-empty string"},
+		{name: "an inline copy named by an empty string", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": ""`, want: "x-inline is not a non-empty string"},
+		{name: "an inline copy of a whole file", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "tools/gen/authoring/finding.schema.json"`, want: `x-inline "tools/gen/authoring/finding.schema.json" names no definition`},
+		{name: "an inline copy of a boolean definition", path: "tools/gen/authoring/finding.schema.json", old: `"edge_identifier": {`, planted: `"edge_identifier": false, "planted": {`, want: "not an object"},
+		{name: "an inline copy of a definition that inlines another", path: "tools/gen/authoring/finding.schema.json", old: `"edge_identifier": {`, planted: `"edge_identifier": { "x-inline": "tools/gen/authoring/finding.schema.json#/$defs/position",`, want: "inlines another"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			inputs := generatorInputs(t)

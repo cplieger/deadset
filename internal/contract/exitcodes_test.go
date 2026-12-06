@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	exitCodesPath         = "exit-codes.json"
-	setupFailuresPagePath = "grammar/analysis/setup-failures.md"
-	confidencePagePath    = "grammar/analysis/confidence.md"
+	exitCodesPath         = "contract/exit-codes.json"
+	setupFailuresPagePath = "contract/grammar/analysis/setup-failures.md"
+	confidencePagePath    = "contract/grammar/analysis/confidence.md"
 )
 
 type exitCode struct {

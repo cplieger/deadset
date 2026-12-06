@@ -15,11 +15,11 @@ import (
 )
 
 const (
-	symbolRefPagePath     = "grammar/symbol-ref.md"
-	symbolRefCorpusPath   = "grammar/symbol-ref-corpus.json"
-	suppressionPagePath   = "grammar/suppression.md"
-	suppressionCorpusPath = "grammar/suppression-corpus.json"
-	textLinePagePath      = "grammar/text-line.md"
+	symbolRefPagePath     = "contract/grammar/symbol-ref.md"
+	symbolRefCorpusPath   = "contract/grammar/symbol-ref-corpus.json"
+	suppressionPagePath   = "contract/grammar/suppression.md"
+	suppressionCorpusPath = "contract/grammar/suppression-corpus.json"
+	textLinePagePath      = "contract/grammar/text-line.md"
 )
 
 // grammarPage reads one published grammar page out of the embedded contract tree.

@@ -14,7 +14,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-const rulePagesDir = "grammar/analysis"
+const rulePagesDir = "contract/grammar/analysis"
 
 // The coverage defects of the corpus's rule citations.
 var (

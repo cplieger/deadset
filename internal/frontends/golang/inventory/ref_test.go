@@ -20,7 +20,7 @@ type segmentCase struct {
 // canonicalSegments is every canonical case of one set of the segment corpus.
 func canonicalSegments(t *testing.T, set string) []segmentCase {
 	t.Helper()
-	const path = "grammar/segment-corpus.json"
+	const path = "contract/grammar/segment-corpus.json"
 	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)

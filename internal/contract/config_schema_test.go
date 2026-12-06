@@ -11,7 +11,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-const configSchemaPath = "config.schema.json"
+const configSchemaPath = "contract/config.schema.json"
 
 // ownerVocabulary is the closed set of x-owner values the schema's description declares:
 // product, analyzer, analysis, orchestrator and the analyzer of each language contract/languages.json lists.
@@ -399,5 +399,5 @@ func TestConfigSchema_AConfigurationEntryIsOnePlatformOrOneProject(t *testing.T)
 // file's path may hold a carriage return or a line feed, so the printout reads
 // back as a configuration whatever path it names.
 func TestProvenanceAdmitsALineBreakInThePathItNames(t *testing.T) {
-	validateAgainst(t, "config.schema.json", []byte(`{"provenance": {"target.kind": "central: /w/a\nb\r.json"}}`))
+	validateAgainst(t, "contract/config.schema.json", []byte(`{"provenance": {"target.kind": "central: /w/a\nb\r.json"}}`))
 }

@@ -52,7 +52,7 @@ func printLanguages(t *testing.T, target string, extra ...string) analyzeRun {
 func decodedCensus(t *testing.T, printed string) printedCensus {
 	t.Helper()
 
-	schema, err := document.Compile(contract.FS, "census.schema.json")
+	schema, err := document.Compile(contract.FS, "contract/census.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: compile the census schema: %v", err)
 	}

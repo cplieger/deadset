@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,7 @@ import (
 // environBase is the one function of the module that may build a child's
 // environment on os.Environ(): the loader it hands that environment to names the
 // load's directory in PWD after it.
-const environBase = "internal/load/load.go:loadEnv"
+const environBase = "internal/frontends/golang/load/load.go:loadEnv"
 
 // TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand refuses os.Environ()
 // in any Go file of the module but [environBase]: a child built on it with a
@@ -30,7 +31,11 @@ func TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			if path != root && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_")) {
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			if path != root && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_") || !onFrontEndPath(filepath.ToSlash(rel))) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -99,4 +104,15 @@ func moduleRoot(t *testing.T) string {
 		}
 		dir = parent
 	}
+}
+
+// frontEndDirs are the directories, relative to the module root, of the Go front end.
+var frontEndDirs = []string{"internal/frontends/golang", "cmd/deadset-go"}
+
+// onFrontEndPath reports whether the directory rel is one of [frontEndDirs], below
+// one, or above one.
+func onFrontEndPath(rel string) bool {
+	return slices.ContainsFunc(frontEndDirs, func(dir string) bool {
+		return rel == dir || strings.HasPrefix(rel, dir+"/") || strings.HasPrefix(dir, rel+"/")
+	})
 }

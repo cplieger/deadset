@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	findingSchemaPath    = "finding.schema.json"
+	findingSchemaPath    = "contract/finding.schema.json"
 	findingSchemaDialect = "https://json-schema.org/draft/2020-12/schema"
 
 	// findingPathDefPath is the definition every path of a finding takes: the

@@ -168,7 +168,7 @@
         "properties": {
           "edge": {
             "description": "The identifier of the edge, as the edges document spells it.",
-            "x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"
+            "x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"
           },
           "side": {
             "description": "The side of the edge the evaluation is about.",
@@ -244,7 +244,7 @@
           },
           "schema": {
             "description": "The schema declaration the record binds, spelled as contract/grammar/symbol-ref.md spells a Protocol Buffers declaration, the same in every rendering; absent on a fallback.",
-            "x-inline": "authoring/facts.schema.json#/$defs/proto_declaration"
+            "x-inline": "tools/gen/authoring/facts.schema.json#/$defs/proto_declaration"
           },
           "state": {
             "description": "The state the record must carry; absent where it must carry none, as a record of a document written with evaluated false.",
@@ -281,8 +281,8 @@
             "type": "string",
             "enum": ["all", "types"]
           },
-          "uses": {"description": "For a schema record, the declarations its uses must list, in any order; absent where it must list none.", "type": "array", "uniqueItems": true, "items": {"x-inline": "authoring/facts.schema.json#/$defs/proto_declaration"}},
-          "members": {"description": "For a schema record, the declarations its members must list, in any order; absent where it must list none.", "type": "array", "uniqueItems": true, "items": {"x-inline": "authoring/facts.schema.json#/$defs/proto_declaration"}},
+          "uses": {"description": "For a schema record, the declarations its uses must list, in any order; absent where it must list none.", "type": "array", "uniqueItems": true, "items": {"x-inline": "tools/gen/authoring/facts.schema.json#/$defs/proto_declaration"}},
+          "members": {"description": "For a schema record, the declarations its members must list, in any order; absent where it must list none.", "type": "array", "uniqueItems": true, "items": {"x-inline": "tools/gen/authoring/facts.schema.json#/$defs/proto_declaration"}},
           "carried": {
             "description": "For a dead implementer, the findings its carried list must hold, in any order, each at its subject's position; absent where it must hold none.",
             "type": "array",
@@ -625,7 +625,7 @@
               },
               "edge": {
                 "description": "The identifier of the declared cross-language edge the finding reports, as the edges document at the target root spells it.",
-                "x-inline": "authoring/finding.schema.json#/$defs/edge_identifier"
+                "x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"
               },
               "name_literal": {
                 "description": "The fixture-local logical name of the string literal whose position the finding's details.name_literal must carry, resolved through the rendering's manifest as an expectation's symbol is and compared by its file and its line. It is the one positional member a row spells, because the manifest gives the literal its own position in each rendering.",

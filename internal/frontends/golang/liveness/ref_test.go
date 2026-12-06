@@ -40,7 +40,7 @@ type corpusCase struct {
 // readCorpus returns the published corpus cases for Go.
 func readCorpus(t *testing.T) []corpusCase {
 	t.Helper()
-	const path = "grammar/symbol-ref-corpus.json"
+	const path = "contract/grammar/symbol-ref-corpus.json"
 	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)
@@ -158,7 +158,7 @@ var notEmitted = []string{"require", "replace"}
 
 func TestPublishedGrammarCarriesEveryExpression(t *testing.T) {
 	t.Parallel()
-	const path = "grammar/symbol-ref.md"
+	const path = "contract/grammar/symbol-ref.md"
 	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)

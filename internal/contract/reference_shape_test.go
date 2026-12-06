@@ -21,7 +21,7 @@ import (
 
 const (
 	shapeSection         = "### The shape every document checks"
-	segmentCorpusPath    = "grammar/segment-corpus.json"
+	segmentCorpusPath    = "contract/grammar/segment-corpus.json"
 	referenceDefPointer  = "/$defs/reference"
 	symbolReferenceRef   = "#/$defs/symbol_reference"
 	configSpellingSymbol = "/properties/symbol/properties/ref"

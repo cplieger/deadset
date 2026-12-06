@@ -54,7 +54,7 @@ const (
 	roleFallback    = "fallback"
 	stateUnread     = "unreferenced"
 
-	generatorsPath = "generators.json"
+	generatorsPath = "contract/generators.json"
 	factsSuffix    = ".facts.json"
 
 	unboundSchemaMessage      = "no analyzed language binds a declaration of this schema file; proto.plugins names the generators that do"

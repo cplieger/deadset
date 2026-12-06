@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	scopeSchemaPath = "scope.schema.json"
+	scopeSchemaPath = "contract/scope.schema.json"
 	scopeExamples   = "scope"
 )
 

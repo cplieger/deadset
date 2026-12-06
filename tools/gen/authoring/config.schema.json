@@ -578,7 +578,7 @@
           "properties": {
             "symbol": {
               "description": "The declaration's stable symbol reference in the TypeScript form contract/grammar/symbol-ref.md states, which matches only the declaration whose reference it spells exactly. A reference outside the shape every document checks for one is refused.",
-              "x-inline": "authoring/finding.schema.json#/$defs/reference",
+              "x-inline": "tools/gen/authoring/finding.schema.json#/$defs/reference",
               "allOf": [{"pattern": "^ts://"}],
               "x-owner": "ts-analyzer"
             }

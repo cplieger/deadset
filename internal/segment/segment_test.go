@@ -25,7 +25,7 @@ type segmentCase struct {
 func TestSpellAndReadDecideEveryCorpusCase(t *testing.T) {
 	t.Parallel()
 
-	body, err := contract.FS.ReadFile("grammar/segment-corpus.json")
+	body, err := contract.FS.ReadFile("contract/grammar/segment-corpus.json")
 	if err != nil {
 		t.Fatalf("Setup: read the segment corpus: %v", err)
 	}

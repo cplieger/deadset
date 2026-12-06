@@ -578,7 +578,7 @@ func TestPublishLeavesNoTemporaryFileBehind(t *testing.T) {
 func TestFormatListNamesEveryFormatTheContractDeclares(t *testing.T) {
 	t.Parallel()
 
-	body, err := contract.FS.ReadFile("config.schema.json")
+	body, err := contract.FS.ReadFile("contract/config.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/config.schema.json: %v", err)
 	}

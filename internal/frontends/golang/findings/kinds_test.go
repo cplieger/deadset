@@ -571,7 +571,7 @@ func TestTheKindsOfThePackageAgreeOnWhichCodeReportsADeclarationNothingReference
 func livenessAbsentKinds(t *testing.T) []string {
 	t.Helper()
 
-	const schemaPath = "finding.schema.json"
+	const schemaPath = "contract/finding.schema.json"
 	body, err := contract.FS.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", schemaPath, err)
@@ -658,7 +658,7 @@ func TestLivenessAbsentAnswersForEveryFindingTheContractForbidsTheRelationOn(t *
 
 func TestEveryKindOfDeclarationMapsOntoTheContractsSubjectVocabulary(t *testing.T) {
 	t.Parallel()
-	const schemaPath = "finding.schema.json"
+	const schemaPath = "contract/finding.schema.json"
 
 	body, err := contract.FS.ReadFile(schemaPath)
 	if err != nil {

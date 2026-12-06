@@ -24,7 +24,7 @@ import (
 // how that expression starts, so a test compiles the Contract's own expression
 // rather than a copy of it.
 const (
-	textLinePage     = "grammar/text-line.md"
+	textLinePage     = "contract/grammar/text-line.md"
 	expressionPrefix = "^(?<path>"
 )
 
@@ -606,7 +606,7 @@ func (a *livenessAbsent) forbids(subjectKind string, code vocab.Code) bool {
 func livenessAbsentRule(t *testing.T) livenessAbsent {
 	t.Helper()
 
-	body, err := contract.FS.ReadFile("finding.schema.json")
+	body, err := contract.FS.ReadFile("contract/finding.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/finding.schema.json: %v", err)
 	}
@@ -771,7 +771,7 @@ func TestReportOfOmitsTheLivenessRelationWhereTheContractForbidsIt(t *testing.T)
 func detailsRequiredCodes(t *testing.T, member string) []string {
 	t.Helper()
 
-	body, err := contract.FS.ReadFile("finding.schema.json")
+	body, err := contract.FS.ReadFile("contract/finding.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/finding.schema.json: %v", err)
 	}

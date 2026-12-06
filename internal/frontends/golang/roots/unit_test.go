@@ -77,7 +77,7 @@ type patternCase struct {
 }
 
 func TestMatchRefAnswersEveryCaseOfThePublishedPatternCorpus(t *testing.T) {
-	const path = "grammar/pattern-corpus.json"
+	const path = "contract/grammar/pattern-corpus.json"
 	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)

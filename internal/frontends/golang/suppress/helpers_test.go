@@ -27,7 +27,7 @@ const (
 
 // corpusPath is the published token corpus every case of this package's grammar
 // tests is drawn from.
-const corpusPath = "grammar/suppression-corpus.json"
+const corpusPath = "contract/grammar/suppression-corpus.json"
 
 // corpusCase is one case of that corpus. The input stays raw until the case's
 // kind is known.

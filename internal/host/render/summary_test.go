@@ -260,7 +260,7 @@ func TestAnnotationsEscapeWhatWouldEndAPropertyOrTheLine(t *testing.T) {
 func TestTheStaleSuppressionTitleIsTheContractsKindName(t *testing.T) {
 	t.Parallel()
 
-	body, err := contract.FS.ReadFile("kinds.json")
+	body, err := contract.FS.ReadFile("contract/kinds.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/kinds.json: %v", err)
 	}

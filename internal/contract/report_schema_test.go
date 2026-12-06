@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	reportSchemaPath = "report.schema.json"
+	reportSchemaPath = "contract/report.schema.json"
 
 	// reportFindingRef and reportMemberRef are the cross-file references this
 	// contract allows: the finding object is declared once and referenced from the

@@ -15,13 +15,16 @@ import (
 	"testing"
 )
 
-// moduleRoot is the directory of this module's go.mod, two above this package.
-const moduleRoot = "../.."
+// moduleRoot is the directory of this module's go.mod, four above this package.
+const moduleRoot = "../../../.."
+
+// frontEndDirs are the directories, relative to [moduleRoot], of the Go front end.
+var frontEndDirs = []string{"internal/frontends/golang", "cmd/deadset-go"}
 
 // placedHere are the directories, relative to [moduleRoot], whose files may place a
 // path themselves: this package, the one resolver, and the test support the suites
 // share, which places a test's own temporary files and is no product code.
-var placedHere = []string{"internal/scope", "internal/testsupport"}
+var placedHere = []string{"internal/frontends/golang/scope", "internal/frontends/golang/testsupport"}
 
 // commentMarkers are the string literals a prefix test may hold that name no path:
 // the markers of a Go comment.
@@ -47,7 +50,7 @@ func TestNoPackageButScopePlacesAPath(t *testing.T) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || slices.Contains(placedHere, rel)) {
+			if rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || slices.Contains(placedHere, rel) || !onFrontEndPath(rel)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -305,4 +308,12 @@ func holdsSeparator(args []ast.Expr, imported map[string]string) bool {
 		})
 	}
 	return held
+}
+
+// onFrontEndPath reports whether the directory rel is one of [frontEndDirs], below
+// one, or above one.
+func onFrontEndPath(rel string) bool {
+	return slices.ContainsFunc(frontEndDirs, func(dir string) bool {
+		return rel == dir || strings.HasPrefix(rel, dir+"/") || strings.HasPrefix(dir, rel+"/")
+	})
 }

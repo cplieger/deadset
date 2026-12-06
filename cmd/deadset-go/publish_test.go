@@ -25,41 +25,42 @@ var modeAsks = map[string]bool{
 	"EnsurePrivateDir": true,
 }
 
-// TestNoWriteAsksFilesafeForAMode reads every production file of the module and
-// refuses a call to a filesafe mode option, whatever name the import takes.
+// TestNoWriteAsksFilesafeForAMode reads every production file of this
+// analyzer, its command and its front end, and refuses a call to a filesafe
+// mode option, whatever name the import takes.
 func TestNoWriteAsksFilesafeForAMode(t *testing.T) {
 	t.Parallel()
-	root := filepath.Join("..", "..")
 	fset := token.NewFileSet()
 	walked := 0
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == "testdata" || (path != root && strings.HasPrefix(d.Name(), ".")) {
-				return filepath.SkipDir
+	for _, root := range []string{".", frontendDir} {
+		if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if d.Name() == "testdata" || (path != root && strings.HasPrefix(d.Name(), ".")) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			walked++
+			for _, call := range modeAsksIn(file) {
+				t.Errorf("%s calls filesafe.%s, which fails on Windows", fset.Position(call.Pos()), call.Sel.Name)
 			}
 			return nil
+		}); err != nil {
+			t.Fatalf("walk %s: %v", root, err)
 		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			return err
-		}
-		walked++
-		for _, call := range modeAsksIn(file) {
-			t.Errorf("%s calls filesafe.%s, which fails on Windows", fset.Position(call.Pos()), call.Sel.Name)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk the module: %v", err)
 	}
 	if walked == 0 {
-		t.Fatal("walked no production file of the module")
+		t.Fatal("walked no production file of the analyzer")
 	}
 }
 

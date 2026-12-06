@@ -38,7 +38,7 @@ const interruptGrace = 10 * time.Second
 var reportCodes = []int{vocab.ExitClean, vocab.ExitFindings, vocab.ExitPending}
 
 var describeSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "describe.schema.json")
+	return document.Compile(contract.FS, "contract/describe.schema.json")
 })
 
 // The refusals a read makes, each carried by an [*Error].

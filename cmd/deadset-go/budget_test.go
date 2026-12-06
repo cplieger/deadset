@@ -13,8 +13,9 @@ import (
 const toolsModule = "golang.org/x/tools"
 
 // testOnlyModules are the requirements no program links: the property-testing
-// instrument, read by a test alone.
-var testOnlyModules = []string{"pgregory.net/rapid"}
+// instrument, read by a test alone, and the JSON Schema validator, read by the
+// corpus runner the tests and the repository's tools run.
+var testOnlyModules = []string{"pgregory.net/rapid", "github.com/santhosh-tekuri/jsonschema/v6"}
 
 // firstParty reports whether a module is inside the budget by its path alone:
 // golang.org/x, and the first-party github.com/cplieger modules.
@@ -68,7 +69,7 @@ func TestTheModuleFileDeclaresNoDirectRequirementOutsideTheBudget(t *testing.T) 
 		if firstParty(module) || slices.Contains(testOnlyModules, module) {
 			continue
 		}
-		t.Errorf("the module file requires %s directly, which the budget does not admit: golang.org/x and the first-party modules are the runtime budget and %v are read by a test alone",
+		t.Errorf("the module file requires %s directly, which the budget does not admit: golang.org/x and the first-party modules are the runtime budget and %v are read by a test or a repository tool alone",
 			module, testOnlyModules)
 	}
 }

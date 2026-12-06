@@ -53,7 +53,7 @@ const (
 // forms are the code and path patterns of contract/finding.schema.json, which
 // an entry's code and path take.
 var forms = sync.OnceValues(func() (*entryForms, error) {
-	data, err := contract.FS.ReadFile("finding.schema.json")
+	data, err := contract.FS.ReadFile("contract/finding.schema.json")
 	if err != nil {
 		return nil, err
 	}

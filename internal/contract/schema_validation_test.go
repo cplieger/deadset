@@ -63,7 +63,7 @@ var (
 // contractSchema compiles the JSON Schema at an embedded path once per path and
 // hands every later caller the same value, so a suite validating hundreds of
 // documents in parallel compiles each schema once. The path is a path into the
-// embedded trees, "report.schema.json" or "corpus/expect.schema.json".
+// embedded trees, "contract/report.schema.json" or "corpus/expect.schema.json".
 func contractSchema(schemaPath string) (*jsonschema.Schema, error) {
 	schemaCacheMu.Lock()
 	defer schemaCacheMu.Unlock()
@@ -417,7 +417,7 @@ func TestReportExamplesAreInstancesOfTheReportSchema(t *testing.T) {
 func TestFactsExamplesAreInstancesOfTheFactsSchema(t *testing.T) {
 	for _, file := range exampleFiles(t, "facts") {
 		t.Run(exampleName(file), func(t *testing.T) {
-			validateAgainst(t, "facts.schema.json", readExample(t, "facts", file))
+			validateAgainst(t, "contract/facts.schema.json", readExample(t, "facts", file))
 		})
 	}
 }
@@ -600,7 +600,7 @@ func TestConfigVectorExpectationsAreInstancesOfTheConfigSchema(t *testing.T) {
 }
 
 func TestValidationErrorsNamesASchemaThatIsNotEmbedded(t *testing.T) {
-	const absent = "absent.schema.json"
+	const absent = "contract/absent.schema.json"
 	lines := validationErrors(absent, []byte(`{}`))
 	if len(lines) != 1 || !strings.Contains(lines[0], absent) {
 		t.Errorf("validationErrors(%q, `{}`) = %v, want one line naming the absent schema", absent, lines)

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -99,7 +100,11 @@ func TestEveryPropertyOfTheModuleDrawsThroughThisPackage(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			if path != root && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_")) {
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			if path != root && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_") || !onFrontEndPath(filepath.ToSlash(rel))) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -160,7 +165,7 @@ func undrawn(root, path string) ([]string, error) {
 				return true
 			}
 			if call, isCall := n.X.(*ast.CallExpr); isCall {
-				if pkg, fn := called(call, names); strings.HasSuffix(pkg, "/internal/testsupport/draws") && fn == "Seeds" {
+				if pkg, fn := called(call, names); strings.HasSuffix(pkg, "/internal/frontends/golang/testsupport/draws") && fn == "Seeds" {
 					return true
 				}
 			}
@@ -204,4 +209,15 @@ func moduleRoot(t *testing.T) string {
 		}
 		dir = parent
 	}
+}
+
+// frontEndDirs are the directories, relative to the module root, of the Go front end.
+var frontEndDirs = []string{"internal/frontends/golang", "cmd/deadset-go"}
+
+// onFrontEndPath reports whether the directory rel is one of [frontEndDirs], below
+// one, or above one.
+func onFrontEndPath(rel string) bool {
+	return slices.ContainsFunc(frontEndDirs, func(dir string) bool {
+		return rel == dir || strings.HasPrefix(rel, dir+"/") || strings.HasPrefix(dir, rel+"/")
+	})
 }

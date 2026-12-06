@@ -313,7 +313,7 @@ func writtenProblems(fsys fs.FS, file string, refusals func([]byte) []string) []
 // cliProducts is every product contract/cli.json lists.
 func cliProducts(t *testing.T) []string {
 	t.Helper()
-	data, err := fs.ReadFile(contract.FS, "cli.json")
+	data, err := fs.ReadFile(contract.FS, "contract/cli.json")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}

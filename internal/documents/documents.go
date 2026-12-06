@@ -38,7 +38,7 @@ func (e *Error) Error() string { return e.err.Error() }
 func (e *Error) Unwrap() error { return e.err }
 
 var edgesSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "edges.schema.json")
+	return document.Compile(contract.FS, "contract/edges.schema.json")
 })
 
 // Read reads the document name at the target root target, confined to the

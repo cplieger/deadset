@@ -69,11 +69,11 @@ func TestBuildRestoresTheCanonicalOrder(t *testing.T) {
 	for _, name := range []string{"go-evaluated", "ts-identities", "proto-reader"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			want, err := facts.Decode(read(t, filepath.Join("..", "examples", "facts", name+".json")))
+			want, err := facts.Decode(read(t, filepath.Join("..", "contract", "testdata", "examples", "facts", name+".json")))
 			if err != nil {
 				t.Fatalf("Decode(%s) = %v, want the example admitted", name, err)
 			}
-			shuffled, _ := facts.Decode(read(t, filepath.Join("..", "examples", "facts", name+".json")))
+			shuffled, _ := facts.Decode(read(t, filepath.Join("..", "contract", "testdata", "examples", "facts", name+".json")))
 			shuffled.FactsVersion = ""
 			rand.Shuffle(len(shuffled.Generated), func(i, j int) {
 				shuffled.Generated[i], shuffled.Generated[j] = shuffled.Generated[j], shuffled.Generated[i]

@@ -291,7 +291,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 func configSchemaDocument(t *testing.T) map[string]any {
 	t.Helper()
 
-	data, err := contract.FS.ReadFile("config.schema.json")
+	data, err := contract.FS.ReadFile("contract/config.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/config.schema.json: %v", err)
 	}

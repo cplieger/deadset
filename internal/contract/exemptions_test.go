@@ -13,7 +13,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-const exemptionsPath = "exemptions.json"
+const exemptionsPath = "contract/exemptions.json"
 
 // exemptionsDocument mirrors contract/exemptions.json closely enough that an
 // unknown key fails the decode; key presence is checked separately on the raw

@@ -14,7 +14,7 @@ import (
 
 // schemaPath is the Contract's configuration schema, which every document is
 // checked against whole.
-const schemaPath = "config.schema.json"
+const schemaPath = "contract/config.schema.json"
 
 var configSchema = sync.OnceValues(func() (*document.Schema, error) {
 	return document.Compile(contract.FS, schemaPath)

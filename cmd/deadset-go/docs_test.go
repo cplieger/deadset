@@ -37,12 +37,9 @@ var (
 	docsContractVersion = regexp.MustCompile(`(?is)contract version\s+([0-9]+\.[0-9]+\.[0-9]+)`)
 	docsCorpusVersion   = regexp.MustCompile(`(?is)corpus version this analyzer answers is\s+([0-9]+\.[0-9]+\.[0-9]+)`)
 	docsFixtureCount    = regexp.MustCompile(`(?is)the run answers the\s+([0-9]+) fixtures`)
-	readmeFixtureCount  = regexp.MustCompile(`(?is)answers all\s+([0-9]+) of the contract's conformance fixtures`)
 	docsPublishedCount  = regexp.MustCompile(`(?is)which publishes\s+([0-9]+) fixtures`)
 	docsPassCount       = regexp.MustCompile(`(?is)([0-9]+) of them pass,`)
 	docsPendingCount    = regexp.MustCompile(`(?is)([0-9]+) are pending, none is a gap`)
-	readmePassCount     = regexp.MustCompile(`(?is)Go rendering:\s+([0-9]+) pass and`)
-	readmePendingCount  = regexp.MustCompile(`(?is)pass and\s+([0-9]+) are pending`)
 	docsSpecLink        = regexp.MustCompile(`github\.com/cplieger/deadset-spec/(?:blob|tree)/([^/)\s]+)/`)
 )
 
@@ -161,7 +158,7 @@ type schemaNode struct {
 func configurationKeys(t *testing.T) []string {
 	t.Helper()
 
-	body, err := contract.FS.ReadFile("config.schema.json")
+	body, err := contract.FS.ReadFile("contract/config.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/config.schema.json: %v", err)
 	}
@@ -238,7 +235,7 @@ func TestTheDocumentedContractVersionIsTheOneImplemented(t *testing.T) {
 func TestEveryContractLinkNamesTheImplementedRelease(t *testing.T) {
 	t.Parallel()
 
-	pages, err := filepath.Glob(filepath.Join("..", "..", "docs", "*.md"))
+	pages, err := filepath.Glob(filepath.Join(docsDir, "*.md"))
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("Setup: glob docs/*.md = %v, %v", pages, err)
 	}
@@ -275,8 +272,8 @@ func TestTheDocumentedCorpusVersionIsTheOneAnswered(t *testing.T) {
 	}
 }
 
-// TestTheDocumentedCorpusCountsAreTheOnesAnswered refuses a conformance page or a
-// README stating a count other than the one it names: the fixtures the pinned
+// TestTheDocumentedCorpusCountsAreTheOnesAnswered refuses a conformance page
+// stating a count other than the one it names: the fixtures the pinned
 // corpus publishes, and the fixtures, passes and pending rows the committed
 // results document records.
 //
@@ -293,7 +290,7 @@ func TestTheDocumentedCorpusCountsAreTheOnesAnswered(t *testing.T) {
 			Pending  int `json:"pending"`
 		} `json:"totals"`
 	}
-	path := filepath.Join("..", "..", conformanceResultsFile)
+	path := filepath.Join(frontendDir, conformanceResultsFile)
 	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", path, err)
@@ -305,10 +302,6 @@ func TestTheDocumentedCorpusCountsAreTheOnesAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: corpus.Names: %v", err)
 	}
-	readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
-	if err != nil {
-		t.Fatalf("Setup: read README.md: %v", err)
-	}
 	conformance := docPage(t, "conformance.md")
 	counts := []struct {
 		page, text, count string
@@ -319,9 +312,6 @@ func TestTheDocumentedCorpusCountsAreTheOnesAnswered(t *testing.T) {
 		{"docs/conformance.md", conformance, "fixtures", docsFixtureCount, document.Totals.Fixtures},
 		{"docs/conformance.md", conformance, "passing fixtures", docsPassCount, document.Totals.Pass},
 		{"docs/conformance.md", conformance, "pending fixtures", docsPendingCount, document.Totals.Pending},
-		{"README.md", string(readme), "fixtures", readmeFixtureCount, document.Totals.Fixtures},
-		{"README.md", string(readme), "passing fixtures", readmePassCount, document.Totals.Pass},
-		{"README.md", string(readme), "pending fixtures", readmePendingCount, document.Totals.Pending},
 	}
 	for _, c := range counts {
 		stated := matched(c.expression, c.text)
@@ -336,12 +326,11 @@ func TestTheDocumentedCorpusCountsAreTheOnesAnswered(t *testing.T) {
 	}
 }
 
-// docPage is the text of one page under docs. A test binary runs in its own
-// package's directory, so the pages sit two levels above this one.
+// docPage is the text of one page under docs/go.
 func docPage(t *testing.T, name string) string {
 	t.Helper()
 
-	path := filepath.Join("..", "..", "docs", name)
+	path := filepath.Join(docsDir, name)
 	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", path, err)
@@ -385,9 +374,9 @@ type declaredGap struct {
 func docsDeclaredGaps(t *testing.T) ([]declaredGap, bool) {
 	t.Helper()
 
-	// The name the run commits the declarations under, at the repository root
-	// beside the module file.
-	path := filepath.Join("..", "..", "conformance.json")
+	// The name the run commits the declarations under, beside the front end's
+	// conformance record.
+	path := filepath.Join(frontendDir, "conformance.json")
 	body, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false

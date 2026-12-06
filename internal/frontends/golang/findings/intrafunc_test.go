@@ -553,7 +553,7 @@ func TestUnusedParameterReportsOneFindingPerParameterOfOneSignature(t *testing.T
 func overlapVocabulary(t *testing.T) map[vocab.Code][]string {
 	t.Helper()
 
-	const kindsPath = "kinds.json"
+	const kindsPath = "contract/kinds.json"
 	body, err := contract.FS.ReadFile(kindsPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", kindsPath, err)
@@ -600,7 +600,7 @@ func TestEveryKindTheVocabularyPublishesAnOverlapForIsAKindOfThisGroup(t *testin
 func TestEveryIntraFunctionSubjectIsAPartOfTheContractsSubjectVocabulary(t *testing.T) {
 	t.Parallel()
 
-	const schemaPath = "finding.schema.json"
+	const schemaPath = "contract/finding.schema.json"
 	body, err := contract.FS.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", schemaPath, err)

@@ -26,7 +26,7 @@ func compiled(t *testing.T, name string) *Schema {
 func TestEveryContractSchemaCompiles(t *testing.T) {
 	t.Parallel()
 
-	names, err := fs.Glob(contract.FS, "*.schema.json")
+	names, err := fs.Glob(contract.FS, "contract/*.schema.json")
 	if err != nil || len(names) == 0 {
 		t.Fatalf("Setup: list the Contract's schemas: %v, %d found", err, len(names))
 	}
@@ -41,13 +41,13 @@ func TestCheckAcceptsEveryExample(t *testing.T) {
 	t.Parallel()
 
 	for dir, name := range map[string]string{
-		"examples/reports":  "report.schema.json",
-		"examples/findings": "finding.schema.json",
-		"examples/scope":    "scope.schema.json",
-		"examples/describe": "describe.schema.json",
-		"examples/edges":    "edges.schema.json",
-		"examples/facts":    "facts.schema.json",
-		"examples/census":   "census.schema.json",
+		"examples/reports":  "contract/report.schema.json",
+		"examples/findings": "contract/finding.schema.json",
+		"examples/scope":    "contract/scope.schema.json",
+		"examples/describe": "contract/describe.schema.json",
+		"examples/edges":    "contract/edges.schema.json",
+		"examples/facts":    "contract/facts.schema.json",
+		"examples/census":   "contract/census.schema.json",
 	} {
 		s := compiled(t, name)
 		files, err := fs.Glob(contract.Examples(), dir+"/*.json")
@@ -273,7 +273,7 @@ func TestCompileBytesChecksAValueAndRefusesAnOutsideReference(t *testing.T) {
 func TestUnmarshalReadsOnlyAStrictInstance(t *testing.T) {
 	t.Parallel()
 
-	scope := compiled(t, "scope.schema.json")
+	scope := compiled(t, "contract/scope.schema.json")
 	var read struct {
 		Target struct {
 			Path string `json:"path"`

@@ -709,7 +709,7 @@ func TestConfigVectorProviderSchemaRowCasesAreRefusedByTheSchema(t *testing.T) {
 			if !ok {
 				t.Fatalf("Setup: %s/%s/%s is absent", configVectorsDir, dir, vectorRepositoryFile)
 			}
-			schema, err := document.Compile(contract.FS, "config.schema.json")
+			schema, err := document.Compile(contract.FS, "contract/config.schema.json")
 			if err != nil {
 				t.Fatalf("Setup: compile the configuration schema: %v", err)
 			}

@@ -28,9 +28,16 @@ func committedGaps(t *testing.T) corpus.Gaps {
 	return gaps
 }
 
+// The front end's documentation pages and its conformance record, from this
+// package's directory.
+var (
+	docsDir     = filepath.Join("..", "..", "docs", "go")
+	frontendDir = filepath.Join("..", "..", "internal", "frontends", "golang")
+)
+
 func readCommitted(t *testing.T, name string) []byte {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join("..", "..", name))
+	body, err := os.ReadFile(filepath.Join(frontendDir, name))
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", name, err)
 	}

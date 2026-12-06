@@ -65,7 +65,7 @@ type Reference struct {
 	Symbol string
 }
 
-const schemaPath = "edges.schema.json"
+const schemaPath = "contract/edges.schema.json"
 
 var edgesSchema = sync.OnceValues(func() (*document.Schema, error) {
 	return document.Compile(contract.FS, schemaPath)

@@ -21,7 +21,7 @@ import (
 )
 
 var schema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "scope.schema.json")
+	return document.Compile(contract.FS, "contract/scope.schema.json")
 })
 
 // Module is one module a scope document names.

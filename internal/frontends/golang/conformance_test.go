@@ -67,7 +67,7 @@ func run(m *testing.M) int {
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}
-	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", binary, "./cmd/deadset-go")
+	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", binary, "../../../cmd/deadset-go")
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "build the command: %v\n%s", err, out)
 		return 1
@@ -76,7 +76,7 @@ func run(m *testing.M) int {
 		return m.Run()
 	}
 	hostBinary := filepath.Join(dir, product+"-host"+filepath.Ext(binary))
-	if err := host.Build(context.Background(), filepath.Join("cmd", "deadset-go"), hostBinary); err != nil {
+	if err := host.Build(context.Background(), filepath.Join("..", "..", "..", "cmd", "deadset-go"), hostBinary); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -178,7 +178,7 @@ func TestTheCorpusRunAnswersThroughTheBuiltCommandWhereProcessIsSet(t *testing.T
 		t.Errorf("corpusAnalyzer() with %s unset = %v (in process: %t), want the host alone", processVariable, got.Command, got.InProcess != nil)
 	}
 	const workflow = ".github/workflows/weekly-properties.yaml"
-	body, err := os.ReadFile(workflow)
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(workflow)))
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", workflow, err)
 	}

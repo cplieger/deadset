@@ -17,14 +17,14 @@ import (
 // builds against a unit: that is [Topology.consumes]'s answer alone, from the go
 // command's module graph.
 var readsOfRequiresAndReplaces = map[string]string{
-	"internal/deps/deps.go Directives":          "the directives the requirement kinds report on",
-	"internal/load/load.go expectedModules":     "the modules a failed load's setup failure may name",
-	"internal/load/hide.go module":              "the trees the scan for pipes and devices walks",
-	"internal/scope/workspace.go ReadWorkspace": "the trees the scan for pipes and devices walks",
-	"internal/load/error.go cachedModule":       "the module cache entry a load error names",
-	"internal/run/loads.go packageDigestOf":     "the digest that tells two loads of a package apart",
-	"internal/load/consumption.go builtFrom":    "what a module of the graph builds from: the answer itself",
-	"internal/load/consumption.go addBuilt":     "which units the graph builds from their directories: the answer itself",
+	"internal/frontends/golang/deps/deps.go Directives":          "the directives the requirement kinds report on",
+	"internal/frontends/golang/load/load.go expectedModules":     "the modules a failed load's setup failure may name",
+	"internal/frontends/golang/load/hide.go module":              "the trees the scan for pipes and devices walks",
+	"internal/frontends/golang/scope/workspace.go ReadWorkspace": "the trees the scan for pipes and devices walks",
+	"internal/frontends/golang/load/error.go cachedModule":       "the module cache entry a load error names",
+	"internal/frontends/golang/run/loads.go packageDigestOf":     "the digest that tells two loads of a package apart",
+	"internal/frontends/golang/load/consumption.go builtFrom":    "what a module of the graph builds from: the answer itself",
+	"internal/frontends/golang/load/consumption.go addBuilt":     "which units the graph builds from their directories: the answer itself",
 }
 
 // No function outside [readsOfRequiresAndReplaces] reads a require or replace
@@ -33,11 +33,18 @@ var readsOfRequiresAndReplaces = map[string]string{
 func TestOnlyTheModuleGraphDecidesWhatAModuleBuildsAgainst(t *testing.T) {
 	t.Parallel()
 	module := moduleRootOf(t)
-	err := filepath.WalkDir(module, func(path string, entry fs.DirEntry, err error) error {
+	for _, dir := range []string{"internal/frontends/golang", "cmd/deadset-go"} {
+		walkGoFiles(t, module, filepath.Join(module, dir))
+	}
+}
+
+func walkGoFiles(t *testing.T, module, under string) {
+	t.Helper()
+	err := filepath.WalkDir(under, func(path string, entry fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return err
-		case entry.IsDir() && path != module && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata"):
+		case entry.IsDir() && path != under && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata"):
 			return fs.SkipDir
 		case entry.IsDir() || filepath.Ext(path) != goFileExt || strings.HasSuffix(path, "_test.go"):
 			return nil
@@ -51,7 +58,7 @@ func TestOnlyTheModuleGraphDecidesWhatAModuleBuildsAgainst(t *testing.T) {
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("Setup: walk %s: %v", module, err)
+		t.Fatalf("Setup: walk %s: %v", under, err)
 	}
 }
 

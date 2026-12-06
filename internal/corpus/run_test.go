@@ -475,12 +475,17 @@ func TestRunCasesGivesTheRunItsDirectoryAsTheCaseSpellsIt(t *testing.T) {
 // gets no PWD for that directory, so [exec.Cmd.Environ] is the base instead.
 func TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand(t *testing.T) {
 	read := 0
-	err := filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
+	root := filepath.Join("..", "..")
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
-			if p != ".." && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".")) {
+			rel, err := filepath.Rel(root, p)
+			if err != nil {
+				return err
+			}
+			if p != root && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".") || !onContractPath(filepath.ToSlash(rel))) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -851,4 +856,20 @@ func TestACaseNeedingAnInterruptToAProcessIsUnsupportedOnWindows(t *testing.T) {
 			t.Errorf("unrunnable(%s) = %q, want %q", tc.name, got, tc.want)
 		}
 	}
+}
+
+// contractDirs are the directories, relative to the module root, of the contract's
+// own packages and tools.
+var contractDirs = []string{
+	"contract", "internal/contract", "internal/corpus", "internal/document", "internal/facts",
+	"internal/host/render", "internal/host/suppress", "internal/report", "internal/segment",
+	"internal/vocab", "tools/corpus", "tools/gen",
+}
+
+// onContractPath reports whether the directory rel is one of [contractDirs], below
+// one, or above one.
+func onContractPath(rel string) bool {
+	return slices.ContainsFunc(contractDirs, func(dir string) bool {
+		return rel == dir || strings.HasPrefix(rel, dir+"/") || strings.HasPrefix(dir, rel+"/")
+	})
 }

@@ -166,7 +166,7 @@ func narrowSection(at string, members map[string]any) map[string]any {
 func TestPublishedRefusedConfigurations(t *testing.T) {
 	t.Parallel()
 
-	const schemaPath = "config.schema.json"
+	const schemaPath = "contract/config.schema.json"
 	schema, err := document.Compile(contract.FS, schemaPath)
 	if err != nil {
 		t.Fatalf("compile %s: %v", schemaPath, err)

@@ -32,7 +32,7 @@ var ErrInvalid = errors.New("facts: not a facts document the facts schema admits
 const schemaFamily = vocab.Prefix + "18"
 
 var schema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "facts.schema.json")
+	return document.Compile(contract.FS, "contract/facts.schema.json")
 })
 
 // Decode reads one facts document, refusing, wrapping [ErrInvalid], a document

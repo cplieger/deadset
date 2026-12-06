@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,7 +16,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-const contractPath = "contract.json"
+const contractPath = "contract/contract.json"
 
 // contractVersionExempt is the one committed document that names a version this
 // contract does not admit: its whole job is to be the report a caller refuses on
@@ -137,7 +138,7 @@ var contractSchemaVersionInProse = regexp.MustCompile(`schema version ([0-9]+\.[
 func TestContractPagesNameNoSchemaVersionTheContractRefuses(t *testing.T) {
 	published := loadContract(t)
 	pages := map[string]string{}
-	err := fs.WalkDir(contract.FS, ".", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(contract.FS, "contract", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -154,12 +155,13 @@ func TestContractPagesNameNoSchemaVersionTheContractRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: fs.WalkDir(contract): %v", err)
 	}
-	docs, err := fs.Glob(os.DirFS("."), "docs/*.md")
+	root := filepath.Join("..", "..")
+	docs, err := fs.Glob(os.DirFS(root), "docs/*.md")
 	if err != nil {
 		t.Fatalf("Setup: fs.Glob(docs): %v", err)
 	}
 	for _, page := range docs {
-		data, err := os.ReadFile(page)
+		data, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
 			t.Fatalf("Setup: os.ReadFile(%s): %v", page, err)
 		}

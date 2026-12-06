@@ -21,7 +21,7 @@ var ErrInvalid = errors.New("report: not a report the report schema admits")
 
 // schema is the report schema, compiled from the Contract this module embeds.
 var schema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "report.schema.json")
+	return document.Compile(contract.FS, "contract/report.schema.json")
 })
 
 // Decode reads one report document. It refuses, wrapping [ErrInvalid], a
