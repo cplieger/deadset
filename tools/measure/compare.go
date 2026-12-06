@@ -32,8 +32,9 @@ const (
 // absent is a row's before or after state where that side has no such value.
 const absent = "<absent>"
 
-// The longest a target may run: 20 minutes, or three times the other side's
-// wall time where that is longer than the noise floor below.
+// A hang is a run over three times the other side's wall time (and longer by
+// more than the noise floor), or over 20 minutes where the other side finished
+// within them: on a loaded host the reference run itself can pass 20 minutes.
 const (
 	hangSeconds  = 20 * 60
 	hangFactor   = 3
@@ -180,7 +181,7 @@ func compareOutcome(c *collector, before, after *side) {
 		c.add("exit", classHang, before.exit, after.exit)
 		return
 	}
-	if before.hasTime && after.hasTime && (after.seconds > hangSeconds ||
+	if before.hasTime && after.hasTime && ((after.seconds > hangSeconds && before.seconds <= hangSeconds) ||
 		(after.seconds > hangFactor*before.seconds && after.seconds-before.seconds > hangFloorSec)) {
 		c.add("time", classHang, strconv.FormatFloat(before.seconds, 'f', 1, 64), strconv.FormatFloat(after.seconds, 'f', 1, 64))
 	}

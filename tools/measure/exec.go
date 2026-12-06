@@ -22,7 +22,7 @@ func cmdExec(args []string) (int, error) {
 	flags := flag.NewFlagSet("exec", flag.ContinueOnError)
 	dir := flags.String("dir", "", "the target's output directory")
 	sideName := flags.String("side", "", "the side's name")
-	timeout := flags.Duration("timeout", hangSeconds*time.Second, "how long the command may run")
+	timeout := flags.Duration("timeout", hangFactor*hangSeconds*time.Second, "how long the command may run")
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}

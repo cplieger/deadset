@@ -229,6 +229,21 @@ func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	}
 }
 
+// A head run past 20 minutes is no hang where the trio's run passed them too
+// and the head took under three times as long.
+func TestASlowReferenceRunIsNoHang(t *testing.T) {
+	out, dir := seed(t)
+	write(t, filepath.Join(dir, "trio.time"), "1300.0\n")
+	write(t, filepath.Join(dir, "head.time"), "1400.0\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 0 {
+		t.Fatalf("rows %v, want none", rows)
+	}
+}
+
 func TestAnAcceptedRowPassesAndARaisedRowNever(t *testing.T) {
 	rows := []row{
 		{Leg: "defaults", Target: "t", Subject: "s", Class: classChanged, Before: "a", After: "b"},
