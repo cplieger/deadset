@@ -1,0 +1,2 @@
+# One line per accepted row of a trio comparison: leg, target, subject, class, before, after, rule, and the pull request that accepted it.
+leg	target	subject	class	before	after	rule	pr

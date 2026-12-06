@@ -365,9 +365,15 @@ cmd_install_trio() {
   (cd "$dir" && INSTALL_MODE=install GO=true TS=true GO_DIRS="" NPM_DIRS="" step_install_deps)
 }
 
+# An --unpublished side (the head, a pair) packs its own tarball, which the
+# registry does not hold, so only the trio's integrity is checked against it.
 cmd_identity() {
-  local dir f integrity published name version
-  [ $# -eq 1 ] || die "identity takes one directory"
+  local dir f integrity published name version unpublished=false
+  if [ "${1:-}" = --unpublished ]; then
+    unpublished=true
+    shift
+  fi
+  [ $# -eq 1 ] || die "identity takes [--unpublished] and one directory"
   dir=$1
   for f in "$dir"/bin/*; do
     printf 'go %s\n' "$(basename -- "$f")"
@@ -377,8 +383,10 @@ cmd_identity() {
   name="$(tar -xOzf "$dir/deadset-ts.tgz" package/package.json | jq -r .name)"
   version="$(tar -xOzf "$dir/deadset-ts.tgz" package/package.json | jq -r .version)"
   integrity="sha512-$(openssl dgst -sha512 -binary "$dir/deadset-ts.tgz" | base64 -w0)"
-  published="$(npm view "$name@$version" dist.integrity)"
-  [ "$integrity" = "$published" ] || die "deadset-ts.tgz integrity $integrity is not the registry's $published"
+  if [ "$unpublished" = false ]; then
+    published="$(npm view "$name@$version" dist.integrity)"
+    [ "$integrity" = "$published" ] || die "deadset-ts.tgz integrity $integrity is not the registry's $published"
+  fi
   printf 'npm %s %s %s\n' "$name" "$version" "$integrity"
 }
 
@@ -474,7 +482,7 @@ cmd_analyze() {
 usage() {
   cat >&2 <<'EOF'
 usage: ci-steps.sh install-trio DIR
-       ci-steps.sh identity DIR
+       ci-steps.sh identity [--unpublished] DIR
        ci-steps.sh central [--root R] [--target T] [--leg defaults|possible|cap1]
        ci-steps.sh analyze --side trio|DIR [--root R] [--target T] [--leg L] [--out O]
 EOF

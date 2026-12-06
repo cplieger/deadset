@@ -1,0 +1,5 @@
+main.ts:16:3: method LambdaProcessor.spare: method LambdaProcessor.spare has no reference in the target [certain] (DS1003)
+analyzer deadset-ts 8.0.0-dev.34 sha256:19f36e28fc552a0b41fd7b32b7ac5384367ccd16bbdb72b371c3c4aa2c0ab290
+summary: 1 finding (0 allow, 0 warn, 1 deny), 3 deletable lines, 0 suppressions in effect, 0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted, across ts
+sarif /tmp/tmp.xRfeDQBIck/run/report.json.sarif
+remediation: for each failing finding about a declaration: delete the symbol, or wire it up so the program uses it; or record an adjudication with its reason in an inline directive, a deadset-ignore.json entry or a deadset-baseline.json row
