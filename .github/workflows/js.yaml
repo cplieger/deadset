@@ -1,0 +1,85 @@
+name: JS package
+
+# The npm package at internal/frontends/js/npm, which ci.yaml's reusable
+# workflow does not test yet. The path check runs inside the job, so a pull
+# request that does not touch the package still reports this check.
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: js-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Typecheck, lint and test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: internal/frontends/js/npm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Changed paths
+        id: changed
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            run=false
+            if git diff --name-only "$BASE" HEAD -- \
+              'internal/frontends/js/**' 'internal/frontend/testdata/**' \
+              'contract/**' 'corpus/**' 'tools/measure/**' '.github/workflows/js.yaml' \
+              | grep -q .; then
+              run=true
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Go
+        if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node.js
+        if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: internal/frontends/js/npm/package-lock.json
+
+      - name: Install deps
+        if: steps.changed.outputs.run == 'true'
+        run: npm ci
+
+      - name: Typecheck
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          npm run typecheck
+          npm run typecheck:tests
+
+      - name: Lint
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          npm run lint
+          npm run lint:prettier
+
+      - name: Test
+        if: steps.changed.outputs.run == 'true'
+        run: npm test

@@ -1,0 +1,143 @@
+name: Weekly conventions
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "internal/frontends/js/npm/starters/**"
+      - "internal/frontends/js/npm/src/convention-rows.ts"
+      - "internal/frontends/js/npm/src/conventions.ts"
+      - "internal/frontends/js/npm/package.json"
+      - "internal/frontends/js/npm/package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-conventions-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: internal/frontends/js/npm
+
+jobs:
+  pinned:
+    name: Starters at the pinned versions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: internal/frontends/js/npm/package-lock.json
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Run the starter test
+        env:
+          DEADSET_STARTERS: pinned
+        run: npm run test:starters
+
+  latest:
+    name: Starters at each row's latest release
+    # A new upstream release fails this whatever a pull request changed, so it runs unwatched only.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: internal/frontends/js/npm/package-lock.json
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Run the starter test
+        env:
+          DEADSET_STARTERS: latest
+        run: npm run test:starters
+
+  oracle:
+    name: Serialized members against the runtime at a larger count
+    # On a pull request this is a check nothing requires: a dependency bump, a compiler
+    # nightly above all, is read here at the weekly count before it merges.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    outputs:
+      details: ${{ steps.counterexample.outputs.details }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: internal/frontends/js/npm/package-lock.json
+
+      - name: Install deps
+        run: npm ci
+
+      # Its own bound, under the job's, leaves the report step time to run after a timeout.
+      - name: Run the runtime oracle
+        id: oracle
+        timeout-minutes: 100
+        env:
+          DEADSET_ORACLE_RUNS: "2000"
+          DEADSET_ORACLE_SEED: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          npx vitest --run src/exemptions/serialization-contract.property.test.ts -t "a member serialized when the program runs" 2>&1 | tee "$RUNNER_TEMP/oracle.log"
+
+      # The tracker issue carries the shrunk input, so the failure can be replayed from it.
+      - name: Report the counterexample
+        id: counterexample
+        if: always() && steps.oracle.outcome != 'success' && steps.oracle.outcome != 'skipped'
+        env:
+          SEED: ${{ github.run_number }}
+        run: |
+          line=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/oracle.log" | grep -m1 '^Counterexample: ' || true)
+          delimiter="details_$(openssl rand -hex 8)"
+          {
+            echo "details<<$delimiter"
+            printf -- '- Run the runtime oracle: DEADSET_ORACLE_SEED=%s DEADSET_ORACLE_RUNS=2000, %s\n' \
+              "$SEED" "${line:-no Counterexample line in the log}"
+            echo "$delimiter"
+          } >>"$GITHUB_OUTPUT"
+
+  notify:
+    needs: [pinned, latest, oracle]
+    if: always()
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    uses: cplieger/ci/.github/workflows/notify-failure.yaml@bb5339eef5d9d572b864246a8ba757c1cdab7150 # v3.45.38
+    with:
+      workflow: ${{ github.workflow }}
+      run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # A job that ended before its report step still names its seed.
+      details: >-
+        ${{ needs.oracle.outputs.details || (needs.oracle.result != 'success' && needs.oracle.result != 'skipped' && format('- Run the runtime oracle - DEADSET_ORACLE_SEED={0} DEADSET_ORACLE_RUNS=2000, no counterexample reported', github.run_number)) || '' }}
