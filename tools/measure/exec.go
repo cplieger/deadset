@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"syscall"
 	"time"
 )
 
@@ -34,8 +33,7 @@ func cmdExec(args []string) (int, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command[0], command[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, os.Stdout, os.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	killGroup(cmd)
 	cmd.WaitDelay = 10 * time.Second
 	start := time.Now()
 	err := cmd.Run()
@@ -46,11 +44,9 @@ func cmdExec(args []string) (int, error) {
 	if werr := record(".time", strconv.FormatFloat(elapsed, 'f', 3, 64)); werr != nil {
 		return 1, werr
 	}
-	if cmd.ProcessState != nil {
-		if usage, ok := cmd.ProcessState.SysUsage().(*syscall.Rusage); ok {
-			if werr := record(".rss", strconv.FormatInt(usage.Maxrss, 10)); werr != nil {
-				return 1, werr
-			}
+	if rss, ok := peakRSS(cmd.ProcessState); ok {
+		if werr := record(".rss", strconv.FormatInt(rss, 10)); werr != nil {
+			return 1, werr
 		}
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
