@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/detect"
 	"github.com/cplieger/deadset/v2/internal/gomod"
 	"github.com/cplieger/deadset/v2/internal/pkgjson"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Census is a [Tree] that asks the tree it reads each question once, so every

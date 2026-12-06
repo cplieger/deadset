@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/deadline"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/draws"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/draws"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // layout is one draw of the axes the go command decides what it reads by: the

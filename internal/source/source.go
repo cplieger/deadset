@@ -20,11 +20,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Source is one producer of a report for some of a run's languages.

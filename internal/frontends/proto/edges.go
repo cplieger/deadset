@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/documents"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // edges is schemas.22: the reader evaluates every side of a declared edge

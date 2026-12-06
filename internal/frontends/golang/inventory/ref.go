@@ -3,7 +3,7 @@ package inventory
 import (
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8/segment"
+	"github.com/cplieger/deadset/v2/internal/segment"
 )
 
 // refPrefix namespaces every reference this analyzer emits by language.

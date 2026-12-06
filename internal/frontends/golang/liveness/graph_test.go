@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 )
 
 // The files a hand-built graph declares its symbols in. The file is what decides

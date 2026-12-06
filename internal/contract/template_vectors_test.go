@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -13,10 +13,10 @@ import (
 	"testing/fstest"
 	"unicode/utf8"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // templateVectorsDir holds one directory per published template case.
@@ -132,8 +132,8 @@ func templateReproductionProblems(fsys fs.FS, dir string) []string {
 // page states: a rendering, a refusal before analysis and a failed rendering.
 func TestTemplateVectorsCoverEveryOutcome(t *testing.T) {
 	seen := map[int]int{}
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "template") {
-		c, err := loadTemplateCase(spec.Vectors, dir)
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "template") {
+		c, err := loadTemplateCase(contract.Vectors(), dir)
 		if err != nil {
 			t.Fatalf("loadTemplateCase(%s): %v", dir, err)
 		}
@@ -161,7 +161,7 @@ func TestTemplateReproductionRefuses(t *testing.T) {
 			m := fstest.MapFS{}
 			at := path.Join(templateVectorsDir, tc.dir)
 			for _, name := range []string{templateFile, templateReportFile, tc.file} {
-				data, err := fs.ReadFile(spec.Vectors, path.Join(at, name))
+				data, err := fs.ReadFile(contract.Vectors(), path.Join(at, name))
 				if err != nil {
 					t.Fatalf("Setup: %v", err)
 				}

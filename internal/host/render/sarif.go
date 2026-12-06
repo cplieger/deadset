@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The document's fixed values: the schema it names, the format version, the

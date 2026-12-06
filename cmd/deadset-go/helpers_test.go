@@ -16,11 +16,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/run"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/run"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // failureSink is what a fixture helper needs of the test that calls it: mark itself a

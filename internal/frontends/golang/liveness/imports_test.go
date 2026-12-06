@@ -12,7 +12,7 @@ import (
 // liveness. The import graph is read from the toolchain, not from directory names.
 func TestLivenessImportsNoStageAfterItAndNoReportOrConfigurationPackage(t *testing.T) {
 	t.Parallel()
-	const module = "github.com/cplieger/deadset-go/v2/"
+	const module = "github.com/cplieger/deadset/v2/"
 	list := func(format string) []string {
 		out, err := exec.CommandContext(t.Context(), "go", "list", "-f", format, ".").Output()
 		if err != nil {
@@ -21,15 +21,15 @@ func TestLivenessImportsNoStageAfterItAndNoReportOrConfigurationPackage(t *testi
 		return strings.Fields(string(out))
 	}
 	later := []string{
-		"cmd/", "internal/config", "internal/findings", "internal/run",
-		"internal/suppress", "internal/edges", "internal/deps",
+		"cmd/", "internal/frontends/golang/config", "internal/frontends/golang/findings", "internal/frontends/golang/run",
+		"internal/frontends/golang/suppress", "internal/frontends/golang/edges", "internal/frontends/golang/deps",
 	}
 	for _, dep := range list(`{{join .Deps " "}}`) {
 		if rest, own := strings.CutPrefix(dep, module); own && slices.ContainsFunc(later, func(p string) bool { return strings.HasPrefix(rest, p) }) {
 			t.Errorf("liveness depends on %s, a stage after it", dep)
 		}
-		if strings.HasPrefix(dep, "github.com/cplieger/deadset-spec/v8/report") ||
-			strings.HasPrefix(dep, "github.com/cplieger/deadset-spec/v8/config") {
+		if strings.HasPrefix(dep, "github.com/cplieger/deadset/v2/internal/report") ||
+			strings.HasPrefix(dep, "github.com/cplieger/deadset/v2/internal/config") {
 			t.Errorf("liveness depends on %s, a report or configuration package", dep)
 		}
 	}

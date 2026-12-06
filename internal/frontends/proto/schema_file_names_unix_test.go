@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // schemaFileClasses is one schema file name per class of character a reference

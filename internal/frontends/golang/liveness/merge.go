@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/exempt"
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 )
 
 // ErrMatrix reports a matrix the merge cannot key a configuration of.

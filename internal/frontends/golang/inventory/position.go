@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"unicode/utf16"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // ErrSource reports a file the load compiled that cannot be read, or whose bytes

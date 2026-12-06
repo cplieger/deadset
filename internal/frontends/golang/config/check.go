@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // supplied is what one checked document supplies: the value of every setting

@@ -1,4 +1,4 @@
-package spec_test
+package gen_test
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/cplieger/deadset-spec/v8/internal/gen"
+	"github.com/cplieger/deadset/v2/tools/gen/internal/gen"
 )
 
 // TestGeneratedFilesAreFresh regenerates every derived file from the sources on

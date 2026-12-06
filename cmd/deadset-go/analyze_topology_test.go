@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // readerWorkspace is a workspace listing an application and, beside it, a module

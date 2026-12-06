@@ -3,7 +3,7 @@ package deps
 import (
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 )
 
 // UnusedRequirements returns the require directives of f whose module provides no

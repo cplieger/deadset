@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -15,10 +15,10 @@ import (
 	"testing/fstest"
 	"unicode/utf8"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // sarifVectorsDir holds one directory per published SARIF case.
@@ -190,8 +190,8 @@ func sarifReproductionProblems(fsys fs.FS, dir string) []string {
 // that fails, a colon in a first segment and a capped related-location list.
 func TestSARIFVectorsCoverTheMappingsCases(t *testing.T) {
 	seen := map[string]bool{}
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "sarif") {
-		c, err := loadSARIFCase(spec.Vectors, dir)
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "sarif") {
+		c, err := loadSARIFCase(contract.Vectors(), dir)
 		if err != nil {
 			t.Fatalf("loadSARIFCase(%s): %v", dir, err)
 		}
@@ -248,11 +248,11 @@ func TestSARIFReproductionRefuses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := fstest.MapFS{}
 			at := path.Join(sarifVectorsDir, tc.dir)
-			if err := fs.WalkDir(spec.Vectors, at, func(name string, d fs.DirEntry, err error) error {
+			if err := fs.WalkDir(contract.Vectors(), at, func(name string, d fs.DirEntry, err error) error {
 				if err != nil || d.IsDir() {
 					return err
 				}
-				data, err := fs.ReadFile(spec.Vectors, name)
+				data, err := fs.ReadFile(contract.Vectors(), name)
 				m[name] = &fstest.MapFile{Data: data}
 				return err
 			}); err != nil {

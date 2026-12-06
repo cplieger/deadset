@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 )
 
 func TestIsTestFileAppliesTheLanguageRule(t *testing.T) {

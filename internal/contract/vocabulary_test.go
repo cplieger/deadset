@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // This suite proves the closed-vocabulary rules of contract/kinds.json,
@@ -503,7 +503,7 @@ func TestVocabularySeverityVectorsAgreeWithTheVocabulary(t *testing.T) {
 	doc := loadKinds(t)
 	shape := severityKeyShape(t)
 	var refused int
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		t.Run(dir, func(t *testing.T) {
 			if names, ok := strings.CutPrefix(refusalNamesIfAny(t, dir), "severity."); ok {
 				refused++

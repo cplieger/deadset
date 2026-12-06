@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/host/render"
 	"github.com/cplieger/deadset/v2/internal/merge"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // harnessDir holds the harness archives and the result recorded over them.

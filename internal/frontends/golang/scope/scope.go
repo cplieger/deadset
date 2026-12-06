@@ -14,10 +14,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-go/v2/internal/jsondoc"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 var (
@@ -86,10 +86,10 @@ type wireDocument struct {
 	Consumers []wireModule `json:"consumers"`
 }
 
-const schemaPath = "contract/scope.schema.json"
+const schemaPath = "scope.schema.json"
 
 var scopeSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, schemaPath)
+	return document.Compile(contract.FS, schemaPath)
 })
 
 // read decodes the scope document at path as one strict instance of the

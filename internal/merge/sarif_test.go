@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // A merge carries every member of a component, so the merged log relates the

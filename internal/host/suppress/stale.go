@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Written is the mechanism as a message names one suppression of it.

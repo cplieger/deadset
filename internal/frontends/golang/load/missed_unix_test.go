@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // treeKinds is every kind of directory the walk of a module's tree meets, as

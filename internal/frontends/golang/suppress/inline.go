@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	core "github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Configuration is one build configuration's load, with the declarations

@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	"github.com/cplieger/deadset-go/v2/internal/findings"
-	"github.com/cplieger/deadset-go/v2/internal/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 )
 
 func TestConsumersNamesWhatTheRunLoaded(t *testing.T) {

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -10,14 +10,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 const (
-	exitCodesPath         = "contract/exit-codes.json"
-	setupFailuresPagePath = "contract/grammar/analysis/setup-failures.md"
-	confidencePagePath    = "contract/grammar/analysis/confidence.md"
+	exitCodesPath         = "exit-codes.json"
+	setupFailuresPagePath = "grammar/analysis/setup-failures.md"
+	confidencePagePath    = "grammar/analysis/confidence.md"
 )
 
 type exitCode struct {
@@ -62,7 +62,7 @@ func (table *exitCodeTable) groups() map[string]*failureGroup {
 // here instead of passing unread.
 func mustLoadExitCodes(t *testing.T) exitCodeTable {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, exitCodesPath)
+	data, err := fs.ReadFile(contract.FS, exitCodesPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", exitCodesPath, err)
 	}
@@ -189,7 +189,7 @@ func TestExitCodesStateTheMemoryExhaustionLine(t *testing.T) {
 // table lacks.
 func TestExitCodesSetupFailureClassesAreTheOnesTheAnalysisPageStates(t *testing.T) {
 	table := mustLoadExitCodes(t)
-	page, err := fs.ReadFile(spec.Contract, setupFailuresPagePath)
+	page, err := fs.ReadFile(contract.FS, setupFailuresPagePath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", setupFailuresPagePath, err)
 	}
@@ -212,7 +212,7 @@ func TestExitCodesSetupFailureClassesAreTheOnesTheAnalysisPageStates(t *testing.
 // data, to the group it names, and the page rule that states each group's line to that prefix.
 func TestExitCodesPrefixNamesTheGroup(t *testing.T) {
 	table := mustLoadExitCodes(t)
-	page, err := fs.ReadFile(spec.Contract, setupFailuresPagePath)
+	page, err := fs.ReadFile(contract.FS, setupFailuresPagePath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", setupFailuresPagePath, err)
 	}

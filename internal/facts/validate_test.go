@@ -10,9 +10,9 @@ import (
 	"reflect"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/facts"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/facts"
 )
 
 func TestDecodeRefusesAtTheBrokenRule(t *testing.T) {
@@ -106,12 +106,12 @@ func read(t *testing.T, path string) []byte {
 // the merge vectors publish to the bytes Encode writes, so a writer through this
 // package produces the inputs the vectors pin.
 func TestEncodeWritesEveryMergeVectorFactsDocumentBack(t *testing.T) {
-	names, err := fs.Glob(spec.Vectors, "vectors/merge/*/inputs/*.facts.json")
+	names, err := fs.Glob(contract.Vectors(), "vectors/merge/*/inputs/*.facts.json")
 	if err != nil || len(names) == 0 {
 		t.Fatalf("Setup: fs.Glob = %v, %v, want the published facts inputs", names, err)
 	}
 	for _, name := range names {
-		body, err := fs.ReadFile(spec.Vectors, name)
+		body, err := fs.ReadFile(contract.Vectors(), name)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
 )
 
 // TestDecodeReadsEveryExampleReportBack decodes every report the Contract
@@ -22,11 +22,11 @@ func TestDecodeReadsEveryExampleReportBack(t *testing.T) {
 	t.Parallel()
 
 	documents := map[string]fs.FS{}
-	for _, name := range glob(t, spec.Examples, "examples/reports/*.json") {
-		documents[name] = spec.Examples
+	for _, name := range glob(t, contract.Examples(), "examples/reports/*.json") {
+		documents[name] = contract.Examples()
 	}
-	for _, name := range glob(t, spec.Vectors, "vectors/baseline/*/report.json") {
-		documents[name] = spec.Vectors
+	for _, name := range glob(t, contract.Vectors(), "vectors/baseline/*/report.json") {
+		documents[name] = contract.Vectors()
 	}
 	for name, tree := range documents {
 		t.Run(name, func(t *testing.T) {
@@ -56,8 +56,8 @@ func TestDecodeReadsEveryExampleReportBack(t *testing.T) {
 func TestDecodeReadsEveryMergeVectorBackByteForByte(t *testing.T) {
 	t.Parallel()
 
-	names := append(glob(t, spec.Vectors, "vectors/merge/*/inputs/*.json"),
-		glob(t, spec.Vectors, "vectors/merge/*/expected.json")...)
+	names := append(glob(t, contract.Vectors(), "vectors/merge/*/inputs/*.json"),
+		glob(t, contract.Vectors(), "vectors/merge/*/expected.json")...)
 	for _, name := range names {
 		if strings.HasSuffix(name, ".facts.json") {
 			continue
@@ -65,7 +65,7 @@ func TestDecodeReadsEveryMergeVectorBackByteForByte(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			body := read(t, spec.Vectors, name)
+			body := read(t, contract.Vectors(), name)
 			decoded, err := Decode(body)
 			if err != nil {
 				t.Fatalf("Decode(%s) = %v, want a report", name, err)
@@ -89,7 +89,7 @@ func TestDecodeReadsEveryMergeVectorBackByteForByte(t *testing.T) {
 func TestEncodeWritesEveryCharacterStrictJSONLeavesUnescapedAsItIs(t *testing.T) {
 	t.Parallel()
 
-	original := string(read(t, spec.Vectors, "vectors/merge/one-report/inputs/00-go.json"))
+	original := string(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
 	edited := strings.ReplaceAll(original, "linux-amd64", "linux<amd64>&")
 	edited = strings.Replace(edited, `"message": "unexported function`, `"message": "<T> & unexported function`, 1)
 	if strings.Count(edited, "<") != 3 {
@@ -114,11 +114,11 @@ func TestEncodeWritesEveryCharacterStrictJSONLeavesUnescapedAsItIs(t *testing.T)
 func TestDecodeReadsEveryExampleFindingBack(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range glob(t, spec.Examples, "examples/findings/*.json") {
+	for _, name := range glob(t, contract.Examples(), "examples/findings/*.json") {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			body := read(t, spec.Examples, name)
+			body := read(t, contract.Examples(), name)
 			decoded, err := decodeFinding(body)
 			if err != nil {
 				t.Fatalf("decodeFinding(%s) = %v, want a finding", name, err)
@@ -149,15 +149,15 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 			InstancePath string `json:"instance_path"`
 		} `json:"negatives"`
 	}
-	if err := json.Unmarshal(read(t, spec.Examples, "examples/negatives/index.json"), &index); err != nil {
+	if err := json.Unmarshal(read(t, contract.Examples(), "examples/negatives/index.json"), &index); err != nil {
 		t.Fatalf("Setup: decode examples/negatives/index.json: %v", err)
 	}
 	decoders := map[string]func([]byte) error{
-		"contract/report.schema.json": func(body []byte) error {
+		"report.schema.json": func(body []byte) error {
 			_, err := Decode(body)
 			return err
 		},
-		"contract/finding.schema.json": func(body []byte) error {
+		"finding.schema.json": func(body []byte) error {
 			_, err := decodeFinding(body)
 			return err
 		},
@@ -172,7 +172,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 		t.Run(row.File, func(t *testing.T) {
 			t.Parallel()
 
-			err := decode(read(t, spec.Examples, "examples/negatives/"+row.File))
+			err := decode(read(t, contract.Examples(), "examples/negatives/"+row.File))
 			var refused *document.Error
 			if !errors.As(err, &refused) {
 				t.Fatalf("decoding %s = %v, want an *document.Error refusing %s at %q", row.File, err, row.Constraint, row.InstancePath)
@@ -198,7 +198,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 func TestDecodeRefusesWhatEncodingJSONAdmits(t *testing.T) {
 	t.Parallel()
 
-	valid := read(t, spec.Vectors, "vectors/merge/one-report/inputs/00-go.json")
+	valid := read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json")
 	for name, tt := range map[string]struct {
 		old, new    string
 		wantPointer string
@@ -318,7 +318,7 @@ func TestEncodeRefusesAReportDecodeWouldRefuse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			decoded, err := Decode(read(t, spec.Vectors, "vectors/merge/one-report/inputs/00-go.json"))
+			decoded, err := Decode(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
 			if err != nil {
 				t.Fatalf("Setup: Decode(one-report input) = %v", err)
 			}
@@ -365,7 +365,7 @@ func TestEncodeRefusesEveryNegativeCount(t *testing.T) {
 		t.Run(strings.TrimPrefix(pointer, "/"), func(t *testing.T) {
 			t.Parallel()
 
-			decoded, err := Decode(read(t, spec.Vectors, "vectors/merge/one-report/inputs/00-go.json"))
+			decoded, err := Decode(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
 			if err != nil {
 				t.Fatalf("Setup: Decode(one-report input) = %v", err)
 			}
@@ -409,7 +409,7 @@ func TestEncodeRefusesEveryCountAboveItsSchemaMaximum(t *testing.T) {
 			Totals json.RawMessage `json:"totals"`
 		} `json:"properties"`
 	}
-	decodeSchema(t, read(t, spec.Contract, "contract/report.schema.json"), &root)
+	decodeSchema(t, read(t, contract.FS, "report.schema.json"), &root)
 	walk("/totals", root.Properties.Totals)
 	if len(bounded) == 0 {
 		t.Fatal("Setup: the report schema gives no count of totals a maximum")
@@ -418,7 +418,7 @@ func TestEncodeRefusesEveryCountAboveItsSchemaMaximum(t *testing.T) {
 		t.Run(strings.TrimPrefix(pointer, "/"), func(t *testing.T) {
 			t.Parallel()
 
-			decoded, err := Decode(read(t, spec.Vectors, "vectors/merge/one-report/inputs/00-go.json"))
+			decoded, err := Decode(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
 			if err != nil {
 				t.Fatalf("Setup: Decode(one-report input) = %v", err)
 			}
@@ -452,7 +452,7 @@ func fieldNamed(t *testing.T, held reflect.Type, name string) []int {
 // decodeFinding holds one finding document to the finding schema, the way a
 // report's decode holds each finding it carries.
 func decodeFinding(data []byte) (*Finding, error) {
-	compiled, err := document.Compile(spec.Contract, "contract/finding.schema.json")
+	compiled, err := document.Compile(contract.FS, "finding.schema.json")
 	if err != nil {
 		return nil, err
 	}

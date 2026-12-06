@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	core "github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // boundRefs lists, per record reason, the references of the declarations the

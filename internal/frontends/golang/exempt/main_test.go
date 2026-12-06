@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
 )
 
 // TestMain runs the package's tests, most of which wait on the go command a load

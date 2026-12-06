@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 )
 
 // retainedRows renders one exemption per line as the symbol held back, the class,

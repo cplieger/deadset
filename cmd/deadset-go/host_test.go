@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset-go/v2/internal/hostwire"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/host"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/hostwire"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/host"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // hostBuilt is the command's host form, which [runTests] builds under the fixture

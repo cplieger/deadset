@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/liveness"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
-	"github.com/cplieger/deadset-go/v2/internal/suppress"
-	"github.com/cplieger/deadset-spec/v8/report"
-	core "github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/suppress"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // suppressed is the harness input over one archive with the target's three

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -18,7 +18,7 @@ const schemaBase = "mem:///"
 var schemas sync.Map
 
 // Schema compiles the JSON Schema at an embedded path of the spec module once per
-// path, "contract/report.schema.json" or "corpus/expect.schema.json".
+// path, "report.schema.json" or "corpus/expect.schema.json".
 func Schema(name string) (*jsonschema.Schema, error) {
 	if held, ok := schemas.Load(name); ok {
 		schema, _ := held.(*jsonschema.Schema)
@@ -26,7 +26,7 @@ func Schema(name string) (*jsonschema.Schema, error) {
 	}
 	compiler := jsonschema.NewCompiler()
 	found := false
-	for _, tree := range []fs.FS{spec.Contract, spec.Corpus} {
+	for _, tree := range []fs.FS{contract.FS, contract.Corpus()} {
 		added, err := addSchemas(compiler, tree, name)
 		if err != nil {
 			return nil, err
@@ -82,5 +82,5 @@ func Validate(name string, document []byte) error {
 
 // ValidateReport holds one report to contract/report.schema.json.
 func ValidateReport(document []byte) error {
-	return Validate("contract/report.schema.json", document)
+	return Validate("report.schema.json", document)
 }

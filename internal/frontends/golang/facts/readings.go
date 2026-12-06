@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // Readings answers the questions that compare a type of one reading of a package

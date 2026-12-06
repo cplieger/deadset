@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // renderSARIF renders one merged case over its synthesized source tree.
@@ -433,7 +433,7 @@ func TestSARIFPlacesAStaleSuppressionNamingNoAnalyzerInTheMergesRun(t *testing.T
 func TestSARIFOfAReportMergedFromNoneIsTheMergesRunAlone(t *testing.T) {
 	t.Parallel()
 
-	data, err := spec.Examples.ReadFile("examples/reports/merged-from-none.json")
+	data, err := contract.Examples().ReadFile("examples/reports/merged-from-none.json")
 	if err != nil {
 		t.Fatalf("Setup: read the example: %v", err)
 	}

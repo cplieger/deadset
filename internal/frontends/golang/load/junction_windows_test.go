@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // A directory junction out of the root, which Go 1.23 no longer reports as a link

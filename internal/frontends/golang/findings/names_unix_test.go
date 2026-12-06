@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // spelledFile is a file base name holding a colon and a space, which only a

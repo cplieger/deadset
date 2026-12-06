@@ -1,1 +1,444 @@
 # path	transform (rewrite, delete or add)	reason
+cmd/deadset-go/analyze.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_bench_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_determinism_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_entries_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_pending_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_performance_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_prop_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_roots_test.go	rewrite	import paths of the one module
+cmd/deadset-go/analyze_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/analyze_topology_test.go	rewrite	import paths of the one module
+cmd/deadset-go/ancestor_consumer_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/baseline_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/case_variant_test.go	rewrite	import paths of the one module
+cmd/deadset-go/conformance.go	rewrite	import paths of the one module
+cmd/deadset-go/conformance_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/describe.go	rewrite	import paths of the one module
+cmd/deadset-go/docs_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/enum_group_prop_test.go	rewrite	import paths of the one module
+cmd/deadset-go/exempt_ledger_test.go	rewrite	import paths of the one module
+cmd/deadset-go/exit.go	rewrite	import paths of the one module
+cmd/deadset-go/exit_failure_test.go	rewrite	import paths of the one module
+cmd/deadset-go/explain.go	rewrite	import paths of the one module
+cmd/deadset-go/explain_prop_test.go	rewrite	import paths of the one module
+cmd/deadset-go/explain_test.go	rewrite	import paths of the one module
+cmd/deadset-go/facts_bindings_test.go	rewrite	import paths of the one module
+cmd/deadset-go/facts_schema_reads_test.go	rewrite	import paths of the one module
+cmd/deadset-go/facts_test.go	rewrite	import paths of the one module
+cmd/deadset-go/findings_ledger_test.go	rewrite	import paths of the one module
+cmd/deadset-go/flags.go	rewrite	import paths of the one module
+cmd/deadset-go/generators_test.go	rewrite	import paths of the one module
+cmd/deadset-go/helpers_test.go	rewrite	import paths of the one module
+cmd/deadset-go/hidden_prop_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/host.go	rewrite	import paths of the one module
+cmd/deadset-go/host_test.go	rewrite	import paths of the one module
+cmd/deadset-go/host_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/linked_members_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/liveness_ledger_test.go	rewrite	import paths of the one module
+cmd/deadset-go/main.go	rewrite	import paths of the one module
+cmd/deadset-go/main_cascade_test.go	rewrite	import paths of the one module
+cmd/deadset-go/main_findings_prop_test.go	rewrite	import paths of the one module
+cmd/deadset-go/main_findings_test.go	rewrite	import paths of the one module
+cmd/deadset-go/main_matrix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/main_memory_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/main_report_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/main_test.go	rewrite	import paths of the one module; reads the contract through internal/contract by its names below contract/, and a result named contract renamed version, which shadowed the package
+cmd/deadset-go/matrix_containers_test.go	rewrite	import paths of the one module
+cmd/deadset-go/print_config.go	rewrite	import paths of the one module
+cmd/deadset-go/print_retained.go	rewrite	import paths of the one module
+cmd/deadset-go/print_roots.go	rewrite	import paths of the one module
+cmd/deadset-go/publish_test.go	rewrite	import paths of the one module
+cmd/deadset-go/report_paths_unix_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+cmd/deadset-go/signal_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/suppression_ledger_test.go	rewrite	import paths of the one module
+cmd/deadset-go/symlinked_consumers_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/symlinked_paths_test.go	rewrite	import paths of the one module
+cmd/deadset-go/unplaced_packages_unix_test.go	rewrite	import paths of the one module
+cmd/deadset-go/workdir_test.go	rewrite	import paths of the one module
+contract/contract.go	rewrite	the one-file package that embeds contract/ (spec.go embedded contract, corpus, vectors and examples from the spec root)
+internal/contract/baseline_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/census_schema_test.go	rewrite	package contract_test, beside internal/contract
+internal/contract/config_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/config_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/conformance_format_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/contract_data_test.go	rewrite	package contract_test, beside internal/contract; reads the contract through internal/contract by its names below contract/; a local named contract renamed published, which shadowed the package
+internal/contract/contract_test.go	rewrite	package contract_test, beside internal/contract; reads the contract through internal/contract by its names below contract/; a local named contract renamed published, which shadowed the package
+internal/contract/corpus_format_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/describe_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/duplicate_members_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/edge_identifier_test.go	rewrite	package contract_test, beside internal/contract; reads the contract through internal/contract by its names below contract/; a local named contract renamed published, which shadowed the package
+internal/contract/exemptions_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/exitcodes_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/finding_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/gen_test.go	delete	moved to tools/gen/internal/gen/gen_test.go
+internal/contract/generators_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module
+internal/contract/grammar_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/kinds_columns_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/kinds_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/merge_reference_bindings_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/merge_reference_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/merge_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/path_form_test.go	rewrite	package contract_test, beside internal/contract
+internal/contract/pattern_corpus_test.go	rewrite	package contract_test, beside internal/contract
+internal/contract/reference_shape_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/report_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/sarif_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/schema_patterns_test.go	rewrite	package contract_test, beside internal/contract
+internal/contract/schema_validation_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/scope_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/settings_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/spec_test.go	rewrite	package contract_test, beside internal/contract; reads the trees through internal/contract, and walks the corpus and vector trees from their own directories, since the corpus tree is the repository root; a local named contract renamed published, which shadowed the package
+internal/contract/template_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/vocabulary_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/corpus/answer.go	rewrite	import paths of the one module
+internal/corpus/answer_test.go	rewrite	import paths of the one module
+internal/corpus/beside_test.go	rewrite	import paths of the one module
+internal/corpus/cases.go	rewrite	import paths of the one module
+internal/corpus/check.go	rewrite	import paths of the one module
+internal/corpus/check_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/corpus/model.go	rewrite	import paths of the one module
+internal/corpus/results_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/corpus/rules.go	rewrite	import paths of the one module; reads the contract through internal/contract by its names below contract/
+internal/corpus/run.go	rewrite	import paths of the one module
+internal/corpus/run_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/corpus/schema.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/corpus/validate.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/document/schema_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/facts/facts.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/facts/facts_gen.go	rewrite	import paths of the one module
+internal/facts/validate_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/buildconstraint/buildconstraint_test.go	rewrite	import paths of the one module
+internal/frontends/golang/buildconstraint/platform_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/check.go	rewrite	import paths of the one module
+internal/frontends/golang/config/check_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/config.go	rewrite	import paths of the one module
+internal/frontends/golang/config/config_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/helpers_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/print.go	rewrite	import paths of the one module
+internal/frontends/golang/config/print_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/resolve.go	rewrite	import paths of the one module
+internal/frontends/golang/config/resolve_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/resolve_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/severity.go	rewrite	import paths of the one module
+internal/frontends/golang/config/severity_test.go	rewrite	import paths of the one module
+internal/frontends/golang/config/vectors_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/conformance_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/conventions/conventions.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/deps.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/helpers_test.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/lastuse.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/lastuse_test.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/replacement.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/requirement.go	rewrite	import paths of the one module
+internal/frontends/golang/deps/requirement_test.go	rewrite	import paths of the one module
+internal/frontends/golang/edges/edges.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/edges/edges_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/exempt/assertable.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/boundary.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/boundary_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/conversions.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/conversions_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/decode_only.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/destinations.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/encoding_reflection.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/encoding_reflection_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/exempt/enum_group.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/enum_group_block.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/enum_group_holds.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/enum_group_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/errors_duck.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/errors_duck_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/exempt.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/exempt_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/exempt_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/format_verb.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/format_verb_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/generated.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/generated_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/helpers_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/interface_satisfaction.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/interface_satisfaction_embedded_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/interface_satisfaction_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/interface_satisfaction_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/exempt/interface_stores.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/linkname.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/linkname_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/linkname_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/main_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/non_go_source.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/published_conversions.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/reflect_field_walk.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/reflect_field_walk_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/reflective_lookup.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/reflective_lookup_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/release_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/self_encoding.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/sweep_hook_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/sweeper_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_dirs_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_field.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_field_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_flow.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_flow_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_inventory.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_inventory_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_typed.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/template_typed_test.go	rewrite	import paths of the one module
+internal/frontends/golang/exempt/type_arguments.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/bindings.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/callees.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/callees_test.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/containers.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/conversion.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/index.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/instantiations.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/interfaces.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/layout.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/published.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/readings.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/reference.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/schema_caps.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/schema_reads.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/structconv.go	rewrite	import paths of the one module
+internal/frontends/golang/facts/structidentity.go	rewrite	import paths of the one module
+internal/frontends/golang/failure/failure.go	rewrite	import paths of the one module
+internal/frontends/golang/failure/failure_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/analysis.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/artifacts.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/artifacts_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/class.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/class_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/class_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/component_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/confidence.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/declarations.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/declarations_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/dials.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/dials_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/document.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/filled.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/filled_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/fixed.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/helpers_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/findings/interfaces.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/interfaces_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/intrafunc.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/intrafunc_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/findings/kinds.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/kinds_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/findings/ledger.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/leftout_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/nameliteral.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/names_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/narrowing.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/narrowing_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/narrowing_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/outside_use_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/readwrite.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/readwrite_cascade.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/readwrite_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/release_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/selfcheck.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/selfcheck_edges.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/selfcheck_edges_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/selfcheck_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/selfcheck_test.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/twins.go	rewrite	import paths of the one module
+internal/frontends/golang/inventory/inventory.go	rewrite	import paths of the one module
+internal/frontends/golang/inventory/position.go	rewrite	import paths of the one module
+internal/frontends/golang/inventory/ref.go	rewrite	import paths of the one module
+internal/frontends/golang/inventory/ref_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/inventory/ref_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/inventory/walk.go	rewrite	import paths of the one module
+internal/frontends/golang/jsondoc/jsondoc.go	rewrite	import paths of the one module
+internal/frontends/golang/jsondoc/jsondoc_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/carrier.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/carrier_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/cgo_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/component.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/component_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/consumer_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/liveness/derived_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/fuzzentry_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/generatorpackages_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/generators_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/graph.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/graph_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/helpers_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/imports_test.go	rewrite	the stages after liveness, and the configuration package, by their paths in the one module
+internal/frontends/golang/liveness/index_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/layout_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/linkname_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/main_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/matrix_compiled_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/matrix_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/matrix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/merge.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/position_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/ref_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/liveness/reference_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/resolve_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/roots_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/suiterun_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/swag_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/sweep.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/sweep_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/sweep_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/symbol_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/symbol_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/testfile_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/testsupport_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/tier.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/typeerror_test.go	rewrite	import paths of the one module
+internal/frontends/golang/liveness/writespan_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/all.go	rewrite	import paths of the one module
+internal/frontends/golang/load/cgo.go	rewrite	import paths of the one module
+internal/frontends/golang/load/check.go	rewrite	import paths of the one module
+internal/frontends/golang/load/consumer.go	rewrite	import paths of the one module
+internal/frontends/golang/load/consumer_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/consumption.go	rewrite	import paths of the one module
+internal/frontends/golang/load/deadline_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/dirid_windows_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/error.go	rewrite	import paths of the one module
+internal/frontends/golang/load/hide.go	rewrite	import paths of the one module
+internal/frontends/golang/load/hide_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/junction_windows_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/leftout.go	rewrite	import paths of the one module
+internal/frontends/golang/load/linked_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/load.go	rewrite	import paths of the one module
+internal/frontends/golang/load/load_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/matrix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/missed.go	rewrite	import paths of the one module
+internal/frontends/golang/load/missed_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/missed_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/opaquec.go	rewrite	import paths of the one module
+internal/frontends/golang/load/opaquec_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/pressure_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/program.go	rewrite	import paths of the one module
+internal/frontends/golang/load/result.go	rewrite	import paths of the one module
+internal/frontends/golang/load/runner_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/spelled_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/toolchain_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/topology.go	rewrite	import paths of the one module
+internal/frontends/golang/load/units_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/unlisted.go	rewrite	import paths of the one module
+internal/frontends/golang/load/walk_test.go	rewrite	import paths of the one module
+internal/frontends/golang/load/walk_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/matrix/helpers_test.go	rewrite	import paths of the one module
+internal/frontends/golang/matrix/matrix.go	rewrite	import paths of the one module
+internal/frontends/golang/matrix/matrix_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/matrix/matrix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/matrix/matrix_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/matrix/platform_test.go	rewrite	import paths of the one module
+internal/frontends/golang/memory/cgroup.go	rewrite	import paths of the one module
+internal/frontends/golang/memory/cgroup_test.go	rewrite	import paths of the one module
+internal/frontends/golang/resolve/resolve.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/conventions.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/conventions_test.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/linked.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/roots.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/testsupport.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/typeerror.go	rewrite	import paths of the one module
+internal/frontends/golang/roots/unit_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/run/baseline.go	rewrite	import paths of the one module
+internal/frontends/golang/run/facts.go	rewrite	import paths of the one module
+internal/frontends/golang/run/findings.go	rewrite	import paths of the one module
+internal/frontends/golang/run/findings_test.go	rewrite	import paths of the one module
+internal/frontends/golang/run/loads.go	rewrite	import paths of the one module
+internal/frontends/golang/run/loads_test.go	rewrite	import paths of the one module
+internal/frontends/golang/run/notes.go	rewrite	import paths of the one module
+internal/frontends/golang/run/prepare.go	rewrite	import paths of the one module
+internal/frontends/golang/run/report.go	rewrite	import paths of the one module
+internal/frontends/golang/run/run.go	rewrite	import paths of the one module
+internal/frontends/golang/run/run_test.go	rewrite	import paths of the one module
+internal/frontends/golang/run/sweep.go	rewrite	import paths of the one module
+internal/frontends/golang/scope/scope.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/scope/scope_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/scope/workspace.go	rewrite	import paths of the one module
+internal/frontends/golang/scope/workspace_test.go	rewrite	import paths of the one module
+internal/frontends/golang/suppress/baseline_test.go	rewrite	import paths of the one module
+internal/frontends/golang/suppress/documents.go	rewrite	import paths of the one module
+internal/frontends/golang/suppress/helpers_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/golang/suppress/ignore_prop_test.go	rewrite	import paths of the one module
+internal/frontends/golang/suppress/ignore_test.go	rewrite	import paths of the one module
+internal/frontends/golang/suppress/inline.go	rewrite	import paths of the one module
+internal/frontends/golang/suppress/inline_test.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/deadline/deadline.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/detached_test.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/host/host.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/host/host_test.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/memo_test.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/rerun/rerun_test.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/sandbox/sandbox_unix_test.go	rewrite	import paths of the one module
+internal/frontends/golang/testsupport/topology.go	rewrite	import paths of the one module
+internal/frontends/js/npm/__test-helpers__/fixtures.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted
+internal/frontends/js/npm/deadset-ignore.json	delete	the repository's one ignore file is the root deadset-ignore.json
+internal/frontends/js/npm/deadset.json	delete	the repository's one configuration is the root deadset.json
+internal/frontends/js/npm/go.mod	add	sentinel module that keeps the Go tooling out of the npm package and its node_modules
+internal/frontends/js/npm/scripts/gen-contract.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted
+internal/frontends/js/npm/src/conformance.corpus.test.ts	rewrite	runs the corpus runner from this repository (go -C <root> run ./tools/corpus) instead of the published spec release
+internal/frontends/js/npm/src/findings/emitters.schema.test.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted; keeps the corpus fixtures with a TypeScript rendering, which the copy held alone
+internal/frontends/js/npm/src/schema-reads.test.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted
+internal/frontends/js/npm/src/vectors.test.ts	rewrite	the digest of each copy under fixtures/ is taken from the copy itself, since fixture() now resolves to the repository trees
+internal/frontends/proto/class.go	rewrite	import paths of the one module
+internal/frontends/proto/conformance.go	rewrite	import paths of the one module
+internal/frontends/proto/conformance_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/frontends/proto/edges.go	rewrite	import paths of the one module
+internal/frontends/proto/exempt.go	rewrite	import paths of the one module
+internal/frontends/proto/plugins.go	rewrite	import paths of the one module
+internal/frontends/proto/reader.go	rewrite	import paths of the one module
+internal/frontends/proto/reader_test.go	rewrite	import paths of the one module
+internal/frontends/proto/records.go	rewrite	import paths of the one module
+internal/frontends/proto/roots.go	rewrite	import paths of the one module
+internal/frontends/proto/schema_file_names_unix_test.go	rewrite	import paths of the one module
+internal/frontends/proto/settings.go	rewrite	import paths of the one module
+internal/frontends/proto/suppress.go	rewrite	import paths of the one module
+internal/host/render/formats.go	rewrite	import paths of the one module
+internal/host/render/formats_test.go	rewrite	import paths of the one module
+internal/host/render/helpers_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/render/rules.go	rewrite	import paths of the one module
+internal/host/render/rules_test.go	rewrite	import paths of the one module
+internal/host/render/sarif.go	rewrite	import paths of the one module
+internal/host/render/sarif_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/render/sarifdoc.go	rewrite	import paths of the one module
+internal/host/render/summary_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/render/template.go	rewrite	import paths of the one module
+internal/host/render/text.go	rewrite	import paths of the one module
+internal/host/render/text_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/render/verdict_vectors_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/suppress/baseline.go	rewrite	import paths of the one module
+internal/host/suppress/grammar.go	rewrite	import paths of the one module
+internal/host/suppress/grammar_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/suppress/ledger.go	rewrite	import paths of the one module
+internal/host/suppress/ledger_test.go	rewrite	import paths of the one module
+internal/host/suppress/pairing_test.go	rewrite	import paths of the one module
+internal/host/suppress/read.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/host/suppress/stale.go	rewrite	import paths of the one module
+internal/host/suppress/stale_test.go	rewrite	import paths of the one module
+internal/host/suppress/suppress.go	rewrite	import paths of the one module
+internal/report/build.go	rewrite	import paths of the one module
+internal/report/build_test.go	rewrite	import paths of the one module
+internal/report/codec.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/report/components_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/report/decode_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/report/order.go	rewrite	import paths of the one module
+internal/report/report.go	rewrite	import paths of the one module
+internal/report/report_gen.go	rewrite	import paths of the one module
+internal/segment/segment_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/vocab/config_test.go	rewrite	import paths of the one module
+tools/corpus/main.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+tools/gen/internal/gen/baseline.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/docs.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/gen.go	rewrite	drops the README counts step with readme.go
+tools/gen/internal/gen/gen_test.go	add	the generator test, beside the generator it imports (internal/contract cannot import tools/gen/internal)
+tools/gen/internal/gen/grammar.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/readme.go	delete	its one output was the spec repository's README corpus counts, which this repository does not hold
+tools/gen/internal/gen/report.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/schemas.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/settings.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/unsafe.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/vectors.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/vocab.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/main.go	rewrite	import paths of the one module

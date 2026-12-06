@@ -3,8 +3,8 @@ package facts
 import (
 	"go/types"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"golang.org/x/tools/go/packages"
 )
 

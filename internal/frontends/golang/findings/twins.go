@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // twins keys every function and method of the target by its package, receiver

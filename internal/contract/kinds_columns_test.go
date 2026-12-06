@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 	"maps"
 	"slices"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // The tables below are read from contract/kinds.json's columns, the one place
@@ -91,7 +91,7 @@ func kindsColumns() kindsColumnTables {
 }
 
 func mustDecode(path string, into any) {
-	data, err := fs.ReadFile(spec.Contract, path)
+	data, err := fs.ReadFile(contract.FS, path)
 	if err != nil {
 		panic(err)
 	}

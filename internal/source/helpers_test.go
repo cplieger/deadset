@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The report documents the fake analyzers write, each a published merge
@@ -29,7 +29,7 @@ const (
 func published(t *testing.T, name string) []byte {
 	t.Helper()
 
-	body, err := fs.ReadFile(spec.Vectors, name)
+	body, err := fs.ReadFile(contract.Vectors(), name)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", name, err)
 	}

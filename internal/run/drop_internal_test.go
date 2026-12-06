@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // A dropped consumer is named on the outcome of each analyzer that left out a

@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	configSource      = "authoring/config.schema.json"
+	configSource      = "tools/gen/authoring/config.schema.json"
 	configPublished   = "contract/config.schema.json"
-	findingSource     = "authoring/finding.schema.json"
+	findingSource     = "tools/gen/authoring/finding.schema.json"
 	findingPublished  = "contract/finding.schema.json"
 	kindsPath         = "contract/kinds.json"
 	defsPrefix        = "#/$defs/"
@@ -165,12 +165,12 @@ type detailsBranch struct {
 // filledSchemas are the published schemas whose source differs from them only
 // by the members x-inline, x-enum and x-per-language stand for, by source.
 var filledSchemas = map[string]string{
-	"authoring/census.schema.json":              "contract/census.schema.json",
-	"authoring/describe.schema.json":            "contract/describe.schema.json",
-	"authoring/report.schema.json":              "contract/report.schema.json",
-	"authoring/conformance-results.schema.json": "corpus/conformance-results.schema.json",
-	"authoring/expect.schema.json":              "corpus/expect.schema.json",
-	"authoring/facts.schema.json":               "contract/facts.schema.json",
+	"tools/gen/authoring/census.schema.json":              "contract/census.schema.json",
+	"tools/gen/authoring/describe.schema.json":            "contract/describe.schema.json",
+	"tools/gen/authoring/report.schema.json":              "contract/report.schema.json",
+	"tools/gen/authoring/conformance-results.schema.json": "corpus/conformance-results.schema.json",
+	"tools/gen/authoring/expect.schema.json":              "corpus/expect.schema.json",
+	"tools/gen/authoring/facts.schema.json":               "contract/facts.schema.json",
 }
 
 // publishedSchemas writes each of filledSchemas from its source.

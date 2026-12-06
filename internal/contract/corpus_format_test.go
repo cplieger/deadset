@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
 )
 
 const (
@@ -57,7 +57,7 @@ var (
 // loadCorpus decodes corpus/corpus.json, failing the test on any setup error.
 func loadCorpus(t *testing.T) *corpus.Document {
 	t.Helper()
-	doc, err := corpus.ReadDocument(spec.Corpus)
+	doc, err := corpus.ReadDocument(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -262,7 +262,7 @@ func TestCorpusDocument(t *testing.T) {
 	t.Run("schemas", func(t *testing.T) {
 		got := []string{doc.Schemas.ExpectationFile, doc.Schemas.ManifestFile, doc.Schemas.DeclaredGaps, doc.Schemas.Results}
 		for _, p := range got {
-			if _, err := fs.Stat(spec.Corpus, p); err != nil {
+			if _, err := fs.Stat(contract.Corpus(), p); err != nil {
 				t.Errorf("fs.Stat(Corpus, %q) = %v, want the schema corpus.json names present", p, err)
 			}
 		}
@@ -277,7 +277,7 @@ func TestCorpusDocument(t *testing.T) {
 			t.Errorf("vocabularies.fields keys = %v, want %v", got, vocabularyFields)
 		}
 		for name, v := range doc.Vocabularies.Fields {
-			if _, err := fs.Stat(spec.Contract, v.File); err != nil {
+			if _, err := fs.Stat(contract.FS, v.File); err != nil {
 				t.Errorf("vocabularies.fields[%q].file = %q: fs.Stat(Contract) = %v, want a contract file", name, v.File, err)
 			}
 			if v.Field == "" || v.Description == "" {
@@ -386,7 +386,7 @@ func findingRelationAbsentKinds(t *testing.T) []string {
 // is the order fs.ReadDir returns.
 func corpusFixtureNames(t *testing.T) []string {
 	t.Helper()
-	entries, err := fs.ReadDir(spec.Corpus, fixturesDir)
+	entries, err := fs.ReadDir(contract.Corpus(), fixturesDir)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadDir(Corpus, %q): %v", fixturesDir, err)
 	}
@@ -416,7 +416,7 @@ func TestCorpusVersionMovesWithTheFixtureSetAndTheExpectationMembers(t *testing.
 		t.Errorf("%s holds the fixtures %v and %s records %v at corpus_version %q: a fixture added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
 			fixturesDir, got, corpusBaselinePath, baseline.Fixtures, doc.CorpusVersion, corpusBaselinePath, corpusPath)
 	}
-	schema := loadSchema(t, spec.Corpus, expectSchemaPath)
+	schema := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	fixtureMembers := objectAt(schema, "properties")
 	if fixtureMembers == nil {
 		t.Fatalf("Setup: %s properties is not an object", expectSchemaPath)
@@ -441,7 +441,7 @@ func TestCorpusVersionMovesWithTheFixtureSetAndTheExpectationMembers(t *testing.
 		t.Errorf("%s declares the details members %v and %s records %v at corpus_version %q: a member added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
 			expectSchemaPath, got, corpusBaselinePath, baseline.DetailsMembers, doc.CorpusVersion, corpusBaselinePath, corpusPath)
 	}
-	manifest := objectAt(loadSchema(t, spec.Corpus, fixtureSchemaPath), "properties")
+	manifest := objectAt(loadSchema(t, contract.Corpus(), fixtureSchemaPath), "properties")
 	if manifest == nil {
 		t.Fatalf("Setup: %s properties is not an object", fixtureSchemaPath)
 	}
@@ -452,7 +452,7 @@ func TestCorpusVersionMovesWithTheFixtureSetAndTheExpectationMembers(t *testing.
 }
 
 func TestExpectSchemaNamesNoLanguage(t *testing.T) {
-	schema := loadSchema(t, spec.Corpus, expectSchemaPath)
+	schema := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	top, ok := schema["properties"].(map[string]any)
 	if !ok {
 		t.Fatalf("Setup: %s has no properties object", expectSchemaPath)
@@ -468,7 +468,7 @@ func TestExpectSchemaNamesNoLanguage(t *testing.T) {
 
 	// A copy of the schema with one language property planted under expect[]
 	// must be caught, or the check above is not looking.
-	planted := loadSchema(t, spec.Corpus, expectSchemaPath)
+	planted := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	rowProps := objectAt(planted, "properties/expect/items/properties")
 	if rowProps == nil {
 		t.Fatalf("Setup: %s expect.items.properties is not an object", expectSchemaPath)
@@ -482,7 +482,7 @@ func TestExpectSchemaNamesNoLanguage(t *testing.T) {
 }
 
 func TestExpectSchemaEnumsAreTheContractVocabularies(t *testing.T) {
-	schema := loadSchema(t, spec.Corpus, expectSchemaPath)
+	schema := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	kinds := loadKinds(t)
 	cases := []struct {
 		name string
@@ -566,7 +566,7 @@ func TestExpectSchemaSymbolKindBindsToAReportedSubject(t *testing.T) {
 func TestCorpusSchemasAreClosedAndDescribed(t *testing.T) {
 	for _, p := range []string{expectSchemaPath, fixtureSchemaPath} {
 		t.Run(subtestName(p), func(t *testing.T) {
-			schema := loadSchema(t, spec.Corpus, p)
+			schema := loadSchema(t, contract.Corpus(), p)
 			if schema["$schema"] != "https://json-schema.org/draft/2020-12/schema" {
 				t.Errorf("%s $schema = %v, want JSON Schema 2020-12", p, schema["$schema"])
 			}
@@ -1066,7 +1066,7 @@ func admittedDetailsMembers(t *testing.T, finding map[string]any) map[string][]s
 // the row admits, which codes each is bound to, and the values each admits.
 func TestExpectSchemaDetailsMirrorsTheFindingSchema(t *testing.T) {
 	finding := loadFindingSchema(t)
-	expect := loadSchema(t, spec.Corpus, expectSchemaPath)
+	expect := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	admitted := admittedDetailsMembers(t, finding)
 
 	row := objectAt(expect, expectSchemaRowPath)
@@ -1122,8 +1122,8 @@ func TestExpectSchemaDetailsMirrorsTheFindingSchema(t *testing.T) {
 // details members it may write are the members a row may pin, with the same
 // shapes.
 func TestResultsSchemaDetailsEchoTheExpectationRow(t *testing.T) {
-	expect := objectAt(loadSchema(t, spec.Corpus, expectSchemaPath), expectSchemaDetailsPath)
-	results := objectAt(loadSchema(t, spec.Corpus, resultsSchemaPath), resultsSchemaActualPath+"/properties/details")
+	expect := objectAt(loadSchema(t, contract.Corpus(), expectSchemaPath), expectSchemaDetailsPath)
+	results := objectAt(loadSchema(t, contract.Corpus(), resultsSchemaPath), resultsSchemaActualPath+"/properties/details")
 	if expect == nil || results == nil {
 		t.Fatalf("Setup: %s or %s declares no details object", expectSchemaPath, resultsSchemaPath)
 	}
@@ -1243,7 +1243,7 @@ func admittedComponentMembers(t *testing.T, finding map[string]any) []string {
 // admits and the values each admits are the finding schema's own.
 func TestExpectSchemaComponentMirrorsTheFindingSchema(t *testing.T) {
 	finding := loadFindingSchema(t)
-	expect := loadSchema(t, spec.Corpus, expectSchemaPath)
+	expect := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	admitted := admittedComponentMembers(t, finding)
 	row := objectAt(expect, expectSchemaRowPath+"/properties/component/properties")
 	if row == nil {
@@ -1269,8 +1269,8 @@ func TestExpectSchemaComponentMirrorsTheFindingSchema(t *testing.T) {
 // the component members a runner may write are the members a row may pin, with the
 // same shapes.
 func TestResultsSchemaComponentEchoesTheExpectationRow(t *testing.T) {
-	expect := objectAt(loadSchema(t, spec.Corpus, expectSchemaPath), expectSchemaRowPath+"/properties/component")
-	results := objectAt(loadSchema(t, spec.Corpus, resultsSchemaPath), resultsSchemaActualPath+"/properties/component")
+	expect := objectAt(loadSchema(t, contract.Corpus(), expectSchemaPath), expectSchemaRowPath+"/properties/component")
+	results := objectAt(loadSchema(t, contract.Corpus(), resultsSchemaPath), resultsSchemaActualPath+"/properties/component")
 	if expect == nil || results == nil {
 		t.Fatalf("Setup: %s or %s declares no component object", expectSchemaPath, resultsSchemaPath)
 	}

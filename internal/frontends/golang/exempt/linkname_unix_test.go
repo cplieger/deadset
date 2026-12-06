@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/deadline"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // TestLinknameCgoAsmPluginDetectorOpensNoPipeOrDeviceALinkNames pins that rule N

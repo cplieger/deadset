@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // referenceForm is one form symbol-ref.md fixes: the language whose scheme

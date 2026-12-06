@@ -13,12 +13,12 @@ import (
 	"runtime"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // testVersion is the version the reader answers the corpus at, so the
@@ -31,7 +31,7 @@ const resultsPath = "reader-results.json"
 // the reader in this process, and holds the run to the committed results
 // document. UPDATE_GOLDEN=1 writes the document instead.
 func TestConformanceCorpus(t *testing.T) {
-	results, err := corpus.Run(t.Context(), spec.Corpus, corpus.Analyzer{Language: string(vocab.Proto), InProcess: answer},
+	results, err := corpus.Run(t.Context(), contract.Corpus(), corpus.Analyzer{Language: string(vocab.Proto), InProcess: answer},
 		corpus.Options{Jobs: runtime.GOMAXPROCS(0), Scratch: t.TempDir()})
 	if err != nil {
 		t.Fatalf("corpus.Run = %v", err)

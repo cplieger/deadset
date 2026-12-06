@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -15,10 +15,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 const (
@@ -113,7 +113,7 @@ func newVectorSchemaIndex(t *testing.T) vectorSchemaIndex {
 func readVectorFile(t *testing.T, dir, name string) ([]byte, bool) {
 	t.Helper()
 	p := configVectorsDir + "/" + dir + "/" + name
-	data, err := fs.ReadFile(spec.Vectors, p)
+	data, err := fs.ReadFile(contract.Vectors(), p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, false
@@ -353,7 +353,7 @@ func vectorBranchProblems(t *testing.T, index vectorSchemaIndex, where, at, sche
 func caseCovering(t *testing.T, aspect string) string {
 	t.Helper()
 	var dirs []string
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		if slices.Contains(loadVectorCase(t, dir).Covers, aspect) {
 			dirs = append(dirs, dir)
 		}
@@ -366,7 +366,7 @@ func caseCovering(t *testing.T, aspect string) string {
 
 func TestConfigVectorsCoverEveryAspectOnce(t *testing.T) {
 	covered := map[string][]string{}
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		c := loadVectorCase(t, dir)
 		t.Run(dir, func(t *testing.T) {
 			if strings.TrimSpace(c.Name) == "" {
@@ -407,9 +407,9 @@ func TestConfigVectorsCoverEveryAspectOnce(t *testing.T) {
 }
 
 func TestConfigVectorCasesCarryOneOutcome(t *testing.T) {
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		t.Run(dir, func(t *testing.T) {
-			entries, err := fs.ReadDir(spec.Vectors, configVectorsDir+"/"+dir)
+			entries, err := fs.ReadDir(contract.Vectors(), configVectorsDir+"/"+dir)
 			if err != nil {
 				t.Fatalf("Setup: fs.ReadDir(Vectors, %q): %v", configVectorsDir+"/"+dir, err)
 			}
@@ -433,7 +433,7 @@ func TestConfigVectorCasesCarryOneOutcome(t *testing.T) {
 }
 
 func TestConfigVectorDocumentsDecodeAsOneObject(t *testing.T) {
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		t.Run(dir, func(t *testing.T) {
 			for _, name := range append(slices.Clone(vectorConfigFiles), vectorFlagsFile) {
 				data, ok := readVectorFile(t, dir, name)
@@ -450,7 +450,7 @@ func TestConfigVectorDocumentsDecodeAsOneObject(t *testing.T) {
 
 func TestConfigVectorExpectationsNameOnlyDeclaredKeys(t *testing.T) {
 	index := newVectorSchemaIndex(t)
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		data, ok := readVectorFile(t, dir, vectorExpectedFile)
 		if !ok {
 			continue
@@ -495,7 +495,7 @@ func vectorMissingKeys(schema schemaNode, doc map[string]any, at string) []strin
 // without its resolved value in the published cases fails here.
 func TestConfigVectorExpectationsNameEveryDeclaredKey(t *testing.T) {
 	schema := loadConfigSchema(t)
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		data, ok := readVectorFile(t, dir, vectorExpectedFile)
 		if !ok {
 			continue
@@ -518,7 +518,7 @@ func TestConfigVectorRefusalsNameATableCode(t *testing.T) {
 	for _, row := range table.ExitCodes {
 		codes = append(codes, row.Code)
 	}
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		data, ok := readVectorFile(t, dir, vectorErrorFile)
 		if !ok {
 			continue
@@ -709,7 +709,7 @@ func TestConfigVectorProviderSchemaRowCasesAreRefusedByTheSchema(t *testing.T) {
 			if !ok {
 				t.Fatalf("Setup: %s/%s/%s is absent", configVectorsDir, dir, vectorRepositoryFile)
 			}
-			schema, err := document.Compile(spec.Contract, "contract/config.schema.json")
+			schema, err := document.Compile(contract.FS, "config.schema.json")
 			if err != nil {
 				t.Fatalf("Setup: compile the configuration schema: %v", err)
 			}
@@ -992,7 +992,7 @@ func TestVectorSchemaProblemsRefuses(t *testing.T) {
 // schema moves cannot leave a case resolving to the old one.
 func TestConfigVectorDefaultsAreTheSchemaDefaults(t *testing.T) {
 	index := newVectorSchemaIndex(t)
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		data, ok := readVectorFile(t, dir, vectorExpectedFile)
 		if !ok {
 			continue
@@ -1085,7 +1085,7 @@ func TestConfigVectorTargetKindCasesNameTheFaultTheKeyOrders(t *testing.T) {
 	kinds := []string{"application", "library"}
 	languages := targetKindLanguages()
 	checked := 0
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		var refusal configVectorError
 		if data, refused := readVectorFile(t, dir, vectorErrorFile); refused {
 			if err := corpus.DecodeStrict(data, &refusal); err != nil {

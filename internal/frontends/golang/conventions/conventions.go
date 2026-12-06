@@ -14,7 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/cplieger/deadset-go/v2/internal/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
 )
 
 // Rule is a pointer to one of the five shapes: [DocDirective], [GenerateInputs],

@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/deps"
-	"github.com/cplieger/deadset-go/v2/internal/exempt"
-	"github.com/cplieger/deadset-go/v2/internal/findings"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/deps"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // Findings is the findings stage: every kind of [findings.Emitters] over the production

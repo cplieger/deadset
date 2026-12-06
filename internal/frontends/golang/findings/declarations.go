@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/liveness"
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // deprecatedPrefix opens the paragraph of a doc comment that marks a declaration

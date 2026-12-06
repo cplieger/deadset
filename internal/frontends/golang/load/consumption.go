@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // consumption is what one module's build resolves of the units, as the go

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 const (
-	findingSchemaPath    = "contract/finding.schema.json"
+	findingSchemaPath    = "finding.schema.json"
 	findingSchemaDialect = "https://json-schema.org/draft/2020-12/schema"
 
 	// findingPathDefPath is the definition every path of a finding takes: the
@@ -85,14 +85,14 @@ func findingSorted(names []string) []string {
 
 func loadFindingSchema(t *testing.T) map[string]any {
 	t.Helper()
-	return loadSchema(t, spec.Contract, findingSchemaPath)
+	return loadSchema(t, contract.FS, findingSchemaPath)
 }
 
 // findingSchemaBytes reads the schema as it is written, for the checks that are
 // about the document's own order.
 func findingSchemaBytes(t *testing.T) []byte {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, findingSchemaPath)
+	data, err := fs.ReadFile(contract.FS, findingSchemaPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", findingSchemaPath, err)
 	}
@@ -418,7 +418,7 @@ func TestFindingSchemaRequiredMembers(t *testing.T) {
 func TestFindingSchemaEnumsAreTheContractVocabularies(t *testing.T) {
 	schema := loadFindingSchema(t)
 	kinds := loadKinds(t)
-	expect := loadSchema(t, spec.Corpus, expectSchemaPath)
+	expect := loadSchema(t, contract.Corpus(), expectSchemaPath)
 	cases := []struct {
 		name string
 		at   string

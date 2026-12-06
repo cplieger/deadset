@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/hex"
@@ -15,13 +15,13 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/segment"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/segment"
 )
 
 const (
 	shapeSection         = "### The shape every document checks"
-	segmentCorpusPath    = "contract/grammar/segment-corpus.json"
+	segmentCorpusPath    = "grammar/segment-corpus.json"
 	referenceDefPointer  = "/$defs/reference"
 	symbolReferenceRef   = "#/$defs/symbol_reference"
 	configSpellingSymbol = "/properties/symbol/properties/ref"
@@ -48,7 +48,7 @@ func referenceShape(t *testing.T) string {
 // pointerObject decodes one embedded schema and returns the node a JSON pointer names.
 func pointerObject(t *testing.T, path, pointer string) map[string]any {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, path)
+	data, err := fs.ReadFile(contract.FS, path)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", path, err)
 	}

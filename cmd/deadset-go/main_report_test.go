@@ -10,21 +10,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/failure"
-	"github.com/cplieger/deadset-go/v2/internal/findings"
-	"github.com/cplieger/deadset-go/v2/internal/run"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/run"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The Contract page that publishes the expression a finding line is defined by, and
 // how that expression starts, so a test compiles the Contract's own expression
 // rather than a copy of it.
 const (
-	textLinePage     = "contract/grammar/text-line.md"
+	textLinePage     = "grammar/text-line.md"
 	expressionPrefix = "^(?<path>"
 )
 
@@ -478,7 +478,7 @@ func TestReportOfWritesEveryTextLineThePublishedExpressionDefines(t *testing.T) 
 func publishedFindingLine(t *testing.T) *regexp.Regexp {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile(textLinePage)
+	body, err := contract.FS.ReadFile(textLinePage)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", textLinePage, err)
 	}
@@ -606,7 +606,7 @@ func (a *livenessAbsent) forbids(subjectKind string, code vocab.Code) bool {
 func livenessAbsentRule(t *testing.T) livenessAbsent {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/finding.schema.json")
+	body, err := contract.FS.ReadFile("finding.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/finding.schema.json: %v", err)
 	}
@@ -771,7 +771,7 @@ func TestReportOfOmitsTheLivenessRelationWhereTheContractForbidsIt(t *testing.T)
 func detailsRequiredCodes(t *testing.T, member string) []string {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/finding.schema.json")
+	body, err := contract.FS.ReadFile("finding.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/finding.schema.json: %v", err)
 	}

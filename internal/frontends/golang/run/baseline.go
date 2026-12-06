@@ -3,8 +3,8 @@ package run
 import (
 	"context"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	core "github.com/cplieger/deadset-spec/v8/suppress"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // BaselineRows is the rows a baseline write records: [core.Fixpoint] over rounds of

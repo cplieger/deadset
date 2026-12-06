@@ -1,7 +1,6 @@
-package spec_test
+package contract_test
 
 import (
-	"embed"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -11,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-// jsonFiles lists every *.json path under fsys, in walk order.
-func jsonFiles(fsys embed.FS) ([]string, error) {
+// jsonFiles lists every *.json path under root in fsys, in walk order.
+func jsonFiles(fsys fs.FS, root string) ([]string, error) {
 	var paths []string
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(fsys, root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -37,15 +36,16 @@ func subtestName(p string) string {
 
 func TestEmbeddedJSONDecodes(t *testing.T) {
 	trees := []struct {
-		fsys embed.FS
+		fsys fs.FS
 		name string
+		root string
 	}{
-		{name: "contract", fsys: spec.Contract},
-		{name: "corpus", fsys: spec.Corpus},
-		{name: "vectors", fsys: spec.Vectors},
+		{name: "contract", fsys: contract.FS, root: "."},
+		{name: "corpus", fsys: contract.Corpus(), root: "corpus"},
+		{name: "vectors", fsys: contract.Vectors(), root: "vectors"},
 	}
 	for _, tree := range trees {
-		paths, err := jsonFiles(tree.fsys)
+		paths, err := jsonFiles(tree.fsys, tree.root)
 		if err != nil {
 			t.Fatalf("Setup: walking %s: %v", tree.name, err)
 		}
@@ -66,12 +66,12 @@ func TestEmbeddedJSONDecodes(t *testing.T) {
 
 func TestContractDocumentsAreObjects(t *testing.T) {
 	paths := []string{
-		"contract/contract.json",
-		"contract/exit-codes.json",
+		"contract.json",
+		"exit-codes.json",
 	}
 	for _, p := range paths {
 		t.Run(subtestName(p), func(t *testing.T) {
-			data, err := fs.ReadFile(spec.Contract, p)
+			data, err := fs.ReadFile(contract.FS, p)
 			if err != nil {
 				t.Fatalf("fs.ReadFile(Contract, %q) = %v, want the document present", p, err)
 			}
@@ -120,17 +120,17 @@ var moduleMajorSuffix = regexp.MustCompile(`/v[0-9]+$`)
 // behind fails here.
 func TestModulePathMajorIsTheContractVersionMajor(t *testing.T) {
 	module := goModModulePath(t)
-	contract := loadContract(t)
-	major, _, ok := strings.Cut(contract.ContractVersion, ".")
+	published := loadContract(t)
+	major, _, ok := strings.Cut(published.ContractVersion, ".")
 	if !ok || major == "" {
-		t.Fatalf("Setup: %s contract_version = %q, want a semantic version", contractPath, contract.ContractVersion)
+		t.Fatalf("Setup: %s contract_version = %q, want a semantic version", contractPath, published.ContractVersion)
 	}
 	want := ""
 	if major != "0" && major != "1" {
 		want = "/v" + major
 	}
 	if got := moduleMajorSuffix.FindString(module); got != want {
-		t.Errorf("Module(%q) major suffix = %q, want %q, the one %s contract_version %q gives", module, got, want, contractPath, contract.ContractVersion)
+		t.Errorf("Module(%q) major suffix = %q, want %q, the one %s contract_version %q gives", module, got, want, contractPath, published.ContractVersion)
 	}
 }
 

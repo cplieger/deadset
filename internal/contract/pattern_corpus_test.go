@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"regexp"

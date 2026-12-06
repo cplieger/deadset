@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // TestVerdictOfEveryMergedVectorIsItsPublishedExitCode pins the verdict over every
@@ -18,7 +18,7 @@ import (
 func TestVerdictOfEveryMergedVectorIsItsPublishedExitCode(t *testing.T) {
 	t.Parallel()
 
-	merged, err := fs.Glob(spec.Vectors, "vectors/merge/*/expected.json")
+	merged, err := fs.Glob(contract.Vectors(), "vectors/merge/*/expected.json")
 	if err != nil || len(merged) == 0 {
 		t.Fatalf("Setup: glob vectors/merge/*/expected.json = %v, %v, want the merged cases", merged, err)
 	}
@@ -27,7 +27,7 @@ func TestVerdictOfEveryMergedVectorIsItsPublishedExitCode(t *testing.T) {
 		t.Run(path.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
-			body, err := spec.Vectors.ReadFile(path.Join(dir, "expected_exit"))
+			body, err := contract.Vectors().ReadFile(path.Join(dir, "expected_exit"))
 			if err != nil {
 				t.Fatalf("Setup: read %s/expected_exit: %v", dir, err)
 			}
@@ -36,7 +36,7 @@ func TestVerdictOfEveryMergedVectorIsItsPublishedExitCode(t *testing.T) {
 				t.Fatalf("Setup: %s/expected_exit holds %q, not an exit code", dir, body)
 			}
 
-			caller, err := spec.Vectors.ReadFile(path.Join(dir, "caller.json"))
+			caller, err := contract.Vectors().ReadFile(path.Join(dir, "caller.json"))
 			if err != nil {
 				t.Fatalf("Setup: read %s/caller.json: %v", dir, err)
 			}

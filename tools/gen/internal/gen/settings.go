@@ -18,7 +18,7 @@ const (
 	cliPath            = "contract/cli.json"
 	exemptionsPath     = "contract/exemptions.json"
 	settingsPath       = "contract/settings.json"
-	configVocabPath    = "vocab/config_gen.go"
+	configVocabPath    = "internal/vocab/config_gen.go"
 	contractVersionKey = "contract_version"
 	namePlaceholder    = "{name}"
 	ownerSuffix        = "-analyzer"

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"fmt"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/mod/semver"
 )
 

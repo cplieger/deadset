@@ -2,7 +2,7 @@
 
 package report
 
-import "github.com/cplieger/deadset-spec/v8/vocab"
+import "github.com/cplieger/deadset/v2/internal/vocab"
 
 // Result is a closed vocabulary of the report schemas.
 type Result string

@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const vocabPath = "vocab/vocab_gen.go"
+const vocabPath = "internal/vocab/vocab_gen.go"
 
 // The documents vocab_gen.go is written from beside kinds.json, decoded only as
 // far as the package carries them.

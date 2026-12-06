@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // analysis is one fixture's symbol inventory and the references over it.

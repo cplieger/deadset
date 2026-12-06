@@ -7,17 +7,17 @@ import (
 	"strings"
 	"sync"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // schemaPath is the Contract's configuration schema, which every document is
 // checked against whole.
-const schemaPath = "contract/config.schema.json"
+const schemaPath = "config.schema.json"
 
 var configSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, schemaPath)
+	return document.Compile(contract.FS, schemaPath)
 })
 
 // check refuses a configuration document, labelled as a refusal names its

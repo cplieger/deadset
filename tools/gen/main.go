@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 
-	"github.com/cplieger/deadset-spec/v8/internal/gen"
+	"github.com/cplieger/deadset/v2/tools/gen/internal/gen"
 	"github.com/cplieger/go/filesafe"
 )
 

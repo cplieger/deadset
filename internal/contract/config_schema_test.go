@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -8,10 +8,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-const configSchemaPath = "contract/config.schema.json"
+const configSchemaPath = "config.schema.json"
 
 // ownerVocabulary is the closed set of x-owner values the schema's description declares:
 // product, analyzer, analysis, orchestrator and the analyzer of each language contract/languages.json lists.
@@ -40,7 +40,7 @@ type declaredKey struct {
 
 func loadConfigSchema(t *testing.T) schemaNode {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, configSchemaPath)
+	data, err := fs.ReadFile(contract.FS, configSchemaPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", configSchemaPath, err)
 	}
@@ -399,5 +399,5 @@ func TestConfigSchema_AConfigurationEntryIsOnePlatformOrOneProject(t *testing.T)
 // file's path may hold a carriage return or a line feed, so the printout reads
 // back as a configuration whatever path it names.
 func TestProvenanceAdmitsALineBreakInThePathItNames(t *testing.T) {
-	validateAgainst(t, "contract/config.schema.json", []byte(`{"provenance": {"target.kind": "central: /w/a\nb\r.json"}}`))
+	validateAgainst(t, "config.schema.json", []byte(`{"provenance": {"target.kind": "central: /w/a\nb\r.json"}}`))
 }

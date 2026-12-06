@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // mergedCase is one published merge case that produces a merged report.
@@ -24,7 +24,7 @@ type mergedCase struct {
 func mergedCases(t *testing.T) []mergedCase {
 	t.Helper()
 
-	expected, err := fs.Glob(spec.Vectors, "vectors/merge/*/expected.json")
+	expected, err := fs.Glob(contract.Vectors(), "vectors/merge/*/expected.json")
 	if err != nil || len(expected) == 0 {
 		t.Fatalf("Setup: glob the merge vectors = %v, %v", expected, err)
 	}
@@ -40,7 +40,7 @@ func mergedCases(t *testing.T) []mergedCase {
 func decodeVector(t *testing.T, file string) *report.Report {
 	t.Helper()
 
-	body, err := spec.Vectors.ReadFile(file)
+	body, err := contract.Vectors().ReadFile(file)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", file, err)
 	}

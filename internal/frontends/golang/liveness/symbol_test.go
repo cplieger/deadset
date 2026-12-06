@@ -16,11 +16,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/txtar"
 )

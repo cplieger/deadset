@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // HostEnvironment is the platform every fixture's expectations name as the

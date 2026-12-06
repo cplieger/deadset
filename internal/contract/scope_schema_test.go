@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -7,11 +7,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 const (
-	scopeSchemaPath = "contract/scope.schema.json"
+	scopeSchemaPath = "scope.schema.json"
 	scopeExamples   = "scope"
 )
 
@@ -52,7 +52,7 @@ func scopeSchemaMembers(at string, node map[string]any) []string {
 
 func decodeContractSchema(t *testing.T, schemaPath string) map[string]any {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, schemaPath)
+	data, err := fs.ReadFile(contract.FS, schemaPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", schemaPath, err)
 	}

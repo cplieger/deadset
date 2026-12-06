@@ -11,13 +11,13 @@ import (
 	"testing"
 	"testing/fstest"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // TestCheckHoldsTheEmbeddedCorpus is the corpus's own gate: every fixture the
 // spec module publishes meets the format and the coverage rules.
 func TestCheckHoldsTheEmbeddedCorpus(t *testing.T) {
-	for _, err := range Check(spec.Corpus) {
+	for _, err := range Check(contract.Corpus()) {
 		t.Error(err)
 	}
 }
@@ -26,7 +26,7 @@ func TestCheckHoldsTheEmbeddedCorpus(t *testing.T) {
 // the spec module publishes, which is the tree Check reads.
 func plantedCorpus(files fstest.MapFS) fstest.MapFS {
 	for _, name := range []string{DocumentPath, ExpectSchemaPath} {
-		data, err := spec.Corpus.ReadFile(name)
+		data, err := contract.Corpus().ReadFile(name)
 		if err != nil {
 			panic(err)
 		}
@@ -991,17 +991,17 @@ func TestCorpusComponentCountsPinNoValueAnotherRenderingCannotCarry(t *testing.T
 // departure per rule into a copy of the fixture that names the member.
 func TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage(t *testing.T) {
 	const fixture = "part-finding-never-pending"
-	doc0, err := ReadDocument(spec.Corpus)
+	doc0, err := ReadDocument(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	read, err := LoadFixture(spec.Corpus, doc0, fixture)
+	read, err := LoadFixture(contract.Corpus(), doc0, fixture)
 	if err != nil {
 		t.Fatalf("Setup: LoadFixture(%s): %v", fixture, err)
 	}
 	files := read.Renderings["go"].Files
 	load := func() Expectation {
-		held, err := LoadFixture(spec.Corpus, doc0, fixture)
+		held, err := LoadFixture(contract.Corpus(), doc0, fixture)
 		if err != nil {
 			t.Fatalf("Setup: LoadFixture(%s): %v", fixture, err)
 		}
@@ -1046,11 +1046,11 @@ func TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage(t *te
 // TestCorpusInstalledPackagesNameTheirPath plants a manifest whose name departs from
 // its path, and an installed tree in a Go rendering, and requires both refused.
 func TestCorpusInstalledPackagesNameTheirPath(t *testing.T) {
-	doc, err := ReadDocument(spec.Corpus)
+	doc, err := ReadDocument(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	read, err := LoadFixture(spec.Corpus, doc, "dependency-commands-and-peers")
+	read, err := LoadFixture(contract.Corpus(), doc, "dependency-commands-and-peers")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -1084,7 +1084,7 @@ func TestCorpusInstalledPackagesNameTheirPath(t *testing.T) {
 // language the fixture does not list, and a member whose value one language
 // spells in a fixture that lists several.
 func TestPinnableDetailsFollowsTheKindsAndTheLanguageList(t *testing.T) {
-	schema, err := readSchema(spec.Corpus, ExpectSchemaPath)
+	schema, err := readSchema(contract.Corpus(), ExpectSchemaPath)
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}

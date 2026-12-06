@@ -18,9 +18,9 @@ import (
 	"sync/atomic"
 	"unicode/utf8"
 
-	"github.com/cplieger/deadset-go/v2/internal/buildconstraint"
-	"github.com/cplieger/deadset-go/v2/internal/memory"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
 )
 

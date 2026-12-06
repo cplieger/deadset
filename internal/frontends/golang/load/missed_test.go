@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // Every value [treeWalk.apply] acts on leaves its record, [dirSeen] the one a

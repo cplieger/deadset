@@ -10,21 +10,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	"github.com/cplieger/deadset-go/v2/internal/exempt"
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/liveness"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/suppress"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/suppress"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/tools/txtar"
 )
 
@@ -670,7 +670,7 @@ func summary(findings []Finding) []string {
 func corpusInput(t *testing.T, fixture string, resolved config.Config) *Input {
 	t.Helper()
 
-	data, err := spec.Corpus.ReadFile("corpus/fixtures/" + fixture + "/go.txtar")
+	data, err := contract.Corpus().ReadFile("corpus/fixtures/" + fixture + "/go.txtar")
 	if err != nil {
 		t.Fatalf("Setup: read the Go rendering of %s: %v", fixture, err)
 	}

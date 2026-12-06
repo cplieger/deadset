@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // valueFlow follows a value of the program back to the expressions that may have

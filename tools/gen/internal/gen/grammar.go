@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	grammarPath       = "suppress/grammar_gen.go"
+	grammarPath       = "internal/host/suppress/grammar_gen.go"
 	suppressionPage   = "contract/grammar/suppression.md"
 	symbolRefPage     = "contract/grammar/symbol-ref.md"
 	directiveSection  = "### The shape"

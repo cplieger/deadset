@@ -6,7 +6,7 @@ import (
 	"go/types"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 )
 
 // assertable answers which interfaces a package outside the analysed program can

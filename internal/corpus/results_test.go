@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // The fixture the omission plants use, and the two subjects they need from it:
@@ -23,7 +23,7 @@ const (
 
 func corpusFixtures(t *testing.T) []Fixture {
 	t.Helper()
-	fixtures, err := Load(spec.Corpus)
+	fixtures, err := Load(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: Load: %v", err)
 	}
@@ -32,7 +32,7 @@ func corpusFixtures(t *testing.T) []Fixture {
 
 func corpusVersion(t *testing.T) string {
 	t.Helper()
-	doc, err := ReadDocument(spec.Corpus)
+	doc, err := ReadDocument(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}

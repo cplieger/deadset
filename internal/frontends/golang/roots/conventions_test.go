@@ -3,7 +3,7 @@ package roots
 import (
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/conventions"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/conventions"
 )
 
 func TestEveryConventionRowReportsAPublishedKindAndEveryShapeHasARow(t *testing.T) {

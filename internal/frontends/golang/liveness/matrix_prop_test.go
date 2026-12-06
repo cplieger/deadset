@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/draws"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/draws"
 	"pgregory.net/rapid"
 )
 

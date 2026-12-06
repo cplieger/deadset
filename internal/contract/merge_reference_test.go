@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -16,9 +16,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // This file is the merge contract/grammar/merge.md states, run over each published case's
@@ -728,7 +728,7 @@ func contractLanguages() []string {
 			Language string `json:"language"`
 		} `json:"languages"`
 	}
-	data, err := fs.ReadFile(spec.Contract, languagesPath)
+	data, err := fs.ReadFile(contract.FS, languagesPath)
 	if err != nil || json.Unmarshal(data, &doc) != nil {
 		return nil
 	}
@@ -1497,11 +1497,11 @@ func copiedMergeCase(t *testing.T, dir string) fstest.MapFS {
 	t.Helper()
 	m := fstest.MapFS{}
 	at := mergeVectorsDir + "/" + dir
-	err := fs.WalkDir(spec.Vectors, at, func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(contract.Vectors(), at, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		data, err := fs.ReadFile(spec.Vectors, p)
+		data, err := fs.ReadFile(contract.Vectors(), p)
 		m[p] = &fstest.MapFile{Data: data}
 		return err
 	})

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -12,10 +12,10 @@ import (
 	"testing"
 	"testing/fstest"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // updateVectors is the gate that rewrites every family's expected outputs from
@@ -70,7 +70,7 @@ func vectorCaseDirs(t *testing.T, fsys fs.FS, family string) []string {
 }
 
 func TestVectorFamiliesAreEveryDirectoryOfTheVectors(t *testing.T) {
-	entries, err := fs.ReadDir(spec.Vectors, "vectors")
+	entries, err := fs.ReadDir(contract.Vectors(), "vectors")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -93,11 +93,11 @@ func TestVectorReadmesNameEveryCase(t *testing.T) {
 		if !family.readme {
 			continue
 		}
-		readme, err := fs.ReadFile(spec.Vectors, path.Join("vectors", family.name, "README.md"))
+		readme, err := fs.ReadFile(contract.Vectors(), path.Join("vectors", family.name, "README.md"))
 		if err != nil {
 			t.Fatalf("Setup: %v", err)
 		}
-		for _, dir := range vectorCaseDirs(t, spec.Vectors, family.name) {
+		for _, dir := range vectorCaseDirs(t, contract.Vectors(), family.name) {
 			if n := strings.Count(string(readme), "| `"+dir+"` |"); n != 1 {
 				t.Errorf("vectors/%s/README.md rows naming %s = %d, want 1", family.name, dir, n)
 			}
@@ -110,9 +110,9 @@ func TestVectorReportsAreInstancesOfTheReportSchema(t *testing.T) {
 		if family.reports == nil {
 			continue
 		}
-		for _, dir := range vectorCaseDirs(t, spec.Vectors, family.name) {
+		for _, dir := range vectorCaseDirs(t, contract.Vectors(), family.name) {
 			t.Run(family.name+"/"+dir, func(t *testing.T) {
-				documents, err := family.reports(spec.Vectors, dir)
+				documents, err := family.reports(contract.Vectors(), dir)
 				if err != nil {
 					t.Fatalf("Setup: %v", err)
 				}
@@ -138,7 +138,7 @@ func TestVectorCasesReproduceFromTheirInputs(t *testing.T) {
 		if family.problems == nil {
 			continue
 		}
-		for _, dir := range vectorCaseDirs(t, spec.Vectors, family.name) {
+		for _, dir := range vectorCaseDirs(t, contract.Vectors(), family.name) {
 			t.Run(family.name+"/"+dir, func(t *testing.T) {
 				if update && family.render != nil {
 					if file, data, renders := family.render(t, dir); renders {
@@ -148,7 +148,7 @@ func TestVectorCasesReproduceFromTheirInputs(t *testing.T) {
 					}
 					return
 				}
-				for _, problem := range family.problems(t, spec.Vectors, dir) {
+				for _, problem := range family.problems(t, contract.Vectors(), dir) {
 					t.Errorf("vectors/%s/%s: %s (regenerate with %s)", family.name, dir, problem, updateCommand)
 				}
 			})
@@ -313,7 +313,7 @@ func writtenProblems(fsys fs.FS, file string, refusals func([]byte) []string) []
 // cliProducts is every product contract/cli.json lists.
 func cliProducts(t *testing.T) []string {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, "contract/cli.json")
+	data, err := fs.ReadFile(contract.FS, "cli.json")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}

@@ -13,11 +13,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	"github.com/cplieger/deadset-go/v2/internal/jsondoc"
-	"github.com/cplieger/deadset-go/v2/internal/run"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/run"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // repositoryDocument is the repository configuration's name at the target root.

@@ -3,7 +3,7 @@ package findings
 import (
 	"go/types"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 )
 
 // readFixed adds to fixed every method of the target one configuration defines

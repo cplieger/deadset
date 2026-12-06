@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/exempt"
-	"github.com/cplieger/deadset-go/v2/internal/findings"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The shape a documentation entry takes, pinned here so that a page and this test
@@ -161,7 +161,7 @@ type schemaNode struct {
 func configurationKeys(t *testing.T) []string {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/config.schema.json")
+	body, err := contract.FS.ReadFile("config.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/config.schema.json: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestTheDocumentedCorpusCountsAreTheOnesAnswered(t *testing.T) {
 	if err := json.Unmarshal(body, &document); err != nil {
 		t.Fatalf("Setup: decode %s: %v", path, err)
 	}
-	published, err := corpus.Names(spec.Corpus)
+	published, err := corpus.Names(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: corpus.Names: %v", err)
 	}

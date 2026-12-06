@@ -4,7 +4,7 @@ import (
 	"go/types"
 	"math/bits"
 
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 )
 
 // egBits is a set of small non-negative integers.

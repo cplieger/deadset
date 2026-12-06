@@ -3,9 +3,9 @@ package findings
 import (
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/edges"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/edges"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // state is one edge side's verdict, in the spelling a report carries.

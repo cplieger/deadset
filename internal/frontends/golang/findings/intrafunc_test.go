@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/liveness"
-	"github.com/cplieger/deadset-go/v2/internal/suppress"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/suppress"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // intraFuncEmitters is the table of the intra-function group, which is what a pass
@@ -553,8 +553,8 @@ func TestUnusedParameterReportsOneFindingPerParameterOfOneSignature(t *testing.T
 func overlapVocabulary(t *testing.T) map[vocab.Code][]string {
 	t.Helper()
 
-	const kindsPath = "contract/kinds.json"
-	body, err := spec.Contract.ReadFile(kindsPath)
+	const kindsPath = "kinds.json"
+	body, err := contract.FS.ReadFile(kindsPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", kindsPath, err)
 	}
@@ -600,8 +600,8 @@ func TestEveryKindTheVocabularyPublishesAnOverlapForIsAKindOfThisGroup(t *testin
 func TestEveryIntraFunctionSubjectIsAPartOfTheContractsSubjectVocabulary(t *testing.T) {
 	t.Parallel()
 
-	const schemaPath = "contract/finding.schema.json"
-	body, err := spec.Contract.ReadFile(schemaPath)
+	const schemaPath = "finding.schema.json"
+	body, err := contract.FS.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", schemaPath, err)
 	}

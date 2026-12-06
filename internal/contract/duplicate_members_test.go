@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"io/fs"
@@ -7,18 +7,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
 )
 
 // duplicateMemberTrees are the embedded trees whose JSON documents a product decodes: the
 // contract, the conformance corpus, the published vectors and the example documents.
 func duplicateMemberTrees() map[string]fs.FS {
 	return map[string]fs.FS{
-		"contract": spec.Contract,
-		"corpus":   spec.Corpus,
-		"vectors":  spec.Vectors,
-		"examples": spec.Examples,
+		"contract": contract.FS,
+		"corpus":   contract.Corpus(),
+		"vectors":  contract.Vectors(),
+		"examples": contract.Examples(),
 	}
 }
 

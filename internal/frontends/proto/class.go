@@ -1,7 +1,7 @@
 package schema
 
 import (
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // enumValueJSON is the field number of (pb.enumvalue.json), Edition 2026's

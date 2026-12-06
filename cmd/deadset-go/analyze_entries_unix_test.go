@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/deadline"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // aliasMark stands, in a tree a row of the entry-kind table writes, for the path of

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // segmentSets is each set by the name segment-corpus.json gives it.
@@ -25,7 +25,7 @@ type segmentCase struct {
 func TestSpellAndReadDecideEveryCorpusCase(t *testing.T) {
 	t.Parallel()
 
-	body, err := spec.Contract.ReadFile("contract/grammar/segment-corpus.json")
+	body, err := contract.FS.ReadFile("grammar/segment-corpus.json")
 	if err != nil {
 		t.Fatalf("Setup: read the segment corpus: %v", err)
 	}

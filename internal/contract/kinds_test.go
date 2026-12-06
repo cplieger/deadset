@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-const kindsPath = "contract/kinds.json"
+const kindsPath = "kinds.json"
 
 // The rules that govern the code space as a whole are pure functions over a
 // decoded document, so the committed document and a planted copy carrying one
@@ -97,7 +97,7 @@ var codePattern = regexp.MustCompile(`^DS[0-9]{4}$`)
 // failure, not a vocabulary finding.
 func loadKinds(t *testing.T) kindsDocument {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, kindsPath)
+	data, err := fs.ReadFile(contract.FS, kindsPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", kindsPath, err)
 	}
@@ -512,7 +512,7 @@ func TestKindsRetiredCodesStayRetired(t *testing.T) {
 // retired code is listed by its code and the name of the kind that once held
 // it, and by no other field.
 func TestKindsRetiredRowsCarryCodeAndNameOnly(t *testing.T) {
-	data, err := fs.ReadFile(spec.Contract, kindsPath)
+	data, err := fs.ReadFile(contract.FS, kindsPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", kindsPath, err)
 	}

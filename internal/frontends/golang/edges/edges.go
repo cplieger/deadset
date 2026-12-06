@@ -20,11 +20,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-go/v2/internal/failure"
-	"github.com/cplieger/deadset-go/v2/internal/jsondoc"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"github.com/cplieger/go/filesafe"
 )
 
@@ -65,10 +65,10 @@ type Reference struct {
 	Symbol string
 }
 
-const schemaPath = "contract/edges.schema.json"
+const schemaPath = "edges.schema.json"
 
 var edgesSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, schemaPath)
+	return document.Compile(contract.FS, schemaPath)
 })
 
 // wireDocument is the members of an edges document the analysis reads.

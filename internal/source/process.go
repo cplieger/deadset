@@ -18,14 +18,14 @@ import (
 	"sync"
 	"time"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // interruptGrace is how long an analyzer has to exit after a cancelled run
@@ -38,7 +38,7 @@ const interruptGrace = 10 * time.Second
 var reportCodes = []int{vocab.ExitClean, vocab.ExitFindings, vocab.ExitPending}
 
 var describeSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, "contract/describe.schema.json")
+	return document.Compile(contract.FS, "describe.schema.json")
 })
 
 // The refusals a read makes, each carried by an [*Error].

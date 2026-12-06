@@ -12,7 +12,7 @@
 // the settings of [config] by their keys.
 package config
 
-import "github.com/cplieger/deadset-spec/v8/vocab"
+import "github.com/cplieger/deadset/v2/internal/vocab"
 
 // config is the part of the resolved configuration the orchestrator reads.
 type config struct {

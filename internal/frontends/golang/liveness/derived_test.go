@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 )
 
 // methods is an interface of methods taking and returning nothing, by name.

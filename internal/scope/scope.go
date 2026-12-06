@@ -14,14 +14,14 @@ import (
 	"path/filepath"
 	"sync"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"github.com/cplieger/go/filesafe"
 )
 
 var schema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, "contract/scope.schema.json")
+	return document.Compile(contract.FS, "scope.schema.json")
 })
 
 // Module is one module a scope document names.

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // retained is what one class's detector recorded over a shared analysis.
@@ -851,7 +851,7 @@ const encodingReflectionMechanismSHA256 = "a6c7a3a6d9a80a5da7e2e674bcc629aedd27c
 
 func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 	t.Parallel()
-	body, err := spec.Contract.ReadFile("contract/exemptions.json")
+	body, err := contract.FS.ReadFile("exemptions.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/exemptions.json from the contract: %v", err)
 	}

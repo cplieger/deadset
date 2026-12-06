@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/draws"
-	"github.com/cplieger/deadset-spec/v8/segment"
-	"github.com/cplieger/deadset-spec/v8/suppress"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/draws"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/segment"
 	"pgregory.net/rapid"
 )
 

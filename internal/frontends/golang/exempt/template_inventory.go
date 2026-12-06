@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"text/template/parse"
 
-	"github.com/cplieger/deadset-go/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // sealedTemplateMethods are the methods a variable holding a template may be the

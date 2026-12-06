@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -60,7 +60,7 @@ func TestEveryEdgeIdentifierTakesTheOneDefinition(t *testing.T) {
 	}
 	shape := withoutDescriptions(owner)
 
-	contract, corpusInline := 0, 0
+	published, corpusInline := 0, 0
 	for _, name := range slices.Sorted(maps.Keys(documents)) {
 		var root any
 		if err := json.Unmarshal(documents[name], &root); err != nil {
@@ -77,7 +77,7 @@ func TestEveryEdgeIdentifierTakesTheOneDefinition(t *testing.T) {
 				}
 				continue
 			}
-			contract++
+			published++
 			ref, _ := declared["$ref"].(string)
 			file, pointer, _ := strings.Cut(ref, "#")
 			target := name
@@ -91,7 +91,7 @@ func TestEveryEdgeIdentifierTakesTheOneDefinition(t *testing.T) {
 	}
 	// The edges document's names, a report's evaluation and a finding's
 	// details: a missing one means a location moved out of this check.
-	if contract < 3 || corpusInline == 0 {
-		t.Errorf("found %d contract and %d corpus edge identifiers, want at least 3 and 1", contract, corpusInline)
+	if published < 3 || corpusInline == 0 {
+		t.Errorf("found %d contract and %d corpus edge identifiers, want at least 3 and 1", published, corpusInline)
 	}
 }

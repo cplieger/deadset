@@ -6,14 +6,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	core "github.com/cplieger/deadset-spec/v8/suppress"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
 	"golang.org/x/tools/txtar"
 )
 
@@ -27,7 +27,7 @@ const (
 
 // corpusPath is the published token corpus every case of this package's grammar
 // tests is drawn from.
-const corpusPath = "contract/grammar/suppression-corpus.json"
+const corpusPath = "grammar/suppression-corpus.json"
 
 // corpusCase is one case of that corpus. The input stays raw until the case's
 // kind is known.
@@ -48,7 +48,7 @@ type corpusCase struct {
 // readCorpus returns every case of the published corpus whose kind is kind.
 func readCorpus(t *testing.T, kind string) []corpusCase {
 	t.Helper()
-	body, err := spec.Contract.ReadFile(corpusPath)
+	body, err := contract.FS.ReadFile(corpusPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", corpusPath, err)
 	}

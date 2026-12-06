@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 )
 
 // A function or a method whose doc comment holds a line opening with the swag route

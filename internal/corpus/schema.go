@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // readSchema decodes one schema of a tree into the generic form its paths walk.
@@ -59,7 +59,7 @@ func enumAt(schema map[string]any, p string) []string {
 	return out
 }
 
-const findingSchemaPath = "contract/finding.schema.json"
+const findingSchemaPath = "finding.schema.json"
 
 // subjectKindLanguages reads, from the symbol.kind description of the finding
 // schema, the languages that declare each subject kind whose clause names a
@@ -67,7 +67,7 @@ const findingSchemaPath = "contract/finding.schema.json"
 // "either language" names Go and TypeScript. A kind whose clause names no
 // language is absent, because every language may name it.
 func subjectKindLanguages() (map[string][]string, error) {
-	schema, err := readSchema(spec.Contract, findingSchemaPath)
+	schema, err := readSchema(contract.FS, findingSchemaPath)
 	if err != nil {
 		return nil, err
 	}

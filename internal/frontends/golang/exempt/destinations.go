@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 )
 
 // destinationRow is what one standard package is to the encoding-reflection and

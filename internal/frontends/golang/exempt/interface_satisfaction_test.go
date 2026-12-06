@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/tools/txtar"
 )
 
@@ -429,7 +429,7 @@ func corpusSymbol(t *testing.T, in *Program, manifest corpusManifest, name strin
 // corpusArchiveOf reads one corpus fixture's Go rendering from the pinned corpus.
 func corpusArchiveOf(t *testing.T, fixture string) *txtar.Archive {
 	t.Helper()
-	data, err := spec.Corpus.ReadFile("corpus/fixtures/" + fixture + "/go.txtar")
+	data, err := contract.Corpus().ReadFile("corpus/fixtures/" + fixture + "/go.txtar")
 	if err != nil {
 		t.Fatalf("Setup: read the Go rendering of %s: %v", fixture, err)
 	}
@@ -439,7 +439,7 @@ func corpusArchiveOf(t *testing.T, fixture string) *txtar.Archive {
 // corpusExpectationOf reads one corpus fixture's expectation file.
 func corpusExpectationOf(t *testing.T, fixture string) corpusExpectation {
 	t.Helper()
-	data, err := spec.Corpus.ReadFile("corpus/fixtures/" + fixture + "/expect.json")
+	data, err := contract.Corpus().ReadFile("corpus/fixtures/" + fixture + "/expect.json")
 	if err != nil {
 		t.Fatalf("Setup: read the expectation of %s: %v", fixture, err)
 	}

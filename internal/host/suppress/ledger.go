@@ -3,7 +3,7 @@ package suppress
 import (
 	"slices"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Finding is one finding a run would produce were no record there, as far as

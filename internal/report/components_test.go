@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
 )
 
 const listedReport = "vectors/sarif/component-member-sharing-the-finding-reference/report.json"
@@ -16,7 +16,7 @@ const listedReport = "vectors/sarif/component-member-sharing-the-finding-referen
 func TestDecodeReadsAComponentListing(t *testing.T) {
 	t.Parallel()
 
-	decoded, err := Decode(read(t, spec.Vectors, listedReport))
+	decoded, err := Decode(read(t, contract.Vectors(), listedReport))
 	if err != nil {
 		t.Fatalf("Decode(%s) = %v, want the report admitted", listedReport, err)
 	}
@@ -31,7 +31,7 @@ func TestDecodeReadsAComponentListing(t *testing.T) {
 func TestDecodeRefusesMembersOutsideOneListingPerComponent(t *testing.T) {
 	t.Parallel()
 
-	valid := string(read(t, spec.Vectors, listedReport))
+	valid := string(read(t, contract.Vectors(), listedReport))
 	for name, tt := range map[string]struct {
 		old, new, pointer string
 	}{

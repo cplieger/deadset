@@ -19,7 +19,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 func at(path string, line int) wirePosition { return wirePosition{Path: path, Line: line} }
@@ -315,7 +315,7 @@ func TestCheckCoverageRefusesATwoLanguageRuleNoTwoLanguageFixtureCites(t *testin
 }
 
 func TestCheckExpectationRefusesValuesOutsideTheVocabularies(t *testing.T) {
-	env, err := checkEnvironment(spec.Corpus)
+	env, err := checkEnvironment(contract.Corpus())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,7 +666,7 @@ func TestRunCasesRefusesAStubDocumentTheProgramCannotRun(t *testing.T) {
 // names to the document shape, and the runner's copy of that shape to the one the
 // stub program decodes, member for member.
 func TestEveryCaseStubIsADocumentTheStubProgramReads(t *testing.T) {
-	entries, err := fs.ReadDir(spec.Vectors, casesDir)
+	entries, err := fs.ReadDir(contract.Vectors(), casesDir)
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -675,13 +675,13 @@ func TestEveryCaseStubIsADocumentTheStubProgramReads(t *testing.T) {
 		if !entry.IsDir() {
 			continue
 		}
-		c, err := readCase(spec.Vectors, entry.Name())
+		c, err := readCase(contract.Vectors(), entry.Name())
 		if err != nil {
 			t.Fatalf("Setup: %v", err)
 		}
 		for _, rel := range c.Stubs {
 			stubs++
-			data, err := fs.ReadFile(spec.Vectors, path.Join(casesDir, entry.Name(), "tree", rel))
+			data, err := fs.ReadFile(contract.Vectors(), path.Join(casesDir, entry.Name(), "tree", rel))
 			if err == nil {
 				err = checkStub(data)
 			}
@@ -754,11 +754,11 @@ func readerFixture() *Fixture {
 // files a process writes, and a fixture naming facts entries hands each form
 // --facts and answers the entries from the document written there.
 func TestRunAnswersAnInProcessProductAndHandsEveryProductFacts(t *testing.T) {
-	reportDoc, err := spec.Examples.ReadFile("examples/reports/proto-reader.json")
+	reportDoc, err := contract.Examples().ReadFile("examples/reports/proto-reader.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	factsDoc, err := spec.Examples.ReadFile("examples/facts/proto-reader.json")
+	factsDoc, err := contract.Examples().ReadFile("examples/facts/proto-reader.json")
 	if err != nil {
 		t.Fatal(err)
 	}

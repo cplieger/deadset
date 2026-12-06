@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/roots"
-	"github.com/cplieger/deadset-go/v2/internal/scope"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"golang.org/x/tools/txtar"
 )
 
@@ -361,7 +361,7 @@ func TestSweepCountsEachConsumersReferenceOfOneSymbol(t *testing.T) {
 
 func TestReferencesAndSweepOverTheCorpusConsumerFixture(t *testing.T) {
 	t.Parallel()
-	body, err := spec.Corpus.ReadFile(corpusArchive)
+	body, err := contract.Corpus().ReadFile(corpusArchive)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the corpus: %v", corpusArchive, err)
 	}

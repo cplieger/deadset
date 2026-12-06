@@ -18,13 +18,13 @@ import (
 	"syscall"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The analyzer reports the stand-ins write, each a published merge input.
@@ -165,7 +165,7 @@ func (s *stubSource) Produce(_ context.Context, files source.Files) source.Outco
 		Digest: "sha256:" + strings.Repeat("0", 64),
 	}
 	if s.report != "" {
-		body, err := spec.Vectors.ReadFile(s.report)
+		body, err := contract.Vectors().ReadFile(s.report)
 		if err != nil {
 			s.t.Errorf("Setup: read %s: %v", s.report, err)
 		}
@@ -819,7 +819,7 @@ func fakeAnalyzer(t *testing.T, name string, languages []string, exit int, writt
 	t.Helper()
 
 	dir := t.TempDir()
-	body, err := spec.Vectors.ReadFile(written)
+	body, err := contract.Vectors().ReadFile(written)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", written, err)
 	}
@@ -920,7 +920,7 @@ func TestAnalyzeRunsEveryAnalyzerAsAProcess(t *testing.T) {
 func TestAnalyzeAdmitsAGoReportHoldingAnUnreadEntryNote(t *testing.T) {
 	t.Parallel()
 
-	body, err := spec.Vectors.ReadFile(goFindings)
+	body, err := contract.Vectors().ReadFile(goFindings)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", goFindings, err)
 	}

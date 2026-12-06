@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/memory"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // memoryExhaustionLine is the line this analyzer prints for a run that needs more
@@ -26,7 +26,7 @@ import (
 // run failure opens with.
 func memoryExhaustionLine(t *testing.T) *regexp.Regexp {
 	t.Helper()
-	body, err := spec.Contract.ReadFile("contract/exit-codes.json")
+	body, err := contract.FS.ReadFile("exit-codes.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/exit-codes.json: %v", err)
 	}

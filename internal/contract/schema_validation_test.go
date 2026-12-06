@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -13,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -63,7 +63,7 @@ var (
 // contractSchema compiles the JSON Schema at an embedded path once per path and
 // hands every later caller the same value, so a suite validating hundreds of
 // documents in parallel compiles each schema once. The path is a path into the
-// embedded trees, "contract/report.schema.json" or "corpus/expect.schema.json".
+// embedded trees, "report.schema.json" or "corpus/expect.schema.json".
 func contractSchema(schemaPath string) (*jsonschema.Schema, error) {
 	schemaCacheMu.Lock()
 	defer schemaCacheMu.Unlock()
@@ -101,11 +101,11 @@ func compileEmbeddedSchema(schemaPath string) (*jsonschema.Schema, error) {
 
 // embeddedSchemas reads every JSON Schema of the contract and corpus trees,
 // keyed by its embedded path. Both trees are read because the corpus schemas
-// live in spec.Corpus and the contract schemas in spec.Contract, and a caller
+// live in contract.Corpus() and the contract schemas in contract.FS, and a caller
 // names a schema by one path whichever tree carries it.
 func embeddedSchemas() (map[string][]byte, error) {
 	documents := map[string][]byte{}
-	for _, tree := range []fs.FS{spec.Contract, spec.Corpus} {
+	for _, tree := range []fs.FS{contract.FS, contract.Corpus()} {
 		err := fs.WalkDir(tree, ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, schemaSuffix) {
 				return err
@@ -248,7 +248,7 @@ func validateAgainst(t *testing.T, schemaPath string, document []byte) {
 func exampleFiles(t *testing.T, dir string) []string {
 	t.Helper()
 	at := path.Join(examplesDir, dir)
-	entries, err := fs.ReadDir(spec.Examples, at)
+	entries, err := fs.ReadDir(contract.Examples(), at)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadDir(%q): %v", at, err)
 	}
@@ -271,7 +271,7 @@ func exampleFiles(t *testing.T, dir string) []string {
 func readExample(t *testing.T, dir, name string) []byte {
 	t.Helper()
 	at := path.Join(examplesDir, dir, name)
-	data, err := fs.ReadFile(spec.Examples, at)
+	data, err := fs.ReadFile(contract.Examples(), at)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(%q): %v", at, err)
 	}
@@ -417,7 +417,7 @@ func TestReportExamplesAreInstancesOfTheReportSchema(t *testing.T) {
 func TestFactsExamplesAreInstancesOfTheFactsSchema(t *testing.T) {
 	for _, file := range exampleFiles(t, "facts") {
 		t.Run(exampleName(file), func(t *testing.T) {
-			validateAgainst(t, "contract/facts.schema.json", readExample(t, "facts", file))
+			validateAgainst(t, "facts.schema.json", readExample(t, "facts", file))
 		})
 	}
 }
@@ -579,9 +579,9 @@ func TestEveryNegativeExampleHasOneIndexRow(t *testing.T) {
 
 func TestConfigVectorExpectationsAreInstancesOfTheConfigSchema(t *testing.T) {
 	validated := 0
-	for _, name := range vectorCaseDirs(t, spec.Vectors, "config") {
+	for _, name := range vectorCaseDirs(t, contract.Vectors(), "config") {
 		at := path.Join(configVectorsDir, name, vectorExpectedFile)
-		data, err := fs.ReadFile(spec.Vectors, at)
+		data, err := fs.ReadFile(contract.Vectors(), at)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -600,7 +600,7 @@ func TestConfigVectorExpectationsAreInstancesOfTheConfigSchema(t *testing.T) {
 }
 
 func TestValidationErrorsNamesASchemaThatIsNotEmbedded(t *testing.T) {
-	const absent = "contract/absent.schema.json"
+	const absent = "absent.schema.json"
 	lines := validationErrors(absent, []byte(`{}`))
 	if len(lines) != 1 || !strings.Contains(lines[0], absent) {
 		t.Errorf("validationErrors(%q, `{}`) = %v, want one line naming the absent schema", absent, lines)

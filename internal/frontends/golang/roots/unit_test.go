@@ -11,8 +11,8 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -77,8 +77,8 @@ type patternCase struct {
 }
 
 func TestMatchRefAnswersEveryCaseOfThePublishedPatternCorpus(t *testing.T) {
-	const path = "contract/grammar/pattern-corpus.json"
-	body, err := spec.Contract.ReadFile(path)
+	const path = "grammar/pattern-corpus.json"
+	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)
 	}

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"io/fs"
@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 const (
-	reportSchemaPath = "contract/report.schema.json"
+	reportSchemaPath = "report.schema.json"
 
 	// reportFindingRef and reportMemberRef are the cross-file references this
 	// contract allows: the finding object is declared once and referenced from the
@@ -56,7 +56,7 @@ var reportFindingRefPaths = []string{
 
 func loadReportSchema(t *testing.T) map[string]any {
 	t.Helper()
-	return loadSchema(t, spec.Contract, reportSchemaPath)
+	return loadSchema(t, contract.FS, reportSchemaPath)
 }
 
 // reportConstAt returns the const of the object schema at a slash-separated
@@ -120,7 +120,7 @@ func TestReportSchemaReferencesOnlyTheFindingSchema(t *testing.T) {
 	if got, _ := objectAt(schema, reportMemberItemsPath)[reportFindingRefKeyword].(string); got != reportMemberRef {
 		t.Errorf("schema[%s].$ref = %q, want %q", reportMemberItemsPath, got, reportMemberRef)
 	}
-	if _, err := fs.Stat(spec.Contract, reportFindingRefPath); err != nil {
+	if _, err := fs.Stat(contract.FS, reportFindingRefPath); err != nil {
 		t.Errorf("fs.Stat(Contract, %q) = %v, want the referenced schema present in the tree", reportFindingRefPath, err)
 	}
 }
@@ -249,8 +249,8 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 func TestReportSchemaVocabulariesAreTheContractVocabularies(t *testing.T) {
 	schema := loadReportSchema(t)
 	kinds := loadKinds(t)
-	results := loadSchema(t, spec.Corpus, resultsSchemaPath)
-	config := loadSchema(t, spec.Contract, configSchemaPath)
+	results := loadSchema(t, contract.Corpus(), resultsSchemaPath)
+	config := loadSchema(t, contract.FS, configSchemaPath)
 
 	cases := []struct {
 		name   string

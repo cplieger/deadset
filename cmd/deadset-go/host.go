@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/cplieger/deadset-go/v2/internal/hostwire"
-	"github.com/cplieger/deadset-go/v2/internal/memory"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/hostwire"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The host form of the command, which this module's tests build with the

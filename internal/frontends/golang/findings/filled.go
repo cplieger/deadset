@@ -1,6 +1,6 @@
 package findings
 
-import "github.com/cplieger/deadset-spec/v8/vocab"
+import "github.com/cplieger/deadset/v2/internal/vocab"
 
 // capFilled lowers one finding to the class possible where its subject is a field a
 // callee outside the analysed program fills from a document, which may read it as a

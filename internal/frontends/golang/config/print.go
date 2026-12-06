@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-go/v2/internal/jsondoc"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Print writes the resolved configuration, every key the Go analysis reads in

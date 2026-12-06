@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // corpusCase is one case of a grammar corpus, its input left raw until its kind
@@ -21,7 +21,7 @@ type corpusCase struct {
 // readCorpus is every case of one published corpus.
 func readCorpus(t *testing.T, path string) []corpusCase {
 	t.Helper()
-	body, err := spec.Contract.ReadFile(path)
+	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", path, err)
 	}
@@ -56,7 +56,7 @@ var refusedVerdicts = map[string]DirectiveVerdict{
 func TestReadDirectiveDecidesEveryCorpusCase(t *testing.T) {
 	t.Parallel()
 
-	for _, c := range readCorpus(t, "contract/grammar/suppression-corpus.json") {
+	for _, c := range readCorpus(t, "grammar/suppression-corpus.json") {
 		if c.Kind != "inline" {
 			continue
 		}
@@ -86,7 +86,7 @@ func TestReadDirectiveDecidesEveryCorpusCase(t *testing.T) {
 func TestValidReferenceDecidesEveryCorpusCase(t *testing.T) {
 	t.Parallel()
 
-	for _, c := range readCorpus(t, "contract/grammar/symbol-ref-corpus.json") {
+	for _, c := range readCorpus(t, "grammar/symbol-ref-corpus.json") {
 		var ref string
 		if err := json.Unmarshal(c.Input, &ref); err != nil {
 			t.Fatalf("Setup: decode a %s case: %v", c.Language, err)

@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-const rulePagesDir = "contract/grammar/analysis"
+const rulePagesDir = "grammar/analysis"
 
 // The coverage defects of the corpus's rule citations.
 var (
@@ -35,7 +35,7 @@ const schemaPage = "schemas"
 
 // ReadRules reads the rule ids of every analysis page of the Contract.
 func ReadRules() (Rules, error) {
-	fsys := spec.Contract
+	fsys := contract.FS
 	entries, err := fs.ReadDir(fsys, rulePagesDir)
 	if err != nil {
 		return nil, err

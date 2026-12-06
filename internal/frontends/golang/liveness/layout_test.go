@@ -3,7 +3,7 @@ package liveness
 import (
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 )
 
 func TestReferencesReadTheFieldsATypeParameterIsLaidOutAs(t *testing.T) {

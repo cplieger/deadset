@@ -5,7 +5,7 @@ import (
 	"go/types"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 )
 
 // selfEncoder is one method an encoder calls instead of walking fields, with the

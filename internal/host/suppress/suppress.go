@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Mechanism is where a suppression is written, spelled as a finding carries it.

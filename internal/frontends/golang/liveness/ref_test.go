@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // treeOf is where the tree of the file named base starts in r, or NoPos.
@@ -40,8 +40,8 @@ type corpusCase struct {
 // readCorpus returns the published corpus cases for Go.
 func readCorpus(t *testing.T) []corpusCase {
 	t.Helper()
-	const path = "contract/grammar/symbol-ref-corpus.json"
-	body, err := spec.Contract.ReadFile(path)
+	const path = "grammar/symbol-ref-corpus.json"
+	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)
 	}
@@ -158,8 +158,8 @@ var notEmitted = []string{"require", "replace"}
 
 func TestPublishedGrammarCarriesEveryExpression(t *testing.T) {
 	t.Parallel()
-	const path = "contract/grammar/symbol-ref.md"
-	body, err := spec.Contract.ReadFile(path)
+	const path = "grammar/symbol-ref.md"
+	body, err := contract.FS.ReadFile(path)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", path, err)
 	}

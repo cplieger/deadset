@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"errors"
@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
 )
 
 const (
@@ -157,7 +157,7 @@ func decodeGaps(t *testing.T, data string) map[string]any {
 func TestConformanceSchemasAreClosedAndDescribed(t *testing.T) {
 	for _, p := range []string{conformanceSchemaPath, resultsSchemaPath} {
 		t.Run(subtestName(p), func(t *testing.T) {
-			schema := loadSchema(t, spec.Corpus, p)
+			schema := loadSchema(t, contract.Corpus(), p)
 			if schema["$schema"] != "https://json-schema.org/draft/2020-12/schema" {
 				t.Errorf("%s $schema = %v, want JSON Schema 2020-12", p, schema["$schema"])
 			}
@@ -200,7 +200,7 @@ func TestConformanceSchemaProperties(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			schema := loadSchema(t, spec.Corpus, tc.schema)
+			schema := loadSchema(t, contract.Corpus(), tc.schema)
 			if got := propertyNames(schema, tc.at); !slices.Equal(got, tc.want) {
 				t.Errorf("propertyNames(%s, %q) = %v, want %v", tc.schema, tc.at, got, tc.want)
 			}
@@ -209,7 +209,7 @@ func TestConformanceSchemaProperties(t *testing.T) {
 }
 
 func TestConformanceResultVocabulary(t *testing.T) {
-	results := loadSchema(t, spec.Corpus, resultsSchemaPath)
+	results := loadSchema(t, contract.Corpus(), resultsSchemaPath)
 	kinds := loadKinds(t)
 
 	enums := []struct {
@@ -250,7 +250,7 @@ func TestConformanceCapabilityPatternsAreTheContractVocabularies(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			schema := loadSchema(t, spec.Corpus, tc.schema)
+			schema := loadSchema(t, contract.Corpus(), tc.schema)
 			if got := patterns(schema, "")["/"+tc.at+"/pattern"]; got != tc.want {
 				t.Errorf("pattern at %s %s = %q, want %q", tc.schema, tc.at, got, tc.want)
 			}
@@ -259,7 +259,7 @@ func TestConformanceCapabilityPatternsAreTheContractVocabularies(t *testing.T) {
 }
 
 func TestGapRowRequiresReason(t *testing.T) {
-	schema := loadSchema(t, spec.Corpus, conformanceSchemaPath)
+	schema := loadSchema(t, contract.Corpus(), conformanceSchemaPath)
 
 	t.Run("required_list", func(t *testing.T) {
 		want := []string{"fixture", "capability", "reason"}
@@ -290,7 +290,7 @@ func TestGapRowRequiresReason(t *testing.T) {
 	// from a list of the check's own: a copy of the schema that stops
 	// requiring reason accepts the same document.
 	t.Run("follows_the_schema", func(t *testing.T) {
-		relaxed := loadSchema(t, spec.Corpus, conformanceSchemaPath)
+		relaxed := loadSchema(t, contract.Corpus(), conformanceSchemaPath)
 		row := objectAt(relaxed, gapRowPath)
 		if row == nil {
 			t.Fatalf("Setup: %s %s is not an object", conformanceSchemaPath, gapRowPath)

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -13,11 +13,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // baselineVectorsDir holds one directory per published baseline case: the report of one
@@ -75,7 +75,7 @@ type baselineRound struct {
 // the subjects grammar/suppression.md records no baseline row for.
 func documentRowKinds(t *testing.T) []string {
 	t.Helper()
-	raw, err := fs.ReadFile(spec.Corpus, "corpus/corpus.json")
+	raw, err := fs.ReadFile(contract.Corpus(), "corpus/corpus.json")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -198,8 +198,8 @@ func baselineReproductionProblems(fsys fs.FS, dir string) []string {
 func TestBaselineVectorsCoverEveryRowKindLeftOut(t *testing.T) {
 	seen := map[string]bool{}
 	empty, twice := false, false
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "baseline") {
-		c, err := loadBaselineCase(spec.Vectors, dir)
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "baseline") {
+		c, err := loadBaselineCase(contract.Vectors(), dir)
 		if err != nil {
 			t.Fatalf("loadBaselineCase(%s): %v", dir, err)
 		}
@@ -258,12 +258,12 @@ func TestBaselineReproductionRefuses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := fstest.MapFS{}
 			at := path.Join(baselineVectorsDir, tc.dir)
-			entries, err := fs.ReadDir(spec.Vectors, at)
+			entries, err := fs.ReadDir(contract.Vectors(), at)
 			if err != nil {
 				t.Fatalf("Setup: %v", err)
 			}
 			for _, entry := range entries {
-				data, err := fs.ReadFile(spec.Vectors, path.Join(at, entry.Name()))
+				data, err := fs.ReadFile(contract.Vectors(), path.Join(at, entry.Name()))
 				if err != nil {
 					t.Fatalf("Setup: %v", err)
 				}
@@ -292,8 +292,8 @@ func TestBaselineVectorsWriteOneDocumentWhicheverAnalyzerWrites(t *testing.T) {
 		languages []string
 	}
 	var cases []started
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "baseline") {
-		c, err := loadBaselineCase(spec.Vectors, dir)
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "baseline") {
+		c, err := loadBaselineCase(contract.Vectors(), dir)
 		if err != nil {
 			t.Fatalf("loadBaselineCase(%s): %v", dir, err)
 		}
@@ -329,8 +329,8 @@ func TestBaselineVectorsWriteOneDocumentWhicheverAnalyzerWrites(t *testing.T) {
 func TestBaselineVectorsCoverTheDocumentAWriteFinds(t *testing.T) {
 	refused := map[string]bool{}
 	leftOut := false
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "baseline") {
-		c, err := loadBaselineCase(spec.Vectors, dir)
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "baseline") {
+		c, err := loadBaselineCase(contract.Vectors(), dir)
 		if err != nil {
 			t.Fatalf("loadBaselineCase(%s): %v", dir, err)
 		}

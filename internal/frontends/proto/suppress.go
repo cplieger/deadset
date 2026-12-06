@@ -8,12 +8,12 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/segment"
-	"github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/documents"
-	"github.com/cplieger/deadset/v2/internal/schema/proto"
+	"github.com/cplieger/deadset/v2/internal/frontends/proto/proto"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/segment"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 const suppressionSubject = "suppression"

@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"github.com/cplieger/go/filesafe"
 )
 
@@ -301,7 +301,7 @@ func TestForDirRefusals(t *testing.T) {
 // directory, so read reads it through the production path.
 func publishedScope(t *testing.T, name string) (dir, path string) {
 	t.Helper()
-	body, err := spec.Examples.ReadFile(name)
+	body, err := contract.Examples().ReadFile(name)
 	if err != nil {
 		t.Fatalf("read %s: %v", name, err)
 	}
@@ -309,7 +309,7 @@ func publishedScope(t *testing.T, name string) (dir, path string) {
 }
 
 func TestReadAcceptsEveryPublishedScopeDocument(t *testing.T) {
-	entries, err := fs.ReadDir(spec.Examples, "examples/scope")
+	entries, err := fs.ReadDir(contract.Examples(), "examples/scope")
 	if err != nil {
 		t.Fatalf("read examples/scope: %v", err)
 	}
@@ -347,7 +347,7 @@ func TestReadResolvesThePublishedDocumentNamingEveryMember(t *testing.T) {
 }
 
 func TestReadRefusesEveryPublishedScopeNegative(t *testing.T) {
-	data, err := spec.Examples.ReadFile("examples/negatives/index.json")
+	data, err := contract.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("read examples/negatives/index.json: %v", err)
 	}

@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 
-	deadsetgo "github.com/cplieger/deadset-go/v2"
-	"github.com/cplieger/deadset-go/v2/internal/run"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	deadsetgo "github.com/cplieger/deadset/v2/internal/frontends/golang"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/run"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The two documents this analyzer commits about its own conformance, at the root of

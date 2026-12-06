@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // product is this analyzer's name, as a case's products list names it.
@@ -23,7 +23,7 @@ const product = "deadset-go"
 func caseFile(t *testing.T, dir, name string) []byte {
 	t.Helper()
 
-	data, err := spec.Vectors.ReadFile(path.Join(dir, name))
+	data, err := contract.Vectors().ReadFile(path.Join(dir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -38,7 +38,7 @@ func caseFile(t *testing.T, dir, name string) []byte {
 func TestPublishedConfigurationVectors(t *testing.T) {
 	t.Parallel()
 
-	entries, err := fs.ReadDir(spec.Vectors, "vectors/config")
+	entries, err := fs.ReadDir(contract.Vectors(), "vectors/config")
 	if err != nil {
 		t.Fatalf("read vectors/config: %v", err)
 	}
@@ -166,12 +166,12 @@ func narrowSection(at string, members map[string]any) map[string]any {
 func TestPublishedRefusedConfigurations(t *testing.T) {
 	t.Parallel()
 
-	const schemaPath = "contract/config.schema.json"
-	schema, err := document.Compile(spec.Contract, schemaPath)
+	const schemaPath = "config.schema.json"
+	schema, err := document.Compile(contract.FS, schemaPath)
 	if err != nil {
 		t.Fatalf("compile %s: %v", schemaPath, err)
 	}
-	data, err := spec.Examples.ReadFile("examples/negatives/index.json")
+	data, err := contract.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("read examples/negatives/index.json: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 		t.Run(strings.TrimSuffix(row.File, ".json"), func(t *testing.T) {
 			t.Parallel()
 
-			body, err := spec.Examples.ReadFile("examples/negatives/" + row.File)
+			body, err := contract.Examples().ReadFile("examples/negatives/" + row.File)
 			if err != nil {
 				t.Fatalf("read examples/negatives/%s: %v", row.File, err)
 			}

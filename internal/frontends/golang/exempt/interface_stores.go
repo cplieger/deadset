@@ -8,8 +8,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/resolve"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 )
 
 // storeNode is one place the analysed program stores interface values in, keyed by

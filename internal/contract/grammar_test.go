@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -11,21 +11,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 const (
-	symbolRefPagePath     = "contract/grammar/symbol-ref.md"
-	symbolRefCorpusPath   = "contract/grammar/symbol-ref-corpus.json"
-	suppressionPagePath   = "contract/grammar/suppression.md"
-	suppressionCorpusPath = "contract/grammar/suppression-corpus.json"
-	textLinePagePath      = "contract/grammar/text-line.md"
+	symbolRefPagePath     = "grammar/symbol-ref.md"
+	symbolRefCorpusPath   = "grammar/symbol-ref-corpus.json"
+	suppressionPagePath   = "grammar/suppression.md"
+	suppressionCorpusPath = "grammar/suppression-corpus.json"
+	textLinePagePath      = "grammar/text-line.md"
 )
 
 // grammarPage reads one published grammar page out of the embedded contract tree.
 func grammarPage(t *testing.T, p string) string {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, p)
+	data, err := fs.ReadFile(contract.FS, p)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", p, err)
 	}
@@ -36,7 +36,7 @@ func grammarPage(t *testing.T, p string) string {
 // does not declare.
 func grammarCorpus(t *testing.T, p string, cases any) {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, p)
+	data, err := fs.ReadFile(contract.FS, p)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", p, err)
 	}

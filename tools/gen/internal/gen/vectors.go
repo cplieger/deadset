@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	vectorDeltas     = "authoring/config-vectors"
-	configVectorsDir = "vectors/config"
+	vectorDeltas     = "tools/gen/authoring/config-vectors"
+	configVectorsDir = "internal/contract/testdata/vectors/config"
 	provenanceKey    = "provenance"
 	inputKey         = "x-input"
 	defaultSource    = "default"

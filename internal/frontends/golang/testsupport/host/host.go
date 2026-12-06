@@ -21,7 +21,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-go/v2/internal/hostwire"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/hostwire"
 )
 
 // Build builds the host form of the command package in dir at binary, with no

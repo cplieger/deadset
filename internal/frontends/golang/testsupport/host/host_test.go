@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset-go/v2/internal/hostwire"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/rerun"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/hostwire"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/rerun"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
 // fakeVariable makes this test binary a host that writes a line to stderr and

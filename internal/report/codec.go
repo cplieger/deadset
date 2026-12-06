@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
 )
 
 // ErrInvalid reports a document that is no report the schemas admit, or a
@@ -21,7 +21,7 @@ var ErrInvalid = errors.New("report: not a report the report schema admits")
 
 // schema is the report schema, compiled from the Contract this module embeds.
 var schema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, "contract/report.schema.json")
+	return document.Compile(contract.FS, "report.schema.json")
 })
 
 // Decode reads one report document. It refuses, wrapping [ErrInvalid], a

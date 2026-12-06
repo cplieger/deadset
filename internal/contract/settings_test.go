@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // TestEveryConfigKeysDefaultIsAnInstanceOfItsValue pins the key table's value
@@ -69,8 +69,8 @@ func TestOneDocumentCapOf16MiB(t *testing.T) {
 	var settings struct {
 		MaxBytes int `json:"max_bytes"`
 	}
-	for path, into := range map[string]any{"contract/config.schema.json": &schema, "contract/settings.json": &settings} {
-		data, err := fs.ReadFile(spec.Contract, path)
+	for path, into := range map[string]any{"config.schema.json": &schema, "settings.json": &settings} {
+		data, err := fs.ReadFile(contract.FS, path)
 		if err != nil {
 			t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", path, err)
 		}

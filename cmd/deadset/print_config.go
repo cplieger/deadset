@@ -5,7 +5,7 @@ import (
 	"flag"
 	"io"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // bindPrintConfig binds the print-config verb, which resolves the

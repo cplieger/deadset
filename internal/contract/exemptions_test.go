@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-const exemptionsPath = "contract/exemptions.json"
+const exemptionsPath = "exemptions.json"
 
 // exemptionsDocument mirrors contract/exemptions.json closely enough that an
 // unknown key fails the decode; key presence is checked separately on the raw
@@ -62,7 +62,7 @@ var (
 // setup error so every caller reads a document that exists and parses.
 func loadExemptions(t *testing.T) exemptionsDocument {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, exemptionsPath)
+	data, err := fs.ReadFile(contract.FS, exemptionsPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", exemptionsPath, err)
 	}
@@ -140,7 +140,7 @@ func TestExemptionsDocumentShape(t *testing.T) {
 }
 
 func TestExemptionsRowsCarryEveryField(t *testing.T) {
-	data, err := fs.ReadFile(spec.Contract, exemptionsPath)
+	data, err := fs.ReadFile(contract.FS, exemptionsPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", exemptionsPath, err)
 	}

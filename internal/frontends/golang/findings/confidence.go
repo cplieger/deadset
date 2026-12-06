@@ -1,7 +1,7 @@
 package findings
 
 import (
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // classify gives one finding its reachability class and its own confidence: the

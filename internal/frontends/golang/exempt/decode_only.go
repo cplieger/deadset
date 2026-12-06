@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/cplieger/deadset-go/v2/internal/facts"
-	"github.com/cplieger/deadset-go/v2/internal/memory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 )
 
 // decoders answers which parameters of a function only decode into the value they

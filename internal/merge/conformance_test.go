@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // resultsDescription is the description the results document carries.
@@ -30,7 +30,7 @@ func TestTheConformanceRecordIsTheMergesAnswerOverThePublishedVectors(t *testing
 	var corpus struct {
 		CorpusVersion string `json:"corpus_version"`
 	}
-	body, err := spec.Corpus.ReadFile("corpus/corpus.json")
+	body, err := contract.Corpus().ReadFile("corpus/corpus.json")
 	if err != nil || json.Unmarshal(body, &corpus) != nil {
 		t.Fatalf("Setup: read corpus/corpus.json: %v", err)
 	}

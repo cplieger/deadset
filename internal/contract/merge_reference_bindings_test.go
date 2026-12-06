@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // This file is the binding pass of contract/grammar/merge.md, step 4 "Bindings.", and the facts
@@ -54,7 +54,7 @@ const (
 	roleFallback    = "fallback"
 	stateUnread     = "unreferenced"
 
-	generatorsPath = "contract/generators.json"
+	generatorsPath = "generators.json"
 	factsSuffix    = ".facts.json"
 
 	unboundSchemaMessage      = "no analyzed language binds a declaration of this schema file; proto.plugins names the generators that do"
@@ -507,7 +507,7 @@ func unsupportedRows() map[string]bool {
 		} `json:"generators"`
 	}
 	out := map[string]bool{}
-	data, err := fs.ReadFile(spec.Contract, generatorsPath)
+	data, err := fs.ReadFile(contract.FS, generatorsPath)
 	if err != nil || json.Unmarshal(data, &doc) != nil {
 		return out
 	}
@@ -528,7 +528,7 @@ func kindTakingLanguages() map[string]bool {
 		} `json:"languages"`
 	}
 	out := map[string]bool{}
-	data, err := fs.ReadFile(spec.Contract, languagesPath)
+	data, err := fs.ReadFile(contract.FS, languagesPath)
 	if err != nil || json.Unmarshal(data, &doc) != nil {
 		return out
 	}

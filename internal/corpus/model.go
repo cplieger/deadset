@@ -14,7 +14,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/cplieger/deadset-spec/v8/facts"
+	"github.com/cplieger/deadset/v2/internal/facts"
 )
 
 // The paths of the corpus documents inside the spec module's corpus tree.

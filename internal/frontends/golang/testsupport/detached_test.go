@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
 )
 
 // recorder is a sink that keeps every diagnostic rather than ending the test, so a

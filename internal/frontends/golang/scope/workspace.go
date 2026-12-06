@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/failure"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/mod/modfile"
 )
 

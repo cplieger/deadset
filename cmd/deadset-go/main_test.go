@@ -15,16 +15,16 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	"github.com/cplieger/deadset-go/v2/internal/exempt"
-	"github.com/cplieger/deadset-go/v2/internal/liveness"
-	"github.com/cplieger/deadset-go/v2/internal/load"
-	"github.com/cplieger/deadset-go/v2/internal/memory"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // TestMain creates the directory the shared fixture modules are written under,
@@ -101,7 +101,7 @@ type exitCode struct {
 func contractExitCodes(t *testing.T) map[string]int {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/exit-codes.json")
+	body, err := contract.FS.ReadFile("exit-codes.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/exit-codes.json: %v", err)
 	}
@@ -121,10 +121,10 @@ func contractExitCodes(t *testing.T) map[string]int {
 
 // contractVersions reads the Contract version and the report schema versions
 // contract/contract.json declares.
-func contractVersions(t *testing.T) (contract string, schemas []string) {
+func contractVersions(t *testing.T) (version string, schemas []string) {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/contract.json")
+	body, err := contract.FS.ReadFile("contract.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/contract.json: %v", err)
 	}
@@ -144,7 +144,7 @@ func contractVersions(t *testing.T) (contract string, schemas []string) {
 func analyzerPattern(t *testing.T, member string) *regexp.Regexp {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/report.schema.json")
+	body, err := contract.FS.ReadFile("report.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/report.schema.json: %v", err)
 	}

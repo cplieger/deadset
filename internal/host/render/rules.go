@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // rulesFor is one rule per live kind that applies to any of languages, ordered

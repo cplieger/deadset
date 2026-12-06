@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 const (
@@ -51,11 +51,11 @@ func TestDescribeExamplesAreInstancesOfTheDescribeSchema(t *testing.T) {
 func TestDescribeExamplesRecordThePublishedCorpusVersion(t *testing.T) {
 	want := loadCorpus(t).CorpusVersion
 	var seen int
-	err := fs.WalkDir(spec.Examples, examplesDir, func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(contract.Examples(), examplesDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".json") {
 			return err
 		}
-		data, err := fs.ReadFile(spec.Examples, p)
+		data, err := fs.ReadFile(contract.Examples(), p)
 		if err != nil {
 			return err
 		}

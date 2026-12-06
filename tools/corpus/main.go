@@ -25,8 +25,8 @@ import (
 	"runtime"
 	"strings"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/go/filesafe"
 )
 
@@ -55,7 +55,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		errs := corpus.Check(spec.Corpus)
+		errs := corpus.Check(contract.Corpus())
 		for _, err := range errs {
 			fmt.Fprintln(stderr, err)
 		}
@@ -104,7 +104,7 @@ func runCorpus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		}
 		options.Gaps = gaps
 	}
-	results, err := corpus.Run(ctx, spec.Corpus, corpus.Analyzer{Command: set.Args(), Language: *language}, options)
+	results, err := corpus.Run(ctx, contract.Corpus(), corpus.Analyzer{Command: set.Args(), Language: *language}, options)
 	if err != nil {
 		fmt.Fprintln(stderr, "deadset-corpus:", err)
 		return 3
@@ -199,7 +199,7 @@ func cases(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		set.Usage()
 		return 2
 	}
-	results, err := corpus.RunCases(ctx, spec.Vectors, *product, corpus.Analyzer{Command: set.Args()})
+	results, err := corpus.RunCases(ctx, contract.Vectors(), *product, corpus.Analyzer{Command: set.Args()})
 	if err != nil {
 		fmt.Fprintln(stderr, "deadset-corpus:", err)
 		return 3

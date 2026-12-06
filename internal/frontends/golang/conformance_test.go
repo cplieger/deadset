@@ -11,11 +11,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/host"
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/host"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The corpus run is a package of its own so that its test binary runs beside the
@@ -114,7 +114,7 @@ func TestConformanceCorpus(t *testing.T) {
 	if err := corpus.DecodeStrict(Gaps, &gaps); err != nil {
 		t.Fatalf("Setup: decode conformance.json: %v", err)
 	}
-	results, err := corpus.Run(t.Context(), spec.Corpus,
+	results, err := corpus.Run(t.Context(), contract.Corpus(),
 		corpusAnalyzer(),
 		corpus.Options{Gaps: gaps.Gaps, Jobs: corpusJobs, Scratch: sandbox.Dir(t)})
 	if err != nil {
@@ -152,7 +152,7 @@ func TestConformanceCorpus(t *testing.T) {
 	if err := corpus.Validate(corpus.ResultsSchemaPath, got); err != nil {
 		t.Errorf("the results document does not meet %s: %v", corpus.ResultsSchemaPath, err)
 	}
-	fixtures, err := corpus.Load(spec.Corpus)
+	fixtures, err := corpus.Load(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: corpus.Load: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestTheCorpusRunAnswersThroughTheBuiltCommandWhereProcessIsSet(t *testing.T
 // through the built command; a pending case reports what it awaits.
 func TestCommandLineVectors(t *testing.T) {
 	t.Parallel()
-	results, err := corpus.RunCases(t.Context(), spec.Vectors, product, corpus.Analyzer{Command: []string{binary}})
+	results, err := corpus.RunCases(t.Context(), contract.Vectors(), product, corpus.Analyzer{Command: []string{binary}})
 	if err != nil {
 		t.Fatalf("corpus.RunCases = %v", err)
 	}

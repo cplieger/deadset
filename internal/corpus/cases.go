@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // casesDir is where the command-line vectors live in the spec module's vectors,

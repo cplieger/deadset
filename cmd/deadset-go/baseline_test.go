@@ -12,10 +12,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	core "github.com/cplieger/deadset-spec/v8/suppress"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // baselineVectorRoot is where the pinned Contract publishes the baseline vectors.
@@ -38,7 +38,7 @@ type baselineVectorRow struct {
 func TestPublishedBaselineVectors(t *testing.T) {
 	t.Parallel()
 
-	entries, err := fs.ReadDir(spec.Vectors, baselineVectorRoot)
+	entries, err := fs.ReadDir(contract.Vectors(), baselineVectorRoot)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", baselineVectorRoot, err)
 	}
@@ -131,7 +131,7 @@ func runBaselineVector(t *testing.T, dir string) {
 func vectorFile(t *testing.T, dir, name string) []byte {
 	t.Helper()
 
-	body, err := spec.Vectors.ReadFile(path.Join(dir, name))
+	body, err := contract.Vectors().ReadFile(path.Join(dir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

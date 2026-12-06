@@ -13,10 +13,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // analyzed is one run of the analyze verb over dir: the verb is invoked from the
@@ -578,7 +578,7 @@ func TestPublishLeavesNoTemporaryFileBehind(t *testing.T) {
 func TestFormatListNamesEveryFormatTheContractDeclares(t *testing.T) {
 	t.Parallel()
 
-	body, err := spec.Contract.ReadFile("contract/config.schema.json")
+	body, err := contract.FS.ReadFile("config.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/config.schema.json: %v", err)
 	}

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // vector decodes one merged report of the published merge vectors, named by
@@ -18,7 +18,7 @@ func vector(t *testing.T, name string) *report.Report {
 	t.Helper()
 
 	file := path.Join("vectors/merge", name, "expected.json")
-	data, err := spec.Vectors.ReadFile(file)
+	data, err := contract.Vectors().ReadFile(file)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", file, err)
 	}
@@ -260,7 +260,7 @@ func TestAnnotationsEscapeWhatWouldEndAPropertyOrTheLine(t *testing.T) {
 func TestTheStaleSuppressionTitleIsTheContractsKindName(t *testing.T) {
 	t.Parallel()
 
-	body, err := spec.Contract.ReadFile("contract/kinds.json")
+	body, err := contract.FS.ReadFile("kinds.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/kinds.json: %v", err)
 	}
@@ -295,7 +295,7 @@ func TestTheStaleSuppressionTitleIsTheContractsKindName(t *testing.T) {
 func TestTheSummaryOfAReportMergedFromNoneNamesNoLanguage(t *testing.T) {
 	t.Parallel()
 
-	data, err := spec.Examples.ReadFile("examples/reports/merged-from-none.json")
+	data, err := contract.Examples().ReadFile("examples/reports/merged-from-none.json")
 	if err != nil {
 		t.Fatalf("Setup: read the example: %v", err)
 	}

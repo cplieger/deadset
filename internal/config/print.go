@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // node is one key of the closed key list with the keys below it, in the

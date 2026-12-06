@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // textLine is the expression contract/grammar/text-line.md defines the text
@@ -17,7 +17,7 @@ import (
 func textLine(t *testing.T) *regexp.Regexp {
 	t.Helper()
 
-	page, err := spec.Contract.ReadFile("contract/grammar/text-line.md")
+	page, err := contract.FS.ReadFile("grammar/text-line.md")
 	if err != nil {
 		t.Fatalf("Setup: read text-line.md: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestTextWritesOneLineThePageAcceptsPerRecord(t *testing.T) {
 func withheldLines(t *testing.T) map[string]report.Withheld {
 	t.Helper()
 
-	page, err := spec.Contract.ReadFile("contract/grammar/text-line.md")
+	page, err := contract.FS.ReadFile("grammar/text-line.md")
 	if err != nil {
 		t.Fatalf("Setup: read text-line.md: %v", err)
 	}

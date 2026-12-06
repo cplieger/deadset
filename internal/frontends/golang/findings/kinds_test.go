@@ -10,13 +10,13 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/config"
-	"github.com/cplieger/deadset-go/v2/internal/exempt"
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-go/v2/internal/liveness"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The declarations every hand-built input of this file holds: one exported
@@ -571,8 +571,8 @@ func TestTheKindsOfThePackageAgreeOnWhichCodeReportsADeclarationNothingReference
 func livenessAbsentKinds(t *testing.T) []string {
 	t.Helper()
 
-	const schemaPath = "contract/finding.schema.json"
-	body, err := spec.Contract.ReadFile(schemaPath)
+	const schemaPath = "finding.schema.json"
+	body, err := contract.FS.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", schemaPath, err)
 	}
@@ -658,9 +658,9 @@ func TestLivenessAbsentAnswersForEveryFindingTheContractForbidsTheRelationOn(t *
 
 func TestEveryKindOfDeclarationMapsOntoTheContractsSubjectVocabulary(t *testing.T) {
 	t.Parallel()
-	const schemaPath = "contract/finding.schema.json"
+	const schemaPath = "finding.schema.json"
 
-	body, err := spec.Contract.ReadFile(schemaPath)
+	body, err := contract.FS.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("Setup: read %s from the contract: %v", schemaPath, err)
 	}

@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -12,15 +12,15 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 const (
-	languagesPath  = "contract/languages.json"
-	cliPath        = "contract/cli.json"
-	confidencePath = "contract/confidence.json"
-	analysisDir    = "contract/grammar/analysis"
+	languagesPath  = "languages.json"
+	cliPath        = "cli.json"
+	confidencePath = "confidence.json"
+	analysisDir    = "grammar/analysis"
 )
 
 // strictDecode decodes an embedded Contract document, refusing a member the
@@ -28,7 +28,7 @@ const (
 // reads it.
 func strictDecode(t *testing.T, path string, into any) {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, path)
+	data, err := fs.ReadFile(contract.FS, path)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", path, err)
 	}
@@ -255,13 +255,13 @@ var ruleID = regexp.MustCompile(`\*\*([a-z]+(?:-[a-z]+)*)\.([0-9]+)\*\*`)
 // analysisRuleIDs lists every rule id the analysis pages state.
 func analysisRuleIDs(t *testing.T) []string {
 	t.Helper()
-	pages, err := fs.Glob(spec.Contract, analysisDir+"/*.md")
+	pages, err := fs.Glob(contract.FS, analysisDir+"/*.md")
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("Setup: fs.Glob(%s) = %v, %v, want the rule pages", analysisDir, pages, err)
 	}
 	var ids []string
 	for _, page := range pages {
-		data, err := fs.ReadFile(spec.Contract, page)
+		data, err := fs.ReadFile(contract.FS, page)
 		if err != nil {
 			t.Fatalf("Setup: fs.ReadFile(%s): %v", page, err)
 		}
@@ -277,14 +277,14 @@ func analysisRuleIDs(t *testing.T) []string {
 // the page's opening line states the range, so a rule cited by id names one
 // paragraph of one page.
 func TestAnalysisRulesAreNumberedInOrder(t *testing.T) {
-	pages, err := fs.Glob(spec.Contract, analysisDir+"/*.md")
+	pages, err := fs.Glob(contract.FS, analysisDir+"/*.md")
 	if err != nil {
 		t.Fatalf("Setup: fs.Glob(%s): %v", analysisDir, err)
 	}
 	for _, page := range pages {
 		name := strings.TrimSuffix(page[len(analysisDir)+1:], ".md")
 		t.Run(name, func(t *testing.T) {
-			data, err := fs.ReadFile(spec.Contract, page)
+			data, err := fs.ReadFile(contract.FS, page)
 			if err != nil {
 				t.Fatalf("Setup: fs.ReadFile(%s): %v", page, err)
 			}

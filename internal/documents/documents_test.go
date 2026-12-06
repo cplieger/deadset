@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/documents"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Each shared document is refused, naming it, when it is not strict JSON or

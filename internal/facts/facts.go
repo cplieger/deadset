@@ -16,10 +16,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/mod/semver"
 )
 
@@ -32,7 +32,7 @@ var ErrInvalid = errors.New("facts: not a facts document the facts schema admits
 const schemaFamily = vocab.Prefix + "18"
 
 var schema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(spec.Contract, "contract/facts.schema.json")
+	return document.Compile(contract.FS, "facts.schema.json")
 })
 
 // Decode reads one facts document, refusing, wrapping [ErrInvalid], a document

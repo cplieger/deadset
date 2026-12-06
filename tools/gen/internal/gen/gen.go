@@ -25,7 +25,6 @@ func Generate(fsys fs.FS) (map[string][]byte, error) {
 		findingSchema,
 		publishedSchemas,
 		docsPages,
-		readmeCounts,
 		vocabSource,
 		grammarSource,
 		unsafeSource,

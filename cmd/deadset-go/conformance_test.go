@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // committedGaps decodes the declared gaps committed beside this source.
@@ -89,12 +89,12 @@ func TestTheDeclaredGapsNameTheProductAndTheCorpusTheyAnswer(t *testing.T) {
 	if gaps.CorpusVersion != vocab.CorpusVersion {
 		t.Errorf("%s declares gaps against corpus %q, want %q", conformanceGapsFile, gaps.CorpusVersion, vocab.CorpusVersion)
 	}
-	doc, err := corpus.ReadDocument(spec.Corpus)
+	doc, err := corpus.ReadDocument(contract.Corpus())
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	for _, gap := range gaps.Gaps {
-		fixture, err := corpus.LoadFixture(spec.Corpus, doc, gap.Fixture)
+		fixture, err := corpus.LoadFixture(contract.Corpus(), doc, gap.Fixture)
 		if err != nil {
 			t.Errorf("%s declares a gap for the fixture %s, which the corpus does not hold: %v", conformanceGapsFile, gap.Fixture, err)
 			continue

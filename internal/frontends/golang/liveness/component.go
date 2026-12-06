@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 )
 
 // unvisited is the index of a symbol the component walk has not reached.

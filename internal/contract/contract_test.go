@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
-const contractPath = "contract/contract.json"
+const contractPath = "contract.json"
 
 // contractVersionExempt is the one committed document that names a version this
 // contract does not admit: its whole job is to be the report a caller refuses on
@@ -45,7 +45,7 @@ type versionedDocument struct {
 // error so every caller reads a document that exists and parses.
 func loadContract(t *testing.T) contractDocument {
 	t.Helper()
-	data, err := fs.ReadFile(spec.Contract, contractPath)
+	data, err := fs.ReadFile(contract.FS, contractPath)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(Contract, %q): %v", contractPath, err)
 	}
@@ -100,27 +100,27 @@ func contractVersionedDocuments(t *testing.T, tree fs.FS, root string) map[strin
 // exactly the versions the contract admits. The one document that exists to be
 // refused on admission is named above and skipped.
 func TestContractVersionsAreTheOnesEveryCommittedDocumentNames(t *testing.T) {
-	contract := loadContract(t)
-	if len(contract.SchemaVersions) == 0 {
-		t.Fatalf("Setup: %s schema_versions = %v, want at least one admitted report shape", contractPath, contract.SchemaVersions)
+	published := loadContract(t)
+	if len(published.SchemaVersions) == 0 {
+		t.Fatalf("Setup: %s schema_versions = %v, want at least one admitted report shape", contractPath, published.SchemaVersions)
 	}
 	documents := map[string]versionedDocument{}
-	maps.Copy(documents, contractVersionedDocuments(t, spec.Examples, "examples"))
-	maps.Copy(documents, contractVersionedDocuments(t, spec.Vectors, "vectors"))
+	maps.Copy(documents, contractVersionedDocuments(t, contract.Examples(), "examples"))
+	maps.Copy(documents, contractVersionedDocuments(t, contract.Vectors(), "vectors"))
 	for _, p := range slices.Sorted(maps.Keys(documents)) {
 		if p == contractVersionExempt {
 			continue
 		}
 		doc := documents[p]
 		t.Run(caseName(strings.TrimSuffix(p, path.Ext(p))), func(t *testing.T) {
-			if doc.ContractVersion != "" && doc.ContractVersion != contract.ContractVersion {
-				t.Errorf("Document(%s).contract_version = %q, want the one %s names, %q", p, doc.ContractVersion, contractPath, contract.ContractVersion)
+			if doc.ContractVersion != "" && doc.ContractVersion != published.ContractVersion {
+				t.Errorf("Document(%s).contract_version = %q, want the one %s names, %q", p, doc.ContractVersion, contractPath, published.ContractVersion)
 			}
-			if doc.SchemaVersion != "" && !slices.Contains(contract.SchemaVersions, doc.SchemaVersion) {
-				t.Errorf("Document(%s).schema_version = %q, want one of the versions %s admits, %v", p, doc.SchemaVersion, contractPath, contract.SchemaVersions)
+			if doc.SchemaVersion != "" && !slices.Contains(published.SchemaVersions, doc.SchemaVersion) {
+				t.Errorf("Document(%s).schema_version = %q, want one of the versions %s admits, %v", p, doc.SchemaVersion, contractPath, published.SchemaVersions)
 			}
-			if len(doc.Accepted) != 0 && !slices.Equal(doc.Accepted, contract.SchemaVersions) {
-				t.Errorf("Document(%s).schema_versions_accepted = %v, want the versions %s admits, %v", p, doc.Accepted, contractPath, contract.SchemaVersions)
+			if len(doc.Accepted) != 0 && !slices.Equal(doc.Accepted, published.SchemaVersions) {
+				t.Errorf("Document(%s).schema_versions_accepted = %v, want the versions %s admits, %v", p, doc.Accepted, contractPath, published.SchemaVersions)
 			}
 		})
 	}
@@ -135,16 +135,16 @@ var contractSchemaVersionInProse = regexp.MustCompile(`schema version ([0-9]+\.[
 // version states one this contract admits, so a page cannot describe a shape the
 // contract no longer publishes.
 func TestContractPagesNameNoSchemaVersionTheContractRefuses(t *testing.T) {
-	contract := loadContract(t)
+	published := loadContract(t)
 	pages := map[string]string{}
-	err := fs.WalkDir(spec.Contract, "contract", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(contract.FS, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() || !strings.HasSuffix(p, ".md") {
 			return nil
 		}
-		data, err := fs.ReadFile(spec.Contract, p)
+		data, err := fs.ReadFile(contract.FS, p)
 		if err != nil {
 			return err
 		}
@@ -171,8 +171,8 @@ func TestContractPagesNameNoSchemaVersionTheContractRefuses(t *testing.T) {
 	for _, p := range slices.Sorted(maps.Keys(pages)) {
 		t.Run(caseName(strings.TrimSuffix(p, path.Ext(p))), func(t *testing.T) {
 			for _, match := range contractSchemaVersionInProse.FindAllStringSubmatch(pages[p], -1) {
-				if !slices.Contains(contract.SchemaVersions, match[1]) {
-					t.Errorf("Documentation(%s) names schema version %q, want one of the versions %s admits, %v", p, match[1], contractPath, contract.SchemaVersions)
+				if !slices.Contains(published.SchemaVersions, match[1]) {
+					t.Errorf("Documentation(%s) names schema version %q, want one of the versions %s admits, %v", p, match[1], contractPath, published.SchemaVersions)
 				}
 			}
 		})
@@ -237,12 +237,12 @@ func loadContractBaseline(t *testing.T) contractBaselineDocument {
 // comparison here can decide. The check is an equality over sets rather than a
 // digest of the tree, so a description edit never trips it.
 func TestContractVersionMovesWithEveryClosedVocabulary(t *testing.T) {
-	contract := loadContract(t)
+	published := loadContract(t)
 	baseline := loadContractBaseline(t)
 
-	if baseline.ContractVersion != contract.ContractVersion {
+	if baseline.ContractVersion != published.ContractVersion {
 		t.Fatalf("%s records contract_version %q and %s publishes %q: the two move in one change, so rewrite %s for the published version",
-			contractBaselinePath, baseline.ContractVersion, contractPath, contract.ContractVersion, contractBaselinePath)
+			contractBaselinePath, baseline.ContractVersion, contractPath, published.ContractVersion, contractBaselinePath)
 	}
 
 	kinds := loadKinds(t)
@@ -270,8 +270,8 @@ func TestContractVersionMovesWithEveryClosedVocabulary(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "schema_versions", file: contractPath, got: contract.SchemaVersions, want: baseline.SchemaVersions},
-		{name: "facts_versions", file: contractPath, got: contract.FactsVersions, want: baseline.FactsVersions},
+		{name: "schema_versions", file: contractPath, got: published.SchemaVersions, want: baseline.SchemaVersions},
+		{name: "facts_versions", file: contractPath, got: published.FactsVersions, want: baseline.FactsVersions},
 		{name: "kind_codes", file: kindsPath, got: live, want: baseline.KindCodes},
 		{name: "retired_codes", file: kindsPath, got: retired, want: baseline.RetiredCodes},
 		{name: "exemption_classes", file: exemptionsPath, got: classes, want: baseline.ExemptionClasses},
@@ -280,14 +280,14 @@ func TestContractVersionMovesWithEveryClosedVocabulary(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if !slices.Equal(tc.got, tc.want) {
 				t.Errorf("%s declares %s %v and %s records %v at contract_version %q: a value added or retired fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-					tc.file, tc.name, tc.got, contractBaselinePath, tc.want, contract.ContractVersion, contractBaselinePath, contractPath)
+					tc.file, tc.name, tc.got, contractBaselinePath, tc.want, published.ContractVersion, contractBaselinePath, contractPath)
 			}
 		})
 	}
 	t.Run("exit_codes", func(t *testing.T) {
 		if !slices.Equal(codes, baseline.ExitCodes) {
 			t.Errorf("%s declares exit_codes %v and %s records %v at contract_version %q: a value added or retired fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-				exitCodesPath, codes, contractBaselinePath, baseline.ExitCodes, contract.ContractVersion, contractBaselinePath, contractPath)
+				exitCodesPath, codes, contractBaselinePath, baseline.ExitCodes, published.ContractVersion, contractBaselinePath, contractPath)
 		}
 	})
 }

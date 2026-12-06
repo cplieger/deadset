@@ -12,7 +12,7 @@ import (
 	"text/template"
 )
 
-const docsTemplates = "authoring/docs"
+const docsTemplates = "tools/gen/authoring/docs"
 
 // docsPages writes the reference pages under docs/ from the Contract's data and
 // the hand-written templates that frame it.
@@ -168,7 +168,7 @@ func loadDocsData(fsys fs.FS) (*docsData, error) {
 	}{
 		{into: &d.Kinds, path: kindsPath},
 		{into: &ranges, path: kindsPath},
-		{into: &guide, path: "authoring/kinds-guide.json"},
+		{into: &guide, path: "tools/gen/authoring/kinds-guide.json"},
 		{into: &d.Exemptions, path: exemptionsPath},
 		{into: &d.Exits, path: "contract/exit-codes.json"},
 		{into: &d.Confidence, path: "contract/confidence.json"},
@@ -182,7 +182,7 @@ func loadDocsData(fsys fs.FS) (*docsData, error) {
 		d.Guide[guide.Kinds[i].Code] = guide.Kinds[i]
 	}
 	if len(guide.Kinds) != len(d.Kinds.Kinds) {
-		return nil, fmt.Errorf("authoring/kinds-guide.json: %d entries for %d kinds", len(guide.Kinds), len(d.Kinds.Kinds))
+		return nil, fmt.Errorf("tools/gen/authoring/kinds-guide.json: %d entries for %d kinds", len(guide.Kinds), len(d.Kinds.Kinds))
 	}
 	for i := range d.Kinds.Kinds {
 		if err := d.complete(&d.Kinds.Kinds[i]); err != nil {
@@ -217,7 +217,7 @@ func decodeFile(fsys fs.FS, path string, into any) error {
 func (d *docsData) complete(k *kindDoc) error {
 	g, ok := d.Guide[k.Code]
 	if !ok {
-		return fmt.Errorf("authoring/kinds-guide.json: no entry for %s", k.Code)
+		return fmt.Errorf("tools/gen/authoring/kinds-guide.json: no entry for %s", k.Code)
 	}
 	k.Guide = g
 	for i := range d.Confidence.Evidence {

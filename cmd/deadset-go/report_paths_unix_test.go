@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport/sandbox"
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // pathClasses is one file name per class of character a reference spells apart:
@@ -231,7 +231,7 @@ func schemaPathLocations(t *testing.T) []string {
 
 	documents := map[string]map[string]any{}
 	for _, name := range []string{"report.schema.json", "finding.schema.json"} {
-		body, err := spec.Contract.ReadFile("contract/" + name)
+		body, err := contract.FS.ReadFile("contract/" + name)
 		if err != nil {
 			t.Fatalf("Setup: read contract/%s: %v", name, err)
 		}

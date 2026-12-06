@@ -10,13 +10,13 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/cplieger/deadset-spec/v8"
+	"github.com/cplieger/deadset/v2/internal/contract"
 )
 
 // compiled compiles one of the Contract's schemas from the published tree.
 func compiled(t *testing.T, name string) *Schema {
 	t.Helper()
-	s, err := Compile(spec.Contract, name)
+	s, err := Compile(contract.FS, name)
 	if err != nil {
 		t.Fatalf("Setup: Compile(%s) = %v", name, err)
 	}
@@ -26,12 +26,12 @@ func compiled(t *testing.T, name string) *Schema {
 func TestEveryContractSchemaCompiles(t *testing.T) {
 	t.Parallel()
 
-	names, err := fs.Glob(spec.Contract, "contract/*.schema.json")
+	names, err := fs.Glob(contract.FS, "*.schema.json")
 	if err != nil || len(names) == 0 {
 		t.Fatalf("Setup: list the Contract's schemas: %v, %d found", err, len(names))
 	}
 	for _, name := range names {
-		if _, err := Compile(spec.Contract, name); err != nil {
+		if _, err := Compile(contract.FS, name); err != nil {
 			t.Errorf("Compile(%s) = %v, want the compiled schema", name, err)
 		}
 	}
@@ -41,21 +41,21 @@ func TestCheckAcceptsEveryExample(t *testing.T) {
 	t.Parallel()
 
 	for dir, name := range map[string]string{
-		"examples/reports":  "contract/report.schema.json",
-		"examples/findings": "contract/finding.schema.json",
-		"examples/scope":    "contract/scope.schema.json",
-		"examples/describe": "contract/describe.schema.json",
-		"examples/edges":    "contract/edges.schema.json",
-		"examples/facts":    "contract/facts.schema.json",
-		"examples/census":   "contract/census.schema.json",
+		"examples/reports":  "report.schema.json",
+		"examples/findings": "finding.schema.json",
+		"examples/scope":    "scope.schema.json",
+		"examples/describe": "describe.schema.json",
+		"examples/edges":    "edges.schema.json",
+		"examples/facts":    "facts.schema.json",
+		"examples/census":   "census.schema.json",
 	} {
 		s := compiled(t, name)
-		files, err := fs.Glob(spec.Examples, dir+"/*.json")
+		files, err := fs.Glob(contract.Examples(), dir+"/*.json")
 		if err != nil || len(files) == 0 {
 			t.Fatalf("Setup: list %s: %v, %d found", dir, err, len(files))
 		}
 		for _, file := range files {
-			body, err := spec.Examples.ReadFile(file)
+			body, err := contract.Examples().ReadFile(file)
 			if err != nil {
 				t.Fatalf("Setup: read %s: %v", file, err)
 			}
@@ -78,7 +78,7 @@ type negative struct {
 func TestCheckRefusesEveryNegativeAtItsConstraint(t *testing.T) {
 	t.Parallel()
 
-	body, err := spec.Examples.ReadFile("examples/negatives/index.json")
+	body, err := contract.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("Setup: read the negatives index: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestCheckRefusesEveryNegativeAtItsConstraint(t *testing.T) {
 		t.Fatalf("Setup: decode the negatives index: %v, %d rows", err, len(index.Negatives))
 	}
 	for _, row := range index.Negatives {
-		document, err := spec.Examples.ReadFile(path.Join("examples/negatives", row.File))
+		document, err := contract.Examples().ReadFile(path.Join("examples/negatives", row.File))
 		if err != nil {
 			t.Fatalf("Setup: read %s: %v", row.File, err)
 		}
@@ -273,7 +273,7 @@ func TestCompileBytesChecksAValueAndRefusesAnOutsideReference(t *testing.T) {
 func TestUnmarshalReadsOnlyAStrictInstance(t *testing.T) {
 	t.Parallel()
 
-	scope := compiled(t, "contract/scope.schema.json")
+	scope := compiled(t, "scope.schema.json")
 	var read struct {
 		Target struct {
 			Path string `json:"path"`

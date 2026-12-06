@@ -3,8 +3,8 @@ package exempt
 import (
 	"go/token"
 
-	"github.com/cplieger/deadset-go/v2/internal/inventory"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // detailGenerated is the clause every exemption of the class records: the

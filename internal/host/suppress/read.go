@@ -13,8 +13,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The names the grammar fixes for the two documents, both at the target root.
@@ -53,7 +53,7 @@ const (
 // forms are the code and path patterns of contract/finding.schema.json, which
 // an entry's code and path take.
 var forms = sync.OnceValues(func() (*entryForms, error) {
-	data, err := spec.Contract.ReadFile("contract/finding.schema.json")
+	data, err := contract.FS.ReadFile("finding.schema.json")
 	if err != nil {
 		return nil, err
 	}

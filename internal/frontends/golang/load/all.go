@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/cplieger/deadset-go/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 )
 
 // ErrNoConfiguration reports a matrix holding no configuration. A run over none

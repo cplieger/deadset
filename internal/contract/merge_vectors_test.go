@@ -1,4 +1,4 @@
-package spec_test
+package contract_test
 
 import (
 	"bytes"
@@ -15,10 +15,10 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 const (
@@ -139,10 +139,10 @@ func mergeKeyText(f mergeFinding) string {
 // mergeCases loads every published case, failing the run on a case that does not decode.
 func mergeCases(t *testing.T) []mergeCase {
 	t.Helper()
-	dirs := vectorCaseDirs(t, spec.Vectors, "merge")
+	dirs := vectorCaseDirs(t, contract.Vectors(), "merge")
 	cases := make([]mergeCase, 0, len(dirs))
 	for _, dir := range dirs {
-		c, err := loadMergeCase(spec.Vectors, mergeVectorsDir, dir)
+		c, err := loadMergeCase(contract.Vectors(), mergeVectorsDir, dir)
 		if err != nil {
 			t.Fatalf("Setup: loading %s/%s: %v", mergeVectorsDir, dir, err)
 		}
@@ -399,9 +399,9 @@ func mergeExitCodes(t *testing.T) []int {
 }
 
 func TestMergeVectorCasesHoldTheDeclaredLayout(t *testing.T) {
-	for _, dir := range vectorCaseDirs(t, spec.Vectors, "merge") {
+	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "merge") {
 		t.Run(dir, func(t *testing.T) {
-			for _, problem := range mergeLayoutProblems(spec.Vectors, mergeVectorsDir, dir) {
+			for _, problem := range mergeLayoutProblems(contract.Vectors(), mergeVectorsDir, dir) {
 				t.Errorf("%s/%s %s", mergeVectorsDir, dir, problem)
 			}
 		})
@@ -535,7 +535,7 @@ var mergeTracePoints = []string{
 // TestMergeVectorCasesReachEveryTracedBranch runs the reference merge over every published case
 // and holds the branches it takes, together, to mergeTracePoints.
 func TestMergeVectorCasesReachEveryTracedBranch(t *testing.T) {
-	entries, err := fs.ReadDir(spec.Vectors, mergeVectorsDir)
+	entries, err := fs.ReadDir(contract.Vectors(), mergeVectorsDir)
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -544,7 +544,7 @@ func TestMergeVectorCasesReachEveryTracedBranch(t *testing.T) {
 		if !entry.IsDir() {
 			continue
 		}
-		inputs, accepted, caller, err := loadReferenceCase(spec.Vectors, mergeVectorsDir, entry.Name())
+		inputs, accepted, caller, err := loadReferenceCase(contract.Vectors(), mergeVectorsDir, entry.Name())
 		if err != nil {
 			t.Fatalf("Setup: loadReferenceCase(%s): %v", entry.Name(), err)
 		}
@@ -902,16 +902,16 @@ func mergeFamily() vectorFamily {
 // The blocked-carrier and shared-carrier line debits count lines from position spans, so a case
 // whose position disagrees with its symbol.size_lines tests them on a finding finding.schema.json forbids.
 func TestMergeVectorFindingsSpanTheirSizeLines(t *testing.T) {
-	names, err := fs.Glob(spec.Vectors, mergeVectorsDir+"/*/*.json")
+	names, err := fs.Glob(contract.Vectors(), mergeVectorsDir+"/*/*.json")
 	if err != nil {
 		t.Fatalf("Setup: glob: %v", err)
 	}
-	inputs, err := fs.Glob(spec.Vectors, mergeVectorsDir+"/*/inputs/*.json")
+	inputs, err := fs.Glob(contract.Vectors(), mergeVectorsDir+"/*/inputs/*.json")
 	if err != nil {
 		t.Fatalf("Setup: glob: %v", err)
 	}
 	for _, name := range append(names, inputs...) {
-		data, err := fs.ReadFile(spec.Vectors, name)
+		data, err := fs.ReadFile(contract.Vectors(), name)
 		if err != nil {
 			t.Fatalf("Setup: read %s: %v", name, err)
 		}

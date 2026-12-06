@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/cplieger/deadset-go/v2/internal/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
 )
 
 func TestMemoBuildsEachKeyOnceForEveryTestAskingForIt(t *testing.T) {

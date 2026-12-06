@@ -10,11 +10,11 @@ import (
 	"slices"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // created is a run directory created under a fresh temporary directory.
@@ -115,7 +115,7 @@ func TestARunKeepsEveryFileKeyedByEntryName(t *testing.T) {
 func exampleReport(t *testing.T) []byte {
 	t.Helper()
 
-	body, err := fs.ReadFile(spec.Vectors, "vectors/merge/one-report/inputs/00-go.json")
+	body, err := fs.ReadFile(contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json")
 	if err != nil {
 		t.Fatalf("Setup: read the example report: %v", err)
 	}

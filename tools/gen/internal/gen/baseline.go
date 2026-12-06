@@ -9,7 +9,7 @@ import (
 // BaselinePath is the release snapshot of the closed vocabularies. It is
 // rewritten only on request, at a release, never by Generate: a snapshot
 // regenerated with every change would pin nothing.
-const BaselinePath = "testdata/contract-baseline.json"
+const BaselinePath = "internal/contract/testdata/contract-baseline.json"
 
 // Baseline returns the snapshot of the closed vocabularies on disk, keeping the
 // committed snapshot's description.
