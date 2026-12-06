@@ -341,7 +341,10 @@ func TestAnAnalyzerReportIsCompared(t *testing.T) {
 	for _, s := range []string{"trio", "head"} {
 		write(t, filepath.Join(dir, s+".analyzer.deadset-ts.json"), string(data))
 	}
-	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) { d["findings"] = []any{} })
+	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) {
+		d["findings"] = []any{}
+		obj(d, "analyzer", "conformance")["corpus_version"] = "0.0.1"
+	})
 	rows, err := compareOut(out, "trio")
 	if err != nil {
 		t.Fatal(err)
@@ -350,6 +353,9 @@ func TestAnAnalyzerReportIsCompared(t *testing.T) {
 		return r.Class == classLostTrue && strings.HasPrefix(r.Subject, "analyzer deadset-ts findings ")
 	}) {
 		t.Fatalf("rows %v, want a lost finding in the analyzer report", rows)
+	}
+	if slices.ContainsFunc(rows, func(r row) bool { return strings.Contains(r.Subject, "conformance") }) {
+		t.Fatalf("rows %v: the analyzer's conformance record is its build identity", rows)
 	}
 }
 

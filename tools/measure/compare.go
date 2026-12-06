@@ -333,13 +333,24 @@ func compareAnalyzers(c *collector, before, after *side) {
 		a, hasA := after.analyzers[name]
 		switch {
 		case hasB && hasA:
-			compareReports(c, "analyzer "+name+" ", b, a)
+			compareReports(c, "analyzer "+name+" ", withoutConformance(b), withoutConformance(a))
 		case hasB:
 			c.add("analyzer "+name, classMissing, "present", absent)
 		default:
 			c.add("analyzer "+name, classChanged, absent, "present")
 		}
 	}
+}
+
+// withoutConformance leaves out an analyzer report's conformance record, the
+// build's identity: each analyzer records the corpus it was built against,
+// which the published report does not carry.
+func withoutConformance(doc map[string]any) map[string]any {
+	out := cloneObject(doc)
+	if analyzer, ok := out["analyzer"].(map[string]any); ok {
+		delete(analyzer, "conformance")
+	}
+	return out
 }
 
 func present(ok bool) string {
