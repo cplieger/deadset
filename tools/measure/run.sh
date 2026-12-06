@@ -52,7 +52,9 @@ prepare_sides() {
   (cd "$repo" && go build -o "$measure" ./tools/measure)
   local s
   for s in "${side_list[@]}"; do
-    if [ -f "$out/$s/.ready" ]; then continue; fi
+    if [ -f "$out/$s/.ready" ] && { [ "$s" != head ] || [ "$(head -1 "$out/head/identity")" = "candidate $candidate" ]; }; then
+      continue
+    fi
     case "$s" in
       trio)
         rm -rf "$out/trio"
@@ -154,6 +156,7 @@ flatten() {
   [ -f "$d/report.json" ] && mv "$d/report.json" "$dir/$s.json"
   [ -f "$d/report.sarif" ] && mv "$d/report.sarif" "$dir/$s.sarif"
   [ -f "$d/text" ] && mv "$d/text" "$dir/$s.text"
+  [ -f "$d/step.exit" ] && mv "$d/step.exit" "$dir/$s.step.exit"
   if [ ! -f "$dir/$s.exit" ]; then
     if [ -f "$d/exit" ]; then mv "$d/exit" "$dir/$s.exit"; else echo none >"$dir/$s.exit"; fi
   fi
@@ -242,16 +245,26 @@ run_corpus_one() {
   [ -f "$dir/$s.exit" ] || echo "$rc" >"$dir/$s.exit"
   [ -f "$run/run/report.json" ] && cp "$run/run/report.json" "$dir/$s.json"
   [ -f "$run/run/report.json.sarif" ] && cp "$run/run/report.json.sarif" "$dir/$s.sarif"
+  # Each analyzer's own report is what the corpus runner answers a fixture
+  # with, and the only report a run refused after the analyzers ran leaves.
+  for f in "$run"/run/report.deadset-*.json; do
+    [ -f "$f" ] || continue
+    f=${f##*/report.}
+    cp "$run/run/report.$f" "$dir/$s.analyzer.${f%.json}.json"
+  done
+  { grep -oE '^(setup|run) failure: [a-z0-9-]+' "$dir/$s.log" || echo none; } | head -1 >"$dir/$s.class"
   rm -rf "$run"
-  identity "$dir" "$s" "$digest" "$central" none default
+  identity "$dir" "$s" "$digest" "$central" none "$leg $(jq -c '[.analysis.min_confidence, .reporters.max_findings]' "$central")"
 }
 export -f run_corpus_one side_dir identity die
 export out candidate measure go_dir node_dir
 
 run_corpus() {
   local fixture language digest leg s
-  if [ ! -f "$out/targets/corpus/manifest.tsv" ]; then
+  if [ "$(cat "$out/targets/corpus/.candidate" 2>/dev/null)" != "$candidate" ]; then
+    rm -rf "$out/targets/corpus"
     (cd "$repo" && "$measure" render-corpus --out "$out/targets/corpus")
+    echo "$candidate" >"$out/targets/corpus/.candidate"
   fi
   while IFS=$'\t' read -r fixture language digest; do
     if [ -n "$only" ] && [ "corpus/$fixture/$language" != "$only" ]; then continue; fi
@@ -280,10 +293,8 @@ run_repos() {
     dir="$checkouts/$name-${sha:0:12}"
     checkout "$src" "$url" "$sha" "$dir"
     nested="$(nested_of "$dir")"
-    if [ "$(jq -r --arg s "$set" --argjson i "$i" '.[$s][$i].sha' "$targets")" != head ]; then
-      listed="$(jq -r --arg s "$set" --argjson i "$i" '.[$s][$i].nested[]?' "$targets")"
-      [ "$nested" = "$listed" ] || die "$set/$name: the nested targets at $sha are not the ones $targets lists"
-    fi
+    listed="$(jq -r --arg s "$set" --argjson i "$i" '.[$s][$i].nested[]?' "$targets")"
+    [ "$nested" = "$listed" ] || die "$set/$name: the nested targets at $sha are not the ones $targets lists"
     for t in . $nested; do
       id="$set/$name"
       if [ "$t" != . ]; then id="$set/$name@${t//\//:}"; fi

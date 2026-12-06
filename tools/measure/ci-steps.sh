@@ -426,7 +426,9 @@ parse_common() {
 
 # Runs Resolve target in a fresh runner and adds the leg; sets out_work.
 resolve() {
-  new_runner "$(mktemp -d)"
+  runner_root="$(mktemp -d)"
+  trap 'rm -rf "$runner_root"' EXIT
+  new_runner "$runner_root"
   (cd "$root/$target" && TARGET="$target" step_resolve_target)
   read_outputs "$GITHUB_OUTPUT"
   : >"$GITHUB_OUTPUT"

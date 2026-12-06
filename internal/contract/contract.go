@@ -41,12 +41,21 @@ func Examples() Tree { return checkout("examples", "internal", "contract", "test
 // from, which a -trimpath build has none of: these trees are for tests and the
 // repository's own tools only.
 func checkout(name string, dir ...string) Tree {
+	root, err := Root()
+	if err != nil {
+		panic(err)
+	}
+	return subtree{name: name, fsys: os.DirFS(filepath.Join(append([]string{root}, dir...)...))}
+}
+
+// Root is the checkout this file was compiled from; a tool calls it first to
+// report a -trimpath build, where the trees panic.
+func Root() (string, error) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok || !filepath.IsAbs(file) {
-		panic("contract: the source path of this build is unknown, so the repository's trees cannot be found")
+		return "", errors.New("contract: the source path of this build is unknown, so the repository's trees cannot be found; build without -trimpath")
 	}
-	root := filepath.Join(filepath.Dir(file), "..", "..")
-	return subtree{name: name, fsys: os.DirFS(filepath.Join(append([]string{root}, dir...)...))}
+	return filepath.Join(filepath.Dir(file), "..", ".."), nil
 }
 
 // subtree shows fsys as the directory name of an otherwise empty tree.
@@ -127,8 +136,7 @@ func (s subtree) Info() (fs.FileInfo, error) {
 
 // renamed names name in an error fsys gave for its own path.
 func renamed(err error, name string) error {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return &fs.PathError{Op: pe.Op, Path: name, Err: pe.Err}
 	}
 	return err

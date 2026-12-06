@@ -280,3 +280,193 @@ func TestSharedRowsMatchTheFullComparison(t *testing.T) {
 		t.Fatal(problems)
 	}
 }
+
+// seedCorpus lays the seeded base report out as one corpus target declaring
+// expect, and returns the target's directory.
+func seedCorpus(t *testing.T, expect string) (out, dir string) {
+	t.Helper()
+	out, base := seed(t)
+	dir = filepath.Join(out, "defaults", "corpus", "fixture", "ts")
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(base, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(out, "defaults", "seeded")); err != nil {
+		t.Fatal(err)
+	}
+	declared := filepath.Join(out, "targets", "corpus", "fixture", "ts")
+	if err := os.MkdirAll(declared, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(declared, "expect"), expect+"\n")
+	return out, dir
+}
+
+func hasRow(rows []row, class, subject string) bool {
+	return slices.ContainsFunc(rows, func(r row) bool { return r.Class == class && r.Subject == subject })
+}
+
+// A fixture that expects a report and gets none on the head is a crash, even
+// where the reference ran the same way.
+func TestAReportExpectedFixtureWithNoReportIsACrash(t *testing.T) {
+	out, dir := seedCorpus(t, "report")
+	for _, s := range []string{"trio", "head"} {
+		for _, ext := range []string{".json", ".sarif"} {
+			if err := os.Remove(filepath.Join(dir, s+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, filepath.Join(dir, s+".exit"), "3\n")
+		write(t, filepath.Join(dir, s+".class"), "run failure: unresolved-edge\n")
+	}
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classCrash, "expect head") || !hasRow(rows, classMissing, "expect reference") {
+		t.Fatalf("rows %v, want a crash for the head and a missing reference", rows)
+	}
+}
+
+// A fixture's analyzer reports are compared where the run refused after the
+// analyzers ran, so a finding they lose is a row.
+func TestAnAnalyzerReportIsCompared(t *testing.T) {
+	out, dir := seedCorpus(t, "report")
+	data, err := os.ReadFile(filepath.Join(dir, "head.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"trio", "head"} {
+		write(t, filepath.Join(dir, s+".analyzer.deadset-ts.json"), string(data))
+	}
+	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) { d["findings"] = []any{} })
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rows, func(r row) bool {
+		return r.Class == classLostTrue && strings.HasPrefix(r.Subject, "analyzer deadset-ts findings ")
+	}) {
+		t.Fatalf("rows %v, want a lost finding in the analyzer report", rows)
+	}
+}
+
+// A declared setup failure must fail with its own class on both sides: the
+// same exit with another class is a row.
+func TestASetupFailureWithAnotherClassIsARow(t *testing.T) {
+	out, dir := seedCorpus(t, "missing-module")
+	for _, s := range []string{"trio", "head"} {
+		for _, ext := range []string{".json", ".sarif"} {
+			if err := os.Remove(filepath.Join(dir, s+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, filepath.Join(dir, s+".exit"), "3\n")
+	}
+	write(t, filepath.Join(dir, "trio.class"), "setup failure: missing-module\n")
+	write(t, filepath.Join(dir, "head.class"), "run failure: unresolved-edge\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classCrash, "expect head") || !hasRow(rows, classChanged, "class") || hasRow(rows, classMissing, "expect reference") {
+		t.Fatalf("rows %v, want a crash for the head and a changed class only", rows)
+	}
+}
+
+func TestAChangedStepExitIsARow(t *testing.T) {
+	out, dir := seed(t)
+	write(t, filepath.Join(dir, "trio.step.exit"), "0\n")
+	write(t, filepath.Join(dir, "head.step.exit"), "1\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classChanged, "step exit") {
+		t.Fatalf("rows %v, want a changed step exit", rows)
+	}
+}
+
+// A target of the matrix no side ran is missing, which makes the verdict
+// partial; a run outside the matrix is a problem.
+func TestAnUnrunTargetMakesTheVerdictPartial(t *testing.T) {
+	out, dir := seed(t)
+	for _, s := range []string{"trio", "head"} {
+		write(t, filepath.Join(dir, s+".identity"), "candidate abc\n")
+	}
+	in := &verdictInput{out: out, candidate: "abc", sides: []string{"trio", "head"}}
+	problems, missing, err := checkMatrix(in, []string{"seeded/other", "seeded/target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("problems %v, want none", problems)
+	}
+	// Three legs, two sides each, for seeded/other; seeded/target ran in defaults only.
+	if len(missing) != 10 || !slices.Contains(missing, "defaults seeded/other: side head did not run") {
+		t.Fatalf("missing %v, want seeded/other in every leg and seeded/target outside defaults", missing)
+	}
+	problems, _, err = checkMatrix(in, []string{"seeded/other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(problems, "defaults seeded/target: a target outside the expected matrix") {
+		t.Fatalf("problems %v, want seeded/target outside the matrix", problems)
+	}
+}
+
+// A side whose identity names an older build than the candidate is a problem,
+// whatever else its identity names.
+func TestAnIdentityNamingAnotherCandidateIsAProblem(t *testing.T) {
+	_, dir := seed(t)
+	write(t, filepath.Join(dir, "head.identity"), "candidate new\ntarget x\ncandidate old\n")
+	problems, absentRun, err := checkRun(dir, "head", "new")
+	if err != nil || absentRun {
+		t.Fatal(err, absentRun)
+	}
+	if !slices.Contains(problems, "identity names candidate old, not new") {
+		t.Fatalf("problems %v, want the older candidate named", problems)
+	}
+}
+
+// No ledger line accepts a crash, and a duplicate or unmatched line is a
+// problem.
+func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
+	out, dir := seed(t)
+	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) { finding(d)["message"] = "another message" })
+	rows, err := compareOut(out, "trio")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("rows %v, err %v, want one", rows, err)
+	}
+	reconcile(rows, nil, nil)
+	f, err := os.Create(filepath.Join(out, "trio.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeTSV(f, rows); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	ledger := filepath.Join(out, "accepted.tsv")
+	crash := "defaults\tseeded/target\texit\tcrash\t1\t3\ta rule"
+	write(t, ledger, tsvHeader+"\n"+rows[0].identity()+"\tthe rule\n"+rows[0].identity()+"\tthe rule\n"+crash+"\n")
+	l, problems, err := readLedgers(ledger, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := checkTSV(out, "trio", l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	problems = append(problems, found...)
+	for _, want := range []string{"a duplicate line", "a crash row, which nothing accepts", "matches no row", "rerun diff"} {
+		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, want) }) {
+			t.Errorf("problems %v, want one naming %q", problems, want)
+		}
+	}
+	if slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "blocking row") }) {
+		t.Errorf("problems %v: the accepted row blocks", problems)
+	}
+}

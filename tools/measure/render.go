@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -29,63 +30,82 @@ func cmdRenderCorpus(args []string) (int, error) {
 	if *out == "" {
 		return 2, fmt.Errorf("%w: render-corpus needs --out", errUsage)
 	}
+	if _, err := contract.Root(); err != nil {
+		return 1, err
+	}
 	fixtures, err := corpus.Load(contract.Corpus())
 	if err != nil {
 		return 1, err
 	}
 	var manifest strings.Builder
 	for i := range fixtures {
-		fixture := &fixtures[i]
-		for _, language := range slices.Sorted(slices.Values(fixture.Expect.Languages)) {
-			dir, err := filepath.Abs(filepath.Join(*out, fixture.Name, language))
-			if err != nil {
+		for _, language := range slices.Sorted(slices.Values(fixtures[i].Expect.Languages)) {
+			var digest string
+			if digest, err = renderOne(&fixtures[i], language, *out); err != nil {
 				return 1, err
 			}
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return 1, err
-			}
-			options, err := corpus.Render(fixture, language, dir)
-			if err != nil {
-				return 1, fmt.Errorf("fixture %s %s: %w", fixture.Name, language, err)
-			}
-			expect := "report"
-			if fixture.Expect.SetupFailure != nil {
-				expect = fixture.Expect.SetupFailure.Class
-			}
-			digest, err := treeDigest(dir)
-			if err != nil {
-				return 1, err
-			}
-			if err := os.WriteFile(filepath.Join(dir, "options"), []byte(strings.Join(options, "\n")+"\n"), 0o644); err != nil {
-				return 1, err
-			}
-			if err := os.WriteFile(filepath.Join(dir, "expect"), []byte(expect+"\n"), 0o644); err != nil {
-				return 1, err
-			}
-			fmt.Fprintf(&manifest, "%s\t%s\t%s\n", fixture.Name, language, digest)
+			fmt.Fprintf(&manifest, "%s\t%s\t%s\n", fixtures[i].Name, language, digest)
 		}
 	}
-	return 0, os.WriteFile(filepath.Join(*out, "manifest.tsv"), []byte(manifest.String()), 0o644)
+	return 0, os.WriteFile(filepath.Join(*out, "manifest.tsv"), []byte(manifest.String()), 0o600)
+}
+
+// expectReport is the expect file of a fixture whose runs answer with a
+// report.
+const expectReport = "report"
+
+// renderOne writes one fixture's rendering for language below out, with its
+// options and expect files, and returns the rendering's digest.
+func renderOne(fixture *corpus.Fixture, language, out string) (string, error) {
+	dir, err := filepath.Abs(filepath.Join(out, fixture.Name, language))
+	if err != nil {
+		return "", err
+	}
+	err = os.MkdirAll(dir, 0o755)
+	if err != nil {
+		return "", err
+	}
+	options, err := corpus.Render(fixture, language, dir)
+	if err != nil {
+		return "", fmt.Errorf("fixture %s %s: %w", fixture.Name, language, err)
+	}
+	expect := expectReport
+	if fixture.Expect.SetupFailure != nil {
+		expect = fixture.Expect.SetupFailure.Class
+	}
+	digest, err := treeDigest(dir)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "options"), []byte(strings.Join(options, "\n")+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "expect"), []byte(expect+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return digest, nil
 }
 
 // treeDigest is the SHA-256 of every file's slash path and SHA-256 below dir,
-// in path order.
+// in path order, read inside dir only.
 func treeDigest(dir string) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	fsys := root.FS()
 	h := sha256.New()
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() {
+			return walkErr
 		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
+		data, readErr := fs.ReadFile(fsys, p)
+		if readErr != nil {
+			return readErr
 		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(h, "%s %x\n", filepath.ToSlash(rel), sha256.Sum256(data))
+		fmt.Fprintf(h, "%s %x\n", p, sha256.Sum256(data))
 		return nil
 	})
-	return fmt.Sprintf("%x", h.Sum(nil)), err
+	return hex.EncodeToString(h.Sum(nil)), err
 }

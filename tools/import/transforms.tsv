@@ -64,7 +64,7 @@ internal/contract/census_schema_test.go	rewrite	package contract_test, beside in
 internal/contract/config_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/contract/config_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/contract/conformance_format_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
-internal/contract/contract.go	add	leaves unnamed the receivers its methods do not read
+internal/contract/contract.go	add	serves the repository's corpus, vector and example trees for tests and tools, with Root reporting a build that cannot find them; leaves unnamed the receivers its methods do not read
 internal/contract/contract_data_test.go	rewrite	compares vocab's verbs with cli.json on the members vocab carries
 internal/contract/contract_test.go	rewrite	package contract_test, beside internal/contract; reads the contract through internal/contract by its names below contract/; a local named contract renamed published, which shadowed the package
 internal/contract/corpus_format_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
@@ -385,7 +385,7 @@ internal/frontends/golang/testsupport/rerun/rerun_test.go	rewrite	import paths o
 internal/frontends/golang/testsupport/sandbox/sandbox_unix_test.go	rewrite	import paths of the one module
 internal/frontends/golang/testsupport/topology.go	rewrite	import paths of the one module
 internal/frontends/js/npm/__test-helpers__/fixtures.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted
-internal/frontends/js/npm/deadset-ignore.json	delete	the repository's one ignore file is the root deadset-ignore.json
+internal/frontends/js/npm/deadset-ignore.json	delete	moved to deadset-ignore.json
 internal/frontends/js/npm/deadset.json	delete	the repository's one configuration is the root deadset.json
 internal/frontends/js/npm/go.mod	add	sentinel module that keeps the Go tooling out of the npm package and its node_modules
 internal/frontends/js/npm/scripts/gen-contract.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted

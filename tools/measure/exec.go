@@ -31,7 +31,7 @@ func cmdExec(args []string) (int, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, command[0], command[1:]...)
+	cmd := exec.CommandContext(ctx, command[0], command[1:]...) //nolint:gosec // running the side command run.sh names is this verb's job
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, os.Stdout, os.Stderr
 	killGroup(cmd)
 	cmd.WaitDelay = 10 * time.Second
@@ -39,7 +39,7 @@ func cmdExec(args []string) (int, error) {
 	err := cmd.Run()
 	elapsed := time.Since(start).Seconds()
 	record := func(ext, value string) error {
-		return os.WriteFile(filepath.Join(*dir, *sideName+ext), []byte(value+"\n"), 0o644)
+		return os.WriteFile(filepath.Join(*dir, *sideName+ext), []byte(value+"\n"), 0o600)
 	}
 	if werr := record(".time", strconv.FormatFloat(elapsed, 'f', 3, 64)); werr != nil {
 		return 1, werr
@@ -52,8 +52,7 @@ func cmdExec(args []string) (int, error) {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return 0, record(".exit", "timeout")
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		return exitErr.ExitCode(), nil
 	}
 	return 0, err

@@ -26,7 +26,7 @@ const Version = "0.0.0-devel"
 
 // Answer is the proto reader's command line as the corpus runner drives it:
 // describe, analyze and print-retained, answered in process.
-func Answer(ctx context.Context, dir string, args []string) ([]byte, string, int) {
+func Answer(ctx context.Context, dir string, args []string) (stdout []byte, stderr string, code int) {
 	if len(args) == 0 {
 		return nil, "no verb", vocab.ExitUsage
 	}
@@ -37,9 +37,9 @@ func Answer(ctx context.Context, dir string, args []string) ([]byte, string, int
 	case "print-retained":
 		return nil, "", vocab.ExitClean
 	case "analyze":
-		var stderr bytes.Buffer
-		code := analyze(ctx, dir, args[1:], &stderr)
-		return nil, stderr.String(), code
+		var diagnostics bytes.Buffer
+		exit := analyze(ctx, dir, args[1:], &diagnostics)
+		return nil, diagnostics.String(), exit
 	}
 	return nil, "unknown verb " + args[0], vocab.ExitUsage
 }

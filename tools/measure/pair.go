@@ -4,12 +4,14 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,6 +54,10 @@ const (
 		`npm pack --silent --pack-destination "$DEST" > "$DEST/.packed" && mv "$DEST/$(cat "$DEST/.packed")" "$DEST/deadset-ts.tgz" && rm "$DEST/.packed"`
 )
 
+// pairCommands are the build commands every pair runs, in order. A manifest
+// records them as provenance; a rebuild runs these, never a manifest's.
+var pairCommands = []string{buildHost, buildGo, buildJS}
+
 func cmdPair(args []string) (int, error) {
 	flags := flag.NewFlagSet("pair", flag.ContinueOnError)
 	build := flags.String("build", "", "the tag to build a pair of")
@@ -65,76 +71,96 @@ func cmdPair(args []string) (int, error) {
 	if *dir == "" || (*build == "") == (*rebuild == "") || (*rebuild != "" && *manifestFile == "") {
 		return 2, fmt.Errorf("%w: pair needs --dir and either --build TAG or --rebuild TAG --manifest FILE", errUsage)
 	}
+	ctx := context.Background()
 	if *build != "" {
-		commit, err := gitOutput(*repo, "rev-parse", *build+"^{commit}")
-		if err != nil {
-			return 1, err
-		}
-		manifest := &pairManifest{
-			Tag: *build, Commit: commit,
-			Names:       map[string]string{"host": "deadset", "go": "deadset-go", "js": "deadset-ts"},
-			Invocation:  "run-dir",
-			Environment: pairEnvironment,
-			Commands:    []string{buildHost, buildGo, buildJS},
-		}
-		if err := buildPair(*repo, manifest, *dir); err != nil {
-			return 1, err
-		}
-		if manifest.Files, err = pairFiles(*dir); err != nil {
-			return 1, err
-		}
-		data, err := json.MarshalIndent(manifest, "", "  ")
-		if err != nil {
-			return 1, err
-		}
-		return 0, os.WriteFile(filepath.Join(*dir, "manifest.json"), append(data, '\n'), 0o644)
+		return 0, buildManifest(ctx, *repo, *build, *dir)
 	}
-	data, err := os.ReadFile(*manifestFile)
-	if err != nil {
-		return 1, err
-	}
-	var manifest pairManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return 1, fmt.Errorf("%s: %w", *manifestFile, err)
-	}
-	if manifest.Tag != *rebuild {
-		return 1, fmt.Errorf("%s records tag %s, not %s", *manifestFile, manifest.Tag, *rebuild)
-	}
-	if err := buildPair(*repo, &manifest, *dir); err != nil {
-		return 1, err
-	}
-	files, err := pairFiles(*dir)
-	if err != nil {
-		return 1, err
-	}
-	if problems := comparePair(manifest.Files, files); len(problems) > 0 {
-		return 1, fmt.Errorf("the rebuild of %s at %s differs from its manifest:\n%s", manifest.Tag, manifest.Commit, strings.Join(problems, "\n"))
-	}
-	return 0, nil
+	return 0, rebuildManifest(ctx, *repo, *rebuild, *manifestFile, *dir)
 }
 
-func gitOutput(repo string, args ...string) (string, error) {
-	out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).Output()
+// buildManifest builds the tag's pair into dir and writes its manifest there.
+func buildManifest(ctx context.Context, repo, tag, dir string) error {
+	commit, err := gitOutput(ctx, repo, "rev-parse", tag+"^{commit}")
+	if err != nil {
+		return err
+	}
+	manifest := &pairManifest{
+		Tag: tag, Commit: commit,
+		Names:       map[string]string{"host": "deadset", "go": "deadset-go", "js": "deadset-ts"},
+		Invocation:  "run-dir",
+		Environment: pairEnvironment,
+		Commands:    pairCommands,
+	}
+	err = buildPair(ctx, repo, commit, dir)
+	if err != nil {
+		return err
+	}
+	if manifest.Files, err = pairFiles(ctx, dir); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "manifest.json"), append(data, '\n'), 0o600)
+}
+
+// rebuildManifest rebuilds the tag's pair into dir and checks it against the
+// manifest: the tag must name the manifest's commit, and the manifest must
+// record this program's recipe.
+func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) error {
+	data, err := os.ReadFile(manifestFile)
+	if err != nil {
+		return err
+	}
+	var manifest pairManifest
+	if err = json.Unmarshal(data, &manifest); err != nil {
+		return fmt.Errorf("%s: %w", manifestFile, err)
+	}
+	if manifest.Tag != tag {
+		return fmt.Errorf("%s records tag %s, not %s", manifestFile, manifest.Tag, tag)
+	}
+	if !slices.Equal(manifest.Commands, pairCommands) || !maps.Equal(manifest.Environment, pairEnvironment) {
+		return fmt.Errorf("%s records another build recipe than this program's", manifestFile)
+	}
+	commit, err := gitOutput(ctx, repo, "rev-parse", tag+"^{commit}")
+	if err != nil {
+		return err
+	}
+	if commit != manifest.Commit {
+		return fmt.Errorf("tag %s names commit %s, and %s records %s", tag, commit, manifestFile, manifest.Commit)
+	}
+	err = buildPair(ctx, repo, commit, dir)
+	if err != nil {
+		return err
+	}
+	files, err := pairFiles(ctx, dir)
+	if err != nil {
+		return err
+	}
+	if problems := comparePair(manifest.Files, files); len(problems) > 0 {
+		return fmt.Errorf("the rebuild of %s at %s differs from its manifest:\n%s", manifest.Tag, manifest.Commit, strings.Join(problems, "\n"))
+	}
+	return nil
+}
+
+func gitOutput(ctx context.Context, repo string, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...).Output() //nolint:gosec // git with this program's own arguments
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
 
-// buildPair extracts the manifest's commit from repo, fetching it from origin
-// where repo lacks it, and runs the manifest's commands in it under its
-// environment, into dir.
-func buildPair(repo string, manifest *pairManifest, dir string) error {
-	if err := exec.Command("git", "-C", repo, "cat-file", "-e", manifest.Commit+"^{commit}").Run(); err != nil {
-		if out, err := exec.Command("git", "-C", repo, "fetch", "--no-tags", "origin", manifest.Commit).CombinedOutput(); err != nil {
-			return fmt.Errorf("git fetch origin %s: %w: %s", manifest.Commit, err, out)
-		}
-	}
+// buildPair extracts commit from repo and runs pairCommands in it under
+// pairEnvironment, into dir.
+func buildPair(ctx context.Context, repo, commit, dir string) error {
 	dest, err := filepath.Abs(dir)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(dest, "bin"), 0o755); err != nil {
+	err = os.MkdirAll(filepath.Join(dest, "bin"), 0o755)
+	if err != nil {
 		return err
 	}
 	src, err := os.MkdirTemp("", "measure-pair-")
@@ -142,54 +168,65 @@ func buildPair(repo string, manifest *pairManifest, dir string) error {
 		return err
 	}
 	defer os.RemoveAll(src)
-	archive := exec.Command("git", "-C", repo, "archive", manifest.Commit)
-	extract := exec.Command("tar", "-x", "-C", src)
-	if extract.Stdin, err = archive.StdoutPipe(); err != nil {
+	err = extractCommit(ctx, repo, commit, src)
+	if err != nil {
 		return err
-	}
-	if err := extract.Start(); err != nil {
-		return err
-	}
-	if err := archive.Run(); err != nil {
-		return fmt.Errorf("git archive %s: %w", manifest.Commit, err)
-	}
-	if err := extract.Wait(); err != nil {
-		return fmt.Errorf("tar -x: %w", err)
 	}
 	env := append(os.Environ(), "DEST="+dest)
-	for _, k := range slices.Sorted(func(yield func(string) bool) {
-		for k := range manifest.Environment {
-			if !yield(k) {
-				return
-			}
-		}
-	}) {
-		env = append(env, k+"="+manifest.Environment[k])
+	for _, k := range slices.Sorted(maps.Keys(pairEnvironment)) {
+		env = append(env, k+"="+pairEnvironment[k])
 	}
-	for _, command := range manifest.Commands {
+	for _, command := range pairCommands {
 		if command == buildJS {
-			if _, err := os.Stat(filepath.Join(src, "internal/frontends/js/npm/package.json")); err != nil {
+			if _, statErr := os.Stat(filepath.Join(src, "internal", "frontends", "js", "npm", "package.json")); statErr != nil {
 				continue
 			}
 		}
-		cmd := exec.Command("sh", "-c", command)
+		cmd := exec.CommandContext(ctx, "sh", "-c", command)
 		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = src, env, os.Stderr, os.Stderr
-		if err := cmd.Run(); err != nil {
+		if err = cmd.Run(); err != nil {
 			return fmt.Errorf("%s: %w", command, err)
 		}
 	}
 	return nil
 }
 
+// extractCommit writes commit's tree into src, fetching the commit from
+// origin where repo lacks it.
+func extractCommit(ctx context.Context, repo, commit, src string) error {
+	if exec.CommandContext(ctx, "git", "-C", repo, "cat-file", "-e", commit+"^{commit}").Run() != nil {
+		if out, err := exec.CommandContext(ctx, "git", "-C", repo, "fetch", "--no-tags", "origin", commit).CombinedOutput(); err != nil {
+			return fmt.Errorf("git fetch origin %s: %w: %s", commit, err, out)
+		}
+	}
+	archive := exec.CommandContext(ctx, "git", "-C", repo, "archive", commit)
+	extract := exec.CommandContext(ctx, "tar", "-x", "-C", src)
+	var err error
+	if extract.Stdin, err = archive.StdoutPipe(); err != nil {
+		return err
+	}
+	err = extract.Start()
+	if err != nil {
+		return err
+	}
+	if err = archive.Run(); err != nil {
+		return fmt.Errorf("git archive %s: %w", commit, err)
+	}
+	if err = extract.Wait(); err != nil {
+		return fmt.Errorf("tar -x: %w", err)
+	}
+	return nil
+}
+
 // pairFiles is every built file of a pair directory with its identity.
-func pairFiles(dir string) ([]pairFile, error) {
+func pairFiles(ctx context.Context, dir string) ([]pairFile, error) {
 	var files []pairFile
 	executables, err := filepath.Glob(filepath.Join(dir, "bin", "*"))
 	if err != nil {
 		return nil, err
 	}
 	for _, name := range executables {
-		out, err := exec.Command("go", "version", "-m", name).Output()
+		out, err := exec.CommandContext(ctx, "go", "version", "-m", name).Output()
 		if err != nil {
 			return nil, fmt.Errorf("go version -m %s: %w", name, err)
 		}
@@ -239,6 +276,10 @@ func moduleLines(out string) []string {
 	return lines
 }
 
+// maxPackedFile bounds what tarballIdentity reads of one packed file; the
+// package's largest file is a few MiB.
+const maxPackedFile = 256 << 20
+
 // tarballIdentity is the tarball's build-id.json where it packs one, and the
 // path and SHA-256 of each file it packs.
 func tarballIdentity(name string) ([]string, error) {
@@ -262,7 +303,7 @@ func tarballIdentity(name string) ([]string, error) {
 			return nil, err
 		}
 		var buf bytes.Buffer
-		if _, err := io.Copy(&buf, reader); err != nil {
+		if _, err := io.Copy(&buf, io.LimitReader(reader, maxPackedFile)); err != nil {
 			return nil, err
 		}
 		if strings.HasSuffix(header.Name, "/build-id.json") {

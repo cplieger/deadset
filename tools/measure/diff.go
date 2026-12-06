@@ -13,6 +13,9 @@ import (
 	"strings"
 )
 
+// headSide is the side every comparison holds the others against.
+const headSide = "head"
+
 // legs are the settings legs run.sh writes, each a directory of $OUT.
 var legs = []string{"defaults", "possible", "cap1"}
 
@@ -52,8 +55,7 @@ func targetDirs(legDir string) ([]string, error) {
 }
 
 // compareOut is every row between the head side and the side against, in
-// every leg and target under out. A target where exactly one of the two ran
-// is a missing row.
+// every leg and target under out.
 func compareOut(out, against string) ([]row, error) {
 	var rows []row
 	for _, leg := range legs {
@@ -62,28 +64,54 @@ func compareOut(out, against string) ([]row, error) {
 			return nil, err
 		}
 		for _, target := range dirs {
-			dir := filepath.Join(out, leg, filepath.FromSlash(target))
-			before, okBefore, err := readSide(dir, against)
+			found, err := compareDir(out, leg, target, against)
 			if err != nil {
 				return nil, err
 			}
-			after, okAfter, err := readSide(dir, "head")
-			if err != nil {
-				return nil, err
-			}
-			switch {
-			case !okBefore && !okAfter:
-				continue
-			case !okBefore:
-				rows = append(rows, row{Leg: leg, Target: target, Subject: "side " + against, Class: classMissing, Before: absent, After: "ran"})
-			case !okAfter:
-				rows = append(rows, row{Leg: leg, Target: target, Subject: "side head", Class: classMissing, Before: "ran", After: absent})
-			default:
-				rows = append(rows, compareTarget(leg, target, before, after)...)
-			}
+			rows = append(rows, found...)
 		}
 	}
 	return rows, nil
+}
+
+// compareDir is every row between the head side and the side against in one
+// leg and target. A target where exactly one of the two ran is a missing row.
+func compareDir(out, leg, target, against string) ([]row, error) {
+	expect, err := expectOf(out, target)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(out, leg, filepath.FromSlash(target))
+	before, okBefore, err := readSide(dir, against)
+	if err != nil {
+		return nil, err
+	}
+	after, okAfter, err := readSide(dir, headSide)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !okBefore && !okAfter:
+		return nil, nil
+	case !okBefore:
+		return []row{{Leg: leg, Target: target, Subject: "side " + against, Class: classMissing, Before: absent, After: "ran"}}, nil
+	case !okAfter:
+		return []row{{Leg: leg, Target: target, Subject: "side head", Class: classMissing, Before: "ran", After: absent}}, nil
+	}
+	return compareTarget(leg, target, expect, before, after), nil
+}
+
+// expectOf is what render-corpus wrote a corpus target declares, empty for
+// any other target.
+func expectOf(out, target string) (string, error) {
+	if !strings.HasPrefix(target, "corpus/") {
+		return "", nil
+	}
+	data, err := os.ReadFile(filepath.Join(out, "targets", filepath.FromSlash(target), "expect"))
+	if err != nil {
+		return "", fmt.Errorf("corpus target %s: %w", target, err)
+	}
+	return strings.TrimSpace(string(data)), nil
 }
 
 // tsvField keeps a value on one TSV line.
@@ -91,22 +119,28 @@ func tsvField(s string) string {
 	return strings.NewReplacer("\\", "\\\\", "\t", "\\t", "\n", "\\n", "\r", "\\r").Replace(s)
 }
 
-func (r row) identity() string {
+func (r *row) identity() string {
 	return strings.Join([]string{tsvField(r.Leg), tsvField(r.Target), tsvField(r.Subject), tsvField(r.Class), tsvField(r.Before), tsvField(r.After)}, "\t")
 }
 
-func (r row) line() string {
+func (r *row) line() string {
 	return r.identity() + "\t" + tsvField(r.Rule) + "\t" + r.Status
 }
 
-// listed reads a TSV of rows (accepted.tsv, expect-prev.tsv): leg, target,
-// subject, class, before, after, then the rule and any further columns. A
-// line starting with # is a comment, and the first line may be the header.
-// It returns each row's rule by the row's first six columns.
-func listed(name string) (map[string]string, error) {
-	held := map[string]string{}
+// ledgerLine is one row line of a ledger: its line number, the row's first
+// six columns and its rule.
+type ledgerLine struct {
+	id, rule string
+	n        int
+}
+
+// ledgerLines reads a TSV of rows (accepted.tsv, expect-prev.tsv): leg,
+// target, subject, class, before, after, then the rule and any further
+// columns. A line starting with # is a comment, and the first line may be the
+// header. An empty name is an empty ledger.
+func ledgerLines(name string) ([]ledgerLine, error) {
 	if name == "" {
-		return held, nil
+		return nil, nil
 	}
 	f, err := os.Open(name)
 	if err != nil {
@@ -115,6 +149,7 @@ func listed(name string) (map[string]string, error) {
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 1<<20), 1<<24)
+	var lines []ledgerLine
 	for n := 1; scanner.Scan(); n++ {
 		line := scanner.Text()
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "leg\t") {
@@ -124,19 +159,36 @@ func listed(name string) (map[string]string, error) {
 		if len(cols) < 7 {
 			return nil, fmt.Errorf("%s:%d: %d columns, want at least 7 (leg, target, subject, class, before, after, rule)", name, n, len(cols))
 		}
-		held[strings.Join(cols[:6], "\t")] = cols[6]
+		lines = append(lines, ledgerLine{id: strings.Join(cols[:6], "\t"), rule: cols[6], n: n})
 	}
-	return held, scanner.Err()
+	return lines, scanner.Err()
 }
 
-// reconcile sets each row's status: a raised row always blocks; any other
-// row an identical acceptance or expectation line names takes that line's
-// rule; every other row blocks.
+// listed is each ledger row's rule by the row's first six columns.
+func listed(name string) (map[string]string, error) {
+	lines, err := ledgerLines(name)
+	if err != nil {
+		return nil, err
+	}
+	held := make(map[string]string, len(lines))
+	for _, l := range lines {
+		held[l.id] = l.rule
+	}
+	return held, nil
+}
+
+// blockedClasses are the classes no ledger line accepts or expects: an added
+// risk to a user, which a change must remove rather than record.
+var blockedClasses = []string{classRaised, classCrash, classHang, classRefused}
+
+// reconcile sets each row's status: a row of a blocked class always blocks;
+// any other row an identical acceptance or expectation line names takes that
+// line's rule; every other row blocks.
 func reconcile(rows []row, accepted, expected map[string]string) {
 	for i := range rows {
 		r := &rows[i]
 		r.Status = statusBlocking
-		if r.Class == classRaised {
+		if slices.Contains(blockedClasses, r.Class) {
 			continue
 		}
 		if rule, ok := accepted[r.identity()]; ok {
@@ -150,9 +202,9 @@ func reconcile(rows []row, accepted, expected map[string]string) {
 func writeTSV(w io.Writer, rows []row) (blocking int, err error) {
 	bw := bufio.NewWriter(w)
 	fmt.Fprintln(bw, tsvHeader)
-	for _, r := range rows {
-		fmt.Fprintln(bw, r.line())
-		if r.Status == statusBlocking {
+	for i := range rows {
+		fmt.Fprintln(bw, rows[i].line())
+		if rows[i].Status == statusBlocking {
 			blocking++
 		}
 	}

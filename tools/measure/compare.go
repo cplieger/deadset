@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,14 +53,19 @@ type row struct {
 
 // side is what one side wrote for one leg and target.
 type side struct {
-	report    map[string]any
 	reportErr error
-	sarif     any
 	sarifErr  error
-	text      []byte
-	hasText   bool
+	report    map[string]any
+	sarif     any
+	// analyzers are each analyzer's own report by its name, which a corpus
+	// run keeps beside the published one.
+	analyzers map[string]map[string]any
 	exit      string
+	stepExit  string
+	class     string
+	text      []byte
 	seconds   float64
+	hasText   bool
 	hasTime   bool
 }
 
@@ -89,6 +95,9 @@ func readSide(dir, name string) (*side, bool, error) {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, false, err
 	}
+	if err := readExtras(s, dir, name); err != nil {
+		return nil, false, err
+	}
 	if data, err := os.ReadFile(filepath.Join(dir, name+".time")); err == nil {
 		s.seconds, err = strconv.ParseFloat(strings.TrimSpace(string(data)), 64)
 		if err != nil {
@@ -99,6 +108,40 @@ func readSide(dir, name string) (*side, bool, error) {
 		return nil, false, err
 	}
 	return s, true, nil
+}
+
+// readExtras reads the outputs only some runs write: each analyzer's own
+// report, the diagnostic class and ci's step exit.
+func readExtras(s *side, dir, name string) error {
+	reports, err := filepath.Glob(filepath.Join(dir, name+".analyzer.*.json"))
+	if err != nil {
+		return err
+	}
+	for _, file := range reports {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		doc, err := decodeObject(data)
+		if err != nil {
+			return fmt.Errorf("%s: %w", file, err)
+		}
+		if s.analyzers == nil {
+			s.analyzers = map[string]map[string]any{}
+		}
+		s.analyzers[strings.TrimSuffix(strings.TrimPrefix(filepath.Base(file), name+".analyzer."), ".json")] = doc
+	}
+	for _, one := range []struct {
+		to  *string
+		ext string
+	}{{&s.class, ".class"}, {&s.stepExit, ".step.exit"}} {
+		data, err := os.ReadFile(filepath.Join(dir, name+one.ext))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		*one.to = strings.TrimSpace(string(data))
+	}
+	return nil
 }
 
 func decodeValue(data []byte) (any, error) {
@@ -158,13 +201,16 @@ func (c *collector) add(subject, class, before, after string) {
 }
 
 // compareTarget is every row between the before and after sides of one leg
-// and target.
-func compareTarget(leg, target string, before, after *side) []row {
+// and target; expect is what a corpus fixture declares a run answers ("report"
+// or its setup failure class), empty for a repository target.
+func compareTarget(leg, target, expect string, before, after *side) []row {
 	c := &collector{leg: leg, target: target}
 	compareOutcome(c, before, after)
+	compareExpect(c, expect, before, after)
 	if before.report != nil && after.report != nil {
-		compareReports(c, before.report, after.report)
+		compareReports(c, "", before.report, after.report)
 	}
+	compareAnalyzers(c, before, after)
 	compareSARIF(c, before, after)
 	compareText(c, before, after)
 	return c.rows
@@ -181,30 +227,51 @@ func compareOutcome(c *collector, before, after *side) {
 		c.add("exit", classHang, before.exit, after.exit)
 		return
 	}
-	if before.hasTime && after.hasTime && ((after.seconds > hangSeconds && before.seconds <= hangSeconds) ||
-		(after.seconds > hangFactor*before.seconds && after.seconds-before.seconds > hangFloorSec)) {
+	compareTime(c, before, after)
+	compareExit(c, before.exit, after.exit)
+	compareOutputs(c, before, after)
+}
+
+// compareTime rows a head run the hang rule names.
+func compareTime(c *collector, before, after *side) {
+	if !before.hasTime || !after.hasTime {
+		return
+	}
+	if (after.seconds > hangSeconds && before.seconds <= hangSeconds) ||
+		(after.seconds > hangFactor*before.seconds && after.seconds-before.seconds > hangFloorSec) {
 		c.add("time", classHang, strconv.FormatFloat(before.seconds, 'f', 1, 64), strconv.FormatFloat(after.seconds, 'f', 1, 64))
 	}
-	if !slices.Contains(knownExits, after.exit) {
-		c.add("exit", classCrash, before.exit, after.exit)
-	} else if after.exit != before.exit {
-		class := classChanged
-		switch {
-		case after.exit == "2":
-			class = classRefused
-		case after.exit == "3":
-			class = classCrash
-		}
-		c.add("exit", class, before.exit, after.exit)
+}
+
+// compareExit rows an exit no finished run writes, and a changed exit.
+func compareExit(c *collector, before, after string) {
+	if !slices.Contains(knownExits, after) {
+		c.add("exit", classCrash, before, after)
+		return
 	}
+	if after == before {
+		return
+	}
+	class := classChanged
+	switch after {
+	case "2":
+		class = classRefused
+	case "3":
+		class = classCrash
+	}
+	c.add("exit", class, before, after)
+}
+
+// compareOutputs rows a missing or malformed report or SARIF document, a
+// missing text rendering and a changed ci step exit.
+func compareOutputs(c *collector, before, after *side) {
 	for _, out := range []struct {
-		name      string
-		had, has  bool
-		badBefore error
-		badAfter  error
+		badBefore, badAfter error
+		name                string
+		had, has            bool
 	}{
-		{"report", before.report != nil, after.report != nil, before.reportErr, after.reportErr},
-		{"sarif", before.sarif != nil, after.sarif != nil, before.sarifErr, after.sarifErr},
+		{before.reportErr, after.reportErr, "report", before.report != nil, after.report != nil},
+		{before.sarifErr, after.sarifErr, "sarif", before.sarif != nil, after.sarif != nil},
 	} {
 		if out.badAfter != nil {
 			c.add(out.name, classCrash, "", "malformed: "+out.badAfter.Error())
@@ -221,6 +288,57 @@ func compareOutcome(c *collector, before, after *side) {
 	}
 	if before.hasText != after.hasText {
 		c.add("text", classMissing, present(before.hasText), present(after.hasText))
+	}
+	if before.stepExit != after.stepExit {
+		c.add("step exit", classChanged, before.stepExit, after.stepExit)
+	}
+}
+
+// compareExpect rows a side that answered a fixture other than as the fixture
+// declares: with no report where it expects one, or with another diagnostic
+// class than its setup failure. The head's row is a crash; the reference's
+// is missing, since the comparison then has no answer to hold the head to.
+func compareExpect(c *collector, expect string, before, after *side) {
+	if expect == "" {
+		return
+	}
+	for _, one := range []struct {
+		name  string
+		s     *side
+		class string
+	}{{"reference", before, classMissing}, {headSide, after, classCrash}} {
+		switch {
+		case expect == expectReport && one.s.report == nil && len(one.s.analyzers) == 0:
+			c.add("expect "+one.name, one.class, expectReport, "no report: "+one.s.class)
+		case expect != expectReport && one.s.class != "setup failure: "+expect:
+			c.add("expect "+one.name, one.class, "setup failure: "+expect, one.s.class)
+		}
+	}
+	if before.class != after.class {
+		c.add("class", classChanged, before.class, after.class)
+	}
+}
+
+// compareAnalyzers compares each analyzer's own report the two sides kept.
+func compareAnalyzers(c *collector, before, after *side) {
+	names := map[string]bool{}
+	for name := range before.analyzers {
+		names[name] = true
+	}
+	for name := range after.analyzers {
+		names[name] = true
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		b, hasB := before.analyzers[name]
+		a, hasA := after.analyzers[name]
+		switch {
+		case hasB && hasA:
+			compareReports(c, "analyzer "+name+" ", b, a)
+		case hasB:
+			c.add("analyzer "+name, classMissing, "present", absent)
+		default:
+			c.add("analyzer "+name, classChanged, absent, "present")
+		}
 	}
 }
 
@@ -273,15 +391,17 @@ func memberClass(member string) string {
 	return classChanged
 }
 
-func compareReports(c *collector, beforeDoc, afterDoc map[string]any) {
+// compareReports rows every difference between two reports, each subject
+// after prefix.
+func compareReports(c *collector, prefix string, beforeDoc, afterDoc map[string]any) {
 	before, after := normalizeReport(beforeDoc), normalizeReport(afterDoc)
 	for _, section := range findingSections {
-		compareFindings(c, section, objects(before[section]), objects(after[section]))
+		compareFindings(c, prefix+section, objects(before[section]), objects(after[section]))
 		delete(before, section)
 		delete(after, section)
 	}
 	for _, member := range unionKeys(before, after) {
-		diffValue(c, "report."+member, memberClass(member), before[member], after[member], has(before, member), has(after, member))
+		diffValue(c, prefix+"report."+member, memberClass(member), before[member], after[member], has(before, member), has(after, member))
 	}
 }
 
@@ -387,8 +507,9 @@ func pairFindings(before, after []map[string]any, same func(map[string]any) stri
 		return out
 	}
 	b, a := group(before), group(after)
-	out := []pairing{}
-	for _, k := range unionKeys(toAny(b), toAny(a)) {
+	keys := unionKeys(toAny(b), toAny(a))
+	out := make([]pairing, 0, len(keys))
+	for _, k := range keys {
 		p := pairing{key: k}
 		left, right := slices.Clone(b[k]), slices.Clone(a[k])
 		slices.SortFunc(left, order)
