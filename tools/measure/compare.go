@@ -603,17 +603,20 @@ func toAny[V any](m map[string]V) map[string]any {
 
 // analyzerLine is the text rendering's line naming one merged analyzer's
 // version and digest, the allowance's fields; only its name is compared.
-// sarifLine names the SARIF file under the run directory, which the harness
-// makes afresh for every run; only the file's name below it is compared.
+// sarifLine and centralLine name files under the work directory, which the
+// harness makes afresh for every run, as ci does for every job; only the
+// file's name below it is compared.
 var (
 	analyzerLine = regexp.MustCompile(`^analyzer (\S+) \S+ sha256:[0-9a-f]{64}$`)
 	sarifLine    = regexp.MustCompile(`^sarif /.*/(report\.json\.sarif)$`)
+	centralLine  = regexp.MustCompile(`^(target\.kind \S+) \(central: /.*/(central\.json)\)$`)
 )
 
 func normalizeText(text []byte) []string {
 	lines := strings.Split(string(text), "\n")
 	for i, line := range lines {
 		line = analyzerLine.ReplaceAllString(line, "analyzer $1 <version> <digest>")
+		line = centralLine.ReplaceAllString(line, "$1 (central: <work-dir>/$2)")
 		lines[i] = sarifLine.ReplaceAllString(line, "sarif <run-dir>/$1")
 	}
 	return lines

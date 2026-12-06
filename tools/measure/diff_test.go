@@ -219,7 +219,8 @@ func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	if changed == string(text) {
 		t.Fatal("the seeded text names no analyzer line or SARIF path to change")
 	}
-	write(t, filepath.Join(dir, "head.text"), changed)
+	write(t, filepath.Join(dir, "trio.text"), "target.kind library (central: /tmp/tmp.a/deadset.b/central.json)\n"+string(text))
+	write(t, filepath.Join(dir, "head.text"), "target.kind library (central: /tmp/tmp.c/deadset.d/central.json)\n"+changed)
 	rows, err := compareOut(out, "trio")
 	if err != nil {
 		t.Fatal(err)
