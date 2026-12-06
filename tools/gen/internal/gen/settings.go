@@ -588,8 +588,8 @@ func (c *configContext) configVocab(rows []configKey, maxBytes *value) ([]byte, 
 		if g.Versions != nil {
 			low, high = g.Versions.Min, g.Versions.Max
 		}
-		w.f("{ID: %q, Plugin: %q, Language: %s, Header: %q, RuntimeImport: %q, Cell: %q, VersionMin: %q, VersionMax: %q, Major: %d, Registration: %s},\n",
-			g.ID, g.Plugin, languageIdent(g.Language), g.Header, g.RuntimeImport, g.Cell, low, high, g.Major, goStrings(g.Roles.Registration))
+		w.f("{ID: %q, Plugin: %q, Language: %s, Header: %q, RuntimeImport: %q, Cell: %q, VersionMin: %q, VersionMax: %q, Registration: %s},\n",
+			g.ID, g.Plugin, languageIdent(g.Language), g.Header, g.RuntimeImport, g.Cell, low, high, goStrings(g.Roles.Registration))
 	}
 	w.f("}\n\nvar protoPlugins = %s\n\nvar httpExposurePlugins = %s\n", goStrings(c.generators.plugins()), goStrings(c.generators.HTTPExposurePlugins))
 	w.f("\n// The keys of the closed configuration key list, by their dotted paths.\nconst (\n")
@@ -615,7 +615,7 @@ func (c *configContext) configVocab(rows []configKey, maxBytes *value) ([]byte, 
 }
 
 func (c *configContext) configKeyRow(w *writer, r *configKey) {
-	w.f("{\nKey: %s,\nRole: Role%s,\nOwner: %q,\nReadBy: %s,\nDelivered: %s,\n", c.keyIdent(r.key), ident(r.role), r.owner,
+	w.f("{\nKey: %s,\nRole: Role%s,\nReadBy: %s,\nDelivered: %s,\n", c.keyIdent(r.key), ident(r.role),
 		goConsts("Language", r.readBy, languageIdent), goConsts("Language", r.delivered, languageIdent))
 	for _, m := range []struct{ name, text string }{
 		{"Default", compact(r.def)}, {"Value", compact(r.val)}, {"KeyPattern", r.keyPattern},
@@ -634,9 +634,6 @@ func (c *configContext) configKeyRow(w *writer, r *configKey) {
 	}
 	if len(r.perLanguage) > 0 {
 		w.f("PerLanguage: %s,\n", goConsts("Language", r.perLanguage, languageIdent))
-	}
-	if r.required {
-		w.f("Required: true,\n")
 	}
 	w.f("},\n")
 }

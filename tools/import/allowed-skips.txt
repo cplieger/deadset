@@ -1,0 +1,103 @@
+#1 The go test skips this repository allows, as "<package> <test>" lines that
+#2 `go test -json ./...` skips, checked with comm -23 against this sorted file.
+#3 no test files: contract, internal/corpus/stub, golang/gotypes, golang/hostwire, golang/resolve, golang/testsupport/deadline, tools/corpus, tools/gen
+#4 an unreadable-entry case where a mode of 0 leaves the entry readable to root (cmd/deadset-go, golang/load, golang/matrix)
+#5 cmd/deadset-go TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant: the volume keeps the case of a name
+#6 cmd/deadset-go TestPublishedBaselineVectors: the vector is a round of another language's analyzer
+#7 internal/corpus TestCorpus/dead-store-overwritten-on-every-branch, member-held-only-by-a-possible-class: the fixture is pending
+#8 TestRegenerateProtoFixtures, TestRegenerateProtocOracle: regenerators that run only where their tools are set
+#9 internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange: the case carries no record the planted field changes
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_directory_the_load_reads_and_the_user_cannot_list
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open_in_a_package
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open_in_a_package_no_exemption_keeps
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_testdata_directory_the_user_cannot_list
+github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/the_directory_of_the_only_go_file
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/backslash-in-a-file-name
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/component-file-rows
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/existing-document-not-a-baseline
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/line-separator-written-by-typescript
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/one-document-written-by-typescript
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/third-scheme-rows-kept
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/typescript-parameters
+github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/typescript-rows
+github.com/cplieger/deadset/v2/contract 
+github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten-on-every-branch/go
+github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten-on-every-branch/ts
+github.com/cplieger/deadset/v2/internal/corpus TestCorpus/member-held-only-by-a-possible-class/go
+github.com/cplieger/deadset/v2/internal/corpus TestRegenerateProtoFixtures
+github.com/cplieger/deadset/v2/internal/corpus/stub 
+github.com/cplieger/deadset/v2/internal/frontends/golang/gotypes 
+github.com/cplieger/deadset/v2/internal/frontends/golang/hostwire 
+github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/a_directory_the_user_cannot_list
+github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/a_go_file_the_user_cannot_open
+github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/a_module_holding_no_go_file_beside_a_directory_the_user_cannot_list
+github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/the_directory_of_the_only_go_file
+github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/the_directory_of_the_only_module
+github.com/cplieger/deadset/v2/internal/frontends/golang/matrix TestDeriveReadsOnlyTheRegularGoFilesOfTheTree/a_file_the_user_cannot_open
+github.com/cplieger/deadset/v2/internal/frontends/golang/resolve 
+github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline 
+github.com/cplieger/deadset/v2/internal/frontends/proto/proto TestRegenerateProtocOracle
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-all-unreferenced_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-and-declared-edge-one-fixpoint_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-and-declared-edge-one-fixpoint_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-and-declared-edge-promoted-once_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-blocked-carried-findings-share-a-line_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-cap-lowers-class_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-carried-edge-side-dropped_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-closed-cap-keeps-certain_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-consumer-live_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-consumer-live_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-consumer-via-implementer_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-container-keeps-no-member_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-fallback-suffix-match_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-fallback-types-scope_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-implementer-dead_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-implementer-finding-beside-report-findings_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-implementer-live-is-no-call_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-implementer-via-implementer_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-implementer-without-schema-record_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-implementer-without-schema-record_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-go-with-proto_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-go-with-proto_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-lowers-class_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-withheld-container_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-withheld-container_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-withheld-rpc_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-withheld-rpc_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-withheld_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-library-language-withheld_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-match-by-schema-file_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-member-folds-into-container_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-member-keeps-container-live_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-member-keeps-container-live_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-mixed-report-with-proto_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-mixed-report-with-proto_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-neutral-unbound_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-neutral-unbound_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-proto-only-target_a_configuration's_id
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-proto-only-target_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-proto-only-target_target_kind
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-proto-only-target_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-schema-finding-with-components_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-shared-carried-finding-one-component_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-shared-carried-finding_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-shared-carried-findings-share-a-line_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-stale-edge-beside-schema-finding_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-two-languages-one-live_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-two-languages-one-live_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-unevaluated-reads-live_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-unevaluated-reads-live_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-union-confidence_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-unsupported-note_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-unsupported-note_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-uses-keeps-type-live_a_test_file_rule
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-uses-keeps-type-live_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/ignore-file-shared-by-two-languages_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/pending-member-on-a-second-edge_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/pending-pair-live_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/target-kinds-of-two-languages_the_carried_analyzer
+github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/test-file-rule-counted-two-ways_the_carried_analyzer
+github.com/cplieger/deadset/v2/tools/corpus 
+github.com/cplieger/deadset/v2/tools/gen 

@@ -37,7 +37,6 @@ const (
 type ConfigKey struct {
 	Key         Key
 	Role        Role
-	Owner       string
 	Default     string
 	Value       string
 	KeyPattern  string
@@ -47,7 +46,6 @@ type ConfigKey struct {
 	Delivered   []Language
 	Values      []string
 	PerLanguage []Language
-	Required    bool
 }
 
 // ReadIn reports whether the analysis of one language reads the key.
@@ -196,7 +194,6 @@ type GeneratorRow struct {
 	VersionMin    string
 	VersionMax    string
 	Registration  []string
-	Major         int
 }
 
 // GeneratorRows returns every generator row in document order, the order a

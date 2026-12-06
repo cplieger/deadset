@@ -9,9 +9,8 @@ import (
 // Finding is one finding a run would produce were no record there, as far as
 // the ledger reads it.
 type Finding struct {
-	Code       vocab.Code
-	SymbolKind string
-	Ref        string
+	Code vocab.Code
+	Ref  string
 
 	// Holder is the reference of the declaration holding the part the finding
 	// is about, where that part has a reference of its own, and empty otherwise.

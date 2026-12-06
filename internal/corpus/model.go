@@ -22,7 +22,6 @@ const (
 	DocumentPath       = "corpus/corpus.json"
 	ExpectSchemaPath   = "corpus/expect.schema.json"
 	ManifestSchemaPath = "corpus/fixture.schema.json"
-	GapsSchemaPath     = "corpus/conformance.schema.json"
 	ResultsSchemaPath  = "corpus/conformance-results.schema.json"
 	FixturesDir        = "corpus/fixtures"
 	ExpectFile         = "expect.json"

@@ -201,12 +201,12 @@ func TestAnalyzerVerbsGiveEachLanguageItsOptionList(t *testing.T) {
 				t.Fatalf("Setup: analyzer verb %q options = %s, want a list per language: %v", v.Verb, v.Options, err)
 			}
 			if options, served := byLanguage[string(language)]; served {
-				want = append(want, fmt.Sprintf("%s %s %v %q", v.Verb, v.Stdout, v.ExitCodes, options))
+				want = append(want, fmt.Sprintf("%s %v %q", v.Verb, v.ExitCodes, options))
 			}
 		}
 		var got []string
 		for _, v := range vocab.AnalyzerVerbs(language) {
-			got = append(got, fmt.Sprintf("%s %s %v %q", v.Name, v.Stdout, v.ExitCodes, v.Options))
+			got = append(got, fmt.Sprintf("%s %v %q", v.Name, v.ExitCodes, v.Options))
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("vocab.AnalyzerVerbs(%s) =\n%s\nwant cli.json's\n%s", language, strings.Join(got, "\n"), strings.Join(want, "\n"))

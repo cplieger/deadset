@@ -20,7 +20,6 @@ type (
 		Exemptions []struct {
 			RetainsKinds map[string][]string `json:"retains_kinds"`
 			Class        string              `json:"class"`
-			Confidence   string              `json:"confidence"`
 			Languages    []string            `json:"languages"`
 		} `json:"exemptions"`
 	}
@@ -70,7 +69,6 @@ type (
 		Roles         struct {
 			Registration []string `json:"registration"`
 		} `json:"roles"`
-		Major int `json:"major"`
 	}
 	confidenceDoc struct {
 		Evidence []evidenceRow `json:"evidence"`
@@ -80,11 +78,10 @@ type (
 	}
 	cliDoc struct {
 		Options []struct {
-			Option     string `json:"option"`
-			Value      string `json:"value"`
-			Setting    string `json:"setting"`
-			Summary    string `json:"summary"`
-			Repeatable bool   `json:"repeatable"`
+			Option  string `json:"option"`
+			Value   string `json:"value"`
+			Setting string `json:"setting"`
+			Summary string `json:"summary"`
 		} `json:"options"`
 		Products []struct {
 			Role  string          `json:"role"`
@@ -98,7 +95,6 @@ type (
 	verbRow struct {
 		Verb      string   `json:"verb"`
 		Summary   string   `json:"summary"`
-		Stdout    string   `json:"stdout"`
 		Options   []string `json:"options"`
 		ExitCodes []int    `json:"exit_codes"`
 	}
@@ -218,7 +214,7 @@ func (d *vocabDocs) kindRows(w *writer) error {
 			return err
 		}
 	}
-	w.f("}\n\nvar families = []Family{\n")
+	w.f("}\n\n")
 	keyLength := 0
 	for i := range d.kinds.Ranges {
 		r := &d.kinds.Ranges[i]
@@ -227,9 +223,8 @@ func (d *vocabDocs) kindRows(w *writer) error {
 			return fmt.Errorf("%s: the range %s to %s has a family key of another length", kindsPath, r.Start, r.End)
 		}
 		keyLength = len(key)
-		w.f("{Key: %q, Name: %q, Title: %q, Question: %q, Status: %q},\n", key, r.Family, r.Title, r.Question, r.Status)
 	}
-	w.f("}\n\n// FamilyKeyLength is the length of a key naming a whole family.\nconst FamilyKeyLength = %d\n\n", keyLength)
+	w.f("// FamilyKeyLength is the length of a key naming a whole family.\nconst FamilyKeyLength = %d\n\n", keyLength)
 	return nil
 }
 
@@ -299,7 +294,7 @@ func (d *vocabDocs) exemptionRows(w *writer) {
 	w.f(")\n\nvar exemptionClasses = []ExemptionClass{\n")
 	for i := range d.exemptions.Exemptions {
 		c := &d.exemptions.Exemptions[i]
-		w.f("{Name: %s, Languages: %s, Confidence: %s, RetainsKinds: map[Language][]string{", ident(c.Class), goConsts("Language", c.Languages, languageIdent), ident(c.Confidence))
+		w.f("{Name: %s, Languages: %s, RetainsKinds: map[Language][]string{", ident(c.Class), goConsts("Language", c.Languages, languageIdent))
 		for _, l := range sortedKeys(c.RetainsKinds) {
 			w.f("%s: %s, ", languageIdent(l), goStrings(c.RetainsKinds[l]))
 		}
@@ -308,7 +303,7 @@ func (d *vocabDocs) exemptionRows(w *writer) {
 	w.f("}\n\nvar evidence = []Evidence{\n")
 	for i := range d.confidence.Evidence {
 		e := &d.confidence.Evidence[i]
-		w.f("{Name: %q, Rule: %q, Class: %s, Languages: %s, Codes: %s},\n", e.Evidence, e.Rule, ident(e.Class), goConsts("Language", e.Languages, languageIdent), goConsts("Code", e.Codes, codeIdent(d.kinds.Kinds)))
+		w.f("{Name: %q, Languages: %s, Codes: %s},\n", e.Evidence, goConsts("Language", e.Languages, languageIdent), goConsts("Code", e.Codes, codeIdent(d.kinds.Kinds)))
 	}
 	w.f("}\n\n")
 }
@@ -355,7 +350,7 @@ func (d *vocabDocs) commandLine(w *writer) error {
 	}
 	w.f(")\n\nvar options = []Option{\n")
 	for _, o := range d.cli.Options {
-		w.f("{Name: %q, Value: OptionValue%s, Setting: %q, Summary: %q, Repeatable: %t},\n", o.Option, ident(o.Value), o.Setting, o.Summary, o.Repeatable)
+		w.f("{Name: %q, Value: OptionValue%s, Setting: %q, Summary: %q},\n", o.Option, ident(o.Value), o.Setting, o.Summary)
 	}
 	w.f("}\n\nvar orchestratorVerbs = []Verb{\n")
 	for _, p := range d.cli.Products {
@@ -388,7 +383,7 @@ func (v *verbRow) common() string {
 	for i, code := range v.ExitCodes {
 		codes[i] = strconv.Itoa(code)
 	}
-	return fmt.Sprintf("Name: %q, Summary: %q, Stdout: %q, ExitCodes: []int{%s}", v.Verb, v.Summary, v.Stdout, strings.Join(codes, ", "))
+	return fmt.Sprintf("Name: %q, Summary: %q, ExitCodes: []int{%s}", v.Verb, v.Summary, strings.Join(codes, ", "))
 }
 
 // writeConsts writes one typed constant per value of a closed list, and the
@@ -427,7 +422,7 @@ func detailsSource(details map[string]any) (string, error) {
 			case presenceRequired:
 				fmt.Fprintf(&b, "{Member: %q, Presence: Presence{Required: true}}, ", member)
 			case "optional":
-				fmt.Fprintf(&b, "{Member: %q, Presence: Presence{Optional: true}}, ", member)
+				fmt.Fprintf(&b, "{Member: %q, Presence: Presence{}}, ", member)
 			default:
 				return "", fmt.Errorf("details.%s: unknown presence %q", member, p)
 			}

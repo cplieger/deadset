@@ -75,7 +75,6 @@ type Format string
 type Presence struct {
 	Languages []Language
 	Required  bool
-	Optional  bool
 }
 
 // Detail is one member of a finding's details a kind declares.
@@ -181,21 +180,6 @@ func (c Code) Subject() Subject {
 	return ""
 }
 
-// Family is one range of a hundred codes, its members those of its kinds.json
-// range.
-type Family struct {
-	Key      string
-	Name     string
-	Title    string
-	Question string
-	Status   string
-}
-
-// Families returns every family, in the vocabulary's order.
-func Families() []Family {
-	return slices.Clone(families)
-}
-
 // FamilyOf returns the family key one code belongs to: its first
 // [FamilyKeyLength] characters.
 func FamilyOf(code Code) string {
@@ -233,7 +217,6 @@ type Exemption string
 type ExemptionClass struct {
 	RetainsKinds map[Language][]string
 	Name         Exemption
-	Confidence   Class
 	Languages    []Language
 }
 
@@ -262,8 +245,6 @@ func ExemptionClasses() []ExemptionClass {
 // lowers a finding's class in some languages under some codes.
 type Evidence struct {
 	Name      string
-	Rule      string
-	Class     Class
 	Languages []Language
 	Codes     []Code
 }
@@ -343,12 +324,6 @@ func Severities() []Severity { return slices.Clone(severityValues) }
 // Subjects returns every subject a finding may be about, in kinds.json's order.
 func Subjects() []Subject { return slices.Clone(subjectValues) }
 
-// Fixabilities returns the fixabilities a finding may carry.
-func Fixabilities() []Fixability { return slices.Clone(fixabilityValues) }
-
-// Formats returns the renderings reporters.formats may name.
-func Formats() []Format { return slices.Clone(formatValues) }
-
 // SymbolKinds returns every symbol kind the vocabulary declares, in its order.
 func SymbolKinds() []string { return slices.Clone(symbolKindOrder) }
 
@@ -359,11 +334,10 @@ type OptionValue string
 // "--", the kind of value it takes, the setting it supplies or "", and what it
 // does.
 type Option struct {
-	Name       string
-	Value      OptionValue
-	Setting    string
-	Summary    string
-	Repeatable bool
+	Name    string
+	Value   OptionValue
+	Setting string
+	Summary string
 }
 
 // Options returns every option cli.json declares, in its order.
@@ -385,7 +359,6 @@ func OptionOf(name string) (Option, bool) {
 type Verb struct {
 	Name      string
 	Summary   string
-	Stdout    string
 	Options   []string
 	ExitCodes []int
 }

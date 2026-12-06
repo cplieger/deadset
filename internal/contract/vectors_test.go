@@ -15,7 +15,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/facts"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // updateVectors is the gate that rewrites every family's expected outputs from
@@ -249,14 +248,41 @@ func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 // standard output is an instance of, by the verb's stdout in contract/cli.json.
 var stdoutSchemas = map[string]string{"census": censusSchemaPath}
 
+// orchestratorStdout is what one orchestrator verb writes on standard output,
+// as contract/cli.json states it.
+func orchestratorStdout(verb string) (string, bool) {
+	data, err := fs.ReadFile(contract.FS, cliPath)
+	if err != nil {
+		return "", false
+	}
+	var doc cliDocument
+	if json.Unmarshal(data, &doc) != nil {
+		return "", false
+	}
+	for _, p := range doc.Products {
+		if p.Role != "orchestrator" {
+			continue
+		}
+		var verbs []cliVerb
+		if json.Unmarshal(p.Verbs, &verbs) != nil {
+			return "", false
+		}
+		for _, v := range verbs {
+			if v.Verb == verb {
+				return v.Stdout, true
+			}
+		}
+	}
+	return "", false
+}
+
 // stdoutProblems holds the document a case expects on standard output to the
 // schema of what its verb writes there.
 func stdoutProblems(verb string, document []byte) []string {
-	at := slices.IndexFunc(vocab.OrchestratorVerbs(), func(v vocab.Verb) bool { return v.Name == verb })
-	if at < 0 {
+	stdout, ok := orchestratorStdout(verb)
+	if !ok {
 		return []string{"expects a document on the standard output of " + verb + ", which is no verb of the orchestrator"}
 	}
-	stdout := vocab.OrchestratorVerbs()[at].Stdout
 	schema, ok := stdoutSchemas[stdout]
 	if !ok {
 		return []string{"expects a document on the standard output of " + verb + ", whose " + stdout + " no schema states"}

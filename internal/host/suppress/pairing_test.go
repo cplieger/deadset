@@ -18,7 +18,6 @@ type (
 
 	worldFinding struct {
 		code vocab.Code
-		kind string
 		// about is the declaration the finding is about, or the one holding the
 		// part it is about; nil for a row of a document.
 		about *worldDecl
@@ -92,7 +91,7 @@ func (r *worldRecord) names(f *worldFinding) bool {
 }
 
 func (f *worldFinding) finding() Finding {
-	found := Finding{Code: f.code, SymbolKind: f.kind, ID: f.id}
+	found := Finding{Code: f.code, ID: f.id}
 	found.Ref, found.Path = f.reported()
 	if f.about != nil {
 		found.Decl, found.File = f.about.id, f.about.file
@@ -228,13 +227,13 @@ func pairingWorlds() []world {
 			if i < len(p.at) {
 				at = p.at[i]
 			}
-			declarations = append(declarations, &worldFinding{code: vocab.UnreachableExport, kind: "function", about: d})
-			bindings = append(bindings, &worldFinding{code: vocab.UnusedImport, kind: "import", about: d})
-			stores = append(stores, &worldFinding{code: vocab.DeadStore, kind: "store", about: d, at: at})
-			parameters = append(parameters, &worldFinding{code: vocab.UnusedParameter, kind: "parameter", about: d, param: "a", at: at})
+			declarations = append(declarations, &worldFinding{code: vocab.UnreachableExport, about: d})
+			bindings = append(bindings, &worldFinding{code: vocab.UnusedImport, about: d})
+			stores = append(stores, &worldFinding{code: vocab.DeadStore, about: d, at: at})
+			parameters = append(parameters, &worldFinding{code: vocab.UnusedParameter, about: d, param: "a", at: at})
 			both = append(both,
-				&worldFinding{code: vocab.UnusedParameter, kind: "parameter", about: d, param: "a", at: at},
-				&worldFinding{code: vocab.UnusedParameter, kind: "parameter", about: d, param: "b"})
+				&worldFinding{code: vocab.UnusedParameter, about: d, param: "a", at: at},
+				&worldFinding{code: vocab.UnusedParameter, about: d, param: "b"})
 		}
 		if !p.partOnly {
 			add("declaration "+p.name, p.decls, declarations...)
@@ -279,7 +278,7 @@ func pairingWorlds() []world {
 	} {
 		var findings []*worldFinding
 		for _, a := range p.assertions {
-			findings = append(findings, &worldFinding{code: vocab.UnusedSatisfactionAssertion, kind: "satisfaction-assertion", about: a, iface: p.iface, twins: p.twins})
+			findings = append(findings, &worldFinding{code: vocab.UnusedSatisfactionAssertion, about: a, iface: p.iface, twins: p.twins})
 		}
 		decls := append(append(append([]*worldDecl{p.iface}, p.twins...), p.others...), p.assertions...)
 		add("assertion "+p.name, decls, findings...)
@@ -287,15 +286,15 @@ func pairingWorlds() []world {
 
 	// A row of a document is no declaration: a dependency row, a file and a
 	// record of deadset's own configuration.
-	add("dependency one", nil, &worldFinding{code: vocab.UnusedDependency, kind: "dependency", ref: "go://x#y:require", path: "go.mod"})
+	add("dependency one", nil, &worldFinding{code: vocab.UnusedDependency, ref: "go://x#y:require", path: "go.mod"})
 	add("dependency other-file", nil,
-		&worldFinding{code: vocab.UnusedDependency, kind: "dependency", ref: "go://x#y:require", path: "go.mod"},
-		&worldFinding{code: vocab.UnusedDependency, kind: "dependency", ref: "go://x#y:require", path: "sub/go.mod"})
-	add("file one", nil, &worldFinding{code: vocab.FileNeverBuilt, kind: "file", ref: "go://x#a.go:file", path: "a.go"})
+		&worldFinding{code: vocab.UnusedDependency, ref: "go://x#y:require", path: "go.mod"},
+		&worldFinding{code: vocab.UnusedDependency, ref: "go://x#y:require", path: "sub/go.mod"})
+	add("file one", nil, &worldFinding{code: vocab.FileNeverBuilt, ref: "go://x#a.go:file", path: "a.go"})
 	add("file other-file", nil,
-		&worldFinding{code: vocab.FileNeverBuilt, kind: "file", ref: "go://x#a.go:file", path: "a.go"},
-		&worldFinding{code: vocab.FileNeverBuilt, kind: "file", ref: "go://x#z.go:file", path: "z.go"})
-	add("record one", nil, &worldFinding{code: vocab.StaleSuppression, kind: "suppression", ref: "go://x#f", path: "a.go"})
+		&worldFinding{code: vocab.FileNeverBuilt, ref: "go://x#a.go:file", path: "a.go"},
+		&worldFinding{code: vocab.FileNeverBuilt, ref: "go://x#z.go:file", path: "z.go"})
+	add("record one", nil, &worldFinding{code: vocab.StaleSuppression, ref: "go://x#f", path: "a.go"})
 	return worlds
 }
 

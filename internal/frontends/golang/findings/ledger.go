@@ -114,15 +114,14 @@ func (in *pass) ledgerFinding(found *Finding) *core.Finding {
 		named = append(named, string(id))
 	}
 	return &core.Finding{
-		Code:       found.Code,
-		SymbolKind: found.Symbol.Kind,
-		Ref:        found.Symbol.Ref,
-		Holder:     holder,
-		Path:       found.Position.Path,
-		File:       file,
-		Decl:       string(decl),
-		ID:         key(found),
-		Named:      named,
+		Code:   found.Code,
+		Ref:    found.Symbol.Ref,
+		Holder: holder,
+		Path:   found.Position.Path,
+		File:   file,
+		Decl:   string(decl),
+		ID:     key(found),
+		Named:  named,
 	}
 }
 

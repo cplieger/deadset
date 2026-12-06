@@ -17,6 +17,23 @@ import (
 // document.CompileBytes, admits the key's own default, and for a keyed key admits every
 // vocabulary value as a member name and the default's every member.
 func TestEveryConfigKeysDefaultIsAnInstanceOfItsValue(t *testing.T) {
+	var settings struct {
+		Keys []struct {
+			Key      string `json:"key"`
+			Required bool   `json:"required"`
+		} `json:"keys"`
+	}
+	data, err := fs.ReadFile(contract.FS, "contract/settings.json")
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if err := json.Unmarshal(data, &settings); err != nil {
+		t.Fatalf("Setup: decode contract/settings.json: %v", err)
+	}
+	required := map[string]bool{}
+	for _, row := range settings.Keys {
+		required[row.Key] = row.Required
+	}
 	for _, key := range vocab.ConfigKeys() {
 		if key.Role == vocab.RoleSection {
 			continue
@@ -27,7 +44,7 @@ func TestEveryConfigKeysDefaultIsAnInstanceOfItsValue(t *testing.T) {
 				t.Fatalf("compiling %s's value schema = %v", key.Key, err)
 			}
 			if key.Default == "" {
-				if !key.Required && key.Role == vocab.RoleSetting {
+				if !required[string(key.Key)] && key.Role == vocab.RoleSetting {
 					t.Errorf("%s has no default and is not required, want one of the two", key.Key)
 				}
 				return

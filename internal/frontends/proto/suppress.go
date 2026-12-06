@@ -98,7 +98,7 @@ func (r *reading) decide(records []suppress.Record) (*suppress.Ledger, []suppres
 		if d.held == "" {
 			code := codeOf[d.kind]
 			would = append(would, suppress.Finding{
-				Code: code, SymbolKind: d.kind, Ref: d.ref, Path: d.file.rel, File: d.file.rel, Decl: key(d), ID: key(d),
+				Code: code, Ref: d.ref, Path: d.file.rel, File: d.file.rel, Decl: key(d), ID: key(d),
 				Confidence: d.class, Withheld: r.dialed(code, d.class),
 			})
 			held = append(held, d)

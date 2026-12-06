@@ -118,9 +118,9 @@ func (s subtree) below(name string) (string, error) {
 }
 
 // The subtree is the one entry of its tree's root.
-func (s subtree) Name() string      { return s.name }
-func (s subtree) IsDir() bool       { return true }
-func (s subtree) Type() fs.FileMode { return fs.ModeDir }
+func (s subtree) Name() string    { return s.name }
+func (subtree) IsDir() bool       { return true }
+func (subtree) Type() fs.FileMode { return fs.ModeDir }
 func (s subtree) Info() (fs.FileInfo, error) {
 	return s.Stat(s.name)
 }
@@ -140,11 +140,11 @@ type top struct {
 	read  bool
 }
 
-func (t *top) Stat() (fs.FileInfo, error) { return dot{}, nil }
-func (t *top) Read([]byte) (int, error) {
+func (*top) Stat() (fs.FileInfo, error) { return dot{}, nil }
+func (*top) Read([]byte) (int, error) {
 	return 0, &fs.PathError{Op: "read", Path: ".", Err: fs.ErrInvalid}
 }
-func (t *top) Close() error { return nil }
+func (*top) Close() error { return nil }
 
 func (t *top) ReadDir(n int) ([]fs.DirEntry, error) {
 	if t.read {

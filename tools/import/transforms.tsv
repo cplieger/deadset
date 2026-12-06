@@ -64,7 +64,8 @@ internal/contract/census_schema_test.go	rewrite	package contract_test, beside in
 internal/contract/config_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/contract/config_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/contract/conformance_format_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
-internal/contract/contract_data_test.go	rewrite	package contract_test, beside internal/contract; reads the contract through internal/contract by its names below contract/; a local named contract renamed published, which shadowed the package
+internal/contract/contract.go	add	leaves unnamed the receivers its methods do not read
+internal/contract/contract_data_test.go	rewrite	compares vocab's verbs with cli.json on the members vocab carries
 internal/contract/contract_test.go	rewrite	package contract_test, beside internal/contract; reads the contract through internal/contract by its names below contract/; a local named contract renamed published, which shadowed the package
 internal/contract/corpus_format_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/contract/describe_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
@@ -89,10 +90,10 @@ internal/contract/sarif_vectors_test.go	rewrite	package contract_test, beside in
 internal/contract/schema_patterns_test.go	rewrite	package contract_test, beside internal/contract
 internal/contract/schema_validation_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/contract/scope_schema_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
-internal/contract/settings_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/settings_test.go	rewrite	reads which key is required from contract/settings.json, which vocab no longer carries
 internal/contract/spec_test.go	rewrite	package contract_test, beside internal/contract; reads the trees through internal/contract, and walks the corpus and vector trees from their own directories, since the corpus tree is the repository root; a local named contract renamed published, which shadowed the package
 internal/contract/template_vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
-internal/contract/vectors_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/contract/vectors_test.go	rewrite	reads each orchestrator verb's standard output from contract/cli.json, which vocab no longer carries
 internal/contract/vocabulary_test.go	rewrite	package contract_test, beside internal/contract; import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/corpus/answer.go	rewrite	import paths of the one module
 internal/corpus/answer_test.go	rewrite	import paths of the one module
@@ -101,7 +102,7 @@ internal/corpus/cases.go	rewrite	import paths of the one module
 internal/corpus/check.go	rewrite	import paths of the one module
 internal/corpus/check_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/corpus/corpus_test.go	add	the repository's corpus test: one subtest per fixture and language
-internal/corpus/model.go	rewrite	import paths of the one module
+internal/corpus/model.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary
 internal/corpus/proto_generate_test.go	rewrite	regenerates the proto fixtures at their paths in this repository
 internal/corpus/results_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/corpus/rules.go	rewrite	import paths of the one module; reads the contract through internal/contract by its names below contract/
@@ -234,7 +235,7 @@ internal/frontends/golang/findings/intrafunc.go	rewrite	import paths of the one 
 internal/frontends/golang/findings/intrafunc_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/frontends/golang/findings/kinds.go	rewrite	import paths of the one module
 internal/frontends/golang/findings/kinds_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
-internal/frontends/golang/findings/ledger.go	rewrite	import paths of the one module
+internal/frontends/golang/findings/ledger.go	rewrite	stops writing the deleted Finding.SymbolKind
 internal/frontends/golang/findings/leftout_test.go	rewrite	import paths of the one module
 internal/frontends/golang/findings/nameliteral.go	rewrite	import paths of the one module
 internal/frontends/golang/findings/names_unix_test.go	rewrite	import paths of the one module
@@ -390,7 +391,7 @@ internal/frontends/js/npm/go.mod	add	sentinel module that keeps the Go tooling o
 internal/frontends/js/npm/scripts/gen-contract.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted
 internal/frontends/js/npm/src/conformance.corpus.test.ts	rewrite	runs the corpus runner from this repository (go -C <root> run ./tools/corpus) instead of the published spec release
 internal/frontends/js/npm/src/findings/emitters.schema.test.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted; keeps the corpus fixtures with a TypeScript rendering, which the copy held alone
-internal/frontends/js/npm/src/run.test.ts	rewrite	the JS package's tests run inside this repository: an analysis of a corpus fixture runs from its target, and the repository's own run reads the root deadset.json
+internal/frontends/js/npm/src/run.test.ts	rewrite	the JS package's tests run inside this repository: an analysis of a corpus fixture runs from its target, and the repository's own run reads the root deadset.json; the repository-wide run takes up to a minute
 internal/frontends/js/npm/src/schema-reads.test.ts	rewrite	reads the contract, corpus, vector and example trees from the repository root instead of the copies under fixtures/, which stay until they are deleted
 internal/frontends/js/npm/src/vectors.test.ts	rewrite	the digest of each copy under fixtures/ is taken from the copy itself, since fixture() now resolves to the repository trees
 internal/frontends/proto/class.go	rewrite	import paths of the one module
@@ -407,7 +408,7 @@ internal/frontends/proto/records.go	rewrite	import paths of the one module
 internal/frontends/proto/roots.go	rewrite	import paths of the one module
 internal/frontends/proto/schema_file_names_unix_test.go	rewrite	import paths of the one module
 internal/frontends/proto/settings.go	rewrite	import paths of the one module
-internal/frontends/proto/suppress.go	rewrite	import paths of the one module
+internal/frontends/proto/suppress.go	rewrite	stops writing the deleted Finding.SymbolKind
 internal/host/render/formats.go	rewrite	import paths of the one module
 internal/host/render/formats_test.go	rewrite	import paths of the one module
 internal/host/render/helpers_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
@@ -424,9 +425,9 @@ internal/host/render/verdict_vectors_test.go	rewrite	import paths of the one mod
 internal/host/suppress/baseline.go	rewrite	import paths of the one module
 internal/host/suppress/grammar.go	rewrite	import paths of the one module
 internal/host/suppress/grammar_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
-internal/host/suppress/ledger.go	rewrite	import paths of the one module
-internal/host/suppress/ledger_test.go	rewrite	import paths of the one module
-internal/host/suppress/pairing_test.go	rewrite	import paths of the one module
+internal/host/suppress/ledger.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary
+internal/host/suppress/ledger_test.go	rewrite	drops the deleted Finding.SymbolKind from the test findings
+internal/host/suppress/pairing_test.go	rewrite	drops the deleted Finding.SymbolKind from the test findings
 internal/host/suppress/read.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 internal/host/suppress/stale.go	rewrite	import paths of the one module
 internal/host/suppress/stale_test.go	rewrite	import paths of the one module
@@ -440,7 +441,11 @@ internal/report/order.go	rewrite	import paths of the one module
 internal/report/report.go	rewrite	import paths of the one module
 internal/report/report_gen.go	rewrite	import paths of the one module
 internal/segment/segment_test.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
+internal/vocab/config.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary
+internal/vocab/config_gen.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary; the generator stops emitting them
 internal/vocab/config_test.go	rewrite	import paths of the one module
+internal/vocab/vocab.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary
+internal/vocab/vocab_gen.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary; the generator stops emitting them
 tools/corpus/main.go	rewrite	import paths of the one module; reads the contract, corpus, vector and example trees through internal/contract, the contract by its names below contract/
 tools/gen/authoring/config.schema.json	rewrite	x-inline references name the authoring files at tools/gen/authoring
 tools/gen/authoring/conformance-results.schema.json	rewrite	x-inline references name the authoring files at tools/gen/authoring
@@ -453,8 +458,8 @@ tools/gen/internal/gen/grammar.go	rewrite	the generator reads and writes the fil
 tools/gen/internal/gen/readme.go	delete	its one output was the spec repository's README corpus counts, which this repository does not hold
 tools/gen/internal/gen/report.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
 tools/gen/internal/gen/schemas.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
-tools/gen/internal/gen/settings.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/settings.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary; the generator stops emitting and decoding them
 tools/gen/internal/gen/unsafe.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
 tools/gen/internal/gen/vectors.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
-tools/gen/internal/gen/vocab.go	rewrite	the generator reads and writes the files of this repository's layout: authoring under tools/gen, the vocabulary, report, facts, segment and suppression sources under internal/, the vectors under internal/contract/testdata
+tools/gen/internal/gen/vocab.go	rewrite	deletes declarations nothing in the one module reads, which the deadset-spec library exported across its repository boundary; the generator stops emitting and decoding them
 tools/gen/main.go	rewrite	import paths of the one module

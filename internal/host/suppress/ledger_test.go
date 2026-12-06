@@ -14,7 +14,7 @@ var noDials = Dials{Allows: func(vocab.Code) bool { return false }}
 
 func declaration(code vocab.Code, ref string, line int) Finding {
 	decl := "a.go:" + strconv.Itoa(line) + ":6"
-	return Finding{Code: code, SymbolKind: "function", Ref: ref, Path: "a.go", Decl: decl, ID: decl}
+	return Finding{Code: code, Ref: ref, Path: "a.go", Decl: decl, ID: decl}
 }
 
 func record(code vocab.Code, ref, bound string, mechanism Mechanism, line int) Record {
@@ -51,7 +51,7 @@ func TestDecideGivesAPartKindRecordEveryPartOfItsDeclaration(t *testing.T) {
 	t.Parallel()
 
 	part := func(name string, column int) Finding {
-		return Finding{Code: vocab.UnusedParameter, SymbolKind: "parameter", Ref: "go://x#f(" + name + ")", Holder: "go://x#f", Path: "a.go", Decl: "a.go:3:6", ID: "a.go:3:" + strconv.Itoa(column)}
+		return Finding{Code: vocab.UnusedParameter, Ref: "go://x#f(" + name + ")", Holder: "go://x#f", Path: "a.go", Decl: "a.go:3:6", ID: "a.go:3:" + strconv.Itoa(column)}
 	}
 	would := []Finding{part("a", 8), part("b", 11)}
 	records := []Record{record(vocab.UnusedParameter, "go://x#f", "", Ignore, 1), record(vocab.UnusedParameter, "go://x#f", "", Baseline, 1)}
@@ -92,8 +92,8 @@ func TestDecideHoldsADialledRecordDormant(t *testing.T) {
 func TestDecideReachesADependencyRowByItsReferenceAlone(t *testing.T) {
 	t.Parallel()
 
-	dependency := Finding{Code: vocab.UnusedDependency, SymbolKind: "dependency", Ref: "go://x#y:require", Path: "go.mod", ID: "go.mod:3:2"}
-	file := Finding{Code: vocab.FileNeverBuilt, SymbolKind: "file", Ref: "go://x#a.go:file", Path: "a.go", ID: "a.go:1:1"}
+	dependency := Finding{Code: vocab.UnusedDependency, Ref: "go://x#y:require", Path: "go.mod", ID: "go.mod:3:2"}
+	file := Finding{Code: vocab.FileNeverBuilt, Ref: "go://x#a.go:file", Path: "a.go", ID: "a.go:1:1"}
 	records := []Record{
 		{Code: dependency.Code, Symbol: dependency.Ref, Path: "go.mod", Bound: "go.mod:3:2", Mechanism: Inline},
 		{Code: dependency.Code, Symbol: dependency.Ref, Path: "go.mod", Mechanism: Ignore},
@@ -209,8 +209,8 @@ func TestMarksLiveOnlyForACodeAboutADeclaration(t *testing.T) {
 func TestDecideTellsFindingsAtOnePositionApartByIdentity(t *testing.T) {
 	t.Parallel()
 
-	alpha := Finding{Code: vocab.UnusedUnexported, SymbolKind: "function", Ref: "go://x#alpha", Path: "main.go", Decl: "a.go@40", ID: "a.go@40"}
-	bravo := Finding{Code: vocab.UnusedUnexported, SymbolKind: "function", Ref: "go://x#bravo", Path: "main.go", Decl: "b.go@40", ID: "b.go@40"}
+	alpha := Finding{Code: vocab.UnusedUnexported, Ref: "go://x#alpha", Path: "main.go", Decl: "a.go@40", ID: "a.go@40"}
+	bravo := Finding{Code: vocab.UnusedUnexported, Ref: "go://x#bravo", Path: "main.go", Decl: "b.go@40", ID: "b.go@40"}
 	records := []Record{
 		record(vocab.UnusedUnexported, "go://x#alpha", "a.go@40", Inline, 19),
 		record(vocab.UnusedUnexported, "go://x#bravo", "b.go@40", Inline, 19),
@@ -232,7 +232,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 	t.Parallel()
 
 	store := func(decl string) Finding {
-		return Finding{Code: vocab.DeadStore, SymbolKind: "store", Ref: "go://x#init", Path: "a.go", Decl: decl, ID: decl + "/v"}
+		return Finding{Code: vocab.DeadStore, Ref: "go://x#init", Path: "a.go", Decl: decl, ID: decl + "/v"}
 	}
 	first, second := store("a.go:3:6"), store("a.go:9:6")
 	records := []Record{record(vocab.DeadStore, "go://x#init", "a.go:9:6", Inline, 8)}
@@ -242,7 +242,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 	}
 
 	parameter := func(name string) Finding {
-		return Finding{Code: vocab.UnusedParameter, SymbolKind: "parameter", Ref: "go://x#f(" + name + ")", Holder: "go://x#f", Path: "a.go", Decl: "a.go:3:6", ID: "a.go:3:6(" + name + ")"}
+		return Finding{Code: vocab.UnusedParameter, Ref: "go://x#f(" + name + ")", Holder: "go://x#f", Path: "a.go", Decl: "a.go:3:6", ID: "a.go:3:6(" + name + ")"}
 	}
 	a, b := parameter("a"), parameter("b")
 	named := []Record{record(vocab.UnusedParameter, "go://x#f(a)", "a.go:3:6", Ignore, 1)}
@@ -253,7 +253,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 
 	// Two platform alternatives of one function share its reference and path.
 	alternative := func(decl string) Finding {
-		return Finding{Code: vocab.UnreachableExport, SymbolKind: "function", Ref: "go://x#Ping", Path: "ping.proto", Decl: decl, ID: decl}
+		return Finding{Code: vocab.UnreachableExport, Ref: "go://x#Ping", Path: "ping.proto", Decl: decl, ID: decl}
 	}
 	linux, windows := alternative("a_linux.go:6:6"), alternative("z_windows.go:7:6")
 	bound := []Record{record(vocab.UnreachableExport, "go://x#Ping", "z_windows.go:7:6", Inline, 10)}
@@ -263,7 +263,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 		t.Errorf("Withheld = %t and %t, want the windows alternative alone", ledger.Withheld(&linux), ledger.Withheld(&windows))
 	}
 
-	assertion := Finding{Code: vocab.UnusedSatisfactionAssertion, SymbolKind: "satisfaction assertion", Ref: "go://x#writer", Path: "a.go", Decl: "a.go:20:5", ID: "a.go:20:5", Named: []string{"a.go:8:6"}}
+	assertion := Finding{Code: vocab.UnusedSatisfactionAssertion, Ref: "go://x#writer", Path: "a.go", Decl: "a.go:20:5", ID: "a.go:20:5", Named: []string{"a.go:8:6"}}
 	other := assertion
 	other.Decl, other.ID, other.Named = "a.go:21:5", "a.go:21:5", []string{"a.go:9:6"}
 	// Both interfaces render at the entry's path, so it binds both, and each
@@ -301,21 +301,21 @@ func TestDecideTellsFoldedAlternativesApartUnderEverySubject(t *testing.T) {
 	t.Parallel()
 
 	for _, c := range []struct {
-		code             vocab.Code
-		symbolKind, held string
-		named            bool
-		want             bool
+		code  vocab.Code
+		held  string
+		named bool
+		want  bool
 	}{
-		{vocab.UnreachableExport, "function", "", false, true},
-		{vocab.UnusedSatisfactionAssertion, "satisfaction-assertion", "", true, true},
-		{vocab.UnusedImport, "import", "", false, true},
-		{vocab.DeadStore, "store", "", false, true},
-		{vocab.UnusedParameter, "parameter", "go://x#Ping", false, true},
-		{vocab.FileNeverBuilt, "file", "", false, false},
-		{vocab.StaleSuppression, "suppression", "", false, false},
+		{vocab.UnreachableExport, "", false, true},
+		{vocab.UnusedSatisfactionAssertion, "", true, true},
+		{vocab.UnusedImport, "", false, true},
+		{vocab.DeadStore, "", false, true},
+		{vocab.UnusedParameter, "go://x#Ping", false, true},
+		{vocab.FileNeverBuilt, "", false, false},
+		{vocab.StaleSuppression, "", false, false},
 	} {
 		alternative := func(decl string) Finding {
-			found := Finding{Code: c.code, SymbolKind: c.symbolKind, Ref: "go://x#Ping", Holder: c.held, Path: "ping.proto", Decl: decl, ID: decl}
+			found := Finding{Code: c.code, Ref: "go://x#Ping", Holder: c.held, Path: "ping.proto", Decl: decl, ID: decl}
 			if c.named {
 				found.Named = []string{"w.go:3:6"}
 			}
