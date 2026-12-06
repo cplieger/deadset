@@ -5,7 +5,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { format, resolveConfig } from "prettier";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { corpusLock, ROOT } from "../__test-helpers__/fixtures.ts";
+import { REPOSITORY, ROOT } from "../__test-helpers__/fixtures.ts";
 import type { DeclaredGap } from "./conformance.ts";
 
 /** The bound on the whole run, which analyzes every rendering up to three times. */
@@ -24,20 +24,15 @@ const REGENERATE = "UPDATE_GOLDEN=1 npx vitest --run src/conformance.corpus.test
 const STALE_GAP = "the analyzer answers this expectation as written, and a declared gap covers it";
 
 /**
- * The corpus runner of the pinned Contract release, `deadset-corpus`: the binary
- * `DEADSET_CORPUS` names, which is how an unpublished release is run, and otherwise
- * the release `corpus.lock.json` pins, run through the Go toolchain.
+ * The corpus runner, `deadset-corpus`: the binary `DEADSET_CORPUS` names, and
+ * otherwise this repository's own `tools/corpus`, run through the Go toolchain.
  */
 function runner(): readonly string[] {
   const built = process.env["DEADSET_CORPUS"];
   if (built !== undefined && built !== "") {
     return [built];
   }
-  return [
-    "go",
-    "run",
-    `github.com/cplieger/deadset-spec/v8/cmd/deadset-corpus@${corpusLock().tag}`,
-  ];
+  return ["go", "-C", REPOSITORY, "run", "./tools/corpus"];
 }
 
 interface Results {

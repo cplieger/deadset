@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { CONTRACT_VERSION } from "./contract/contract.generated.ts";
 import { describe, expect, it } from "vitest";
 import {
@@ -5,7 +6,7 @@ import {
   contractDocument,
   corpusLock,
   digestOf,
-  fixture,
+  ROOT,
   vectorFile,
 } from "../__test-helpers__/fixtures.ts";
 import { refusedPlace } from "../__test-helpers__/refusal.ts";
@@ -80,7 +81,7 @@ describe("the committed copy of the Contract", () => {
     const lock = corpusLock();
 
     for (const [tree, digest] of Object.entries(lock.digests)) {
-      expect(digestOf(fixture(tree.replace(/^fixtures\//u, "")))).toBe(digest);
+      expect(digestOf(join(ROOT, tree))).toBe(digest);
     }
   });
 

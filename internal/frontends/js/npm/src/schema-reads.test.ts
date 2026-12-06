@@ -1,9 +1,9 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
+import { REPOSITORY } from "../__test-helpers__/fixtures.ts";
 import { analyzeProject, TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
 import { readEmitterRun } from "./analysis.ts";
 import { DETECTORS } from "./exemptions/detectors.ts";
@@ -220,7 +220,7 @@ function v2(
 
 /** The target and installed files of one corpus fixture's TypeScript rendering, as a project's files. */
 function renderingOf(fixture: string): Record<string, string> {
-  const root = fileURLToPath(new URL(`../fixtures/corpus/${fixture}/ts/`, import.meta.url));
+  const root = join(REPOSITORY, "corpus", "fixtures", fixture, "ts");
   const files: Record<string, string> = {};
   for (const [part, below] of [
     ["target", ""],

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
-import { fixture, ROOT } from "../__test-helpers__/fixtures.ts";
+import { fixture, REPOSITORY, ROOT } from "../__test-helpers__/fixtures.ts";
 import type { Host } from "./host.ts";
 import { run, SETTING_OPTIONS, type Writer } from "./run.ts";
 import { openEngine, type Engine, type EngineOptions } from "./session.ts";
@@ -862,16 +862,20 @@ describe("print-projects", () => {
       rmSync(scratch, { recursive: true, force: true });
     });
     writeFileSync(join(scratch, "deadset.json"), '{"target":{"kind":"application"}}\n');
+    const host: Host = { ...nodeHost(), workingDirectory: () => target };
     const line =
       "setup failure: workspace-member-without-source: packages/app/src/main.ts imports @example/lib, a package of the workspace with no source to read: the package has no tsconfig*.json and its manifest names ./dist/bundle.js, which does not exist; build the package\n";
 
-    const projects = invoke(["print-projects", `--target=${target}`]);
-    const analyzed = invoke([
-      "analyze",
-      `--target=${target}`,
-      `--config=${join(scratch, "deadset.json")}`,
-      `--report=${join(scratch, "report.json")}`,
-    ]);
+    const projects = invoke(["print-projects", `--target=${target}`], host);
+    const analyzed = invoke(
+      [
+        "analyze",
+        `--target=${target}`,
+        `--config=${join(scratch, "deadset.json")}`,
+        `--report=${join(scratch, "report.json")}`,
+      ],
+      host,
+    );
 
     expect(projects.code).toBe(3);
     expect(projects.err).toBe(line);
@@ -910,12 +914,12 @@ describe("print-projects", () => {
     expect(got.err).toContain("analysis.configurations[0]");
   });
 
-  it("analyzes this repository under the matrix its own configuration declares", () => {
-    const got = invoke(["print-projects", `--target=${ROOT}`]);
+  it("analyzes the repository holding it under the matrix its configuration declares", () => {
+    const got = invoke(["print-projects", `--target=${REPOSITORY}`]);
 
     expect(got.code, got.err).toBe(0);
-    expect(got.out).toBe("tsconfig.test.json\n");
-  });
+    expect(got.out).toBe("js-npm\n");
+  }, 60_000);
 
   it("exits 2 naming a scope document the invocation names and it cannot read", () => {
     const got = invoke(["print-projects", `--scope=${fixture("projects", "no-such-scope.json")}`]);

@@ -13,9 +13,23 @@ import { fileURLToPath } from "node:url";
 /** The repository root. */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** One path below the fixtures directory. */
+/** The repository holding this package, at internal/frontends/js/npm below it. */
+export const REPOSITORY = resolve(ROOT, "..", "..", "..", "..");
+
+/** Where the repository keeps each tree this package also holds a copy of under fixtures/. */
+const CANONICAL: Readonly<Record<string, string>> = {
+  contract: "contract",
+  corpus: join("corpus", "fixtures"),
+  "corpus-document": "corpus",
+  vectors: join("internal", "contract", "testdata", "vectors"),
+  examples: join("internal", "contract", "testdata", "examples"),
+};
+
+/** One path below the fixtures directory, or below the repository's own copy of its tree. */
 export function fixture(...parts: readonly string[]): string {
-  return join(ROOT, "fixtures", ...parts);
+  const [tree = "", ...rest] = parts;
+  const home = CANONICAL[tree];
+  return home === undefined ? join(ROOT, "fixtures", ...parts) : join(REPOSITORY, home, ...rest);
 }
 
 /** The text of one committed fixture. */

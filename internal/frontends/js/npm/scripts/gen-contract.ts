@@ -336,8 +336,15 @@ export async function generated(read: Reader): Promise<string> {
   return format(lines.join("\n"), { ...((await resolveConfig(path)) ?? {}), filepath: path });
 }
 
-/** Reads the pinned copy under the repository's `fixtures/`. */
-export const fixturesReader: Reader = (path) => readFileSync(join(ROOT, "fixtures", path), "utf8");
+/**
+ * Reads the repository's own contract and corpus document, four directories above
+ * this package; the copy's corpus-document/ is the repository's corpus/.
+ */
+export const fixturesReader: Reader = (path) =>
+  readFileSync(
+    join(ROOT, "..", "..", "..", "..", path.replace(/^corpus-document\//u, "corpus/")),
+    "utf8",
+  );
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(join(ROOT, GENERATED), await generated(fixturesReader));

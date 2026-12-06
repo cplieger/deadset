@@ -96,7 +96,7 @@ function targets(): [string, string][] {
     fixture("projects", name),
   ]);
   const corpus = readdirSync(fixture("corpus"))
-    .filter((name) => !endsInSetupFailure(name))
+    .filter((name) => existsSync(fixture("corpus", name, "ts")) && !endsInSetupFailure(name))
     .map((name): [string, string] => [`corpus/${name}`, fixture("corpus", name, "ts", "target")]);
   return [...projects, ...corpus];
 }
