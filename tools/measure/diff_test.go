@@ -308,9 +308,29 @@ func hasRow(rows []row, class, subject string) bool {
 	return slices.ContainsFunc(rows, func(r row) bool { return r.Class == class && r.Subject == subject })
 }
 
-// A fixture that expects a report and gets none on the head is a crash, even
-// where the reference ran the same way.
+// A fixture that expects a report and gets none on the head is a crash where
+// the reference answered it.
 func TestAReportExpectedFixtureWithNoReportIsACrash(t *testing.T) {
+	out, dir := seedCorpus(t, "report")
+	for _, ext := range []string{".json", ".sarif"} {
+		if err := os.Remove(filepath.Join(dir, "head"+ext)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(dir, "head.exit"), "3\n")
+	write(t, filepath.Join(dir, "head.class"), "run failure: unresolved-edge\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classCrash, "expect head") {
+		t.Fatalf("rows %v, want a crash for the head", rows)
+	}
+}
+
+// Both sides refusing a report-expected fixture alike is one missing row,
+// which blocks until a ledger accepts it.
+func TestAFixtureBothSidesRefuseAlikeIsOneMissingRow(t *testing.T) {
 	out, dir := seedCorpus(t, "report")
 	for _, s := range []string{"trio", "head"} {
 		for _, ext := range []string{".json", ".sarif"} {
@@ -318,15 +338,19 @@ func TestAReportExpectedFixtureWithNoReportIsACrash(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		write(t, filepath.Join(dir, s+".exit"), "3\n")
-		write(t, filepath.Join(dir, s+".class"), "run failure: unresolved-edge\n")
+		write(t, filepath.Join(dir, s+".exit"), "2\n")
+		write(t, filepath.Join(dir, s+".class"), "deadset: edges: a refused document\n")
 	}
 	rows, err := compareOut(out, "trio")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !hasRow(rows, classCrash, "expect head") || !hasRow(rows, classMissing, "expect reference") {
-		t.Fatalf("rows %v, want a crash for the head and a missing reference", rows)
+	reconcile(rows, nil, nil)
+	if len(rows) != 1 || !hasRow(rows, classMissing, "expect") || rows[0].Status != statusBlocking {
+		t.Fatalf("rows %v, want one blocking missing row", rows)
+	}
+	if want := "no report on either side: exit 2, deadset: edges: a refused document"; rows[0].After != want {
+		t.Fatalf("after %q, want %q", rows[0].After, want)
 	}
 }
 

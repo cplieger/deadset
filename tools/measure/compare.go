@@ -295,27 +295,42 @@ func compareOutputs(c *collector, before, after *side) {
 }
 
 // compareExpect rows a side that answered a fixture other than as the fixture
-// declares: with no report where it expects one, or with another diagnostic
-// class than its setup failure. The head's row is a crash; the reference's
-// is missing, since the comparison then has no answer to hold the head to.
+// declares, and a changed diagnostic class.
 func compareExpect(c *collector, expect string, before, after *side) {
-	if expect == "" {
+	switch expect {
+	case "":
 		return
-	}
-	for _, one := range []struct {
-		name  string
-		s     *side
-		class string
-	}{{"reference", before, classMissing}, {headSide, after, classCrash}} {
-		switch {
-		case expect == expectReport && one.s.report == nil && len(one.s.analyzers) == 0:
-			c.add("expect "+one.name, one.class, expectReport, "no report: "+one.s.class)
-		case expect != expectReport && one.s.class != "setup failure: "+expect:
-			c.add("expect "+one.name, one.class, "setup failure: "+expect, one.s.class)
+	case expectReport:
+		compareReportExpected(c, before, after)
+	default:
+		for _, one := range []struct {
+			s           *side
+			name, class string
+		}{{before, "reference", classMissing}, {after, headSide, classCrash}} {
+			if one.s.class != "setup failure: "+expect {
+				c.add("expect "+one.name, one.class, "setup failure: "+expect, one.s.class)
+			}
 		}
 	}
 	if before.class != after.class {
 		c.add("class", classChanged, before.class, after.class)
+	}
+}
+
+// compareReportExpected rows a report-expected fixture a side answered with
+// no report: a crash where only the head has none, a missing reference where
+// only the reference has none, and one missing row where both refused alike,
+// since then neither side answered anything to compare.
+func compareReportExpected(c *collector, before, after *side) {
+	noBefore := before.report == nil && len(before.analyzers) == 0
+	noAfter := after.report == nil && len(after.analyzers) == 0
+	switch {
+	case noBefore && noAfter && before.exit == after.exit && before.class == after.class:
+		c.add("expect", classMissing, expectReport, "no report on either side: exit "+after.exit+", "+after.class)
+	case noAfter:
+		c.add("expect head", classCrash, expectReport, "no report: "+after.class)
+	case noBefore:
+		c.add("expect reference", classMissing, expectReport, "no report: "+before.class)
 	}
 }
 

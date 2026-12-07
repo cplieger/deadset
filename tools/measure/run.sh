@@ -252,7 +252,10 @@ run_corpus_one() {
     f=${f##*/report.}
     cp "$run/run/report.$f" "$dir/$s.analyzer.${f%.json}.json"
   done
-  { grep -oE '^(setup|run) failure: [a-z0-9-]+' "$dir/$s.log" || echo none; } | head -1 >"$dir/$s.class"
+  # The class is the run's setup or run failure class, else its first
+  # diagnostic other than the run directory's, which names each run afresh.
+  { grep -oE '^(setup|run) failure: [a-z0-9-]+' "$dir/$s.log" ||
+    grep -v '^deadset: the run directory is ' "$dir/$s.log" || echo none; } | head -1 >"$dir/$s.class"
   rm -rf "$run"
   identity "$dir" "$s" "$digest" "$central" none "$leg $(jq -c '[.analysis.min_confidence, .reporters.max_findings]' "$central")"
 }
