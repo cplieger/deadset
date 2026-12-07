@@ -57,7 +57,7 @@ func cmdVerdict(args []string) (int, error) {
 	in.sides = strings.Split(*sides, ",")
 	in.sets = strings.Split(*sets, ",")
 	for _, set := range in.sets {
-		if !slices.Contains([]string{"corpus", "own", "fleet"}, set) {
+		if !slices.Contains([]string{setCorpus, "own", setFleet}, set) {
 			return 2, fmt.Errorf("%w: unknown set %s", errUsage, set)
 		}
 	}
@@ -136,7 +136,7 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 // of the targets file with its nested targets.
 func expectedTargets(targetsFile string, sets []string) ([]string, error) {
 	var out []string
-	if slices.Contains(sets, "corpus") {
+	if slices.Contains(sets, setCorpus) {
 		fixtures, err := corpusTargets()
 		if err != nil {
 			return nil, err

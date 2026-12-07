@@ -197,6 +197,9 @@ run_repo_leg() {
   local id=$1 root=$2 target=$3 sha=$4 leg=$5 dir s config key value backup="" effective
   dir="$out/$leg/$id"
   mkdir -p "$dir"
+  # Where the oracle and the metamorphic checks find the analyzed tree: the
+  # tree to copy, the target's path in it, and how the target runs.
+  printf '%s\n%s\nrepo\n' "$root" "$target" >"$dir/target"
   config="$root/$target/deadset.json"
   key="$(leg_path "$leg")"
   value="$(leg_value "$leg")"
@@ -233,6 +236,7 @@ run_corpus_one() {
   local id=$1 fixture_dir=$2 language=$3 leg=$4 s=$5 digest=$6 dir central run rc opts=()
   dir="$out/$leg/$id"
   mkdir -p "$dir"
+  printf '%s\n%s\ncorpus\n' "$fixture_dir" "$(sed -n 's/^--target=//p' "$fixture_dir/options")" >"$dir/target"
   rm -rf "${dir:?}/$s".*
   central="$dir/$s.central.json"
   cp "$fixture_dir/deadset.json" "$central"

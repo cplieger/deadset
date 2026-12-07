@@ -4,7 +4,9 @@
 // report-diff.py --shared also computes; verdict exits 1 unless every output is
 // present, no row blocks, both comparators agree and every run measured the
 // head; render-corpus writes the corpus renderings; exec runs and times one
-// side's command; pair builds a tag's executables or checks a rebuild of them.
+// side's command; pair builds a tag's executables or checks a rebuild of them;
+// oracle deletes each changed unit the head advertises and builds and tests
+// what is left; metamorphic reruns the head over transformed targets.
 package main
 
 import (
@@ -22,7 +24,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: measure diff|shared|verdict|render-corpus|exec|pair [options]")
+		fmt.Fprintln(os.Stderr, "usage: measure diff|shared|verdict|render-corpus|exec|pair|oracle|metamorphic [options]")
 		return 2
 	}
 	commands := map[string]func([]string) (int, error){
@@ -32,6 +34,8 @@ func run(args []string) int {
 		"render-corpus": cmdRenderCorpus,
 		"exec":          cmdExec,
 		"pair":          cmdPair,
+		"oracle":        cmdOracle,
+		"metamorphic":   cmdMetamorphic,
 	}
 	command, ok := commands[args[0]]
 	if !ok {

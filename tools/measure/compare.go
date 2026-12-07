@@ -463,13 +463,17 @@ func unionKeys(a, b map[string]any) []string {
 	return out
 }
 
+// confidenceProbable is the confidence G3 gives the exposed surface of a
+// consumer that did not load.
+const confidenceProbable = "probable"
+
 // confidenceRank is the contract's order of confidence; zero is a value the
 // contract does not name.
 func confidenceRank(v any) int {
 	switch v {
 	case "possible":
 		return 1
-	case "probable":
+	case confidenceProbable:
 		return 2
 	case "certain":
 		return 3

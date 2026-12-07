@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DS1001",
+      "language": "go",
+      "position": {
+        "path": "lib/lib.go",
+        "line": 3,
+        "column": 1,
+        "end_line": 4
+      },
+      "symbol": {
+        "ref": "go://example.com/oracle/lib#Used",
+        "kind": "function",
+        "name": "Used"
+      },
+      "confidence": "certain",
+      "component": {
+        "id": "c-1",
+        "root": true
+      },
+      "fixability": "deletable"
+    }
+  ]
+}
