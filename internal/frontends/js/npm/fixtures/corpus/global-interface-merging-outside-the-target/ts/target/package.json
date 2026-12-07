@@ -5,6 +5,6 @@
   "type": "module",
   "main": "./main.ts",
   "devDependencies": {
-    "tool": "1.0.0"
+    "tool": "1.0.1"
   }
 }
