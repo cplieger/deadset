@@ -40,15 +40,17 @@ jobs:
           set -euo pipefail
           run=true
           if [ "$EVENT" = pull_request ]; then
-            # The Go paths are tools/corpus and the packages it imports: the
-            # TS conformance test runs that corpus runner from this tree.
+            # The package's inputs are npm_dir_inputs in cplieger-ci.json, whose
+            # Go paths tools/corpus's test holds equal to that runner's imports:
+            # the TS conformance test runs that corpus runner from this tree.
+            mapfile -t inputs < <(jq -r '.npm_dir_inputs[]' .github/cplieger-ci.json)
+            if [ "${#inputs[@]}" -eq 0 ]; then
+              echo ".github/cplieger-ci.json names no npm_dir_inputs" >&2
+              exit 1
+            fi
             status=0
-            git diff --quiet "$BASE" HEAD -- \
-              'internal/frontends/js/**' 'contract/**' 'corpus/**' \
-              'internal/contract/**' 'internal/corpus/**' 'internal/document/**' \
-              'internal/vocab/**' 'internal/report/**' 'internal/facts/**' \
-              'internal/host/suppress/**' 'tools/corpus/**' 'go.mod' 'go.sum' \
-              'tools/measure/**' '.github/workflows/js.yaml' || status=$?
+            git diff --quiet "$BASE" HEAD -- "${inputs[@]}" \
+              '.github/cplieger-ci.json' '.github/workflows/js.yaml' || status=$?
             case "$status" in
               0) run=false ;;
               1) run=true ;;

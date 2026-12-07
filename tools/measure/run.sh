@@ -34,6 +34,10 @@ done
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(git -C "$here" rev-parse --show-toplevel)"
 candidate="$(git -C "$repo" rev-parse HEAD)"
+# The head side and the rendered corpus are built from the working tree, so a
+# changed or untracked file would be measured under the commit's name.
+[ -z "$(git -C "$repo" status --porcelain)" ] ||
+  die "the tree at $repo has uncommitted or untracked files, so its build is not $candidate"
 targets="$(cd -- "$(dirname -- "$targets")" && pwd)/$(basename -- "$targets")"
 mkdir -p "$out"
 out="$(cd -- "$out" && pwd)"
