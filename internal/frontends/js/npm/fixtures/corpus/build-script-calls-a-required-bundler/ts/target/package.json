@@ -6,6 +6,6 @@
     "build": "node scripts/pack.js && node scripts/own.mjs"
   },
   "devDependencies": {
-    "webpack": "5.99.0"
+    "webpack": "5.104.1"
   }
 }
