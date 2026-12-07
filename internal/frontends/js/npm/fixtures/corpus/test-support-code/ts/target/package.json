@@ -5,6 +5,6 @@
   "type": "module",
   "main": "./main.ts",
   "devDependencies": {
-    "vitest": "1.0.0"
+    "vitest": "4.1.11"
   }
 }
