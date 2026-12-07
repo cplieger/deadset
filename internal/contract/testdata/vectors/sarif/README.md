@@ -1,12 +1,12 @@
 # SARIF vectors
 
-One case per directory, named for what it establishes. A case holds a report, the target files its results name and the outcome: the SARIF document the report renders as, or the exit code the rendering ends with. The mapping the cases exercise is the one [`sarif.md`](../../contract/grammar/sarif.md) states.
+One case per directory, named for what it establishes. A case holds a report, the target files its results name and the outcome: the SARIF document the report renders as, or the exit code the rendering ends with. The mapping the cases exercise is the one [`sarif.md`](../../../../../contract/grammar/sarif.md) states.
 
 ## The files of a case
 
 | File | What it holds |
 | --- | --- |
-| `report.json` | the report rendered, an instance of [`report.schema.json`](../../contract/report.schema.json): an analyzer's own report, or a merged report |
+| `report.json` | the report rendered, an instance of [`report.schema.json`](../../../../../contract/report.schema.json): an analyzer's own report, or a merged report |
 | `inputs/` | for a merged report, the report of every analyzer it names in `merged_from`, one file each; a run reads its languages and its totals from the input report whose `analyzer.name` is the run's |
 | `sources.json` | the target files the line fingerprints read: `files` maps each target-relative path to the file's content, and `description` says what the files are |
 | `expected.json` | the SARIF document, where the report renders |

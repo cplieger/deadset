@@ -8,14 +8,14 @@ import (
 	"slices"
 )
 
-// The results a fixture and an expectation end as, and Unsupported a command-line
+// The results a fixture and an expectation end as, and unsupported a command-line
 // case the host cannot run.
 const (
 	Pass        = "pass"
-	Gap         = "gap"
+	gap         = "gap"
 	Fail        = "fail"
 	Pending     = "pending"
-	Unsupported = "unsupported"
+	unsupported = "unsupported"
 )
 
 // Gaps is the conformance.json a product commits: the capabilities it declines.
@@ -62,7 +62,7 @@ func coversFixture(gaps []GapRow, fixture, capability string) bool {
 // not none, and every class in its retained_by.
 func Capabilities(row *Row) []string {
 	var out []string
-	if row.Report != ReportNone && row.Report != "" {
+	if row.Report != reportNone && row.Report != "" {
 		out = append(out, row.Report)
 	}
 	return append(out, row.RetainedBy...)
@@ -158,7 +158,7 @@ func (r *Results) tally() {
 		switch row.Result {
 		case Pass:
 			r.Totals.Pass++
-		case Gap:
+		case gap:
 			r.Totals.Gap++
 		case Fail:
 			r.Totals.Fail++
@@ -174,12 +174,12 @@ func (r *Results) tally() {
 
 // The ways a results document and the corpus disagree about what was answered.
 var (
-	ErrFixtureUnanswered     = errors.New("results omit a fixture the corpus selects for the product's language")
-	ErrFixtureNotSelected    = errors.New("results answer a fixture the corpus does not select for the product's language")
-	ErrUnknownFixture        = errors.New("results name a fixture the corpus does not hold")
-	ErrExpectationUnanswered = errors.New("results neither answer the expectation nor declare a gap for it")
-	ErrExpectationUnexpected = errors.New("results answer a symbol the fixture does not expect")
-	ErrGapUndeclared         = errors.New("results report a gap no declared gap covers")
+	errFixtureUnanswered     = errors.New("results omit a fixture the corpus selects for the product's language")
+	errFixtureNotSelected    = errors.New("results answer a fixture the corpus does not select for the product's language")
+	errUnknownFixture        = errors.New("results name a fixture the corpus does not hold")
+	errExpectationUnanswered = errors.New("results neither answer the expectation nor declare a gap for it")
+	errExpectationUnexpected = errors.New("results answer a symbol the fixture does not expect")
+	errGapUndeclared         = errors.New("results report a gap no declared gap covers")
 )
 
 // Unanswered reports every place a results document and the corpus disagree: a
@@ -200,16 +200,16 @@ func Unanswered(fixtures []Fixture, results *Results, gaps []GapRow) []error {
 		got, ok := answered[doc.Name]
 		switch {
 		case selected && !ok:
-			errs = append(errs, fmt.Errorf("%w: %s, language %q", ErrFixtureUnanswered, doc.Name, results.Product.Language))
+			errs = append(errs, fmt.Errorf("%w: %s, language %q", errFixtureUnanswered, doc.Name, results.Product.Language))
 		case !selected && ok:
-			errs = append(errs, fmt.Errorf("%w: %s lists %v, and the product answered %q", ErrFixtureNotSelected, doc.Name, doc.Languages, results.Product.Language))
+			errs = append(errs, fmt.Errorf("%w: %s lists %v, and the product answered %q", errFixtureNotSelected, doc.Name, doc.Languages, results.Product.Language))
 		case selected:
 			errs = append(errs, answeredFixture(doc, got, gaps)...)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(answered)) {
 		if !held[name] {
-			errs = append(errs, fmt.Errorf("%w: %q", ErrUnknownFixture, name))
+			errs = append(errs, fmt.Errorf("%w: %q", errUnknownFixture, name))
 		}
 	}
 	return errs
@@ -228,13 +228,13 @@ func answeredFixture(doc *Expectation, got *FixtureResult, gaps []GapRow) []erro
 		covered := declaredCapabilities(gaps, doc.Name, want)
 		switch {
 		case !answered && len(covered) == 0:
-			errs = append(errs, fmt.Errorf("%w: %s %s exercises %v", ErrExpectationUnanswered, doc.Name, want.Symbol, Capabilities(want)))
-		case answered && row.Result == Gap && !slices.Contains(covered, row.Capability):
-			errs = append(errs, fmt.Errorf("%w: %s %s claims capability %q, and the declared gaps cover %v", ErrGapUndeclared, doc.Name, want.Symbol, row.Capability, covered))
+			errs = append(errs, fmt.Errorf("%w: %s %s exercises %v", errExpectationUnanswered, doc.Name, want.Symbol, Capabilities(want)))
+		case answered && row.Result == gap && !slices.Contains(covered, row.Capability):
+			errs = append(errs, fmt.Errorf("%w: %s %s claims capability %q, and the declared gaps cover %v", errGapUndeclared, doc.Name, want.Symbol, row.Capability, covered))
 		}
 	}
 	for _, symbol := range slices.Sorted(maps.Keys(rows)) {
-		errs = append(errs, fmt.Errorf("%w: %s %s", ErrExpectationUnexpected, doc.Name, symbol))
+		errs = append(errs, fmt.Errorf("%w: %s %s", errExpectationUnexpected, doc.Name, symbol))
 	}
 	return errs
 }

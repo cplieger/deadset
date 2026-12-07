@@ -26,10 +26,10 @@ const (
 	Baseline Mechanism = "baseline"
 )
 
-// Names reports whether a record of the mechanism can name a finding about the
+// names reports whether a record of the mechanism can name a finding about the
 // subject, as kinds.json's remedies state; a subject with no row is a
 // declaration's.
-func Names(subject vocab.Subject, mechanism Mechanism) bool {
+func names(subject vocab.Subject, mechanism Mechanism) bool {
 	r, ok := subject.Remedy()
 	if !ok {
 		r, _ = vocab.SubjectDeclaration.Remedy()
@@ -194,7 +194,7 @@ func (b *Binder) Bind(entries []Entry, mechanism Mechanism) ([]Record, []Refusal
 func refusalsOf(entry *Entry, mechanism Mechanism) []Refusal {
 	refusal := Refusal{Code: entry.Code, Symbol: entry.Symbol, Path: value(entry.Path), Reason: value(entry.Reason), Site: entry.Site, Mechanism: mechanism}
 	var refused []Refusal
-	if Blank(entry.Reason) {
+	if blank(entry.Reason) {
 		refusal.Reported = vocab.SuppressionWithoutReason
 		refused = append(refused, refusal)
 	}
@@ -225,9 +225,9 @@ func (b *Binder) records(entry *Entry, mechanism Mechanism) []Record {
 	return records
 }
 
-// Blank reports whether a reason is absent, empty or whitespace only, which the
+// blank reports whether a reason is absent, empty or whitespace only, which the
 // grammar reads as no reason at all.
-func Blank(reason *string) bool {
+func blank(reason *string) bool {
 	if reason == nil {
 		return true
 	}

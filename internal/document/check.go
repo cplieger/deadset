@@ -66,7 +66,7 @@ func decodeObject(dec *json.Decoder, at string) (map[string]any, error) {
 			}
 			return nil, fmt.Errorf("%s names the member %q twice", where, name)
 		}
-		if members[name], err = decodeValue(dec, at+"/"+Escape(name)); err != nil {
+		if members[name], err = decodeValue(dec, at+"/"+escape(name)); err != nil {
 			return nil, err
 		}
 	}
@@ -236,7 +236,7 @@ func (n *node) checkMembers(length int, at string, found *[]Error) {
 // checkMember applies properties, patternProperties and additionalProperties to one
 // member of an object.
 func (n *node) checkMember(name string, v any, at string, found *[]Error) {
-	member := at + "/" + Escape(name)
+	member := at + "/" + escape(name)
 	declared, named := n.properties[name]
 	if named {
 		declared.check(v, member, found)

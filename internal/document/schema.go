@@ -208,7 +208,7 @@ func (c *compiler) fill(n *node, doc, pointer string, value any) error {
 			if annotations[keyword] || strings.HasPrefix(keyword, "x-") {
 				continue
 			}
-			err := c.keyword(n, doc, pointer+"/"+Escape(keyword), keyword, v[keyword])
+			err := c.keyword(n, doc, pointer+"/"+escape(keyword), keyword, v[keyword])
 			if err != nil && !errors.Is(err, errSchema) {
 				err = fmt.Errorf("%w: %s#%s: %w", errSchema, doc, pointer, err)
 			}
@@ -301,7 +301,7 @@ func (c *compiler) members(doc, at string, value any) (map[string]*node, error) 
 	}
 	held := make(map[string]*node, len(object))
 	for name := range object {
-		member, err := c.at(doc, at+"/"+Escape(name))
+		member, err := c.at(doc, at+"/"+escape(name))
 		if err != nil {
 			return nil, err
 		}
@@ -322,7 +322,7 @@ func (c *compiler) patternMembers(doc, at string, value any) ([]patternNode, err
 		if err != nil {
 			return nil, err
 		}
-		member, err := c.at(doc, at+"/"+Escape(spelled))
+		member, err := c.at(doc, at+"/"+escape(spelled))
 		if err != nil {
 			return nil, err
 		}

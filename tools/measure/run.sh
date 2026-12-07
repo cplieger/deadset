@@ -28,16 +28,16 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-[ -n "$sides" ] && [ -n "$targets" ] && [ -n "$sets" ] && [ -n "$legs" ] && [ -n "$out" ] ||
-  die "--sides, --targets, --set, --legs and --out are required"
+[ -n "$sides" ] && [ -n "$targets" ] && [ -n "$sets" ] && [ -n "$legs" ] && [ -n "$out" ] \
+  || die "--sides, --targets, --set, --legs and --out are required"
 
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(git -C "$here" rev-parse --show-toplevel)"
 candidate="$(git -C "$repo" rev-parse HEAD)"
 # The head side and the rendered corpus are built from the working tree, so a
 # changed or untracked file would be measured under the commit's name.
-[ -z "$(git -C "$repo" status --porcelain)" ] ||
-  die "the tree at $repo has uncommitted or untracked files, so its build is not $candidate"
+[ -z "$(git -C "$repo" status --porcelain)" ] \
+  || die "the tree at $repo has uncommitted or untracked files, so its build is not $candidate"
 targets="$(cd -- "$(dirname -- "$targets")" && pwd)/$(basename -- "$targets")"
 mkdir -p "$out"
 out="$(cd -- "$out" && pwd)"
@@ -64,8 +64,8 @@ prepare_sides() {
         rm -rf "$out/trio"
         "$here/ci-steps.sh" install-trio "$out/trio" >&2
         "$here/ci-steps.sh" identity "$out/trio" >"$out/trio/identity"
-        diff -u "$here/trio-identity.txt" "$out/trio/identity" >&2 ||
-          die "the installed trio is not the one tools/measure/trio-identity.txt names"
+        diff -u "$here/trio-identity.txt" "$out/trio/identity" >&2 \
+          || die "the installed trio is not the one tools/measure/trio-identity.txt names"
         ;;
       head)
         rm -rf "$out/head"
@@ -93,8 +93,8 @@ prepare_sides() {
 # Packs the JS package and installs the tarball as ci installs a package.
 pack_js() {
   local pkg=$1 dest=$2 name
-  (cd "$pkg" && npm ci --ignore-scripts --no-audit --no-fund >&2 &&
-    npm pack --silent --pack-destination "$dest" >"$dest/.packed")
+  (cd "$pkg" && npm ci --ignore-scripts --no-audit --no-fund >&2 \
+    && npm pack --silent --pack-destination "$dest" >"$dest/.packed")
   name="$(cat "$dest/.packed")"
   rm "$dest/.packed"
   mv "$dest/$name" "$dest/deadset-ts.tgz"
@@ -105,8 +105,8 @@ pack_js() {
 # git ls-files answers as on a runner; an existing clean checkout is reused.
 checkout() {
   local src=$1 url=$2 sha=$3 dir=$4
-  if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" = "$sha" ] &&
-    [ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
+  if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" = "$sha" ] \
+    && [ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
     return 0
   fi
   rm -rf "$dir"
@@ -241,8 +241,8 @@ run_corpus_one() {
   done <"$fixture_dir/options"
   run="$(mktemp -d)"
   rc=0
-  (cd "$fixture_dir" &&
-    PATH="$(side_dir "$s")/bin:$(side_dir "$s")/js/bin:$go_dir:$node_dir:/usr/bin:/bin" GOOS=linux GOARCH=amd64 \
+  (cd "$fixture_dir" \
+    && PATH="$(side_dir "$s")/bin:$(side_dir "$s")/js/bin:$go_dir:$node_dir:/usr/bin:/bin" GOOS=linux GOARCH=amd64 \
       "$measure" exec --dir "$dir" --side "$s" -- \
       deadset analyze "${opts[@]}" "--languages=$language" "--run-dir=$run/run" --formats=text,sarif --exit-code=on \
       >"$dir/$s.text" 2>"$dir/$s.log") || rc=$?
@@ -258,8 +258,8 @@ run_corpus_one() {
   done
   # The class is the run's setup or run failure class, else its first
   # diagnostic other than the run directory's, which names each run afresh.
-  { grep -oE '^(setup|run) failure: [a-z0-9-]+' "$dir/$s.log" ||
-    grep -v '^deadset: the run directory is ' "$dir/$s.log" || echo none; } | head -1 >"$dir/$s.class"
+  { grep -oE '^(setup|run) failure: [a-z0-9-]+' "$dir/$s.log" \
+    || grep -v '^deadset: the run directory is ' "$dir/$s.log" || echo none; } | head -1 >"$dir/$s.class"
   rm -rf "$run"
   identity "$dir" "$s" "$digest" "$central" none "$leg $(jq -c '[.analysis.min_confidence, .reporters.max_findings]' "$central")"
 }
@@ -281,8 +281,8 @@ run_corpus() {
         printf '%s\0%s\0%s\0%s\0%s\0%s\0' "corpus/$fixture/$language" "$out/targets/corpus/$fixture/$language" "$language" "$leg" "$s" "$digest"
       done
     done
-  done <"$out/targets/corpus/manifest.tsv" |
-    xargs -0 -n 6 -P "$jobs" bash -c 'run_corpus_one "$@"' _
+  done <"$out/targets/corpus/manifest.tsv" \
+    | xargs -0 -n 6 -P "$jobs" bash -c 'run_corpus_one "$@"' _
 }
 
 run_repos() {

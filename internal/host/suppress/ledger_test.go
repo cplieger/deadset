@@ -34,7 +34,7 @@ func TestDecideGivesAFindingToItsFirstRecord(t *testing.T) {
 		record(vocab.UnusedUnexported, "go://x#gone", "", Baseline, 1),
 	}
 	ledger := Decide(records, []Finding{found}, &noDials)
-	if want := []Verdict{InEffect, Stale, Stale, Stale}; !slices.Equal(ledger.Verdicts, want) {
+	if want := []Verdict{effective, stale, stale, stale}; !slices.Equal(ledger.Verdicts, want) {
 		t.Errorf("Decide = %v, want %v", ledger.Verdicts, want)
 	}
 	if !ledger.Withheld(&found) {
@@ -56,7 +56,7 @@ func TestDecideGivesAPartKindRecordEveryPartOfItsDeclaration(t *testing.T) {
 	would := []Finding{part("a", 8), part("b", 11)}
 	records := []Record{record(vocab.UnusedParameter, "go://x#f", "", Ignore, 1), record(vocab.UnusedParameter, "go://x#f", "", Baseline, 1)}
 	ledger := Decide(records, would, &noDials)
-	if want := []Verdict{InEffect, Stale}; !slices.Equal(ledger.Verdicts, want) {
+	if want := []Verdict{effective, stale}; !slices.Equal(ledger.Verdicts, want) {
 		t.Errorf("Decide = %v, want %v", ledger.Verdicts, want)
 	}
 	if !ledger.Withheld(&would[0]) || !ledger.Withheld(&would[1]) {
@@ -82,7 +82,7 @@ func TestDecideHoldsADialledRecordDormant(t *testing.T) {
 		record(vocab.UnusedExported, "go://x#g", "a.go:9:6", Inline, 8),
 		record(vocab.UnusedExported, "go://x#h", "", Ignore, 1),
 	}
-	if got, want := Decide(records, []Finding{found}, &dials).Verdicts, []Verdict{Dormant, Dormant, Stale}; !slices.Equal(got, want) {
+	if got, want := Decide(records, []Finding{found}, &dials).Verdicts, []Verdict{dormant, dormant, stale}; !slices.Equal(got, want) {
 		t.Errorf("Decide = %v, want %v", got, want)
 	}
 }
@@ -99,7 +99,7 @@ func TestDecideReachesADependencyRowByItsReferenceAlone(t *testing.T) {
 		{Code: dependency.Code, Symbol: dependency.Ref, Path: "go.mod", Mechanism: Ignore},
 		{Code: file.Code, Symbol: file.Ref, Path: "a.go", Bound: "a.go:1:1", Mechanism: Ignore},
 	}
-	if got, want := Decide(records, []Finding{dependency, file}, &noDials).Verdicts, []Verdict{Stale, InEffect, Stale}; !slices.Equal(got, want) {
+	if got, want := Decide(records, []Finding{dependency, file}, &noDials).Verdicts, []Verdict{stale, effective, stale}; !slices.Equal(got, want) {
 		t.Errorf("Decide = %v, want %v", got, want)
 	}
 }
@@ -112,11 +112,11 @@ func TestStaleRecordsReportsAnEntryOnceWhenEveryRecordOfItIsStale(t *testing.T) 
 	two := one
 	two.Bound = "a.go:4:6"
 	other := record(vocab.UnusedUnexported, "go://x#y", "", Ignore, 2)
-	ledger := &Ledger{Verdicts: []Verdict{InEffect, Stale, Stale}}
+	ledger := &Ledger{Verdicts: []Verdict{effective, stale, stale}}
 	if got := StaleRecords([]Record{one, two, other}, ledger); len(got) != 1 || got[0].Symbol != "go://x#y" {
 		t.Errorf("StaleRecords = %+v, want the one entry whose every record is stale", got)
 	}
-	ledger.Verdicts = []Verdict{Stale, Stale, InEffect}
+	ledger.Verdicts = []Verdict{stale, stale, effective}
 	if got := StaleRecords([]Record{one, two, other}, ledger); len(got) != 1 || got[0].Symbol != "go://x#_" {
 		t.Errorf("StaleRecords = %+v, want the two-declaration entry once", got)
 	}
@@ -132,7 +132,7 @@ func TestStaleRecordsTellsTwoDirectivesRenderedAtOneSiteApart(t *testing.T) {
 	used := record(vocab.UnusedUnexported, "go://x#bravo", "b.go:3:6", Inline, 1)
 	used.Site.Written = "b.go@40"
 	records := []Record{kept, used}
-	ledger := &Ledger{Verdicts: []Verdict{InEffect, Stale}}
+	ledger := &Ledger{Verdicts: []Verdict{effective, stale}}
 	if got := StaleRecords(records, ledger); len(got) != 1 || got[0].Symbol != "go://x#bravo" {
 		t.Errorf("StaleRecords = %+v, want the directive bound to bravo", got)
 	}
@@ -216,7 +216,7 @@ func TestDecideTellsFindingsAtOnePositionApartByIdentity(t *testing.T) {
 		record(vocab.UnusedUnexported, "go://x#bravo", "b.go@40", Inline, 19),
 	}
 	ledger := Decide(records, []Finding{alpha, bravo}, &noDials)
-	if want := []Verdict{InEffect, InEffect}; !slices.Equal(ledger.Verdicts, want) {
+	if want := []Verdict{effective, effective}; !slices.Equal(ledger.Verdicts, want) {
 		t.Errorf("Decide = %v, want %v", ledger.Verdicts, want)
 	}
 	if !ledger.Withheld(&alpha) || !ledger.Withheld(&bravo) {
@@ -272,11 +272,11 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 	onInterface = append(onInterface, onInterface[0])
 	onInterface[1].Bound = "a.go:9:6"
 	ledger = Decide(onInterface, []Finding{other, assertion}, &noDials)
-	if !ledger.Withheld(&other) || !ledger.Withheld(&assertion) || !slices.Equal(ledger.Verdicts, []Verdict{InEffect, InEffect}) {
+	if !ledger.Withheld(&other) || !ledger.Withheld(&assertion) || !slices.Equal(ledger.Verdicts, []Verdict{effective, effective}) {
 		t.Errorf("Withheld = %t and %t, verdicts %v, want both, each record in effect", ledger.Withheld(&other), ledger.Withheld(&assertion), ledger.Verdicts)
 	}
 	ledger = Decide(onInterface, []Finding{assertion}, &noDials)
-	if !slices.Equal(ledger.Verdicts, []Verdict{InEffect, Stale}) {
+	if !slices.Equal(ledger.Verdicts, []Verdict{effective, stale}) {
 		t.Errorf("Decide = %v, want the record bound to the asserted interface alone in effect", ledger.Verdicts)
 	}
 

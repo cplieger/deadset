@@ -22,7 +22,13 @@ const tsVariable = "DEADSET_TS"
 // language: TestMain builds deadset-go from this tree.
 var commands = map[string]string{}
 
+// TestMain runs none of this package's tests on Windows, where the host is not
+// supported: the runner's tests start shell-script analyzers.
 func TestMain(m *testing.M) {
+	if runtime.GOOS == "windows" {
+		fmt.Println("skip: this package's tests run on Linux and macOS")
+		os.Exit(0)
+	}
 	os.Exit(run(m))
 }
 

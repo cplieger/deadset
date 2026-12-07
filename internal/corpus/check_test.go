@@ -46,7 +46,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 		name     string
 		expect   Expectation
 		manifest Manifest
-		want     map[string]Site
+		want     map[string]lineSite
 	}{
 		{
 			name: "one_reported_one_retained",
@@ -58,7 +58,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 				"DeadExport":      {File: "target/dead.go", Line: line(5)},
 				"SatisfiesWriter": {File: "target/writer.go", Line: line(12)},
 			}},
-			want: map[string]Site{
+			want: map[string]lineSite{
 				"DeadExport":      {File: "target/dead.go", Line: 5},
 				"SatisfiesWriter": {File: "target/writer.go", Line: 12},
 			},
@@ -67,7 +67,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 			name:     "dotted_member",
 			expect:   Expectation{Expect: []Row{{Symbol: "Sink.Write", Report: "none"}}},
 			manifest: Manifest{Symbols: map[string]ManifestPosition{"Sink.Write": {File: "target/sink.ts", Line: line(3)}}},
-			want:     map[string]Site{"Sink.Write": {File: "target/sink.ts", Line: 3}},
+			want:     map[string]lineSite{"Sink.Write": {File: "target/sink.ts", Line: 3}},
 		},
 		{
 			// A configured root resolves to the entry the fixture configures and
@@ -82,7 +82,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 				},
 			},
 			manifest: Manifest{Symbols: map[string]ManifestPosition{"PlainDead": {File: "target/main.go", Line: line(12)}}},
-			want:     map[string]Site{"PlainDead": {File: "target/main.go", Line: 12}},
+			want:     map[string]lineSite{"PlainDead": {File: "target/main.go", Line: 12}},
 		},
 		{
 			// A configured declaration resolves as a configured root does.
@@ -95,7 +95,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 				},
 			},
 			manifest: Manifest{Symbols: map[string]ManifestPosition{"PlainDead": {File: "target/main.ts", Line: line(12)}}},
-			want:     map[string]Site{"PlainDead": {File: "target/main.ts", Line: 12}},
+			want:     map[string]lineSite{"PlainDead": {File: "target/main.ts", Line: 12}},
 		},
 		{
 			name: "a_facts_entry_of_another_language_needs_no_manifest_name",
@@ -106,7 +106,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 			manifest: Manifest{Symbols: map[string]ManifestPosition{
 				"GoClient": {File: "target/client.go", Line: line(4), Ref: "go://example.com/fixture#Client.Ping"},
 			}},
-			want: map[string]Site{"GoClient": {File: "target/client.go", Line: 4}},
+			want: map[string]lineSite{"GoClient": {File: "target/client.go", Line: 4}},
 		},
 		{
 			name: "a_name_literal_two_rows_share",
@@ -119,7 +119,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 				"SpelledToo":     {File: "target/a.go", Line: line(4)},
 				"SpelledLiteral": {File: "target/b.go", Line: line(7)},
 			}},
-			want: map[string]Site{
+			want: map[string]lineSite{
 				"Spelled":        {File: "target/a.go", Line: 3},
 				"SpelledToo":     {File: "target/a.go", Line: 4},
 				"SpelledLiteral": {File: "target/b.go", Line: 7},
@@ -128,7 +128,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Resolve(&tc.expect, "go", &tc.manifest)
+			got, err := resolve(&tc.expect, "go", &tc.manifest)
 			if err != nil {
 				t.Fatalf("resolveExpectations(%+v) error = %v, want nil", tc.expect.Expect, err)
 			}
@@ -156,7 +156,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 			name:       "name_absent_from_manifest",
 			expect:     twoRows,
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"DeadExport": {File: "target/dead.go", Line: line(5)}}},
-			wantErr:    ErrUnboundSymbol,
+			wantErr:    errUnboundSymbol,
 			wantSymbol: "UsedByConsumer",
 		},
 		{
@@ -166,7 +166,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				"DeadExport":     {File: "target/dead.go", Line: line(5)},
 				"UsedByConsumer": {File: "target/used.go"},
 			}},
-			wantErr:    ErrNoLine,
+			wantErr:    errNoLine,
 			wantSymbol: "UsedByConsumer",
 		},
 		{
@@ -176,7 +176,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				"DeadExport":     {File: "target/dead.go", Line: line(5)},
 				"UsedByConsumer": {File: "target/used.go", Line: line(0)},
 			}},
-			wantErr:    ErrNoLine,
+			wantErr:    errNoLine,
 			wantSymbol: "UsedByConsumer",
 		},
 		{
@@ -186,7 +186,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				"DeadExport":     {File: "target/dead.go", Line: line(5)},
 				"UsedByConsumer": {Line: line(9)},
 			}},
-			wantErr:    ErrNoFile,
+			wantErr:    errNoFile,
 			wantSymbol: "UsedByConsumer",
 		},
 		{
@@ -197,7 +197,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				"UsedByConsumer": {File: "target/used.go", Line: line(9)},
 				"Forgotten":      {File: "target/old.go", Line: line(1)},
 			}},
-			wantErr:    ErrOrphanSymbol,
+			wantErr:    errOrphanSymbol,
 			wantSymbol: "Forgotten",
 		},
 		{
@@ -207,7 +207,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				Expect:          []Row{{Symbol: "DeadExport", Report: "DS1001", Confidence: "certain"}},
 			},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"DeadExport": {File: "target/dead.go", Line: line(5)}}},
-			wantErr:    ErrOrphanRoot,
+			wantErr:    errOrphanRoot,
 			wantSymbol: "Forgotten",
 		},
 		{
@@ -217,7 +217,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				Expect:          []Row{{Symbol: "AbsentPattern", Report: "DS9004", Confidence: "certain"}},
 			},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"AbsentPattern": {File: "target/main.go", Line: line(3)}}},
-			wantErr:    ErrRootAlsoBound,
+			wantErr:    errRootAlsoBound,
 			wantSymbol: "AbsentPattern",
 		},
 		{
@@ -227,7 +227,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				Expect:                 []Row{{Symbol: "DeadExport", Report: "DS1001", Confidence: "certain"}},
 			},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"DeadExport": {File: "target/dead.ts", Line: line(5)}}},
-			wantErr:    ErrOrphanEntry,
+			wantErr:    errOrphanEntry,
 			wantSymbol: "Forgotten",
 		},
 		{
@@ -237,7 +237,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				Expect:                 []Row{{Symbol: "AbsentEntry", Report: "DS9006", Confidence: "certain"}},
 			},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"AbsentEntry": {File: "target/main.ts", Line: line(3)}}},
-			wantErr:    ErrEntryAlsoBound,
+			wantErr:    errEntryAlsoBound,
 			wantSymbol: "AbsentEntry",
 		},
 		{
@@ -248,7 +248,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				Expect:                 []Row{{Symbol: "AbsentEntry", Report: "DS9006", Confidence: "certain"}},
 			},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{}},
-			wantErr:    ErrEntryAlsoBound,
+			wantErr:    errEntryAlsoBound,
 			wantSymbol: "AbsentEntry",
 		},
 		{
@@ -257,7 +257,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				{Symbol: "Spelled", Report: "DS1002", Confidence: "possible", Details: &Details{NameLiteral: "SpelledLiteral"}},
 			}},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"Spelled": {File: "target/a.go", Line: line(3)}}},
-			wantErr:    ErrUnboundSymbol,
+			wantErr:    errUnboundSymbol,
 			wantSymbol: "SpelledLiteral",
 		},
 		{
@@ -266,7 +266,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				{Symbol: "Spelled", Report: "DS1002", Confidence: "possible", Details: &Details{NameLiteral: "Spelled"}},
 			}},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"Spelled": {File: "target/a.go", Line: line(3)}}},
-			wantErr:    ErrDuplicateSymbol,
+			wantErr:    errDuplicateSymbol,
 			wantSymbol: "Spelled",
 		},
 		{
@@ -281,7 +281,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				"Spelled": {File: "target/a.go", Line: line(3)},
 				"Broken":  {File: "target/b.go", Line: line(5)},
 			}},
-			wantErr:    ErrDuplicateSymbol,
+			wantErr:    errDuplicateSymbol,
 			wantSymbol: "Broken",
 		},
 		{
@@ -291,7 +291,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				{Symbol: "DeadExport", Report: "none"},
 			}},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"DeadExport": {File: "target/dead.go", Line: line(5)}}},
-			wantErr:    ErrDuplicateSymbol,
+			wantErr:    errDuplicateSymbol,
 			wantSymbol: "DeadExport",
 		},
 		{
@@ -303,14 +303,14 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 				"Spelled":        {File: "target/a.go", Line: line(3)},
 				"SpelledLiteral": {File: "target/a.go", Line: line(3)},
 			}},
-			wantErr:    ErrSharedPosition,
+			wantErr:    errSharedPosition,
 			wantSymbol: "SpelledLiteral",
 		},
 		{
 			name:       "a_facts_entry_whose_subject_has_no_ref",
 			expect:     Expectation{Facts: []FactRow{{Symbol: "Ping", Role: "schema", Schema: "proto://v1#Ping"}}},
 			manifest:   Manifest{Symbols: map[string]ManifestPosition{"Ping": {File: "target/v1/ping.proto", Line: line(3)}}},
-			wantErr:    ErrNoRef,
+			wantErr:    errNoRef,
 			wantSymbol: "Ping",
 		},
 		{
@@ -319,7 +319,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 			manifest: Manifest{Symbols: map[string]ManifestPosition{
 				"DeadExport": {File: "target/dead.go", Line: line(5), Ref: "go://example.com/fixture#DeadExport"},
 			}},
-			wantErr:    ErrStrayRef,
+			wantErr:    errStrayRef,
 			wantSymbol: "DeadExport",
 		},
 		{
@@ -328,13 +328,13 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 			manifest: Manifest{Symbols: map[string]ManifestPosition{
 				"Entry": {File: "target/deadset-ignore.json", Line: line(4), Ref: "go://example.com/fixture#DeadExport"},
 			}},
-			wantErr:    ErrStrayRef,
+			wantErr:    errStrayRef,
 			wantSymbol: "Entry",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Resolve(&tc.expect, "go", &tc.manifest)
+			got, err := resolve(&tc.expect, "go", &tc.manifest)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("resolveExpectations(%s) error = %v, want %v", tc.name, err, tc.wantErr)
 			}
@@ -385,42 +385,42 @@ func TestCheckConfigurations(t *testing.T) {
 			name:    "configuration_outside_the_matrix",
 			expect:  rows([]string{"windows-amd64"}),
 			matrix:  matrix,
-			wantErr: ErrUnknownConfig,
+			wantErr: errUnknownConfig,
 		},
 		{
 			name:    "configurations_out_of_the_matrix_order",
 			expect:  rows([]string{"linux-arm64", "linux-amd64"}),
 			matrix:  matrix,
-			wantErr: ErrConfigsOutOrder,
+			wantErr: errConfigsOutOrder,
 		},
 		{
 			name:    "one_configuration_named_twice",
 			expect:  rows([]string{"linux-amd64", "linux-amd64"}),
 			matrix:  matrix,
-			wantErr: ErrConfigsOutOrder,
+			wantErr: errConfigsOutOrder,
 		},
 		{
 			name:    "no_matrix_declared",
 			expect:  rows([]string{"linux-amd64"}),
-			wantErr: ErrNoMatrix,
+			wantErr: errNoMatrix,
 		},
 		{
 			name:    "matrix_declared_out_of_order",
 			expect:  rows([]string{"linux-arm64"}),
 			matrix:  []string{"linux-arm64", "linux-amd64"},
-			wantErr: ErrMatrixUnordered,
+			wantErr: errMatrixUnordered,
 		},
 		{
 			name:    "matrix_no_expectation_names",
 			expect:  rows(nil),
 			matrix:  matrix,
-			wantErr: ErrMatrixUnused,
+			wantErr: errMatrixUnused,
 		},
 		{
 			name: "matrix_the_closed_world_declaration_configures",
 			expect: func() Expectation {
 				doc := rows(nil)
-				doc.ClosedWorld = []string{WorldMatrix}
+				doc.ClosedWorld = []string{worldMatrix}
 				return doc
 			}(),
 			matrix: matrix,
@@ -429,10 +429,10 @@ func TestCheckConfigurations(t *testing.T) {
 			name: "the_matrix_declared_complete_and_none_rendered",
 			expect: func() Expectation {
 				doc := rows(nil)
-				doc.ClosedWorld = []string{WorldMatrix}
+				doc.ClosedWorld = []string{worldMatrix}
 				return doc
 			}(),
-			wantErr: ErrMatrixUndeclared,
+			wantErr: errMatrixUndeclared,
 		},
 	}
 	for _, tc := range cases {
@@ -532,7 +532,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 			mutate: func(m fstest.MapFS) {
 				m["corpus/fixtures/planted/ts/fixture.json"].Data = []byte(`{"symbols":{"DeadExport":{"file":"target/lib.ts","line":1}}}`)
 			},
-			wantMsg: ErrUnboundSymbol.Error() + `: "UsedByConsumer"`,
+			wantMsg: errUnboundSymbol.Error() + `: "UsedByConsumer"`,
 		},
 		{
 			name: "manifest_binds_two_names_to_one_line",
@@ -540,7 +540,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/ts/fixture.json"].Data = bytes.Replace(m["corpus/fixtures/planted/ts/fixture.json"].Data,
 					[]byte(`"line":2`), []byte(`"line":1`), 1)
 			},
-			wantMsg: ErrSharedPosition.Error(),
+			wantMsg: errSharedPosition.Error(),
 		},
 		{
 			name:    "manifest_names_a_file_the_rendering_lacks",
@@ -565,7 +565,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = bytes.Replace(m["corpus/fixtures/planted/go.txtar"].Data,
 					[]byte("\nreplace example.test/target => ../target\n"), []byte("\n"), 1)
 			},
-			wantMsg: ErrNoReplace.Error() + `: consumer/go.mod replaces "example.test/target" with ""`,
+			wantMsg: errNoReplace.Error() + `: consumer/go.mod replaces "example.test/target" with ""`,
 		},
 		{
 			name: "go_consumer_does_not_require_the_target",
@@ -573,7 +573,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = bytes.Replace(m["corpus/fixtures/planted/go.txtar"].Data,
 					[]byte("\nrequire example.test/target v0.0.0\n"), []byte("\n"), 1)
 			},
-			wantMsg: ErrNoRequire.Error() + `: consumer/go.mod names no require of "example.test/target"`,
+			wantMsg: errNoRequire.Error() + `: consumer/go.mod names no require of "example.test/target"`,
 		},
 		{
 			name: "go_dependency_the_target_does_not_replace",
@@ -581,7 +581,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- dep/go.mod --\nmodule example.test/dep\n"...)
 			},
-			wantMsg: ErrNoDependencyReplace.Error() + `: target/go.mod replaces "example.test/dep" with ""`,
+			wantMsg: errNoDependencyReplace.Error() + `: target/go.mod replaces "example.test/dep" with ""`,
 		},
 		{
 			name: "go_dependency_the_target_does_not_require",
@@ -592,7 +592,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- dep/go.mod --\nmodule example.test/dep\n"...)
 			},
-			wantMsg: ErrNoDependencyRequire.Error() + `: target/go.mod names no require of "example.test/dep"`,
+			wantMsg: errNoDependencyRequire.Error() + `: target/go.mod names no require of "example.test/dep"`,
 		},
 		{
 			name: "go_workspace_without_the_target",
@@ -600,7 +600,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- go.work --\ngo 1.27.0\n\nuse ./dep\n-- dep/go.mod --\nmodule example.test/dep\n"...)
 			},
-			wantMsg: ErrWorkspaceNoTarget.Error() + `: go.work`,
+			wantMsg: errWorkspaceNoTarget.Error() + `: go.work`,
 		},
 		{
 			name: "go_workspace_without_the_target_still_needs_the_replace",
@@ -608,7 +608,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- go.work --\ngo 1.27.0\n\nuse ./dep\n-- dep/go.mod --\nmodule example.test/dep\n"...)
 			},
-			wantMsg: ErrNoDependencyReplace.Error() + `: target/go.mod replaces "example.test/dep" with ""`,
+			wantMsg: errNoDependencyReplace.Error() + `: target/go.mod replaces "example.test/dep" with ""`,
 		},
 		{
 			name: "go_workspace_lists_a_consumer",
@@ -616,7 +616,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- go.work --\ngo 1.27.0\n\nuse (\n\t./target\n\t./consumer\n)\n"...)
 			},
-			wantMsg: ErrWorkspaceUse.Error() + `: go.work uses "./consumer"`,
+			wantMsg: errWorkspaceUse.Error() + `: go.work uses "./consumer"`,
 		},
 		{
 			name: "go_workspace_uses_a_directory_below_the_target",
@@ -624,7 +624,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- go.work --\ngo 1.27.0\n\nuse (\n\t./target\n\t./target/sub\n)\n"...)
 			},
-			wantMsg: ErrWorkspaceUse.Error() + `: go.work uses "./target/sub"`,
+			wantMsg: errWorkspaceUse.Error() + `: go.work uses "./target/sub"`,
 		},
 		{
 			name: "go_workspace_uses_an_absolute_path",
@@ -632,7 +632,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- go.work --\ngo 1.27.0\n\nuse (\n\t./target\n\t/target\n)\n"...)
 			},
-			wantMsg: ErrWorkspaceUse.Error() + `: go.work uses "/target"`,
+			wantMsg: errWorkspaceUse.Error() + `: go.work uses "/target"`,
 		},
 		{
 			name: "go_workspace_dependency_the_target_does_not_require",
@@ -640,7 +640,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/go.txtar"].Data = append(m["corpus/fixtures/planted/go.txtar"].Data,
 					"-- go.work --\ngo 1.27.0\n\nuse (\n\t./target\n\t./dep\n)\n-- dep/go.mod --\nmodule example.test/dep\n"...)
 			},
-			wantMsg: ErrNoDependencyRequire.Error() + `: target/go.mod names no require of "example.test/dep"`,
+			wantMsg: errNoDependencyRequire.Error() + `: target/go.mod names no require of "example.test/dep"`,
 		},
 		{
 			name: "consumer_tests_without_a_consumer",
@@ -698,7 +698,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 
 func TestCheckConfigurationsNotBuilt(t *testing.T) {
 	derived := Expectation{}
-	complete := Expectation{ClosedWorld: []string{WorldMatrix}}
+	complete := Expectation{ClosedWorld: []string{worldMatrix}}
 	built := []string{"linux-amd64"}
 	cases := []struct {
 		name    string
@@ -709,11 +709,11 @@ func TestCheckConfigurationsNotBuilt(t *testing.T) {
 		{name: "absent", expect: &derived, dropped: nil},
 		{name: "empty", expect: &derived, dropped: []string{}},
 		{name: "bytewise_order", expect: &derived, dropped: []string{"linux-amd64-legacy", "linux-amd64-race"}},
-		{name: "out_of_order", expect: &derived, dropped: []string{"linux-amd64-race", "linux-amd64-legacy"}, wantErr: ErrNotBuiltOrder},
-		{name: "named_twice", expect: &derived, dropped: []string{"linux-amd64-legacy", "linux-amd64-legacy"}, wantErr: ErrNotBuiltOrder},
-		{name: "dropped_and_built", expect: &derived, dropped: []string{"linux-amd64"}, wantErr: ErrNotBuiltBuilt},
+		{name: "out_of_order", expect: &derived, dropped: []string{"linux-amd64-race", "linux-amd64-legacy"}, wantErr: errNotBuiltOrder},
+		{name: "named_twice", expect: &derived, dropped: []string{"linux-amd64-legacy", "linux-amd64-legacy"}, wantErr: errNotBuiltOrder},
+		{name: "dropped_and_built", expect: &derived, dropped: []string{"linux-amd64"}, wantErr: errNotBuiltBuilt},
 		{name: "empty_under_a_complete_matrix", expect: &complete, dropped: []string{}},
-		{name: "dropped_under_a_complete_matrix", expect: &complete, dropped: []string{"linux-amd64-legacy"}, wantErr: ErrNotBuiltDeclared},
+		{name: "dropped_under_a_complete_matrix", expect: &complete, dropped: []string{"linux-amd64-legacy"}, wantErr: errNotBuiltDeclared},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1105,8 +1105,8 @@ func TestPinnableDetailsFollowsTheKindsAndTheLanguageList(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := PinnableDetails(tc.code, tc.languages, admitted); !slices.Equal(got, tc.want) {
-				t.Errorf("PinnableDetails(%s, %v) = %v, want %v", tc.code, tc.languages, got, tc.want)
+			if got := pinnableDetails(tc.code, tc.languages, admitted); !slices.Equal(got, tc.want) {
+				t.Errorf("pinnableDetails(%s, %v) = %v, want %v", tc.code, tc.languages, got, tc.want)
 			}
 		})
 	}
@@ -1120,7 +1120,7 @@ func TestResolveTakesARefOnARowReportingAFinding(t *testing.T) {
 	manifest := Manifest{Symbols: map[string]ManifestPosition{
 		"unused": {File: "target/c++/c.go", Line: new(5), Ref: "go://example.com/fixture/c%2B%2B#unused"},
 	}}
-	if _, err := Resolve(&expect, "go", &manifest); err != nil {
+	if _, err := resolve(&expect, "go", &manifest); err != nil {
 		t.Fatalf("Resolve() error = %v, want none", err)
 	}
 }

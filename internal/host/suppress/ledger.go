@@ -53,13 +53,13 @@ const (
 	WithheldByTypeError     Withholding = "a type error"
 	WithheldBySeverity      Withholding = "severity allow"
 	WithheldByMinConfidence Withholding = "analysis.min_confidence"
-	WithheldByInline        Withholding = "an inline directive"
-	WithheldByIgnore        Withholding = "an ignore entry"
-	WithheldByBaseline      Withholding = "a baseline row"
+	withheldByInline        Withholding = "an inline directive"
+	withheldByIgnore        Withholding = "an ignore entry"
+	withheldByBaseline      Withholding = "a baseline row"
 )
 
 // withheldBy is the withholding a record of mechanism m is.
-var withheldBy = map[Mechanism]Withholding{Inline: WithheldByInline, Ignore: WithheldByIgnore, Baseline: WithheldByBaseline}
+var withheldBy = map[Mechanism]Withholding{Inline: withheldByInline, Ignore: withheldByIgnore, Baseline: withheldByBaseline}
 
 // claim is the finding's identity across codes.
 func (f *Finding) claim() string { return string(f.Code) + "\x00" + f.ID }
@@ -77,9 +77,9 @@ type Verdict string
 
 // The verdicts.
 const (
-	InEffect Verdict = "in-effect"
-	Dormant  Verdict = "dormant"
-	Stale    Verdict = "stale"
+	effective Verdict = "in-effect"
+	dormant   Verdict = "dormant"
+	stale     Verdict = "stale"
 )
 
 // Ledger is what every record did, in reading order, and which findings the
@@ -139,9 +139,9 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 	}
 	if len(claimed) == 0 {
 		if record.Bound != "" && dials.Allows(record.Code) {
-			return Dormant
+			return dormant
 		}
-		return Stale
+		return stale
 	}
 	withheld := true
 	for _, found := range claimed {
@@ -149,9 +149,9 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		withheld = withheld && found.Withheld != ""
 	}
 	if withheld {
-		return Dormant
+		return dormant
 	}
-	return InEffect
+	return effective
 }
 
 // pairs reports whether a record names a finding under a code its mechanism
@@ -161,7 +161,7 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 // a part's holder's, and its path; where it resolved to several declarations,
 // a finding about one of them is that declaration's record's alone.
 func pairs(record *Record, bound []string, found *Finding) bool {
-	if record.Code != found.Code || !Names(record.Code.Subject(), record.Mechanism) {
+	if record.Code != found.Code || !names(record.Code.Subject(), record.Mechanism) {
 		return false
 	}
 	owners := found.owners()
@@ -189,7 +189,7 @@ func (f *Finding) owners() []string {
 func StaleRecords(records []Record, ledger *Ledger) []Record {
 	live := map[string]bool{}
 	for i := range records {
-		if ledger.Verdicts[i] != Stale {
+		if ledger.Verdicts[i] != stale {
 			live[records[i].suppression()] = true
 		}
 	}
@@ -214,13 +214,13 @@ func (r *Record) suppression() string {
 // Counts are the two suppression totals a report carries: the records in
 // effect, and the directives, entries and rows carrying a reason, each once
 // whatever its codes or the declarations it bound.
-func Counts(records []Record, ledger *Ledger) (inEffect, reasonsRecorded int) {
+func Counts(records []Record, ledger *Ledger) (inEffectCount, reasonsRecorded int) {
 	sites := map[string]bool{}
 	for i := range records {
 		sites[string(records[i].Mechanism)+"\x00"+records[i].Site.key()] = true
-		if ledger.Verdicts[i] == InEffect {
-			inEffect++
+		if ledger.Verdicts[i] == effective {
+			inEffectCount++
 		}
 	}
-	return inEffect, len(sites)
+	return inEffectCount, len(sites)
 }

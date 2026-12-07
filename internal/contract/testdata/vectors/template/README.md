@@ -1,13 +1,13 @@
 # Template vectors
 
-One case per directory, named for what it establishes. A case holds a template, the report it renders and the outcome: the exact bytes the rendering writes, or the exit code the template ends the run with. The language and the data model the cases exercise are the ones [`template.md`](../../contract/grammar/template.md) states.
+One case per directory, named for what it establishes. A case holds a template, the report it renders and the outcome: the exact bytes the rendering writes, or the exit code the template ends the run with. The language and the data model the cases exercise are the ones [`template.md`](../../../../../contract/grammar/template.md) states.
 
 ## The files of a case
 
 | File | What it holds |
 | --- | --- |
 | `template.tmpl` | the template, UTF-8 text |
-| `report.json` | the report the template renders, an instance of [`report.schema.json`](../../contract/report.schema.json) |
+| `report.json` | the report the template renders, an instance of [`report.schema.json`](../../../../../contract/report.schema.json) |
 | `expected.txt` | the rendering, byte for byte, where the template renders |
 | `expected_exit` | the exit code, one integer, where it does not: 2 for a template refused before any analysis, 3 for a rendering that fails |
 

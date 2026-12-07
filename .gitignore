@@ -26,3 +26,6 @@ go.work.sum
 
 # Agent workflow scratch
 .agents/
+
+# Go workspace files the command-line vectors copy into each case as inputs
+!/internal/contract/testdata/vectors/cli/*/tree/go.work

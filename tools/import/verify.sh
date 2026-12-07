@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks that every file moves.tsv copies is byte-identical to its source blob,
-# with the source's mode, unless transforms.tsv lists the destination, and that
-# no file under a copied directory lacks a source row or a transforms.tsv "add"
-# row. Source commits are sources.tsv's; deadset rows read this repository's own
+# with the source's mode and not ignored by git, unless transforms.tsv lists the
+# destination, and that no file under a copied directory lacks a source row or a
+# transforms.tsv "add" row. Source commits are sources.tsv's; deadset rows read this repository's own
 # objects, the others the scratch clones under SRC (default ../_src beside the
 # worktree).
 #
@@ -104,6 +104,14 @@ while IFS= read -r rel; do
   printf 'verify.sh: %s differs from its source blob\n' "$rel" >&2
   fail=1
 done <"$work/differ"
+
+# A copied file the repository ignores is present here and absent from the
+# commit, so it is checked as missing.
+cut -f1 "$work/check" | git check-ignore --stdin >"$work/ignored" || true
+while IFS= read -r rel; do
+  printf 'verify.sh: %s is ignored by git, so the commit lacks it\n' "$rel" >&2
+  fail=1
+done <"$work/ignored"
 
 {
   cut -f1 "$work/expected"

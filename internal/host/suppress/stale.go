@@ -91,7 +91,7 @@ type beside struct {
 // withholdings is every withholding a finding can carry, nothing first.
 var withholdings = []Withholding{
 	"", WithheldByTypeError, WithheldBySeverity, WithheldByMinConfidence,
-	WithheldByInline, WithheldByIgnore, WithheldByBaseline,
+	withheldByInline, withheldByIgnore, withheldByBaseline,
 }
 
 // compareBeside orders entries by code, then from the most to the least certain,

@@ -28,7 +28,7 @@ const (
 	ManifestFile       = "fixture.json"
 	TargetDir          = "target"
 	InstalledDir       = "installed"
-	ReportNone         = "none"
+	reportNone         = "none"
 )
 
 // Document is corpus/corpus.json.
@@ -121,9 +121,9 @@ type Expectation struct {
 
 // The facts a closed_world member may name.
 const (
-	WorldConsumers = "consumers"
-	WorldMatrix    = "matrix"
-	WorldRoots     = "roots"
+	worldConsumers = "consumers"
+	worldMatrix    = "matrix"
+	worldRoots     = "roots"
 )
 
 // Note is one notes entry: the note's kind and the directory it names.
@@ -326,14 +326,14 @@ type ManifestPosition struct {
 	Ref  string `json:"ref"`
 }
 
-// Site is one position as an expectation and a finding are compared at: a path
+// lineSite is one position as an expectation and a finding are compared at: a path
 // from the rendering root and a line.
-type Site struct {
+type lineSite struct {
 	File string
 	Line int
 }
 
-func (s Site) String() string { return fmt.Sprintf("%s:%d", s.File, s.Line) }
+func (s lineSite) String() string { return fmt.Sprintf("%s:%d", s.File, s.Line) }
 
 // DecodeStrict decodes one JSON document, refusing a member the target type does
 // not declare and anything after the document.

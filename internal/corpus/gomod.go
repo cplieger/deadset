@@ -13,13 +13,13 @@ import (
 
 // The defects of a Go rendering's module wiring.
 var (
-	ErrNoModule            = errors.New("go rendering module file declares no module path")
-	ErrNoRequire           = errors.New("go rendering consumer requires no target module")
-	ErrNoReplace           = errors.New("go rendering consumer replaces the target module with no relative path")
-	ErrNoDependencyRequire = errors.New("go rendering target requires no dependency module")
-	ErrNoDependencyReplace = errors.New("go rendering target replaces the dependency module with no relative path")
-	ErrWorkspaceNoTarget   = errors.New("go rendering workspace file lists no ./target use directive")
-	ErrWorkspaceUse        = errors.New("go rendering workspace file lists a use directive that is no dependency directory at the rendering root")
+	errNoModule            = errors.New("go rendering module file declares no module path")
+	errNoRequire           = errors.New("go rendering consumer requires no target module")
+	errNoReplace           = errors.New("go rendering consumer replaces the target module with no relative path")
+	errNoDependencyRequire = errors.New("go rendering target requires no dependency module")
+	errNoDependencyReplace = errors.New("go rendering target replaces the dependency module with no relative path")
+	errWorkspaceNoTarget   = errors.New("go rendering workspace file lists no ./target use directive")
+	errWorkspaceUse        = errors.New("go rendering workspace file lists a use directive that is no dependency directory at the rendering root")
 )
 
 const (
@@ -83,17 +83,17 @@ func checkGoDependencyModules(consumers []string, files map[string][]byte) []err
 		file := path.Join(dependency, goModFile)
 		module := readGoModule(file, files[file]).path
 		if module == "" {
-			errs = append(errs, fmt.Errorf("%w: %s", ErrNoModule, file))
+			errs = append(errs, fmt.Errorf("%w: %s", errNoModule, file))
 			continue
 		}
 		if !slices.Contains(target.requires, module) {
-			errs = append(errs, fmt.Errorf("%w: %s names no require of %q", ErrNoDependencyRequire, targetMod, module))
+			errs = append(errs, fmt.Errorf("%w: %s names no require of %q", errNoDependencyRequire, targetMod, module))
 		}
 		if workspace[dependency] {
 			continue
 		}
 		if want, got := "../"+dependency, target.replaces[module]; got != want {
-			errs = append(errs, fmt.Errorf("%w: %s replaces %q with %q, want %q", ErrNoDependencyReplace, targetMod, module, got, want))
+			errs = append(errs, fmt.Errorf("%w: %s replaces %q with %q, want %q", errNoDependencyReplace, targetMod, module, got, want))
 		}
 	}
 	return errs
@@ -119,13 +119,13 @@ func checkGoWorkspace(dependencies []string, files map[string][]byte) (map[strin
 	for _, use := range uses {
 		dir := path.Clean(use)
 		if path.IsAbs(use) || strings.Contains(dir, "/") || (dir != TargetDir && !slices.Contains(dependencies, dir)) {
-			errs = append(errs, fmt.Errorf("%w: %s uses %q", ErrWorkspaceUse, goWorkFile, use))
+			errs = append(errs, fmt.Errorf("%w: %s uses %q", errWorkspaceUse, goWorkFile, use))
 			continue
 		}
 		listed[dir] = true
 	}
 	if !listed[TargetDir] {
-		return nil, append(errs, fmt.Errorf("%w: %s", ErrWorkspaceNoTarget, goWorkFile))
+		return nil, append(errs, fmt.Errorf("%w: %s", errWorkspaceNoTarget, goWorkFile))
 	}
 	return listed, errs
 }
@@ -136,22 +136,22 @@ func checkGoConsumerModules(consumers []string, files map[string][]byte) []error
 	targetMod := path.Join(TargetDir, goModFile)
 	module := readGoModule(targetMod, files[targetMod]).path
 	if module == "" {
-		return []error{fmt.Errorf("%w: %s", ErrNoModule, targetMod)}
+		return []error{fmt.Errorf("%w: %s", errNoModule, targetMod)}
 	}
 	var errs []error
 	for _, consumer := range consumers {
 		file := path.Join(consumer, goModFile)
 		data, held := files[file]
 		if !held {
-			errs = append(errs, fmt.Errorf("%w: %s", ErrNoModule, file))
+			errs = append(errs, fmt.Errorf("%w: %s", errNoModule, file))
 			continue
 		}
 		read := readGoModule(file, data)
 		if !slices.Contains(read.requires, module) {
-			errs = append(errs, fmt.Errorf("%w: %s names no require of %q", ErrNoRequire, file, module))
+			errs = append(errs, fmt.Errorf("%w: %s names no require of %q", errNoRequire, file, module))
 		}
 		if want, got := "../"+TargetDir, read.replaces[module]; got != want {
-			errs = append(errs, fmt.Errorf("%w: %s replaces %q with %q, want %q", ErrNoReplace, file, module, got, want))
+			errs = append(errs, fmt.Errorf("%w: %s replaces %q with %q, want %q", errNoReplace, file, module, got, want))
 		}
 	}
 	return errs

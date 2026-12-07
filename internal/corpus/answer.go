@@ -44,7 +44,9 @@ type wirePosition struct {
 	Line int    `json:"line"`
 }
 
-func (p wirePosition) site() Site { return Site{File: path.Join(TargetDir, p.Path), Line: p.Line} }
+func (p wirePosition) site() lineSite {
+	return lineSite{File: path.Join(TargetDir, p.Path), Line: p.Line}
+}
 
 type wireFinding struct {
 	Details   map[string]json.RawMessage `json:"details"`
@@ -104,7 +106,7 @@ func configuredEntry(expect *Expectation, name string) (code, ref string, ok boo
 	return "", "", false
 }
 
-func findingsAt(findings []wireFinding, site Site) []wireFinding {
+func findingsAt(findings []wireFinding, site lineSite) []wireFinding {
 	var held []wireFinding
 	for i := range findings {
 		if findings[i].Position.site() == site {
@@ -125,13 +127,13 @@ func codesOf(found []wireFinding) string {
 // pinsRef reports whether the row reports a finding about a declaration of the
 // rendering, whose reference a manifest entry may pin.
 func (r *Row) pinsRef() bool {
-	return r.Report != ReportNone && r.Report != string(vocab.StaleSuppression)
+	return r.Report != reportNone && r.Report != string(vocab.StaleSuppression)
 }
 
 // answerOf is what the analyzer answered for one row and what differs from it,
 // or an empty message. A row whose manifest entry carries a ref is answered by
 // a finding carrying that reference as well.
-func answerOf(expect *Expectation, row *Row, sites map[string]Site, manifest *Manifest, held *analysis) (actual Answer, message string) {
+func answerOf(expect *Expectation, row *Row, sites map[string]lineSite, manifest *Manifest, held *analysis) (actual Answer, message string) {
 	if code, ref, ok := configuredEntry(expect, row.Symbol); ok {
 		return answerEntry(row, code, ref, sites, held)
 	}
@@ -140,7 +142,7 @@ func answerOf(expect *Expectation, row *Row, sites map[string]Site, manifest *Ma
 		return answerStale(row, site, held)
 	}
 	found := findingsAt(held.report.Findings, site)
-	if row.Report != ReportNone {
+	if row.Report != reportNone {
 		actual, message = answered(row, found, sites, "finding at "+site.String())
 		if want := manifest.Symbols[row.Symbol].Ref; message == "" && want != "" && found[0].Symbol.Ref != want {
 			message = fmt.Sprintf("want the finding at %s to carry the reference %s, got %s", site, want, found[0].Symbol.Ref)
@@ -151,7 +153,7 @@ func answerOf(expect *Expectation, row *Row, sites map[string]Site, manifest *Ma
 		return answerFrom(row, &found[0], sites), fmt.Sprintf("want no finding at %s, got %s", site, codesOf(found))
 	}
 	classes := held.retained[site]
-	actual = Answer{Report: ReportNone, RetainedBy: classes}
+	actual = Answer{Report: reportNone, RetainedBy: classes}
 	wanted := slices.Sorted(slices.Values(row.RetainedBy))
 	if len(wanted) > 0 && !slices.Equal(wanted, classes) {
 		return actual, fmt.Sprintf("want the retained listing to name %s at %s, got %s", jsonOf(wanted), site, jsonOf(nonNil(classes)))
@@ -161,25 +163,25 @@ func answerOf(expect *Expectation, row *Row, sites map[string]Site, manifest *Ma
 
 // answerEntry answers a row naming a configured entry from the findings whose
 // subject is that entry, wherever they are positioned.
-func answerEntry(row *Row, code, ref string, sites map[string]Site, held *analysis) (actual Answer, message string) {
+func answerEntry(row *Row, code, ref string, sites map[string]lineSite, held *analysis) (actual Answer, message string) {
 	var found []wireFinding
 	for i := range held.report.Findings {
 		if one := &held.report.Findings[i]; one.Code == code && one.Symbol.Ref == ref {
 			found = append(found, *one)
 		}
 	}
-	if row.Report != ReportNone {
+	if row.Report != reportNone {
 		return answered(row, found, sites, code+" naming "+ref)
 	}
 	if len(found) == 0 {
-		return Answer{Report: ReportNone}, ""
+		return Answer{Report: reportNone}, ""
 	}
 	return answerFrom(row, &found[0], sites), fmt.Sprintf("want no %s naming %s, got one", code, ref)
 }
 
 // answerStale answers a row naming the stale-suppression code from the report's
 // records rather than its findings.
-func answerStale(row *Row, site Site, held *analysis) (actual Answer, message string) {
+func answerStale(row *Row, site lineSite, held *analysis) (actual Answer, message string) {
 	var records []wireStale
 	for i := range held.report.StaleSuppressions {
 		if held.report.StaleSuppressions[i].Position.site() == site {
@@ -187,7 +189,7 @@ func answerStale(row *Row, site Site, held *analysis) (actual Answer, message st
 		}
 	}
 	if len(records) != 1 {
-		actual = Answer{Report: ReportNone}
+		actual = Answer{Report: reportNone}
 		if len(records) > 0 {
 			actual = answerFromRecord(row, &records[0])
 		}
@@ -200,9 +202,9 @@ func answerStale(row *Row, site Site, held *analysis) (actual Answer, message st
 
 // answered is the answer to a row naming a code, from the findings that could
 // answer it.
-func answered(row *Row, found []wireFinding, sites map[string]Site, where string) (actual Answer, message string) {
+func answered(row *Row, found []wireFinding, sites map[string]lineSite, where string) (actual Answer, message string) {
 	if len(found) == 0 {
-		return Answer{Report: ReportNone}, fmt.Sprintf("want %s as the %s, got none", row.Report, where)
+		return Answer{Report: reportNone}, fmt.Sprintf("want %s as the %s, got none", row.Report, where)
 	}
 	actual = answerFrom(row, &found[0], sites)
 	if len(found) > 1 {
@@ -214,7 +216,7 @@ func answered(row *Row, found []wireFinding, sites map[string]Site, where string
 
 // answerFrom is one finding in the expectation file's vocabulary, carrying the
 // members the row names.
-func answerFrom(row *Row, found *wireFinding, sites map[string]Site) Answer {
+func answerFrom(row *Row, found *wireFinding, sites map[string]lineSite) Answer {
 	actual := Answer{Report: found.Code, Confidence: found.Confidence}
 	if row.SymbolKind != "" {
 		actual.SymbolKind = found.Symbol.Kind
@@ -239,7 +241,7 @@ func answerFrom(row *Row, found *wireFinding, sites map[string]Site) Answer {
 // detailsOf is the finding's details carrying the members the row pins, and nil
 // where the row pins none or the finding carries none of them. A name_literal
 // answers as the row's logical name when the finding's position is its site.
-func detailsOf(want *Details, found map[string]json.RawMessage, sites map[string]Site) *Details {
+func detailsOf(want *Details, found map[string]json.RawMessage, sites map[string]lineSite) *Details {
 	if want == nil {
 		return nil
 	}
@@ -425,7 +427,7 @@ func nonNil(values []string) []string {
 // unexpectedOf is every finding and record no row names, by position and code,
 // ordered by file, line and code. A finding about a configured entry is named by
 // a row naming that entry under that code.
-func unexpectedOf(report *wireReport, expect *Expectation, sites map[string]Site) []Unexpected {
+func unexpectedOf(report *wireReport, expect *Expectation, sites map[string]lineSite) []Unexpected {
 	named := namedByRows(expect, sites)
 	held := []Unexpected{}
 	add := func(code, ref string, at wirePosition) {
@@ -457,7 +459,7 @@ func unexpectedOf(report *wireReport, expect *Expectation, sites map[string]Site
 
 // namedByRows is what the rows name: each site and code, and each configured
 // entry's code and subject reference.
-func namedByRows(expect *Expectation, sites map[string]Site) map[string]bool {
+func namedByRows(expect *Expectation, sites map[string]lineSite) map[string]bool {
 	named := map[string]bool{}
 	for i := range expect.Expect {
 		row := &expect.Expect[i]
@@ -467,7 +469,7 @@ func namedByRows(expect *Expectation, sites map[string]Site) map[string]bool {
 			}
 			continue
 		}
-		if site, ok := sites[row.Symbol]; ok && row.Report != ReportNone {
+		if site, ok := sites[row.Symbol]; ok && row.Report != reportNone {
 			named[site.String()+" "+row.Report] = true
 		}
 	}
@@ -486,7 +488,7 @@ type ignoreEntry struct {
 // again, and records for each such row whether its position fell silent and
 // whether its entry was reported stale. It returns the digest of what it wrote,
 // or "" where it wrote nothing.
-func (r *runner) suppressionPhase(ctx context.Context, at *scratch, expect *Expectation, sites map[string]Site,
+func (r *runner) suppressionPhase(ctx context.Context, at *scratch, expect *Expectation, sites map[string]lineSite,
 	first *analysis, rows []Row, held []ExpectationResult,
 ) (string, error) {
 	covered, order := r.ignoreEntries(expect, sites, first)
@@ -521,12 +523,12 @@ func (r *runner) suppressionPhase(ctx context.Context, at *scratch, expect *Expe
 // first-phase finding a record binds to, and the distinct entries in row order:
 // two parts of one declaration under one code are one entry, which a second
 // copy of would make stale.
-func (r *runner) ignoreEntries(expect *Expectation, sites map[string]Site, first *analysis) (map[string]ignoreEntry, []ignoreEntry) {
+func (r *runner) ignoreEntries(expect *Expectation, sites map[string]lineSite, first *analysis) (map[string]ignoreEntry, []ignoreEntry) {
 	covered := map[string]ignoreEntry{}
 	var order []ignoreEntry
 	for i := range expect.Expect {
 		row := &expect.Expect[i]
-		if _, _, configured := configuredEntry(expect, row.Symbol); configured || row.Report == ReportNone || row.Report == string(vocab.StaleSuppression) {
+		if _, _, configured := configuredEntry(expect, row.Symbol); configured || row.Report == reportNone || row.Report == string(vocab.StaleSuppression) {
 			continue
 		}
 		found := findingsAt(first.report.Findings, sites[row.Symbol])
@@ -610,7 +612,7 @@ func evaluationDifference(want *Evaluation, manifest *Manifest, sides map[string
 	}
 	site := ""
 	if bound, ok := manifest.Symbols[want.Symbol]; ok && bound.File != "" && bound.Line != nil {
-		site = Site{File: bound.File, Line: *bound.Line}.String()
+		site = lineSite{File: bound.File, Line: *bound.Line}.String()
 	}
 	found := records[0].Finding
 	if found != nil && found.Code == want.Report && found.Position.site().String() == site {
@@ -645,15 +647,15 @@ func skipDifferences(expect *Expectation, manifest *Manifest, report *wireReport
 	if declined {
 		return ""
 	}
-	names := map[Site]string{}
+	names := map[lineSite]string{}
 	for _, name := range expect.TypeErrorSkips {
 		bound := manifest.Symbols[name]
-		names[Site{File: bound.File, Line: *bound.Line}] = name
+		names[lineSite{File: bound.File, Line: *bound.Line}] = name
 	}
-	reported := map[Site]bool{}
-	var order []Site
+	reported := map[lineSite]bool{}
+	var order []lineSite
 	for _, one := range report.TypeErrorSkips {
-		site := Site{File: path.Join(TargetDir, one.Path), Line: one.Line}
+		site := lineSite{File: path.Join(TargetDir, one.Path), Line: one.Line}
 		if !reported[site] {
 			order = append(order, site)
 		}
@@ -662,7 +664,7 @@ func skipDifferences(expect *Expectation, manifest *Manifest, report *wireReport
 	var held []string
 	for _, name := range expect.TypeErrorSkips {
 		bound := manifest.Symbols[name]
-		if site := (Site{File: bound.File, Line: *bound.Line}); !reported[site] {
+		if site := (lineSite{File: bound.File, Line: *bound.Line}); !reported[site] {
 			held = append(held, fmt.Sprintf("want a type-error skip %s at %s, got none", name, site))
 		}
 	}
@@ -776,7 +778,7 @@ func factDifference(want *FactRow, manifest *Manifest, doc *facts.Document) stri
 	}
 	if want.Report != "" {
 		at := manifest.Symbols[want.Symbol]
-		site := Site{File: at.File, Line: *at.Line}.String()
+		site := lineSite{File: at.File, Line: *at.Line}.String()
 		switch found := got.Finding; {
 		case found == nil:
 			held = append(held, fmt.Sprintf("%s finding want %s at %s got none", named, want.Report, site))
@@ -816,7 +818,7 @@ func wantCarried(want *FactRow, manifest *Manifest) []string {
 		if at.Line != nil {
 			line = *at.Line
 		}
-		out = append(out, c.Report+"|"+at.Ref+"|"+Site{File: at.File, Line: line}.String())
+		out = append(out, c.Report+"|"+at.Ref+"|"+lineSite{File: at.File, Line: line}.String())
 	}
 	return out
 }

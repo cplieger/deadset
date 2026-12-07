@@ -53,7 +53,7 @@ func TestUnexpectedNamesEveryFindingAndRecordNoRowNames(t *testing.T) {
 		},
 		StaleSuppressions: []wireStale{{Code: "DS9003", Position: at("a.ts", 1)}},
 	}
-	got := unexpectedOf(report, expect, map[string]Site{"Kept": {File: "target/a.ts", Line: 3}})
+	got := unexpectedOf(report, expect, map[string]lineSite{"Kept": {File: "target/a.ts", Line: 3}})
 	want := []Unexpected{
 		{File: "target/a.ts", Line: 1, Report: "DS9003"},
 		{File: "target/a.ts", Line: 3, Report: "DS1503"},
@@ -140,7 +140,7 @@ func TestEdgeDifferencesHoldTheSymbolToTheDocumentsBytes(t *testing.T) {
 // reference, and a row whose entry spells none by its position alone.
 func TestAnswerOfHoldsAFindingToTheRefTheManifestPins(t *testing.T) {
 	row := &Row{Symbol: "unused", Report: "DS1002", Confidence: "certain"}
-	sites := map[string]Site{"unused": {File: "target/src/my file.ts", Line: 1}}
+	sites := map[string]lineSite{"unused": {File: "target/src/my file.ts", Line: 1}}
 	held := func(ref string) *analysis {
 		return &analysis{report: &wireReport{Findings: []wireFinding{func() wireFinding {
 			found := wireFinding{Code: "DS1002", Confidence: "certain", Position: at("src/my file.ts", 1)}
@@ -193,7 +193,7 @@ func TestConfigOfDeclaresTheWorldTheFixtureNames(t *testing.T) {
 	manifest := &Manifest{Configurations: []string{"linux-amd64", "linux-arm64-netgo"}}
 	expect := &Expectation{
 		TargetKind:      TargetKind{One: "library"},
-		ClosedWorld:     []string{WorldConsumers, WorldMatrix, WorldRoots},
+		ClosedWorld:     []string{worldConsumers, worldMatrix, worldRoots},
 		ConfiguredRoots: map[string]string{"B": "go://example.com/app#b*", "A": "go://example.com/app#a*"},
 		MinConfidence:   "possible",
 		Severity:        map[string]string{"DS1201": "warn"},
@@ -208,11 +208,11 @@ func TestConfigOfDeclaresTheWorldTheFixtureNames(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("configOf =\n%s\nwant\n%s", got, want)
 	}
-	expect.ClosedWorld = []string{WorldRoots}
+	expect.ClosedWorld = []string{worldRoots}
 	if got, err := configOf(expect, manifest, "ts"); err != nil || !strings.Contains(string(got), `"ts":{"roots_complete":true}`) {
 		t.Errorf("configOf(ts, closed roots) = %s, %v, want ts.roots_complete set", got, err)
 	}
-	if _, err := configOf(&Expectation{ClosedWorld: []string{WorldMatrix}}, &Manifest{Configurations: []string{"linux"}}, "go"); !errors.Is(err, errFixture) {
+	if _, err := configOf(&Expectation{ClosedWorld: []string{worldMatrix}}, &Manifest{Configurations: []string{"linux"}}, "go"); !errors.Is(err, errFixture) {
 		t.Errorf("configOf(an identifier with no architecture) = %v, want the fixture refused", err)
 	}
 }
@@ -253,10 +253,10 @@ func TestRetainedListingReadsEachDeclarationsSiteAndClasses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"interface-satisfaction"}; !slices.Equal(got[Site{File: "target/app.go", Line: 13}], want) {
+	if want := []string{"interface-satisfaction"}; !slices.Equal(got[lineSite{File: "target/app.go", Line: 13}], want) {
 		t.Errorf("retainedListing = %v, want %v at target/app.go:13", got, want)
 	}
-	if want := []string{"decorator", "template-field"}; !slices.Equal(got[Site{File: "target/src/a.ts", Line: 4}], want) {
+	if want := []string{"decorator", "template-field"}; !slices.Equal(got[lineSite{File: "target/src/a.ts", Line: 4}], want) {
 		t.Errorf("retainedListing = %v, want %v at target/src/a.ts:4", got, want)
 	}
 	if _, err := retainedListing([]byte("go://example.com/app#Sink.Write\tinterface-satisfaction\tapp.go:26:23\tsatisfies io.Writer\n")); err == nil {
@@ -268,7 +268,7 @@ func TestDecideGapsARowADeclaredGapCovers(t *testing.T) {
 	row := &Row{Symbol: "DeadExport", Report: "DS1001"}
 	gaps := []GapRow{{Fixture: "f", Capability: "DS1001", Reason: "r"}}
 	got := ExpectationResult{Symbol: row.Symbol}
-	if decide(row, &got, gaps, "f"); got.Result != Gap || got.Message != StaleGap {
+	if decide(row, &got, gaps, "f"); got.Result != gap || got.Message != StaleGap {
 		t.Errorf("decide(an answered row under a gap) = %+v, want a gap with the stale-gap message", got)
 	}
 	failed := ExpectationResult{Symbol: row.Symbol, Suppression: &Suppression{Suppressed: false}}
@@ -278,7 +278,7 @@ func TestDecideGapsARowADeclaredGapCovers(t *testing.T) {
 }
 
 func TestCheckCoverageRefusesATwoLanguageRuleNoTwoLanguageFixtureCites(t *testing.T) {
-	rules := Rules{"roots.1": {"go", "ts"}, "references-go.1": {"go"}}
+	rules := ruleLanguages{"roots.1": {"go", "ts"}, "references-go.1": {"go"}}
 	fixture := func(name string, languages []string, pending string, rules ...string) Fixture {
 		return Fixture{Name: name, Expect: Expectation{Name: name, Languages: languages, Pending: pending, Rules: rules}}
 	}
@@ -288,11 +288,11 @@ func TestCheckCoverageRefusesATwoLanguageRuleNoTwoLanguageFixtureCites(t *testin
 		want     error
 	}{
 		{name: "a_two_language_fixture", fixtures: []Fixture{fixture("a", []string{"go", "ts"}, "", "roots.1"), fixture("b", []string{"go"}, "", "roots.1")}},
-		{name: "one_language_alone", fixtures: []Fixture{fixture("a", []string{"go"}, "", "roots.1")}, want: ErrRuleOneLanguage},
+		{name: "one_language_alone", fixtures: []Fixture{fixture("a", []string{"go"}, "", "roots.1")}, want: errRuleOneLanguage},
 		{name: "pending_alone", fixtures: []Fixture{fixture("a", []string{"go"}, "the rule lands later", "roots.1")}},
 		{name: "a_rule_of_one_language", fixtures: []Fixture{fixture("a", []string{"go"}, "", "references-go.1")}},
-		{name: "a_rule_of_another_language", fixtures: []Fixture{fixture("a", []string{"ts"}, "", "references-go.1")}, want: ErrRuleLanguageMissing},
-		{name: "an_unknown_rule", fixtures: []Fixture{fixture("a", []string{"go"}, "", "roots.99")}, want: ErrUnknownRule},
+		{name: "a_rule_of_another_language", fixtures: []Fixture{fixture("a", []string{"ts"}, "", "references-go.1")}, want: errRuleLanguageMissing},
+		{name: "an_unknown_rule", fixtures: []Fixture{fixture("a", []string{"go"}, "", "roots.99")}, want: errUnknownRule},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -302,15 +302,15 @@ func TestCheckCoverageRefusesATwoLanguageRuleNoTwoLanguageFixtureCites(t *testin
 			}
 		})
 	}
-	read, err := ReadRules()
+	read, err := readRules()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if langs := read["confidence.23"]; !slices.Equal(langs, []string{"go", "ts"}) {
-		t.Errorf("ReadRules()[confidence.23] = %v, want every language", langs)
+		t.Errorf("readRules()[confidence.23] = %v, want every language", langs)
 	}
 	if langs := read["references-go.1"]; !slices.Equal(langs, []string{"go"}) {
-		t.Errorf("ReadRules()[references-go.1] = %v, want go alone", langs)
+		t.Errorf("readRules()[references-go.1] = %v, want go alone", langs)
 	}
 }
 

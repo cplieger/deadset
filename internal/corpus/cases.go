@@ -85,7 +85,7 @@ func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer Analy
 			continue
 		}
 		if reason := unrunnable(c, &analyzer, runtime.GOOS); reason != "" {
-			results = append(results, CaseResult{Case: entry.Name(), Result: Unsupported, Message: reason})
+			results = append(results, CaseResult{Case: entry.Name(), Result: unsupported, Message: reason})
 			continue
 		}
 		message, err := runCase(ctx, vectors, entry.Name(), c, product, analyzer, stubs)
@@ -324,7 +324,7 @@ func reportDifference(want *CaseOutcome, report string) []string {
 		return []string{fmt.Sprintf("no report: %v", err)}
 	}
 	var held []string
-	if err := ValidateReport(data); want.Report == "valid" && err != nil {
+	if err := validateReport(data); want.Report == "valid" && err != nil {
 		held = append(held, fmt.Sprintf("the report does not meet the report schema: %v", err))
 	}
 	var findings struct {

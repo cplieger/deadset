@@ -1,12 +1,12 @@
 # Baseline vectors
 
-One case per directory, named for what it establishes. A case holds the report of one round of a baseline write and the baseline document that round records, with no row recorded before it, and may hold the baseline document the write finds at the target root when it starts. The rule the cases exercise is the one the baseline section of [`suppression.md`](../../contract/grammar/suppression.md) states. A later round reads the recorded rows back and analyzes again, which no case can state without an analysis; the conformance corpus is where a run is pinned.
+One case per directory, named for what it establishes. A case holds the report of one round of a baseline write and the baseline document that round records, with no row recorded before it, and may hold the baseline document the write finds at the target root when it starts. The rule the cases exercise is the one the baseline section of [`suppression.md`](../../../../../contract/grammar/suppression.md) states. A later round reads the recorded rows back and analyzes again, which no case can state without an analysis; the conformance corpus is where a run is pinned.
 
 ## The files of a case
 
 | File | What it holds |
 | --- | --- |
-| `report.json` | the report of the round, an instance of [`report.schema.json`](../../contract/report.schema.json) that omits no finding |
+| `report.json` | the report of the round, an instance of [`report.schema.json`](../../../../../contract/report.schema.json) that omits no finding |
 | `existing.json` | the baseline document at the target root when the write starts; absent when the case starts from none |
 | `expected.json` | the baseline document the round records |
 | `expected-error.json` | the exit code the write ends the run with, in `exit_code`, where it refuses the document it finds |

@@ -17,16 +17,16 @@ import (
 
 // The defects of a rendering's configurations and of its build matrix.
 var (
-	ErrNoMatrix          = errors.New("expectation names a configuration and the rendering declares no build matrix")
-	ErrUnknownConfig     = errors.New("expectation names a configuration outside the rendering's build matrix")
-	ErrConfigsOutOrder   = errors.New("expectation names its configurations outside the matrix order")
-	ErrMatrixUnordered   = errors.New("rendering declares its build matrix out of order")
-	ErrMatrixUnused      = errors.New("rendering declares a build matrix no expectation names and no closed-world declaration configures")
-	ErrMatrixUndeclared  = errors.New("expectation file declares the build matrix complete and the rendering declares no build matrix")
-	ErrNotBuiltOrder     = errors.New("rendering lists the configurations it drops out of bytewise order or twice")
-	ErrNotBuiltBuilt     = errors.New("rendering lists a configuration as dropped and as built")
-	ErrNotBuiltDeclared  = errors.New("rendering drops a configuration of a matrix the expectation file declares complete")
-	ErrOutsideVocabulary = errors.New("expectation names a value outside its closed vocabulary")
+	errNoMatrix          = errors.New("expectation names a configuration and the rendering declares no build matrix")
+	errUnknownConfig     = errors.New("expectation names a configuration outside the rendering's build matrix")
+	errConfigsOutOrder   = errors.New("expectation names its configurations outside the matrix order")
+	errMatrixUnordered   = errors.New("rendering declares its build matrix out of order")
+	errMatrixUnused      = errors.New("rendering declares a build matrix no expectation names and no closed-world declaration configures")
+	errMatrixUndeclared  = errors.New("expectation file declares the build matrix complete and the rendering declares no build matrix")
+	errNotBuiltOrder     = errors.New("rendering lists the configurations it drops out of bytewise order or twice")
+	errNotBuiltBuilt     = errors.New("rendering lists a configuration as dropped and as built")
+	errNotBuiltDeclared  = errors.New("rendering drops a configuration of a matrix the expectation file declares complete")
+	errOutsideVocabulary = errors.New("expectation names a value outside its closed vocabulary")
 )
 
 // perLanguageDetails are the details members whose value one language alone
@@ -49,7 +49,7 @@ func Check(fsys fs.FS) []error {
 	if err != nil {
 		return []error{err}
 	}
-	rules, err := ReadRules()
+	rules, err := readRules()
 	if err != nil {
 		return []error{err}
 	}
@@ -260,7 +260,7 @@ func checkRendering(expect *Expectation, rendering *Rendering) error {
 		return fmt.Errorf("rendering %q %s does not meet %s: %w", language, ManifestFile, ManifestSchemaPath, err)
 	}
 	manifest := &rendering.Manifest
-	sites, err := Resolve(expect, language, manifest)
+	sites, err := resolve(expect, language, manifest)
 	if err != nil {
 		return fmt.Errorf("rendering %q: %w", language, err)
 	}
@@ -348,7 +348,7 @@ func hasDirectory(files map[string][]byte, dir string) bool {
 func checkConfigurations(expect *Expectation, language string, matrix []string) []error {
 	var errs []error
 	if len(matrix) > 0 && !slices.IsSorted(matrix) {
-		errs = append(errs, fmt.Errorf("%w: rendering %q declares %v", ErrMatrixUnordered, language, matrix))
+		errs = append(errs, fmt.Errorf("%w: rendering %q declares %v", errMatrixUnordered, language, matrix))
 	}
 	named := 0
 	for i := range expect.Expect {
@@ -358,17 +358,17 @@ func checkConfigurations(expect *Expectation, language string, matrix []string) 
 		}
 		named++
 		if len(matrix) == 0 {
-			errs = append(errs, fmt.Errorf("%w: rendering %q symbol %q names %v", ErrNoMatrix, language, row.Symbol, row.Configurations))
+			errs = append(errs, fmt.Errorf("%w: rendering %q symbol %q names %v", errNoMatrix, language, row.Symbol, row.Configurations))
 			continue
 		}
 		errs = append(errs, matrixOrder(row, language, matrix)...)
 	}
-	configured := slices.Contains(expect.ClosedWorld, WorldMatrix)
+	configured := slices.Contains(expect.ClosedWorld, worldMatrix)
 	if len(matrix) > 0 && named == 0 && !configured {
-		errs = append(errs, fmt.Errorf("%w: rendering %q declares %v", ErrMatrixUnused, language, matrix))
+		errs = append(errs, fmt.Errorf("%w: rendering %q declares %v", errMatrixUnused, language, matrix))
 	}
 	if len(matrix) == 0 && configured {
-		errs = append(errs, fmt.Errorf("%w: rendering %q", ErrMatrixUndeclared, language))
+		errs = append(errs, fmt.Errorf("%w: rendering %q", errMatrixUndeclared, language))
 	}
 	return errs
 }
@@ -380,9 +380,9 @@ func matrixOrder(row *Row, language string, matrix []string) []error {
 	for _, id := range row.Configurations {
 		switch i := slices.Index(matrix, id); {
 		case i < 0:
-			errs = append(errs, fmt.Errorf("%w: rendering %q symbol %q names %q, and the matrix is %v", ErrUnknownConfig, language, row.Symbol, id, matrix))
+			errs = append(errs, fmt.Errorf("%w: rendering %q symbol %q names %q, and the matrix is %v", errUnknownConfig, language, row.Symbol, id, matrix))
 		case i <= at:
-			errs = append(errs, fmt.Errorf("%w: rendering %q symbol %q names %v, want the matrix order %v", ErrConfigsOutOrder, language, row.Symbol, row.Configurations, matrix))
+			errs = append(errs, fmt.Errorf("%w: rendering %q symbol %q names %v, want the matrix order %v", errConfigsOutOrder, language, row.Symbol, row.Configurations, matrix))
 		default:
 			at = i
 		}
@@ -397,17 +397,17 @@ func checkConfigurationsNotBuilt(expect *Expectation, language string, built, dr
 	var errs []error
 	for i := 1; i < len(dropped); i++ {
 		if dropped[i-1] >= dropped[i] {
-			errs = append(errs, fmt.Errorf("%w: rendering %q lists %q", ErrNotBuiltOrder, language, dropped))
+			errs = append(errs, fmt.Errorf("%w: rendering %q lists %q", errNotBuiltOrder, language, dropped))
 			break
 		}
 	}
 	for _, id := range dropped {
 		if slices.Contains(built, id) {
-			errs = append(errs, fmt.Errorf("%w: rendering %q lists %q", ErrNotBuiltBuilt, language, id))
+			errs = append(errs, fmt.Errorf("%w: rendering %q lists %q", errNotBuiltBuilt, language, id))
 		}
 	}
-	if len(dropped) > 0 && slices.Contains(expect.ClosedWorld, WorldMatrix) {
-		errs = append(errs, fmt.Errorf("%w: rendering %q lists %q", ErrNotBuiltDeclared, language, dropped))
+	if len(dropped) > 0 && slices.Contains(expect.ClosedWorld, worldMatrix) {
+		errs = append(errs, fmt.Errorf("%w: rendering %q lists %q", errNotBuiltDeclared, language, dropped))
 	}
 	return errs
 }
@@ -619,7 +619,7 @@ type vocabularyCheck struct{ errs []error }
 
 func (v *vocabularyCheck) value(subject, field, got string, want []string) {
 	if !slices.Contains(want, got) {
-		v.errs = append(v.errs, fmt.Errorf("%w: %s %s = %q, want one of %v", ErrOutsideVocabulary, subject, field, got, want))
+		v.errs = append(v.errs, fmt.Errorf("%w: %s %s = %q, want one of %v", errOutsideVocabulary, subject, field, got, want))
 	}
 }
 
@@ -662,18 +662,18 @@ func checkVocabularies(doc *Expectation, env *environment) []error {
 // it names that the fixture does not list.
 func (v *vocabularyCheck) fact(row *FactRow, languages []string) {
 	if row.Report != "" && !vocab.Code(row.Report).Live() {
-		v.errs = append(v.errs, fmt.Errorf("%w: %s facts report = %q, want a live code", ErrOutsideVocabulary, row.Symbol, row.Report))
+		v.errs = append(v.errs, fmt.Errorf("%w: %s facts report = %q, want a live code", errOutsideVocabulary, row.Symbol, row.Report))
 	}
 	for _, language := range row.Languages {
 		if !slices.Contains(languages, language) {
-			v.errs = append(v.errs, fmt.Errorf("%w: %s facts languages names %s, which the fixture does not list", ErrOutsideVocabulary, row.Symbol, language))
+			v.errs = append(v.errs, fmt.Errorf("%w: %s facts languages names %s, which the fixture does not list", errOutsideVocabulary, row.Symbol, language))
 		}
 	}
 }
 
 func (v *vocabularyCheck) row(row *Row, env *environment) {
-	if row.Report != ReportNone && !vocab.Code(row.Report).Live() {
-		v.errs = append(v.errs, fmt.Errorf("%w: %s report = %q, want a live code or %s", ErrOutsideVocabulary, row.Symbol, row.Report, ReportNone))
+	if row.Report != reportNone && !vocab.Code(row.Report).Live() {
+		v.errs = append(v.errs, fmt.Errorf("%w: %s report = %q, want a live code or %s", errOutsideVocabulary, row.Symbol, row.Report, reportNone))
 	}
 	v.optional(row.Symbol, "symbol_kind", row.SymbolKind, env.symbolKinds)
 	v.optional(row.Symbol, "confidence", row.Confidence, env.classes)
@@ -803,11 +803,11 @@ func checkDetailsLanguageScope(doc *Expectation) []error {
 	return errs
 }
 
-// PinnableDetails is the details members a row reporting code must pin in a
+// pinnableDetails is the details members a row reporting code must pin in a
 // fixture listing languages: each member every finding of the kind carries in
 // every listed language, that the expectation schema admits, and whose value no
 // single language spells while the fixture lists several.
-func PinnableDetails(code string, languages, admitted []string) []string {
+func pinnableDetails(code string, languages, admitted []string) []string {
 	kind, live := vocab.KindOf(vocab.Code(code))
 	if !live {
 		return nil
@@ -839,11 +839,11 @@ func checkPinnedDetails(doc *Expectation, admitted []string) []error {
 	var errs []error
 	for i := range doc.Expect {
 		row := &doc.Expect[i]
-		if row.Report == ReportNone {
+		if row.Report == reportNone {
 			continue
 		}
 		got := row.Details.Named()
-		for _, member := range PinnableDetails(row.Report, doc.Languages, admitted) {
+		for _, member := range pinnableDetails(row.Report, doc.Languages, admitted) {
 			if !slices.Contains(got, member) {
 				errs = append(errs, fmt.Errorf("%s reports %s and pins details %v, want it to pin %q as well: the kind carries that member and the expectation schema admits it",
 					row.Symbol, row.Report, got, member))

@@ -18,14 +18,11 @@ import (
 	"github.com/cplieger/deadset/v2/internal/corpus"
 )
 
-// runRecord is the record run.sh writes for one set it ran, as
-// $OUT/runs/<set>.json.
+// runRecord is the part verdict reads of the record run.sh writes for one set
+// it ran, as $OUT/runs/<set>.json; the matrix comes from the run directories.
 type runRecord struct {
-	Set       string   `json:"set"`
-	Candidate string   `json:"candidate"`
-	Sides     []string `json:"sides"`
-	Legs      []string `json:"legs"`
-	Targets   []string `json:"targets"`
+	Set       string `json:"set"`
+	Candidate string `json:"candidate"`
 }
 
 // knownClasses are the classes a diff row may take.

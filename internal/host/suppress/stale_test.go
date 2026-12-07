@@ -96,7 +96,7 @@ func TestStaleMessageNamesTheRecordThatMatchesAFindingBeside(t *testing.T) {
 		record(vocab.DeprecatedUnused, ref, decl, Baseline, 2),
 	}
 	ledger := Decide(records, would, &noDials)
-	if want := []Verdict{Stale, InEffect, InEffect, InEffect, Dormant}; !slices.Equal(ledger.Verdicts, want) {
+	if want := []Verdict{stale, effective, effective, effective, dormant}; !slices.Equal(ledger.Verdicts, want) {
 		t.Fatalf("Decide = %v, want %v", ledger.Verdicts, want)
 	}
 	sites := StaleSites(StaleRecords(records, ledger))

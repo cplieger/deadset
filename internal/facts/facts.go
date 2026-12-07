@@ -1,6 +1,6 @@
 // Package facts is the deadset facts document as Go values, generated from
 // contract/facts.schema.json, and the rules every writer and reader applies to
-// it: [Decode] and [Encode], which refuse what the schema and [Validate]
+// it: [Decode] and [Encode], which refuse what the schema and [validate]
 // refuse, and [Build], which puts a document in its canonical order.
 package facts
 
@@ -24,7 +24,7 @@ import (
 )
 
 // ErrInvalid reports a document that is no facts document the facts schema
-// and the rules of [Validate] admit. The error wraps the [*document.Error]
+// and the rules of [validate] admit. The error wraps the [*document.Error]
 // naming the value at fault, or [document.ErrMalformed].
 var ErrInvalid = errors.New("facts: not a facts document the facts schema admits")
 
@@ -37,7 +37,7 @@ var schema = sync.OnceValues(func() (*document.Schema, error) {
 
 // Decode reads one facts document, refusing, wrapping [ErrInvalid], a document
 // that is not strict JSON, every value the facts schema refuses and every
-// value the rules of [Validate] refuse.
+// value the rules of [validate] refuse.
 func Decode(data []byte) (*Document, error) {
 	if err := check(data); err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func Decode(data []byte) (*Document, error) {
 	return &read, nil
 }
 
-// Validate refuses, as [Decode] would, a document built in memory. Beyond the
+// validate refuses, as [Decode] would, a document built in memory. Beyond the
 // schema it holds the document to the rules no schema keyword states: the
 // canonical order and uniqueness [Build] gives, a generated_file naming a
 // generated entry with a generator, a via naming another implementer record, a
@@ -60,7 +60,7 @@ func Decode(data []byte) (*Document, error) {
 // document's language holding the stated version, every symbol in the
 // language's scheme, a schema record's symbol equal to its schema, and an
 // embedded finding minted by the writer for its own record.
-func Validate(d *Document) error {
+func validate(d *Document) error {
 	encoded, err := marshal(d)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -95,7 +95,7 @@ func Encode(w io.Writer, d *Document) error {
 }
 
 // Build puts d in the canonical order at the facts version this module writes,
-// with no array nil, and refuses it as [Validate] would.
+// with no array nil, and refuses it as [validate] would.
 func Build(d *Document) (*Document, error) {
 	d.FactsVersion = vocab.FactsVersion
 	if d.Generated == nil {
@@ -121,7 +121,7 @@ func Build(d *Document) (*Document, error) {
 		}
 	}
 	slices.SortFunc(d.Bindings, func(a, b Binding) int { return compareTuple(&a, &b) })
-	if err := Validate(d); err != nil {
+	if err := validate(d); err != nil {
 		return nil, err
 	}
 	return d, nil

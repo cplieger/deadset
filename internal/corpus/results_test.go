@@ -71,7 +71,7 @@ func answeredResults(t *testing.T, fixtures []Fixture, language string) Results 
 					RetainedBy:        want.RetainedBy,
 				},
 			}
-			if want.Report != ReportNone {
+			if want.Report != reportNone {
 				row.Suppression = &Suppression{Suppressed: true}
 			}
 			result.Expectations = append(result.Expectations, row)
@@ -129,14 +129,14 @@ func withoutFixture(doc Results, fixture string) Results {
 // which is what a product writes for a capability it declines.
 func withGapAnswer(doc Results, fixture, symbol, capability string) Results {
 	return mapFixture(doc, fixture, func(row *FixtureResult) {
-		row.Result = Gap
+		row.Result = gap
 		for i := range row.Expectations {
 			if row.Expectations[i].Symbol != symbol {
 				continue
 			}
-			row.Expectations[i].Result = Gap
+			row.Expectations[i].Result = gap
 			row.Expectations[i].Capability = capability
-			row.Expectations[i].Actual = Answer{Report: ReportNone}
+			row.Expectations[i].Actual = Answer{Report: reportNone}
 			row.Expectations[i].Suppression = nil
 		}
 	})
@@ -148,7 +148,7 @@ func withSurplusAnswer(doc Results, fixture, symbol string) Results {
 		row.Expectations = append(row.Expectations, ExpectationResult{
 			Symbol: symbol,
 			Result: "pass",
-			Actual: Answer{Report: ReportNone},
+			Actual: Answer{Report: reportNone},
 		})
 	})
 }
@@ -174,7 +174,7 @@ func omissionRows(t *testing.T, fixtures []Fixture) (reported, unreached Row) {
 		switch {
 		case row.Symbol == omissionReported && row.Report == omissionCode:
 			reported = row
-		case row.Symbol == omissionUnreached && row.Report == ReportNone && len(row.RetainedBy) == 0:
+		case row.Symbol == omissionUnreached && row.Report == reportNone && len(row.RetainedBy) == 0:
 			unreached = row
 		}
 	}
@@ -216,7 +216,7 @@ func TestCorpusResultsAnswerEveryExpectation(t *testing.T) {
 		{
 			name:    "expectation_omitted_with_no_gap",
 			results: withoutExpectation(complete, omissionFixture, reported.Symbol),
-			wantErr: ErrExpectationUnanswered,
+			wantErr: errExpectationUnanswered,
 			wantMsg: []string{omissionFixture, reported.Symbol, omissionCode},
 		},
 		{
@@ -229,45 +229,45 @@ func TestCorpusResultsAnswerEveryExpectation(t *testing.T) {
 			name:    "expectation_omitted_under_a_gap_for_another_symbol",
 			results: withoutExpectation(complete, omissionFixture, reported.Symbol),
 			gaps:    []GapRow{{Fixture: omissionFixture, Symbol: "AnotherSubject", Capability: omissionCode, Reason: declared.Reason}},
-			wantErr: ErrExpectationUnanswered,
+			wantErr: errExpectationUnanswered,
 			wantMsg: []string{omissionFixture, reported.Symbol},
 		},
 		{
 			name:    "expectation_exercising_no_capability_omitted_under_a_gap",
 			results: withoutExpectation(complete, omissionFixture, unreached.Symbol),
 			gaps:    []GapRow{declared},
-			wantErr: ErrExpectationUnanswered,
+			wantErr: errExpectationUnanswered,
 			wantMsg: []string{omissionFixture, unreached.Symbol},
 		},
 		{
 			name:    "fixture_omitted",
 			results: withoutFixture(complete, omissionFixture),
-			wantErr: ErrFixtureUnanswered,
+			wantErr: errFixtureUnanswered,
 			wantMsg: []string{omissionFixture, omissionLanguage},
 		},
 		{
 			name:    "fixture_the_corpus_does_not_select",
 			results: withFixtures(complete, append(slices.Clone(complete.Fixtures), FixtureResult{Fixture: unselected, Result: "pass"})),
-			wantErr: ErrFixtureNotSelected,
+			wantErr: errFixtureNotSelected,
 			wantMsg: []string{unselected, omissionLanguage},
 		},
 		{
 			name:    "symbol_the_fixture_does_not_expect",
 			results: withSurplusAnswer(complete, omissionFixture, "NeverExpected"),
-			wantErr: ErrExpectationUnexpected,
+			wantErr: errExpectationUnexpected,
 			wantMsg: []string{omissionFixture, "NeverExpected"},
 		},
 		{
 			name:    "gap_reported_with_no_declaration",
 			results: withGapAnswer(complete, omissionFixture, reported.Symbol, omissionCode),
-			wantErr: ErrGapUndeclared,
+			wantErr: errGapUndeclared,
 			wantMsg: []string{omissionFixture, reported.Symbol, omissionCode},
 		},
 		{
 			name:    "gap_reported_under_another_capability",
 			results: withGapAnswer(complete, omissionFixture, reported.Symbol, "interface-satisfaction"),
 			gaps:    []GapRow{declared},
-			wantErr: ErrGapUndeclared,
+			wantErr: errGapUndeclared,
 			wantMsg: []string{omissionFixture, reported.Symbol, "interface-satisfaction"},
 		},
 		{

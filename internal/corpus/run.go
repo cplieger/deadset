@@ -282,7 +282,7 @@ func (r *runner) answer(ctx context.Context, fixture *Fixture) (FixtureResult, e
 		return FixtureResult{}, err
 	}
 	defer os.RemoveAll(dir)
-	sites, err := Resolve(expect, r.analyzer.Language, &rendering.Manifest)
+	sites, err := resolve(expect, r.analyzer.Language, &rendering.Manifest)
 	if err != nil {
 		return FixtureResult{}, fixtureError("%v", err)
 	}
@@ -295,7 +295,7 @@ func (r *runner) answer(ctx context.Context, fixture *Fixture) (FixtureResult, e
 		return r.setupFixture(ctx, at, fixture.Name, expect.SetupFailure)
 	}
 	at.facts = len(expect.Facts) > 0 || len(expect.Generated) > 0
-	first, err := r.analyze(ctx, at, "first", slices.ContainsFunc(expect.Expect, func(row Row) bool { return row.Report == ReportNone }))
+	first, err := r.analyze(ctx, at, "first", slices.ContainsFunc(expect.Expect, func(row Row) bool { return row.Report == reportNone }))
 	if err != nil {
 		return FixtureResult{}, err
 	}
@@ -364,7 +364,7 @@ func Render(fixture *Fixture, language, dir string) ([]string, error) {
 
 // fixtureResult is the fixture's row from its decided expectations and the
 // fixture-level members its first report answers.
-func (r *runner) fixtureResult(fixture *Fixture, sites map[string]Site, first *analysis, held []ExpectationResult) FixtureResult {
+func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, first *analysis, held []ExpectationResult) FixtureResult {
 	rendering := fixture.Renderings[r.analyzer.Language]
 	expect, manifest, gaps := &fixture.Expect, &rendering.Manifest, r.options.Gaps
 	unexpected := unexpectedOf(first.report, expect, sites)
@@ -396,8 +396,8 @@ func (r *runner) fixtureResult(fixture *Fixture, sites map[string]Site, first *a
 	switch {
 	case len(unexpected) > 0 || len(messages) > 0 || slices.ContainsFunc(held, func(row ExpectationResult) bool { return row.Result == Fail }):
 		result = Fail
-	case rowsDeclined || slices.ContainsFunc(held, func(row ExpectationResult) bool { return row.Result == Gap }):
-		result = Gap
+	case rowsDeclined || slices.ContainsFunc(held, func(row ExpectationResult) bool { return row.Result == gap }):
+		result = gap
 	}
 	return FixtureResult{Fixture: fixture.Name, Result: result, Expectations: held, Unexpected: unexpected, Message: strings.Join(messages, "; ")}
 }
@@ -528,16 +528,16 @@ func configOf(expect *Expectation, manifest *Manifest, language string) ([]byte,
 func closedWorld(expect *Expectation, manifest *Manifest, language string, doc, analysis, section map[string]any) error {
 	for _, fact := range expect.ClosedWorld {
 		switch fact {
-		case WorldConsumers:
+		case worldConsumers:
 			doc["consumers"] = map[string]any{"complete": true}
-		case WorldMatrix:
+		case worldMatrix:
 			configurations, err := declaredMatrix(manifest.Configurations)
 			if err != nil {
 				return err
 			}
 			analysis["matrix"] = map[string]any{"complete": true}
 			analysis["configurations"] = configurations
-		case WorldRoots:
+		case worldRoots:
 			if hasRootsComplete(language) {
 				section["roots_complete"] = true
 			}
@@ -623,13 +623,13 @@ func (at *scratch) options() []string {
 type analysis struct {
 	report   *wireReport
 	facts    *facts.Document
-	retained map[Site][]string
+	retained map[lineSite][]string
 }
 
 // analyze runs the analyze verb into a report held to the report schema, and the
 // print-retained verb where withRetained asks for the listing.
 func (r *runner) analyze(ctx context.Context, at *scratch, phase string, withRetained bool) (*analysis, error) {
-	held := &analysis{report: &wireReport{}, retained: map[Site][]string{}}
+	held := &analysis{report: &wireReport{}, retained: map[lineSite][]string{}}
 	if err := r.report(ctx, at, phase, held); err != nil {
 		return nil, err
 	}
@@ -673,7 +673,7 @@ func (r *runner) report(ctx context.Context, at *scratch, phase string, into *an
 		return fixtureError("the %s analysis wrote no report: %v", phase, err)
 	}
 	written := data
-	if invalid := ValidateReport(data); invalid != nil {
+	if invalid := validateReport(data); invalid != nil {
 		return fixtureError("the %s report does not meet the report schema: %v", phase, invalid)
 	}
 	if undecoded := json.Unmarshal(data, into.report); undecoded != nil {
@@ -714,8 +714,8 @@ func (r *runner) sameWithoutFacts(ctx context.Context, at *scratch, written []by
 // retainedListing reads print-retained's lines: a reference, the declaration's
 // position, then each record's class, site and detail, tab-separated; it returns
 // the classes at each declaration's site, sorted.
-func retainedListing(out []byte) (map[Site][]string, error) {
-	held := map[Site][]string{}
+func retainedListing(out []byte) (map[lineSite][]string, error) {
+	held := map[lineSite][]string{}
 	for line := range strings.SplitSeq(strings.TrimSuffix(string(out), "\n"), "\n") {
 		if line == "" {
 			continue
@@ -740,14 +740,14 @@ func retainedListing(out []byte) (map[Site][]string, error) {
 
 // positionSite reads a path:line:column position relative to the target root as
 // the site it names from the rendering root.
-func positionSite(position string) (Site, error) {
+func positionSite(position string) (lineSite, error) {
 	rest, _, withColumn := strings.CutLast(position, ":")
 	file, line, withLine := strings.CutLast(rest, ":")
 	n, err := strconv.Atoi(line)
 	if !withColumn || !withLine || err != nil {
-		return Site{}, fmt.Errorf("position %q is no path, line and column", position)
+		return lineSite{}, fmt.Errorf("position %q is no path, line and column", position)
 	}
-	return Site{File: path.Join(TargetDir, file), Line: n}, nil
+	return lineSite{File: path.Join(TargetDir, file), Line: n}, nil
 }
 
 // setupFixture answers a fixture whose run must end with a setup failure.
@@ -768,7 +768,7 @@ func (r *runner) setupFixture(ctx context.Context, at *scratch, name string, wan
 	if message := setupFailureDifference(want, code, stderr, findings); message != "" {
 		row.Result, row.Message = Fail, message
 		if coversFixture(r.options.Gaps, name, want.Class) {
-			row.Result = Gap
+			row.Result = gap
 		}
 	}
 	return row, nil
@@ -815,7 +815,7 @@ func decide(row *Row, held *ExpectationResult, gaps []GapRow, fixture string) {
 		held.Result = Fail
 	}
 	if capability := covering(gaps, fixture, row); capability != "" {
-		held.Result, held.Capability = Gap, capability
+		held.Result, held.Capability = gap, capability
 		if held.Message == "" {
 			held.Message = StaleGap
 		}

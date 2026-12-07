@@ -119,7 +119,7 @@ type side struct {
 func (out *Agreement) compare(fixture string, a, b side) {
 	var gaps []string
 	for _, s := range []side{a, b} {
-		if s.row.Result == Gap {
+		if s.row.Result == gap {
 			gaps = append(gaps, s.product)
 		}
 	}

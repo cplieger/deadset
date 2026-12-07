@@ -39,7 +39,7 @@ type Provenance struct {
 // any other row would be stale on the first read back.
 func Recordable(found *report.Finding) bool {
 	subject, _ := vocab.SubjectOf(found.Symbol.Kind)
-	return Names(subject, Baseline)
+	return names(subject, Baseline)
 }
 
 // Fixpoint runs the rounds of a baseline write: the first reads no row, each

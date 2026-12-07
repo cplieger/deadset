@@ -21,12 +21,12 @@ examples/
 ## findings/
 
 One document per family of the code space, named for the `kind` field it carries. The nine
-families are the live ranges of [`../contract/kinds.json`](../contract/kinds.json), so a family
+families are the live ranges of [`../contract/kinds.json`](../../../../contract/kinds.json), so a family
 gains an example when it gains a kind, and every example carries the `details` its own code
 requires.
 
 A finding here is a complete finding: every field
-[`../contract/finding.schema.json`](../contract/finding.schema.json) requires, the optional fields
+[`../contract/finding.schema.json`](../../../../contract/finding.schema.json) requires, the optional fields
 a real analyzer writes where the subject has them, and values drawn from the contract's
 vocabularies. The module and package paths are neutral: `example.com/app` for Go, `@example/app`
 for TypeScript, `example.v1` for Protocol Buffers.
@@ -57,7 +57,7 @@ the schema lives rather than in the product that wrote it.
 
 The scope documents an analyzer accepts. `target-alone.json` names a target and nothing else, and
 `target-and-consumers.json` names every member
-[`../contract/scope.schema.json`](../contract/scope.schema.json) declares: a target with its name
+[`../contract/scope.schema.json`](../../../../contract/scope.schema.json) declares: a target with its name
 and role, a workspace file, one consumer with every member and one with its path alone. The
 negatives whose row names that schema are the scope documents an analyzer refuses, so the two sets
 together state what a conforming scope decoder accepts, and an analyzer runs its own decoder over
@@ -70,14 +70,14 @@ The documents an analyzer's describe command writes. `conformance-recorded.json`
 analyzer's conformance record, and `conformance-not-recorded.json` omits the member, which is how
 an analyzer that records no conformance run describes itself; an invoking product refuses both an
 absent record and a result other than pass. The negatives whose row names
-[`../contract/describe.schema.json`](../contract/describe.schema.json) are the describe documents
+[`../contract/describe.schema.json`](../../../../contract/describe.schema.json) are the describe documents
 a decoder refuses, a `null` conformance among them. A decoder also refuses a key written twice and
 anything after the object, which no schema keyword states, so no document here carries one.
 
 ## edges/
 
 The edges documents a product accepts. `declared.json` names every member
-[`../contract/edges.schema.json`](../contract/edges.schema.json) declares, and a reference whose
+[`../contract/edges.schema.json`](../../../../contract/edges.schema.json) declares, and a reference whose
 `*` sits inside a quoted component, which names one symbol. The negatives whose row names that
 schema are the edges documents a product refuses. A decoder also refuses a key written twice in
 one object, an edge identifier among them, which no schema keyword states, so no document here
@@ -85,7 +85,7 @@ carries one; the command-line vector `edge-identifier-written-twice-refused` doe
 
 ## census/
 
-The documents the orchestrator's print-languages verb writes. `detected.json` is the census of a tree holding Go and TypeScript, `configured.json` one whose languages a repository configuration names, and `left-out.json` one that leaves a language out with a declared consumer. The negative whose row names [`../contract/census.schema.json`](../contract/census.schema.json) is a census naming no language, which the verb never writes: a tree holding none ends it with a setup failure.
+The documents the orchestrator's print-languages verb writes. `detected.json` is the census of a tree holding Go and TypeScript, `configured.json` one whose languages a repository configuration names, and `left-out.json` one that leaves a language out with a declared consumer. The negative whose row names [`../contract/census.schema.json`](../../../../contract/census.schema.json) is a census naming no language, which the verb never writes: a tree holding none ends it with a setup failure.
 
 ## negatives/
 
@@ -98,4 +98,4 @@ Two refusals of the contract are outside a schema's reach and are not here. A re
 `analyzer.conformance.result` is `fail` is a valid instance that a merge refuses before it runs, and
 a report whose `schema_version` falls outside the range a caller accepts is a valid instance a merge
 refuses on admission. Both are decisions of the merge, which
-[`../contract/grammar/merge.md`](../contract/grammar/merge.md) states.
+[`../contract/grammar/merge.md`](../../../../contract/grammar/merge.md) states.

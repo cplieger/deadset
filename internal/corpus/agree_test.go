@@ -221,7 +221,7 @@ func TestAgreementNamesEveryDivergence(t *testing.T) {
 			name:   "code",
 			symbol: sharedReported,
 			change: func(row *ExpectationResult) {
-				row.Actual = Answer{Report: ReportNone}
+				row.Actual = Answer{Report: reportNone}
 				row.Suppression = nil
 			},
 			want: []Divergence{{
@@ -320,9 +320,9 @@ func TestAgreementExcludesADeclaredGap(t *testing.T) {
 	// reported, which is a Divergence in code from a product that implements
 	// the capability, and must not be reported as one.
 	gapAnswer := func(row *ExpectationResult) {
-		row.Result = Gap
+		row.Result = gap
 		row.Capability = "DS1001"
-		row.Actual = Answer{Report: ReportNone}
+		row.Actual = Answer{Report: reportNone}
 		row.Suppression = nil
 	}
 
@@ -369,7 +369,7 @@ func TestAgreementExcludesAPendingFixture(t *testing.T) {
 	first, second := answerPair(t)
 	planted := changeAnswer(second, sharedFixture, sharedReported, func(row *ExpectationResult) {
 		row.Result = Fail
-		row.Actual = Answer{Report: ReportNone}
+		row.Actual = Answer{Report: reportNone}
 		row.Suppression = nil
 	})
 	for i := range planted.Fixtures {

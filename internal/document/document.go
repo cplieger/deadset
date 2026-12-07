@@ -68,7 +68,7 @@ func (s *Schema) Unmarshal(data []byte, v any) error {
 	return json.Unmarshal(data, v)
 }
 
-// Escape spells one member name as a JSON Pointer token.
-func Escape(name string) string {
+// escape spells one member name as a JSON Pointer token.
+func escape(name string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")
 }

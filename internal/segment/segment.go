@@ -42,9 +42,9 @@ func (set Set) allows(b byte) bool {
 	return true
 }
 
-// Unsafe reports whether r is in symbol-ref.md's unsafe set: a control
+// unsafe reports whether r is in symbol-ref.md's unsafe set: a control
 // character, a Bidi_Control character, or the line or paragraph separator.
-func Unsafe(r rune) bool {
+func unsafe(r rune) bool {
 	for _, span := range unsafeRanges {
 		if span[0] <= r && r <= span[1] {
 			return true
@@ -58,7 +58,7 @@ func Unsafe(r rune) bool {
 // symbol-ref.md's rule 5, Unicode's White_Space property and U+FEFF.
 func spellsRune(r rune) bool {
 	switch {
-	case r <= 0xA0, 0x2000 <= r && r <= 0x200A, Unsafe(r):
+	case r <= 0xA0, 0x2000 <= r && r <= 0x200A, unsafe(r):
 		return false
 	}
 	switch r {

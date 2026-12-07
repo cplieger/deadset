@@ -17,9 +17,9 @@ const schemaBase = "mem:///"
 
 var schemas sync.Map
 
-// Schema compiles the JSON Schema at an embedded path of the spec module once per
+// schema compiles the JSON schema at an embedded path of the spec module once per
 // path, "contract/report.schema.json" or "corpus/expect.schema.json".
-func Schema(name string) (*jsonschema.Schema, error) {
+func schema(name string) (*jsonschema.Schema, error) {
 	if held, ok := schemas.Load(name); ok {
 		schema, _ := held.(*jsonschema.Schema)
 		return schema, nil
@@ -69,7 +69,7 @@ func addSchemas(compiler *jsonschema.Compiler, tree fs.FS, name string) (bool, e
 
 // Validate holds one document to the embedded schema at name.
 func Validate(name string, document []byte) error {
-	schema, err := Schema(name)
+	schema, err := schema(name)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func Validate(name string, document []byte) error {
 	return schema.Validate(instance)
 }
 
-// ValidateReport holds one report to contract/report.schema.json.
-func ValidateReport(document []byte) error {
+// validateReport holds one report to contract/report.schema.json.
+func validateReport(document []byte) error {
 	return Validate("contract/report.schema.json", document)
 }

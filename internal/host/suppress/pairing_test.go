@@ -70,7 +70,7 @@ func (f *worldFinding) reported() (ref, path string) {
 // reports, its code, symbol.ref and position.path, and a part-kind entry the
 // parts of the declaration its symbol names ("Matching", "Before the sweep").
 func (r *worldRecord) names(f *worldFinding) bool {
-	if r.code != f.code || !Names(r.code.Subject(), r.mechanism) {
+	if r.code != f.code || !names(r.code.Subject(), r.mechanism) {
 		return false
 	}
 	if r.mechanism == Inline {
@@ -339,7 +339,7 @@ func checkPairing(t *testing.T, w *world, set []*worldRecord) {
 	for i, r := range set {
 		inEffect := false
 		for j := range records {
-			inEffect = inEffect || of[j] == i && ledger.Verdicts[j] == InEffect
+			inEffect = inEffect || of[j] == i && ledger.Verdicts[j] == effective
 		}
 		want := false
 		for _, f := range w.findings {

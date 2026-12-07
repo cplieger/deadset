@@ -9,21 +9,21 @@ import (
 
 // The defects of a fixture's logical names, each wrapped with the name it caught.
 var (
-	ErrDuplicateSymbol = errors.New("logical name expected twice")
-	ErrUnboundSymbol   = errors.New("logical name absent from the manifest")
-	ErrOrphanSymbol    = errors.New("manifest name no expectation uses")
-	ErrOrphanRoot      = errors.New("configured root no expectation uses")
-	ErrRootAlsoBound   = errors.New("configured root a manifest binds as well")
-	ErrOrphanEntry     = errors.New("configured declaration no expectation uses")
-	ErrEntryAlsoBound  = errors.New("configured declaration a manifest or configured_roots binds as well")
-	ErrNoFile          = errors.New("manifest entry has no file")
-	ErrNoLine          = errors.New("manifest entry has no line")
-	ErrSharedPosition  = errors.New("manifest binds two names to one file and line")
-	ErrNoRef           = errors.New("manifest entry a facts entry names has no ref")
-	ErrStrayRef        = errors.New("manifest entry neither a facts entry nor a row reporting a finding names has a ref")
+	errDuplicateSymbol = errors.New("logical name expected twice")
+	errUnboundSymbol   = errors.New("logical name absent from the manifest")
+	errOrphanSymbol    = errors.New("manifest name no expectation uses")
+	errOrphanRoot      = errors.New("configured root no expectation uses")
+	errRootAlsoBound   = errors.New("configured root a manifest binds as well")
+	errOrphanEntry     = errors.New("configured declaration no expectation uses")
+	errEntryAlsoBound  = errors.New("configured declaration a manifest or configured_roots binds as well")
+	errNoFile          = errors.New("manifest entry has no file")
+	errNoLine          = errors.New("manifest entry has no line")
+	errSharedPosition  = errors.New("manifest binds two names to one file and line")
+	errNoRef           = errors.New("manifest entry a facts entry names has no ref")
+	errStrayRef        = errors.New("manifest entry neither a facts entry nor a row reporting a finding names has a ref")
 )
 
-// Resolve binds every logical name the expectation file uses to its site in the
+// resolve binds every logical name the expectation file uses to its site in the
 // manifest of language's rendering: each row's symbol, type_error_skips name,
 // name_literal and edge evaluation's symbol, and the names of each facts entry
 // that applies to language, which also need the manifest's ref. A ref is
@@ -32,8 +32,8 @@ var (
 // document the runner writes. It fails on a name used twice or bound by neither
 // or both documents, an entry without a file or a line, a manifest name or
 // configured entry no expectation uses, and two names at one position.
-func Resolve(expect *Expectation, language string, manifest *Manifest) (map[string]Site, error) {
-	r := &resolver{expect: expect, language: language, manifest: manifest, sites: map[string]Site{}, used: map[string]bool{}, rows: map[string]bool{}, reported: map[string]bool{}, facts: map[string]bool{}}
+func resolve(expect *Expectation, language string, manifest *Manifest) (map[string]lineSite, error) {
+	r := &resolver{expect: expect, language: language, manifest: manifest, sites: map[string]lineSite{}, used: map[string]bool{}, rows: map[string]bool{}, reported: map[string]bool{}, facts: map[string]bool{}}
 	for i := range expect.Expect {
 		r.rows[expect.Expect[i].Symbol] = true
 		if expect.Expect[i].pinsRef() {
@@ -57,7 +57,7 @@ type resolver struct {
 	expect   *Expectation
 	language string
 	manifest *Manifest
-	sites    map[string]Site
+	sites    map[string]lineSite
 	used     map[string]bool
 	rows     map[string]bool
 	reported map[string]bool
@@ -75,14 +75,14 @@ func (r *resolver) bind(name string) {
 	entry, ok := r.manifest.Symbols[name]
 	switch {
 	case !ok:
-		r.fail(ErrUnboundSymbol, name)
+		r.fail(errUnboundSymbol, name)
 	case entry.File == "":
-		r.fail(ErrNoFile, name)
+		r.fail(errNoFile, name)
 	case entry.Line == nil || *entry.Line < 1:
-		r.fail(ErrNoLine, name)
+		r.fail(errNoLine, name)
 	default:
 		r.used[name] = true
-		r.sites[name] = Site{File: entry.File, Line: *entry.Line}
+		r.sites[name] = lineSite{File: entry.File, Line: *entry.Line}
 	}
 }
 
@@ -90,7 +90,7 @@ func (r *resolver) bind(name string) {
 func (r *resolver) evaluationSymbols() {
 	for _, evaluation := range r.expect.EdgeEvaluations {
 		if _, ok := r.manifest.Symbols[evaluation.Symbol]; evaluation.Symbol != "" && !ok {
-			r.fail(ErrUnboundSymbol, evaluation.Symbol)
+			r.fail(errUnboundSymbol, evaluation.Symbol)
 		}
 	}
 }
@@ -98,7 +98,7 @@ func (r *resolver) evaluationSymbols() {
 func (r *resolver) skips() {
 	for _, name := range r.expect.TypeErrorSkips {
 		if r.rows[name] {
-			r.fail(ErrDuplicateSymbol, name)
+			r.fail(errDuplicateSymbol, name)
 			continue
 		}
 		r.bind(name)
@@ -116,7 +116,7 @@ func (r *resolver) literals() {
 		name := details.NameLiteral
 		seen[name] = true
 		if r.used[name] {
-			r.fail(ErrDuplicateSymbol, name)
+			r.fail(errDuplicateSymbol, name)
 			continue
 		}
 		r.bind(name)
@@ -133,7 +133,7 @@ func (r *resolver) declaredRows() {
 	for i := range r.expect.Expect {
 		name := r.expect.Expect[i].Symbol
 		if r.used[name] {
-			r.fail(ErrDuplicateSymbol, name)
+			r.fail(errDuplicateSymbol, name)
 			continue
 		}
 		r.used[name] = true
@@ -142,10 +142,10 @@ func (r *resolver) declaredRows() {
 		_, declared := r.expect.ConfiguredDeclarations[name]
 		switch {
 		case declared && (bound || root):
-			r.fail(ErrEntryAlsoBound, name)
+			r.fail(errEntryAlsoBound, name)
 		case declared:
 		case root && bound:
-			r.fail(ErrRootAlsoBound, name)
+			r.fail(errRootAlsoBound, name)
 		case root:
 		default:
 			r.bind(name)
@@ -163,7 +163,7 @@ func (r *resolver) factNames() {
 		for _, language := range r.expect.Languages {
 			key := [3]string{language, row.Role, row.Symbol}
 			if row.appliesTo(language) && seen[key] {
-				r.fail(ErrDuplicateSymbol, row.Symbol)
+				r.fail(errDuplicateSymbol, row.Symbol)
 			}
 			seen[key] = seen[key] || row.appliesTo(language)
 		}
@@ -189,7 +189,7 @@ func (r *resolver) factName(row *FactRow) {
 			r.bind(name)
 		}
 		if entry, ok := r.manifest.Symbols[name]; ok && entry.Ref == "" {
-			r.fail(ErrNoRef, name)
+			r.fail(errNoRef, name)
 		}
 	}
 }
@@ -198,21 +198,21 @@ func (r *resolver) factName(row *FactRow) {
 // names share, and every ref on a name that neither a facts entry nor a row
 // reporting a finding names.
 func (r *resolver) manifestNames() {
-	at := map[Site]string{}
+	at := map[lineSite]string{}
 	for _, name := range slices.Sorted(maps.Keys(r.manifest.Symbols)) {
 		if !r.used[name] {
-			r.fail(ErrOrphanSymbol, name)
+			r.fail(errOrphanSymbol, name)
 		}
 		entry := r.manifest.Symbols[name]
 		if entry.Ref != "" && !r.facts[name] && !r.reported[name] {
-			r.fail(ErrStrayRef, name)
+			r.fail(errStrayRef, name)
 		}
 		if entry.File == "" || entry.Line == nil {
 			continue
 		}
-		site := Site{File: entry.File, Line: *entry.Line}
+		site := lineSite{File: entry.File, Line: *entry.Line}
 		if other, taken := at[site]; taken {
-			r.errs = append(r.errs, fmt.Errorf("%w: %q and %q at %s", ErrSharedPosition, other, name, site))
+			r.errs = append(r.errs, fmt.Errorf("%w: %q and %q at %s", errSharedPosition, other, name, site))
 			continue
 		}
 		at[site] = name
@@ -222,12 +222,12 @@ func (r *resolver) manifestNames() {
 func (r *resolver) configuredEntries() {
 	for _, name := range slices.Sorted(maps.Keys(r.expect.ConfiguredRoots)) {
 		if !r.used[name] {
-			r.fail(ErrOrphanRoot, name)
+			r.fail(errOrphanRoot, name)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.expect.ConfiguredDeclarations)) {
 		if !r.used[name] {
-			r.fail(ErrOrphanEntry, name)
+			r.fail(errOrphanEntry, name)
 		}
 	}
 }

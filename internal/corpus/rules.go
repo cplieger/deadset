@@ -18,23 +18,23 @@ const rulePagesDir = "contract/grammar/analysis"
 
 // The coverage defects of the corpus's rule citations.
 var (
-	ErrUnknownRule         = errors.New("fixture cites a rule id no analysis page states")
-	ErrRuleLanguageMissing = errors.New("fixture cites a rule of another language's page")
-	ErrRuleOneLanguage     = errors.New("a rule every language follows is cited by no fixture rendered in every language")
+	errUnknownRule         = errors.New("fixture cites a rule id no analysis page states")
+	errRuleLanguageMissing = errors.New("fixture cites a rule of another language's page")
+	errRuleOneLanguage     = errors.New("a rule every language follows is cited by no fixture rendered in every language")
 )
 
 var ruleIDPattern = regexp.MustCompile(`\*\*([a-z][a-z-]*\.\d+)\*\*`)
 
-// Rules maps each rule id the analysis pages state to the languages that follow
-// it: the language of a references-<language> page, the schema languages for
-// schemas.md, and the analyzed languages for every other page.
-type Rules map[string][]string
+// ruleLanguages maps each rule id the analysis pages state to the languages
+// that follow it: the language of a references-<language> page, the schema
+// languages for schemas.md, and the analyzed languages for every other page.
+type ruleLanguages map[string][]string
 
 // schemaPage is the page whose rules the readers of the schema languages follow.
 const schemaPage = "schemas"
 
-// ReadRules reads the rule ids of every analysis page of the Contract.
-func ReadRules() (Rules, error) {
+// readRules reads the rule ids of every analysis page of the Contract.
+func readRules() (ruleLanguages, error) {
 	fsys := contract.FS
 	entries, err := fs.ReadDir(fsys, rulePagesDir)
 	if err != nil {
@@ -45,7 +45,7 @@ func ReadRules() (Rules, error) {
 	for i := range rows {
 		byKind[rows[i].Kind] = append(byKind[rows[i].Kind], string(rows[i].Language))
 	}
-	rules := Rules{}
+	rules := ruleLanguages{}
 	for _, entry := range entries {
 		page, isPage := strings.CutSuffix(entry.Name(), ".md")
 		if !isPage {
@@ -69,7 +69,7 @@ func ReadRules() (Rules, error) {
 // cited id exists and is followed by every language its fixture lists, and a rule
 // every language follows that a fixture outside pending cites is cited by one
 // such fixture listing every language, so its parity is pinned in both.
-func checkCoverage(fixtures []Fixture, rules Rules) []error {
+func checkCoverage(fixtures []Fixture, rules ruleLanguages) []error {
 	var errs []error
 	citing := map[string][]string{}
 	both := map[string]bool{}
@@ -78,7 +78,7 @@ func checkCoverage(fixtures []Fixture, rules Rules) []error {
 		for _, id := range expect.Rules {
 			languages, known := rules[id]
 			if !known {
-				errs = append(errs, fmt.Errorf("fixture %s: %w: %s", expect.Name, ErrUnknownRule, id))
+				errs = append(errs, fmt.Errorf("fixture %s: %w: %s", expect.Name, errUnknownRule, id))
 				continue
 			}
 			errs = append(errs, followedBy(expect, id, languages)...)
@@ -91,7 +91,7 @@ func checkCoverage(fixtures []Fixture, rules Rules) []error {
 	}
 	for _, id := range slices.Sorted(maps.Keys(citing)) {
 		if !both[id] {
-			errs = append(errs, fmt.Errorf("%w: %s, cited by %v", ErrRuleOneLanguage, id, citing[id]))
+			errs = append(errs, fmt.Errorf("%w: %s, cited by %v", errRuleOneLanguage, id, citing[id]))
 		}
 	}
 	return errs
@@ -103,7 +103,7 @@ func followedBy(expect *Expectation, id string, languages []string) []error {
 	var errs []error
 	for _, language := range expect.Languages {
 		if !slices.Contains(languages, language) {
-			errs = append(errs, fmt.Errorf("fixture %s: %w: %s is followed by %v and the fixture lists %s", expect.Name, ErrRuleLanguageMissing, id, languages, language))
+			errs = append(errs, fmt.Errorf("fixture %s: %w: %s is followed by %v and the fixture lists %s", expect.Name, errRuleLanguageMissing, id, languages, language))
 		}
 	}
 	return errs
