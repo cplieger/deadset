@@ -17,7 +17,7 @@
   "devDependencies": {
     "dotenv": "1.0.0",
     "global-agent": "1.0.0",
-    "module-alias": "1.0.0",
+    "module-alias": "1.0.10",
     "newrelic": "1.0.0",
     "source-map-support": "1.0.0",
     "ts-node": "1.0.0",
