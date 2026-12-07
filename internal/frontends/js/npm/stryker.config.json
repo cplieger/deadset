@@ -9,13 +9,13 @@
   "typescriptChecker": {
     "prioritizePerformanceOverAccuracy": true
   },
-  "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/conformance-record.ts", "!src/vendor/**"],
+  "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/vendor/**"],
   "mutator": {
     "excludedMutations": ["StringLiteral"]
   },
   "ignorePatterns": ["node_modules", "reports", "coverage", "dist", "!fixtures/**"],
   "ignoreStatic": true,
-  "disableTypeChecks": "src/**/!(*.test|conformance-record).ts",
+  "disableTypeChecks": "src/**/!(*.test).ts",
   "reporters": ["html", "progress", "clear-text"],
   "clearTextReporter": {
     "allowColor": true,

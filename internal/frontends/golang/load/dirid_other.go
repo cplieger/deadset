@@ -1,4 +1,4 @@
-//go:build !unix && !windows
+//go:build !unix
 
 package load
 
@@ -10,6 +10,3 @@ func idOf(path string, _ fs.FileInfo) dirID { return resolvedID(path) }
 
 // deviceOf is nil: this platform names no device, so every entry shares one.
 func deviceOf(string) any { return nil }
-
-// listedLink is false: a listing here gives a link as a link.
-func listedLink(string) bool { return false }

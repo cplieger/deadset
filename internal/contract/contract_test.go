@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 )
 
 const contractPath = "contract/contract.json"
@@ -106,7 +107,7 @@ func TestContractVersionsAreTheOnesEveryCommittedDocumentNames(t *testing.T) {
 		t.Fatalf("Setup: %s schema_versions = %v, want at least one admitted report shape", contractPath, published.SchemaVersions)
 	}
 	documents := map[string]versionedDocument{}
-	maps.Copy(documents, contractVersionedDocuments(t, contract.Examples(), "examples"))
+	maps.Copy(documents, contractVersionedDocuments(t, contracttest.Examples(), "examples"))
 	maps.Copy(documents, contractVersionedDocuments(t, contract.Vectors(), "vectors"))
 	for _, p := range slices.Sorted(maps.Keys(documents)) {
 		if p == contractVersionExempt {

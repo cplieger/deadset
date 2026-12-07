@@ -3,12 +3,7 @@
   "contract_version": "8.0.0",
   "analyzer": {
     "name": "deadset",
-    "version": "1.0.0",
-    "conformance": {
-      "corpus_version": "1.0.0",
-      "result": "pass",
-      "digest": "sha256:890ddff06aecf253706705aa5cefa6281c1d1f63ddb62927d11f6d0ef03b1ade"
-    }
+    "version": "1.0.0"
   },
   "digests": {
     "00-go.json": "sha256:ca44c6f01c073df92ee422025a7309547f821efd8d944692469f0aa8f2e92810"

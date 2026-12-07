@@ -360,7 +360,7 @@ func (r *reading) result(evaluations []report.EdgeEvaluation) (*Result, error) {
 	slices.SortStableFunc(r.notes, func(a, b report.Note) int { return strings.Compare(a.Path, b.Path) })
 	rep, err := report.Build(&report.Input{
 		Target:   report.Target{Root: orDot(r.in.Root), Identity: orDot(r.in.Identity)},
-		Analyzer: report.Analyzer{Name: Name, Version: r.in.Version, Languages: []vocab.Language{vocab.Proto}, Conformance: r.in.Conformance},
+		Analyzer: report.Analyzer{Name: Name, Version: r.in.Version, Languages: []vocab.Language{vocab.Proto}},
 		Findings: r.checks, StaleSuppressions: r.stale, EdgeEvaluations: evaluations, Notes: r.notes,
 		SuppressionsInEffect: r.inEffect, ReasonsRecorded: r.reasons, Withheld: r.withheld,
 	})

@@ -111,7 +111,7 @@ Every finding at the default was `certain`, so that column is also the measured 
 
 ## Related projects
 
-deadset implements version 8.0.0 of the [deadset contract](https://github.com/cplieger/deadset-spec/tree/v8.0.0), which defines the issue codes, the report schema, the merge and the exit codes. Another Go or TypeScript analyzer can take the place of deadset-go or deadset-ts. That analyzer must name itself as its provider entry does, read a report schema version deadset accepts and pass the contract's conformance corpus.
+deadset implements version 8.0.0 of the [deadset contract](https://github.com/cplieger/deadset-spec/tree/v8.0.0), which defines the issue codes, the report schema, the merge and the exit codes. Another Go or TypeScript analyzer can take the place of deadset-go or deadset-ts. That analyzer's report must name it as its provider entry does and claim every language the run hands it.
 
 - [deadset-go](https://github.com/cplieger/deadset-go) analyzes a Go module and the repositories that import it.
 - [deadset-ts](https://github.com/cplieger/deadset-ts) analyzes TypeScript and JavaScript projects, down to class and type members.

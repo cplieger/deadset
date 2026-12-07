@@ -30,7 +30,6 @@ var pathMembers = []pathMember{
 	{schema: reportSchemaPath, at: "/properties/type_error_skips/items/properties/path/pattern"},
 	{schema: reportSchemaPath, at: "/properties/notes/items/properties/path/pattern", dot: true},
 	{schema: reportSchemaPath, at: "/properties/conventions_applied/items/properties/manifest/pattern"},
-	{schema: "corpus/conformance-results.schema.json", at: "/properties/fixtures/items/properties/unexpected/items/properties/file/pattern"},
 	{schema: "corpus/expect.schema.json", at: "/properties/notes/items/properties/path/pattern", dot: true},
 	{schema: "corpus/expect.schema.json", at: "/properties/conventions_applied/items/properties/manifest/pattern"},
 	{schema: "corpus/expect.schema.json", at: "/properties/generated/items/properties/path/pattern"},

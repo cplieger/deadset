@@ -73,9 +73,6 @@ type (
 	confidenceDoc struct {
 		Evidence []evidenceRow `json:"evidence"`
 	}
-	corpusDoc struct {
-		CorpusVersion string `json:"corpus_version"`
-	}
 	cliDoc struct {
 		Options []struct {
 			Option  string `json:"option"`
@@ -115,7 +112,6 @@ type (
 
 // vocabDocs is every document vocab_gen.go is written from.
 type vocabDocs struct {
-	corpus     corpusDoc
 	kinds      kindsDoc
 	exits      exitCodesDoc
 	contract   contractDoc
@@ -136,7 +132,7 @@ func vocabSource(fsys fs.FS, out map[string][]byte) error {
 	var d vocabDocs
 	for name, into := range map[string]any{
 		kindsPath: &d.kinds, exemptionsPath: &d.exemptions, "contract/exit-codes.json": &d.exits,
-		"contract/contract.json": &d.contract, "contract/confidence.json": &d.confidence, "corpus/corpus.json": &d.corpus,
+		"contract/contract.json": &d.contract, "contract/confidence.json": &d.confidence,
 		configSource: &d.config, languagesPath: &d.languages, cliPath: &d.cli,
 	} {
 		data, err := fs.ReadFile(fsys, name)
@@ -174,11 +170,10 @@ func vocabSource(fsys fs.FS, out map[string][]byte) error {
 
 // versions writes the versions, the languages and the closed value lists.
 func (d *vocabDocs) versions(w *writer) {
-	w.f("// The versions this module states: of the Contract, of the newest report schema it admits, of the facts document it writes, and of the conformance corpus.\nconst (\n")
+	w.f("// The versions this module states: of the Contract, of the newest report schema it admits, and of the facts document it writes.\nconst (\n")
 	w.f("ContractVersion = %q\n", d.contract.ContractVersion)
 	w.f("SchemaVersion = %q\n", d.contract.SchemaVersions[len(d.contract.SchemaVersions)-1])
 	w.f("FactsVersion = %q\n", d.contract.FactsVersions[len(d.contract.FactsVersions)-1])
-	w.f("CorpusVersion = %q\n", d.corpus.CorpusVersion)
 	w.f("Prefix = %q\n)\n\n", d.kinds.Prefix)
 	w.f("var schemaVersions = %s\n\n", goStrings(d.contract.SchemaVersions))
 	w.f("var factsVersions = %s\n\n", goStrings(d.contract.FactsVersions))

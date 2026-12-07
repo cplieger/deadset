@@ -1,5 +1,5 @@
 {
-  "description": "An analyzer is handed --facts only when a schema language is in scope: a Go target holding no schema file runs its analyzer without the option, whose describe document names a facts version, and the run ends with exit code 0 as it would without facts.",
+  "description": "An analyzer is handed --facts only when a schema language is in scope: a Go target holding no schema file runs its analyzer without the option, and the run ends with exit code 0 as it would without facts.",
   "products": [
     "deadset"
   ],

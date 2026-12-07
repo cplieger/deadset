@@ -2,9 +2,8 @@ package load
 
 import "path/filepath"
 
-// dirID is one directory however a path spells it: its device and inode, or its
-// file index on Windows, else, where the platform reports neither, its path with
-// every symbolic link resolved.
+// dirID is one directory however a path spells it: its device and inode, else,
+// where the platform reports neither, its path with every symbolic link resolved.
 type dirID struct {
 	dev, ino any
 	path     string

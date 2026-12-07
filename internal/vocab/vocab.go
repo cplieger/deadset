@@ -340,9 +340,6 @@ type Option struct {
 	Summary string
 }
 
-// Options returns every option cli.json declares, in its order.
-func Options() []Option { return slices.Clone(options) }
-
 // OptionOf returns the option of one name, and false for one cli.json does
 // not declare.
 func OptionOf(name string) (Option, bool) {

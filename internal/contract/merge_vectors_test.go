@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,9 +20,13 @@ import (
 )
 
 const (
-	mergeVectorsDir   = "vectors/merge"
+	mergeVectorsDir = "vectors/merge"
+	mergeCallerFile = "caller.json"
+
+	// factsSuffix ends the name of an input's facts document, beside its report.
+	factsSuffix = ".facts.json"
+
 	mergeInputsDir    = "inputs"
-	mergeAcceptedFile = "accepted.txt"
 	mergeExpectedFile = "expected.json"
 	mergeExitFile     = "expected_exit"
 	mergePendingFile  = "pending"
@@ -45,16 +47,11 @@ const (
 )
 
 // mergeCaseEntries is every entry a case directory may hold.
-var mergeCaseEntries = []string{mergeInputsDir, mergeAcceptedFile, mergeCallerFile, mergeExpectedFile, mergeExitFile, mergePendingFile}
-
-// mergeVersion matches a schema version wherever it is written, which is how accepted.txt is read
-// for the version tokens it names without this file parsing the range syntax that page owns.
-var mergeVersion = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+`)
+var mergeCaseEntries = []string{mergeInputsDir, mergeCallerFile, mergeExpectedFile, mergeExitFile, mergePendingFile}
 
 var (
-	errMergeNoAccepted = errors.New("case names no accepted schema range")
-	errMergeNoExit     = errors.New("case names no expected exit code")
-	errMergeNoInput    = errors.New("case holds no input report")
+	errMergeNoExit  = errors.New("case names no expected exit code")
+	errMergeNoInput = errors.New("case holds no input report")
 )
 
 // mergeReport is the part of a report envelope this file reads: what admission turns on, the
@@ -107,12 +104,16 @@ type mergeDocument struct {
 	data []byte
 }
 
+// mergeCaller is the member of a case's caller.json this file reads.
+type mergeCaller struct {
+	Digests map[string]string `json:"digests"`
+}
+
 // mergeCase is one decoded case directory of vectors/merge. digests[i] is the digest caller.json
 // gives inputs[i], or "" where it gives none.
 type mergeCase struct {
 	expected  *mergeReport
 	dir       string
-	accepted  string
 	inputs    []mergeReport
 	digests   []string
 	documents []mergeDocument
@@ -165,20 +166,13 @@ func mergeReadFile(fsys fs.FS, root, dir, name string) ([]byte, bool, error) {
 	return data, true, nil
 }
 
-// loadMergeCase decodes one case directory: its accepted range, its expected exit code, its input
+// loadMergeCase decodes one case directory: its expected exit code, its input
 // reports in file-name order with the digest caller.json gives each, and its expected merged
-// report where the case holds one. A missing accepted range, exit code or caller.json leaves the
+// report where the case holds one. A missing exit code or caller.json leaves the
 // field empty, because mergeLayoutProblems owns which files a case holds; a document that does
 // not decode is an error, because nothing can be checked then.
 func loadMergeCase(fsys fs.FS, root, dir string) (mergeCase, error) {
 	c := mergeCase{dir: dir, exit: -1}
-	accepted, held, err := mergeReadFile(fsys, root, dir, mergeAcceptedFile)
-	if err != nil {
-		return c, err
-	}
-	if held {
-		c.accepted = strings.TrimSpace(string(accepted))
-	}
 	exit, held, err := mergeReadFile(fsys, root, dir, mergeExitFile)
 	if err != nil {
 		return c, err
@@ -265,15 +259,6 @@ func mergeLayoutProblems(fsys fs.FS, root, dir string) []string {
 		if !slices.Contains(mergeCaseEntries, entry.Name()) {
 			out = append(out, fmt.Sprintf("holds %q, want only %q", entry.Name(), mergeCaseEntries))
 		}
-	}
-	accepted, held, err := mergeReadFile(fsys, root, dir, mergeAcceptedFile)
-	switch {
-	case err != nil:
-		out = append(out, err.Error())
-	case !held || strings.TrimSpace(string(accepted)) == "":
-		out = append(out, fmt.Sprintf("%v: want %s naming the schema range the case is merged under", errMergeNoAccepted, mergeAcceptedFile))
-	case strings.Count(strings.TrimSpace(string(accepted)), "\n") > 0:
-		out = append(out, fmt.Sprintf("%s holds %d lines, want the range on one line", mergeAcceptedFile, strings.Count(strings.TrimSpace(string(accepted)), "\n")+1))
 	}
 	switch pending, held, err := mergeReadFile(fsys, root, dir, mergePendingFile); {
 	case err != nil:
@@ -468,94 +453,6 @@ func TestMergeVectorExpectedTotalsAgreeWithTheArraysTheyCount(t *testing.T) {
 	}
 }
 
-// mergeTracePoints are the branches of the merge the case set reaches, as the reference merge
-// traces them: a case the set loses leaves a point unreached, and a branch a new case reaches
-// joins this list.
-var mergeTracePoints = []string{
-	traceOneReport,
-	traceNoEdges,
-	traceWithheldSummed,
-	traceStaleSuppression,
-	traceSchemaVersion,
-	traceConformance,
-	traceOmitted,
-	traceTargets,
-	traceMixedNotLanguages,
-	traceTwoKindsOneLanguage,
-	traceTwoKindsMixed,
-	traceTwoAnalyzersOneLanguage,
-	traceOneArtifact,
-	traceOneNameTwoVersions,
-	traceUnresolvedEdge,
-	tracePromotedDeadPair,
-	traceFallsWithPair + mergeStateLive,
-	traceFallsWithPair + mergeStateAbsent,
-	traceDroppedBesideDeadPair + mergeStateLive,
-	traceDroppedBesideDeadPair + mergeStateAbsent,
-	traceEdgeAbsent,
-	traceRootMatchedElsewhere,
-	tracePromotedOnce,
-	traceJoinedConfidence,
-	"two configurations entries whose identity members differ",
-	"two consumers.loaded entries whose identity members differ",
-	"a configurations entry and a configurations_not_built entry",
-	"a consumers.loaded entry and a consumers.unavailable entry",
-	traceFreeTextMerged + "configurations_not_built",
-	traceFreeTextMerged + "consumers.unavailable",
-	traceTieAgainstReadOrder + "test_file_rules",
-	traceFactsAnalyzer,
-	traceFactsLanguage,
-	traceFactsFinding,
-	traceKindNotClaimed,
-	traceKindlessTarget,
-	traceBindingNeutral,
-	traceBindingLive,
-	traceBindingStateless,
-	traceBindingUser,
-	traceBindingMember,
-	traceBindingPromoted,
-	traceBindingCap, traceBindingCapCertain, traceBindingLibrary,
-	traceViaUnreferenced,
-	traceImplementerNoSchema,
-	traceImplementerVia,
-	traceImplementerSchema,
-	traceImplementerPromoted,
-	traceMemberFolds,
-	traceCarriedShared,
-	traceBindingAndEdge,
-	traceUnboundNote,
-	traceUnsupportedNote,
-	traceCarriedOneComponent,
-	traceBindingWithheld,
-	traceWithheldKeptLive,
-	traceBlockedAcross,
-	traceBlockedDebited,
-}
-
-// TestMergeVectorCasesReachEveryTracedBranch runs the reference merge over every published case
-// and holds the branches it takes, together, to mergeTracePoints.
-func TestMergeVectorCasesReachEveryTracedBranch(t *testing.T) {
-	entries, err := fs.ReadDir(contract.Vectors(), mergeVectorsDir)
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	trace := mergeTrace{}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		inputs, accepted, caller, err := loadReferenceCase(contract.Vectors(), mergeVectorsDir, entry.Name())
-		if err != nil {
-			t.Fatalf("Setup: loadReferenceCase(%s): %v", entry.Name(), err)
-		}
-		_, _, _ = referenceMerge(inputs, accepted, caller, kindsByCode(t), trace)
-	}
-	reached := slices.Sorted(maps.Keys(trace))
-	if want := slices.Sorted(slices.Values(mergeTracePoints)); !slices.Equal(reached, want) {
-		t.Errorf("%s reaches %q, want mergeTracePoints %q", mergeVectorsDir, reached, want)
-	}
-}
-
 // mergeCaseProblems runs every check this file makes over one case directory, so a planted case
 // exercises the code the published vectors are checked with.
 func mergeCaseProblems(fsys fs.FS, root, dir string, codes []int) []string {
@@ -708,13 +605,6 @@ func TestMergeCaseChecksRefuse(t *testing.T) {
 			},
 			wantMsg: "holds no caller.json",
 		},
-		{
-			name: "case_names_no_accepted_range",
-			mutate: func(_ *testing.T, m fstest.MapFS) {
-				delete(m, mergeVectorsDir+"/"+mergePlantedDir+"/"+mergeAcceptedFile)
-			},
-			wantMsg: errMergeNoAccepted.Error(),
-		},
 	}
 	codes := mergeExitCodes(t)
 	for _, tc := range cases {
@@ -734,9 +624,8 @@ const (
 
 	// The digests below carry the shape report.schema.json fixes, sha256: and 64 lowercase
 	// hexadecimal characters, at the lowest entropy a distinct value can have.
-	mergePlantedGoDigest     = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
-	mergePlantedTSDigest     = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
-	mergePlantedMergedDigest = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	mergePlantedGoDigest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	mergePlantedTSDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 
 	// mergePlantedTarget is what the three planted reports say about the target they read, which is
 	// one target per case and the same target in a merged report.
@@ -776,8 +665,7 @@ const (
 	// mergePlantedGoReport and mergePlantedTSReport are the case's two input reports: one finding
 	// each, and one live evaluation each of the two sides of one declared edge.
 	mergePlantedGoReport = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
-		`"analyzer": {"name": "deadset-go", "version": "1.0.0", "languages": ["go"], "schema_versions_accepted": ["1.0.0"], ` +
-		`"conformance": {"corpus_version": "1.0.0", "result": "pass", "digest": "` + mergePlantedGoDigest + `"}}, ` +
+		`"analyzer": {"name": "deadset-go", "version": "1.0.0", "languages": ["go"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		mergePlantedTarget +
 		`"findings": [` + mergePlantedAlphaInput + `], ` +
 		`"edge_evaluations": [{"edge": "wire/ServerEvent", "side": "provides", "symbol": "go://example.com/app#ServerEvent", "state": "live"}], ` +
@@ -787,8 +675,7 @@ const (
 		`"totals": {"findings": 1, "by_severity": {"allow": 0, "warn": 0, "deny": 1}, "deletable_lines": 1, ` +
 		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}` + "\n"
 	mergePlantedTSReport = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
-		`"analyzer": {"name": "deadset-ts", "version": "1.0.0", "languages": ["ts"], "schema_versions_accepted": ["1.0.0"], ` +
-		`"conformance": {"corpus_version": "1.0.0", "result": "pass", "digest": "` + mergePlantedTSDigest + `"}}, ` +
+		`"analyzer": {"name": "deadset-ts", "version": "1.0.0", "languages": ["ts"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		mergePlantedTarget +
 		`"findings": [` + mergePlantedBetaInput + `], ` +
 		`"edge_evaluations": [{"edge": "wire/ServerEvent", "side": "used_by", "symbol": "ts://@example/app/beta.ts#ServerEvent", "state": "live"}], ` +
@@ -802,8 +689,7 @@ const (
 	// canonical order, both live evaluations ordered by edge and then by side, and recomputed
 	// totals. Two deny findings, so the verdict step returns the findings code.
 	mergePlantedMergedReport = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
-		`"analyzer": {"name": "deadset", "version": "1.0.0", "languages": ["go", "ts"], "schema_versions_accepted": ["1.0.0"], ` +
-		`"conformance": {"corpus_version": "1.0.0", "result": "pass", "digest": "` + mergePlantedMergedDigest + `"}}, ` +
+		`"analyzer": {"name": "deadset", "version": "1.0.0", "languages": ["go", "ts"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		`"merged_from": [{"name": "deadset-go", "version": "1.0.0", "digest": "` + mergePlantedGoDigest + `", "languages": ["go"], ` + mergePlantedInputTotals + `}, ` +
 		`{"name": "deadset-ts", "version": "1.0.0", "digest": "` + mergePlantedTSDigest + `", "languages": ["ts"], ` + mergePlantedInputTotals + `}], ` +
 		mergePlantedTarget +
@@ -825,7 +711,7 @@ const mergePlantedInputTotals = `"totals": {"findings": 1, "by_severity": {"allo
 // mergePlantedCaller is the planted case's caller.json: the merging product the planted merged
 // report names, and one digest per planted input.
 const mergePlantedCaller = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
-	`"analyzer": {"name": "deadset", "version": "1.0.0", "conformance": {"corpus_version": "1.0.0", "result": "pass", "digest": "` + mergePlantedMergedDigest + `"}}, ` +
+	`"analyzer": {"name": "deadset", "version": "1.0.0"}, ` +
 	`"digests": {"00-go.json": "` + mergePlantedGoDigest + `", "01-ts.json": "` + mergePlantedTSDigest + `"}, "fail_on": "deny"}` + "\n"
 
 // plantedMergeCase is one complete case in memory, laid out as vectors/merge lays a case out on
@@ -834,7 +720,6 @@ const mergePlantedCaller = `{"schema_version": "1.0.0", "contract_version": "1.0
 func plantedMergeCase() fstest.MapFS {
 	dir := mergeVectorsDir + "/" + mergePlantedDir
 	return fstest.MapFS{
-		dir + "/" + mergeAcceptedFile:              {Data: []byte("1.0.0\n")},
 		dir + "/" + mergeExitFile:                  {Data: []byte("1\n")},
 		dir + "/" + mergeCallerFile:                {Data: []byte(mergePlantedCaller)},
 		dir + "/" + mergeInputsDir + "/00-go.json": {Data: []byte(mergePlantedGoReport)},
@@ -860,7 +745,7 @@ func mergeReplace(t *testing.T, m fstest.MapFS, name, old, replacement string) {
 }
 
 // mergeFamily is the merge vectors: every input and expected report a case
-// holds, reproduced by the reference merge.
+// holds.
 func mergeFamily() vectorFamily {
 	return vectorFamily{
 		name:   "merge",
@@ -875,26 +760,6 @@ func mergeFamily() vectorFamily {
 				documents[i] = c.documents[i].data
 			}
 			return documents, nil
-		},
-		problems: func(t *testing.T, fsys fs.FS, dir string) []string {
-			t.Helper()
-			return mergeReproductionProblems(fsys, mergeVectorsDir, dir, kindsByCode(t), nil)
-		},
-		render: func(t *testing.T, dir string) (string, []byte, bool) {
-			t.Helper()
-			inputs, accepted, caller, err := loadReferenceCase(os.DirFS("."), mergeVectorsDir, dir)
-			if err != nil {
-				t.Fatalf("loadReferenceCase(%s): %v", dir, err)
-			}
-			report, _, _ := referenceMerge(inputs, accepted, caller, kindsByCode(t), nil)
-			if report == nil {
-				return "", nil, false
-			}
-			data, err := report.render()
-			if err != nil {
-				t.Fatalf("render %s: %v", dir, err)
-			}
-			return mergeExpectedFile, data, true
 		},
 	}
 }

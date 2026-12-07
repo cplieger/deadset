@@ -1,13 +1,11 @@
 package source_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,10 +49,10 @@ func TestProduceReadsTheReportOfEveryVerdict(t *testing.T) {
 		t.Run(strconv.Itoa(exit), func(t *testing.T) {
 			t.Parallel()
 
-			analyzer := fakeAnalyzer(t, nil, exit, written)
+			analyzer := fakeAnalyzer(t, exit, written)
 			planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: analyzer.command}, Languages: []vocab.Language{vocab.Go}}
 			dir := t.TempDir()
-			p, err := source.Open(planned, dir, nil)
+			p, err := source.Open(planned, dir)
 			if err != nil {
 				t.Fatalf("Setup: Open() = %v", err)
 			}
@@ -89,7 +87,7 @@ func TestProduceReadsNoReportAfterAnExitThatCarriesNone(t *testing.T) {
 			t.Parallel()
 
 			analyzer := script(t, t.TempDir(), fmt.Sprintf("echo 'to stdout'\necho 'to stderr' >&2\nprintf '%%s' '%s' > \"$report\"\nexit %d\n", written[:len(written)/2], exit))
-			got := opened(t, "deadset-go", analyzer.command, nil).Produce(t.Context(), files(t))
+			got := opened(t, "deadset-go", analyzer.command).Produce(t.Context(), files(t))
 			refused := readError(t, &got)
 			if !errors.Is(got.Err, source.ErrExited) || refused.Exit != exit || errors.Is(got.Err, report.ErrInvalid) {
 				t.Errorf("Produce(an analyzer exiting %d) = %v, want ErrExited with exit %d and no decode", exit, got.Err, exit)
@@ -127,12 +125,12 @@ func TestProduceRefusesAReportItCannotUse(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			analyzer := fakeAnalyzer(t, nil, 1, c.written)
+			analyzer := fakeAnalyzer(t, 1, c.written)
 			paths := files(t)
 			if c.before {
 				writeFile(t, paths.Report, written)
 			}
-			got := opened(t, "deadset-go", analyzer.command, nil).Produce(t.Context(), paths)
+			got := opened(t, "deadset-go", analyzer.command).Produce(t.Context(), paths)
 			refused := readError(t, &got)
 			if c.want != nil && !errors.Is(got.Err, c.want) {
 				t.Errorf("Produce(%s) = %v, want %v", c.name, got.Err, c.want)
@@ -198,7 +196,7 @@ func TestProduceInterruptsTheAnalyzerOfACancelledRun(t *testing.T) {
 			}
 		}
 	}()
-	got := opened(t, "deadset-go", analyzer.command, nil).Produce(ctx, files(t))
+	got := opened(t, "deadset-go", analyzer.command).Produce(ctx, files(t))
 	if refused := readError(t, &got); !errors.Is(got.Err, context.Canceled) || refused.Exit != 1 {
 		t.Errorf("Produce(a cancelled run) = %v, exit %d, want context.Canceled with the exit code it answered with, 1", got.Err, refused.Exit)
 	}
@@ -211,7 +209,7 @@ func TestProduceInterruptsTheAnalyzerOfACancelledRun(t *testing.T) {
 // absolute path as it is, and a relative path or a name nothing resolves is a
 // *CommandError naming the entry and its place in the provider list.
 func TestOpenResolvesTheCommandOnce(t *testing.T) {
-	analyzer := fakeAnalyzer(t, nil, 0, nil)
+	analyzer := fakeAnalyzer(t, 0, nil)
 	t.Setenv("PATH", filepath.Dir(analyzer.command))
 	for _, c := range []struct {
 		command string
@@ -223,7 +221,7 @@ func TestOpenResolvesTheCommandOnce(t *testing.T) {
 		{command: "deadset-no-path-holds", want: exec.ErrNotFound},
 	} {
 		planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: c.command}, Index: 2}
-		p, err := source.Open(planned, t.TempDir(), nil)
+		p, err := source.Open(planned, t.TempDir())
 		if c.want == nil {
 			if err != nil || p.Name() != "deadset-go" {
 				t.Errorf("Open(%s) = %v, %v, want the source", c.command, p, err)
@@ -237,121 +235,37 @@ func TestOpenResolvesTheCommandOnce(t *testing.T) {
 	}
 }
 
-// describedAs is a describe document naming name and languages, reading
-// versions, with a conformance record of result.
-func describedAs(name, languages, versions, result string) []byte {
-	conformance := ""
-	if result != "" {
-		conformance = `, "conformance": {"corpus_version": "1.9.0", "result": "` + result + `", "digest": "sha256:` + strings.Repeat("0a", 32) + `"}`
-	}
-	return []byte(`{"name": "` + name + `", "version": "1.20.0", "contract_version": "8.0.0", "schema_versions_accepted": ` + versions +
-		`, "languages": ` + languages + conformance + "}\n")
-}
-
-// The admitted handshake: the describe verb run alone, the printed document
-// kept byte for byte without the analyzer's stderr, which goes to the
-// diagnostics, and an analyzer admitted when one of several versions it reads
-// is accepted.
-func TestAdmitAdmitsAnAnalyzerWithAPassAndAnAcceptedVersion(t *testing.T) {
+// A report that does not claim a language the run handed its analyzer leaves
+// no report the run may use, naming the language.
+func TestProduceRefusesAReportLeavingAHandedLanguageUnclaimed(t *testing.T) {
 	t.Parallel()
 
-	printed := describedAs("deadset-go", `["go", "ts"]`, `["5.0.0", "`+vocab.SchemaVersion+`"]`, "pass")
-	analyzer := fakeAnalyzer(t, printed, 0, nil)
-	var diagnostics bytes.Buffer
-	entry := kept(t, "deadset-go")
-	if err := opened(t, "deadset-go", analyzer.command, &diagnostics, vocab.Go).Admit(t.Context(), entry, []string{vocab.SchemaVersion}); err != nil {
-		t.Fatalf("Admit() = %v, want the analyzer admitted", err)
-	}
-	if keptBytes, err := os.ReadFile(entry.Describe()); err != nil || !bytes.Equal(keptBytes, printed) {
-		t.Errorf("Admit() kept %q (%v), want the bytes printed, %q", keptBytes, err, printed)
-	}
-	if diagnostics.String() != "deadset-go: a diagnostic\n" {
-		t.Errorf("Admit() copied %q to the diagnostics, want the analyzer's stderr under its name", diagnostics.String())
-	}
-	if args, _ := os.ReadFile(analyzer.args); string(args) != "describe\n" {
-		t.Errorf("Admit() ran the analyzer with %q, want the describe verb alone", args)
+	analyzer := fakeAnalyzer(t, 0, published(t, goReport))
+	out := opened(t, "deadset-go", analyzer.command, vocab.Go, vocab.TS).Produce(t.Context(), files(t))
+	refused := readError(t, &out)
+	if !errors.Is(refused, source.ErrLanguages) || !strings.Contains(refused.Error(), "hands it ts") {
+		t.Errorf("Produce(a report claiming go alone, handed go and ts) = %v, want ErrLanguages naming ts", refused)
 	}
 }
 
-// Every refused handshake is a *HandshakeError naming the entry and why.
-func TestAdmitRefuses(t *testing.T) {
+// A command that cannot be read when the source opens is refused naming the
+// entry, the run failure missing-analyzer.
+func TestOpenRefusesACommandItCannotDigest(t *testing.T) {
 	t.Parallel()
 
-	accepted := `["` + vocab.SchemaVersion + `"]`
-	for _, c := range []struct {
-		name    string
-		printed []byte
-		exit    int
-		want    error
-		names   []string
-	}{
-		{name: "another-name", printed: describedAs("deadset-go-fork", `["go"]`, accepted, "pass"), want: source.ErrDescribedName, names: []string{`"deadset-go-fork"`}},
-		{name: "a-language-unclaimed", printed: describedAs("deadset-go", `["ts"]`, accepted, "pass"), want: source.ErrDescribedLanguages, names: []string{"hands it go"}},
-		{name: "failing-conformance", printed: describedAs("deadset-go", `["go"]`, accepted, "fail"), want: source.ErrNoConformancePass, names: []string{`"fail"`, "1.9.0"}},
-		{name: "no-conformance", printed: describedAs("deadset-go", `["go"]`, accepted, ""), want: source.ErrNoConformancePass, names: []string{"no conformance record"}},
-		{name: "schema-version", printed: describedAs("deadset-go", `["go"]`, `["5.0.0", "6.1.0"]`, "pass"), want: source.ErrSchemaVersion, names: []string{"5.0.0, 6.1.0", vocab.SchemaVersion}},
-		{name: "document-refused", printed: []byte(`{"name": "deadset-go", "schema_version": "x"}`), want: source.ErrDescription, names: []string{"the document: additionalProperties"}},
-		{name: "not-clean", printed: describedAs("deadset-go", `["go"]`, accepted, "pass"), exit: 2, want: source.ErrDescribeExited, names: []string{"exited 2"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-
-			dir := t.TempDir()
-			describedFile := filepath.Join(dir, "described.json")
-			writeFile(t, describedFile, c.printed)
-			analyzer := script(t, dir, fmt.Sprintf("cat '%s'\nexit %d\n", describedFile, c.exit))
-			entry := kept(t, "deadset-go")
-			err := opened(t, "deadset-go", analyzer.command, nil, vocab.Go).Admit(t.Context(), entry, []string{vocab.SchemaVersion})
-			if _, ok := errors.AsType[*source.HandshakeError](err); !ok || !errors.Is(err, c.want) {
-				t.Fatalf("Admit(%s) = %v, want a *HandshakeError satisfying errors.Is(err, %v)", c.name, err, c.want)
-			}
-			for _, named := range append([]string{"deadset-go"}, c.names...) {
-				if !strings.Contains(err.Error(), named) {
-					t.Errorf("Admit(%s) = %q, want it to name %q", c.name, err, named)
-				}
-			}
-			if keptBytes, _ := os.ReadFile(entry.Describe()); !bytes.Equal(keptBytes, c.printed) {
-				t.Errorf("Admit(%s) kept %q, want the bytes it printed", c.name, keptBytes)
-			}
-		})
+	dir := t.TempDir()
+	unreadable := filepath.Join(dir, "analyzer")
+	writeFile(t, unreadable, []byte("#!/bin/sh\n"))
+	if err := os.Chmod(unreadable, 0o100); err != nil {
+		t.Fatalf("Setup: chmod %s: %v", unreadable, err)
 	}
-}
-
-func TestAdmitShowsTheDiagnosticsUnderTheAnalyzersName(t *testing.T) {
-	t.Parallel()
-
-	held := map[string]string{"single-prefix": "run failure: product-fault: describe broke\n"}
-	maps.Copy(held, forgeries)
-	for name, printed := range held {
-		dir := t.TempDir()
-		writeFile(t, filepath.Join(dir, "printed"), []byte(printed))
-		analyzer := script(t, dir, fmt.Sprintf("cat '%s/printed' >&2\nexit 3\n", dir))
-		var diagnostics bytes.Buffer
-		err := opened(t, "deadset-go", analyzer.command, &diagnostics, vocab.Go).Admit(t.Context(), kept(t, "deadset-go"), []string{vocab.SchemaVersion})
-		if lines := classLines(diagnostics.String()); !errors.Is(err, source.ErrDescribeExited) || len(lines) != 0 {
-			t.Errorf("Admit(%s) = %v, diagnostics %q, want ErrDescribeExited and no class line, got %q", name, err, diagnostics.String(), lines)
-		}
-		if name == "single-prefix" && diagnostics.String() != "deadset-go: run failure: product-fault: describe broke\n" {
-			t.Errorf("Admit(%s) diagnostics %q, want the line under the analyzer's name", name, diagnostics.String())
-		}
+	if f, err := os.Open(unreadable); err == nil {
+		_ = f.Close()
+		t.Skip("the user reads a file of mode 0100, as root does")
 	}
-}
-
-// A command that never starts is refused naming it, and keeps nothing.
-func TestAdmitRefusesACommandItCannotRun(t *testing.T) {
-	t.Parallel()
-
-	entry := kept(t, "deadset-go")
-	analyzer := fakeAnalyzer(t, nil, 0, nil)
-	gone := opened(t, "deadset-go", analyzer.command, nil)
-	if err := os.Remove(analyzer.command); err != nil {
-		t.Fatalf("Setup: remove %s: %v", analyzer.command, err)
-	}
-	err := gone.Admit(t.Context(), entry, []string{vocab.SchemaVersion})
-	if _, ok := errors.AsType[*source.HandshakeError](err); !ok || !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("Admit(a command removed since it was resolved) = %v, want a *HandshakeError satisfying fs.ErrNotExist", err)
-	}
-	if _, err := os.Stat(entry.Describe()); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("Admit() kept a describe file: %v, want nothing kept", err)
+	planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: unreadable}, Languages: []vocab.Language{vocab.Go}}
+	p, err := source.Open(planned, t.TempDir())
+	if _, ok := errors.AsType[*source.CommandError](err); p != nil || !ok || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("Open(an unreadable command) = %v, %v, want a *CommandError satisfying fs.ErrPermission", p, err)
 	}
 }

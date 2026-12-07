@@ -1,8 +1,0 @@
-{
-  "symbols": {
-    "FieldsTitle": { "file": "target/store.ts", "line": 4 },
-    "FieldsBody": { "file": "target/store.ts", "line": 5 },
-    "FieldsDraft": { "file": "target/store.ts", "line": 6 },
-    "FieldsExtra": { "file": "target/store.ts", "line": 7 }
-  }
-}

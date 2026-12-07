@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -80,7 +79,7 @@ func decodedCensus(t *testing.T, printed string) printedCensus {
 // opened is a command whose analyze records every planned source it is asked
 // to open, and opens none, so the run ends before any analyzer runs.
 func opened(planned *[]printedAnalyzer) *command {
-	return &command{open: func(p *plan.Source, _ string, _ io.Writer) (source.Source, error) {
+	return &command{open: func(p *plan.Source, _ string) (source.Source, error) {
 		languages := make([]string, len(p.Languages))
 		for i, l := range p.Languages {
 			languages[i] = string(l)

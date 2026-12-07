@@ -642,11 +642,8 @@ func notBuiltDifference(manifest *Manifest, report *wireReport) string {
 }
 
 // skipDifferences is every way the report's type-error skips differ from the
-// fixture's, or "" where a declared gap declines the capability.
-func skipDifferences(expect *Expectation, manifest *Manifest, report *wireReport, declined bool) string {
-	if declined {
-		return ""
-	}
+// fixture's, or "".
+func skipDifferences(expect *Expectation, manifest *Manifest, report *wireReport) string {
 	names := map[lineSite]string{}
 	for _, name := range expect.TypeErrorSkips {
 		bound := manifest.Symbols[name]
@@ -859,11 +856,8 @@ func noteDifferences(expect *Expectation, report *wireReport) string {
 }
 
 // conventionDifferences is every way the report's applied convention rows differ
-// from the fixture's, or "" where a declared gap declines a row the fixture names.
-func conventionDifferences(expect *Expectation, report *wireReport, declined bool) string {
-	if declined {
-		return ""
-	}
+// from the fixture's, or "".
+func conventionDifferences(expect *Expectation, report *wireReport) string {
 	var held []string
 	for _, want := range expect.ConventionsApplied {
 		if !slices.Contains(report.ConventionsApplied, want) {

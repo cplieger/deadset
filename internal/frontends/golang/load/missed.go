@@ -21,7 +21,7 @@ import (
 // can name ([program.4]): every directory below it holding a Go-named entry under
 // any build constraint, recorded under the first path that builds it
 // ([vendorSpelling]), every link to a directory followed, so a link out of the
-// root, a Windows junction and a directory ./... skips are all in it. unloaded is
+// root and a directory ./... skips are both in it. unloaded is
 // each directory whose packages the run leaves out unloaded, and roots each module
 // root met below it, link or not, whose own build [consumptionRule] decides.
 type goTree struct {
@@ -75,7 +75,7 @@ const (
 	// [LeftOutUnlistable].
 	dirUnlistable
 
-	// dirUnbounded is a directory a link or a Windows junction leads to that is a
+	// dirUnbounded is a directory a link leads to that is a
 	// strict ancestor of the walk's directory or on another device:
 	// [LeftOutUnbounded].
 	dirUnbounded
@@ -122,7 +122,7 @@ type reach uint8
 const (
 	reachStart reach = iota // the walk's own directory
 	reachPlain              // a directory entry of its parent
-	reachLink               // a link or a Windows junction
+	reachLink               // a link
 )
 
 // metDir is one directory the walk met: its outcome, its identity, the spelling
@@ -252,8 +252,8 @@ var errNoOutcome = errors.New("no record for the directory outcome")
 // outcome decides the directory at path, rel below the walk's directory, which
 // the walk reached as how says: [dirUnread] inside the root and [dirUnlistable]
 // outside it where Stat ([statKind]) or the listing fails, [dirModuleRoot] for
-// another module's root, before the bound, and [dirUnbounded] where a link or a
-// junction leads to a strict ancestor or another device ([treeWalk.unbounded]).
+// another module's root, before the bound, and [dirUnbounded] where a link
+// leads to a strict ancestor or another device ([treeWalk.unbounded]).
 // By a path strictly below the module root's vendor directory, an unread,
 // unlistable or unbounded directory is [dirUnbuilt]. One met before by a path
 // building as much is [dirSeen], so a vendored path claims no directory.
@@ -291,7 +291,7 @@ func (w *treeWalk) outcome(path, rel string, how reach) metDir {
 
 // unbounded reports whether the directory at path of identity id, reached as how
 // says, has no bound to walk: a strict ancestor of the walk's directory, or on
-// another device where a link or a junction leads to it.
+// another device where a link leads to it.
 func (w *treeWalk) unbounded(path string, id dirID, how reach) bool {
 	return w.above[id] || how == reachLink && w.fsys.deviceOf(path) != w.device
 }
@@ -339,20 +339,14 @@ func (w *treeWalk) walk(path, rel string, met *metDir) error {
 
 // kindOfEntry is the type of the entry at path a listing gave as entry, and how a
 // walk reaches it where it is a directory. Where the listing gives no directory
-// and no regular file (a link, a Windows junction, which Go 1.23 reports as
-// irregular, a pipe, a device or a socket), Stat, which follows links and opens
-// nothing, answers, classified by [statKind]: a link to nothing, through a file,
+// and no regular file (a link, a pipe, a device or a socket), Stat, which
+// follows links and opens nothing, answers, classified by [statKind]: a link to nothing, through a file,
 // that loops or whose name is too long to look up is irregular, and any other
-// error makes the entry a directory [treeWalk.outcome] cannot stat. A listed
-// junction is a link ([listedLink]).
+// error makes the entry a directory [treeWalk.outcome] cannot stat.
 func (w *treeWalk) kindOfEntry(path string, entry fs.DirEntry) (fs.FileMode, reach) {
 	mode := entry.Type()
 	switch {
-	case mode.IsDir() && listedLink(path):
-		return mode, reachLink
-	case mode.IsDir():
-		return mode, reachPlain
-	case mode.IsRegular():
+	case mode.IsDir(), mode.IsRegular():
 		return mode, reachPlain
 	}
 	switch statKind(w.fsys.stat(path)) {

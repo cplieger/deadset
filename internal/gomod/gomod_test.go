@@ -21,8 +21,8 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
-// Every form of the module directive the go.mod grammar admits names the
-// module path it holds.
+// Every form of the module directive the go command admits names the module
+// path it holds.
 func TestPathReadsTheModuleDirective(t *testing.T) {
 	t.Parallel()
 
@@ -31,7 +31,6 @@ func TestPathReadsTheModuleDirective(t *testing.T) {
 	}{
 		{name: "identifier", file: "module example.com/app\n\ngo 1.27\n", want: "example.com/app"},
 		{name: "interpreted-string", file: "module \"example.com/app\"\n", want: "example.com/app"},
-		{name: "raw-string", file: "module `example.com/app`\n", want: "example.com/app"},
 		{name: "trailing-comment", file: "module example.com/app // the server\n", want: "example.com/app"},
 		{name: "after-comments", file: "// Deprecated: use example.com/app/v2.\n\nmodule example.com/app\n", want: "example.com/app"},
 		{name: "after-other-directives", file: "go 1.27\n\nrequire example.com/dep v1.0.0\nmodule example.com/app\n", want: "example.com/app"},
@@ -55,8 +54,8 @@ func TestPathReadsTheModuleDirective(t *testing.T) {
 	}
 }
 
-// A go.mod file whose module directive is absent or holds no module path is
-// an error naming the file.
+// A go.mod file the go command refuses, or whose module directive is absent or
+// empty, is an error naming the file.
 func TestPathRefusesAModuleDirectiveWithNoPath(t *testing.T) {
 	t.Parallel()
 
@@ -65,12 +64,14 @@ func TestPathRefusesAModuleDirectiveWithNoPath(t *testing.T) {
 	}{
 		{name: "no-directive", file: "go 1.27\n", names: "no module directive"},
 		{name: "empty-file", file: "", names: "no module directive"},
-		{name: "keyword-alone", file: "module\ngo 1.27\n", names: "no module directive"},
-		{name: "unterminated-string", file: "module \"example.com/app\n", names: "not a string literal"},
-		{name: "two-tokens", file: "module example.com/app extra\n", names: "not a module path"},
-		{name: "empty-string", file: "module \"\"\n", names: "not a module path"},
-		{name: "empty-block", file: "module (\n)\n", names: "not a module path"},
-		{name: "path-on-the-parenthesis-line", file: "module (example.com/app\n)\n", names: "not a module path"},
+		{name: "empty-block", file: "module (\n)\n", names: "no module directive"},
+		{name: "keyword-alone", file: "module\ngo 1.27\n", names: "usage: module module/path"},
+		{name: "unterminated-string", file: "module \"example.com/app\n", names: "unexpected newline in string"},
+		{name: "raw-string", file: "module `example.com/app`\n", names: "invalid quoted string"},
+		{name: "two-tokens", file: "module example.com/app extra\n", names: "usage: module module/path"},
+		{name: "empty-string", file: "module \"\"\n", names: "no module path"},
+		{name: "path-on-the-parenthesis-line", file: "module (example.com/app\n)\n", names: "usage: module module/path"},
+		{name: "repeated", file: "module example.com/a\nmodule example.com/b\n", names: "repeated module statement"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

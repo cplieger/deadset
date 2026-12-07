@@ -14,7 +14,6 @@ import { printProjectsVerb } from "./verbs/print-projects.ts";
 import { printRetainedVerb } from "./verbs/print-retained.ts";
 import { printRootsVerb } from "./verbs/print-roots.ts";
 import { ANALYZE_OPTIONS, analyzeVerb } from "./verbs/analyze.ts";
-import { describeVerb } from "./verbs/describe.ts";
 import { EXPLAIN_OPTIONS, explainVerb } from "./verbs/explain.ts";
 import { type Verb, type VerbOptions } from "./verbs/verb.ts";
 import { versionVerb } from "./verbs/version.ts";
@@ -37,7 +36,6 @@ const VERBS: readonly {
   { name: "print-projects", run: printProjectsVerb },
   { name: "print-roots", run: printRootsVerb },
   { name: "print-retained", run: printRetainedVerb },
-  { name: "describe", run: describeVerb },
   { name: "version", run: versionVerb },
 ];
 

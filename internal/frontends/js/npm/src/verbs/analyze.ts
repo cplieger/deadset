@@ -8,7 +8,6 @@ import {
   type RunProject,
 } from "../analysis.ts";
 import { kindOf } from "../config.ts";
-import { CONFORMANCE, DECLARED_GAPS } from "../conformance.ts";
 import { analyzerProvenance, verdictOf } from "../findings-pass.ts";
 import { factsDocument } from "../facts.ts";
 import { readBoundedDocument, refuseOverBound } from "../fs/document.ts";
@@ -385,8 +384,6 @@ export const analyzeVerb: Verb = ({ err, host, inputs, scope, openClient, option
   const built = buildReport({
     contractVersion: CONTRACT_VERSION,
     version,
-    conformance: CONFORMANCE,
-    declaredGaps: DECLARED_GAPS,
     target: {
       kind: kindOf(config.target.kind),
       root,

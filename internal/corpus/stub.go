@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sync"
 )
 
@@ -24,15 +23,10 @@ var stubSource []byte
 // which the program reads from its own path.
 const stubDocumentSuffix = ".stub.json"
 
-// executableSuffix is what the host's process start needs an executable's name to
-// end in: Windows finds a command named without one by PATHEXT, which lists .exe.
-var executableSuffix = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
-
 // stubDocument is the shape of a stub document, the type stub/main.go decodes it
 // into, so a case's document is refused before the product starts it.
 type stubDocument struct {
-	Describe *stubArm  `json:"describe"`
-	Arms     []stubArm `json:"arms"`
+	Arms []stubArm `json:"arms"`
 }
 
 type stubArm struct {
@@ -96,7 +90,7 @@ func (b *stubBuild) program(ctx context.Context) (string, error) {
 		if b.err = os.WriteFile(filepath.Join(b.dir, "main.go"), stubSource, 0o600); b.err != nil {
 			return
 		}
-		b.path = filepath.Join(b.dir, "stub"+executableSuffix)
+		b.path = filepath.Join(b.dir, "stub")
 		build := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", b.path, ".") //nolint:gosec // into a directory this run created
 		build.Dir = b.dir
 		build.Env = append(build.Environ(), "GOWORK=off", "GOFLAGS=", "CGO_ENABLED=0", "GOTOOLCHAIN=local")

@@ -76,7 +76,7 @@ func TestAnalyzeRunsTheGoAnalyzerOverAGoModule(t *testing.T) {
 				t.Errorf("analyze(%s) stdout = %q, want it to open with %q and name the Go analyzer", c.name, got.stdout, c.line)
 			}
 			want := []string{
-				"config.deadset-go.json", "describe.deadset-go.json", "report.deadset-go.json",
+				"config.deadset-go.json", "report.deadset-go.json",
 				"report.deadset-go.json.txt", "report.json", "scope.json",
 			}
 			if names := listing(t, runDir); !slices.Equal(names, want) {

@@ -1,10 +1,4 @@
 {
-  "describe": {
-    "stdout": "describe.json",
-    "stderr": [
-      "setup failure: missing-module: a line describe printed"
-    ]
-  },
   "arms": [
     {
       "stderr": [

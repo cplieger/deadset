@@ -98,7 +98,6 @@ function report(findings: readonly Finding[], stale: readonly StaleSuppressionsE
       version: "0.0.0",
       languages: ["ts"],
       schema_versions_accepted: ["6.0.0"],
-      conformance: { corpus_version: "1.9.0", result: "fail", digest: `sha256:${"0".repeat(64)}` },
     },
     target: { kind: "application", root: ".", identity: "@example/app" },
     configurations: [{ id: "tsconfig.json", project: "tsconfig.json" }],

@@ -22,7 +22,6 @@ const (
 	DocumentPath       = "corpus/corpus.json"
 	ExpectSchemaPath   = "corpus/expect.schema.json"
 	ManifestSchemaPath = "corpus/fixture.schema.json"
-	ResultsSchemaPath  = "corpus/conformance-results.schema.json"
 	FixturesDir        = "corpus/fixtures"
 	ExpectFile         = "expect.json"
 	ManifestFile       = "fixture.json"
@@ -35,7 +34,6 @@ const (
 type Document struct {
 	Runner        map[string]string `json:"runner"`
 	Description   string            `json:"description"`
-	CorpusVersion string            `json:"corpus_version"`
 	Layout        Layout            `json:"layout"`
 	Schemas       Schemas           `json:"schemas"`
 	Vocabularies  Vocabularies      `json:"vocabularies"`
@@ -62,8 +60,6 @@ type Schemas struct {
 	Description     string `json:"description"`
 	ExpectationFile string `json:"expectation_file"`
 	ManifestFile    string `json:"manifest_file"`
-	DeclaredGaps    string `json:"declared_gaps"`
-	Results         string `json:"results"`
 }
 
 // Vocabularies names the Contract document each expectation field draws from.

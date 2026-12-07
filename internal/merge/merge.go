@@ -28,19 +28,18 @@ type Input struct {
 }
 
 // Caller is what the product running a merge knows about itself that no input
-// report carries: the versions the merged report is written to, the name,
-// version and conformance block of its analyzer member, and the run's
-// analysis.min_confidence, empty for none.
+// report carries: the versions the merged report is written to, the name and
+// version of its analyzer member, and the run's analysis.min_confidence, empty
+// for none.
 type Caller struct {
 	SchemaVersion   string
 	ContractVersion string
 	Name            string
 	Version         string
 	MinConfidence   vocab.Class
-	Conformance     report.Conformance
 }
 
-// Merge admits every input against the accepted schema versions, carries every
+// Merge admits every input, carries every
 // record of every input under its analyzer's name but an unmatched root another
 // analyzer matched, resolves every pending finding, reports every stale edge,
 // and orders the merged arrays by the canonical key, inside the caller's
@@ -48,26 +47,26 @@ type Caller struct {
 // no report with [errNoInput], an admission refusal ([*admissionError] per
 // refused input or one error for the first two that cannot merge), or the
 // run failure unresolved-edge for a pending finding no report can resolve.
-func Merge(inputs []Input, accepted []string, caller *Caller) (*report.Report, error) {
+func Merge(inputs []Input, caller *Caller) (*report.Report, error) {
 	if len(inputs) == 0 {
 		return nil, errNoInput
 	}
 	ordered := slices.Clone(inputs)
 	slices.SortFunc(ordered, compareInputs)
-	if err := admit(ordered, accepted); err != nil {
+	if err := admit(ordered); err != nil {
 		return nil, err
 	}
 	carried := union(ordered)
 	if err := carried.resolve(ordered, caller); err != nil {
 		return nil, err
 	}
-	return envelope(ordered, accepted, caller, carried, mergedTarget(ordered)), nil
+	return envelope(ordered, caller, carried, mergedTarget(ordered)), nil
 }
 
 // None is the merged report of a run that merged no report, as
 // contract/languages.json states for a run whose every analyzer found no
 // program: the caller's product over target, naming no language, no input
 // report and no finding.
-func None(accepted []string, caller *Caller, target report.Target) *report.Report {
-	return envelope(nil, accepted, caller, union(nil), target)
+func None(caller *Caller, target report.Target) *report.Report {
+	return envelope(nil, caller, union(nil), target)
 }

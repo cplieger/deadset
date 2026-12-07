@@ -15,16 +15,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
-	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -36,10 +32,6 @@ const interruptGrace = 10 * time.Second
 // clean, findings and pending. Every other code ends the analyzer's run with
 // no report a reader may use.
 var reportCodes = []int{vocab.ExitClean, vocab.ExitFindings, vocab.ExitPending}
-
-var describeSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "contract/describe.schema.json")
-})
 
 // The refusals a read makes, each carried by an [*Error].
 var (
@@ -58,36 +50,10 @@ var (
 	// ErrNoFacts reports an analyzer asked for a facts document that wrote
 	// its report and none.
 	ErrNoFacts = errors.New("the analyzer wrote no facts document")
-)
 
-// The refusals a handshake makes, each carried by a [*HandshakeError].
-var (
-	// ErrDescribeExited reports a describe verb that exited with a code other
-	// than 0, so what it printed is not read.
-	ErrDescribeExited = errors.New("describe did not describe the analyzer")
-
-	// ErrDescription reports a describe document the describe schema refuses.
-	ErrDescription = errors.New("describe printed no document the describe schema admits")
-
-	// ErrNoConformancePass reports an analyzer whose describe document records
-	// no conformance record, or a result other than pass.
-	ErrNoConformancePass = errors.New("the analyzer records no conformance pass")
-
-	// ErrSchemaVersion reports an analyzer that reads no report schema version
-	// the run accepts.
-	ErrSchemaVersion = errors.New("the analyzer reads no schema version the run accepts")
-
-	// ErrDescribedName reports an analyzer that describes itself under a name
-	// other than its provider entry's.
-	ErrDescribedName = errors.New("the analyzer describes itself under another name than its provider entry's")
-
-	// ErrDescribedLanguages reports an analyzer that does not describe itself
-	// as claiming every language the run hands it.
-	ErrDescribedLanguages = errors.New("the analyzer does not claim every language the run hands it")
-
-	// ErrFactsVersion reports an analyzer asked for facts whose describe
-	// document names no facts version the Contract lists.
-	ErrFactsVersion = errors.New("the analyzer writes no facts version the run reads")
+	// ErrLanguages reports a report that does not claim every language the
+	// run handed its analyzer.
+	ErrLanguages = errors.New("the report does not claim every language the run hands the analyzer")
 )
 
 // ErrRelativeCommand reports a command that is a path but not an absolute one,
@@ -132,44 +98,25 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
-// HandshakeError is a handshake that admitted no analyzer.
-type HandshakeError struct {
-	// Err is what went wrong: one of the refusals this package declares for a
-	// handshake, the cause of a cancelled run, or the error the analyzer could
-	// not be run with or what it printed could not be kept with.
-	Err error
-
-	Analyzer string // the provider entry
-	Command  string // the executable the provider entry's command resolved to
-}
-
-func (e *HandshakeError) Error() string {
-	return fmt.Sprintf("analyzer %s, command %s: %v", e.Analyzer, e.Command, e.Err)
-}
-
-func (e *HandshakeError) Unwrap() error { return e.Err }
-
 var _ Source = (*Process)(nil)
 
 // Process is an analyzer run as a separate process.
 type Process struct {
-	diagnostics io.Writer
-	name        string
-	command     string
-	dir         string
-	digest      string
-	languages   []vocab.Language
-	facts       bool
+	name      string
+	command   string
+	dir       string
+	digest    string
+	languages []vocab.Language
 }
 
 // Open is the analyzer the planned source's entry names, run in dir. The
 // entry's command is resolved here, once: a command holding a separator is a
 // path, taken as it is when it is absolute, and any other is a name looked up
-// on PATH, so the handshake and the analysis run one path whatever PATH
-// becomes. A command that resolves to no executable is a [*CommandError], the
-// run failure missing-analyzer. The describe verb's standard error goes to
-// diagnostics, [failure.Quoted].
-func Open(planned *plan.Source, dir string, diagnostics io.Writer) (*Process, error) {
+// on PATH, and the executable it names is digested, so the analysis runs, and
+// merged_from names, one file whatever PATH becomes. A command that resolves to
+// no executable, or one that cannot be read, is a [*CommandError], the run
+// failure missing-analyzer.
+func Open(planned *plan.Source, dir string) (*Process, error) {
 	command := planned.Entry.Command
 	refuse := func(err error) (*Process, error) {
 		return nil, failure.Wrap(vocab.RunMissingAnalyzer, &CommandError{Err: err, Name: planned.Entry.Name, Index: planned.Index})
@@ -183,114 +130,20 @@ func Open(planned *plan.Source, dir string, diagnostics io.Writer) (*Process, er
 	if err != nil {
 		return refuse(err)
 	}
-	return &Process{diagnostics: diagnostics, name: planned.Entry.Name, command: executable, dir: dir, languages: planned.Languages, facts: planned.Facts}, nil
+	digest, err := artifactDigest(executable)
+	if err != nil {
+		return refuse(err)
+	}
+	return &Process{name: planned.Entry.Name, command: executable, dir: dir, digest: digest, languages: planned.Languages}, nil
 }
 
 // Name is the provider entry's name.
 func (p *Process) Name() string { return p.name }
 
-// description is the describe document's members the handshake reads.
-type description struct {
-	Conformance            *report.Conformance `json:"conformance"`
-	Name                   string              `json:"name"`
-	FactsVersionWritten    string              `json:"facts_version_written"`
-	SchemaVersionsAccepted []string            `json:"schema_versions_accepted"`
-	Languages              []vocab.Language    `json:"languages"`
-}
-
-// Admit digests the analyzer's executable, runs its describe verb, keeps what
-// it printed at kept's describe file, a command that never started keeping
-// nothing, and reads the document. It admits the analyzer when the document
-// is one the describe schema admits, names the provider entry's name, claims
-// every language the run hands it, records a conformance pass and reads one
-// of the accepted report schema versions; otherwise it returns a
-// [*HandshakeError], the run failure missing-analyzer for a command that
-// cannot be read or started and unadmitted-analyzer for any other.
-func (p *Process) Admit(ctx context.Context, kept rundir.Entry, accepted []string) error {
-	refuse := func(class string, err error) error {
-		return failure.Wrap(class, &HandshakeError{Err: err, Analyzer: p.name, Command: p.command})
-	}
-	digest, err := artifactDigest(p.command)
-	if err != nil {
-		return refuse(vocab.RunMissingAnalyzer, err)
-	}
-	p.digest = digest
-
-	var printed, diagnosed bytes.Buffer
-	cmd := command(ctx, p.command, p.dir, "describe")
-	cmd.Stdout = &printed
-	cmd.Stderr = &diagnosed
-	exit, runErr := wait(ctx, cmd)
-	if cmd.Process == nil {
-		return refuse(vocab.RunMissingAnalyzer, runErr)
-	}
-	if p.diagnostics != nil {
-		if _, writeErr := p.diagnostics.Write(failure.Quoted(p.name, diagnosed.Bytes())); writeErr != nil {
-			runErr = cmp.Or(runErr, writeErr)
-		}
-	}
-	// An interrupted describe keeps what it printed, the evidence of its refusal.
-	if keepErr := kept.WriteDescribe(context.WithoutCancel(ctx), printed.Bytes()); keepErr != nil {
-		return keepErr
-	}
-	switch {
-	case runErr != nil:
-		return refuse(vocab.RunUnadmittedAnalyzer, runErr)
-	case exit != 0:
-		return refuse(vocab.RunUnadmittedAnalyzer, fmt.Errorf("exited %d: %w", exit, ErrDescribeExited))
-	}
-
-	compiled, err := describeSchema()
-	if err != nil {
-		return err
-	}
-	var described description
-	if err := compiled.Unmarshal(printed.Bytes(), &described); err != nil {
-		return refuse(vocab.RunUnadmittedAnalyzer, fmt.Errorf("%w: %w", ErrDescription, err))
-	}
-	if err := p.admit(&described, accepted); err != nil {
-		return refuse(vocab.RunUnadmittedAnalyzer, err)
-	}
-	return nil
-}
-
-// admit refuses a description that does not name the entry, leaves a handed
-// language unclaimed, records no conformance pass, reads no schema version
-// among accepted, or, asked for facts, writes no facts version the Contract
-// lists.
-func (p *Process) admit(described *description, accepted []string) error {
-	if described.Name != p.name {
-		return fmt.Errorf("%w: it names itself %q", ErrDescribedName, described.Name)
-	}
-	if p.facts && !slices.Contains(vocab.FactsVersions(), described.FactsVersionWritten) {
-		return fmt.Errorf("%w: it describes facts version %q, and the run reads %s", ErrFactsVersion,
-			described.FactsVersionWritten, strings.Join(vocab.FactsVersions(), ", "))
-	}
-	for _, language := range p.languages {
-		if !slices.Contains(described.Languages, language) {
-			return fmt.Errorf("%w: it claims %v, and the run hands it %s", ErrDescribedLanguages, described.Languages, language)
-		}
-	}
-	switch conformance := described.Conformance; {
-	case conformance == nil:
-		return fmt.Errorf("%w: describe states no conformance record", ErrNoConformancePass)
-	case conformance.Result != report.ResultPass:
-		return fmt.Errorf("%w: its result over corpus version %s is %q",
-			ErrNoConformancePass, conformance.CorpusVersion, conformance.Result)
-	}
-	for _, version := range described.SchemaVersionsAccepted {
-		if slices.Contains(accepted, version) {
-			return nil
-		}
-	}
-	return fmt.Errorf("%w: it reads schema versions %s, and the run accepts %s", ErrSchemaVersion,
-		strings.Join(described.SchemaVersionsAccepted, ", "), strings.Join(accepted, ", "))
-}
-
 // Produce runs the analyze verb with the three paths the analyzer CLI
-// contract passes and reads the report it wrote, which must name the provider
-// entry as its analyzer. A report path already taken is the run failure
-// unwritten-output, and a command that does not start missing-analyzer.
+// contract passes and reads the report it wrote, held to [Process.check]. A
+// report path already taken is the run failure unwritten-output, and a command
+// that does not start missing-analyzer.
 func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	out := Outcome{Analyzer: p.name, Languages: p.languages, Digest: p.digest, Exit: -1}
 	refuse := func(err error) Outcome {
@@ -338,11 +191,8 @@ func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	if err != nil {
 		return refuse(err)
 	}
-	if read.Analyzer.Name != p.name {
-		return refuse(fmt.Errorf("the report names the analyzer %q, not its provider entry %q", read.Analyzer.Name, p.name))
-	}
-	if read.MergedFrom != nil {
-		return refuse(errors.New("the report names merged_from, and a report an analyzer writes omits merged_from"))
+	if err = p.check(read); err != nil {
+		return refuse(err)
 	}
 	if files.Facts != "" {
 		if out.Facts, err = readFacts(files.Facts, exit); err != nil {
@@ -351,6 +201,23 @@ func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	}
 	out.Report = read
 	return out
+}
+
+// check refuses a report that names another analyzer than the provider entry,
+// leaves a language the run handed it unclaimed, or names merged_from.
+func (p *Process) check(read *report.Report) error {
+	if read.Analyzer.Name != p.name {
+		return fmt.Errorf("the report names the analyzer %q, not its provider entry %q", read.Analyzer.Name, p.name)
+	}
+	for _, language := range p.languages {
+		if !slices.Contains(read.Analyzer.Languages, language) {
+			return fmt.Errorf("%w: it claims %v, and the run hands it %s", ErrLanguages, read.Analyzer.Languages, language)
+		}
+	}
+	if read.MergedFrom != nil {
+		return errors.New("the report names merged_from, and a report an analyzer writes omits merged_from")
+	}
+	return nil
 }
 
 // readFacts reads the facts document an analyzer wrote, absent being

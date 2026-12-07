@@ -3,13 +3,12 @@ package source
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 
 	"github.com/cplieger/deadset/v2/internal/facts"
-	"github.com/cplieger/deadset/v2/internal/frontends/proto"
+	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
@@ -20,8 +19,7 @@ var _ Source = (*InProcess)(nil)
 
 // InProcess is the schema reader, linked into this program and run in it.
 type InProcess struct {
-	digest string
-	in     schema.Input
+	in schema.Input
 }
 
 // NewInProcess is the reader of the target at the absolute path target, its
@@ -31,7 +29,7 @@ func NewInProcess(target, root, identity, version string, analyzed []vocab.Langu
 	return &InProcess{in: schema.Input{Target: target, Root: root, Identity: identity, Version: version, Analyzed: analyzed}}
 }
 
-// Replan is the reader s, as admitted, over the target named root and
+// Replan is the reader s over the target named root and
 // identity in a run whose analyzers read analyzed.
 func (s *InProcess) Replan(root, identity string, analyzed []vocab.Language) *InProcess {
 	again := *s
@@ -42,42 +40,23 @@ func (s *InProcess) Replan(root, identity string, analyzed []vocab.Language) *In
 // Name is the reader's name, the proto row's analyzer.
 func (*InProcess) Name() string { return schema.Name }
 
-// Admit digests this program's executable, which runs the reader, reads the
-// reader's conformance record and keeps the describe document a process
-// analyzer would have printed. It refuses nothing the reader itself states.
-func (s *InProcess) Admit(ctx context.Context, kept rundir.Entry, _ []string) error {
-	refuse := func(err error) error { return &HandshakeError{Err: err, Analyzer: schema.Name} }
-	executable, err := os.Executable()
-	if err != nil {
-		return refuse(err)
-	}
-	if s.digest, err = artifactDigest(executable); err != nil {
-		return refuse(err)
-	}
-	if s.in.Conformance, err = schema.Conformance(); err != nil {
-		return refuse(err)
-	}
-	described, err := json.MarshalIndent(map[string]any{
-		"name": schema.Name, "version": s.in.Version, "contract_version": vocab.ContractVersion,
-		"schema_versions_accepted": vocab.SchemaVersions(), "facts_version_written": vocab.FactsVersion,
-		"languages":   []vocab.Language{vocab.Proto},
-		"conformance": s.in.Conformance,
-	}, "", "  ")
-	if err != nil {
-		return refuse(err)
-	}
-	return kept.WriteDescribe(ctx, append(described, '\n'))
-}
-
 // Produce reads the configuration files.Config holds and the target, and
 // writes the report at files.Report. A setup failure or a malformed
 // suppression ends it as the analyzer CLI contract's exit code would, with
 // the line a process would print.
 func (s *InProcess) Produce(ctx context.Context, files Files) Outcome {
-	out := Outcome{Analyzer: schema.Name, Languages: []vocab.Language{vocab.Proto}, Digest: s.digest, Exit: -1}
+	out := Outcome{Analyzer: schema.Name, Languages: []vocab.Language{vocab.Proto}, Exit: -1}
 	refuse := func(err error) Outcome {
 		out.Err = &Error{Err: err, Analyzer: schema.Name, Report: files.Report, Exit: out.Exit}
 		return out
+	}
+	// The reader is this program, so merged_from names this executable.
+	executable, err := os.Executable()
+	if err != nil {
+		return refuse(err)
+	}
+	if out.Digest, err = artifactDigest(executable); err != nil {
+		return refuse(err)
 	}
 	data, err := os.ReadFile(files.Config)
 	if err != nil {

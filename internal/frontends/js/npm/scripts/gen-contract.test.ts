@@ -3,55 +3,55 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROOT } from "../__test-helpers__/fixtures.ts";
 import { bundled, GENERATED_CONFIG, generatedConfig } from "./gen-config.ts";
-import { fixturesReader, GENERATED, generated } from "./gen-contract.ts";
+import { repositoryReader, GENERATED, generated } from "./gen-contract.ts";
 import { GENERATED_REPORT, generatedReport, type Schema } from "./gen-report.ts";
 
 describe("the generated contract module", () => {
-  it("is what the generator writes from the pinned Contract copy", async () => {
-    expect(readFileSync(join(ROOT, GENERATED), "utf8")).toBe(await generated(fixturesReader));
+  it("is what the generator writes from the repository's Contract", async () => {
+    expect(readFileSync(join(ROOT, GENERATED), "utf8")).toBe(await generated(repositoryReader));
   });
 
   it("moves when a planted kinds edit moves the copy it is written from", async () => {
     const planted = (path: string): string =>
       path === "contract/kinds.json"
-        ? fixturesReader(path).replace('"name": "unused-member"', '"name": "planted-member"')
-        : fixturesReader(path);
+        ? repositoryReader(path).replace('"name": "unused-member"', '"name": "planted-member"')
+        : repositoryReader(path);
 
     const text = await generated(planted);
 
     expect(text).toContain('"planted-member"');
-    expect(text).not.toBe(await generated(fixturesReader));
+    expect(text).not.toBe(await generated(repositoryReader));
   });
 
   it("writes the report module the generator writes from the pinned schemas", async () => {
     expect(readFileSync(join(ROOT, GENERATED_REPORT), "utf8")).toBe(
-      await generatedReport(fixturesReader),
+      await generatedReport(repositoryReader),
     );
   });
 
   it("moves the report module when a planted schema edit moves the copy", async () => {
     const planted = (path: string): string =>
       path === "contract/report.schema.json"
-        ? fixturesReader(path).replace(
+        ? repositoryReader(path).replace(
             '"excluded_by_cgo": {',
             '"planted_member": { "type": "string" },\n    "excluded_by_cgo": {',
           )
-        : fixturesReader(path);
+        : repositoryReader(path);
 
     const text = await generatedReport(planted);
 
     expect(text).toContain("planted_member");
-    expect(text).not.toBe(await generatedReport(fixturesReader));
+    expect(text).not.toBe(await generatedReport(repositoryReader));
   });
 
   it("writes the configuration module the generator writes from the pinned settings table", async () => {
     expect(readFileSync(join(ROOT, GENERATED_CONFIG), "utf8")).toBe(
-      await generatedConfig(fixturesReader),
+      await generatedConfig(repositoryReader),
     );
   });
 
   it("keeps only the key and role of a row this analyzer's language does not read", async () => {
-    const settings = JSON.parse(fixturesReader("contract/settings.json")) as {
+    const settings = JSON.parse(repositoryReader("contract/settings.json")) as {
       keys: { key: string; read_by: string[] }[];
     };
     for (const row of settings.keys) {
@@ -60,7 +60,7 @@ describe("the generated contract module", () => {
       }
     }
     const planted = (path: string): string =>
-      path === "contract/settings.json" ? JSON.stringify(settings) : fixturesReader(path);
+      path === "contract/settings.json" ? JSON.stringify(settings) : repositoryReader(path);
 
     const text = await generatedConfig(planted);
 
@@ -69,7 +69,7 @@ describe("the generated contract module", () => {
   });
 
   it("makes a setting this analyzer reads, with no default and not required, optional in both types", async () => {
-    const settings = JSON.parse(fixturesReader("contract/settings.json")) as {
+    const settings = JSON.parse(repositoryReader("contract/settings.json")) as {
       keys: Record<string, unknown>[];
     };
     settings.keys.push({
@@ -79,7 +79,7 @@ describe("the generated contract module", () => {
       value: { type: "string" },
     });
     const planted = (path: string): string =>
-      path === "contract/settings.json" ? JSON.stringify(settings) : fixturesReader(path);
+      path === "contract/settings.json" ? JSON.stringify(settings) : repositoryReader(path);
 
     const text = await generatedConfig(planted);
     const declared = (name: string): string =>
@@ -92,16 +92,16 @@ describe("the generated contract module", () => {
   it("moves the edges schema the configuration module carries when a planted edit moves the copy", async () => {
     const planted = (path: string): string =>
       path === "contract/edges.schema.json"
-        ? fixturesReader(path).replace(
+        ? repositoryReader(path).replace(
             '"because": {',
             '"planted_member": { "type": "string" },\n        "because": {',
           )
-        : fixturesReader(path);
+        : repositoryReader(path);
 
     const text = await generatedConfig(planted);
 
     expect(text).toContain("planted_member");
-    expect(text).not.toBe(await generatedConfig(fixturesReader));
+    expect(text).not.toBe(await generatedConfig(repositoryReader));
   });
 
   it.each([
@@ -112,11 +112,11 @@ describe("the generated contract module", () => {
     async (_name, pointer, text) => {
       const planted = (path: string): string =>
         path === "contract/edges.schema.json"
-          ? fixturesReader(path).replace(
+          ? repositoryReader(path).replace(
               '"finding.schema.json#/$defs/edge_identifier"',
               `"finding.schema.json${pointer}"`,
             )
-          : fixturesReader(path);
+          : repositoryReader(path);
 
       await expect(generatedConfig(planted)).rejects.toThrow(text);
     },
@@ -125,11 +125,11 @@ describe("the generated contract module", () => {
   it("refuses to write the edges schema where the definition another document names holds a reference in an array", async () => {
     const planted = (path: string): string =>
       path === "contract/finding.schema.json"
-        ? fixturesReader(path).replace(
+        ? repositoryReader(path).replace(
             /("edge_identifier": \{[^}]*"type": "string",)/u,
             '$1 "allOf": [{ "$$ref": "#/$$defs/relative_path" }],',
           )
-        : fixturesReader(path);
+        : repositoryReader(path);
     expect(JSON.parse(planted("contract/finding.schema.json"))).toHaveProperty(
       ["$defs", "edge_identifier", "allOf"],
       [{ $ref: "#/$defs/relative_path" }],
@@ -141,11 +141,11 @@ describe("the generated contract module", () => {
   it("copies a definition another document names whose description is the text $ref", async () => {
     const planted = (path: string): string =>
       path === "contract/finding.schema.json"
-        ? fixturesReader(path).replace(
+        ? repositoryReader(path).replace(
             /("edge_identifier": \{\s*"description": )"[^"]*"/u,
             '$1"$$ref"',
           )
-        : fixturesReader(path);
+        : repositoryReader(path);
     expect(planted("contract/finding.schema.json")).toMatch(
       /"edge_identifier": \{\s*"description": "\$ref",/u,
     );
@@ -157,13 +157,13 @@ describe("the generated contract module", () => {
   });
 
   it("copies the definition its own definition of the same name references, in that one's place", () => {
-    const finding = JSON.parse(fixturesReader("contract/finding.schema.json")) as {
+    const finding = JSON.parse(repositoryReader("contract/finding.schema.json")) as {
       $defs: Schema;
     };
-    const own = JSON.parse(fixturesReader("contract/edges.schema.json")) as { $defs: Schema };
+    const own = JSON.parse(repositoryReader("contract/edges.schema.json")) as { $defs: Schema };
     expect(own.$defs["reference"]).toHaveProperty("$ref", "finding.schema.json#/$defs/reference");
 
-    const edges = bundled(own as Schema, fixturesReader);
+    const edges = bundled(own as Schema, repositoryReader);
 
     expect(edges).toHaveProperty(["$defs", "reference"], finding.$defs["reference"]);
     expect(JSON.stringify(edges)).not.toContain("finding.schema.json#");
@@ -172,13 +172,13 @@ describe("the generated contract module", () => {
   it("refuses to write the edges schema where its own definition shares the name of one another document names", async () => {
     const planted = (path: string): string =>
       path === "contract/edges.schema.json"
-        ? fixturesReader(path)
+        ? repositoryReader(path)
             .replace('"$ref": "finding.schema.json#/$defs/reference"', '"type": "string"')
             .replace(
               '"because": {',
               '"planted_member": { "$ref": "finding.schema.json#/$defs/reference" },\n        "because": {',
             )
-        : fixturesReader(path);
+        : repositoryReader(path);
     expect(JSON.parse(planted("contract/edges.schema.json"))).toHaveProperty(
       ["$defs", "reference", "type"],
       "string",
@@ -192,11 +192,11 @@ describe("the generated contract module", () => {
   it("copies a definition two references into another document name once", async () => {
     const planted = (path: string): string =>
       path === "contract/edges.schema.json"
-        ? fixturesReader(path).replace(
+        ? repositoryReader(path).replace(
             '"because": {',
             '"planted_member": { "$ref": "finding.schema.json#/$defs/edge_identifier" },\n        "because": {',
           )
-        : fixturesReader(path);
+        : repositoryReader(path);
 
     const text = await generatedConfig(planted);
 
@@ -204,7 +204,7 @@ describe("the generated contract module", () => {
   });
 
   it("carries a member named as an annotation keyword in the edges schema", async () => {
-    expect(await generatedConfig(fixturesReader)).toMatch(
+    expect(await generatedConfig(repositoryReader)).toMatch(
       /EDGES_SCHEMA = \{[^]*properties: \{\s*description: \{ type: "string" \}/u,
     );
   });

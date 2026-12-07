@@ -130,7 +130,7 @@ func TestAPlantedEdgeIdentifierEditReachesEveryCorpusSchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gen.Generate(planted) = %v", err)
 	}
-	for _, name := range []string{"corpus/expect.schema.json", "corpus/conformance-results.schema.json"} {
+	for _, name := range []string{"corpus/expect.schema.json"} {
 		got := files[name]
 		if bytes.Contains(got, []byte(old)) || !bytes.Contains(got, []byte(planted)) {
 			t.Errorf("%s keeps an edge identifier the planted definition does not state, want every copy written from it", name)
@@ -289,12 +289,10 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 				"/properties/languages/items/properties/language/enum",
 				"/properties/left_out/items/properties/language/enum",
 			},
-			"contract/describe.schema.json":          {"/properties/languages/items/enum"},
-			"contract/facts.schema.json":             {"/properties/language/enum"},
-			"contract/finding.schema.json":           {"/properties/language/enum"},
-			"contract/report.schema.json":            {"/properties/analyzer/properties/languages/items/enum"},
-			"corpus/conformance-results.schema.json": {"/properties/product/properties/language/enum"},
-			"corpus/expect.schema.json":              {"/properties/facts/items/properties/languages/items/enum", "/properties/languages/items/enum", "/properties/target_kind/oneOf/1/required"},
+			"contract/facts.schema.json":   {"/properties/language/enum"},
+			"contract/finding.schema.json": {"/properties/language/enum"},
+			"contract/report.schema.json":  {"/properties/analyzer/properties/languages/items/enum"},
+			"corpus/expect.schema.json":    {"/properties/facts/items/properties/languages/items/enum", "/properties/languages/items/enum", "/properties/target_kind/oneOf/1/required"},
 		}
 		languages := []string{"py", "go", "ts", "proto"}
 		// A provider entry claims a process language and a target kind is taken by an

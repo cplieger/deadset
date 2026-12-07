@@ -97,10 +97,10 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "analyzer": {
-      "description": "The product that wrote this document: an analyzer for a report of one analysis, the merging product for a merged report. A merge refuses an input report whose conformance block is absent or whose conformance result is not pass, naming the analyzer, so the block is required rather than optional.",
+      "description": "The product that wrote this document: an analyzer for a report of one analysis, the merging product for a merged report.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "languages", "schema_versions_accepted", "conformance"],
+      "required": ["name", "version", "languages", "schema_versions_accepted"],
       "properties": {
         "name": {
           "description": "The product's name: lowercase words joined by single hyphens. It is the last component of the canonical key, the name a declared gap and a stale-suppression record carry when a merge keeps them, and the name a merge states when it refuses a report.",
@@ -129,29 +129,6 @@
           "items": {
             "type": "string",
             "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-          }
-        },
-        "conformance": {
-          "description": "The product's result over the conformance corpus, copied from the results document its corpus runner wrote. A product whose result is not pass is refused before it runs.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["corpus_version", "result", "digest"],
-          "properties": {
-            "corpus_version": {
-              "description": "The corpus_version of corpus.json the product answered.",
-              "type": "string",
-              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-            },
-            "result": {
-              "description": "The product's result over the whole corpus: fail when any fixture failed, pass otherwise. A declared gap never lowers it.",
-              "type": "string",
-              "enum": ["pass", "fail"]
-            },
-            "digest": {
-              "description": "sha256: followed by the lowercase hexadecimal SHA-256 of the bytes of the results document the corpus runner wrote, so a reader holding that file recomputes it.",
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
-            }
           }
         }
       }

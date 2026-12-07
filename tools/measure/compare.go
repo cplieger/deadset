@@ -382,9 +382,9 @@ func normalizeReport(doc map[string]any) map[string]any {
 	delete(out, "generated_at")
 	if analyzer, ok := out["analyzer"].(map[string]any); ok {
 		delete(analyzer, "version")
-		if conformance, ok := analyzer["conformance"].(map[string]any); ok {
-			delete(conformance, "digest")
-		}
+		// The dev set's reports carry a conformance record and this
+		// repository's do not: the record names the build, never a finding.
+		delete(analyzer, "conformance")
 	}
 	if merged, ok := out["merged_from"].([]any); ok {
 		for _, one := range merged {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -171,7 +172,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compile %s: %v", schemaPath, err)
 	}
-	data, err := contract.Examples().ReadFile("examples/negatives/index.json")
+	data, err := contracttest.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("read examples/negatives/index.json: %v", err)
 	}
@@ -193,7 +194,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 		t.Run(strings.TrimSuffix(row.File, ".json"), func(t *testing.T) {
 			t.Parallel()
 
-			body, err := contract.Examples().ReadFile("examples/negatives/" + row.File)
+			body, err := contracttest.Examples().ReadFile("examples/negatives/" + row.File)
 			if err != nil {
 				t.Fatalf("read examples/negatives/%s: %v", row.File, err)
 			}

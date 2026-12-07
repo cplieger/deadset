@@ -273,16 +273,11 @@ func compareRun(t *testing.T, half *analyzerHalf, variant *harnessVariant, got *
 func TestHarnessMerge(t *testing.T) {
 	record := readRecord(t)
 	update := os.Getenv("UPDATE_GOLDEN") == "1"
-	conformance, err := merge.Conformance()
-	if err != nil {
-		t.Fatalf("Setup: merge.Conformance() = %v", err)
-	}
 	caller := &merge.Caller{
 		SchemaVersion:   vocab.SchemaVersion,
 		ContractVersion: vocab.ContractVersion,
 		Name:            "deadset",
 		Version:         "0.0.0",
-		Conformance:     conformance,
 	}
 
 	for i := range record.Variants {
@@ -292,7 +287,7 @@ func TestHarnessMerge(t *testing.T) {
 				{Report: readReport(t, variant, goAnalyzer), Digest: recordedDigest},
 				{Report: readReport(t, variant, tsAnalyzer), Digest: recordedDigest},
 			}
-			merged, err := merge.Merge(inputs, vocab.SchemaVersions(), caller)
+			merged, err := merge.Merge(inputs, caller)
 			if err != nil {
 				t.Fatalf("merge.Merge(%s's reports) = %v, want a merged report", variant.Archive, err)
 			}

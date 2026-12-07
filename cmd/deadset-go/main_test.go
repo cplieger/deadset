@@ -249,7 +249,7 @@ func TestRun(t *testing.T) {
 			name:       "no_arguments_is_a_usage_error",
 			args:       nil,
 			wantCode:   vocab.ExitUsage,
-			wantStderr: []string{"usage: deadset-go", "analyze", "explain", "print-config", "print-roots", "print-retained", "describe", "version"},
+			wantStderr: []string{"usage: deadset-go", "analyze", "explain", "print-config", "print-roots", "print-retained", "version"},
 		},
 		{
 			name:       "an_unknown_verb_is_a_usage_error",
@@ -324,12 +324,6 @@ func TestRun(t *testing.T) {
 			wantStderr: []string{`print-retained takes no argument, got "."`, "usage: deadset-go print-retained"},
 		},
 		{
-			name:       "describe_takes_no_argument",
-			args:       []string{"describe", "corpus"},
-			wantCode:   vocab.ExitUsage,
-			wantStderr: []string{`describe takes no argument, got "corpus"`},
-		},
-		{
 			name:       "print_config_takes_no_argument",
 			args:       []string{"print-config", "."},
 			wantCode:   vocab.ExitUsage,
@@ -368,77 +362,6 @@ func TestRun(t *testing.T) {
 				t.Errorf("invoke(%q) stdout = %q, want empty on exit %d", tc.args, stdout.String(), tc.wantCode)
 			}
 		})
-	}
-}
-
-func TestDescribeNamesTheContractItImplements(t *testing.T) {
-	t.Parallel()
-
-	contractVersion, schemaVersions := contractVersions(t)
-
-	var stdout, stderr bytes.Buffer
-	if got := invoke(t.Context(), "", []string{"describe"}, &stdout, &stderr); got != vocab.ExitClean {
-		t.Fatalf("invoke(describe) = %d, want %d\nstderr: %q", got, vocab.ExitClean, stderr.String())
-	}
-	if stderr.Len() != 0 {
-		t.Errorf("invoke(describe) stderr = %q, want empty", stderr.String())
-	}
-
-	// The document is one JSON object and every member is declared: a member the
-	// decode does not know is a member this command should not be writing.
-	var described struct {
-		Name                   string             `json:"name"`
-		Version                string             `json:"version"`
-		ContractVersion        string             `json:"contract_version"`
-		SchemaVersionsAccepted []string           `json:"schema_versions_accepted"`
-		Languages              []string           `json:"languages"`
-		Conformance            report.Conformance `json:"conformance"`
-		FactsVersionWritten    string             `json:"facts_version_written"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&described); err != nil {
-		t.Fatalf("decode the describe document %q: %v", stdout.String(), err)
-	}
-	if decoder.More() {
-		t.Errorf("invoke(describe) stdout = %q, want one JSON object", stdout.String())
-	}
-
-	if described.Name != name {
-		t.Errorf("describe named the analyzer %q, want %q", described.Name, name)
-	}
-	if described.Version != version() {
-		t.Errorf("describe named version %q, want %q", described.Version, version())
-	}
-	if described.ContractVersion != contractVersion {
-		t.Errorf("describe named contract version %q, want %q as contract/contract.json names it", described.ContractVersion, contractVersion)
-	}
-	if !slices.Equal(described.SchemaVersionsAccepted, schemaVersions) {
-		t.Errorf("describe accepts schema versions %v, want %v as contract/contract.json names them", described.SchemaVersionsAccepted, schemaVersions)
-	}
-	if described.FactsVersionWritten != vocab.FactsVersion {
-		t.Errorf("describe names the facts version %q, want %q", described.FactsVersionWritten, vocab.FactsVersion)
-	}
-	if want := []string{string(vocab.Go)}; !slices.Equal(described.Languages, want) {
-		t.Errorf("describe claimed languages %v, want %v", described.Languages, want)
-	}
-	// The orchestrator's handshake reads this record before it runs an analysis, so
-	// the document states the record the committed conformance documents hold.
-	answered, err := selfOf()
-	if err != nil {
-		t.Fatalf("Setup: selfOf(): %v", err)
-	}
-	if want := answered.Analyzer.Conformance; described.Conformance != want {
-		t.Errorf("describe recorded conformance %+v, want %+v as the committed conformance documents record it",
-			described.Conformance, answered.Analyzer.Conformance)
-	}
-
-	// The analyzer this document names is the analyzer a report names, so both
-	// members are spelled the way the report schema declares.
-	for member, value := range map[string]string{"name": described.Name, "version": described.Version} {
-		if pattern := analyzerPattern(t, member); !pattern.MatchString(value) {
-			t.Errorf("describe named %s %q, which the report schema pattern %q refuses", member, value, pattern)
-		}
 	}
 }
 
@@ -745,9 +668,21 @@ func TestSourceEditFlag(t *testing.T) {
 func TestEveryVerbTakesExactlyTheOptionsCLIJSONListsForIt(t *testing.T) {
 	t.Parallel()
 
+	data, err := contract.FS.ReadFile("contract/cli.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cli struct {
+		Options []struct {
+			Name string `json:"option"`
+		} `json:"options"`
+	}
+	if err := json.Unmarshal(data, &cli); err != nil {
+		t.Fatal(err)
+	}
 	target := sandbox.Dir(t)
 	for _, verb := range vocab.AnalyzerVerbs(vocab.Go) {
-		for _, option := range vocab.Options() {
+		for _, option := range cli.Options {
 			t.Run(verb.Name+"/"+option.Name, func(t *testing.T) {
 				t.Parallel()
 

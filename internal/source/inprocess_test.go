@@ -3,13 +3,12 @@ package source_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/failure"
-	"github.com/cplieger/deadset/v2/internal/frontends/proto"
+	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
@@ -46,26 +45,18 @@ func inProcessRunWith(t *testing.T, config string, before func(rundir.Entry)) (s
 		t.Fatal(err)
 	}
 	reader := source.NewInProcess(target, ".", "example.com/app", "2.0.0", nil)
-	if err := reader.Admit(t.Context(), entry, vocab.SchemaVersions()); err != nil {
-		t.Fatalf("Admit = %v", err)
-	}
 	before(entry)
 	outcomes, _ := source.Run(t.Context(), []source.Source{reader}, []source.Files{{Config: entry.Config(), Report: entry.Report(), Facts: entry.Facts()}}, false)
 	return outcomes[0], entry
 }
 
 // TestInProcessWritesTheReadersReport holds the in-process source to the
-// reader's report: named deadset-proto, with the embedded results'
-// conformance block, this executable's digest, a target with no kind and
+// reader's report: named deadset-proto, with this executable's digest, a target with no kind and
 // the exit code 0 beside the finding an unmatched root is.
 func TestInProcessWritesTheReadersReport(t *testing.T) {
 	out, entry := inProcessRun(t, `{"analysis": {"min_confidence": "possible"}, "roots": {"patterns": ["proto://v1#Missing"]}}`)
 	if out.Err != nil {
 		t.Fatalf("Produce = %v", out.Err)
-	}
-	want, err := schema.Conformance()
-	if err != nil {
-		t.Fatal(err)
 	}
 	executable, _ := os.Executable()
 	body, _ := os.ReadFile(executable)
@@ -74,8 +65,6 @@ func TestInProcessWritesTheReadersReport(t *testing.T) {
 	switch {
 	case out.Analyzer != schema.Name || r.Analyzer.Name != schema.Name:
 		t.Errorf("analyzer = %q, report analyzer %q; want %s", out.Analyzer, r.Analyzer.Name, schema.Name)
-	case r.Analyzer.Conformance != want:
-		t.Errorf("conformance = %+v, want %+v", r.Analyzer.Conformance, want)
 	case out.Digest != "sha256:"+hex.EncodeToString(sum[:]):
 		t.Errorf("digest = %s, want this executable's", out.Digest)
 	case r.Target.Kind != "" || r.Target.Identity != "example.com/app":
@@ -92,22 +81,11 @@ func TestInProcessWritesTheReadersReport(t *testing.T) {
 	if _, err := report.Decode(written); err != nil {
 		t.Errorf("the report written is no report: %v", err)
 	}
-	described, err := os.ReadFile(entry.Describe())
-	var document struct {
-		Name                string `json:"name"`
-		FactsVersionWritten string `json:"facts_version_written"`
-	}
-	if err == nil {
-		err = json.Unmarshal(described, &document)
-	}
-	if err != nil || document.Name != schema.Name || document.FactsVersionWritten != vocab.FactsVersion {
-		t.Errorf("describe kept = %s, %v; want the reader's describe document, writing facts %s", described, err, vocab.FactsVersion)
-	}
 }
 
-// TestReplanKeepsTheAdmission holds a replanned reader to the digest and
-// conformance its admission read, over the target and languages it is handed.
-func TestReplanKeepsTheAdmission(t *testing.T) {
+// TestReplanKeepsTheDigest holds a replanned reader to the digest the first
+// reading named, over the target and languages it is handed.
+func TestReplanKeepsTheDigest(t *testing.T) {
 	target := t.TempDir()
 	writeFile(t, filepath.Join(target, "ping.proto"), []byte(pingProto))
 	dir, err := rundir.Create(filepath.Join(t.TempDir(), "run"))
@@ -122,17 +100,14 @@ func TestReplanKeepsTheAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	admitted := source.NewInProcess(target, ".", ".", "2.0.0", []vocab.Language{vocab.TS})
-	if err := admitted.Admit(t.Context(), entry, vocab.SchemaVersions()); err != nil {
-		t.Fatalf("Admit = %v", err)
-	}
 	first := admitted.Produce(t.Context(), source.Files{Config: entry.Config(), Report: filepath.Join(t.TempDir(), "first.json")})
 	again := admitted.Replan(".", "example.com/app", nil).Produce(t.Context(), source.Files{Config: entry.Config(), Report: filepath.Join(t.TempDir(), "again.json")})
 	if first.Err != nil || again.Err != nil {
 		t.Fatalf("Produce = %v, then %v", first.Err, again.Err)
 	}
-	if again.Digest != first.Digest || again.Report.Analyzer.Conformance != first.Report.Analyzer.Conformance || again.Report.Target.Identity != "example.com/app" {
-		t.Errorf("replanned = digest %s, conformance %+v, identity %s; want %s, %+v and example.com/app",
-			again.Digest, again.Report.Analyzer.Conformance, again.Report.Target.Identity, first.Digest, first.Report.Analyzer.Conformance)
+	if again.Digest != first.Digest || again.Report.Target.Identity != "example.com/app" {
+		t.Errorf("replanned = digest %s, identity %s; want %s and example.com/app",
+			again.Digest, again.Report.Target.Identity, first.Digest)
 	}
 }
 

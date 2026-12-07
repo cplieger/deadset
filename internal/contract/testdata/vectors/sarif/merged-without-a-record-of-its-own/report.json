@@ -10,12 +10,7 @@
     ],
     "schema_versions_accepted": [
       "9.0.0"
-    ],
-    "conformance": {
-      "corpus_version": "1.0.0",
-      "result": "pass",
-      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"
-    }
+    ]
   },
   "target": {
     "kind": "application",

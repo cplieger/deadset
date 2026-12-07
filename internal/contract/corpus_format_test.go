@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"reflect"
 	"regexp"
 	"slices"
@@ -23,11 +22,6 @@ const (
 	fixtureSchemaPath = corpus.ManifestSchemaPath
 	fixturesDir       = corpus.FixturesDir
 
-	// corpusBaselinePath is the committed record of the fixture set and the
-	// expectation-row members at the published corpus version, which is what
-	// makes the version's own rule enforceable.
-	corpusBaselinePath = "testdata/corpus-baseline.json"
-
 	// expectSchemaRowPath is the path into the expectation schema of one
 	// expectation row.
 	expectSchemaRowPath = "properties/expect/items"
@@ -36,10 +30,6 @@ const (
 	// whose members mirror the details members contract/finding.schema.json
 	// declares.
 	expectSchemaDetailsPath = expectSchemaRowPath + "/properties/details"
-
-	// resultsSchemaActualPath is the path into the results schema of the answer
-	// a runner records for one expectation, which echoes the row's own members.
-	resultsSchemaActualPath = "properties/fixtures/items/properties/expectations/items/properties/actual"
 )
 
 var (
@@ -234,13 +224,9 @@ func enumAt(schema map[string]any, p string) []string {
 func TestCorpusDocument(t *testing.T) {
 	doc := loadCorpus(t)
 
-	t.Run("version", func(t *testing.T) {
-		m := semverPattern.FindStringSubmatch(doc.CorpusVersion)
-		if m == nil || m[1] == "0" {
-			t.Errorf("corpus_version = %q, want a semantic version with a major of at least 1", doc.CorpusVersion)
-		}
+	t.Run("description", func(t *testing.T) {
 		if doc.Description == "" {
-			t.Errorf("description = %q, want the version rule stated", doc.Description)
+			t.Errorf("description = %q, want the corpus described", doc.Description)
 		}
 	})
 
@@ -260,13 +246,13 @@ func TestCorpusDocument(t *testing.T) {
 	})
 
 	t.Run("schemas", func(t *testing.T) {
-		got := []string{doc.Schemas.ExpectationFile, doc.Schemas.ManifestFile, doc.Schemas.DeclaredGaps, doc.Schemas.Results}
+		got := []string{doc.Schemas.ExpectationFile, doc.Schemas.ManifestFile}
 		for _, p := range got {
 			if _, err := fs.Stat(contract.Corpus(), p); err != nil {
 				t.Errorf("fs.Stat(Corpus, %q) = %v, want the schema corpus.json names present", p, err)
 			}
 		}
-		want := []string{expectSchemaPath, fixtureSchemaPath, conformanceSchemaPath, resultsSchemaPath}
+		want := []string{expectSchemaPath, fixtureSchemaPath}
 		if !slices.Equal(got, want) {
 			t.Errorf("schemas = %q, want %q", got, want)
 		}
@@ -331,43 +317,12 @@ func TestCorpusDocument(t *testing.T) {
 	})
 
 	t.Run("runner", func(t *testing.T) {
-		for _, step := range []string{"select", "load", "resolve", "report_phase", "closed_world", "setup_failure", "suppression_phase", "capabilities", "results"} {
+		for _, step := range []string{"select", "load", "resolve", "report_phase", "closed_world", "setup_failure", "suppression_phase", "results"} {
 			if doc.Runner[step] == "" {
 				t.Errorf("runner[%q] = %q, want the step stated", step, doc.Runner[step])
 			}
 		}
 	})
-}
-
-// corpusBaselineDocument mirrors testdata/corpus-baseline.json; an unknown key
-// fails the decode.
-type corpusBaselineDocument struct {
-	Description        string   `json:"description"`
-	CorpusVersion      string   `json:"corpus_version"`
-	Fixtures           []string `json:"fixtures"`
-	FixtureMembers     []string `json:"fixture_members"`
-	ExpectationMembers []string `json:"expectation_members"`
-	DetailsMembers     []string `json:"details_members"`
-	ManifestMembers    []string `json:"manifest_members"`
-}
-
-// loadCorpusBaseline decodes the committed baseline, failing the test on any
-// setup error and on an empty set, because an empty set pins nothing.
-func loadCorpusBaseline(t *testing.T) corpusBaselineDocument {
-	t.Helper()
-	data, err := os.ReadFile(corpusBaselinePath)
-	if err != nil {
-		t.Fatalf("Setup: os.ReadFile(%q): %v", corpusBaselinePath, err)
-	}
-	var doc corpusBaselineDocument
-	if err = corpus.DecodeStrict(data, &doc); err != nil {
-		t.Fatalf("Setup: decoding %s: %v", corpusBaselinePath, err)
-	}
-	if len(doc.Fixtures) == 0 || len(doc.FixtureMembers) == 0 || len(doc.ExpectationMembers) == 0 || len(doc.DetailsMembers) == 0 || len(doc.ManifestMembers) == 0 {
-		t.Fatalf("Setup: %s records %d fixture(s), %d fixture member(s), %d expectation member(s), %d details member(s) and %d manifest member(s), want the published sets",
-			corpusBaselinePath, len(doc.Fixtures), len(doc.FixtureMembers), len(doc.ExpectationMembers), len(doc.DetailsMembers), len(doc.ManifestMembers))
-	}
-	return doc
 }
 
 // findingRelationAbsentKinds is the subject kinds contract/finding.schema.json
@@ -395,60 +350,6 @@ func corpusFixtureNames(t *testing.T) []string {
 		names = append(names, e.Name())
 	}
 	return names
-}
-
-// TestCorpusVersionMovesWithTheFixtureSetAndTheExpectationMembers pins
-// corpus_version, the fixture directories and the members of the expectation and
-// fixture schemas to the committed baseline: the two name the same version, and a
-// fixture or a member added or removed fails until the baseline is rewritten.
-// Whether that change also moves the version is corpus.json's rule, which no
-// comparison here can decide. The check is an equality over sets rather than a
-// digest of the corpus, so a description or runner-rule edit never trips it.
-func TestCorpusVersionMovesWithTheFixtureSetAndTheExpectationMembers(t *testing.T) {
-	doc := loadCorpus(t)
-	baseline := loadCorpusBaseline(t)
-
-	if baseline.CorpusVersion != doc.CorpusVersion {
-		t.Fatalf("%s records corpus_version %q and %s publishes %q: the two move in one change, so rewrite %s for the published version",
-			corpusBaselinePath, baseline.CorpusVersion, corpusPath, doc.CorpusVersion, corpusBaselinePath)
-	}
-	if got := corpusFixtureNames(t); !slices.Equal(got, baseline.Fixtures) {
-		t.Errorf("%s holds the fixtures %v and %s records %v at corpus_version %q: a fixture added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-			fixturesDir, got, corpusBaselinePath, baseline.Fixtures, doc.CorpusVersion, corpusBaselinePath, corpusPath)
-	}
-	schema := loadSchema(t, contract.Corpus(), expectSchemaPath)
-	fixtureMembers := objectAt(schema, "properties")
-	if fixtureMembers == nil {
-		t.Fatalf("Setup: %s properties is not an object", expectSchemaPath)
-	}
-	if got := slices.Sorted(maps.Keys(fixtureMembers)); !slices.Equal(got, baseline.FixtureMembers) {
-		t.Errorf("%s declares the fixture members %v and %s records %v at corpus_version %q: a member added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-			expectSchemaPath, got, corpusBaselinePath, baseline.FixtureMembers, doc.CorpusVersion, corpusBaselinePath, corpusPath)
-	}
-	members := objectAt(schema, expectSchemaRowPath+"/properties")
-	if members == nil {
-		t.Fatalf("Setup: %s %s/properties is not an object", expectSchemaPath, expectSchemaRowPath)
-	}
-	if got := slices.Sorted(maps.Keys(members)); !slices.Equal(got, baseline.ExpectationMembers) {
-		t.Errorf("%s declares the expectation members %v and %s records %v at corpus_version %q: a member added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-			expectSchemaPath, got, corpusBaselinePath, baseline.ExpectationMembers, doc.CorpusVersion, corpusBaselinePath, corpusPath)
-	}
-	details := objectAt(schema, expectSchemaDetailsPath+"/properties")
-	if details == nil {
-		t.Fatalf("Setup: %s %s/properties is not an object", expectSchemaPath, expectSchemaDetailsPath)
-	}
-	if got := slices.Sorted(maps.Keys(details)); !slices.Equal(got, baseline.DetailsMembers) {
-		t.Errorf("%s declares the details members %v and %s records %v at corpus_version %q: a member added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-			expectSchemaPath, got, corpusBaselinePath, baseline.DetailsMembers, doc.CorpusVersion, corpusBaselinePath, corpusPath)
-	}
-	manifest := objectAt(loadSchema(t, contract.Corpus(), fixtureSchemaPath), "properties")
-	if manifest == nil {
-		t.Fatalf("Setup: %s properties is not an object", fixtureSchemaPath)
-	}
-	if got := slices.Sorted(maps.Keys(manifest)); !slices.Equal(got, baseline.ManifestMembers) {
-		t.Errorf("%s declares the manifest members %v and %s records %v at corpus_version %q: a member added or removed fails until %s records it, so rewrite it, moving the version in %s in the same change unless it already stands above the last release by that level",
-			fixtureSchemaPath, got, corpusBaselinePath, baseline.ManifestMembers, doc.CorpusVersion, corpusBaselinePath, corpusPath)
-	}
 }
 
 func TestExpectSchemaNamesNoLanguage(t *testing.T) {
@@ -1117,23 +1018,6 @@ func TestExpectSchemaDetailsMirrorsTheFindingSchema(t *testing.T) {
 	}
 }
 
-// TestResultsSchemaDetailsEchoTheExpectationRow pins the other half of the round
-// trip: a runner records the answer in the expectation's own vocabulary, so the
-// details members it may write are the members a row may pin, with the same
-// shapes.
-func TestResultsSchemaDetailsEchoTheExpectationRow(t *testing.T) {
-	expect := objectAt(loadSchema(t, contract.Corpus(), expectSchemaPath), expectSchemaDetailsPath)
-	results := objectAt(loadSchema(t, contract.Corpus(), resultsSchemaPath), resultsSchemaActualPath+"/properties/details")
-	if expect == nil || results == nil {
-		t.Fatalf("Setup: %s or %s declares no details object", expectSchemaPath, resultsSchemaPath)
-	}
-	got, want := withoutDescriptions(results), withoutDescriptions(expect)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s declares the answer's details as\n%s\nand %s declares the row's as\n%s\nwant the same shape",
-			resultsSchemaPath, asJSON(t, got), expectSchemaPath, asJSON(t, want))
-	}
-}
-
 // TestExpectSchemaDetailsBindToTheCodesArm pins the arms the details member sits
 // under, in both directions: a row may name the members its code's arm carries,
 // may not name a member another code's arm carries, may not name a member the
@@ -1262,22 +1146,6 @@ func TestExpectSchemaComponentMirrorsTheFindingSchema(t *testing.T) {
 					expectSchemaPath, member, asJSON(t, got), findingSchemaPath, asJSON(t, want))
 			}
 		})
-	}
-}
-
-// TestResultsSchemaComponentEchoesTheExpectationRow pins the round trip's other half:
-// the component members a runner may write are the members a row may pin, with the
-// same shapes.
-func TestResultsSchemaComponentEchoesTheExpectationRow(t *testing.T) {
-	expect := objectAt(loadSchema(t, contract.Corpus(), expectSchemaPath), expectSchemaRowPath+"/properties/component")
-	results := objectAt(loadSchema(t, contract.Corpus(), resultsSchemaPath), resultsSchemaActualPath+"/properties/component")
-	if expect == nil || results == nil {
-		t.Fatalf("Setup: %s or %s declares no component object", expectSchemaPath, resultsSchemaPath)
-	}
-	got, want := withoutDescriptions(results), withoutDescriptions(expect)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s declares the answer's component as\n%s\nand %s declares the row's as\n%s\nwant the same shape",
-			resultsSchemaPath, asJSON(t, got), expectSchemaPath, asJSON(t, want))
 	}
 }
 

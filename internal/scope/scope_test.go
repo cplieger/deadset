@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/scope"
 )
@@ -36,7 +36,7 @@ func written(t *testing.T, name string, body []byte) string {
 func published(t *testing.T, name string) []byte {
 	t.Helper()
 
-	body, err := fs.ReadFile(contract.Examples(), name)
+	body, err := fs.ReadFile(contracttest.Examples(), name)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", name, err)
 	}

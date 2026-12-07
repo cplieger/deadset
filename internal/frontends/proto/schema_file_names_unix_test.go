@@ -4,6 +4,7 @@ package schema
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -49,7 +50,7 @@ func TestASchemaFileNameOfEveryClassIsReportedAsTheFileNamesIt(t *testing.T) {
 					"message Hidden {\n  int32 n = 1; // deadset:ignore DS1802\n}\n",
 			}, Settings{})
 			if err == nil {
-				err = report.Validate(r.Report)
+				err = report.Encode(io.Discard, r.Report)
 			}
 			if class.refused {
 				if err == nil {

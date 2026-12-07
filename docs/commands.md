@@ -103,7 +103,7 @@ The census follows the contract's [census schema](https://github.com/cplieger/de
 - A command is a name deadset looks up on `PATH`, or an absolute path. A relative path is refused.
 - A run invokes every entry that claims a language in scope, two entries for one language included. A language in scope that no entry claims ends the run with exit code 2.
 - An entry whose command finds no file, or does not start, ends the run with exit code 3 and `run failure: missing-analyzer`. deadset never downloads an analyzer.
-- Before any analysis, deadset runs each analyzer's `describe` command. It admits an analyzer that names itself as its entry does, claims every language the run hands it, and reads a report schema version deadset accepts. The analyzer must also record a pass of the contract's conformance corpus. Any other ends the run with exit code 3 and `run failure: unadmitted-analyzer`.
+- An analyzer's report must name the analyzer as its entry does and claim every language the run hands it. Any other report ends the run with exit code 3 and `run failure: product-fault`.
 - An analyzer that exits with 2 has refused its own invocation or the configuration it was given. The run exits with 2 and names that analyzer after the lines it printed. deadset does not print its own usage text then, since its command line was not at fault.
 
 Each analyzer runs as a separate process, in the deepest directory that holds the target and every consumer. The analyzers are separate programs with their own releases. deadset parses no source itself. Every finding comes from an analyzer's report, except `DS9005`, the stale edge the merge reports. Each analyzer is handed every configured root, so one analyzer can report a root unmatched (`DS9004`) that another matched. The merge drops every `DS9004` finding for a root that an analyzer reading it matched: an analyzer of the language the root's prefix names, or any analyzer for a root with no language prefix. deadset makes no network request.
@@ -112,7 +112,7 @@ Each analyzer runs as a separate process, in the deepest directory that holds th
 
 Standard output carries the `text` and `github` formats, in the order `--formats` lists them. The `text` format ends with a line that counts the findings `--min-confidence` left out, when it left any out. Next come one line per analyzer that ran, with its version and the sha256 of its binary, and the summary line. Last come the path of each format written as a file, and, when a finding fails the run, one remediation line for each kind of thing the failing findings are about, counting those `reporters.max_findings` leaves out of the list: a declaration, a part of one, an import, a file, a dependency or a configuration record. Each line names the change that removes such a finding and the suppressions that can name it. A file or a configuration record has none, so its line offers no inline directive or `deadset-ignore.json` entry.
 
-Standard error names the run directory, the count of stale suppressions when there are any, and the verdict when `--exit-code=off` hid it. What each analysis printed follows the run directory line, in analyzer name order, without its failure lines. Each line an analyzer printed, from its `describe` verb or its analysis, opens with the analyzer's name, a colon and a space, as in `deadset-go: <line>`, so no analyzer line can open with a failure prefix.
+Standard error names the run directory, the count of stale suppressions when there are any, and the verdict when `--exit-code=off` hid it. What each analysis printed follows the run directory line, in analyzer name order, without its failure lines. Each line an analyzer printed opens with the analyzer's name, a colon and a space, as in `deadset-go: <line>`, so no analyzer line can open with a failure prefix.
 
 A run that ends with exit code 3 then prints exactly one class line. It opens with `setup failure: <class>:` for a cause in the project, or with `run failure: <class>:` for a cause in the environment or an analyzer, and names what failed and the fix. Each further failure follows on its own line as `<class>: <detail>`, with no prefix. When analyzers fail, the class line is that of the first failing analyzer in the provider list: the class line it printed when it ended with 3, or else deadset's own failure for it. Every other failure line the analyzers that ended with 3 printed follows without its prefix. An analyzer that ends with 3 and prints no class line, and any error deadset has no class for, is `run failure: product-fault`. An interrupt or a termination signal stops every analyzer and ends the run with `run failure: interrupted-run`.
 
@@ -125,7 +125,6 @@ A run directory belongs to one run, and no file in it is ever overwritten. It ho
 | File | Contents |
 | --- | --- |
 | `scope.json` | The scope the run declared, with every path absolute |
-| `describe.<analyzer>.json` | What the analyzer printed for `describe` |
 | `config.<analyzer>.json` | The configuration the analyzer was handed |
 | `scope.<analyzer>.json` | The scope of an analyzer handed only some of the consumers |
 | `report.<analyzer>.json` | The analyzer's report |

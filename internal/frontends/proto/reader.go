@@ -35,8 +35,7 @@ type Input struct {
 	// whether the run reads a plugin's output.
 	Analyzed []vocab.Language
 
-	Conformance report.Conformance
-	Settings    Settings
+	Settings Settings
 }
 
 // Result is what one reading wrote.

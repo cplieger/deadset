@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
-import { corpusLock, ROOT } from "../__test-helpers__/fixtures.ts";
+import { contractDocument, ROOT } from "../__test-helpers__/fixtures.ts";
 import * as library from "./index.ts";
 
 const SEMANTIC_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/u;
@@ -173,7 +173,7 @@ describe("the Contract version", () => {
     expect(CONTRACT_VERSION).toMatch(SEMANTIC_VERSION);
   });
 
-  it("is the one the pinned Contract release carries", () => {
-    expect(corpusLock().contract_version).toBe(CONTRACT_VERSION);
+  it("is the one the repository's Contract carries", () => {
+    expect(contractDocument("contract.json")["contract_version"]).toBe(CONTRACT_VERSION);
   });
 });

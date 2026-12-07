@@ -21,14 +21,8 @@ import (
 // The corpus run is a package of its own so that its test binary runs beside the
 // command's, which a shared package would run one after the other.
 
-// goldenVariable is the gate that rewrites the committed results document, and
-// goldenCommand the invocation a failure names.
-const (
-	goldenVariable = "UPDATE_GOLDEN"
-	goldenCommand  = "UPDATE_GOLDEN=1 go test . -run TestConformanceCorpus"
-	resultsFile    = "conformance-results.json"
-	product        = "deadset-go"
-)
+// product is the command's name, which the command-line vectors name.
+const product = "deadset-go"
 
 // corpusJobs is how many fixtures the corpus run answers at once. A fixture's
 // analyses mostly wait on the go command each starts, whose start-up and reads of
@@ -38,7 +32,7 @@ var corpusJobs = 4 * runtime.GOMAXPROCS(0)
 
 // processVariable set to 1 has the corpus run answer through the built command,
 // one process per invocation, rather than through its host, against the same
-// committed document, so the binary a release ships answers the corpus too. The
+// corpus, so the binary a release ships answers the corpus too. The
 // weekly properties job sets it.
 const processVariable = "DEADSET_CORPUS_PROCESS"
 
@@ -106,30 +100,16 @@ func corpusAnalyzer() corpus.Analyzer {
 	return corpus.Analyzer{InProcess: analyzer.Invoke, Language: string(vocab.Go)}
 }
 
-// TestConformanceCorpus answers the pinned corpus through [corpusAnalyzer], and
-// holds the run to the committed results document.
+// TestConformanceCorpus answers the corpus through [corpusAnalyzer] and fails on
+// every failed fixture or expectation and every finding no expectation names.
 func TestConformanceCorpus(t *testing.T) {
 	t.Parallel()
-	var gaps corpus.Gaps
-	if err := corpus.DecodeStrict(Gaps, &gaps); err != nil {
-		t.Fatalf("Setup: decode conformance.json: %v", err)
-	}
 	results, err := corpus.Run(t.Context(), contract.Corpus(),
 		corpusAnalyzer(),
-		corpus.Options{Gaps: gaps.Gaps, Jobs: corpusJobs, Scratch: sandbox.Dir(t)})
+		corpus.Options{Jobs: corpusJobs, Scratch: sandbox.Dir(t)})
 	if err != nil {
-		t.Fatalf("corpus.Run = %v, want the results document", err)
+		t.Fatalf("corpus.Run = %v, want the results", err)
 	}
-	got, err := corpus.Encode(results)
-	if err != nil {
-		t.Fatalf("corpus.Encode: %v", err)
-	}
-	if os.Getenv(goldenVariable) == "1" {
-		if err := sandbox.WriteGolden(resultsFile, got, 0o600); err != nil {
-			t.Fatalf("write %s: %v", resultsFile, err)
-		}
-	}
-
 	for _, row := range results.Fixtures {
 		if row.Result == corpus.Pending {
 			continue
@@ -138,7 +118,7 @@ func TestConformanceCorpus(t *testing.T) {
 			t.Errorf("%s: %s", row.Fixture, row.Message)
 		}
 		for _, held := range row.Expectations {
-			if held.Result == corpus.Fail || held.Message == corpus.StaleGap {
+			if held.Result == corpus.Fail {
 				t.Errorf("%s %s %s: %s", row.Fixture, held.Symbol, held.Result, held.Message)
 			}
 		}
@@ -148,19 +128,6 @@ func TestConformanceCorpus(t *testing.T) {
 	}
 	if results.Result != corpus.Pass {
 		t.Errorf("the corpus result is %s, want pass", results.Result)
-	}
-	if err := corpus.Validate(corpus.ResultsSchemaPath, got); err != nil {
-		t.Errorf("the results document does not meet %s: %v", corpus.ResultsSchemaPath, err)
-	}
-	fixtures, err := corpus.Load(contract.Corpus())
-	if err != nil {
-		t.Fatalf("Setup: corpus.Load: %v", err)
-	}
-	for _, err := range corpus.Unanswered(fixtures, results, gaps.Gaps) {
-		t.Error(err)
-	}
-	if !bytes.Equal(Results, got) {
-		t.Errorf("%s differs from this run (regenerate with %s)", resultsFile, goldenCommand)
 	}
 }
 

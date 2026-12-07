@@ -1,9 +1,0 @@
-{
-  "symbols": {
-    "Live": { "file": "target/catalog.ts", "line": 2 },
-    "Seed": { "file": "target/catalog.ts", "line": 7 },
-    "NewService": { "file": "target/support/service.ts", "line": 5 },
-    "Open": { "file": "target/support/store.ts", "line": 5 },
-    "Unused": { "file": "target/support/store.ts", "line": 10 }
-  }
-}

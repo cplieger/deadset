@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
 )
 
@@ -22,8 +23,8 @@ func TestDecodeReadsEveryExampleReportBack(t *testing.T) {
 	t.Parallel()
 
 	documents := map[string]fs.FS{}
-	for _, name := range glob(t, contract.Examples(), "examples/reports/*.json") {
-		documents[name] = contract.Examples()
+	for _, name := range glob(t, contracttest.Examples(), "examples/reports/*.json") {
+		documents[name] = contracttest.Examples()
 	}
 	for _, name := range glob(t, contract.Vectors(), "vectors/baseline/*/report.json") {
 		documents[name] = contract.Vectors()
@@ -114,11 +115,11 @@ func TestEncodeWritesEveryCharacterStrictJSONLeavesUnescapedAsItIs(t *testing.T)
 func TestDecodeReadsEveryExampleFindingBack(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range glob(t, contract.Examples(), "examples/findings/*.json") {
+	for _, name := range glob(t, contracttest.Examples(), "examples/findings/*.json") {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			body := read(t, contract.Examples(), name)
+			body := read(t, contracttest.Examples(), name)
 			decoded, err := decodeFinding(body)
 			if err != nil {
 				t.Fatalf("decodeFinding(%s) = %v, want a finding", name, err)
@@ -149,7 +150,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 			InstancePath string `json:"instance_path"`
 		} `json:"negatives"`
 	}
-	if err := json.Unmarshal(read(t, contract.Examples(), "examples/negatives/index.json"), &index); err != nil {
+	if err := json.Unmarshal(read(t, contracttest.Examples(), "examples/negatives/index.json"), &index); err != nil {
 		t.Fatalf("Setup: decode examples/negatives/index.json: %v", err)
 	}
 	decoders := map[string]func([]byte) error{
@@ -172,7 +173,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 		t.Run(row.File, func(t *testing.T) {
 			t.Parallel()
 
-			err := decode(read(t, contract.Examples(), "examples/negatives/"+row.File))
+			err := decode(read(t, contracttest.Examples(), "examples/negatives/"+row.File))
 			var refused *document.Error
 			if !errors.As(err, &refused) {
 				t.Fatalf("decoding %s = %v, want an *document.Error refusing %s at %q", row.File, err, row.Constraint, row.InstancePath)

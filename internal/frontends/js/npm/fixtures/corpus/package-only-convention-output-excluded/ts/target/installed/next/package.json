@@ -1,8 +1,0 @@
-{
-  "name": "next",
-  "version": "16.0.0",
-  "private": true,
-  "bin": {
-    "next": "bin/next.js"
-  }
-}

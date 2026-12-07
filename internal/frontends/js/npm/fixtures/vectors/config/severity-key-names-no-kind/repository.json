@@ -1,4 +1,0 @@
-{
-  "target": { "kind": "application" },
-  "severity": { "DS2999": "warn" }
-}

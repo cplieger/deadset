@@ -43,18 +43,6 @@ func Decode(data []byte) (*Report, error) {
 	return &read, nil
 }
 
-// Validate refuses, as [Decode] would, a report built in memory.
-func Validate(r *Report) error {
-	encoded, err := marshal(r)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	if err := check(encoded); err != nil {
-		return err
-	}
-	return r.listsEveryComponent()
-}
-
 // Encode writes r in the encoding every report is compared in: two spaces of
 // indentation, every object's members in the schema's order, no character
 // escaped that strict JSON does not require escaped, and one trailing line

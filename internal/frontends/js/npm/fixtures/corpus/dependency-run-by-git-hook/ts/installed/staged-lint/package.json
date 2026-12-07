@@ -1,8 +1,0 @@
-{
-  "name": "staged-lint",
-  "private": true,
-  "version": "1.0.0",
-  "bin": {
-    "staged-lint": "cli.js"
-  }
-}

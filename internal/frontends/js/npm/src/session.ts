@@ -99,7 +99,7 @@ export function batched<T, A>(
 
 /** How a run opens its compiler client. */
 export interface EngineOptions {
-  /** Collect per-request timing, which the calibration record reads. */
+  /** Collect per-request timing. */
   readonly collectTiming: boolean;
   /**
    * The component files every snapshot reads. Present, every configuration a snapshot opens

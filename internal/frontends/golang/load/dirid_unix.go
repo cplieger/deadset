@@ -28,6 +28,3 @@ func idOf(path string, info fs.FileInfo) dirID {
 	}
 	return resolvedID(path)
 }
-
-// listedLink is false: a listing here gives a link as a link.
-func listedLink(string) bool { return false }

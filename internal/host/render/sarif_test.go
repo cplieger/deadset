@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -433,7 +433,7 @@ func TestSARIFPlacesAStaleSuppressionNamingNoAnalyzerInTheMergesRun(t *testing.T
 func TestSARIFOfAReportMergedFromNoneIsTheMergesRunAlone(t *testing.T) {
 	t.Parallel()
 
-	data, err := contract.Examples().ReadFile("examples/reports/merged-from-none.json")
+	data, err := contracttest.Examples().ReadFile("examples/reports/merged-from-none.json")
 	if err != nil {
 		t.Fatalf("Setup: read the example: %v", err)
 	}

@@ -5,7 +5,6 @@ package protocorpus
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -25,15 +24,12 @@ import (
 const Version = "0.0.0-devel"
 
 // Answer is the proto reader's command line as the corpus runner drives it:
-// describe, analyze and print-retained, answered in process.
+// analyze and print-retained, answered in process.
 func Answer(ctx context.Context, dir string, args []string) (stdout []byte, stderr string, code int) {
 	if len(args) == 0 {
 		return nil, "no verb", vocab.ExitUsage
 	}
 	switch args[0] {
-	case "describe":
-		out, _ := json.Marshal(map[string]any{"name": schema.Name, "version": Version}) //nolint:errchkjson // strings only
-		return out, "", vocab.ExitClean
 	case "print-retained":
 		return nil, "", vocab.ExitClean
 	case "analyze":
@@ -61,12 +57,7 @@ func analyze(ctx context.Context, dir string, args []string, stderr io.Writer) i
 		fmt.Fprintln(stderr, err)
 		return vocab.ExitUsage
 	}
-	conformance, err := schema.Conformance()
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return vocab.ExitFailure
-	}
-	result, err := schema.Read(ctx, &schema.Input{Target: filepath.Join(dir, *target), Root: *target, Version: Version, Conformance: conformance, Settings: settings})
+	result, err := schema.Read(ctx, &schema.Input{Target: filepath.Join(dir, *target), Root: *target, Version: Version, Settings: settings})
 	var setup *schema.SetupError
 	switch {
 	case errors.As(err, &setup):

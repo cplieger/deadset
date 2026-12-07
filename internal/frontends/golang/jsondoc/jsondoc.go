@@ -1,7 +1,7 @@
 // Package jsondoc reads and writes the one-value JSON documents the analyzer
 // handles: it reads a document within a size bound, decodes one the Contract
-// declares a schema for, and encodes the resolved configuration and the
-// describe document, each one value with a closing newline.
+// declares a schema for, and encodes the resolved configuration, one value
+// with a closing newline.
 //
 // A string escapes what strict JSON requires and the line and paragraph separators,
 // and writes every other character as itself, `<`, `>` and `&` included: a document

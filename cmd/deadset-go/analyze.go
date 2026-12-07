@@ -119,10 +119,7 @@ func analyze(ctx context.Context, dir string, args []string, stderr io.Writer) i
 	if code != vocab.ExitClean {
 		return code
 	}
-	self, err := selfOf()
-	if err != nil {
-		return fail(stderr, err)
-	}
+	self := selfOf()
 	found, err := findingsOf(ctx, req)
 	if err != nil {
 		return failed(ctx, stderr, err)

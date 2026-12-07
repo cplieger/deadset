@@ -282,5 +282,3 @@ Every configured root and every configured root pattern that named no symbol of 
 | `DS1503` | `redundant-export-keyword` | The kind applies to TypeScript and JavaScript, which this analyzer does not read. |
 | `DS9005` | `stale-cross-language-edge` | An edge has two sides and this analyzer evaluates one. It publishes its side as an edge evaluation and the orchestrator's merge reports the code. |
 | `DS9006` | `unmatched-configured-declaration` | The configuration keys whose entries name a declaration are the TypeScript analyzer's, and no key of the `go` section names one. |
-
-The gaps this analyzer declares against the conformance corpus are in [conformance.md](conformance.md).

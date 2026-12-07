@@ -697,27 +697,6 @@ describe("the per-symbol reference accessors", () => {
   });
 });
 
-describe("the default batch cap", () => {
-  const record = JSON.parse(
-    readFileSync(join(ROOT, "docs", "batch-cap-calibration.json"), "utf8"),
-  ) as { chosenDefault: number; caps: readonly (number | string)[] };
-
-  it("is the cap the calibration record chose", () => {
-    expect(
-      record.chosenDefault,
-      "the default is read off the committed measurements, so moving one without the other " +
-        "leaves the code taking a cap no run measured",
-    ).toBe(DEFAULT_BATCH_CAP);
-  });
-
-  it("is one of the values the sweep measured", () => {
-    expect(
-      record.caps,
-      "a chosen default the sweep never ran is a number, not a reading",
-    ).toContain(DEFAULT_BATCH_CAP);
-  });
-});
-
 /** An application whose entry builds a module URL in each form, and two that load nothing. */
 const MODULE_URLS: Readonly<Record<string, string>> = {
   "package.json": '{ "name": "@example/app", "type": "module", "main": "./main.ts" }\n',

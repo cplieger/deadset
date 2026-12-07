@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 )
 
 // compiled compiles one of the Contract's schemas from the published tree.
@@ -44,18 +45,17 @@ func TestCheckAcceptsEveryExample(t *testing.T) {
 		"examples/reports":  "contract/report.schema.json",
 		"examples/findings": "contract/finding.schema.json",
 		"examples/scope":    "contract/scope.schema.json",
-		"examples/describe": "contract/describe.schema.json",
 		"examples/edges":    "contract/edges.schema.json",
 		"examples/facts":    "contract/facts.schema.json",
 		"examples/census":   "contract/census.schema.json",
 	} {
 		s := compiled(t, name)
-		files, err := fs.Glob(contract.Examples(), dir+"/*.json")
+		files, err := fs.Glob(contracttest.Examples(), dir+"/*.json")
 		if err != nil || len(files) == 0 {
 			t.Fatalf("Setup: list %s: %v, %d found", dir, err, len(files))
 		}
 		for _, file := range files {
-			body, err := contract.Examples().ReadFile(file)
+			body, err := contracttest.Examples().ReadFile(file)
 			if err != nil {
 				t.Fatalf("Setup: read %s: %v", file, err)
 			}
@@ -78,7 +78,7 @@ type negative struct {
 func TestCheckRefusesEveryNegativeAtItsConstraint(t *testing.T) {
 	t.Parallel()
 
-	body, err := contract.Examples().ReadFile("examples/negatives/index.json")
+	body, err := contracttest.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("Setup: read the negatives index: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestCheckRefusesEveryNegativeAtItsConstraint(t *testing.T) {
 		t.Fatalf("Setup: decode the negatives index: %v, %d rows", err, len(index.Negatives))
 	}
 	for _, row := range index.Negatives {
-		document, err := contract.Examples().ReadFile(path.Join("examples/negatives", row.File))
+		document, err := contracttest.Examples().ReadFile(path.Join("examples/negatives", row.File))
 		if err != nil {
 			t.Fatalf("Setup: read %s: %v", row.File, err)
 		}

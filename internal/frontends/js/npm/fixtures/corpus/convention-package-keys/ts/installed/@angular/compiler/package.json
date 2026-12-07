@@ -1,6 +1,0 @@
-{
-  "name": "@angular/compiler",
-  "version": "20.999.0",
-  "private": true,
-  "main": "./index.js"
-}

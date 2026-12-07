@@ -11,12 +11,7 @@
     ],
     "schema_versions_accepted": [
       "9.0.0"
-    ],
-    "conformance": {
-      "corpus_version": "7.0.0",
-      "result": "pass",
-      "digest": "sha256:6f3ec32716440839d537ebca9502e2208ab32c6d61c461521aa0734726815a90"
-    }
+    ]
   },
   "target": {
     "kind": "mixed",

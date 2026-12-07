@@ -17,7 +17,7 @@ import (
 // left none pending. Admission has passed, so every input names one target,
 // one analyzer name, and one entry under each id across each pair of id-keyed
 // arrays.
-func envelope(ordered []Input, accepted []string, caller *Caller, carried *records, target report.Target) *report.Report {
+func envelope(ordered []Input, caller *Caller, carried *records, target report.Target) *report.Report {
 	// Non-nil, because omitzero drops a nil merged_from and a report without
 	// one reads as an analyzer's own.
 	held := gathered{mergedFrom: []report.InputReport{}}
@@ -36,8 +36,7 @@ func envelope(ordered []Input, accepted []string, caller *Caller, carried *recor
 			Name:                   caller.Name,
 			Version:                caller.Version,
 			Languages:              held.languages,
-			SchemaVersionsAccepted: slices.Clone(accepted),
-			Conformance:            caller.Conformance,
+			SchemaVersionsAccepted: vocab.SchemaVersions(),
 		},
 		MergedFrom:             held.mergedFrom,
 		Target:                 target,

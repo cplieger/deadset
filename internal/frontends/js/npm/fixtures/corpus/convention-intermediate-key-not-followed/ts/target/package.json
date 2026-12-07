@@ -1,9 +1,0 @@
-{
-  "name": "@example/target",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "devDependencies": {
-    "nuxt": "4.999.0"
-  }
-}

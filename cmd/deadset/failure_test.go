@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -16,7 +15,6 @@ import (
 	"unicode"
 
 	"github.com/cplieger/deadset/v2/internal/plan"
-	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -277,7 +275,7 @@ func TestEveryFailurePrintsOneClassLine(t *testing.T) {
 		{
 			name: "error-no-class-names", setup: goRun,
 			cmd: func(*testing.T) *command {
-				return &command{open: func(*plan.Source, string, io.Writer) (source.Source, error) {
+				return &command{open: func(*plan.Source, string) (source.Source, error) {
 					return nil, errors.New("the opener broke")
 				}}
 			},
@@ -340,10 +338,6 @@ type interrupting struct{ name string }
 
 func (s *interrupting) Name() string { return s.name }
 
-func (*interrupting) Admit(ctx context.Context, kept rundir.Entry, _ []string) error {
-	return kept.WriteDescribe(ctx, []byte("{}"))
-}
-
 func (s *interrupting) Produce(ctx context.Context, _ source.Files) source.Outcome {
 	if err := interruptSelf(); err != nil {
 		return source.Outcome{Analyzer: s.name, Err: err, Exit: -1}
@@ -356,7 +350,7 @@ func (s *interrupting) Produce(ctx context.Context, _ source.Files) source.Outco
 // signal. It is not parallel: the interrupt reaches the whole process.
 func TestAnInterruptedRunFailsWithInterruptedRun(t *testing.T) {
 	target, runDir := goTarget(t, []provider{both[0]}, "")
-	cmd := &command{open: func(planned *plan.Source, _ string, _ io.Writer) (source.Source, error) {
+	cmd := &command{open: func(planned *plan.Source, _ string) (source.Source, error) {
 		return &interrupting{name: planned.Entry.Name}, nil
 	}}
 	got := analyzeWith(t, cmd, target, runDir)
@@ -372,11 +366,11 @@ func TestAnInterruptKeepsAnEarlierAnalyzerFailure(t *testing.T) {
 	writeFile(t, filepath.Join(target, "tsconfig.json"), []byte("{}\n"))
 	printed := "setup failure: missing-module: main.go:3: example.com/app/gen names a module nothing provides; run go generate\n"
 	failing := stubs(t, map[string]stub{"deadset-go": {exit: 3, err: exited("deadset-go", 3), printed: printed}})
-	cmd := &command{open: func(planned *plan.Source, dir string, diagnostics io.Writer) (source.Source, error) {
+	cmd := &command{open: func(planned *plan.Source, dir string) (source.Source, error) {
 		if planned.Entry.Name == "deadset-ts" {
 			return &interrupting{name: planned.Entry.Name}, nil
 		}
-		return failing.open(planned, dir, diagnostics)
+		return failing.open(planned, dir)
 	}}
 	got := analyzeWith(t, cmd, target, runDir)
 	if got.code != vocab.ExitFailure {
@@ -389,7 +383,7 @@ func TestAnInterruptKeepsAnEarlierAnalyzerFailure(t *testing.T) {
 func TestAnAnalyzerEndingAnInterruptedRunWithItsClassLineKeepsIt(t *testing.T) {
 	dir := t.TempDir()
 	started := filepath.Join(dir, "started")
-	analyzer := scriptedAnalyzer(t, dir, "deadset-go", []string{"go"}, strings.Join([]string{
+	analyzer := scriptedAnalyzer(t, dir, strings.Join([]string{
 		"sleep 60 & sleeper=$!",
 		`trap 'kill "$sleeper"; echo "run failure: interrupted-run: deadset-go stopped on an interrupt; run it again" >&2; exit 3' INT`,
 		": > '" + started + "'",

@@ -248,7 +248,6 @@ var runners = map[string][]string{
 	"analyze_test.go":                {"invokedIn", "processIn"},
 	"budget_test.go":                 {"commandBinary"},
 	"case_variant_test.go":           {"invokedIn"},
-	"conformance_test.go":            {"commandBinary"},
 	"explain_test.go":                {"invokedIn"},
 	"facts_schema_reads_test.go":     {"invokedIn"},
 	"findings_ledger_test.go":        {"invokedIn"},

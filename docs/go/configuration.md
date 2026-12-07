@@ -94,7 +94,6 @@ The severity of `DS9003` and `DS9004` is fixed. A severity key naming either cod
 | `print-config` | Prints the resolved configuration with the source of every setting |
 | `print-roots` | Prints the resolved root set |
 | `print-retained` | Prints every symbol an exemption held back, with the classes that held it |
-| `describe` | Prints the analyzer, the contract version, the schema versions and the conformance record as JSON |
 | `version` | Prints the analyzer version and the contract version |
 
 Every verb that resolves a configuration takes `--target` for the target root, `--config` and `--central` for the two configuration files, and `--min-confidence`. `analyze` and `explain` also take `--scope` for the scope document naming the target and its declared consumers.

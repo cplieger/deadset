@@ -9,13 +9,6 @@
       "violates": "the languages to analyze name one contract/languages.json does not list, and an analysis names only a language the suite analyzes"
     },
     {
-      "file": "analyzer-conformance-absent.json",
-      "schema": "contract/report.schema.json",
-      "constraint": "required",
-      "instance_path": "/analyzer",
-      "violates": "the analyzer object omits conformance, so the report records no conformance pass"
-    },
-    {
       "file": "census-languages-empty.json",
       "schema": "contract/census.schema.json",
       "constraint": "minItems",
@@ -42,20 +35,6 @@
       "constraint": "minItems",
       "instance_path": "/configurations",
       "violates": "the report names no configuration, so no finding could name one it holds in"
-    },
-    {
-      "file": "describe-conformance-null.json",
-      "schema": "contract/describe.schema.json",
-      "constraint": "type",
-      "instance_path": "/conformance",
-      "violates": "the describe document writes conformance as null, where an analyzer that records no conformance run omits the member"
-    },
-    {
-      "file": "describe-unknown-member.json",
-      "schema": "contract/describe.schema.json",
-      "constraint": "additionalProperties",
-      "instance_path": "",
-      "violates": "the describe document carries a target, a member the closed key list does not declare"
     },
     {
       "file": "edge-evaluation-dead-without-finding.json",

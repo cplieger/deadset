@@ -133,7 +133,7 @@ func (f *fixture) report(ctx context.Context) (*report.Report, error) {
 			return
 		}
 		req.RunDir = dir
-		f.envelope, f.reportErr = reportOf(ctx, req, corpusAnswered())
+		f.envelope, f.reportErr = reportOf(ctx, req, selfOf())
 	})
 	return f.envelope, f.reportErr
 }

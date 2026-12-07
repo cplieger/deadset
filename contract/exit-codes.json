@@ -135,12 +135,6 @@
           "fix": "Name the provider entry and its command, and tell the user to install the analyzer or to correct the command."
         },
         {
-          "class": "unadmitted-analyzer",
-          "products": ["deadset"],
-          "meaning": "An analyzer the run would run is not admitted: its describe verb fails or prints no document the describe schema admits, the description names another analyzer, does not claim every language the run hands it, reads no report schema version the run accepts or records no conformance pass, or an acquired artifact's digest does not match the digest its provider entry names.",
-          "fix": "Name the analyzer and the check it fails, and tell the user to install a release of it the run admits."
-        },
-        {
           "class": "unresolved-edge",
           "products": ["deadset"],
           "meaning": "A pending finding met no evaluation of its edge's other side at the merge, because no analyzer of the run evaluated that side.",

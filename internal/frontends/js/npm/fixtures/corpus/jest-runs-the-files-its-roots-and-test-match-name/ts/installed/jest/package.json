@@ -1,8 +1,0 @@
-{
-  "name": "jest",
-  "version": "29.7.0",
-  "private": true,
-  "bin": {
-    "jest": "./jest.js"
-  }
-}

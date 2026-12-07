@@ -1,9 +1,0 @@
-on: push
-env:
-  RELEASE_SOURCE: src/versions.ts
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      # re-tags the newest builds under fresh pre-release versions
-      - run: echo ok

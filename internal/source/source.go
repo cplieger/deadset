@@ -8,9 +8,8 @@
 // read at all. An absent report, a report that does not decode, and a
 // cancelled run each leave the run with no report from that source, and [Run]
 // then returns no report from any source. Every refusal of a read is an
-// [*Error] naming the provider entry and the report path, and every refusal of
-// a handshake a [*HandshakeError] naming the provider entry and its command,
-// each wrapped in the class of failure it is where it names one.
+// [*Error] naming the provider entry and the report path, wrapped in the class
+// of failure it is where it names one.
 package source
 
 import (
@@ -23,7 +22,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -33,11 +31,6 @@ type Source interface {
 	// in-process reader's. It keys the source's files in the run directory,
 	// and its report names it as its analyzer.
 	Name() string
-
-	// Admit runs the handshake before any analysis: it keeps what the
-	// source described itself as at kept's describe file, and refuses a
-	// source that reads none of the accepted report schema versions.
-	Admit(ctx context.Context, kept rundir.Entry, accepted []string) error
 
 	// Produce analyzes and returns the outcome: the report, or the refusal
 	// of its read.

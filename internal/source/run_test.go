@@ -11,7 +11,6 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -24,8 +23,6 @@ type stub struct {
 }
 
 func (s *stub) Name() string { return s.out.Analyzer }
-
-func (*stub) Admit(context.Context, rundir.Entry, []string) error { return nil }
 
 func (s *stub) Produce(context.Context, source.Files) source.Outcome {
 	s.started.Done()

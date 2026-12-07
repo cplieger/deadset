@@ -11,7 +11,8 @@ const REPORTS = ["sarif", "baseline"].flatMap((family) =>
     .map((entry) => `vectors/${family}/${entry.name}/report.json`),
 );
 
-const read = (path: string): unknown => JSON.parse(readFileSync(fixture(path), "utf8"));
+const read = (path: string): unknown =>
+  JSON.parse(readFileSync(fixture(...path.split("/")), "utf8"));
 
 interface Negative {
   readonly file: string;

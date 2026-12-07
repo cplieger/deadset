@@ -52,8 +52,6 @@ type Options struct {
 	// Scratch is the directory each fixture's scratch copy is made in; the
 	// system's temporary directory when empty.
 	Scratch string
-	// Gaps are the capabilities the product declares it declines.
-	Gaps []GapRow
 	// Fixtures names the fixtures to answer; every selected one when empty.
 	Fixtures []string
 	// Jobs is how many fixtures run at once; one when below one.
@@ -66,12 +64,7 @@ const (
 	renderingDir  = "rendering"
 	runnerReason  = "Written by the conformance run to check that the finding it names is suppressed."
 	ignoreSummary = "The adjudications the conformance run writes for its suppression phase."
-	typeErrorCap  = "type-error-skips"
 )
-
-// StaleGap is the message of a gap row whose expectation the analyzer answers as
-// written, which a product removes the declared gap for.
-const StaleGap = "the analyzer answers this expectation as written, and a declared gap covers it"
 
 // verbAnalyze is the verb every analysis of a fixture runs.
 const verbAnalyze = "analyze"
@@ -85,15 +78,10 @@ func fixtureError(format string, args ...any) error {
 
 // Run answers every fixture of the corpus in fsys that lists the analyzer's
 // language through the analyzer's command line, in two phases, and returns the
-// results document. The product's name and version are what its describe verb
-// prints. An error means the run itself could not proceed; a fixture the runner
+// results. An error means the run itself could not proceed; a fixture the runner
 // could not complete is a failed row.
 func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*Results, error) {
 	doc, err := ReadDocument(fsys)
-	if err != nil {
-		return nil, err
-	}
-	product, err := describe(ctx, analyzer)
 	if err != nil {
 		return nil, err
 	}
@@ -123,11 +111,7 @@ func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	results := &Results{
-		CorpusVersion: doc.CorpusVersion,
-		Product:       Product{Name: product.Name, Version: product.Version, Language: analyzer.Language},
-		Fixtures:      rows,
-	}
+	results := &Results{Language: analyzer.Language, Fixtures: rows}
 	results.tally()
 	return results, nil
 }
@@ -153,25 +137,6 @@ func selectFixtures(fsys fs.FS, doc *Document, language string, named []string) 
 		}
 	}
 	return selected, nil
-}
-
-// describe reads the product's name and version from its describe verb.
-func describe(ctx context.Context, analyzer Analyzer) (*GapProduct, error) {
-	out, stderr, code, err := invoke(ctx, analyzer, "", "", "describe")
-	if err != nil {
-		return nil, err
-	}
-	if code != vocab.ExitClean {
-		return nil, fmt.Errorf("describe exited %d: %s", code, strings.TrimSpace(stderr))
-	}
-	var described struct {
-		Name    string `json:"name"`
-		Version string `json:"version"`
-	}
-	if err := json.Unmarshal(out, &described); err != nil {
-		return nil, fmt.Errorf("describe: %w", err)
-	}
-	return &GapProduct{Name: described.Name, Version: described.Version}, nil
 }
 
 // invoke runs one verb of the analyzer in dir and returns its standard output,
@@ -320,7 +285,7 @@ func (r *runner) answer(ctx context.Context, fixture *Fixture) (FixtureResult, e
 		return FixtureResult{}, fixtureError("the analyses changed a file of the rendering")
 	}
 	for i := range rows {
-		decide(&rows[i], &held[i], r.options.Gaps, fixture.Name)
+		decide(&held[i])
 	}
 	return r.fixtureResult(fixture, sites, first, held), nil
 }
@@ -366,11 +331,8 @@ func Render(fixture *Fixture, language, dir string) ([]string, error) {
 // fixture-level members its first report answers.
 func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, first *analysis, held []ExpectationResult) FixtureResult {
 	rendering := fixture.Renderings[r.analyzer.Language]
-	expect, manifest, gaps := &fixture.Expect, &rendering.Manifest, r.options.Gaps
+	expect, manifest := &fixture.Expect, &rendering.Manifest
 	unexpected := unexpectedOf(first.report, expect, sites)
-	rowsDeclined := slices.ContainsFunc(slices.Concat(conventionNames(expect), expect.DisabledConventions), func(name string) bool {
-		return coversFixture(gaps, fixture.Name, name)
-	})
 	var messages []string
 	sides := map[string]string{}
 	if data, held := rendering.Files[edgesDocumentPath]; held {
@@ -383,9 +345,9 @@ func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, firs
 		edgeDifferences(expect, manifest, sides, first.report),
 		factsDifferences(expect, manifest, r.analyzer.Language, first.facts),
 		notBuiltDifference(manifest, first.report),
-		skipDifferences(expect, manifest, first.report, coversFixture(gaps, fixture.Name, typeErrorCap)),
+		skipDifferences(expect, manifest, first.report),
 		noteDifferences(expect, first.report),
-		conventionDifferences(expect, first.report, rowsDeclined),
+		conventionDifferences(expect, first.report),
 		inEffectDifference(expect, first.report),
 	} {
 		if message != "" {
@@ -393,21 +355,10 @@ func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, firs
 		}
 	}
 	result := Pass
-	switch {
-	case len(unexpected) > 0 || len(messages) > 0 || slices.ContainsFunc(held, func(row ExpectationResult) bool { return row.Result == Fail }):
+	if len(unexpected) > 0 || len(messages) > 0 || slices.ContainsFunc(held, func(row ExpectationResult) bool { return row.Result == Fail }) {
 		result = Fail
-	case rowsDeclined || slices.ContainsFunc(held, func(row ExpectationResult) bool { return row.Result == gap }):
-		result = gap
 	}
 	return FixtureResult{Fixture: fixture.Name, Result: result, Expectations: held, Unexpected: unexpected, Message: strings.Join(messages, "; ")}
-}
-
-func conventionNames(expect *Expectation) []string {
-	names := make([]string, 0, len(expect.ConventionsApplied))
-	for _, row := range expect.ConventionsApplied {
-		names = append(names, row.Name)
-	}
-	return names
 }
 
 // writeRendering writes the rendering's files below dir, an installed tree under
@@ -767,9 +718,6 @@ func (r *runner) setupFixture(ctx context.Context, at *scratch, name string, wan
 	row := FixtureResult{Fixture: name, Result: Pass, Expectations: []ExpectationResult{}, Unexpected: []Unexpected{}}
 	if message := setupFailureDifference(want, code, stderr, findings); message != "" {
 		row.Result, row.Message = Fail, message
-		if coversFixture(r.options.Gaps, name, want.Class) {
-			row.Result = gap
-		}
 	}
 	return row, nil
 }
@@ -802,10 +750,9 @@ func setupFailureDifference(want *SetupFailure, code int, stderr string, finding
 	return strings.Join(held, "; ")
 }
 
-// decide sets one row's outcome: a gap wherever a declared gap covers a
-// capability the row exercises, otherwise a pass when the answer matches and the
+// decide sets one row's outcome: a pass when the answer matches and the
 // suppression phase held, and a fail when either does not.
-func decide(row *Row, held *ExpectationResult, gaps []GapRow, fixture string) {
+func decide(held *ExpectationResult) {
 	if held.Message == "" && held.Suppression != nil && (!held.Suppression.Suppressed || held.Suppression.Stale) {
 		held.Message = fmt.Sprintf("the report phase agrees and the suppression phase does not: suppressed is %t and stale is %t",
 			held.Suppression.Suppressed, held.Suppression.Stale)
@@ -813,11 +760,5 @@ func decide(row *Row, held *ExpectationResult, gaps []GapRow, fixture string) {
 	held.Result = Pass
 	if held.Message != "" {
 		held.Result = Fail
-	}
-	if capability := covering(gaps, fixture, row); capability != "" {
-		held.Result, held.Capability = gap, capability
-		if held.Message == "" {
-			held.Message = StaleGap
-		}
 	}
 }

@@ -201,7 +201,7 @@ func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	out, dir := seed(t)
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
 		obj(d, "analyzer")["version"] = "9.9.9"
-		obj(d, "analyzer", "conformance")["digest"] = "sha256:" + strings.Repeat("0", 64)
+		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "7.0.0", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
 		obj(d, "merged_from", 0)["version"] = "0.1.0"
 		obj(d, "merged_from", 0)["digest"] = "sha256:" + strings.Repeat("1", 64)
 		d["generated_at"] = "2026-12-06T00:00:00Z"
@@ -367,7 +367,7 @@ func TestAnAnalyzerReportIsCompared(t *testing.T) {
 	}
 	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) {
 		d["findings"] = []any{}
-		obj(d, "analyzer", "conformance")["corpus_version"] = "0.0.1"
+		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "0.0.1", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
 	})
 	rows, err := compareOut(out, "trio")
 	if err != nil {

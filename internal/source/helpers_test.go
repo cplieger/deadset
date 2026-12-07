@@ -2,7 +2,6 @@ package source_test
 
 import (
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -45,19 +44,13 @@ type fake struct {
 	dir     string
 }
 
-// fakeAnalyzer writes a fake analyzer whose describe verb prints described and
-// whose analyze verb copies written to the path its --report argument names,
-// unless written is nil, and exits with exit.
-func fakeAnalyzer(t *testing.T, described []byte, exit int, written []byte) fake {
+// fakeAnalyzer writes a fake analyzer whose analyze verb copies written to the
+// path its --report argument names, unless written is nil, and exits with exit.
+func fakeAnalyzer(t *testing.T, exit int, written []byte) fake {
 	t.Helper()
 
 	dir := t.TempDir()
 	body := ""
-	if described != nil {
-		describedFile := filepath.Join(dir, "described.json")
-		writeFile(t, describedFile, described)
-		body += fmt.Sprintf("if [ \"$1\" = describe ]; then cat '%s'; echo 'a diagnostic' >&2; exit 0; fi\n", describedFile)
-	}
 	if written != nil {
 		document := filepath.Join(dir, "written.json")
 		writeFile(t, document, written)
@@ -102,13 +95,12 @@ func script(t *testing.T, dir, body string) fake {
 }
 
 // opened is the process source of command as the entry named name, handed
-// languages, running in a fresh directory; diagnostics receives the describe
-// verb's standard error.
-func opened(t *testing.T, name, command string, diagnostics io.Writer, languages ...vocab.Language) *source.Process {
+// languages, running in a fresh directory.
+func opened(t *testing.T, name, command string, languages ...vocab.Language) *source.Process {
 	t.Helper()
 
 	planned := &plan.Source{Entry: config.Provider{Name: name, Command: command}, Languages: languages}
-	p, err := source.Open(planned, t.TempDir(), diagnostics)
+	p, err := source.Open(planned, t.TempDir())
 	if err != nil {
 		t.Fatalf("Setup: Open(%s) = %v", command, err)
 	}

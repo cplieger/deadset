@@ -20,26 +20,11 @@ func askedForFacts(t *testing.T, command string) *source.Process {
 	t.Helper()
 
 	planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: command}, Languages: []vocab.Language{vocab.Go}, Facts: true}
-	p, err := source.Open(planned, t.TempDir(), nil)
+	p, err := source.Open(planned, t.TempDir())
 	if err != nil {
 		t.Fatalf("Setup: Open(%s) = %v", command, err)
 	}
 	return p
-}
-
-// An analyzer asked for facts whose describe document names no facts version
-// written is refused at the handshake.
-func TestAdmitRefusesAnAnalyzerAskedForFactsThatWritesNone(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	described := filepath.Join(dir, "described.json")
-	writeFile(t, described, describedAs("deadset-go", `["go"]`, `["`+vocab.SchemaVersion+`"]`, "pass"))
-	analyzer := script(t, dir, fmt.Sprintf("cat '%s'\nexit 0\n", described))
-	err := askedForFacts(t, analyzer.command).Admit(t.Context(), kept(t, "deadset-go"), []string{vocab.SchemaVersion})
-	if !errors.Is(err, source.ErrFactsVersion) {
-		t.Fatalf("Admit() = %v, want ErrFactsVersion", err)
-	}
 }
 
 // An analyzer handed --facts that writes its report and no facts document

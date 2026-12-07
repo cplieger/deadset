@@ -1,5 +1,5 @@
 {
-  "description": "A provider entry whose command runs but whose describe verb prints no document the describe schema admits names an analyzer the run does not admit: the run ends with exit code 3 and the run failure unadmitted-analyzer naming the entry, before any analysis.",
+  "description": "A provider entry whose command runs, exits with code 0 and writes no report names no analyzer: the run ends with exit code 3 and the run failure product-fault naming the entry.",
   "products": [
     "deadset"
   ],
@@ -14,7 +14,7 @@
   "expect": {
     "exit": 3,
     "stderr_contains": [
-      "run failure: unadmitted-analyzer: ",
+      "run failure: product-fault: ",
       "deadset-go"
     ]
   }

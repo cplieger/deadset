@@ -1,6 +1,0 @@
-{
-  "name": "@oclif/core",
-  "version": "4.999.0",
-  "private": true,
-  "types": "./index.d.ts"
-}

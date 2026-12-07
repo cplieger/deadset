@@ -2,8 +2,7 @@
 // analyzer, or the toolchain. The conformance runner builds it, copies it to each
 // path a case lists in stubs, and writes the case's stub document beside the copy
 // as <path>.stub.json. Each invocation runs the first arm of that document whose
-// condition holds: the describe arm for the describe verb where the document has
-// one, else the first of its arms.
+// condition holds.
 package main
 
 import (
@@ -19,8 +18,7 @@ import (
 // document is a stub document. Its members are the ones the runner's own copy of
 // the type decodes (corpus.stubDocument), which a corpus test holds equal.
 type document struct {
-	Describe *arm  `json:"describe"`
-	Arms     []arm `json:"arms"`
+	Arms []arm `json:"arms"`
 }
 
 // arm is what one invocation does, in this order: print the standard error lines,
@@ -66,7 +64,7 @@ func run(args []string) int {
 		return refuse("stub: locate the executable: %v", err)
 	}
 	dir := filepath.Dir(exe)
-	data, err := os.ReadFile(strings.TrimSuffix(exe, ".exe") + ".stub.json")
+	data, err := os.ReadFile(exe + ".stub.json")
 	if err != nil {
 		return refuse("stub: read the stub document: %v", err)
 	}
@@ -75,9 +73,6 @@ func run(args []string) int {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&doc); err != nil {
 		return refuse("stub: decode the stub document: %v", err)
-	}
-	if doc.Describe != nil && len(args) > 0 && args[0] == "describe" {
-		return answer(doc.Describe, dir, args, "")
 	}
 	for i := range doc.Arms {
 		if matched, ok := holds(doc.Arms[i].When, args); ok {

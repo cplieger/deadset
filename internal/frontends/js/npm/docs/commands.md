@@ -12,7 +12,6 @@ This page lists every verb of the `deadset-ts` command, the options each one tak
 | `print-projects` | Print the identifier of every project a run analyzes |
 | `print-roots` | Print every declaration the analysis keeps live without a reference, and why |
 | `print-retained` | Print every declaration an exemption held back: its position, then each class, its site and detail |
-| `describe` | Describe the analyzer: versions, accepted report schemas, languages, conformance |
 | `version` | Print the analyzer and Contract versions |
 
 Any other invocation, and no arguments at all, prints the usage line and exits 2. deadset-ts reports and never edits a source file. An option whose name contains `fix`, `edit`, `delete` or `rewrite` is refused with exit code 2 before anything runs.
@@ -65,13 +64,11 @@ The report names the target relative to the directory the run is invoked from. R
 
 `SYM` is a stable symbol reference such as `ts://demo/src/greet.ts#Counter.reset`, the part after its `#`, or a declaration's name, each matched exactly. A request that names no single declaration exits 2 and lists up to 20 declarations it partially matches.
 
-## The print verbs, describe and version
+## The print verbs and version
 
 `print-config`, `print-projects`, `print-roots` and `print-retained` print what their row of the verb table says and exit 0. The last three read the projects as `analyze` does, so a setup failure or a named project that does not load ends them with exit code 3. `print-roots` exits 1 when it reports a `DS9004`, a `roots.patterns` entry that matches nothing.
 
-`describe` writes its JSON document to standard output and exits 0, or 3 with `run failure: product-fault` when it cannot read its own version. It names the analyzer and Contract versions, the report schema versions it accepts, its language and its result over the Contract's conformance corpus. The gaps that result allows for are listed in [`conformance.json`](../conformance.json).
-
-`version` prints the analyzer version and the Contract version it implements, and exits 0, or 3 as `describe` does.
+`version` prints the analyzer version and the Contract version it implements, and exits 0, or 3 with `run failure: product-fault` when it cannot read its own version.
 
 ## Exit codes
 

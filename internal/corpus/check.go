@@ -42,8 +42,8 @@ const missingConsumerClass = "missing-consumer"
 const edgesDocumentPath = TargetDir + "/" + vocab.EdgesFileName
 
 // Check holds every fixture of the corpus in fsys to the corpus format and to the
-// Contract's vocabularies, and the corpus to its coverage rules. It names every
-// defect, prefixed with the fixture it is in.
+// Contract's vocabularies, and each cited rule id to the analysis pages. It names
+// every defect, prefixed with the fixture it is in.
 func Check(fsys fs.FS) []error {
 	doc, err := ReadDocument(fsys)
 	if err != nil {
@@ -80,7 +80,7 @@ func Check(fsys fs.FS) []error {
 			fixtures = append(fixtures, *fixture)
 		}
 	}
-	return append(errs, checkCoverage(fixtures, rules)...)
+	return append(errs, checkRules(fixtures, rules)...)
 }
 
 // environment is what the fixture checks read from the Contract and the

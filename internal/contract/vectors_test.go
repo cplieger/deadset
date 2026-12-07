@@ -170,8 +170,8 @@ func TestCliCaseProblemsNameAMissingArgvBesideAnExpectedDocument(t *testing.T) {
 // cliCaseProblems holds one command-line case to its layout: a case.json that
 // decodes strictly, names products the Contract's command-line surface lists and
 // an exit code of the table, and a tree holding every file it renames or names as
-// a stub, each describe document of which a run of this contract admits,
-// and each report and facts document of which the Contract's schemas admit.
+// a stub, and each report and facts document of which the Contract's schemas
+// admit.
 func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 	t.Helper()
 	at := path.Join("vectors/cli", dir)
@@ -219,8 +219,6 @@ func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 		}
 		held[rel] = true
 		switch {
-		case path.Base(rel) == "describe.json":
-			problems = append(problems, describedProblems(t, fsys, p)...)
 		case strings.HasPrefix(rel, "bin/") && path.Base(rel) == "report.json":
 			problems = append(problems, writtenProblems(fsys, p, func(data []byte) []string { return validationErrors(reportSchemaPath, data) })...)
 		case strings.HasSuffix(rel, ".facts.json"):
@@ -290,34 +288,6 @@ func stdoutProblems(verb string, document []byte) []string {
 	var problems []string
 	for _, line := range validationErrors(schema, document) {
 		problems = append(problems, "expect.stdout_json: "+line)
-	}
-	return problems
-}
-
-// describedProblems holds a describe document a case's stub analyzer prints to
-// the describe schema and to the report schema versions this contract accepts,
-// so a stub stays admitted when the contract moves.
-func describedProblems(t *testing.T, fsys fs.FS, file string) []string {
-	t.Helper()
-	data, err := fs.ReadFile(fsys, file)
-	if err != nil {
-		return []string{err.Error()}
-	}
-	var problems []string
-	for _, line := range validationErrors(describeSchemaPath, data) {
-		problems = append(problems, file+": "+line)
-	}
-	var described struct {
-		SchemaVersionsAccepted []string `json:"schema_versions_accepted"`
-	}
-	if err := json.Unmarshal(data, &described); err != nil {
-		return append(problems, file+": "+err.Error())
-	}
-	accepted := loadContract(t).SchemaVersions
-	for _, version := range described.SchemaVersionsAccepted {
-		if !slices.Contains(accepted, version) {
-			problems = append(problems, file+": reads the schema version "+version+", which contract/contract.json does not list")
-		}
 	}
 	return problems
 }

@@ -10,7 +10,6 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -84,10 +83,6 @@ func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer Analy
 		if !slices.Contains(c.Products, product) {
 			continue
 		}
-		if reason := unrunnable(c, &analyzer, runtime.GOOS); reason != "" {
-			results = append(results, CaseResult{Case: entry.Name(), Result: unsupported, Message: reason})
-			continue
-		}
 		message, err := runCase(ctx, vectors, entry.Name(), c, product, analyzer, stubs)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
@@ -102,16 +97,6 @@ func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer Analy
 		results = append(results, result)
 	}
 	return results, nil
-}
-
-// unrunnable is why a host of operating system goos cannot run case c through
-// analyzer, or "": Windows delivers no interrupt to another process
-// (os.Process.Signal), so only a product answered in process takes one there.
-func unrunnable(c *Case, analyzer *Analyzer, goos string) string {
-	if goos == "windows" && c.Interrupt != "" && analyzer.InProcess == nil {
-		return goos + " delivers no interrupt to another process"
-	}
-	return ""
 }
 
 // readCase decodes one case's case.json strictly.
@@ -190,12 +175,10 @@ func runOnce(ctx context.Context, vectors fs.FS, name string, c *Case, argv []st
 }
 
 // copyTree copies a case's tree to dir, naming each file its rename gives it and
-// writing @TARGET@ in its text as dir in forward slashes. Every operating system's
-// paths accept forward slashes, and a backslash would open an escape in a JSON
-// file. Each of the case's stubs is a stub document, written as <path>.stub.json
-// beside a copy of the stub program at path (path.exe on Windows).
+// writing @TARGET@ in its text as dir. Each of the case's stubs is a stub
+// document, written as <path>.stub.json beside a copy of the stub program at path.
 func copyTree(vectors fs.FS, root, dir string, c *Case, program string) error {
-	replace := strings.NewReplacer("@TARGET@", filepath.ToSlash(dir))
+	replace := strings.NewReplacer("@TARGET@", dir)
 	return fs.WalkDir(vectors, root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -222,7 +205,7 @@ func copyTree(vectors fs.FS, root, dir string, c *Case, program string) error {
 		if err := os.WriteFile(file+stubDocumentSuffix, text, 0o600); err != nil {
 			return err
 		}
-		return copyProgram(program, file+executableSuffix)
+		return copyProgram(program, file)
 	})
 }
 
