@@ -121,7 +121,7 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 		}
 		problems = append(problems, found...)
 	}
-	if slices.Contains(in.sides, "trio") {
+	if slices.Contains(in.sides, trioSide) {
 		found, err = checkShared(in.out)
 		if err != nil {
 			return nil, nil, err
@@ -385,7 +385,7 @@ func checkTSV(out, against string, l *ledgers, targets []string) ([]string, erro
 	// and the expected rows its change against the previous tag, so each
 	// ledger must match only its own side's rows, of the targets measured.
 	ledger := l.accepted
-	if against != "trio" {
+	if against != trioSide {
 		ledger = l.expected
 	}
 	for id := range ledger {
@@ -439,7 +439,7 @@ func checkShared(out string) ([]string, error) {
 		}
 	}
 	slices.Sort(theirs)
-	ours, err := sharedLines(out, "trio")
+	ours, err := sharedLines(out, trioSide)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func checkShared(out string) ([]string, error) {
 			problems = append(problems, "measure alone: "+line)
 		}
 	}
-	rows, err := compareOut(out, "trio")
+	rows, err := compareOut(out, trioSide)
 	if err != nil {
 		return nil, err
 	}

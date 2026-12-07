@@ -45,10 +45,11 @@ type metamorphicResult struct {
 	verdict, check, target, detail string // verdict: verdictPass, verdictFail or verdictInapplicable
 }
 
-// metamorphic is one measurement's checks: where the head side is, and how
-// many checks of each kind one target runs.
+// metamorphic is one measurement's checks: the side whose build runs them
+// (the head, or another side to show a failure predates it), and how many
+// checks of each kind one target runs.
 type metamorphic struct {
-	out, repo         string
+	out, repo, side   string
 	callers, packages int
 }
 
@@ -56,6 +57,7 @@ func cmdMetamorphic(args []string) (int, error) {
 	flags := flag.NewFlagSet("metamorphic", flag.ContinueOnError)
 	m := metamorphic{}
 	flags.StringVar(&m.out, "out", "", "the measurement directory")
+	flags.StringVar(&m.side, "side", headSide, "the side whose build runs the checks: head, trio or prev")
 	set := flags.String("set", setCorpus, "the targets: corpus (every fixture) or fleet (one target per language)")
 	only := flags.String("only", "", "one target to check, by its id")
 	flags.IntVar(&m.callers, "callers", 1, "the reported declarations given a caller, per target")
@@ -64,8 +66,8 @@ func cmdMetamorphic(args []string) (int, error) {
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
-	if m.out == "" || (*set != setCorpus && *set != setFleet) {
-		return 2, fmt.Errorf("%w: metamorphic needs --out and --set corpus or fleet", errUsage)
+	if m.out == "" || (*set != setCorpus && *set != setFleet) || !isSide(m.side) {
+		return 2, fmt.Errorf("%w: metamorphic needs --out, --set corpus or fleet, and --side head, trio or prev", errUsage)
 	}
 	root, err := contract.Root()
 	if err != nil {
@@ -97,6 +99,15 @@ func cmdMetamorphic(args []string) (int, error) {
 	if err := group.Wait(); err != nil {
 		return 1, err
 	}
+	if printResults(results, len(targets)) > 0 {
+		return 1, nil
+	}
+	return 0, nil
+}
+
+// printResults prints every result that did not pass and the counts, and
+// returns how many failed.
+func printResults(results []metamorphicResult, targets int) int {
 	slices.SortFunc(results, func(a, b metamorphicResult) int {
 		return strings.Compare(a.target+" "+a.check+" "+a.detail, b.target+" "+b.check+" "+b.detail)
 	})
@@ -107,11 +118,13 @@ func cmdMetamorphic(args []string) (int, error) {
 			fmt.Printf("%s\t%s\t%s\t%s\n", r.verdict, r.check, r.target, strings.ReplaceAll(r.detail, "\n", " | "))
 		}
 	}
-	fmt.Printf("metamorphic: %d targets, %d pass, %d fail, %d inapplicable\n", len(targets), counts[verdictPass], counts[verdictFail], counts[verdictInapplicable])
-	if counts[verdictFail] > 0 {
-		return 1, nil
-	}
-	return 0, nil
+	fmt.Printf("metamorphic: %d targets, %d pass, %d fail, %d inapplicable\n", targets, counts[verdictPass], counts[verdictFail], counts[verdictInapplicable])
+	return counts[verdictFail]
+}
+
+// isSide reports whether name is a side run.sh runs.
+func isSide(name string) bool {
+	return slices.Contains([]string{headSide, trioSide, prevSide}, name)
 }
 
 // metamorphicTargets is every target of the set the defaults leg holds a head
@@ -138,7 +151,7 @@ func metamorphicTargets(out, set, only string) ([]string, error) {
 
 func (m *metamorphic) checkTarget(ctx context.Context, target string) ([]metamorphicResult, error) {
 	dir := filepath.Join(m.out, "defaults", filepath.FromSlash(target))
-	head, ok, err := readSide(dir, headSide)
+	head, ok, err := readSide(dir, m.side)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +254,7 @@ func (m *metamorphic) analyze(ctx context.Context, tree *targetTree, target stri
 		return nil, err
 	}
 	defer os.RemoveAll(run)
-	head := filepath.Join(m.out, headSide)
+	head := filepath.Join(m.out, m.side)
 	var cmd *exec.Cmd
 	report := filepath.Join(run, "out", "report.json")
 	if tree.kind == setCorpus {
@@ -452,8 +465,9 @@ func addFile(ctx context.Context, tree *targetTree, path, content string) error 
 }
 
 // callerCheck adds an init function referencing the finding's subject beside
-// it: the subject's finding must go, no finding may rise, and no other
-// deletable finding may appear.
+// it: the subject's finding must go and no finding may rise. Where the report
+// names the added file, its package is linked into no program, so the init is
+// no real caller and the check does not apply.
 func (m *metamorphic) callerCheck(ctx context.Context, tree *targetTree, target string, before, f map[string]any) (metamorphicResult, error) {
 	copied, cleanup, err := scratchCopy(ctx, tree)
 	if err != nil {
@@ -478,6 +492,12 @@ func (m *metamorphic) callerCheck(ctx context.Context, tree *targetTree, target 
 	if after == nil {
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": no report"}, nil
 	}
+	if slices.ContainsFunc(objects(after["findings"]), func(g map[string]any) bool {
+		path, _ := field(asObject(g["position"]), "path").(string)
+		return filepath.Base(path) == callerFile
+	}) {
+		return metamorphicResult{verdict: verdictInapplicable, detail: detail + ": the added caller is itself reported"}, nil
+	}
 	if problems := judgeCaller(before, after, f); len(problems) > 0 {
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + strings.Join(problems, "; ")}, nil
 	}
@@ -491,11 +511,6 @@ func judgeCaller(before, after, subject map[string]any) []string {
 	for _, f := range objects(after["findings"]) {
 		if field(asObject(f["symbol"]), "ref") == ref && f["code"] == subject["code"] {
 			problems = append(problems, "its finding stays")
-		}
-	}
-	for _, f := range added(before, after) {
-		if f["fixability"] == fixabilityDeletable && field(asObject(f["symbol"]), "ref") != ref {
-			problems = append(problems, "added deletable "+findingKey(f))
 		}
 	}
 	return problems
@@ -573,18 +588,18 @@ func packageOf(file string) (string, bool) {
 // breakPackage adds to a package directory a file that does not type-check,
 // so the package's reading is lost.
 func breakPackage(ctx context.Context, tree *targetTree, dir string) error {
-	file := ""
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
+	pkg, ok := "", false
 	for _, e := range entries {
 		if strings.HasSuffix(e.Name(), ".go") && !strings.HasSuffix(e.Name(), "_test.go") {
-			file = filepath.Join(dir, e.Name())
-			break
+			if pkg, ok = packageOf(filepath.Join(dir, e.Name())); ok {
+				break
+			}
 		}
 	}
-	pkg, ok := packageOf(file)
 	if !ok {
 		return fmt.Errorf("%s holds no Go file every configuration builds", dir)
 	}

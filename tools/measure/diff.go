@@ -13,8 +13,13 @@ import (
 	"strings"
 )
 
-// headSide is the side every comparison holds the others against.
-const headSide = "head"
+// The sides: the head, which every comparison holds the others against, the
+// pinned trio, and the previous train tag's pair.
+const (
+	headSide = "head"
+	trioSide = "trio"
+	prevSide = "prev"
+)
 
 // legs are the settings legs run.sh writes, each a directory of $OUT.
 var legs = []string{"defaults", "possible", "cap1"}
@@ -220,7 +225,7 @@ func cmdDiff(args []string) (int, error) {
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
-	if *out == "" || (*against != "trio" && *against != "prev") {
+	if *out == "" || (*against != trioSide && *against != prevSide) {
 		return 2, fmt.Errorf("%w: diff needs --out and --against trio|prev", errUsage)
 	}
 	accepted, err := listed(*acceptedFile)

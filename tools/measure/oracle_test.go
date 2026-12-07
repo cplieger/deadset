@@ -123,13 +123,29 @@ func TestTheCallerAndConsumerRules(t *testing.T) {
 	if p := judgeCaller(before, report(f("other", "certain", "deletable")), subject); len(p) != 1 || !strings.HasPrefix(p[0], "raised") {
 		t.Fatalf("problems %v, want the raised finding named", p)
 	}
-	if p := judgeCaller(before, report(f("other", "possible", "deletable"), f("new", "possible", "deletable")), subject); len(p) != 1 || !strings.HasPrefix(p[0], "added deletable") {
-		t.Fatalf("problems %v, want the added deletable finding named", p)
+	// A finding the new caller exposes, a field of a now-live type, is no
+	// problem: the rule is that the subject's finding goes and none rises.
+	if p := judgeCaller(before, report(f("other", "possible", "deletable"), f("new", "possible", "deletable")), subject); len(p) != 0 {
+		t.Fatalf("problems %v, want none for an added finding", p)
 	}
 	if p := judgeConsumer(before, report(f("subject", "probable", "deletable"), f("other", "possible", "deletable"), f("new", "probable", "manual"))); len(p) != 0 {
 		t.Fatalf("problems %v, want none when what changes is probable", p)
 	}
 	if p := judgeConsumer(before, report(f("subject", "certain", "deletable"), f("other", "possible", "deletable"), f("new", "certain", "manual"))); len(p) != 1 || !strings.Contains(p[0], "at certain") {
 		t.Fatalf("problems %v, want the certain addition named", p)
+	}
+}
+
+// A package whose first file is constrained is broken through a file every
+// configuration builds.
+func TestBreakPackageSkipsAConstrainedFile(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "a.go"), "//go:build linux\n\npackage p\n")
+	write(t, filepath.Join(dir, "b.go"), "package p\n")
+	if err := breakPackage(context.Background(), &targetTree{kind: setCorpus}, dir); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, unreadFile)); err != nil || !strings.HasPrefix(string(data), "package p\n") {
+		t.Fatalf("unread file %q, %v", data, err)
 	}
 }

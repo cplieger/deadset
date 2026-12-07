@@ -92,7 +92,7 @@ func sharedReport(name string) map[string]any {
 func cmdShared(args []string) (int, error) {
 	flags := flag.NewFlagSet("shared", flag.ContinueOnError)
 	out := flags.String("out", "", "the measurement directory")
-	against := flags.String("against", "trio", "the side the head is compared with: trio or prev")
+	against := flags.String("against", trioSide, "the side the head is compared with: trio or prev")
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
