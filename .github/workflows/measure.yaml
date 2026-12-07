@@ -1,0 +1,170 @@
+name: Measure
+
+# The published-report differential of tools/measure: the head's report
+# against the pinned trio cplieger/ci installs and against the previous
+# train tag's pair, rebuilt here from its committed manifest. A pull request
+# measures the corpus and this repository's own trees; a dispatch measures
+# any set of a given sha (the fleet among them); a nightly run measures dev.
+# A pushed tag archives its pair. No toolchain cache is kept, since a tag's
+# pair must not build from a cache another event wrote. Not a required check.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit to measure
+        required: true
+      sets:
+        description: The target sets, as a JSON array (corpus, own, fleet)
+        default: '["fleet"]'
+  schedule:
+    - cron: "17 2 * * *"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  differential:
+    name: Differential (${{ matrix.set }})
+    if: github.event_name != 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.sets || github.event_name == 'schedule' && '["corpus","own","fleet"]' || '["corpus","own"]') }}
+    env:
+      SET: ${{ matrix.set }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || inputs.sha || (github.event_name == 'schedule' && 'dev') || github.sha }}
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Previous train tag
+        id: prev
+        run: |
+          set -euo pipefail
+          {
+            echo "OUT=$RUNNER_TEMP/out"
+            echo "TRIO_DIR=$RUNNER_TEMP/trio"
+            echo "MEASURE_TARGETS_DIR=$RUNNER_TEMP/targets"
+          } >> "$GITHUB_ENV"
+          manifest="$(find tools/measure/pairs -name '*.json' | sort -V | tail -1)"
+          [ -n "$manifest" ] || { echo "tools/measure/pairs holds no manifest" >&2; exit 1; }
+          echo "tag=$(basename "$manifest" .json)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the trio and check its identity
+        run: |
+          tools/measure/stage.sh "$OUT" install-trio tools/measure/run.sh --sides trio \
+            --targets tools/measure/targets.json --set "$SET" --legs defaults --out "$OUT" --prepare-only true
+
+      - name: Rebuild the previous tag's pair
+        env:
+          PREV: ${{ steps.prev.outputs.tag }}
+        run: |
+          tools/measure/stage.sh "$OUT" rebuild-prev tools/measure/run.sh --sides prev --prev-tag "$PREV" \
+            --targets tools/measure/targets.json --set "$SET" --legs defaults --out "$OUT" --prepare-only true
+
+      - name: Build the head
+        run: |
+          tools/measure/stage.sh "$OUT" build-head tools/measure/run.sh --sides head \
+            --targets tools/measure/targets.json --set "$SET" --legs defaults --out "$OUT" --prepare-only true
+
+      - name: Run the sides
+        env:
+          PREV: ${{ steps.prev.outputs.tag }}
+        run: |
+          tools/measure/stage.sh "$OUT" "run-$SET" tools/measure/run.sh --sides trio,prev,head --prev-tag "$PREV" \
+            --targets tools/measure/targets.json --set "$SET" --legs defaults,possible,cap1 --out "$OUT"
+
+      - name: Compare
+        run: |
+          set -euo pipefail
+          go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv"
+          go run ./tools/measure diff --out "$OUT" --against prev --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv"
+          python3 tools/measure/report-diff.py --shared "$OUT" > "$OUT/report-diff.txt"
+          go run ./tools/measure verdict --out "$OUT" --sides trio,prev,head --sets "$SET" \
+            --expect tools/measure/expect-prev.tsv
+
+      - name: Metamorphic checks
+        if: matrix.set == 'corpus'
+        run: tools/measure/stage.sh "$OUT" metamorphic go run ./tools/measure metamorphic --out "$OUT"
+
+      - name: Summary
+        if: always()
+        run: tools/measure/summary.sh "$OUT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measure-${{ matrix.set }}-${{ steps.prev.outputs.sha }}
+          path: |
+            ${{ env.OUT }}
+            !${{ env.OUT }}/trio
+            !${{ env.OUT }}/prev
+            !${{ env.OUT }}/head
+            !${{ env.OUT }}/targets
+            !${{ env.OUT }}/.bin
+            !${{ env.OUT }}/.stage
+            !${{ env.OUT }}/**/*.d
+          if-no-files-found: error
+
+  pair:
+    name: Archive the tag's pair
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Build the pair
+        env:
+          TAG: ${{ github.ref_name }}
+        run: go run ./tools/measure pair --build "$TAG" --dir "$RUNNER_TEMP/pair"
+
+      - name: Upload the pair
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pair-${{ github.ref_name }}
+          path: ${{ runner.temp }}/pair
+          retention-days: 90
+          if-no-files-found: error

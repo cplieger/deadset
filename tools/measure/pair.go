@@ -105,9 +105,9 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 	return os.WriteFile(filepath.Join(dir, "manifest.json"), append(data, '\n'), 0o600)
 }
 
-// rebuildManifest rebuilds the tag's pair into dir and checks it against the
-// manifest: the tag must name the manifest's commit, and the manifest must
-// record this program's recipe.
+// rebuildManifest rebuilds the tag's pair from the manifest's commit into dir
+// and checks it against the manifest, which must record this program's
+// recipe. The commit, not the tag, is read, so a moved tag still rebuilds.
 func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) error {
 	data, err := os.ReadFile(manifestFile)
 	if err != nil {
@@ -123,14 +123,7 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 	if !slices.Equal(manifest.Commands, pairCommands) || !maps.Equal(manifest.Environment, pairEnvironment) {
 		return fmt.Errorf("%s records another build recipe than this program's", manifestFile)
 	}
-	commit, err := gitOutput(ctx, repo, "rev-parse", tag+"^{commit}")
-	if err != nil {
-		return err
-	}
-	if commit != manifest.Commit {
-		return fmt.Errorf("tag %s names commit %s, and %s records %s", tag, commit, manifestFile, manifest.Commit)
-	}
-	err = buildPair(ctx, repo, commit, dir)
+	err = buildPair(ctx, repo, manifest.Commit, dir)
 	if err != nil {
 		return err
 	}

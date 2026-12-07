@@ -500,3 +500,23 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		t.Errorf("problems %v: the accepted row blocks", problems)
 	}
 }
+
+// A measurement of some sets expects only their targets.
+func TestTheExpectedMatrixHoldsOnlyTheNamedSets(t *testing.T) {
+	targets := filepath.Join(t.TempDir(), "targets.json")
+	write(t, targets, `{"own": [{"name": "a", "nested": ["x/y"]}], "fleet": [{"name": "b"}]}`)
+	got, err := expectedTargets(targets, []string{"own"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"own/a", "own/a@x:y"}; !slices.Equal(got, want) {
+		t.Fatalf("expected %v, want %v", got, want)
+	}
+	all, err := expectedTargets(targets, []string{"corpus", "fleet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(all, "fleet/b") || slices.Contains(all, "own/a") || !strings.HasPrefix(all[0], "corpus/") {
+		t.Fatalf("expected %v, want the corpus and fleet/b only", all)
+	}
+}

@@ -14,7 +14,8 @@ import (
 
 // cmdExec runs one side's command for one target, and records beside its
 // outputs its wall time in seconds (<side>.time), its peak resident memory in
-// KiB (<side>.rss), and, where it ran past the timeout, "timeout" as its exit
+// KiB (<side>.rss: the larger of the process tree's sampled sum and the
+// largest single process the kernel recorded), and, where it ran past the timeout, "timeout" as its exit
 // record (<side>.exit), which a hang row reads. The command writes every other
 // output, its own exit record among them.
 func cmdExec(args []string) (int, error) {
@@ -36,7 +37,16 @@ func cmdExec(args []string) (int, error) {
 	killGroup(cmd)
 	cmd.WaitDelay = 10 * time.Second
 	start := time.Now()
-	err := cmd.Run()
+	err := cmd.Start()
+	var treePeak int64
+	if err == nil {
+		done := make(chan struct{})
+		sampled := make(chan int64)
+		go sampleTree(cmd.Process.Pid, done, sampled)
+		err = cmd.Wait()
+		close(done)
+		treePeak = <-sampled
+	}
 	elapsed := time.Since(start).Seconds()
 	record := func(ext, value string) error {
 		return os.WriteFile(filepath.Join(*dir, *sideName+ext), []byte(value+"\n"), 0o600)
@@ -44,8 +54,9 @@ func cmdExec(args []string) (int, error) {
 	if werr := record(".time", strconv.FormatFloat(elapsed, 'f', 3, 64)); werr != nil {
 		return 1, werr
 	}
-	if rss, ok := peakRSS(cmd.ProcessState); ok {
-		if werr := record(".rss", strconv.FormatInt(rss, 10)); werr != nil {
+	rss, ok := peakRSS(cmd.ProcessState)
+	if ok || treePeak > 0 {
+		if werr := record(".rss", strconv.FormatInt(max(rss, treePeak), 10)); werr != nil {
 			return 1, werr
 		}
 	}

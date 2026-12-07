@@ -35,7 +35,7 @@ var outputsOf = []string{".json", ".sarif", ".text", ".time", ".identity"}
 // have measured, and the files that say what it must hold.
 type verdictInput struct {
 	out, candidate, targets, accepted, expect string
-	sides                                     []string
+	sides, sets                               []string
 }
 
 func cmdVerdict(args []string) (int, error) {
@@ -47,6 +47,7 @@ func cmdVerdict(args []string) (int, error) {
 	flags.StringVar(&in.accepted, "accepted", filepath.Join("tools", "measure", "accepted.tsv"), "the accepted rows")
 	flags.StringVar(&in.expect, "expect", "", "the rows this change expects")
 	sides := flags.String("sides", "trio,head", "the sides every target must have run")
+	sets := flags.String("sets", "corpus,own,fleet", "the target sets the measurement must cover")
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -54,6 +55,12 @@ func cmdVerdict(args []string) (int, error) {
 		return 2, fmt.Errorf("%w: verdict needs --out", errUsage)
 	}
 	in.sides = strings.Split(*sides, ",")
+	in.sets = strings.Split(*sets, ",")
+	for _, set := range in.sets {
+		if !slices.Contains([]string{"corpus", "own", "fleet"}, set) {
+			return 2, fmt.Errorf("%w: unknown set %s", errUsage, set)
+		}
+	}
 	if !slices.Contains(in.sides, headSide) {
 		return 2, fmt.Errorf("%w: --sides must name head", errUsage)
 	}
@@ -86,7 +93,7 @@ func cmdVerdict(args []string) (int, error) {
 // verdict is every reason the measurement does not pass for the candidate,
 // and apart from them every run of the expected matrix it does not hold.
 func verdict(in *verdictInput) (problems, missing []string, err error) {
-	expected, err := expectedTargets(in.targets)
+	expected, err := expectedTargets(in.targets, in.sets)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -124,10 +131,29 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 	return problems, missing, nil
 }
 
-// expectedTargets is every target a full measurement runs: each corpus
-// fixture in each language it lists, and each repository target of the
-// targets file with its nested targets.
-func expectedTargets(targetsFile string) ([]string, error) {
+// expectedTargets is every target a measurement of sets runs: for corpus each
+// fixture in each language it lists, for own and fleet each repository target
+// of the targets file with its nested targets.
+func expectedTargets(targetsFile string, sets []string) ([]string, error) {
+	var out []string
+	if slices.Contains(sets, "corpus") {
+		fixtures, err := corpusTargets()
+		if err != nil {
+			return nil, err
+		}
+		out = fixtures
+	}
+	repos, err := repositoryTargets(targetsFile, sets)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, repos...)
+	slices.Sort(out)
+	return out, nil
+}
+
+// corpusTargets is each corpus fixture in each language it lists.
+func corpusTargets() ([]string, error) {
 	if _, err := contract.Root(); err != nil {
 		return nil, err
 	}
@@ -141,26 +167,35 @@ func expectedTargets(targetsFile string) ([]string, error) {
 			out = append(out, "corpus/"+fixtures[i].Name+"/"+language)
 		}
 	}
+	return out, nil
+}
+
+// repositoryTargets is each target the targets file lists in the own and
+// fleet sets named, with its nested targets.
+func repositoryTargets(targetsFile string, sets []string) ([]string, error) {
 	data, err := os.ReadFile(targetsFile)
 	if err != nil {
 		return nil, err
 	}
-	var sets map[string][]struct {
+	var listed map[string][]struct {
 		Name   string   `json:"name"`
 		Nested []string `json:"nested"`
 	}
-	if err := json.Unmarshal(data, &sets); err != nil {
+	if err := json.Unmarshal(data, &listed); err != nil {
 		return nil, fmt.Errorf("%s: %w", targetsFile, err)
 	}
+	var out []string
 	for _, set := range []string{"own", "fleet"} {
-		for _, target := range sets[set] {
+		if !slices.Contains(sets, set) {
+			continue
+		}
+		for _, target := range listed[set] {
 			out = append(out, set+"/"+target.Name)
 			for _, nested := range target.Nested {
 				out = append(out, set+"/"+target.Name+"@"+strings.ReplaceAll(nested, "/", ":"))
 			}
 		}
 	}
-	slices.Sort(out)
 	return out, nil
 }
 
