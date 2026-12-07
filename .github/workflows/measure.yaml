@@ -103,14 +103,18 @@ jobs:
         run: |
           set -euo pipefail
           go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv"
-          go run ./tools/measure diff --out "$OUT" --against prev --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv"
+          go run ./tools/measure diff --out "$OUT" --against prev --accepted tools/measure/accepted.tsv \
+            --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv"
           python3 tools/measure/report-diff.py --shared "$OUT" > "$OUT/report-diff.txt"
           go run ./tools/measure verdict --out "$OUT" --sides trio,prev,head --sets "$SET" \
             --expect tools/measure/expect-prev.tsv
 
+      - name: Deletion oracle
+        run: tools/measure/stage.sh "$OUT" oracle go run ./tools/measure oracle --out "$OUT"
+
       - name: Metamorphic checks
-        if: matrix.set == 'corpus'
-        run: tools/measure/stage.sh "$OUT" metamorphic go run ./tools/measure metamorphic --out "$OUT"
+        if: matrix.set != 'own'
+        run: tools/measure/stage.sh "$OUT" metamorphic go run ./tools/measure metamorphic --out "$OUT" --set "$SET"
 
       - name: Summary
         if: always()

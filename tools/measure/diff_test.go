@@ -486,7 +486,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := checkTSV(out, "trio", l)
+	found, err := checkTSV(out, "trio", l, []string{"seeded/target"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,6 +495,22 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, want) }) {
 			t.Errorf("problems %v, want one naming %q", problems, want)
 		}
+	}
+	// Against the previous tag, the trio's ledger is not required to match,
+	// and a ledger line of a target the measurement did not run never is.
+	prevFound, err := checkTSV(out, "prev", l, []string{"seeded/target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(prevFound, func(p string) bool { return strings.Contains(p, "matches no row") }) {
+		t.Errorf("prev problems %v, want no unmatched trio ledger line", prevFound)
+	}
+	unrun, err := checkTSV(out, "trio", l, []string{"other/target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(unrun, func(p string) bool { return strings.Contains(p, "matches no row") }) {
+		t.Errorf("problems %v, want no unmatched line of an unmeasured target", unrun)
 	}
 	if slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "blocking row") }) {
 		t.Errorf("problems %v: the accepted row blocks", problems)
