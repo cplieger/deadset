@@ -1,0 +1,17 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "writes": {
+        "report": "report.json"
+      },
+      "identity": {
+        "from_scope": true,
+        "default": "example.com/api"
+      },
+      "exit": 0
+    }
+  ]
+}

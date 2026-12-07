@@ -1,0 +1,5 @@
+ts://@example/decorators/src/handlers.ts#Handlers.onStart	src/handlers.ts:8:3	decorator	src/handlers.ts:7:3	decorated by @register
+ts://@example/decorators/src/handlers.ts#Handlers.label	src/handlers.ts:11:3	decorator	src/handlers.ts:10:3	decorated by @field
+ts://@example/decorators/src/handlers.ts#Widget.render	src/handlers.ts:18:3	decorator	src/handlers.ts:16:1	decorated by @component
+ts://@example/decorators/src/handlers.ts#Widget.state	src/handlers.ts:20:11	decorator	src/handlers.ts:16:1	decorated by @component
+ts://@example/decorators/src/handlers.ts#Widget.create:static	src/handlers.ts:24:10	decorator	src/handlers.ts:16:1	decorated by @component

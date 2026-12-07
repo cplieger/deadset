@@ -1,0 +1,26 @@
+{
+  "name": "relayed-member-live-under-open-retention",
+  "description": "A data member an outside callee fills, through a value it types `any` read as the type or a generic it declares, is held back where the program serializes the filled value, and the open retention of references-ts.41 holds back every other data member too, a member such a callee fills and nothing reads included, because the outside call alone can read the value's members by name.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Row.title",
+      "report": "none"
+    },
+    {
+      "symbol": "Made.label",
+      "report": "none"
+    },
+    {
+      "symbol": "Kept.unread",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@
   "contract_version": "8.0.0",
   "analyzer": {
     "name": "deadset-ts",
-    "version": "8.0.0-dev.1",
+    "version": "0.1.0",
     "languages": [
       "ts"
     ],
@@ -11,9 +11,9 @@
       "9.0.0"
     ],
     "conformance": {
-      "corpus_version": "6.0.0",
+      "corpus_version": "7.0.0",
       "result": "pass",
-      "digest": "sha256:76c07ac14bda6e302444918d832b01844bac6f29b6f22a742d538804480c0769"
+      "digest": "sha256:42a5222a3c8397fe8ce6f06fe4f95c74998c0adcd83227c8b4e7ae7a73b3620d"
     }
   },
   "target": {
@@ -33,45 +33,7 @@
     "loaded": [],
     "unavailable": []
   },
-  "findings": [
-    {
-      "code": "DS1003",
-      "kind": "unused-member",
-      "language": "ts",
-      "position": {
-        "path": "web/src/wire/types.gen.ts",
-        "line": 6,
-        "column": 3,
-        "end_line": 6
-      },
-      "symbol": {
-        "ref": "ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind",
-        "kind": "type-member",
-        "name": "ServerEvent.kind",
-        "size_lines": 1
-      },
-      "reachability_class": "certain",
-      "confidence": "certain",
-      "liveness_relation": "reference-counting",
-      "test_only": false,
-      "generated": true,
-      "component": {
-        "id": "deadset-ts/c-0001",
-        "root": true,
-        "symbol_count": 1,
-        "deletable_lines": 1
-      },
-      "retained_by": [],
-      "configurations": [
-        "web/tsconfig.json"
-      ],
-      "consumers_loaded": [],
-      "fixability": "none",
-      "severity": "deny",
-      "message": "type member has no reference in the target",
-      "details": {}
-    }
-  ],
+  "findings": [],
   "edge_evaluations": [
     {
       "edge": "wire/ServerEvent",
@@ -118,13 +80,13 @@
   "unanswered_questions": [],
   "conventions_applied": [],
   "totals": {
-    "findings": 1,
+    "findings": 0,
     "by_severity": {
       "allow": 0,
       "warn": 0,
-      "deny": 1
+      "deny": 0
     },
-    "deletable_lines": 1,
+    "deletable_lines": 0,
     "suppressions_in_effect": 0,
     "reasons_recorded": 0,
     "stale_suppressions": 0,

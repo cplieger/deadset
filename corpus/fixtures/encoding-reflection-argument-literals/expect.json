@@ -1,0 +1,38 @@
+{
+  "name": "encoding-reflection-argument-literals",
+  "description": "An encoder's argument that is a composite literal reaches the type of each value the literal writes into an interface-typed position, a map value and a slice element among them, at any depth of the literals it nests, so those types keep the exported fields the program writes. A field of such a type nothing writes holds no value the program gave it, so it is reported as an unused member though the type is encoded, at the reachability class possible because the encoder still writes its key. A value written into an interface-typed position of a literal no encoder is handed reaches nothing, so a field only that literal writes is reported as written and never read.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "repo.Name",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "repo.Stars",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "item.ID",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "draft.Text",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain"
+    }
+  ]
+}

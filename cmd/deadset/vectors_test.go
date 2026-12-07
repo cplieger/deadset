@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/corpus"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/run"
 )
 
@@ -18,7 +18,7 @@ func TestCommandLineVectors(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("Setup: build the command: %v\n%s", err, out)
 	}
-	results, err := corpus.RunCases(t.Context(), spec.Vectors, run.Product, corpus.Analyzer{Command: []string{binary}})
+	results, err := corpus.RunCases(t.Context(), contract.Vectors(), run.Product, corpus.Analyzer{Command: []string{binary}})
 	if err != nil {
 		t.Fatalf("corpus.RunCases = %v", err)
 	}

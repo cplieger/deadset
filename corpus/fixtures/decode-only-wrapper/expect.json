@@ -1,0 +1,47 @@
+{
+  "name": "decode-only-wrapper",
+  "description": "A function that only decodes into its argument, a method of a module outside the analyzed program that hands its argument to a standard decoder and to nothing else, is a decoding destination: it reads no field of the decoded type and resolves no method of it but the decoding ones, so a field only it fills and a method nothing calls are reported. A method whose name says it decodes and that also prints its argument is a destination outside the analyzed program, which resolves the methods its package can name and fills every field the program does not write, so such a field the program never reads is reported at the reachability class possible.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "settings.Name",
+      "report": "none"
+    },
+    {
+      "symbol": "settings.Theme",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "settings.String",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    {
+      "symbol": "profile.Name",
+      "report": "none"
+    },
+    {
+      "symbol": "profile.Email",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "profile.String",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    }
+  ]
+}

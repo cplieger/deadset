@@ -1,0 +1,9 @@
+ts://@example/interface-satisfaction/src/classes.ts#Assigned.area	src/classes.ts:7:3	interface-satisfaction	src/main.ts:27:12	satisfies Shape
+ts://@example/interface-satisfaction/src/classes.ts#Passed.label	src/classes.ts:17:3	interface-satisfaction	src/main.ts:37:12	satisfies Named
+ts://@example/interface-satisfaction/src/classes.ts#Returned.label	src/classes.ts:27:3	interface-satisfaction	src/main.ts:23:10	satisfies Sized
+ts://@example/interface-satisfaction/src/classes.ts#Returned.size	src/classes.ts:31:3	interface-satisfaction	src/main.ts:23:10	satisfies Sized
+ts://@example/interface-satisfaction/src/classes.ts#Stored.area	src/classes.ts:41:3	interface-satisfaction	src/main.ts:28:26	satisfies Shape
+ts://@example/interface-satisfaction/src/classes.ts#Pushed.label	src/classes.ts:51:3	interface-satisfaction	src/main.ts:30:13	satisfies Named
+ts://@example/interface-satisfaction/src/classes.ts#Base.label	src/classes.ts:61:3	interface-satisfaction	src/main.ts:38:12	satisfies Named
+ts://@example/interface-satisfaction/src/classes.ts#Boxed.label	src/classes.ts:79:3	interface-satisfaction	src/main.ts:39:12	satisfies Named
+ts://@example/interface-satisfaction/src/classes.ts#Declared.label	src/classes.ts:85:3	interface-satisfaction	src/classes.ts:84:34	satisfies Named

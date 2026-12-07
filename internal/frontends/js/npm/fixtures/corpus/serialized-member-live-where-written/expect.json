@@ -1,0 +1,52 @@
+{
+  "name": "serialized-member-live-where-written",
+  "description": "A data member of a type whose values the program serializes is held live where production code writes it, by an object literal, an assignment or a class property's initializer, because the receiver reads what the value carries. The program holds an observing operation, so the open retention of references-ts.41 holds back every other data member as well, a member nobody writes or reads included.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Target.uri",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Target.method",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Target.body",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Stamp.at",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Stamp.set",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Stamp.unset",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

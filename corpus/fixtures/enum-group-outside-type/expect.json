@@ -1,0 +1,16 @@
+{
+  "name": "enum-group-outside-type",
+  "description": "An iota group whose constants carry a type the target does not declare is no enumerated type of the target, though the type has a String method and a conversion from an integer produces it, and reading that type's methods needs no source outside the target. Its constants are judged as constants: one no source names whose deletion moves no constant that code names is reported as an unused constant, not as an enum member.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "expect": [
+    { "symbol": "rttFailed", "report": "none" },
+    {
+      "symbol": "rttUntested",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

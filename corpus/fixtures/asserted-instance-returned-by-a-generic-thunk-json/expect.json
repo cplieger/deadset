@@ -1,0 +1,25 @@
+{
+  "name": "asserted-instance-returned-by-a-generic-thunk-json",
+  "description": "A class instance asserted to `object`, returned by a callback a generic function calls, and serialized keeps every data member, because the type argument the call infers names no class while the runtime value is the instance.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "name": "proto-go-raw-descriptor-shapes",
+  "description": "A protoc-gen-go file binds each message and field through the serialized file descriptor it embeds, which three releases write in three shapes: a byte slice composite literal (v1.36.3), a string conversion of one (v1.36.5) and a string constant (v1.36.11). Every message and field of each file is a consumer of its declaration.",
+  "rules": ["references-go.9"],
+  "languages": ["go"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "facts": [
+    {
+      "symbol": "Alpha",
+      "role": "consumer",
+      "schema": "proto://v1#Alpha",
+      "state": "live"
+    },
+    {
+      "symbol": "Alpha.value",
+      "role": "consumer",
+      "schema": "proto://v1#Alpha.value",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "Beta",
+      "role": "consumer",
+      "schema": "proto://v1#Beta",
+      "state": "live"
+    },
+    {
+      "symbol": "Beta.value",
+      "role": "consumer",
+      "schema": "proto://v1#Beta.value",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "Gamma",
+      "role": "consumer",
+      "schema": "proto://v1#Gamma",
+      "state": "live"
+    },
+    {
+      "symbol": "Gamma.value",
+      "role": "consumer",
+      "schema": "proto://v1#Gamma.value",
+      "state": "unreferenced"
+    }
+  ],
+  "expect": []
+}

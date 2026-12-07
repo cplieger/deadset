@@ -1,0 +1,32 @@
+{
+  "name": "findings-in-component-files",
+  "description": "A finding about a declaration in a component file's script block names it by a reference whose path keeps the component file's own extension, .vue or .svelte, which the symbol-reference grammar accepts: the member no block and no markup reaches is held back where the program passes the component to a serializer as a value whose type names no class, and an ignore entry naming each member by that reference suppresses no finding.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Row.used",
+      "report": "none"
+    },
+    {
+      "symbol": "Row.dead",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Tile.shown",
+      "report": "none"
+    },
+    {
+      "symbol": "Tile.hidden",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

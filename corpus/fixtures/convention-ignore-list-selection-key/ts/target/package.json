@@ -1,0 +1,13 @@
+{
+  "name": "@example/target",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./main.ts",
+  "devDependencies": {
+    "@stryker-mutator/core": "9.999.0"
+  },
+  "scripts": {
+    "test:mutation": "stryker run"
+  }
+}

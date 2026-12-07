@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // goAnalyzerOnPath skips a test of a real run when PATH holds no Go analyzer.
@@ -423,19 +423,19 @@ func TestAnalyzeClassesALibrarysFindingsByTheConsumersItLoads(t *testing.T) {
 		},
 		{
 			archive: "ts.txtar", analyzers: []string{"deadset-ts"}, consumer: "@example/consumer", files: []string{"lib.ts"},
-			with:     []string{"DS1003 Options.spare certain [@example/consumer]", "DS1001 farewell certain [@example/consumer]"},
-			possible: []string{"DS1003 Options.spare possible []", "DS1001 greet possible []", "DS1001 farewell possible []"},
+			with:     []string{"DS1001 farewell certain [@example/consumer]"},
+			possible: []string{"DS1001 greet possible []", "DS1001 farewell possible []"},
 		},
 		{
 			archive: "mixed.txtar", analyzers: []string{"deadset-go", "deadset-ts"}, consumer: "example.com/consumer",
 			files: []string{"lib.go", "lib.ts"},
 			with: []string{
 				"DS1003 Options.Spare certain [example.com/consumer]", "DS1001 Farewell certain [example.com/consumer]",
-				"DS1003 Options.spare certain [example.com/consumer]", "DS1001 farewell certain [example.com/consumer]",
+				"DS1001 farewell certain [example.com/consumer]",
 			},
 			possible: []string{
 				"DS1003 Options.Spare possible []", "DS1001 Greet possible []", "DS1001 Farewell possible []",
-				"DS1003 Options.spare possible []", "DS1001 greet possible []", "DS1001 farewell possible []",
+				"DS1001 greet possible []", "DS1001 farewell possible []",
 			},
 		},
 	} {

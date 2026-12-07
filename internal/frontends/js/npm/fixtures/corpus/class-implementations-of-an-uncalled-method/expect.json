@@ -1,0 +1,74 @@
+{
+  "name": "class-implementations-of-an-uncalled-method",
+  "description": "An interface method no call site invokes through the interface is reported, and each class method that implements it and that nothing else keeps is reported as well, as a member of the interface method's dead component, so the two delete together. The implementations of the method a call site invokes stay retained by the implements clauses and the conversions, and an implementation a direct call reaches is reported under no code. A class method that implements both the uncalled method and a method of a second interface that a call site invokes stays retained by the second interface's implements clause and conversions.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "closed_world": [
+    "roots"
+  ],
+  "expect": [
+    {
+      "symbol": "Store.get",
+      "report": "none"
+    },
+    {
+      "symbol": "Store.reset",
+      "report": "DS1202",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface-method",
+      "component": {
+        "root": true
+      }
+    },
+    {
+      "symbol": "Memory.get",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Memory.reset",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reachability",
+      "component": {
+        "root": false
+      }
+    },
+    {
+      "symbol": "Disk.get",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Disk.reset",
+      "report": "none"
+    },
+    {
+      "symbol": "Clearer.reset",
+      "report": "none"
+    },
+    {
+      "symbol": "Cache.get",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Cache.reset",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    }
+  ]
+}

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/document"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // printedCensus is the document print-languages prints, as contract/census.schema.json
@@ -52,7 +52,7 @@ func printLanguages(t *testing.T, target string, extra ...string) analyzeRun {
 func decodedCensus(t *testing.T, printed string) printedCensus {
 	t.Helper()
 
-	schema, err := document.Compile(spec.Contract, "contract/census.schema.json")
+	schema, err := document.Compile(contract.FS, "contract/census.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: compile the census schema: %v", err)
 	}

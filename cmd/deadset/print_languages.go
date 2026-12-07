@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/run"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // detected is the provenance of a language the census of the target put in

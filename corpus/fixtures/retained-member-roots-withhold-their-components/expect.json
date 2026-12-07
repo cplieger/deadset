@@ -1,0 +1,33 @@
+{
+  "name": "retained-member-roots-withhold-their-components",
+  "description": "The open retention keeps nothing live, and a retained member's finding is withheld as one at the allow severity is: a getter and an initializer that are the roots of their dead components withhold every finding of those components, so a function only the getter or the initializer calls is no finding either, as under DS1003 at allow.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Payload.spare",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Payload.wire",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "leaf",
+      "report": "none"
+    },
+    {
+      "symbol": "make",
+      "report": "none"
+    }
+  ]
+}

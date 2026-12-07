@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/scope"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // tree is a [plan.Tree] a test states: the languages a census finds per

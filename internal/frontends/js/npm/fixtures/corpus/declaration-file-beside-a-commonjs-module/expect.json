@@ -1,0 +1,63 @@
+{
+  "name": "declaration-file-beside-a-commonjs-module",
+  "description": "A declaration file x.d.cts written beside a CommonJS source module x.cjs types it: the compiler resolves an import of the source module to the declaration file, while the runtime loads the source module, so the analysis sees the source module's uses only through the declaration file and withholds every finding on the source module and its declarations, as it withholds a finding at allow. The declaration file is judged as any other file, so its function nothing imports is reported. A declaration file beside no source module of the program, and one beside a module of another module system, as x.d.ts beside x.mjs is, types none and is judged as any other file: the interface nothing names in each is reported, and the module beside the second, which the import resolved to its declaration file never reaches, is reported with its export.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "entry_files": [
+    "main.cts"
+  ],
+  "rules": [
+    "references-ts.45"
+  ],
+  "expect": [
+    {
+      "symbol": "views",
+      "report": "none"
+    },
+    {
+      "symbol": "view",
+      "report": "none"
+    },
+    {
+      "symbol": "declaredView",
+      "report": "none"
+    },
+    {
+      "symbol": "declaredSpare",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "Unused",
+      "report": "DS1201",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface"
+    },
+    {
+      "symbol": "Spare",
+      "report": "DS1201",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface"
+    },
+    {
+      "symbol": "otherModule",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "other",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ]
+}

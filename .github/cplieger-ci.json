@@ -1,0 +1,1 @@
+{"npm_dirs": ["internal/frontends/js/npm"], "npm_dir_inputs": ["internal/frontends/js/**", "contract/**", "corpus/**", "internal/contract/**", "internal/corpus/**", "internal/document/**", "internal/vocab/**", "internal/report/**", "internal/facts/**", "internal/host/suppress/**", "tools/corpus/**", "go.mod", "go.sum", "tools/measure/**"]}

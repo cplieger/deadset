@@ -1,0 +1,8 @@
+{
+  "name": "@react-router/dev",
+  "version": "8.4.0",
+  "private": true,
+  "bin": {
+    "dev": "./cli.js"
+  }
+}

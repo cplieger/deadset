@@ -1,0 +1,53 @@
+The Go rendering: a command encoding an event whose payload field is typed any,
+filled by a constructor with a value of one struct type, beside a struct type
+declared the same way that no event holds.
+
+-- fixture.json --
+{
+  "symbols": {
+    "Started.ID": { "file": "target/main.go", "line": 17 },
+    "Stopped.ID": { "file": "target/main.go", "line": 22 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/main.go --
+// Command target writes one encoded event.
+package main
+
+import (
+	"encoding/json"
+	"os"
+)
+
+// event is encoded, and its payload holds whatever value newEvent is given.
+type event struct {
+	Payload any    `json:"payload"`
+	Kind    string `json:"kind"`
+}
+
+// started reaches the encoder through the payload of an event.
+type started struct {
+	ID string `json:"id"`
+}
+
+// stopped is built and never stored in an event.
+type stopped struct {
+	ID string `json:"id"`
+}
+
+// newEvent stores its payload in the event it returns.
+func newEvent(kind string, payload any) event { return event{Kind: kind, Payload: payload} }
+
+func main() {
+	data, err := json.Marshal(newEvent("started", started{ID: "s"}))
+	if err != nil {
+		panic(err)
+	}
+	if _, err := os.Stdout.Write(data); err != nil {
+		panic(err)
+	}
+	println(len([]stopped{{}}))
+}

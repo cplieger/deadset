@@ -1,0 +1,86 @@
+{
+  "name": "@cplieger/deadset-ts",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "description": "Deterministic dead-code analysis for TypeScript, class and type members included",
+  "license": "GPL-3.0-or-later",
+  "bin": {
+    "deadset-ts": "./dist/bin/deadset-ts.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "gen": "node scripts/gen-contract.ts",
+    "vendor": "node scripts/vendor-unbash.ts",
+    "prepack": "npm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "typecheck:tests": "tsc -p tsconfig.test.json",
+    "test": "vitest --run",
+    "test:starters": "vitest --run --config starters/vitest.config.ts",
+    "test:mutation": "stryker run",
+    "lint": "eslint .",
+    "lint:prettier": "prettier --check .",
+    "lint:fix": "eslint . --fix && prettier --write ."
+  },
+  "cplieger": {
+    "vitestShards": 3
+  },
+  "dependencies": {
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261130.1"
+  },
+  "overrides": {
+    "qs": "^6.15.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/typescript-checker": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@types/node": "24.19.4",
+    "@typescript/native-oracle": "npm:typescript@7.2.0-dev.20261204.2",
+    "eslint": "10.16.0",
+    "fast-check": "4.11.0",
+    "prettier": "3.10.1",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cplieger/deadset-ts.git"
+  },
+  "homepage": "https://github.com/cplieger/deadset-ts",
+  "bugs": {
+    "url": "https://github.com/cplieger/deadset-ts/issues"
+  },
+  "author": "cplieger <917744+cplieger@users.noreply.github.com>",
+  "keywords": [
+    "dead-code",
+    "static-analysis",
+    "typescript",
+    "unused-exports",
+    "unused-members",
+    "cli"
+  ],
+  "files": [
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "dist/",
+    "src/",
+    "!src/**/*.test.ts",
+    "jsr.json"
+  ]
+}

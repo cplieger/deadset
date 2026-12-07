@@ -9,11 +9,11 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // stub is a source whose outcome a test states; every stub of a run waits at

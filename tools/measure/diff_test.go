@@ -1,0 +1,502 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// seed lays the seeded base report out as one target's trio and head sides,
+// both exiting 1 in equal time, and returns the target's directory.
+func seed(t *testing.T) (out, dir string) {
+	t.Helper()
+	out = t.TempDir()
+	dir = filepath.Join(out, "defaults", "seeded", "target")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, ext := range []string{"json", "sarif", "text"} {
+		data, err := os.ReadFile(filepath.Join("testdata", "seeded", "base", "report."+ext))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []string{"trio", "head"} {
+			write(t, filepath.Join(dir, s+"."+ext), string(data))
+		}
+	}
+	for _, s := range []string{"trio", "head"} {
+		write(t, filepath.Join(dir, s+".exit"), "1\n")
+		write(t, filepath.Join(dir, s+".time"), "2.0\n")
+	}
+	return out, dir
+}
+
+func write(t *testing.T, name, text string) {
+	t.Helper()
+	if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// editJSON rewrites one JSON output of the head side.
+func editJSON(t *testing.T, name string, edit func(doc map[string]any)) {
+	t.Helper()
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := decodeObject(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(doc)
+	write(t, name, canon(doc))
+}
+
+func at(v any, path ...any) any {
+	for _, step := range path {
+		switch s := step.(type) {
+		case string:
+			v = v.(map[string]any)[s]
+		case int:
+			v = v.([]any)[s]
+		}
+	}
+	return v
+}
+
+func obj(v any, path ...any) map[string]any { return at(v, path...).(map[string]any) }
+
+func report(edit func(doc map[string]any)) func(t *testing.T, dir string) {
+	return func(t *testing.T, dir string) { editJSON(t, filepath.Join(dir, "head.json"), edit) }
+}
+
+func sarif(edit func(doc map[string]any)) func(t *testing.T, dir string) {
+	return func(t *testing.T, dir string) { editJSON(t, filepath.Join(dir, "head.sarif"), edit) }
+}
+
+func finding(doc map[string]any) map[string]any { return obj(doc, "findings", 0) }
+
+// earlier is a copy of the first finding one line above it.
+func earlier(doc map[string]any) map[string]any {
+	f := cloneObject(finding(doc))
+	obj(f, "position")["line"] = 1
+	return f
+}
+
+// The seeded cases: one deliberate difference in every compared field, a
+// missing report, a crash and a timeout, each with the class and subject of
+// the blocking row it must give.
+var seededCases = []struct {
+	name    string
+	edit    func(t *testing.T, dir string)
+	class   string
+	subject string
+}{
+	{"new finding", report(func(d map[string]any) {
+		f := cloneObject(finding(d))
+		obj(f, "position")["line"] = 40
+		d["findings"] = append(d["findings"].([]any), f)
+	}), classNew, "findings "},
+	{"lost finding", report(func(d map[string]any) { d["findings"] = []any{} }), classLostTrue, "findings "},
+	{"raised confidence", report(func(d map[string]any) { finding(d)["confidence"] = "certain" }), classRaised, " confidence"},
+	{"lowered confidence", report(func(d map[string]any) { finding(d)["confidence"] = "possible" }), classLostTrue, " confidence"},
+	{"fixability", report(func(d map[string]any) { finding(d)["fixability"] = "needs-review" }), classChanged, " fixability"},
+	{"component membership", report(func(d map[string]any) { obj(finding(d), "component")["id"] = "deadset-ts/c-0002" }), classChanged, " component.id"},
+	{"component size", report(func(d map[string]any) { obj(finding(d), "component")["symbol_count"] = 2 }), classChanged, " component.symbol_count"},
+	{"root status", report(func(d map[string]any) { obj(finding(d), "component")["root"] = false }), classChanged, " component.root"},
+	{"severity", report(func(d map[string]any) { finding(d)["severity"] = "warn" }), classChanged, " severity"},
+	{"message", report(func(d map[string]any) { finding(d)["message"] = "another message" }), classChanged, " message"},
+	{"withheld finding", report(func(d map[string]any) { d["withheld"] = []any{cloneObject(finding(d))} }), classNew, "withheld "},
+	{"withheld count", report(func(d map[string]any) { obj(d, "totals", "withheld")["possible"] = 3 }), classChanged, "report.totals.withheld.possible"},
+	{"stale record", report(func(d map[string]any) {
+		d["stale_suppressions"] = []any{map[string]any{"code": "DS1003", "path": "main.ts"}}
+	}), classStale, "report.stale_suppressions"},
+	{"note", report(func(d map[string]any) { d["notes"] = []any{"a note"} }), classNote, "report.notes"},
+	{"omissions", report(func(d map[string]any) { obj(d, "totals")["omitted"] = 1 }), classChanged, "report.totals.omitted"},
+	{"totals", report(func(d map[string]any) { obj(d, "totals")["findings"] = 2 }), classChanged, "report.totals.findings"},
+	{"merged analyzer name", report(func(d map[string]any) { obj(d, "merged_from", 0)["name"] = "deadset-js" }), classChanged, "report.merged_from[0].name"},
+	{"merged analyzer languages", report(func(d map[string]any) { obj(d, "merged_from", 0)["languages"] = []any{"go"} }), classChanged, "report.merged_from[0].languages"},
+	{"merged analyzer totals", report(func(d map[string]any) { obj(d, "merged_from", 0, "totals")["findings"] = 0 }), classChanged, "report.merged_from[0].totals.findings"},
+	{"finding order", report(func(d map[string]any) { d["findings"] = []any{earlier(d), finding(d)} }), classChanged, "findings order"},
+	{"sarif result", sarif(func(d map[string]any) { obj(d, "runs", 0)["results"] = []any{} }), classChanged, "sarif.runs[0].results "},
+	{"sarif fingerprint", sarif(func(d map[string]any) {
+		obj(d, "runs", 0, "results", 0, "partialFingerprints")["deadsetSymbolRef/v1"] = "0"
+	}), classChanged, "sarif.runs[0].results "},
+	{"sarif line hash", sarif(func(d map[string]any) {
+		obj(d, "runs", 0, "results", 0, "partialFingerprints")["primaryLocationLineHash"] = "0:1"
+	}), classChanged, "sarif.runs[0].results "},
+	{"sarif driver name", sarif(func(d map[string]any) { obj(d, "runs", 0, "tool", "driver")["name"] = "deadset-js" }), classChanged, "sarif.runs[0].tool.driver.name"},
+	{"text", func(t *testing.T, dir string) {
+		write(t, filepath.Join(dir, "head.text"), "another rendering\n")
+	}, classChanged, "text line 1"},
+	{"exit code", func(t *testing.T, dir string) { write(t, filepath.Join(dir, "head.exit"), "0\n") }, classChanged, "exit"},
+	{"refusal", func(t *testing.T, dir string) {
+		write(t, filepath.Join(dir, "head.exit"), "2\n")
+		for _, ext := range []string{"json", "sarif"} {
+			if err := os.Remove(filepath.Join(dir, "head."+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}, classRefused, "exit"},
+	{"missing report", func(t *testing.T, dir string) {
+		if err := os.Remove(filepath.Join(dir, "head.json")); err != nil {
+			t.Fatal(err)
+		}
+	}, classMissing, "report"},
+	{"malformed report", func(t *testing.T, dir string) { write(t, filepath.Join(dir, "head.json"), "{") }, classCrash, "report"},
+	{"crash", func(t *testing.T, dir string) {
+		write(t, filepath.Join(dir, "head.exit"), "139\n")
+		for _, ext := range []string{"json", "sarif", "text"} {
+			if err := os.Remove(filepath.Join(dir, "head."+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}, classCrash, "exit"},
+	{"timeout", func(t *testing.T, dir string) { write(t, filepath.Join(dir, "head.exit"), "timeout\n") }, classHang, "exit"},
+	{"slow", func(t *testing.T, dir string) { write(t, filepath.Join(dir, "head.time"), "60.0\n") }, classHang, "time"},
+	{"side missing", func(t *testing.T, dir string) {
+		for _, ext := range []string{"json", "sarif", "text", "exit", "time"} {
+			if err := os.Remove(filepath.Join(dir, "head."+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}, classMissing, "side head"},
+}
+
+// trioEdits are the cases that also change the trio side's report first.
+var trioEdits = map[string]func(d map[string]any){
+	"raised confidence": func(d map[string]any) { finding(d)["confidence"] = "probable" },
+	"finding order":     func(d map[string]any) { d["findings"] = []any{finding(d), earlier(d)} },
+}
+
+func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
+	for _, tc := range seededCases {
+		t.Run(tc.name, func(t *testing.T) {
+			out, dir := seed(t)
+			class, subject := tc.class, tc.subject
+			if edit, ok := trioEdits[tc.name]; ok {
+				editJSON(t, filepath.Join(dir, "trio.json"), edit)
+			}
+			tc.edit(t, dir)
+			rows, err := compareOut(out, "trio")
+			if err != nil {
+				t.Fatal(err)
+			}
+			reconcile(rows, nil, nil)
+			if !slices.ContainsFunc(rows, func(r row) bool {
+				return r.Class == class && strings.Contains(r.Subject, subject) && r.Status == statusBlocking
+			}) {
+				t.Fatalf("no blocking %s row naming %q among %v", class, subject, rows)
+			}
+		})
+	}
+}
+
+// The identity allowance leaves the versions and digests of the build out:
+// changing every one of them gives no row.
+func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
+	out, dir := seed(t)
+	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
+		obj(d, "analyzer")["version"] = "9.9.9"
+		obj(d, "analyzer", "conformance")["digest"] = "sha256:" + strings.Repeat("0", 64)
+		obj(d, "merged_from", 0)["version"] = "0.1.0"
+		obj(d, "merged_from", 0)["digest"] = "sha256:" + strings.Repeat("1", 64)
+		d["generated_at"] = "2026-12-06T00:00:00Z"
+	})
+	editJSON(t, filepath.Join(dir, "head.sarif"), func(d map[string]any) {
+		obj(d, "runs", 0, "tool", "driver")["version"] = "0.1.0"
+		obj(d, "runs", 0, "tool", "driver")["semanticVersion"] = "0.1.0"
+	})
+	text, err := os.ReadFile(filepath.Join(dir, "head.text"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(text), "deadset-ts 8.0.0-dev.34 sha256:19f36e28", "deadset-ts 0.1.0 sha256:29f36e28", 1)
+	changed = strings.Replace(changed, "sarif /tmp/tmp.xRfeDQBIck/run/", "sarif /tmp/other/run/", 1)
+	if changed == string(text) {
+		t.Fatal("the seeded text names no analyzer line or SARIF path to change")
+	}
+	write(t, filepath.Join(dir, "trio.text"), "target.kind library (central: /tmp/tmp.a/deadset.b/central.json)\n"+string(text))
+	write(t, filepath.Join(dir, "head.text"), "target.kind library (central: /tmp/tmp.c/deadset.d/central.json)\n"+changed)
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 0 {
+		t.Fatalf("rows %v, want none", rows)
+	}
+}
+
+// A head run past 20 minutes is no hang where the trio's run passed them too
+// and the head took under three times as long.
+func TestASlowReferenceRunIsNoHang(t *testing.T) {
+	out, dir := seed(t)
+	write(t, filepath.Join(dir, "trio.time"), "1300.0\n")
+	write(t, filepath.Join(dir, "head.time"), "1400.0\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 0 {
+		t.Fatalf("rows %v, want none", rows)
+	}
+}
+
+func TestAnAcceptedRowPassesAndARaisedRowNever(t *testing.T) {
+	rows := []row{
+		{Leg: "defaults", Target: "t", Subject: "s", Class: classChanged, Before: "a", After: "b"},
+		{Leg: "defaults", Target: "t", Subject: "s confidence", Class: classRaised, Before: `"probable"`, After: `"certain"`},
+		{Leg: "defaults", Target: "t", Subject: "s", Class: classChanged, Before: "a", After: "c"},
+	}
+	accepted := map[string]string{rows[0].identity(): "rule one", rows[1].identity(): "rule two"}
+	reconcile(rows, accepted, nil)
+	got := []string{rows[0].Status, rows[1].Status, rows[2].Status}
+	if want := []string{statusAccepted, statusBlocking, statusBlocking}; !slices.Equal(got, want) {
+		t.Fatalf("statuses %v, want %v", got, want)
+	}
+}
+
+func TestSharedRowsMatchTheFullComparison(t *testing.T) {
+	out, dir := seed(t)
+	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
+		obj(finding(d), "component")["root"] = false
+		finding(d)["severity"] = "warn"
+	})
+	lines, err := sharedLines(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 2 {
+		t.Fatalf("shared lines %q, want the root and the severity", lines)
+	}
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems := sharedAgainstRows(lines, rows); len(problems) > 0 {
+		t.Fatal(problems)
+	}
+}
+
+// seedCorpus lays the seeded base report out as one corpus target declaring
+// expect, and returns the target's directory.
+func seedCorpus(t *testing.T, expect string) (out, dir string) {
+	t.Helper()
+	out, base := seed(t)
+	dir = filepath.Join(out, "defaults", "corpus", "fixture", "ts")
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(base, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(out, "defaults", "seeded")); err != nil {
+		t.Fatal(err)
+	}
+	declared := filepath.Join(out, "targets", "corpus", "fixture", "ts")
+	if err := os.MkdirAll(declared, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(declared, "expect"), expect+"\n")
+	return out, dir
+}
+
+func hasRow(rows []row, class, subject string) bool {
+	return slices.ContainsFunc(rows, func(r row) bool { return r.Class == class && r.Subject == subject })
+}
+
+// A fixture that expects a report and gets none on the head is a crash where
+// the reference answered it.
+func TestAReportExpectedFixtureWithNoReportIsACrash(t *testing.T) {
+	out, dir := seedCorpus(t, "report")
+	for _, ext := range []string{".json", ".sarif"} {
+		if err := os.Remove(filepath.Join(dir, "head"+ext)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(dir, "head.exit"), "3\n")
+	write(t, filepath.Join(dir, "head.class"), "run failure: unresolved-edge\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classCrash, "expect head") {
+		t.Fatalf("rows %v, want a crash for the head", rows)
+	}
+}
+
+// Both sides refusing a report-expected fixture alike is one missing row,
+// which blocks until a ledger accepts it.
+func TestAFixtureBothSidesRefuseAlikeIsOneMissingRow(t *testing.T) {
+	out, dir := seedCorpus(t, "report")
+	for _, s := range []string{"trio", "head"} {
+		for _, ext := range []string{".json", ".sarif"} {
+			if err := os.Remove(filepath.Join(dir, s+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, filepath.Join(dir, s+".exit"), "2\n")
+		write(t, filepath.Join(dir, s+".class"), "deadset: edges: a refused document\n")
+	}
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcile(rows, nil, nil)
+	if len(rows) != 1 || !hasRow(rows, classMissing, "expect") || rows[0].Status != statusBlocking {
+		t.Fatalf("rows %v, want one blocking missing row", rows)
+	}
+	if want := "no report on either side: exit 2, deadset: edges: a refused document"; rows[0].After != want {
+		t.Fatalf("after %q, want %q", rows[0].After, want)
+	}
+}
+
+// A fixture's analyzer reports are compared where the run refused after the
+// analyzers ran, so a finding they lose is a row.
+func TestAnAnalyzerReportIsCompared(t *testing.T) {
+	out, dir := seedCorpus(t, "report")
+	data, err := os.ReadFile(filepath.Join(dir, "head.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"trio", "head"} {
+		write(t, filepath.Join(dir, s+".analyzer.deadset-ts.json"), string(data))
+	}
+	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) {
+		d["findings"] = []any{}
+		obj(d, "analyzer", "conformance")["corpus_version"] = "0.0.1"
+	})
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rows, func(r row) bool {
+		return r.Class == classLostTrue && strings.HasPrefix(r.Subject, "analyzer deadset-ts findings ")
+	}) {
+		t.Fatalf("rows %v, want a lost finding in the analyzer report", rows)
+	}
+	if slices.ContainsFunc(rows, func(r row) bool { return strings.Contains(r.Subject, "conformance") }) {
+		t.Fatalf("rows %v: the analyzer's conformance record is its build identity", rows)
+	}
+}
+
+// A declared setup failure must fail with its own class on both sides: the
+// same exit with another class is a row.
+func TestASetupFailureWithAnotherClassIsARow(t *testing.T) {
+	out, dir := seedCorpus(t, "missing-module")
+	for _, s := range []string{"trio", "head"} {
+		for _, ext := range []string{".json", ".sarif"} {
+			if err := os.Remove(filepath.Join(dir, s+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, filepath.Join(dir, s+".exit"), "3\n")
+	}
+	write(t, filepath.Join(dir, "trio.class"), "setup failure: missing-module\n")
+	write(t, filepath.Join(dir, "head.class"), "run failure: unresolved-edge\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classCrash, "expect head") || !hasRow(rows, classChanged, "class") || hasRow(rows, classMissing, "expect reference") {
+		t.Fatalf("rows %v, want a crash for the head and a changed class only", rows)
+	}
+}
+
+func TestAChangedStepExitIsARow(t *testing.T) {
+	out, dir := seed(t)
+	write(t, filepath.Join(dir, "trio.step.exit"), "0\n")
+	write(t, filepath.Join(dir, "head.step.exit"), "1\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRow(rows, classChanged, "step exit") {
+		t.Fatalf("rows %v, want a changed step exit", rows)
+	}
+}
+
+// A target of the matrix no side ran is missing, which makes the verdict
+// partial; a run outside the matrix is a problem.
+func TestAnUnrunTargetMakesTheVerdictPartial(t *testing.T) {
+	out, dir := seed(t)
+	for _, s := range []string{"trio", "head"} {
+		write(t, filepath.Join(dir, s+".identity"), "candidate abc\n")
+	}
+	in := &verdictInput{out: out, candidate: "abc", sides: []string{"trio", "head"}}
+	problems, missing, err := checkMatrix(in, []string{"seeded/other", "seeded/target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("problems %v, want none", problems)
+	}
+	// Three legs, two sides each, for seeded/other; seeded/target ran in defaults only.
+	if len(missing) != 10 || !slices.Contains(missing, "defaults seeded/other: side head did not run") {
+		t.Fatalf("missing %v, want seeded/other in every leg and seeded/target outside defaults", missing)
+	}
+	problems, _, err = checkMatrix(in, []string{"seeded/other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(problems, "defaults seeded/target: a target outside the expected matrix") {
+		t.Fatalf("problems %v, want seeded/target outside the matrix", problems)
+	}
+}
+
+// A side whose identity names an older build than the candidate is a problem,
+// whatever else its identity names.
+func TestAnIdentityNamingAnotherCandidateIsAProblem(t *testing.T) {
+	_, dir := seed(t)
+	write(t, filepath.Join(dir, "head.identity"), "candidate new\ntarget x\ncandidate old\n")
+	problems, absentRun, err := checkRun(dir, "head", "new")
+	if err != nil || absentRun {
+		t.Fatal(err, absentRun)
+	}
+	if !slices.Contains(problems, "identity names candidate old, not new") {
+		t.Fatalf("problems %v, want the older candidate named", problems)
+	}
+}
+
+// No ledger line accepts a crash, and a duplicate or unmatched line is a
+// problem.
+func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
+	out, dir := seed(t)
+	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) { finding(d)["message"] = "another message" })
+	rows, err := compareOut(out, "trio")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("rows %v, err %v, want one", rows, err)
+	}
+	reconcile(rows, nil, nil)
+	f, err := os.Create(filepath.Join(out, "trio.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeTSV(f, rows); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	ledger := filepath.Join(out, "accepted.tsv")
+	crash := "defaults\tseeded/target\texit\tcrash\t1\t3\ta rule"
+	write(t, ledger, tsvHeader+"\n"+rows[0].identity()+"\tthe rule\n"+rows[0].identity()+"\tthe rule\n"+crash+"\n")
+	l, problems, err := readLedgers(ledger, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := checkTSV(out, "trio", l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	problems = append(problems, found...)
+	for _, want := range []string{"a duplicate line", "a crash row, which nothing accepts", "matches no row", "rerun diff"} {
+		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, want) }) {
+			t.Errorf("problems %v, want one naming %q", problems, want)
+		}
+	}
+	if slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "blocking row") }) {
+		t.Errorf("problems %v: the accepted row blocks", problems)
+	}
+}

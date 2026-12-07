@@ -1,0 +1,143 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset-ts",
+    "version": "1.0.0",
+    "languages": [
+      "ts"
+    ],
+    "schema_versions_accepted": [
+      "9.0.0"
+    ],
+    "conformance": {
+      "corpus_version": "1.0.0",
+      "result": "pass",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+    }
+  },
+  "target": {
+    "kind": "application",
+    "root": ".",
+    "identity": "@example/app"
+  },
+  "configurations": [
+    {
+      "id": "linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "tags": []
+    }
+  ],
+  "configurations_not_built": [],
+  "consumers": {
+    "declared": 0,
+    "loaded": [],
+    "unavailable": []
+  },
+  "findings": [
+    {
+      "code": "DS1001",
+      "kind": "unused-exported",
+      "language": "ts",
+      "position": {
+        "path": "examples/a/src/hooks.ts",
+        "line": 1,
+        "column": 17,
+        "end_line": 3
+      },
+      "symbol": {
+        "ref": "ts://@example/plugin/src/hooks.ts#setup",
+        "kind": "function",
+        "name": "setup",
+        "exported": true,
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-1",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 7
+      },
+      "retained_by": [],
+      "configurations": [
+        "linux-amd64"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "exported function has no reference in the target",
+      "details": {},
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "components": [
+    {
+      "id": "deadset-ts/c-1",
+      "members": [
+        {
+          "ref": "ts://@example/plugin/src/hooks.ts#setup",
+          "name": "setup",
+          "position": {
+            "path": "examples/a/src/hooks.ts",
+            "line": 1,
+            "column": 17,
+            "end_line": 3
+          }
+        },
+        {
+          "ref": "ts://@example/plugin/src/hooks.ts#suffix",
+          "name": "suffix",
+          "position": {
+            "path": "examples/a/src/hooks.ts",
+            "line": 5,
+            "column": 7,
+            "end_line": 5
+          }
+        },
+        {
+          "ref": "ts://@example/plugin/src/hooks.ts#setup",
+          "name": "setup",
+          "position": {
+            "path": "examples/b/src/hooks.ts",
+            "line": 1,
+            "column": 17,
+            "end_line": 3
+          }
+        }
+      ]
+    }
+  ],
+  "edge_evaluations": [],
+  "stale_suppressions": [],
+  "declared_gaps": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 1,
+    "by_severity": {
+      "allow": 0,
+      "warn": 0,
+      "deny": 1
+    },
+    "deletable_lines": 7,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "pending": 0,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

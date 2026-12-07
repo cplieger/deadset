@@ -1,0 +1,20 @@
+{
+  "symbols": {
+    "leaf": {
+      "file": "target/main.ts",
+      "line": 1
+    },
+    "make": {
+      "file": "target/main.ts",
+      "line": 5
+    },
+    "Payload.spare": {
+      "file": "target/main.ts",
+      "line": 10
+    },
+    "Payload.wire": {
+      "file": "target/main.ts",
+      "line": 11
+    }
+  }
+}

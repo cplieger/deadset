@@ -1,0 +1,25 @@
+{
+  "name": "asserted-instance-mapped-by-an-array-callback-json",
+  "description": "A class instance asserted to `object`, carried through an array literal and `Array.prototype.map`, and serialized keeps every data member, because the static type at the serializer names no class while the runtime value is the instance.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

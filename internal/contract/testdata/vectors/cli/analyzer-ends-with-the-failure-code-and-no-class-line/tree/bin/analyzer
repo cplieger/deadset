@@ -1,0 +1,10 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "exit": 3
+    }
+  ]
+}

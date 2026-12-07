@@ -13,17 +13,17 @@ import (
 	"sync"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/host/render"
 	"github.com/cplieger/deadset/v2/internal/plan"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/run"
 	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/scope"
 	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 func writeFile(t *testing.T, path, body string) {
@@ -82,7 +82,7 @@ func (r *recorder) Produce(_ context.Context, files source.Files) source.Outcome
 		Err: answer.err, Exit: answer.exit, Printed: []byte(answer.printed),
 	}
 	if answer.report != "" {
-		body, _ := spec.Vectors.ReadFile(answer.report)
+		body, _ := contract.Vectors().ReadFile(answer.report)
 		_ = os.WriteFile(files.Report, body, 0o600)
 		out.Report, out.Err = report.Decode(body)
 	}

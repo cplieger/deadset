@@ -1,0 +1,8 @@
+{
+  "symbols": {
+    "Counter.unused": {
+      "file": "target/main.ts",
+      "line": 3
+    }
+  }
+}

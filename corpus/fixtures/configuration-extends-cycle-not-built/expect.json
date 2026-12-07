@@ -1,0 +1,37 @@
+{
+  "name": "configuration-extends-cycle-not-built",
+  "description": "A derived configuration whose extends chain returns to a configuration it already passed is dropped before any program is built and listed in configurations_not_built with the compiler's circularity code; a configuration that references it is built, as the compiler builds it, and the run analyzes it with the configurations left.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "orphan",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "made",
+      "report": "none"
+    },
+    {
+      "symbol": "UseFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "used",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

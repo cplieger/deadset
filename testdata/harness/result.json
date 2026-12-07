@@ -29,7 +29,7 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
+        "version": "0.1.0",
         "exit": 0,
         "pending": 0,
         "findings": [],
@@ -85,7 +85,7 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
+        "version": "0.1.0",
         "exit": 4,
         "pending": 1,
         "findings": [],
@@ -146,7 +146,7 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
+        "version": "0.1.0",
         "exit": 0,
         "pending": 0,
         "findings": [],
@@ -202,7 +202,7 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
+        "version": "0.1.0",
         "exit": 4,
         "pending": 1,
         "findings": [],
@@ -263,7 +263,7 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
+        "version": "0.1.0",
         "exit": 0,
         "pending": 0,
         "findings": [],
@@ -319,38 +319,38 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
-        "exit": 4,
-        "pending": 1,
+        "version": "0.1.0",
+        "exit": 0,
+        "pending": 0,
         "findings": [],
         "evaluations": [
           {
             "edge": "wire/ServerEvent.Kind",
             "side": "used_by",
             "symbol": "ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind",
-            "state": "dead",
-            "code": "DS1003"
+            "state": "live"
           }
         ]
       },
       "merged": {
-        "exit": 1,
+        "exit": 0,
         "pending": 0,
-        "findings": [
+        "findings": [],
+        "evaluations": [
           {
-            "code": "DS1301",
-            "symbol": "go://example.com/server/internal/wire#ServerEvent.Kind",
-            "component": "deadset-go/c-1"
-          },
-          {
-            "code": "DS1003",
+            "edge": "wire/ServerEvent.Kind",
+            "side": "used_by",
             "symbol": "ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind",
-            "component": "deadset-go/c-1"
+            "state": "live"
           }
-        ],
-        "evaluations": []
+        ]
       },
-      "criterion_held": true
+      "criterion_held": false,
+      "violations": [
+        "reports no finding for go://example.com/server/internal/wire#ServerEvent.Kind, want one",
+        "reports no finding for ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind, want one",
+        "reports [\"go://example.com/server/internal/wire#ServerEvent.Kind\" \"ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind\"] in 0 components, want one component"
+      ]
     },
     {
       "archive": "json-relayed-client-used.txtar",
@@ -385,16 +385,10 @@
       },
       "ts": {
         "analyzer": "deadset-ts",
-        "version": "8.0.0-dev.1",
-        "exit": 1,
+        "version": "0.1.0",
+        "exit": 0,
         "pending": 0,
-        "findings": [
-          {
-            "code": "DS1003",
-            "symbol": "ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind",
-            "component": "deadset-ts/c-0001"
-          }
-        ],
+        "findings": [],
         "evaluations": [
           {
             "edge": "wire/ServerEvent",
@@ -405,15 +399,9 @@
         ]
       },
       "merged": {
-        "exit": 1,
+        "exit": 0,
         "pending": 0,
-        "findings": [
-          {
-            "code": "DS1003",
-            "symbol": "ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind",
-            "component": "deadset-ts/c-0001"
-          }
-        ],
+        "findings": [],
         "evaluations": [
           {
             "edge": "wire/ServerEvent",
@@ -423,7 +411,10 @@
           }
         ]
       },
-      "criterion_held": true
+      "criterion_held": false,
+      "violations": [
+        "reports no finding for ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind, want one"
+      ]
     }
   ]
 }

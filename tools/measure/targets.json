@@ -1,0 +1,76 @@
+{
+  "own": [
+    {
+      "name": "deadset",
+      "source": "/workspace/deadset",
+      "url": "https://github.com/cplieger/deadset.git",
+      "sha": "f1bd26ec037c0997ec4c581cfea1a43d4665f517",
+      "nested": []
+    },
+    {
+      "name": "deadset-go",
+      "source": "/workspace/deadset-go",
+      "url": "https://github.com/cplieger/deadset-go.git",
+      "sha": "26e858de5bfeeef5547180affc5dab26228f29ee",
+      "nested": []
+    },
+    {
+      "name": "deadset-ts",
+      "source": "/workspace/deadset-ts",
+      "url": "https://github.com/cplieger/deadset-ts.git",
+      "sha": "cce5beadd979e6506656d4d6baaad43074fecba5",
+      "nested": []
+    },
+    {
+      "name": "deadset-spec",
+      "source": "/workspace/deadset-spec",
+      "url": "https://github.com/cplieger/deadset-spec.git",
+      "sha": "526ef39f83634ac5808db72b7baa756e958891a1",
+      "nested": []
+    },
+    {
+      "name": "head",
+      "source": ".",
+      "url": "",
+      "sha": "head",
+      "nested": []
+    }
+  ],
+  "fleet": [
+    {
+      "name": "marotte",
+      "source": "/workspace/marotte",
+      "url": "https://github.com/cplieger/marotte.git",
+      "sha": "b2d9e37795e0aad63d6bde58b0c1137c88b4e2eb",
+      "nested": []
+    },
+    {
+      "name": "web-terminal-ui",
+      "source": "/workspace/web-terminal-ui",
+      "url": "https://github.com/cplieger/web-terminal-ui.git",
+      "sha": "07c3e640ebb49a0f8cc67a8e125c9eed99698c44",
+      "nested": []
+    },
+    {
+      "name": "go",
+      "source": "/workspace/go",
+      "url": "https://github.com/cplieger/go.git",
+      "sha": "aad10f2d4a1d88aa57d70d7876cd6e3d4621debf",
+      "nested": []
+    },
+    {
+      "name": "subflux",
+      "source": "/workspace/subflux",
+      "url": "https://github.com/cplieger/subflux.git",
+      "sha": "4ad630a4233285186bc9f06e9dad71765ef60278",
+      "nested": []
+    },
+    {
+      "name": "grelot",
+      "source": "/workspace/grelot",
+      "url": "https://github.com/cplieger/grelot.git",
+      "sha": "3e5683acabcc1b94d570d24e9d5ac8462a783a38",
+      "nested": []
+    }
+  ]
+}

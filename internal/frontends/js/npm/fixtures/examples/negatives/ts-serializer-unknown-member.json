@@ -1,0 +1,7 @@
+{
+  "contract_version": "8.0.0",
+  "target": { "kind": "application" },
+  "ts": {
+    "serializers": [{ "global": "structuredClone", "returns": "string" }]
+  }
+}

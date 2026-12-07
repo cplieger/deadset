@@ -1,0 +1,8 @@
+subst	Install analyzers and dependencies	1	  install_pinned github.com/cplieger/deadset-go/v2/cmd/deadset-go "$DEADSET_GO_VERSION"
+with	Install analyzers and dependencies	1	  install_analyzer deadset-go
+subst	Install analyzers and dependencies	2	  npm install --global --ignore-scripts --no-audit --no-fund \
+with	Install analyzers and dependencies	2	  install_analyzer deadset-ts
+subst	Install analyzers and dependencies	3	    "@cplieger/deadset-ts@${DEADSET_TS_VERSION}"
+subst	Dead code (deadset)	1	case "$rc" in
+with	Dead code (deadset)	1	printf '%s\n' "$rc" > "$WORK/analyze.exit"
+with	Dead code (deadset)	1	case "$rc" in

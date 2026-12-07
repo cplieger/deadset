@@ -1,6 +1,6 @@
 package merge
 
-import "github.com/cplieger/deadset-spec/v8/report"
+import "github.com/cplieger/deadset/v2/internal/report"
 
 // listing is one input's members of one component.
 type listing struct {

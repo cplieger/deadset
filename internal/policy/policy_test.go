@@ -4,17 +4,17 @@ import (
 	"slices"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/policy"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // merged is the merged report a published merge case expects.
 func merged(t *testing.T, name string) *report.Report {
 	t.Helper()
 
-	body, err := spec.Vectors.ReadFile("vectors/merge/" + name + "/expected.json")
+	body, err := contract.Vectors().ReadFile("vectors/merge/" + name + "/expected.json")
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", name, err)
 	}

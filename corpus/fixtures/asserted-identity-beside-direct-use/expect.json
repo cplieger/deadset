@@ -1,0 +1,39 @@
+{
+  "name": "asserted-identity-beside-direct-use",
+  "description": "A class instance asserted to `object` and passed through a generic identity function to `JSON.stringify` keeps every data member, beside another class serialized directly, because each serialized value's own class holds its fields whatever the other use carries.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Asserted.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Asserted.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Direct.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Direct.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

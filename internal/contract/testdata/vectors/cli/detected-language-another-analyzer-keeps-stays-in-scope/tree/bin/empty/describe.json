@@ -1,0 +1,1 @@
+{"name":"empty-go","version":"2.0.0","contract_version":"8.0.0","schema_versions_accepted":["9.0.0"],"languages":["go"],"conformance":{"corpus_version":"7.0.0","result":"pass","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}}

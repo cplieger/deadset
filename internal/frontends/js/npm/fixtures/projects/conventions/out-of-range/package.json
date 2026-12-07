@@ -1,0 +1,12 @@
+{
+  "name": "@example/out-of-range",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "next": "17.0.0"
+  },
+  "scripts": {
+    "build": "next build"
+  }
+}

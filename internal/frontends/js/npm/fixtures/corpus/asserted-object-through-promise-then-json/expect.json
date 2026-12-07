@@ -1,0 +1,25 @@
+{
+  "name": "asserted-object-through-promise-then-json",
+  "description": "A class instance asserted to `object` and handed through `Promise.resolve` to a `then` callback that serializes it keeps every data member, because the runtime value is the instance and the serializer emits its fields, though the static type at the serializer names no class.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Asserted.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Asserted.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

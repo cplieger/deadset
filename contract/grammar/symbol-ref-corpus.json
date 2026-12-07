@@ -1,0 +1,1922 @@
+[
+  {
+    "input": "go://example.com/app#",
+    "language": "go",
+    "form": "package",
+    "accepted": true,
+    "reason": "An empty fragment names the scope itself, here the package at the module root.",
+    "example": "package app"
+  },
+  {
+    "input": "go://example.com/app#Resolve",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A package-level function, spelled by its declared name.",
+    "example": "func Resolve(name string) (Tool, error) {"
+  },
+  {
+    "input": "go://example.com/app#normalize",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "An unexported package-level function; case is kept as declared and nothing marks the visibility.",
+    "example": "func normalize(name string) string {"
+  },
+  {
+    "input": "go://example.com/app#Catalog",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A package-level type; the same form names a struct, an interface, a defined type and an alias.",
+    "example": "type Catalog struct {"
+  },
+  {
+    "input": "go://example.com/app#Exact",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A package-level constant; a Go enumerated member is a package-level constant and takes this form.",
+    "example": "const (\n\tExact Tier = iota"
+  },
+  {
+    "input": "go://example.com/app#ErrNotFound",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A package-level variable.",
+    "example": "var ErrNotFound = errors.New(\"tool not found\")"
+  },
+  {
+    "input": "go://example.com/fixture#Ünused",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A non-ASCII identifier is carried as its UTF-8 bytes, never percent-encoded and never normalized.",
+    "example": "func Ünused() {"
+  },
+  {
+    "input": "go://example.com/app#TestResolve",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A test function in an in-package test file shares the production package's scope.",
+    "example": "package app\n\nfunc TestResolve(t *testing.T) {"
+  },
+  {
+    "input": "go://example.com/app/httpapi_test#TestSearch",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A test function in an external test package is scoped by that package's own path, the directory path with the _test suffix.",
+    "example": "package httpapi_test\n\nfunc TestSearch(t *testing.T) {"
+  },
+  {
+    "input": "go://example.com/app/cmd/tool#run",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A symbol in a main package is scoped by the package's import path like any other.",
+    "example": "func run(args []string) error {"
+  },
+  {
+    "input": "go://example.com/app#Catalog.ResolveAlias",
+    "language": "go",
+    "form": "method",
+    "accepted": true,
+    "reason": "A method is its receiver's base type name, a dot and the method name; the pointer star of the receiver never appears.",
+    "example": "func (c *Catalog) ResolveAlias(name string) string {"
+  },
+  {
+    "input": "go://example.com/app/internal/queue#List.Push",
+    "language": "go",
+    "form": "method",
+    "accepted": true,
+    "reason": "A method on a generic type names the type without its type parameters.",
+    "example": "func (l *List[T]) Push(v T) {"
+  },
+  {
+    "input": "go://example.com/app#Fetcher.Fetch",
+    "language": "go",
+    "form": "interface-method",
+    "accepted": true,
+    "reason": "An interface method takes the same form as a concrete method: the interface name, a dot and the method name.",
+    "example": "type Fetcher interface {\n\tFetch(ctx context.Context, url string) ([]byte, error)"
+  },
+  {
+    "input": "go://example.com/app#Catalog.entries",
+    "language": "go",
+    "form": "field",
+    "accepted": true,
+    "reason": "A struct field always carries its struct; a field name alone would be a package-level reference.",
+    "example": "type Catalog struct {\n\tentries map[string]Tool"
+  },
+  {
+    "input": "go://example.com/app#Buffered.Buffer",
+    "language": "go",
+    "form": "field",
+    "accepted": true,
+    "reason": "An embedded field is spelled by its field name, which Go defines as the unqualified type name.",
+    "example": "type Buffered struct {\n\t*bytes.Buffer"
+  },
+  {
+    "input": "go://example.com/app#Manifest.Tools.Version",
+    "language": "go",
+    "form": "field",
+    "accepted": true,
+    "reason": "A field of an anonymous struct type is reached through the field that carries the type, here through a slice element.",
+    "example": "type Manifest struct {\n\tTools []struct{ Name, Version string }"
+  },
+  {
+    "input": "go://example.com/app#Best[T]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "A type parameter of a function is the function name followed by the parameter name in square brackets, Go's own instantiation syntax.",
+    "example": "func Best[T Tag](want T, have []T) (T, bool) {"
+  },
+  {
+    "input": "go://example.com/app#Catalog.Decode[T]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "A type parameter of a method follows the method's own reference.",
+    "example": "func (c *Catalog) Decode[T any](raw string) (T, error) {"
+  },
+  {
+    "input": "go://example.com/app/internal/queue#List.Map[T]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "The brackets carry the method's own type parameter; the receiver type's parameter is the type's and is not a subject.",
+    "example": "func (l *List[E]) Map[T any](f func(E) T) []T {"
+  },
+  {
+    "input": "go://example.com/app/internal/legacy#render_windows.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": true,
+    "reason": "A source file is its base name and the file selector, scoped by the import path of the directory that holds it.",
+    "example": "//go:build windows\n\npackage legacy"
+  },
+  {
+    "input": "go://example.com/app#github.com/example/left:require",
+    "language": "go",
+    "form": "require",
+    "accepted": true,
+    "reason": "A require directive is the required module path and the require selector, scoped by the module whose go.mod carries it.",
+    "example": "require github.com/example/left v1.4.0"
+  },
+  {
+    "input": "go://example.com/app#github.com/old/mod@v1.2.3:replace",
+    "language": "go",
+    "form": "replace",
+    "accepted": true,
+    "reason": "A replace directive that names a version carries it after an at sign, because two replace lines for one module at two versions are distinct directives.",
+    "example": "replace github.com/old/mod v1.2.3 => ../mod"
+  },
+  {
+    "input": "go://example.com/app#github.com/old/mod:replace",
+    "language": "go",
+    "form": "replace",
+    "accepted": true,
+    "reason": "A replace directive with no version has no at sign.",
+    "example": "replace github.com/old/mod => ../mod"
+  },
+  {
+    "input": "example.com/app#Catalog",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "No language prefix. Every reference starts with its language and the three characters ://, so that a Go symbol and a TypeScript symbol of one name stay distinct."
+  },
+  {
+    "input": "Go://example.com/app#Catalog",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "The language prefix is lowercase and compared bytewise."
+  },
+  {
+    "input": "go:// example.com/app#Catalog",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "Whitespace never appears in a Go reference."
+  },
+  {
+    "input": "go://example.com/app#1Catalog",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "A Go identifier does not start with a digit."
+  },
+  {
+    "input": "go://example.com/fixture#%C3%9Cnused",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "Percent-encoding is refused: a reference is compared as bytes and never decoded, so the non-ASCII identifier is carried as UTF-8."
+  },
+  {
+    "input": "go://example.com/app",
+    "language": "go",
+    "form": "package",
+    "accepted": false,
+    "shape": false,
+    "reason": "No fragment separator. The package itself is spelled with a trailing #, so that a scope is never mistaken for a symbol."
+  },
+  {
+    "input": "go://example.com/app/#",
+    "language": "go",
+    "form": "package",
+    "accepted": false,
+    "shape": true,
+    "reason": "An import path neither starts nor ends with a slash."
+  },
+  {
+    "input": "go://example.com/app.Catalog",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A dot-qualified shape has no fragment separator, and a path such as gopkg.in/yaml.v3.Node would split ambiguously."
+  },
+  {
+    "input": "go://example.com/app#(*Catalog).ResolveAlias",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": false,
+    "reason": "The display name with its receiver star is symbol.name, never the reference; a type has at most one method of a name whatever the receiver kind, so the star carries nothing."
+  },
+  {
+    "input": "go://example.com/app#Catalog.ResolveAlias(name)",
+    "language": "go",
+    "form": "parameter",
+    "accepted": true,
+    "reason": "A parameter of a method is the method's reference followed by the parameter's name in parentheses, with no receiver.",
+    "example": "func (c *Catalog) ResolveAlias(name string) (string, error) {"
+  },
+  {
+    "input": "go://example.com/app#Resolve(limit)",
+    "language": "go",
+    "form": "parameter",
+    "accepted": true,
+    "reason": "A parameter is its function's reference followed by its name in parentheses, so two parameters of one function are two references.",
+    "example": "func Resolve(name string, limit int) string {"
+  },
+  {
+    "input": "go://example.com/app#(line)",
+    "language": "go",
+    "form": "parameter",
+    "accepted": true,
+    "reason": "A parameter of a function literal a blank declaration holds is spelled under the package's empty fragment.",
+    "example": "var _ = func(line string) bool { return true }(\"\")"
+  },
+  {
+    "input": "go://example.com/app#Resolve(limit int)",
+    "language": "go",
+    "form": "parameter",
+    "accepted": false,
+    "shape": false,
+    "reason": "A parameter carries no type in its spelling; only its name is."
+  },
+  {
+    "input": "go://example.com/app#Resolve()",
+    "language": "go",
+    "form": "parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "Empty parentheses name no parameter."
+  },
+  {
+    "input": "go://example.com/app#Best[T](want)",
+    "language": "go",
+    "form": "parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "The type parameters of a function do not appear in a parameter's reference; the function's own reference stands before the parentheses."
+  },
+  {
+    "input": "go://example.com/app#Manifest.Tools.Version(raw)",
+    "language": "go",
+    "form": "parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "A parameter follows a function or a method, so no chain deeper than a type and its method carries one."
+  },
+  {
+    "input": "go://example.com/app#Resolve(limit).x",
+    "language": "go",
+    "form": "parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "A parameter ends the reference; no component follows it."
+  },
+  {
+    "input": "go://example.com/app#Catalog.ResolveAlias.",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": true,
+    "reason": "A trailing dot leaves the chain incomplete."
+  },
+  {
+    "input": "go://example.com/app#Catalog#ResolveAlias",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": true,
+    "reason": "Members are joined by a dot. A second # is not a member separator, because # is the scope separator here."
+  },
+  {
+    "input": "go://example.com/app#Catalog.ResolveAlias:method",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": true,
+    "reason": "A declaration carries no selector; the Go selectors are file, require and replace, and each names a non-code subject."
+  },
+  {
+    "input": "go://example.com/app#Catalog.ResolveAlias\n",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": false,
+    "reason": "A reference never contains LF, so that it can be a line's field, a hash input separated by LF and a JSON string alike."
+  },
+  {
+    "input": "go://example.com/app#Catalog.ResolveAlias\r",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": false,
+    "reason": "A reference never contains CR."
+  },
+  {
+    "input": "go://example.com/app/internal/queue#List[T].Push",
+    "language": "go",
+    "form": "method",
+    "accepted": false,
+    "shape": true,
+    "reason": "Type arguments never appear on a container; the method of a generic type is spelled List.Push."
+  },
+  {
+    "input": "go://example.com/app#Fetcher.Fetch()",
+    "language": "go",
+    "form": "interface-method",
+    "accepted": false,
+    "shape": true,
+    "reason": "A signature never appears; an interface method is named, not typed."
+  },
+  {
+    "input": "go://example.com/app#Catalog->entries",
+    "language": "go",
+    "form": "field",
+    "accepted": false,
+    "shape": true,
+    "reason": "The only member separator is a dot."
+  },
+  {
+    "input": "go://example.com/app#Catalog. entries",
+    "language": "go",
+    "form": "field",
+    "accepted": false,
+    "shape": false,
+    "reason": "Whitespace never appears in a Go reference, not even after the member separator."
+  },
+  {
+    "input": "go://example.com/app#Catalog/entries",
+    "language": "go",
+    "form": "field",
+    "accepted": false,
+    "shape": true,
+    "reason": "A slash belongs to the import path, before the #; a field is reached from its struct with a dot."
+  },
+  {
+    "input": "go://example.com/app#Best[T Tag]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": false,
+    "reason": "The constraint is not part of the reference; only the type parameter's name is."
+  },
+  {
+    "input": "go://example.com/app#Best[]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": false,
+    "reason": "Empty brackets name no type parameter."
+  },
+  {
+    "input": "go://example.com/app/internal/queue#List[E].Map[T]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "Type arguments never appear on a container; a method's type parameter follows List.Map and the receiver type's parameter has no reference."
+  },
+  {
+    "input": "go://example.com/app#Manifest.Tools.Version[T]",
+    "language": "go",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "A type parameter follows a function or a method, so no chain deeper than a type and its method carries one."
+  },
+  {
+    "input": "go://example.com/app/internal/legacy#file:render_windows.go",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": true,
+    "reason": "A selector follows its operand, after a colon, as in render_windows.go:file."
+  },
+  {
+    "input": "go://example.com/app/internal/legacy#render_windows.go:File",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": true,
+    "reason": "Selectors are lowercase and compared bytewise."
+  },
+  {
+    "input": "go://example.com/app#github.com/example/left v1.4.0:require",
+    "language": "go",
+    "form": "require",
+    "accepted": false,
+    "shape": false,
+    "reason": "A require directive is spelled by its module path alone; the required version is the directive's value, not its identity, and whitespace never appears."
+  },
+  {
+    "input": "go://example.com/app#require github.com/example/left",
+    "language": "go",
+    "form": "require",
+    "accepted": false,
+    "shape": false,
+    "reason": "The go.mod keyword order is not the reference: the selector follows the module path after a colon."
+  },
+  {
+    "input": "go://example.com/app#github.com/old/mod@v1.2.3:exclude",
+    "language": "go",
+    "form": "replace",
+    "accepted": false,
+    "shape": true,
+    "reason": "exclude is not a selector: an exclude directive is never a finding subject, so it has no reference."
+  },
+  {
+    "input": "go://example.com/app/c%2B%2B#Run",
+    "language": "go",
+    "form": "package-level",
+    "accepted": true,
+    "reason": "A package directory may hold a byte outside the import-path element set, here the plus signs of c++; each is percent-encoded with uppercase digits.",
+    "example": "func Run() {}"
+  },
+  {
+    "input": "go://example.com/app#never%20built.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": true,
+    "reason": "A file name is a file operand: its space is percent-encoded, since a reference holds no whitespace.",
+    "example": "//go:build ignore"
+  },
+  {
+    "input": "go://example.com/app#100%25_x.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": true,
+    "reason": "A percent sign in a file name is itself percent-encoded, so every % in a reference opens an escape.",
+    "example": "//go:build ignore"
+  },
+  {
+    "input": "go://example.com/app#a%23b%3Ac.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": true,
+    "reason": "A file operand percent-encodes the # and the : that a file name may hold and the fragment may not carry raw.",
+    "example": "//go:build ignore"
+  },
+  {
+    "input": "go://example.com/app/c++#Run",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "A + in an import-path element is percent-encoded, %2B."
+  },
+  {
+    "input": "go://example.com/a b#X",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A space in an import-path element is percent-encoded; a reference holds no whitespace."
+  },
+  {
+    "input": "go://example.com/a%2g#X",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A % opens an escape of two uppercase hexadecimal digits."
+  },
+  {
+    "input": "go://example.com/a%2fb#X",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "Escape digits are uppercase hexadecimal; %2f is not the canonical spelling and matches no form."
+  },
+  {
+    "input": "go://example.com/app#never built.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": false,
+    "reason": "A space in a file operand is percent-encoded, %20."
+  },
+  {
+    "input": "go://example.com/app#100%_x.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw % in a file operand opens no escape; it is spelled %25."
+  },
+  {
+    "input": "go://example.com/app#a%4.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": false,
+    "reason": "A % followed by fewer than two hexadecimal digits opens no escape."
+  },
+  {
+    "input": "go://example.com/app#a:b.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": true,
+    "reason": "A colon in a file operand is percent-encoded, %3A, since a raw colon opens a selector."
+  },
+  {
+    "input": "go://example.com/app#a[1].go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": true,
+    "reason": "A square bracket in a file operand is percent-encoded, since a raw bracket opens a computed key."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#",
+    "language": "ts",
+    "form": "module",
+    "accepted": true,
+    "reason": "An empty fragment names the scope itself, here the module: a package name, then the file's path inside the package with its real extension.",
+    "example": "import type { Layout } from './layout';"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#ServerEvent",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "An exported module-level declaration, spelled by its declared name; a value and a type of one name in one module are one symbol and one reference.",
+    "example": "export interface ServerEvent {"
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#measure",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A module-level declaration that is not exported takes the same form; nothing marks the visibility.",
+    "example": "function measure(el: HTMLElement): Layout {"
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#GAP",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A module-level variable.",
+    "example": "const GAP = 4;"
+  },
+  {
+    "input": "ts://@example/app/src/App.tsx#App",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A .tsx file is a module like any other; the extension is the file's own.",
+    "example": "export function App() {"
+  },
+  {
+    "input": "ts://@example/app/src/Panel.vue#Row.dead",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": true,
+    "reason": "A component file's script block declares in the file itself, so the path keeps the component file's own extension.",
+    "example": "class Row { used = 1; dead = 2; }"
+  },
+  {
+    "input": "ts://@example/app/src/Card.svelte#Tile.hidden",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": true,
+    "reason": "A .svelte component file is scoped by its own extension as a .vue one is.",
+    "example": "class Tile { shown = 1; hidden = 2; }"
+  },
+  {
+    "input": "ts://@example/app/src/Page.astro#",
+    "language": "ts",
+    "form": "module",
+    "accepted": true,
+    "reason": "A component file is a module, whichever extension ts.component_extensions names for it, so the expression checks the extension for its form only.",
+    "example": "---"
+  },
+  {
+    "input": "ts://@example/app/src/data.json#",
+    "language": "ts",
+    "form": "module",
+    "accepted": false,
+    "shape": true,
+    "reason": "A JSON file declares nothing a reference can name, so json is the one extension of letters and digits no path takes."
+  },
+  {
+    "input": "ts://@example/app/scripts/build.mjs#bundle",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A JavaScript module is under the ts prefix, because one analyzer covers both languages and the prefix names the analyzer's language family.",
+    "example": "export async function bundle() {"
+  },
+  {
+    "input": "ts://@example/app/src/types.d.ts#Manifest",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A declaration file keeps its .d.ts extension.",
+    "example": "export interface Manifest {"
+  },
+  {
+    "input": "ts://./src/wire.ts#ServerEvent",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "When no manifest above the file carries a name, the package component is a single dot and the path is relative to the target root; an npm name never starts with a dot, so the two cannot collide.",
+    "example": "export interface ServerEvent {"
+  },
+  {
+    "input": "ts://@example/app/src/app.ts#default",
+    "language": "ts",
+    "form": "default-export",
+    "accepted": true,
+    "reason": "A default export is spelled default, its export name; the local class name, if any, is symbol.name.",
+    "example": "export default class App {"
+  },
+  {
+    "input": "ts://@example/app/src/index.ts#TabStrip:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": true,
+    "reason": "An export specifier creates an alias symbol distinct from the declaration it names; the alias selector keeps the two apart when they share a module and a name.",
+    "example": "export { TabStrip } from './features/tabs';"
+  },
+  {
+    "input": "ts://@example/app/src/index.ts#Strip:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": true,
+    "reason": "A renamed re-export is spelled by its exported name.",
+    "example": "export { TabStrip as Strip } from './features/tabs';"
+  },
+  {
+    "input": "ts://@example/app/src/index.ts#default:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": true,
+    "reason": "A default export written as a separate statement is an alias of the declaration it names.",
+    "example": "export default App;"
+  },
+  {
+    "input": "ts://@example/app/src/shims.d.ts#'*.vue'.default:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": true,
+    "reason": "An export specifier inside a declare module block creates its alias inside that block, so the block's component comes first and two blocks of one file keep their aliases apart.",
+    "example": "declare module '*.vue' { const component: object; export default component; }"
+  },
+  {
+    "input": "ts://@example/app/src/shims.d.ts#'lodash'.default:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": true,
+    "reason": "The block's component before an alias is quoted whatever the module name, so a module name that is an identifier is quoted too.",
+    "example": "declare module 'lodash' { const lodash: object; export default lodash; }"
+  },
+  {
+    "input": "ts://@example/app/src/shims.d.ts#lodash.default:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": false,
+    "shape": true,
+    "reason": "A block's component before an alias is always quoted, so an unquoted module name never comes before an alias, though the module declaration itself is spelled unquoted."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Wire.default:alias",
+    "language": "ts",
+    "form": "alias",
+    "accepted": false,
+    "shape": true,
+    "reason": "Only a declare module block, whose name is a string, holds an export specifier, so an identifier never comes before an alias."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.cachedLayout",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": true,
+    "reason": "An instance member is the class name, a dot and the member name; the private modifier changes nothing in the spelling.",
+    "example": "private cachedLayout: Layout | null = null;"
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.render",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": true,
+    "reason": "A method is a member like a property; a getter and a setter of one name are one symbol and one reference.",
+    "example": "render(): void {"
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.#frame",
+    "language": "ts",
+    "form": "private-member",
+    "accepted": true,
+    "reason": "A private name keeps its hash sign, which is part of the name in the language; the scope separator is the first # of the reference, so a later # is a name.",
+    "example": "#frame = 0;"
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.count:static",
+    "language": "ts",
+    "form": "static-member",
+    "accepted": true,
+    "reason": "A static member always carries the static selector, because a class may declare a static and an instance member of one name.",
+    "example": "static count = 0;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Headers.'content-type'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A member whose name is not an identifier is written as a single-quoted string.",
+    "example": "'content-type': string;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Quirks.'it\\'s'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "Inside a quoted component a quote, a backslash, LF and CR are escaped as \\', \\\\, \\n and \\r; every other character stands for itself.",
+    "example": "\"it's\": boolean;"
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.[Symbol.iterator]",
+    "language": "ts",
+    "form": "computed-member",
+    "accepted": true,
+    "reason": "A member declared with a computed key is spelled as the key's source text in square brackets, whitespace removed.",
+    "example": "*[Symbol.iterator](): Iterator<Tab> {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#ServerEvent.seq",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "An interface member is the interface name, a dot and the member name.",
+    "example": "seq: number;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Labels.größe",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A non-ASCII identifier is carried as UTF-8 and is not quoted, because it is an identifier.",
+    "example": "größe: string;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'a€b'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A name of characters a reference may hold that is not an ECMAScript IdentifierName, here one holding a currency sign, is quoted, because the test is the IdentifierName production.",
+    "example": "'a€b': number;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'a​b'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A name holding a format character IdentifierName does not admit, here U+200B, is quoted, so the character stands inside quotes.",
+    "example": "'a​b': number;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'#a'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A string key whose value starts with a number sign is not an IdentifierName and is quoted, so it never spells the private name #a, which only a class member can be.",
+    "example": "'#a': number;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.ab",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A key is spelled by its value with escapes resolved, so a string key written \"a\\u0062\" is the identifier name ab, bare.",
+    "example": "\"a\\u0062\": number;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'16'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A numeric key is spelled by its value's string form, so 0x10 is the property 16, quoted.",
+    "example": "0x10: number;"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'t\tb'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": true,
+    "reason": "A tab is the one control character a quoted component holds as itself.",
+    "example": "\"t\\tb\": number;"
+  },
+  {
+    "input": "ts://@example/app/src/layout.ts#Layout.gap",
+    "language": "ts",
+    "form": "type-member",
+    "accepted": true,
+    "reason": "A member of the object type a type alias declares is the alias name, a dot and the member name.",
+    "example": "export type Layout = { gap: number; width: number };"
+  },
+  {
+    "input": "ts://@example/app/src/layout.ts#Frame.inset",
+    "language": "ts",
+    "form": "type-member",
+    "accepted": true,
+    "reason": "Parentheses are syntax rather than a constituent, so a member of a parenthesized literal under a union is a member of the alias.",
+    "example": "export type Frame = ({ inset: number }) | { outset: number };"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Kind.Resize",
+    "language": "ts",
+    "form": "enum-member",
+    "accepted": true,
+    "reason": "An enum member is the enum name, a dot and the member name.",
+    "example": "export enum Kind {\n  Resize = 'resize',"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Kind.'tab-close'",
+    "language": "ts",
+    "form": "enum-member",
+    "accepted": true,
+    "reason": "An enum member declared with a string-literal name is quoted like any other non-identifier name.",
+    "example": "'tab-close' = 'tab-close',"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Wire.Server.Event",
+    "language": "ts",
+    "form": "namespace-member",
+    "accepted": true,
+    "reason": "Nested namespaces are a chain of names from the module-level declaration inward.",
+    "example": "export namespace Wire { export namespace Server { export interface Event {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#decode<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "A type parameter of a function is the function name followed by the parameter name in angle brackets, the language's own type-argument syntax.",
+    "example": "export function decode<T>(raw: string): T {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Codec.decode<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "A type parameter of a method follows the method's own reference.",
+    "example": "decode<T>(raw: string): T {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Codec.of:static<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "On a static method the static selector comes first and the type parameter last.",
+    "example": "static of<T>(value: T): Codec {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Wire.Codec.decode<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "A container may nest, so a method of a class inside a namespace carries its type parameter at the end of the whole chain.",
+    "example": "export namespace Wire { export class Codec { decode<T>(raw: string): T {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Wire.Server.Codec.decode<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": true,
+    "reason": "The chain carries any depth, because a namespace nests inside a namespace.",
+    "example": "export namespace Wire { export namespace Server { export class Codec { decode<T>(raw: string): T {"
+  },
+  {
+    "input": "ts://@example/app/package.json#lodash:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "A manifest dependency is scoped by the manifest, spelled by the dependency's package name, and carries the selector of the manifest section that declares it.",
+    "example": "\"dependencies\": { \"lodash\": \"4.17.21\" }"
+  },
+  {
+    "input": "ts://@example/app/package.json#@types/node:dev-dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "A scoped dependency keeps its scope; the dev-dependency selector names the devDependencies section.",
+    "example": "\"devDependencies\": { \"@types/node\": \"26.0.0\" }"
+  },
+  {
+    "input": "ts://@example/app/package.json#typescript:peer-dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "The peer-dependency selector names the peerDependencies section.",
+    "example": "\"peerDependencies\": { \"typescript\": \">=7.0.0\" }"
+  },
+  {
+    "input": "ts://./static-src/package.json#html-validate:dev-dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "A nested manifest that carries no name is scoped as a file of it would be: a single dot, then its path from the target root.",
+    "example": "\"devDependencies\": { \"html-validate\": \"11.16.2\" } in static-src/package.json, which names no package"
+  },
+  {
+    "input": "ts://@example/app/tools/package.json#lodash:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "A nested manifest that carries no name below a named one takes that name, and its path from the named manifest's directory.",
+    "example": "\"dependencies\": { \"lodash\": \"4.17.21\" } in tools/package.json, below a manifest named @example/app"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts",
+    "language": "ts",
+    "form": "module",
+    "accepted": false,
+    "shape": false,
+    "reason": "No fragment separator. The module itself is spelled with a trailing #, so that a scope is never mistaken for a symbol."
+  },
+  {
+    "input": "TS://@example/app/src/wire.ts#",
+    "language": "ts",
+    "form": "module",
+    "accepted": false,
+    "shape": false,
+    "reason": "The language prefix is lowercase and compared bytewise."
+  },
+  {
+    "input": "ts://@example/app/src/wire#ServerEvent",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "The path names a source file with its real extension, never an import specifier with the extension dropped."
+  },
+  {
+    "input": "ts://@example/app#ServerEvent",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "A package name alone is not a scope: a module-level declaration lives in one file, and the file is part of the reference."
+  },
+  {
+    "input": "ts:///src/wire.ts#ServerEvent",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "The package component is never empty; a package with no manifest name is spelled with a single dot."
+  },
+  {
+    "input": "ts://@example/app!src/wire.ts#ServerEvent",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "The package name and the path are joined by a slash, never by any other character."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Server Event",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "Whitespace never appears outside a quoted component."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'a\u0000b'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw NUL never stands inside a quoted component: a character of the unsafe set other than a tab is written as an escape, here \\u{0}."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'\u001b[31mX'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A quoted component never holds a raw ESC, which would carry a terminal escape sequence from an analyzed file into a text line; the key is spelled with the escape \\u{1B}."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'a\u009bb'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A quoted component never holds a raw C1 control, here U+009B, the single-character form of a terminal's control sequence introducer; the key is spelled with \\u{9B}."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Prices.'v\u000bb'",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw vertical tab is a control character other than a tab, so a quoted component never holds it: a terminal moves its cursor down a line for one. The key is spelled with \\u{B}."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#ServerEvent\n",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A reference never contains LF."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts##frame",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "A private name exists only inside a class, so it never opens a fragment."
+  },
+  {
+    "input": "ts://@example/app/src/index.ts#TabStrip:export",
+    "language": "ts",
+    "form": "alias",
+    "accepted": false,
+    "shape": true,
+    "reason": "export is not a selector; an export specifier's symbol carries the alias selector."
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#basename:import",
+    "language": "ts",
+    "form": "import",
+    "accepted": true,
+    "reason": "An import binding is a symbol of its own file, spelled by its local name and the import selector.",
+    "example": "import { basename } from 'node:path';"
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#path.basename:import",
+    "language": "ts",
+    "form": "import",
+    "accepted": false,
+    "shape": true,
+    "reason": "A binding is a name of its file and no member, so no component comes before the import selector."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip#cachedLayout",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "Members are joined by a dot. A # is not a member separator, because it is the scope separator here and a private name's own sign."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.(cachedLayout:instance)",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "A parenthesized selector is not a form of this grammar; an instance member is bare and only a static member carries a selector."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.cachedLayout:instance",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "instance is not a selector: an instance member is the unmarked case."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip::cachedLayout",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "The only member separator is a dot."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.count:Static",
+    "language": "ts",
+    "form": "static-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "Selectors are lowercase and compared bytewise."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip:static.count",
+    "language": "ts",
+    "form": "static-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "A selector applies to the last component and ends the chain; nothing follows it but a type parameter."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Headers.\"content-type\"",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "A quoted component uses single quotes, so that the reference sits inside a JSON string without escaping."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Headers.content-type",
+    "language": "ts",
+    "form": "interface-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "A name that is not an identifier is quoted; a bare hyphen is not an identifier character."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Kind.Resize.",
+    "language": "ts",
+    "form": "enum-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "A trailing dot leaves the chain incomplete."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Kind/Resize",
+    "language": "ts",
+    "form": "enum-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "A slash belongs to the scope, before the #; an enum member is reached from its enum with a dot."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Kind[Resize]",
+    "language": "ts",
+    "form": "enum-member",
+    "accepted": false,
+    "shape": true,
+    "reason": "Square brackets spell a computed key, and a computed key is a member reached with a dot; an enum member is a plain name."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#decode[T]",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "A TypeScript type parameter is spelled in angle brackets; square brackets are Go's spelling."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#decode<T extends Tag>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": false,
+    "reason": "The constraint is not part of the reference; only the type parameter's name is."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Codec<T>.decode",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "Type arguments never appear on a container, and a type parameter of a type declaration is not a subject; only a function or method type parameter is."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Wire..Codec.decode<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "A component is never empty, whatever the depth of the chain."
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Wire.Codec.decode.<T>",
+    "language": "ts",
+    "form": "type-parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "The type parameter follows the last component of the chain with no separator between them."
+  },
+  {
+    "input": "ts://@example/app#lodash:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": true,
+    "reason": "A dependency is scoped by the manifest that declares it, so the scope ends in package.json."
+  },
+  {
+    "input": "ts://./static-src/manifest.json#lodash:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": true,
+    "reason": "A dependency is scoped by a manifest, whose file name is package.json."
+  },
+  {
+    "input": "ts://@example/app/package.json#lodash:devDependencies",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": true,
+    "reason": "The selectors are dependency, dev-dependency and peer-dependency, not the manifest's own key names."
+  },
+  {
+    "input": "ts://@example/app/package.json#lodash",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": true,
+    "reason": "A dependency always carries its section selector, and package.json is not a module, so no symbol form applies either."
+  },
+  {
+    "input": "ts://@example/app/package.json#lodash:dev",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": true,
+    "reason": "A dependency carries one of the three section selectors, dependency, dev-dependency or peer-dependency, and a selector is no character of a module-level name."
+  },
+  {
+    "input": "ts://@example/app/package.json#left%7Epad:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "A package name npm installed under its older rules holds characters outside the grammar's set, and the package component percent-encodes each with uppercase hexadecimal digits.",
+    "example": "\"dependencies\": { \"left~pad\": \"1.0.0\" }"
+  },
+  {
+    "input": "ts://@example/app/package.json#left~pad:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": true,
+    "reason": "A character outside ASCII letters, digits, dot, underscore and hyphen is percent-encoded in a package component, so the raw spelling is not canonical."
+  },
+  {
+    "input": "ts://@example/app/package.json#left%7epad:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": false,
+    "shape": false,
+    "reason": "A percent-encoded byte is written with uppercase hexadecimal digits, the one canonical spelling."
+  },
+  {
+    "input": "ts://@legacy%21/tool/src/main.ts#run",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "The package component of a scope is percent-encoded too, keeping the at sign and the slash of a scoped name.",
+    "example": "export function run(): void {}"
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#partial(unread)",
+    "language": "ts",
+    "form": "parameter",
+    "accepted": true,
+    "reason": "A parameter is its function's reference followed by its name in parentheses, so two parameters of one function are two references.",
+    "example": "function partial(read: number, unread: number): number {"
+  },
+  {
+    "input": "ts://@example/app/src/wire.ts#Codec.of:static(raw)",
+    "language": "ts",
+    "form": "parameter",
+    "accepted": true,
+    "reason": "On a static method the static selector comes first and the parameter last.",
+    "example": "static of(raw: string): Codec {"
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#(first)",
+    "language": "ts",
+    "form": "parameter",
+    "accepted": true,
+    "reason": "A parameter of a function expression the module's top level holds is spelled under the module's empty fragment.",
+    "example": "export const total = apply((first, second) => second);"
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#partial(unread: number)",
+    "language": "ts",
+    "form": "parameter",
+    "accepted": false,
+    "shape": false,
+    "reason": "A parameter carries no type in its spelling; only its name is."
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#partial()",
+    "language": "ts",
+    "form": "parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "Empty parentheses name no parameter."
+  },
+  {
+    "input": "ts://@example/app/src/main.ts#partial(unread).x",
+    "language": "ts",
+    "form": "parameter",
+    "accepted": false,
+    "shape": true,
+    "reason": "A parameter ends the reference; no component follows it."
+  },
+  {
+    "input": "ts://@example/app/gen/v1/service_pb.ts#Backrest.getConfig",
+    "language": "ts",
+    "form": "literal-member",
+    "accepted": true,
+    "reason": "A property of the object type literal that is the type argument of a module-level const's declared type.",
+    "example": "export const Backrest: GenService<{ getConfig: { methodKind: \"unary\"; input: typeof GetConfigRequestSchema; output: typeof ConfigSchema } }> = serviceDesc(file_v1_service, 0);"
+  },
+  {
+    "input": "ts://@example/app/gen/eliza_connect.ts#ElizaService.methods.say",
+    "language": "ts",
+    "form": "literal-member",
+    "accepted": true,
+    "reason": "A property of a nested object literal initialising a module-level const, spelled through each literal.",
+    "example": "export const ElizaService = { typeName: \"connectrpc.eliza.v1.ElizaService\", methods: { say: { name: \"Say\" } } } as const;"
+  },
+  {
+    "input": "ts://@example/app/gen/config_pb.ts#RetentionPolicy.policy.'policyKeepLastN':case",
+    "language": "ts",
+    "form": "case-constituent",
+    "accepted": true,
+    "reason": "A union constituent discriminated by a string literal: the property's reference, the literal quoted, and the :case selector.",
+    "example": "policy: { value: number; case: \"policyKeepLastN\" } | { case: undefined; value?: undefined };"
+  },
+  {
+    "input": "ts://@example/app/gen/config_pb.ts#RetentionPolicy.policy.policyKeepLastN:case",
+    "language": "ts",
+    "form": "case-constituent",
+    "accepted": false,
+    "shape": true,
+    "reason": "The discriminant literal is always quoted before :case; a bare one is no spelling."
+  },
+  {
+    "input": "ts://@example/app/gen/config_pb.ts#RetentionPolicy.policy.\"policyKeepLastN\":case",
+    "language": "ts",
+    "form": "case-constituent",
+    "accepted": false,
+    "shape": true,
+    "reason": "A quoted component takes single quotes, never double."
+  },
+  {
+    "input": "ts://@example/app/gen/config_pb.ts#'policyKeepLastN':case",
+    "language": "ts",
+    "form": "case-constituent",
+    "accepted": false,
+    "shape": true,
+    "reason": "A constituent follows the property whose union it belongs to; it never opens a fragment."
+  },
+  {
+    "input": "ts://./src/my%20file.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A space in a source-path segment is percent-encoded with uppercase digits.",
+    "example": "export const unused = 1;"
+  },
+  {
+    "input": "ts://./src/a%23b.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A # in a source-path segment is percent-encoded, so the first # still splits the scope from the fragment.",
+    "example": "export const unused = 1;"
+  },
+  {
+    "input": "ts://./src/100%25.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A % in a source-path segment is itself percent-encoded.",
+    "example": "export const unused = 1;"
+  },
+  {
+    "input": "ts://./app/[id].tsx#default",
+    "language": "ts",
+    "form": "default-export",
+    "accepted": true,
+    "reason": "Square brackets in a source-path segment are spelled as they are; only a file operand encodes them.",
+    "example": "export default function Page() {}"
+  },
+  {
+    "input": "ts://./src/größe.ts#X",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A non-ASCII path byte is spelled as itself; only the package component encodes it.",
+    "example": "export const X = 1;"
+  },
+  {
+    "input": "ts://./src/h.ts#Headers.'content type'",
+    "language": "ts",
+    "form": "literal-member",
+    "accepted": true,
+    "reason": "A space is allowed inside a quoted component, the one place a reference holds whitespace.",
+    "example": "export const Headers = { 'content type': 'text/plain' };"
+  },
+  {
+    "input": "ts://./my%20tools/package.json#lodash:dependency",
+    "language": "ts",
+    "form": "dependency",
+    "accepted": true,
+    "reason": "A manifest's directories are source-path segments and percent-encode a space.",
+    "example": "\"dependencies\": { \"lodash\": \"^4.17.21\" }"
+  },
+  {
+    "input": "ts://./src/my file.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A space in a source-path segment is percent-encoded, %20."
+  },
+  {
+    "input": "ts://./src/a#b.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "A raw # in a path ends the scope at the wrong place; it is spelled %23."
+  },
+  {
+    "input": "ts://./src/100%.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw % in a path opens no escape; it is spelled %25."
+  },
+  {
+    "input": "ts://./src/a%c3%a9.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "Escape digits are uppercase hexadecimal, and a non-ASCII path byte is spelled as itself."
+  },
+  {
+    "input": "ts://./src/a*.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A * in a source-path segment is percent-encoded, so a path never holds a pattern's wildcard."
+  },
+  {
+    "input": "ts://./src/a?.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": true,
+    "reason": "A ? in a source-path segment is percent-encoded, so a path never holds a pattern's wildcard."
+  },
+  {
+    "input": "ts://./src/h.ts#Headers.'content type",
+    "language": "ts",
+    "form": "literal-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A quoted component is closed by its quote."
+  },
+  {
+    "input": "ts://./src/h.ts#Headers.content type",
+    "language": "ts",
+    "form": "literal-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "Whitespace appears only inside a quoted component."
+  },
+  {
+    "input": "ts://./src/a.ts#X*",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A reference admits no wildcard outside a quoted component and a computed key."
+  },
+  {
+    "input": "ts://./src/a.ts#X]",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A ] appears only as the close of a computed key."
+  },
+  {
+    "input": "proto://v1#BackupRequest",
+    "language": "proto",
+    "form": "message",
+    "accepted": true,
+    "reason": "A message at file level, scoped by the package its file declares.",
+    "example": "message BackupRequest {"
+  },
+  {
+    "input": "proto://v1#RetentionPolicy.TimeBucketedCounts",
+    "language": "proto",
+    "form": "message",
+    "accepted": true,
+    "reason": "A nested message, spelled through its containing message.",
+    "example": "message TimeBucketedCounts {"
+  },
+  {
+    "input": "proto://.#Ping",
+    "language": "proto",
+    "form": "message",
+    "accepted": true,
+    "reason": "A file with no package statement is scoped by a single dot.",
+    "example": "message Ping {}"
+  },
+  {
+    "input": "proto://google.api#HttpRule",
+    "language": "proto",
+    "form": "message",
+    "accepted": true,
+    "reason": "A dotted package is the scope as the package statement spells it.",
+    "example": "message HttpRule {"
+  },
+  {
+    "input": "proto://v1#DoRepoTaskRequest.Task",
+    "language": "proto",
+    "form": "enum",
+    "accepted": true,
+    "reason": "An enum nested in a message.",
+    "example": "enum Task {"
+  },
+  {
+    "input": "proto://v1#BackupRequest.dry_run",
+    "language": "proto",
+    "form": "field",
+    "accepted": true,
+    "reason": "A field of its message, spelled by its declared name.",
+    "example": "bool dry_run = 2;"
+  },
+  {
+    "input": "proto://v1#RetentionPolicy.policy_keep_last_n",
+    "language": "proto",
+    "form": "field",
+    "accepted": true,
+    "reason": "A oneof member is a field of its message; the oneof has no component.",
+    "example": "int32 policy_keep_last_n = 10;"
+  },
+  {
+    "input": "proto://v1#DoRepoTaskRequest.Task.TASK_PRUNE",
+    "language": "proto",
+    "form": "enum-member",
+    "accepted": true,
+    "reason": "An enum value is spelled inside its enum, not beside it.",
+    "example": "TASK_PRUNE = 2;"
+  },
+  {
+    "input": "proto://v1#Backrest",
+    "language": "proto",
+    "form": "service",
+    "accepted": true,
+    "reason": "A service at file level.",
+    "example": "service Backrest {"
+  },
+  {
+    "input": "proto://v1#Backrest.GetConfig",
+    "language": "proto",
+    "form": "rpc",
+    "accepted": true,
+    "reason": "An RPC of its service.",
+    "example": "rpc GetConfig(google.protobuf.Empty) returns (Config) {}"
+  },
+  {
+    "input": "proto://v1#v1/service.proto:file",
+    "language": "proto",
+    "form": "file",
+    "accepted": true,
+    "reason": "A schema file is its import path with the :file selector, scoped by its package.",
+    "example": "package v1;"
+  },
+  {
+    "input": "proto://v1#.BackupRequest",
+    "language": "proto",
+    "form": "message",
+    "accepted": false,
+    "shape": true,
+    "reason": "The fragment never starts with a dot; a leading dot is protoc's fully-qualified spelling, not a reference."
+  },
+  {
+    "input": "proto://v1#BackupRequest.2",
+    "language": "proto",
+    "form": "field",
+    "accepted": false,
+    "shape": true,
+    "reason": "A field is named, never numbered."
+  },
+  {
+    "input": "proto://v1#BackupRequest/dry_run",
+    "language": "proto",
+    "form": "field",
+    "accepted": false,
+    "shape": true,
+    "reason": "A slash is no member separator."
+  },
+  {
+    "input": "proto://v1#v1/service.proto",
+    "language": "proto",
+    "form": "file",
+    "accepted": false,
+    "shape": true,
+    "reason": "A schema file carries the :file selector."
+  },
+  {
+    "input": "proto://v1.#BackupRequest",
+    "language": "proto",
+    "form": "message",
+    "accepted": false,
+    "shape": true,
+    "reason": "A package never ends with a dot."
+  },
+  {
+    "input": "proto://v1#Backrest.Get-Config",
+    "language": "proto",
+    "form": "rpc",
+    "accepted": false,
+    "shape": true,
+    "reason": "A Protocol Buffers identifier holds letters, digits and underscores only."
+  },
+  {
+    "input": "proto://v1#my%20protos/a%20b.proto:file",
+    "language": "proto",
+    "form": "file",
+    "accepted": true,
+    "reason": "Each segment of a schema file's import path is a file operand segment and percent-encodes a space.",
+    "example": "syntax = \"proto3\";"
+  },
+  {
+    "input": "proto://v1#my protos/a b.proto:file",
+    "language": "proto",
+    "form": "file",
+    "accepted": false,
+    "shape": false,
+    "reason": "A space in an import-path segment is percent-encoded, %20."
+  },
+  {
+    "input": "ts://./src/a%C2%85b.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A C1 control in a source-path segment is percent-encoded, since a reference holds no control character.",
+    "example": "export const unused = 1;"
+  },
+  {
+    "input": "ts://./src/a%C2%A0b%E2%80%A8.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": true,
+    "reason": "A no-break space and a line separator in a source-path segment are whitespace and are percent-encoded.",
+    "example": "export const unused = 1;"
+  },
+  {
+    "input": "go://example.com/app#a%C2%A0b.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": true,
+    "reason": "A no-break space in a file name is whitespace and is percent-encoded, since a Go reference holds no whitespace.",
+    "example": "//go:build ignore"
+  },
+  {
+    "input": "ts://./src/ab.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw C1 control, NEL, in a source-path segment is refused."
+  },
+  {
+    "input": "ts://./src/a b.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw no-break space in a source-path segment is whitespace and is refused."
+  },
+  {
+    "input": "ts://./src/a b.ts#unused",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw line separator in a source-path segment is whitespace and is refused."
+  },
+  {
+    "input": "go://example.com/app#a b.go:file",
+    "language": "go",
+    "form": "file",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw no-break space in a file name is whitespace, which a Go reference never holds."
+  },
+  {
+    "input": "proto://v1#a　b.proto:file",
+    "language": "proto",
+    "form": "file",
+    "accepted": false,
+    "shape": false,
+    "reason": "A raw ideographic space in a schema file's import path is whitespace and is refused."
+  },
+  {
+    "input": "go://example.com/app#Résum é",
+    "language": "go",
+    "form": "package-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A no-break space is no identifier character, so it is refused in a fragment."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.[Symbol.\u000biterator]",
+    "language": "ts",
+    "form": "computed-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A computed key holds no whitespace, a vertical tab included: the writer removes it."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.[a\u0000b]",
+    "language": "ts",
+    "form": "computed-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A computed key holds no control character."
+  },
+  {
+    "input": "ts://@example/app/src/features/tabs/index.ts#TabStrip.[a　b]",
+    "language": "ts",
+    "form": "computed-member",
+    "accepted": false,
+    "shape": false,
+    "reason": "A computed key holds no whitespace past ASCII either."
+  },
+  {
+    "input": "ts://@example/app/src/headers.ts#Headers.'content type'",
+    "language": "ts",
+    "form": "class-member",
+    "accepted": true,
+    "reason": "Whitespace past ASCII inside a quoted component stands for itself, as every whitespace character does there.",
+    "example": "'content type' = 1;"
+  },
+  {
+    "input": "ts://./src/a.ts#a b",
+    "language": "ts",
+    "form": "module-level",
+    "accepted": false,
+    "shape": false,
+    "reason": "A no-break space is no identifier character, so outside quotes it is refused."
+  },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{1B}[31mX'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "A key holding ESC is spelled with the escape \\u{1B}, so a text line carries no terminal escape sequence and the member keeps a reference.",
+      "example": "\"\\u001b[31mX\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'a\\u{0}b'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "A NUL is spelled \\u{0}: uppercase hexadecimal digits with no leading zero.",
+      "example": "\"a\\u0000b\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'safe\\u{202E}.exe'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "A Bidi_Control character, here the right-to-left override, is spelled as an escape, so no viewer reorders the text around it.",
+      "example": "\"safe\\u202E.exe\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'x\\u{2028}y'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "The line separator is spelled as an escape, so a consumer that splits lines on it reads one finding per line.",
+      "example": "\"x\\u2028y\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{D800}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "A lone surrogate, which no UTF-8 document carries, is spelled as an escape of its code unit.",
+      "example": "\"\\uD800\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'a\\u{9B}b\\u{7F}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "DEL and a C1 control are spelled as escapes.",
+      "example": "\"a\\u009bb\\u007f\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{61C}\\u{200F}\\u{2069}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": true,
+      "reason": "The Arabic letter mark, the right-to-left mark and the pop of an isolate are Bidi_Control characters, each spelled as an escape.",
+      "example": "\"\\u061c\\u200f\\u2069\": number;"
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'safe\u202e.exe'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "A raw right-to-left override never stands inside a quoted component: it is written \\u{202E}."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'x\u2028y'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "A raw line separator never stands inside a quoted component: it is written \\u{2028}."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{1b}[31mX'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "An escape is written with uppercase hexadecimal digits, so \\u{1b} spells nothing."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{01B}[31mX'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "An escape is written with no leading zero, so \\u{01B} spells nothing."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{41}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "The escape is written for a character of the unsafe set only, so \\u{41} spells nothing: the key A is spelled bare."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{9}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "A tab stands inside quotes as itself and is never written as an escape."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{A}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "LF is written \\n inside quotes and never \\u{A}."
+    },
+    {
+      "input": "ts://@example/app/src/wire.ts#Prices.'\\u{D}'",
+      "language": "ts",
+      "form": "interface-member",
+      "accepted": false,
+      "shape": false,
+      "reason": "CR is written \\r inside quotes and never \\u{D}."
+    }
+]

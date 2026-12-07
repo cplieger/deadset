@@ -1,0 +1,25 @@
+{
+  "name": "encoding-reflection-interface-assertion-to-an-interface-of-a-type-parameter",
+  "description": "A type assertion v.Interface().(I) whose asserted interface is built from a type parameter of the generic function it is written in asserts, in each instantiation, the interface that instantiation's type argument makes, so a helper reaches a field type's method only through that assertion and the method is retained, while a method of a type the program never hands to reflection is reported.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "cell.Get",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "counter.Reset",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

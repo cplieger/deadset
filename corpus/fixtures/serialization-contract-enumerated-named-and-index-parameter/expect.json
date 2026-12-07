@@ -1,0 +1,25 @@
+{
+  "name": "serialization-contract-enumerated-named-and-index-parameter",
+  "description": "A TypeScript parameter typed as an object type that names properties beside a string index signature holds every other member of the value it is given under that signature, so a function that hands such a parameter to one that enumerates it reads every property of each value passed to it, the members its type does not name included. The program holds an observing operation, so the open retention of references-ts.41 holds back every other data member as well, a member of a value passed only to a parameter read by a literal key included.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "port",
+      "report": "none"
+    },
+    {
+      "symbol": "seed",
+      "report": "none"
+    },
+    {
+      "symbol": "unread",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

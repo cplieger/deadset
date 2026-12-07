@@ -1,0 +1,18 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset",
+    "version": "1.0.0",
+    "conformance": {
+      "corpus_version": "1.0.0",
+      "result": "pass",
+      "digest": "sha256:890ddff06aecf253706705aa5cefa6281c1d1f63ddb62927d11f6d0ef03b1ade"
+    }
+  },
+  "digests": {
+    "00-go.json": "sha256:0e9398b88d91c4071f79b320af4bc1d0a34701f5dd210c84e841525962bb6e72",
+    "01-go.json": "sha256:d8ff9f456206d837f2de0f886e7edb53df313ad18c7e5b1fb4d5fd3d7c650cb6"
+  },
+  "fail_on": "deny"
+}

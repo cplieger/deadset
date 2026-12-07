@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Of two pending findings no report can resolve, the refusal names the one

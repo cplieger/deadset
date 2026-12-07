@@ -1,0 +1,38 @@
+{
+  "name": "declaration-file-beside-an-edge-side-member",
+  "description": "A source module with a declaration file beside it whose class member a side of a declared cross-language edge names, while the analysis gives that member no finding of its own: the dead class holds it, and only the class is reported. The edge-component exception reads a candidate finding about the named declaration, so it does not apply: the side is live, as the member carries no finding, and the class's finding on the source module is withheld with the rest of the module.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "entry_files": [
+    "bridge.js"
+  ],
+  "rules": [
+    "references-ts.45"
+  ],
+  "edge_evaluations": [
+    {
+      "edge": "host/dispatch",
+      "side": "provides",
+      "state": "live"
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "Bridge",
+      "report": "none"
+    },
+    {
+      "symbol": "dispatch",
+      "report": "none"
+    },
+    {
+      "symbol": "declarations",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    }
+  ]
+}

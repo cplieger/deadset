@@ -1,0 +1,8 @@
+src/helper.ts:13:18: namespace Labels: exported namespace Labels is referenced only inside the file that declares it (DS1503)
+src/helper.ts:23:17: function helperLocal: exported function helperLocal is referenced only inside the file that declares it (DS1503)
+src/helper.ts:33:17: function forgotten: exported function forgotten has no reference in the target, and nothing outside can import the file that declares it (DS1101)
+src/helper.ts:43:17: function behindForgotten: exported function behindForgotten is referenced only from declarations that are themselves dead, and nothing outside can import the file that declares it (DS1101)
+src/helper.ts:47:17: function deadCaller: exported function deadCaller has no reference in the target, and nothing outside can import the file that declares it (DS1101)
+src/index.ts:11:17: function publishedLocal: exported function publishedLocal is referenced only inside the file that declares it (DS1503)
+src/index.ts:16:17: function publishedShared: exported function publishedShared is referenced only inside the package that declares it (DS1501)
+src/worker.ts:3:17: function workerLocal: exported function workerLocal is referenced only inside the file that declares it (DS1503)

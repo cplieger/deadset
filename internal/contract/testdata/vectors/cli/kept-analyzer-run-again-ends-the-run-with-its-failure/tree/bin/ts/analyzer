@@ -1,0 +1,13 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "stderr": [
+        "setup failure: no-program: the target holds no compiler configuration and no JavaScript file a program is formed from: run from the directory that holds one, or name the languages to analyze"
+      ],
+      "exit": 3
+    }
+  ]
+}

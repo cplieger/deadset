@@ -1,0 +1,18 @@
+{
+  "name": "jsx-element-of-an-outside-component-observes",
+  "description": "A JSX element calls its component with the props, so an element whose component is declared outside the analysis, with no body it reads, is an observing operation: the value passed as a prop may be read by name, and every data member is held back.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Payload.wire",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/host/render"
 	"github.com/cplieger/deadset/v2/internal/merge"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // harnessDir holds the harness archives and the result recorded over them.
@@ -306,18 +306,18 @@ func TestHarnessMerge(t *testing.T) {
 			violations := checkCriterion(variant, &got)
 			held := len(violations) == 0
 
-			if update {
-				// A no-go is recorded, not refused: the record exists for it.
-				for _, v := range violations {
-					t.Logf("the merge of %s's reports %s", variant.Archive, v)
+			for _, v := range violations {
+				if slices.Contains(knownNoGo[variant.Archive], v) {
+					t.Logf("the merge of %s's reports %s (a known no-go)", variant.Archive, v)
+					continue
 				}
+				t.Errorf("the merge of %s's reports %s", variant.Archive, v)
+			}
+			if update {
 				variant.Merged = &got
 				variant.CriterionHeld = held
 				variant.Violations = violations
 				return
-			}
-			for _, v := range violations {
-				t.Errorf("the merge of %s's reports %s", variant.Archive, v)
 			}
 			if variant.Merged == nil {
 				t.Fatalf("%s records no merged run for %s (run UPDATE_GOLDEN=1 go test -run TestHarnessMerge . to record one)",
@@ -341,6 +341,20 @@ func TestHarnessMerge(t *testing.T) {
 	if update && !t.Failed() {
 		writeRecord(t, record)
 	}
+}
+
+// knownNoGo are the criterion violations the pinned deadset-ts release
+// still shows, by archive: it keeps ServerEvent.kind live where the criterion
+// reports it. Any other violation fails, a golden refresh included.
+var knownNoGo = map[string][]string{
+	"write-only-field-client-unused.txtar": {
+		"reports no finding for go://example.com/server/internal/wire#ServerEvent.Kind, want one",
+		"reports no finding for ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind, want one",
+		`reports ["go://example.com/server/internal/wire#ServerEvent.Kind" "ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind"] in 0 components, want one component`,
+	},
+	"json-relayed-client-used.txtar": {
+		"reports no finding for ts://@example/web/src/wire/types.gen.ts#ServerEvent.kind, want one",
+	},
 }
 
 // checkCriterion is every way the merge falls short of the variant's

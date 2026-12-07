@@ -1,0 +1,13 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "stderr": [
+        "setup failure: no-program: the target holds no package this build loads: run from the directory that holds one, or name the languages to analyze"
+      ],
+      "exit": 3
+    }
+  ]
+}

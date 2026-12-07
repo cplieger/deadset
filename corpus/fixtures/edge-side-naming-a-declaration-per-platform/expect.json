@@ -1,0 +1,17 @@
+{
+  "name": "edge-side-naming-a-declaration-per-platform",
+  "description": "A side of a declared cross-language edge whose reference names one declaration per platform holds every one of those declarations, because the edge stands for a use only the other language decides and nothing in this analysis says on which platform that use is compiled: no declaration the reference names is reported or carried as a pending finding, whether one configuration calls it or none does, and neither is a declaration that falls only with one of them. Each side is live.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "edge_evaluations": [
+    { "edge": "wire/Generated", "side": "provides", "state": "live" },
+    { "edge": "wire/Other", "side": "provides", "state": "live" }
+  ],
+  "expect": [
+    { "symbol": "GeneratedLinux", "report": "none" },
+    { "symbol": "OtherLinux", "report": "none" },
+    { "symbol": "GeneratedWindows", "report": "none" },
+    { "symbol": "OtherWindows", "report": "none" },
+    { "symbol": "helper", "report": "none" }
+  ]
+}

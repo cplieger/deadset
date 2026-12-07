@@ -1,0 +1,25 @@
+{
+  "name": "instance-passed-to-a-declared-object-parameter",
+  "description": "A class instance passed to a function declared only in a declaration file, at a parameter typed `object`, keeps every data member, because the outside code receives the value whole and may serialize it.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

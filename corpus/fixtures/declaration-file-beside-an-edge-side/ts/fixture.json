@@ -1,0 +1,8 @@
+{
+  "symbols": {
+    "dispatch": { "file": "target/bridge.js", "line": 1 },
+    "idle": { "file": "target/peer.js", "line": 1 },
+    "helper": { "file": "target/peer.js", "line": 5 },
+    "declarations": { "file": "target/bridge.d.ts", "line": 1 }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "instance-returned-as-object-by-a-literal-to-json",
+  "description": "A class instance an object literal's `toJSON` returns, typed only as `object`, keeps every data member when the literal is serialized, because the serializer emits what `toJSON` returns and its declared type names no class.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

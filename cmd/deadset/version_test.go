@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // TestTheVersionIsTheModuleVersionTheBuildStamped pins what each shape the
@@ -79,7 +79,7 @@ func TestTheVersionVerbPrintsTheDevelVersionUnderTest(t *testing.T) {
 func analyzerVersionPattern(t *testing.T) *regexp.Regexp {
 	t.Helper()
 
-	body, err := spec.Contract.ReadFile("contract/report.schema.json")
+	body, err := contract.FS.ReadFile("contract/report.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/report.schema.json: %v", err)
 	}

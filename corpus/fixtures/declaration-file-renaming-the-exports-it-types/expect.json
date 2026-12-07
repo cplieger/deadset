@@ -1,0 +1,66 @@
+{
+  "name": "declaration-file-renaming-the-exports-it-types",
+  "description": "A declaration file beside a source module may export a declaration under another name than it declares: export default of a local function, export { draw as render }, and export = of a class whose name differs from the class the CommonJS module assigns to module.exports. The compiler resolves an import of the source module to the declaration file, while the runtime loads the source module, so the analysis sees the source module's uses only through the declaration file and withholds every finding on the source module and its declarations, as it withholds a finding at allow. So the source's default export, its render export, its unused export, the assigned class and both its methods get no finding, whatever names each side declares. The declaration file is judged as any other file: its function nothing imports and the method of its class nothing calls are reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "entry_files": [
+    "main.ts"
+  ],
+  "rules": [
+    "references-ts.45"
+  ],
+  "expect": [
+    {
+      "symbol": "view",
+      "report": "none"
+    },
+    {
+      "symbol": "render",
+      "report": "none"
+    },
+    {
+      "symbol": "spare",
+      "report": "none"
+    },
+    {
+      "symbol": "Panels",
+      "report": "none"
+    },
+    {
+      "symbol": "show",
+      "report": "none"
+    },
+    {
+      "symbol": "hide",
+      "report": "none"
+    },
+    {
+      "symbol": "shown",
+      "report": "none"
+    },
+    {
+      "symbol": "draw",
+      "report": "none"
+    },
+    {
+      "symbol": "Typed",
+      "report": "none"
+    },
+    {
+      "symbol": "declaredHide",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    {
+      "symbol": "declaredSpare",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ]
+}

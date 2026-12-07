@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "views": { "file": "target/views.cjs", "line": 1 },
+    "view": { "file": "target/views.cjs", "line": 2 },
+    "declaredView": { "file": "target/views.d.cts", "line": 1 },
+    "declaredSpare": { "file": "target/views.d.cts", "line": 3 },
+    "Unused": { "file": "target/types.d.ts", "line": 5 },
+    "Spare": { "file": "target/other.d.ts", "line": 5 },
+    "otherModule": { "file": "target/other.mjs", "line": 1 },
+    "other": { "file": "target/other.mjs", "line": 2 }
+  }
+}

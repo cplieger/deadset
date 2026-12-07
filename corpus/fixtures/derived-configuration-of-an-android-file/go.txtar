@@ -1,0 +1,42 @@
+The Go rendering: a library module with a test, whose android file holds the only
+call to an unexported function, and a file built everywhere else.
+
+-- fixture.json --
+{
+  "configurations_not_built": [],
+  "symbols": {
+    "Name": { "file": "target/lib.go", "line": 4 },
+    "spare": { "file": "target/lib.go", "line": 6 }
+  }
+}
+-- target/go.mod --
+module example.com/lib
+
+go 1.27.0
+-- target/lib.go --
+package lib
+
+// Name is what the test calls.
+func Name() string { return platform() }
+
+func spare() string { return "android" }
+-- target/platform_android.go --
+package lib
+
+func platform() string { return spare() }
+-- target/platform_other.go --
+//go:build !android
+
+package lib
+
+func platform() string { return "other" }
+-- target/lib_test.go --
+package lib
+
+import "testing"
+
+func TestName(t *testing.T) {
+	if Name() == "" {
+		t.Fatal("Name() is empty")
+	}
+}

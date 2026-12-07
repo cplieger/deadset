@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "Holder.hidden": {
+      "file": "target/main.ts",
+      "line": 4
+    },
+    "Holder.shown": {
+      "file": "target/main.ts",
+      "line": 5
+    }
+  }
+}

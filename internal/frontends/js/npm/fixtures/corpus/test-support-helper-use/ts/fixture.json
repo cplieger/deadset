@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "Live": { "file": "target/catalog.ts", "line": 2 },
+    "Unused": { "file": "target/catalog.ts", "line": 7 },
+    "Detached": { "file": "target/support/detached.ts", "line": 4 },
+    "Sink": { "file": "target/support/detached.ts", "line": 9 },
+    "Drain": { "file": "target/support/detached.ts", "line": 14 },
+    "TestDetached": { "file": "target/support/detached.test.ts", "line": 3 },
+    "fixture": { "file": "target/catalog.test.ts", "line": 4 },
+    "TestDrain": { "file": "target/catalog.test.ts", "line": 8 }
+  }
+}

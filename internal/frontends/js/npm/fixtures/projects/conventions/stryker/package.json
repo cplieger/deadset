@@ -1,0 +1,15 @@
+{
+  "name": "@example/stryker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "devDependencies": {
+    "@stryker-mutator/core": "10.0.0",
+    "@stryker-mutator/jest-runner": "10.0.0",
+    "@stryker-mutator/typescript-checker": "10.0.0",
+    "@stryker-mutator/vitest-runner": "10.0.0"
+  },
+  "scripts": {
+    "test:mutation": "stryker run"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "derived-configuration-of-an-android-file",
+  "description": "A file built for android derives an android configuration on the host's architecture, which the toolchain may link only externally, as android/amd64. The analysis reads that configuration's package and its tests all the same, so a function only the android file calls is referenced and not reported, and no configuration is dropped.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "library",
+  "expect": [
+    {
+      "symbol": "Name",
+      "report": "none"
+    },
+    {
+      "symbol": "spare",
+      "report": "none"
+    }
+  ]
+}

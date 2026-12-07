@@ -1,0 +1,24 @@
+{
+  "description": "A Go declaration only an edge's TypeScript side would use is a pending finding, and with no TypeScript in scope no analyzer of the run evaluates that side: the merge ends the run with exit code 3 and the run failure unresolved-edge naming the edge, and no merged report is written. A stub analyzer stands in for the Go analyzer and writes the report the Go analyzer writes over this tree.",
+  "products": [
+    "deadset"
+  ],
+  "rename": {
+    "go.mod.txt": "go.mod",
+    "main.go.txt": "main.go"
+  },
+  "stubs": [
+    "bin/analyzer"
+  ],
+  "argv": [
+    "analyze",
+    "--target=@TARGET@"
+  ],
+  "expect": {
+    "exit": 3,
+    "stderr_contains": [
+      "run failure: unresolved-edge: ",
+      "wire/ServerEvent"
+    ]
+  }
+}

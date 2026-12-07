@@ -1,0 +1,643 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset-ts",
+    "version": "0.0.0",
+    "languages": [
+      "ts"
+    ],
+    "schema_versions_accepted": [
+      "9.0.0"
+    ],
+    "conformance": {
+      "corpus_version": "7.0.0",
+      "result": "pass",
+      "digest": "sha256:42a5222a3c8397fe8ce6f06fe4f95c74998c0adcd83227c8b4e7ae7a73b3620d"
+    }
+  },
+  "target": {
+    "kind": "application",
+    "root": "fixtures/projects/interfaces",
+    "identity": "@example/interfaces"
+  },
+  "configurations": [
+    {
+      "id": "tsconfig.json",
+      "project": "tsconfig.json"
+    }
+  ],
+  "configurations_not_built": [],
+  "consumers": {
+    "declared": 0,
+    "loaded": [],
+    "unavailable": []
+  },
+  "findings": [
+    {
+      "code": "DS1003",
+      "kind": "unused-member",
+      "language": "ts",
+      "position": {
+        "path": "src/classes.ts",
+        "line": 16,
+        "column": 3,
+        "end_line": 18
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/classes.ts#Wire.close",
+        "kind": "method",
+        "name": "Wire.close",
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "probable",
+      "liveness_relation": "reachability",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0001",
+        "root": false,
+        "symbol_count": 3,
+        "deletable_lines": 5
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "method Wire.close is referenced only from declarations that are themselves dead",
+      "details": {}
+    },
+    {
+      "code": "DS1003",
+      "kind": "unused-member",
+      "language": "ts",
+      "position": {
+        "path": "src/classes.ts",
+        "line": 28,
+        "column": 3,
+        "end_line": 28
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/classes.ts#Pipe.close",
+        "kind": "method",
+        "name": "Pipe.close",
+        "size_lines": 1
+      },
+      "reachability_class": "certain",
+      "confidence": "probable",
+      "liveness_relation": "reachability",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0001",
+        "root": false,
+        "symbol_count": 3,
+        "deletable_lines": 5
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "method Pipe.close is referenced only from declarations that are themselves dead",
+      "details": {}
+    },
+    {
+      "code": "DS1003",
+      "kind": "unused-member",
+      "language": "ts",
+      "position": {
+        "path": "src/classes.ts",
+        "line": 56,
+        "column": 3,
+        "end_line": 56
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/classes.ts#Flag.raise",
+        "kind": "method",
+        "name": "Flag.raise",
+        "size_lines": 1
+      },
+      "reachability_class": "certain",
+      "confidence": "probable",
+      "liveness_relation": "reachability",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0002",
+        "root": false,
+        "symbol_count": 3,
+        "deletable_lines": 3
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "method Flag.raise is referenced only from declarations that are themselves dead",
+      "details": {}
+    },
+    {
+      "code": "DS1201",
+      "kind": "unused-interface",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 4,
+        "column": 18,
+        "end_line": 7
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#Unused",
+        "kind": "interface",
+        "name": "Unused",
+        "size_lines": 4
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0003",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 4
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "nothing in the target names interface Unused as a type",
+      "details": {
+        "implementations": [
+          {
+            "ref": "ts://@example/interfaces/src/classes.ts#Runner",
+            "name": "Runner",
+            "position": {
+              "path": "src/classes.ts",
+              "line": 41,
+              "column": 14,
+              "end_line": 47
+            }
+          }
+        ]
+      }
+    },
+    {
+      "code": "DS1201",
+      "kind": "unused-interface",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 10,
+        "column": 18,
+        "end_line": 12
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#OnlyDead",
+        "kind": "interface",
+        "name": "OnlyDead",
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "probable",
+      "liveness_relation": "reachability",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0004",
+        "root": false,
+        "symbol_count": 3,
+        "deletable_lines": 6
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "interface OnlyDead is named as a type only from declarations that are themselves dead",
+      "details": {
+        "implementations": []
+      }
+    },
+    {
+      "code": "DS1002",
+      "kind": "unused-unexported",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 14,
+        "column": 10,
+        "end_line": 16
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#orphan",
+        "kind": "function",
+        "name": "orphan",
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0004",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 6
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "unexported function orphan has no reference in the target",
+      "details": {}
+    },
+    {
+      "code": "DS1202",
+      "kind": "uncalled-interface-method",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 28,
+        "column": 3,
+        "end_line": 28
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#Channel.close",
+        "kind": "interface-method",
+        "name": "Channel.close",
+        "size_lines": 1
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0001",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 5
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "manual",
+      "severity": "warn",
+      "message": "no call site invokes or selects interface method Channel.close through the interface",
+      "details": {
+        "implementations": [
+          {
+            "ref": "ts://@example/interfaces/src/classes.ts#Wire",
+            "name": "Wire",
+            "position": {
+              "path": "src/classes.ts",
+              "line": 11,
+              "column": 14,
+              "end_line": 21
+            }
+          },
+          {
+            "ref": "ts://@example/interfaces/src/classes.ts#Pipe",
+            "name": "Pipe",
+            "position": {
+              "path": "src/classes.ts",
+              "line": 23,
+              "column": 14,
+              "end_line": 31
+            }
+          }
+        ]
+      }
+    },
+    {
+      "code": "DS1202",
+      "kind": "uncalled-interface-method",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 48,
+        "column": 3,
+        "end_line": 48
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#Signal.raise",
+        "kind": "interface-method",
+        "name": "Signal.raise",
+        "size_lines": 1
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0002",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 3
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "manual",
+      "severity": "warn",
+      "message": "no call site invokes or selects interface method Signal.raise through the interface",
+      "details": {
+        "implementations": [
+          {
+            "ref": "ts://@example/interfaces/src/classes.ts#Flag",
+            "name": "Flag",
+            "position": {
+              "path": "src/classes.ts",
+              "line": 55,
+              "column": 14,
+              "end_line": 57
+            }
+          },
+          {
+            "ref": "ts://@example/interfaces/src/classes.ts#Arrowed",
+            "name": "Arrowed",
+            "position": {
+              "path": "src/classes.ts",
+              "line": 59,
+              "column": 14,
+              "end_line": 61
+            }
+          }
+        ]
+      }
+    },
+    {
+      "code": "DS1202",
+      "kind": "uncalled-interface-method",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 53,
+        "column": 3,
+        "end_line": 53
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#Listener.notify",
+        "kind": "interface-method",
+        "name": "Listener.notify",
+        "size_lines": 1
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0008",
+        "root": true,
+        "symbol_count": 1,
+        "deletable_lines": 1
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "manual",
+      "severity": "warn",
+      "message": "no call site invokes or selects interface method Listener.notify through the interface",
+      "details": {
+        "implementations": []
+      }
+    },
+    {
+      "code": "DS1201",
+      "kind": "unused-interface",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 57,
+        "column": 18,
+        "end_line": 59
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#Probe",
+        "kind": "interface",
+        "name": "Probe",
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": true,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0009",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 6
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "interface Probe is named as a type only from test files",
+      "details": {
+        "implementations": []
+      }
+    },
+    {
+      "code": "DS1002",
+      "kind": "unused-unexported",
+      "language": "ts",
+      "position": {
+        "path": "src/contracts.ts",
+        "line": 68,
+        "column": 10,
+        "end_line": 72
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/contracts.ts#resetAll",
+        "kind": "function",
+        "name": "resetAll",
+        "size_lines": 5
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0011",
+        "root": true,
+        "symbol_count": 2,
+        "deletable_lines": 6
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "unexported function resetAll has no reference in the target",
+      "details": {}
+    },
+    {
+      "code": "DS1201",
+      "kind": "unused-interface",
+      "language": "ts",
+      "position": {
+        "path": "src/probe.test.ts",
+        "line": 6,
+        "column": 18,
+        "end_line": 8
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/probe.test.ts#TestDouble",
+        "kind": "interface",
+        "name": "TestDouble",
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0012",
+        "root": true,
+        "symbol_count": 2,
+        "deletable_lines": 3
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "nothing in the target names interface TestDouble as a type",
+      "details": {
+        "implementations": []
+      }
+    },
+    {
+      "code": "DS1103",
+      "kind": "test-of-dead-code",
+      "language": "ts",
+      "position": {
+        "path": "src/probe.test.ts",
+        "line": 10,
+        "column": 17,
+        "end_line": 12
+      },
+      "symbol": {
+        "ref": "ts://@example/interfaces/src/probe.test.ts#testProbe",
+        "kind": "function",
+        "name": "testProbe",
+        "size_lines": 3
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-ts/c-0009",
+        "root": true,
+        "symbol_count": 3,
+        "deletable_lines": 6
+      },
+      "retained_by": [],
+      "configurations": [
+        "tsconfig.json"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "function testProbe references only target symbols that are reported dead",
+      "details": {}
+    }
+  ],
+  "edge_evaluations": [],
+  "stale_suppressions": [],
+  "declared_gaps": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [
+    {
+      "rule": "test-file-pattern-1",
+      "matched": 1
+    },
+    {
+      "rule": "test-file-pattern-2",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-3",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-4",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-5",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-6",
+      "matched": 0
+    },
+    {
+      "rule": "test-file-pattern-7",
+      "matched": 0
+    }
+  ],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 13,
+    "by_severity": {
+      "allow": 0,
+      "warn": 3,
+      "deny": 10
+    },
+    "deletable_lines": 34,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "pending": 0,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "template-attribute-value-like-an-event-handler",
+  "description": "An html/template set reads every field where, among other cases, its escaper escapes an action in a JavaScript value, string, template literal or regular expression. Text inside another attribute's value that looks like an event-handler attribute is none of these, so the engine reads only the fields the templates name, and a field none names is reported.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "page.Title",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field",
+      "symbol": "page.Unused"
+    }
+  ]
+}

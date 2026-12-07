@@ -1,0 +1,21 @@
+{
+  "name": "@cplieger/deadset-ts",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publish": {
+    "include": [
+      "LICENSE",
+      "NOTICE",
+      "THIRD_PARTY_NOTICES.md",
+      "README.md",
+      "bin/**",
+      "src/**",
+      "jsr.json",
+      "package.json"
+    ],
+    "exclude": ["src/**/*.test.ts"]
+  }
+}

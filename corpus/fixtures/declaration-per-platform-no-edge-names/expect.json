@@ -1,0 +1,17 @@
+{
+  "name": "declaration-per-platform-no-edge-names",
+  "description": "A declaration a file of one platform declares is judged in the configurations that build it, beside a declared cross-language edge that names another declaration: where no edge side names the reference, the declaration of each platform that no configuration calls is reported as unreachable, with the declaration that falls with it, and the one its own configuration calls only from its package is reported as unnecessarily exported, so the edge holds only the declaration it names.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "edge_evaluations": [
+    { "edge": "wire/encode", "side": "provides", "state": "live" }
+  ],
+  "expect": [
+    { "symbol": "GeneratedLinux", "report": "DS1501", "confidence": "certain", "configurations": ["linux-amd64"], "details": { "narrower_visibility": "package" } },
+    { "symbol": "OtherLinux", "report": "DS1101", "confidence": "certain", "configurations": ["linux-amd64"] },
+    { "symbol": "GeneratedWindows", "report": "DS1101", "confidence": "certain", "configurations": ["windows-amd64"] },
+    { "symbol": "OtherWindows", "report": "DS1501", "confidence": "certain", "configurations": ["windows-amd64"], "details": { "narrower_visibility": "package" } },
+    { "symbol": "helper", "report": "DS1002", "confidence": "certain", "configurations": ["windows-amd64"] },
+    { "symbol": "encode", "report": "none" }
+  ]
+}

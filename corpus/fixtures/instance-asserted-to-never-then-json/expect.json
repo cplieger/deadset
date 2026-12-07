@@ -1,0 +1,25 @@
+{
+  "name": "instance-asserted-to-never-then-json",
+  "description": "A class instance asserted to `never`, held in a variable and serialized keeps every data member, because the asserted type says nothing of the classes the value can be.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Sent.first",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.second",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

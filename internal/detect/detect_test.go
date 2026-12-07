@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/detect"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // tree writes files, keyed by slash-separated path, under a fresh directory and

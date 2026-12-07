@@ -1,0 +1,310 @@
+{
+  "name": "encoding-reflection-unwritten-encoded-field",
+  "description": "A field an encoder emits that nothing writes is reported at the reachability class possible rather than certain: deleting it removes a key from the output, which the analysis cannot prove nothing reads. That holds for an encoding entry point of a standard encoder, reached directly or through a function of the program that hands its parameter on, and for any destination outside the analyzed program, whatever its name: a function or method outside it given the value at an empty-interface parameter, as a request context's JSON method is, and code outside it that receives the value as an interface-typed result of a method the program implements for an interface the outside package declares. A field whose tag makes every encoder that reads it leave its zero value out never reaches the output, so it keeps the class certain, each encoder judged by its own rule. encoding/json and encoding/xml leave out under `omitempty` a false, a zero number, an empty string and the like by kind, whatever methods the type has, but not a struct. encoding/json/v2 leaves out under `omitempty` only a value that encodes as null, an empty string, object or array, so it writes a false and a value a JSON method of its type encodes, and a field both JSON packages encode is left out only where both leave it out. Under `omitzero` both JSON packages call the type's IsZero method where it has one, whose answer the analysis does not know without running it, so such a field keeps the class possible whatever its IsZero returns, and the encoder keeps the IsZero method it calls. encoding/json and encoding/xml call no IsZero under `omitempty`, so an IsZero method only such a field's type declares is reported, even where the field's JSON name contains the word omitzero. Such a destination outside the analyzed program may hand the value to a JSON encoder, which calls IsZero under `omitzero`, or to a YAML encoder, which calls it under the `yaml` tag's `omitempty`, so it keeps that method: a wrapper named Render and a context's JSON method that call json.Marshal keep the IsZero of an `omitzero` field they are given. A type that encodes itself through a method an embedded field promotes, as a struct embedding time.Time does, has that embedded field read, because calling the method reads it. A type whose own JSON method the encoder calls ahead of a text method an embedded field promotes leaves that field unread. A formatting function is no encoder: a field it prints is read at the call, since fmt prints every field of a struct whether or not anything writes it. Under a production sweep a test's encoder lowers only a field a test file declares: a field of the command that only a test encodes or fills is a test-only use at the class certain.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "agent.Name",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "agent.Description",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "wrapped.Zero",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "doc.Draft",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "doc.Due",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    { "symbol": "line.Width", "report": "none" },
+    {
+      "symbol": "sparse.Note",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "sparse.Count",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "sparse.Inner",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "part.Spare",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "part.Size",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "config.Name",
+      "report": "none"
+    },
+    {
+      "symbol": "config.Debug",
+      "report": "DS1102",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "probe.Zero",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Hits",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Quiet",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Level",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Mode",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Tally",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.At",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Tag",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.State",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Unit",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "counter.Pair",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "flags.On",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "flags.Tone",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "flags.Code",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "flags.Tick",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "shared.Flag",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "due.IsZero",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "count.IsZero",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    {
+      "symbol": "size.IsZero",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    {
+      "symbol": "mark.IsZero",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "pmark.IsZero",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "tick.IsZero",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "clock.IsZero",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "reply.Note",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "answer.Extra",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "answer.Until",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "ticket.Seat",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "since.IsZero",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "holder.Time",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "sealed.label",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "label",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "type"
+    }
+  ]
+}

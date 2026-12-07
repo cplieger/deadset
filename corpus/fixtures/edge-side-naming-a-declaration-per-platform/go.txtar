@@ -1,0 +1,65 @@
+The Go rendering: two functions a linux file and a windows file each declare,
+one called on linux alone and one on windows alone, the windows declaration of
+the first calling a helper, and an edges document whose Go sides name both.
+
+-- fixture.json --
+{
+  "symbols": {
+    "GeneratedLinux": { "file": "target/gen_linux.go", "line": 4 },
+    "OtherLinux": { "file": "target/gen_linux.go", "line": 7 },
+    "GeneratedWindows": { "file": "target/gen_windows.go", "line": 4 },
+    "OtherWindows": { "file": "target/gen_windows.go", "line": 7 },
+    "helper": { "file": "target/gen_windows.go", "line": 10 }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { run() }
+-- target/run_linux.go --
+package main
+
+func run() { Generated() }
+-- target/run_windows.go --
+package main
+
+func run() { Other() }
+-- target/gen_linux.go --
+package main
+
+// Generated is called on linux.
+func Generated() {}
+
+// Other is called by nothing on linux.
+func Other() {}
+-- target/gen_windows.go --
+package main
+
+// Generated is called by nothing on windows.
+func Generated() { helper() }
+
+// Other is called on windows.
+func Other() {}
+
+// helper is called by the windows Generated alone.
+func helper() {}
+-- target/deadset-edges.json --
+{
+  "description": "Two edges whose Go sides each name a function declared once per platform.",
+  "edges": {
+    "wire/Generated": {
+      "because": "generated",
+      "provides": "go://example.com/app#Generated",
+      "used_by": "ts://@example/web/src/wire.ts#Generated"
+    },
+    "wire/Other": {
+      "because": "generated",
+      "provides": "go://example.com/app#Other",
+      "used_by": "ts://@example/web/src/wire.ts#Other"
+    }
+  }
+}

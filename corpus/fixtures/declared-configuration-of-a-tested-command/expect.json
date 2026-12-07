@@ -1,0 +1,27 @@
+{
+  "name": "declared-configuration-of-a-tested-command",
+  "description": "A module whose one package is a command with a test, under a declared matrix of one configuration whose platform the toolchain links only externally, android/amd64. The toolchain refuses to list the command there, and its test variant with it, so the configuration reads neither: the run writes one unlisted-command note, reports nothing about the command's declarations and ends with a report rather than a failure.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "closed_world": [
+    "matrix"
+  ],
+  "notes": [
+    {
+      "kind": "unlisted-command",
+      "path": "."
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "greeting",
+      "report": "none"
+    },
+    {
+      "symbol": "spare",
+      "report": "none"
+    }
+  ]
+}

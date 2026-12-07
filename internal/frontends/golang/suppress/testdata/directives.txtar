@@ -1,0 +1,103 @@
+One package whose comments cover every placement the grammar decides: a
+directive on the line above a declaration of each shape, a directive after the code
+on a line, and a directive on every other line, which binds nothing. Each directive
+carries its case as its reason, so a test names a case rather than a line number.
+
+-- go.mod --
+module example.com/directives
+
+go 1.27.1
+-- catalog.go --
+package directives
+
+//deadset:ignore DS1001 -- above the function
+func Resolve(name string) string { return normalize(name) }
+
+//deadset:ignore DS1001 -- two lines above the function, with a blank line between
+
+func Normalize(name string) string { return name }
+
+// Aliases returns the names an entry answers to.
+//
+//deadset:ignore DS1001 -- at the end of the doc comment, where a formatter puts it
+func Aliases() []string { return nil }
+
+//deadset:ignore DS1001 -- above the doc comment, which is not a token of the declaration
+// Entries returns every entry.
+func Entries() []string { return nil }
+
+// Catalog answers what an alias stands for.
+type Catalog struct {
+	//deadset:ignore DS1301 -- above the field
+	entries []string
+}
+
+//deadset:ignore DS1001,DS1501 -- two codes above the method
+func (c *Catalog) Reset() { c.entries = nil }
+
+// Fetcher fetches one entry.
+type Fetcher interface {
+	//deadset:ignore DS1201 -- above the interface method
+	Fetch(name string) string
+}
+
+//deadset:ignore DS1001 -- above the line that opens the group
+var (
+	//deadset:ignore DS1002 -- above the group's first specification
+	limit = 10
+
+	//deadset:ignore DS1002 -- above a specification declaring two names
+	first, second = 1, 2
+)
+
+//	deadset:ignore DS1002 -- the tab spelling, above the constant
+const bound = 7
+
+// deadset:ignore DS1001 -- the space spelling, above the generic function
+func Best[T any](values []T) T { return values[0] }
+
+func Trailing() int { return limit } //deadset:ignore DS1001 -- on the declaration's own line
+
+const TrailingFirst = 1 //deadset:ignore DS1001 -- after the first of two declarations on consecutive lines
+const TrailingSecond = 2
+
+var tail = struct{ A int }{
+	A: 1} //deadset:ignore DS1002 -- after code on the line above a declaration
+var belowTail = tail.A
+
+var brace = struct{ A int }{
+	A: 1,
+} //deadset:ignore DS1002 -- after a closing brace on the line above a declaration
+var belowBrace = brace.A
+
+func Below() int { return first + second + bound }
+//deadset:ignore DS1001 -- on the line directly below a declaration
+
+//nolint:unused // another namespace, which this grammar reads as nothing at all
+
+func normalize(name string) string {
+	//deadset:ignore DS1401 -- above a local, which the inventory holds no declaration for
+	local := name
+	return local
+}
+
+//deadset:ignore DS1001
+func NoReason() bool { return Trailing() > Below() }
+
+-- wrapped.go --
+package directives
+
+// Wrapped declares its parameters and its result on lines of their own.
+func Wrapped(
+	//deadset:ignore DS1401 -- above a parameter inside a wrapped parameter list
+	chunk []byte,
+	size int, //deadset:ignore DS1401 -- after a parameter on its own line of a wrapped parameter list
+) (
+	//deadset:ignore DS1403 -- above a result inside a wrapped result list
+	count int,
+) {
+	return size
+}
+-- aa_header.go --
+//deadset:ignore DS1602 -- above the package clause, which no declaration of the language begins at
+package directives

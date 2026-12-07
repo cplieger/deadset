@@ -1,0 +1,14 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "stderr": [
+        "setup failure: missing-module: src/a.ts:1: ./gen/one names a module nothing provides; run the generator that writes src/gen",
+        "missing-module: src/a.ts:2: ./gen/two names a module nothing provides; run the generator that writes src/gen"
+      ],
+      "exit": 3
+    }
+  ]
+}

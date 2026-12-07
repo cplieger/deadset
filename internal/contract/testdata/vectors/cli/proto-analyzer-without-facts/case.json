@@ -1,0 +1,26 @@
+{
+  "description": "With proto in scope the run asks every analyzer for facts, so an analyzer whose describe document names no facts version written is not admitted: the run ends with exit code 3 and the run failure unadmitted-analyzer naming the entry, before any analysis.",
+  "products": [
+    "deadset"
+  ],
+  "rename": {
+    "go.mod.txt": "go.mod",
+    "main.go.txt": "main.go"
+  },
+  "stubs": [
+    "bin/analyzer"
+  ],
+  "argv": [
+    "analyze",
+    "--target=@TARGET@",
+    "--run-dir=@OUT@/run"
+  ],
+  "expect": {
+    "exit": 3,
+    "stderr_contains": [
+      "run failure: unadmitted-analyzer: ",
+      "deadset-go"
+    ],
+    "report": "absent"
+  }
+}

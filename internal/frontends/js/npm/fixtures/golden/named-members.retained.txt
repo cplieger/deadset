@@ -1,0 +1,4 @@
+ts://@example/named-members/src/page.ts#Page.title	src/page.ts:5:3	template-field	templates/page.html:1:8	named by [[title]]	template-field	templates/partial/footer.html:1:12	named by [[title | upper]]
+ts://@example/named-members/src/page.ts#Page.body	src/page.ts:6:11	template-field	templates/page.html:2:12	named by [[page.body]]
+ts://@example/named-members/src/page.ts#Server.refresh	src/page.ts:16:3	reflective-lookup	src/main.ts:11:8	looked up by ["refresh"]
+ts://@example/named-members/src/page.ts#Server.hidden	src/page.ts:20:11	reflective-lookup	src/main.ts:14:21	looked up by Reflect.has

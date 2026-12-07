@@ -14,11 +14,11 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/facts"
-	"github.com/cplieger/deadset-spec/v8/render"
-	"github.com/cplieger/deadset-spec/v8/report"
-	"github.com/cplieger/deadset-spec/v8/vocab"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 const vectorsDir = "vectors/merge"
@@ -338,7 +338,7 @@ func TestMergeVectorComparisonFailsOnAOneFieldChange(t *testing.T) {
 func caseNames(t *testing.T) []string {
 	t.Helper()
 
-	entries, err := fs.ReadDir(spec.Vectors, vectorsDir)
+	entries, err := fs.ReadDir(contract.Vectors(), vectorsDir)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", vectorsDir, err)
 	}
@@ -347,7 +347,7 @@ func caseNames(t *testing.T) []string {
 		if !entry.IsDir() {
 			continue
 		}
-		_, err := fs.Stat(spec.Vectors, path.Join(vectorsDir, entry.Name(), "pending"))
+		_, err := fs.Stat(contract.Vectors(), path.Join(vectorsDir, entry.Name(), "pending"))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			names = append(names, entry.Name())
@@ -377,7 +377,7 @@ func readCase(t *testing.T, name string) vectorCase {
 		t.Fatalf("Setup: %s/expected_exit: %v", dir, err)
 	}
 	c.exit = exit
-	if expected, err := fs.ReadFile(spec.Vectors, path.Join(dir, "expected.json")); err == nil {
+	if expected, err := fs.ReadFile(contract.Vectors(), path.Join(dir, "expected.json")); err == nil {
 		c.expected = expected
 	}
 
@@ -401,7 +401,7 @@ func readCase(t *testing.T, name string) vectorCase {
 	}
 	c.failOn = caller.FailOn
 
-	files, err := fs.Glob(spec.Vectors, path.Join(dir, "inputs", "*.json"))
+	files, err := fs.Glob(contract.Vectors(), path.Join(dir, "inputs", "*.json"))
 	files = slices.DeleteFunc(files, func(f string) bool { return strings.HasSuffix(f, factsSuffix) })
 	if err != nil || len(files) == 0 {
 		t.Fatalf("Setup: %s/inputs holds no report (%v)", dir, err)
@@ -419,7 +419,7 @@ func readCase(t *testing.T, name string) vectorCase {
 			t.Fatalf("Setup: %s/caller.json names no digest for %s", dir, path.Base(file))
 		}
 		in := Input{Report: decoded, Digest: digest}
-		if body, err := fs.ReadFile(spec.Vectors, strings.TrimSuffix(file, ".json")+factsSuffix); err == nil {
+		if body, err := fs.ReadFile(contract.Vectors(), strings.TrimSuffix(file, ".json")+factsSuffix); err == nil {
 			if in.Facts, err = facts.Decode(body); err != nil {
 				t.Fatalf("Setup: facts.Decode(%s) = %v", file, err)
 			}
@@ -449,7 +449,7 @@ type callerFile struct {
 func readVector(t *testing.T, name string) []byte {
 	t.Helper()
 
-	body, err := fs.ReadFile(spec.Vectors, name)
+	body, err := fs.ReadFile(contract.Vectors(), name)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", name, err)
 	}

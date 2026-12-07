@@ -1,0 +1,61 @@
+{
+  "name": "test-of-ambient-declarations-only",
+  "description": "An ambient declaration describes code the target does not implement, so it is no target symbol of a test: a test that references only a member a script's interface merges into a library interface is no test of dead code, a test that references only dead target code is reported, and so is one that references dead target code and the ambient member, whose confidence the ambient member does not lower. The script's interface types the value the runtime provides, so the tests' reads of its member use it as production code does, and neither it nor the script is reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "TestGlob",
+      "report": "none"
+    },
+    {
+      "symbol": "TestDead",
+      "report": "DS1103",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting",
+      "component": {
+        "root": true
+      }
+    },
+    {
+      "symbol": "TestBoth",
+      "report": "DS1103",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting",
+      "component": {
+        "root": true
+      }
+    },
+    {
+      "symbol": "Unused",
+      "report": "DS1102",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "UnusedToo",
+      "report": "DS1102",
+      "symbol_kind": "function",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "ImportMetaScript",
+      "report": "none"
+    },
+    {
+      "symbol": "ImportMeta",
+      "report": "none"
+    }
+  ]
+}

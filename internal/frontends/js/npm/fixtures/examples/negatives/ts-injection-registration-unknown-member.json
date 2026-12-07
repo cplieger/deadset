@@ -1,0 +1,9 @@
+{
+  "contract_version": "8.0.0",
+  "target": { "kind": "application" },
+  "ts": {
+    "injection_registrations": [
+      { "module": "@example/container", "name": "Container.bind", "argument": 0 }
+    ]
+  }
+}

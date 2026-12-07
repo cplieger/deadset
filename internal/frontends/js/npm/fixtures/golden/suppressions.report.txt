@@ -1,0 +1,12 @@
+deadset-ignore.json:16:5: suppression ts://@example/suppressions/src/lib.ts#inBlock: ignore entry for DS1002 on ts://@example/suppressions/src/lib.ts#inBlock names a symbol and no path [certain] (DS9002)
+src/lib.ts:15:17: function stillUsed: exported function stillUsed is referenced only inside the file that declares it [certain] (DS1503)
+src/lib.ts:22:10: function separated: unexported function separated has no reference in the target [certain] (DS1002)
+src/lib.ts:24:1: suppression ts://@example/suppressions/src/lib.ts#: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts# carries no reason [certain] (DS9001)
+src/lib.ts:25:10: function reasonless: unexported function reasonless has no reference in the target [certain] (DS1002)
+src/lib.ts:28:10: function inBlock: unexported function inBlock has no reference in the target [certain] (DS1002)
+deadset-ignore.json:10:5: suppression ts://@example/suppressions/src/lib.ts#removedLongAgo: ignore entry for DS1002 on ts://@example/suppressions/src/lib.ts#removedLongAgo matches no current finding [certain] (DS9003)
+deadset-ignore.json:21:5: suppression ts://@example/suppressions/src/lib.ts#entryNamed: ignore entry for DS1002 on ts://@example/suppressions/src/lib.ts#entryNamed matches no current finding [certain] (DS9003)
+src/lib.ts:14:1: suppression ts://@example/suppressions/src/lib.ts#stillUsed: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts#stillUsed matches no current finding, and its declaration reports DS1503 [certain] (DS9003)
+src/lib.ts:17:1: suppression ts://@example/suppressions/src/lib.ts#wrongCode: inline directive for DS1001 on ts://@example/suppressions/src/lib.ts#wrongCode matches no current finding, and its declaration reports DS1002 [certain] (DS9003)
+src/lib.ts:20:1: suppression ts://@example/suppressions/src/lib.ts#: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts# matches no current finding [certain] (DS9003)
+summary: 6 findings (0 allow, 1 warn, 5 deny), 3 deletable lines, 2 suppressions in effect, 7 reasons recorded, 5 stale suppressions, 0 pending, 0 omitted

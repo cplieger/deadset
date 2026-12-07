@@ -1,0 +1,13 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "stderr": [
+        "setup failure: no-program: the module example.com/app holds no package: run from the directory that holds one, or name the languages to analyze"
+      ],
+      "exit": 3
+    }
+  ]
+}

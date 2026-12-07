@@ -1,0 +1,15 @@
+deadset-ts/c-0001	lines=9
+	roots	ts://@example/components/src/catalog.test.ts#testDeadOnly ts://@example/components/src/catalog.ts#deadOne ts://@example/components/src/catalog.ts#deadTwo
+	members	ts://@example/components/src/catalog.test.ts#testDeadOnly ts://@example/components/src/catalog.ts#deadOne ts://@example/components/src/catalog.ts#deadTwo
+deadset-ts/c-0002	lines=9
+	roots	ts://@example/components/src/cycle.ts#first ts://@example/components/src/cycle.ts#second ts://@example/components/src/cycle.ts#third
+	members	ts://@example/components/src/cycle.ts#first ts://@example/components/src/cycle.ts#second ts://@example/components/src/cycle.ts#third
+deadset-ts/c-0003	lines=12
+	roots	ts://@example/components/src/shared.ts#left ts://@example/components/src/shared.ts#right
+	members	ts://@example/components/src/shared.ts#left ts://@example/components/src/shared.ts#right ts://@example/components/src/shared.ts#sharedHelper ts://@example/components/src/shared.ts#onlyLeft
+deadset-ts/c-0004	lines=8
+	roots	ts://@example/components/src/types.ts#Unused
+	members	ts://@example/components/src/types.ts#Unused ts://@example/components/src/types.ts#Unused.count ts://@example/components/src/types.ts#Unused.bump
+deadset-ts/c-0005	lines=4
+	roots	ts://@example/components/src/types.ts#Shape
+	members	ts://@example/components/src/types.ts#Shape ts://@example/components/src/types.ts#Shape.name ts://@example/components/src/types.ts#Shape.area

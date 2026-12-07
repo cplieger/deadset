@@ -1,0 +1,6 @@
+ts://@example/reads-and-writes/src/levels.ts#Tier.Mid	src/levels.ts:4:3	enum-group	src/levels.ts:33:10	converted from number
+ts://@example/reads-and-writes/src/levels.ts#Tier.High	src/levels.ts:5:3	enum-group	src/levels.ts:33:10	converted from number
+ts://@example/reads-and-writes/src/levels.ts#Flag.On	src/levels.ts:10:3	enum-group	src/levels.ts:37:10	looked up by an element access on Flag
+ts://@example/reads-and-writes/src/levels.ts#Flag.Off	src/levels.ts:11:3	enum-group	src/levels.ts:37:10	looked up by an element access on Flag
+ts://@example/reads-and-writes/src/levels.ts#Wire.Binary	src/levels.ts:17:3	enum-group	src/levels.ts:41:25	decoded as Wire
+ts://@example/reads-and-writes/src/state.ts#Gauge.hidden	src/state.ts:34:11	reflective-lookup	src/main.ts:16:9	looked up by ["hidden"]

@@ -1,0 +1,79 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset-go",
+    "version": "1.0.0",
+    "languages": ["go"],
+    "schema_versions_accepted": ["9.0.0"],
+    "conformance": {
+      "corpus_version": "7.0.0",
+      "result": "pass",
+      "digest": "sha256:38e1d6dd6a720d1e0ac5e25106ae8473a3e99d09c9dc1c170f567147833da193"
+    }
+  },
+  "target": { "kind": "library", "root": "src/app", "identity": "example.com/app" },
+  "configurations": [{ "id": "linux-amd64", "os": "linux", "arch": "amd64", "tags": [] }],
+  "configurations_not_built": [],
+  "consumers": { "declared": 0, "loaded": [], "unavailable": [] },
+  "findings": [],
+  "edge_evaluations": [
+    {
+      "edge": "wire/ServerEvent",
+      "side": "provides",
+      "symbol": "go://example.com/app#ServerEvent",
+      "state": "dead",
+      "finding": {
+        "code": "DS1001",
+        "kind": "unused-exported",
+        "language": "go",
+        "position": { "path": "wire.go", "line": 31, "column": 6, "end_line": 47 },
+        "symbol": {
+          "ref": "go://example.com/app#ServerEvent",
+          "kind": "type",
+          "name": "ServerEvent",
+          "parent": "go://example.com/app#",
+          "exported": true,
+          "size_lines": 17,
+          "objectpath": "ServerEvent"
+        },
+        "reachability_class": "certain",
+        "confidence": "certain",
+        "liveness_relation": "reference-counting",
+        "test_only": false,
+        "generated": true,
+        "component": { "id": "deadset-go/c-0002", "root": true, "symbol_count": 1, "deletable_lines": 17 },
+        "retained_by": [],
+        "configurations": ["linux-amd64"],
+        "consumers_loaded": [],
+        "fixability": "deletable",
+        "severity": "deny",
+        "message": "exported type ServerEvent has no reference in the target and waits on the used_by side of a declared edge",
+        "details": {}
+      }
+    }
+  ],
+  "stale_suppressions": [],
+  "declared_gaps": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [{ "rule": "go-test-suffix", "matched": 61 }],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 0,
+    "by_severity": { "allow": 0, "warn": 0, "deny": 0 },
+    "deletable_lines": 0,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "pending": 1,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

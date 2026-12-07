@@ -1,0 +1,20 @@
+{
+  "symbols": {
+    "Sent.first": {
+      "file": "target/main.ts",
+      "line": 2
+    },
+    "Sent.second": {
+      "file": "target/main.ts",
+      "line": 3
+    },
+    "make": {
+      "file": "target/main.ts",
+      "line": 6
+    },
+    "save": {
+      "file": "target/main.ts",
+      "line": 14
+    }
+  }
+}

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	spec "github.com/cplieger/deadset-spec/v8"
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // publishedCases are the configuration cases the pinned Contract publishes. The
@@ -73,7 +73,7 @@ func caseFlags(t *testing.T, dir string) map[vocab.Key]json.RawMessage {
 func caseFile(t *testing.T, dir, name string) []byte {
 	t.Helper()
 
-	data, err := spec.Vectors.ReadFile(path.Join(dir, name))
+	data, err := contract.Vectors().ReadFile(path.Join(dir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -99,7 +99,7 @@ func compact(t *testing.T, what string, document []byte) string {
 func TestPublishedConfigurationVectors(t *testing.T) {
 	t.Parallel()
 
-	entries, err := fs.ReadDir(spec.Vectors, "vectors/config")
+	entries, err := fs.ReadDir(contract.Vectors(), "vectors/config")
 	if err != nil {
 		t.Fatalf("Setup: read vectors/config: %v", err)
 	}
@@ -248,7 +248,7 @@ func dottedPath(pointer string) string {
 func TestPublishedRefusedConfigurations(t *testing.T) {
 	t.Parallel()
 
-	data, err := spec.Examples.ReadFile("examples/negatives/index.json")
+	data, err := contract.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("Setup: read examples/negatives/index.json: %v", err)
 	}
@@ -270,7 +270,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 		t.Run(strings.TrimSuffix(row.File, ".json"), func(t *testing.T) {
 			t.Parallel()
 
-			document, err := spec.Examples.ReadFile("examples/negatives/" + row.File)
+			document, err := contract.Examples().ReadFile("examples/negatives/" + row.File)
 			if err != nil {
 				t.Fatalf("Setup: read examples/negatives/%s: %v", row.File, err)
 			}
@@ -291,7 +291,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 func configSchemaDocument(t *testing.T) map[string]any {
 	t.Helper()
 
-	data, err := spec.Contract.ReadFile("contract/config.schema.json")
+	data, err := contract.FS.ReadFile("contract/config.schema.json")
 	if err != nil {
 		t.Fatalf("Setup: read contract/config.schema.json: %v", err)
 	}

@@ -1,0 +1,45 @@
+{
+  "name": "proto-rpc-uncalled-with-go-handler",
+  "description": "An RPC with a gRPC handler and a Connect handler and no client call has two dead implementers, one per handler, each carrying the pending finding of its method, and the client method of each runtime is unreferenced. The embedded Connect Unimplemented handler supplies no method the program uses, because the handler's own method shadows the one it promotes and the Connect handler interface has no other, so the field is an unused member of the report.",
+  "rules": ["references-go.10", "references-go.11"],
+  "languages": ["go"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "facts": [
+    {
+      "symbol": "GrpcClient.Ping",
+      "role": "consumer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "ConnectClient.Ping",
+      "role": "consumer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "unreferenced"
+    },
+    {
+      "symbol": "grpcServer.Ping",
+      "role": "implementer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "dead",
+      "report": "DS1101"
+    },
+    {
+      "symbol": "connectServer.Ping",
+      "role": "implementer",
+      "schema": "proto://v1#PingService.Ping",
+      "state": "dead",
+      "report": "DS1101"
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "connectServer.UnimplementedPingServiceHandler",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    }
+  ]
+}

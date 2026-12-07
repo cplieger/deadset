@@ -1,0 +1,23 @@
+{
+  "name": "test-support-effect-import",
+  "description": "A file only a test imports for its effects is test-support code, because the import is a chain that starts at the test: the file is not reported as never imported, and it is test code, so a declaration of it that its own top level references is not reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "setupFile",
+      "report": "none"
+    },
+    {
+      "symbol": "seed",
+      "report": "none"
+    },
+    {
+      "symbol": "live",
+      "report": "none"
+    }
+  ]
+}

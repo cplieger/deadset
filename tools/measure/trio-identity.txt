@@ -1,0 +1,15 @@
+go deadset
+  path github.com/cplieger/deadset/v2/cmd/deadset
+  mod github.com/cplieger/deadset/v2 v2.0.0-dev.59 h1:t4Cwz2OC4GJvLIklje8qvSPYXVHgTVe6Ej9xf1DKeBo=
+  dep github.com/cplieger/deadset-spec/v8 v8.0.0-dev.84 h1:vXvuLG0+snlI31HBZ3fwem8MROj9zWlLYs1ok9H1Kmk=
+  dep github.com/cplieger/go/filesafe v1.2.0 h1:gSl9nLKDhrWee2SvBX2CD8CJKVlrpG1OJ4Sz0veLN2c=
+  dep golang.org/x/mod v0.43.0 h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=
+go deadset-go
+  path github.com/cplieger/deadset-go/v2/cmd/deadset-go
+  mod github.com/cplieger/deadset-go/v2 v2.0.0-dev.66 h1:lZnyGcNMuCsTt05w9b8+tuleai3+N5ZmGUs5fGWwPQo=
+  dep github.com/cplieger/deadset-spec/v8 v8.0.0-dev.77 h1:B//5YqKKoG8+XnmCWBTmBz9PPyjMv5a21Jj1nSBsRTM=
+  dep github.com/cplieger/go/filesafe v1.2.0 h1:gSl9nLKDhrWee2SvBX2CD8CJKVlrpG1OJ4Sz0veLN2c=
+  dep golang.org/x/mod v0.43.0 h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=
+  dep golang.org/x/sync v0.25.0 h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=
+  dep golang.org/x/tools v0.53.0 h1:T3bIVp3zjHG9/aEiFk6BXxFh5/Vcbk7JA5hRq1cG8IU=
+npm @cplieger/deadset-ts 8.0.0-dev.34 sha512-oUt0kmFDQeQ157YOkOQwKaq7NQ9G3tGmKDOYwito+nXPsBnh819HTZ97gWS1xTjJLf8zNikJJHY6/cSbkD3+vA==

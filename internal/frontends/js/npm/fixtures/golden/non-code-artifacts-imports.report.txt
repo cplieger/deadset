@@ -1,0 +1,14 @@
+src/ambient.d.ts:1:16: namespace '*.css': unexported namespace '*.css' is referenced only from declarations that are themselves dead [probable] (DS1002)
+src/dead-importer.ts:1:1: file src/dead-importer.ts: no import reaches file src/dead-importer.ts and no root names it or a declaration in it [certain] (DS1602)
+src/dead-importer.ts:3:17: function deadImporter: exported function deadImporter has no reference in the target and none from any loaded consumer [certain] (DS1001)
+src/globals.ts:3:9: namespace global: unexported namespace global has no reference in the target [certain] (DS1002)
+src/globals.ts:4:13: interface global.DeadsetProbe: nothing in the target names interface global.DeadsetProbe as a type [certain] (DS1201)
+src/imported-by-dead.ts:1:1: file src/imported-by-dead.ts: only code that is itself dead imports file src/imported-by-dead.ts, and no root names it or a declaration in it [probable] (DS1602)
+src/imported-by-dead.ts:1:17: function imported: exported function imported is referenced only from declarations that are themselves dead [probable] (DS1001)
+src/lone.ts:1:1: file src/lone.ts: no import reaches file src/lone.ts and no root names it or a declaration in it [certain] (DS1602)
+src/orphan.ts:1:1: file src/orphan.ts: no import reaches file src/orphan.ts and no root names it or a declaration in it [certain] (DS1602)
+src/orphan.ts:1:17: function orphan: exported function orphan has no reference in the target and none from any loaded consumer [certain] (DS1001)
+src/orphan.ts:5:10: function double: unexported function double is referenced only from declarations that are themselves dead [probable] (DS1002)
+src/referenced.ts:1:14: variable referenced: exported variable referenced has no reference in the target and none from any loaded consumer [certain] (DS1001)
+withheld by analysis.min_confidence: 1 possible, shown with analysis.min_confidence set to possible
+summary: 12 findings (0 allow, 0 warn, 12 deny), 29 deletable lines, 0 suppressions in effect, 0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted

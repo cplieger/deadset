@@ -1,0 +1,21 @@
+{
+  "name": "member-nothing-writes-under-a-key-enumerating-helper",
+  "description": "A helper that enumerates a value's keys reads only the members the value carries: a member nothing writes is still dead when a key-enumerating helper reads the value, while a member production code writes and the helper reads is live. The program holds an observing operation, so the open retention of references-ts.41 holds back every other data member as well.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "HttpTarget.uri",
+      "report": "none"
+    },
+    {
+      "symbol": "HttpTarget.body",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

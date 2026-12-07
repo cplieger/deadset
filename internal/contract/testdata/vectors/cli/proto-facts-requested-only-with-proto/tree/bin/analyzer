@@ -1,0 +1,22 @@
+{
+  "describe": {
+    "stdout": "describe.json"
+  },
+  "arms": [
+    {
+      "when": {
+        "flag": "facts"
+      },
+      "stderr": [
+        "deadset-go: handed {arg}"
+      ],
+      "exit": 3
+    },
+    {
+      "writes": {
+        "report": "report.json"
+      },
+      "exit": 0
+    }
+  ]
+}

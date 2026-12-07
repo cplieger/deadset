@@ -3,8 +3,8 @@ package config_test
 import (
 	"testing"
 
-	"github.com/cplieger/deadset-spec/v8/vocab"
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The severity a resolution sets for a code is its key for the code, then its

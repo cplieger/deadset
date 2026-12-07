@@ -1,8 +1,41 @@
 {
   "target": {
-    "kind": "application"
+    "kind": {
+      "go": "application",
+      "ts": "library"
+    }
+  },
+  "analysis": {
+    "configurations": [
+      {
+        "id": "js-npm",
+        "project": "internal/frontends/js/npm/tsconfig.test.json"
+      }
+    ]
+  },
+  "roots": {
+    "patterns": [
+      "go://github.com/cplieger/deadset/v2/internal/contract#Examples",
+      "go://github.com/cplieger/deadset/v2/internal/corpus#ResultsSchemaPath",
+      "go://github.com/cplieger/deadset/v2/internal/corpus#Unanswered",
+      "go://github.com/cplieger/deadset/v2/internal/report#Validate",
+      "go://github.com/cplieger/deadset/v2/internal/segment#Read",
+      "go://github.com/cplieger/deadset/v2/internal/vocab#Options"
+    ]
+  },
+  "ts": {
+    "test_files": [
+      "internal/frontends/js/npm/**/*.test.{ts,tsx,mts,cts}",
+      "internal/frontends/js/npm/__test-helpers__/**/*.ts",
+      "internal/frontends/js/npm/starters/**/*.ts"
+    ],
+    "entry_files": [
+      "internal/frontends/js/npm/bin/deadset-ts.ts",
+      "internal/frontends/js/npm/bin/component-mapper.ts",
+      "internal/frontends/js/npm/scripts/calibrate-batch-cap.ts"
+    ]
   },
   "proto": {
-    "import_paths": ["internal/schema/proto/include"]
+    "import_paths": ["internal/frontends/proto/proto/include"]
   }
 }
