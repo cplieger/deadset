@@ -5,7 +5,7 @@
   "type": "module",
   "main": "lib/index.js",
   "devDependencies": {
-    "ava": "6.4.1"
+    "ava": "6.4.0"
   },
   "scripts": {
     "test": "ava"

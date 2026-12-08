@@ -18,7 +18,7 @@
     "@types/globals": "1.0.0",
     "@types/typed-only": "1.0.0",
     "bundled": "1.0.0",
-    "dev-tool": "1.0.5",
+    "dev-tool": "1.0.0",
     "host-peer": "1.0.0",
     "host-plugin": "1.0.0",
     "optional-peer": "1.0.0",
