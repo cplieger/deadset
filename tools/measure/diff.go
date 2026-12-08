@@ -186,17 +186,20 @@ func listed(name string) (map[string]string, error) {
 // risk to a user, which a change must remove rather than record.
 var blockedClasses = []string{classRaised, classCrash, classHang, classRefused}
 
-// reconcile sets each row's status: a row of a blocked class always blocks;
-// any other row an identical acceptance or expectation line names takes that
-// line's rule; every other row blocks.
-func reconcile(rows []row, accepted, expected map[string]string) {
+// reconcile sets each row's status against the side against: a row of a
+// blocked class, or the row standing for rows past the cap, always blocks; any
+// other row an identical expectation line names takes that line's rule, and so
+// does one an identical acceptance line names, which against prev only a row
+// of a fixture both sides answer alike can be, since accepted rows are the
+// head's change against the trio; every other row blocks.
+func reconcile(rows []row, against string, accepted, expected map[string]string) {
 	for i := range rows {
 		r := &rows[i]
 		r.Status = statusBlocking
-		if slices.Contains(blockedClasses, r.Class) {
+		if slices.Contains(blockedClasses, r.Class) || r.Subject == capSubject {
 			continue
 		}
-		if rule, ok := accepted[r.identity()]; ok {
+		if rule, ok := accepted[r.identity()]; ok && (against == trioSide || r.Subject == bothAnsweredAlike) {
 			r.Status, r.Rule = statusAccepted, rule
 		} else if rule, ok := expected[r.identity()]; ok {
 			r.Status, r.Rule = statusExpected, rule
@@ -240,7 +243,7 @@ func cmdDiff(args []string) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	reconcile(rows, accepted, expected)
+	reconcile(rows, *against, accepted, expected)
 	blocking, err := writeTSV(os.Stdout, rows)
 	if err != nil {
 		return 1, err

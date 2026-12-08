@@ -367,7 +367,7 @@ func checkTSV(out, against string, l *ledgers, targets []string) ([]string, erro
 	if err != nil {
 		return nil, err
 	}
-	reconcile(rows, l.accepted, l.expected)
+	reconcile(rows, against, l.accepted, l.expected)
 	var problems []string
 	now := make([]string, len(rows))
 	matched := map[string]bool{}

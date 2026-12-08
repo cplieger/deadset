@@ -106,8 +106,8 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 }
 
 // rebuildManifest rebuilds the tag's pair from the manifest's commit into dir
-// and checks it against the manifest, which must record this program's
-// recipe. The commit, not the tag, is read, so a moved tag still rebuilds.
+// and checks it against the manifest, which must record this program's recipe
+// and the commit origin's tag names.
 func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) error {
 	data, err := os.ReadFile(manifestFile)
 	if err != nil {
@@ -123,6 +123,13 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 	if !slices.Equal(manifest.Commands, pairCommands) || !maps.Equal(manifest.Environment, pairEnvironment) {
 		return fmt.Errorf("%s records another build recipe than this program's", manifestFile)
 	}
+	commit, err := tagCommit(ctx, repo, tag)
+	if err != nil {
+		return err
+	}
+	if commit != manifest.Commit {
+		return fmt.Errorf("tag %s names commit %s at origin, and %s records %s", tag, commit, manifestFile, manifest.Commit)
+	}
 	err = buildPair(ctx, repo, manifest.Commit, dir)
 	if err != nil {
 		return err
@@ -135,6 +142,28 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 		return fmt.Errorf("the rebuild of %s at %s differs from its manifest:\n%s", manifest.Tag, manifest.Commit, strings.Join(problems, "\n"))
 	}
 	return nil
+}
+
+// tagCommit is the commit tag names at repo's origin, read from the remote so
+// a shallow or tagless checkout answers too.
+func tagCommit(ctx context.Context, repo, tag string) (string, error) {
+	out, err := gitOutput(ctx, repo, "ls-remote", "origin", "refs/tags/"+tag, "refs/tags/"+tag+"^{}")
+	if err != nil {
+		return "", err
+	}
+	named := map[string]string{}
+	for line := range strings.SplitSeq(out, "\n") {
+		if sha, ref, ok := strings.Cut(line, "\t"); ok {
+			named[ref] = sha
+		}
+	}
+	if sha, ok := named["refs/tags/"+tag+"^{}"]; ok {
+		return sha, nil
+	}
+	if sha, ok := named["refs/tags/"+tag]; ok {
+		return sha, nil
+	}
+	return "", fmt.Errorf("origin of %s holds no tag %s", repo, tag)
 }
 
 func gitOutput(ctx context.Context, repo string, args ...string) (string, error) {

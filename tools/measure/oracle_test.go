@@ -137,10 +137,10 @@ func TestTheCallerAndConsumerRules(t *testing.T) {
 }
 
 // A package whose first file is constrained is broken through a file every
-// configuration builds.
+// configuration builds, which names that file's package.
 func TestBreakPackageSkipsAConstrainedFile(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "a.go"), "//go:build linux\n\npackage p\n")
+	write(t, filepath.Join(dir, "a.go"), "//go:build linux\n\npackage constrained\n")
 	write(t, filepath.Join(dir, "b.go"), "package p\n")
 	if err := breakPackage(context.Background(), &targetTree{kind: setCorpus}, dir); err != nil {
 		t.Fatal(err)

@@ -43,8 +43,16 @@ const (
 )
 
 // maxRowsPerTarget caps the rows one target contributes; a capped target ends
-// on one more row, which blocks like the others.
+// on one more row, which always blocks.
 const maxRowsPerTarget = 200
+
+// capSubject is the subject of the row standing for every row past
+// maxRowsPerTarget, and bothAnsweredAlike the subject of a corpus fixture
+// both sides answered with no report and the same exit and class.
+const (
+	capSubject        = "rows"
+	bothAnsweredAlike = "expect"
+)
 
 // row is one difference between two sides of one leg and target.
 type row struct {
@@ -194,7 +202,7 @@ func (c *collector) add(subject, class, before, after string) {
 	}
 	if len(c.rows) == maxRowsPerTarget {
 		c.capped = true
-		c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: "rows", Class: classChanged, Before: "", After: fmt.Sprintf("more than %d rows", maxRowsPerTarget)})
+		c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: capSubject, Class: classChanged, Before: "", After: fmt.Sprintf("more than %d rows", maxRowsPerTarget)})
 		return
 	}
 	c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: subject, Class: class, Before: before, After: after})
@@ -326,7 +334,7 @@ func compareReportExpected(c *collector, before, after *side) {
 	noAfter := after.report == nil && len(after.analyzers) == 0
 	switch {
 	case noBefore && noAfter && before.exit == after.exit && before.class == after.class:
-		c.add("expect", classMissing, expectReport, "no report on either side: exit "+after.exit+", "+after.class)
+		c.add(bothAnsweredAlike, classMissing, expectReport, "no report on either side: exit "+after.exit+", "+after.class)
 	case noAfter:
 		c.add("expect head", classCrash, expectReport, "no report: "+after.class)
 	case noBefore:
@@ -380,8 +388,14 @@ func present(ok bool) string {
 func normalizeReport(doc map[string]any) map[string]any {
 	out := cloneObject(doc)
 	delete(out, "generated_at")
+	// The dev set writes contract 8.0.0's report schema 9.0.0 and this
+	// repository contract 8.1.0's 10.0.0, whose one change of shape is the
+	// conformance record below.
+	delete(out, "schema_version")
+	delete(out, "contract_version")
 	if analyzer, ok := out["analyzer"].(map[string]any); ok {
 		delete(analyzer, "version")
+		delete(analyzer, "schema_versions_accepted")
 		// The dev set's reports carry a conformance record and this
 		// repository's do not: the record names the build, never a finding.
 		delete(analyzer, "conformance")

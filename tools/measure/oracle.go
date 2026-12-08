@@ -177,7 +177,7 @@ func judgeUnit(ctx context.Context, tree *targetTree, u *unit, control map[strin
 	return oracleResult{unit: *u, verdict: verdictPass, detail: fmt.Sprintf("%d check commands", judged)}, nil
 }
 
-// controlRun runs one check command on its own unmodified copy of the tree,
+// controlPasses runs one check command on its own unmodified copy of the tree,
 // since a command may write into the tree it runs in.
 func controlPasses(ctx context.Context, root string, c checkCommand) (bool, error) {
 	scratch, err := os.MkdirTemp("", "measure-oracle-control-")
