@@ -6,7 +6,8 @@ import { discoverProjects } from "./load/discover.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { memberNames } from "./member-names.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 /** The members of one written project by written name, each as its display name. */
 function indexOf(files: Readonly<Record<string, string>>): Record<string, string[]> {

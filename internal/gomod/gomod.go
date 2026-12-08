@@ -20,16 +20,12 @@ const fileName = "go.mod"
 // maxSize bounds the bytes read of a go.mod file, far above any real one.
 const maxSize = 16 << 20
 
-// Path is the module path of the Go module holding dir: the module directive
-// of the go.mod file in dir, or else in the nearest directory above it, which
-// is the file the go command takes as the main module's for a build in dir.
-// found is false where no directory up to the filesystem root holds one, and
-// where the go command's parser refuses the file, a defect the Go loader
-// reports.
-//
-// A go.mod file that is not a regular file, cannot be read, is larger than
-// 16 MiB, or whose module directive is absent or empty, is an error naming
-// the file.
+// Path is the module path the module directive of the go.mod file in dir, or
+// else in the nearest directory above it, declares: the go command's main
+// module for a build in dir. found is false where no such file exists and
+// where the go command's parser refuses it, a defect the Go loader reports. A
+// go.mod that is not a regular file, cannot be read, exceeds maxSize, or whose
+// module directive is absent or empty, is an error naming the file.
 func Path(dir string) (path string, found bool, err error) {
 	file, found, err := governing(dir)
 	if err != nil || !found {

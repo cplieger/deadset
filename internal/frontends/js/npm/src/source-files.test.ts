@@ -2,7 +2,8 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { runSession, openEngine } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 import { sourceFilesOf } from "./source-files.ts";
 
 const TSCONFIG = JSON.stringify({

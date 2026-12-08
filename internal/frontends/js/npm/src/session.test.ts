@@ -16,11 +16,11 @@ import {
   diagnosticsOf,
   openEngine,
   openSession,
-  runSession,
   type Engine,
   type Handle,
   type ProjectView,
 } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 /**
  * What one run did with its compiler client, which is the accounting the run

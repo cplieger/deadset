@@ -6,7 +6,8 @@ import { classMembers, type ClassSide } from "./class-members.ts";
 import { discoverProjects } from "./load/discover.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 /** One module's text, a line per argument. */
 function lines(...text: readonly string[]): string {

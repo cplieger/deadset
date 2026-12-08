@@ -6,7 +6,8 @@ import { discoverProjects } from "./load/discover.ts";
 import { heldByInclusion, sourcePaths, sourceTree } from "./file-facts.ts";
 import type { DirectoryEntry, Host } from "./host.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 const ROOT = "/target";
 

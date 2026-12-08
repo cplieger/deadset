@@ -14,7 +14,8 @@ import { type Inventory } from "../inventory.ts";
 import { inventory } from "../inventory/enumerate.ts";
 import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
-import { openEngine, runSession } from "../session.ts";
+import { openEngine } from "../session.ts";
+import { runSession } from "../../__test-helpers__/session.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 import { resolveIsolated } from "../../__test-helpers__/isolated.ts";
 

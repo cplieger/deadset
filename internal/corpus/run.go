@@ -119,7 +119,7 @@ func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*
 // selectFixtures loads every fixture whose expectation file lists the language,
 // or of those only the ones named.
 func selectFixtures(fsys fs.FS, doc *Document, language string, named []string) ([]*Fixture, error) {
-	names, err := Names(fsys)
+	names, err := fixtureNames(fsys)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +128,7 @@ func selectFixtures(fsys fs.FS, doc *Document, language string, named []string) 
 		if len(named) > 0 && !slices.Contains(named, name) {
 			continue
 		}
-		fixture, err := LoadFixture(fsys, doc, name)
+		fixture, err := loadFixture(fsys, doc, name)
 		if err != nil {
 			return nil, fmt.Errorf("fixture %s: %w", name, err)
 		}

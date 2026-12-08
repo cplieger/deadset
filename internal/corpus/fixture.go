@@ -42,8 +42,8 @@ func ReadDocument(fsys fs.FS) (*Document, error) {
 	return &doc, nil
 }
 
-// Names is every fixture directory of the corpus, in name order.
-func Names(fsys fs.FS) ([]string, error) {
+// fixtureNames is every fixture directory of the corpus, in name order.
+func fixtureNames(fsys fs.FS) ([]string, error) {
 	entries, err := fs.ReadDir(fsys, FixturesDir)
 	if err != nil {
 		return nil, err
@@ -64,13 +64,13 @@ func Load(fsys fs.FS) ([]Fixture, error) {
 	if err != nil {
 		return nil, err
 	}
-	names, err := Names(fsys)
+	names, err := fixtureNames(fsys)
 	if err != nil {
 		return nil, err
 	}
 	fixtures := make([]Fixture, 0, len(names))
 	for _, name := range names {
-		fixture, err := LoadFixture(fsys, doc, name)
+		fixture, err := loadFixture(fsys, doc, name)
 		if err != nil {
 			return nil, fmt.Errorf("fixture %s: %w", name, err)
 		}
@@ -79,9 +79,9 @@ func Load(fsys fs.FS) ([]Fixture, error) {
 	return fixtures, nil
 }
 
-// LoadFixture reads one fixture: its expectation file strictly, and the rendering
+// loadFixture reads one fixture: its expectation file strictly, and the rendering
 // of every language the expectation file lists in the form the layout states.
-func LoadFixture(fsys fs.FS, doc *Document, name string) (*Fixture, error) {
+func loadFixture(fsys fs.FS, doc *Document, name string) (*Fixture, error) {
 	dir := path.Join(FixturesDir, name)
 	data, err := fs.ReadFile(fsys, path.Join(dir, ExpectFile))
 	if err != nil {

@@ -12,7 +12,8 @@ import { aliasChains, type ChainTarget } from "./alias-chain.ts";
 import { discoverProjects } from "./load/discover.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession, type Engine } from "./session.ts";
+import { openEngine, type Engine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 /** What the walks answer for one head, each declaration as `path#name` and its flags. */
 interface Walk {

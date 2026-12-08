@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	corpusPath        = corpus.DocumentPath
 	expectSchemaPath  = corpus.ExpectSchemaPath
 	fixtureSchemaPath = corpus.ManifestSchemaPath
 	fixturesDir       = corpus.FixturesDir
@@ -33,8 +32,6 @@ const (
 )
 
 var (
-	semverPattern = regexp.MustCompile(`^([0-9]+)\.[0-9]+\.[0-9]+$`)
-
 	// languageWords are the tokens that would bind an expectation to one
 	// language, in any casing, as a property name or as an enumerated value.
 	languageWords = []string{"go", "golang", "ts", "typescript", "javascript", "language", "languages"}
@@ -335,21 +332,6 @@ func findingRelationAbsentKinds(t *testing.T) []string {
 		t.Fatalf("Setup: %s names no subject kind that carries no liveness relation", findingSchemaPath)
 	}
 	return kinds
-}
-
-// corpusFixtureNames is the name of every fixture the corpus holds, sorted, which
-// is the order fs.ReadDir returns.
-func corpusFixtureNames(t *testing.T) []string {
-	t.Helper()
-	entries, err := fs.ReadDir(contract.Corpus(), fixturesDir)
-	if err != nil {
-		t.Fatalf("Setup: fs.ReadDir(Corpus, %q): %v", fixturesDir, err)
-	}
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-	return names
 }
 
 func TestExpectSchemaNamesNoLanguage(t *testing.T) {

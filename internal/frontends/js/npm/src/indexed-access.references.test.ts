@@ -7,7 +7,8 @@ import { discoverProjects } from "./load/discover.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { references } from "./references.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession, type Engine } from "./session.ts";
+import { openEngine, type Engine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: { strict: true, target: "ESNext", module: "NodeNext", noEmit: true },

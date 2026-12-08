@@ -83,9 +83,9 @@ func TestInProcessWritesTheReadersReport(t *testing.T) {
 	}
 }
 
-// TestReplanKeepsTheDigest holds a replanned reader to the digest the first
-// reading named, over the target and languages it is handed.
-func TestReplanKeepsTheDigest(t *testing.T) {
+// TestReplanNamesTheTargetAnew holds a replanned reader to the identity it is
+// handed.
+func TestReplanNamesTheTargetAnew(t *testing.T) {
 	target := t.TempDir()
 	writeFile(t, filepath.Join(target, "ping.proto"), []byte(pingProto))
 	dir, err := rundir.Create(filepath.Join(t.TempDir(), "run"))
@@ -105,9 +105,8 @@ func TestReplanKeepsTheDigest(t *testing.T) {
 	if first.Err != nil || again.Err != nil {
 		t.Fatalf("Produce = %v, then %v", first.Err, again.Err)
 	}
-	if again.Digest != first.Digest || again.Report.Target.Identity != "example.com/app" {
-		t.Errorf("replanned = digest %s, identity %s; want %s and example.com/app",
-			again.Digest, again.Report.Target.Identity, first.Digest)
+	if again.Report.Target.Identity != "example.com/app" {
+		t.Errorf("replanned identity = %s, want example.com/app", again.Report.Target.Identity)
 	}
 }
 

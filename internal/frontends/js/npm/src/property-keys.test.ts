@@ -9,7 +9,8 @@ import { discoverProjects } from "./load/discover.ts";
 import { isPrivateMember, keyName, writtenKey } from "./property-keys.ts";
 import { must } from "./query.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 
 /** A package whose declared class carries a private member, as a declaration file emits one. */
 const BASE = {

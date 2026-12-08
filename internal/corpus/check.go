@@ -145,7 +145,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 	}
 	expect := &fixture.Expect
 	errs := checkExpectation(expect, env)
-	if err := Validate(ExpectSchemaPath, data); err != nil {
+	if err := validateDocument(ExpectSchemaPath, data); err != nil {
 		errs = append(errs, fmt.Errorf("%s does not meet %s: %w", ExpectFile, ExpectSchemaPath, err))
 	}
 	if expect.Name != name {
@@ -256,7 +256,7 @@ func checkRendering(expect *Expectation, rendering *Rendering) error {
 	if err := DecodeStrict(manifestData, &rendering.Manifest); err != nil {
 		return fmt.Errorf("rendering %q %s: %w", language, ManifestFile, err)
 	}
-	if err := Validate(ManifestSchemaPath, manifestData); err != nil {
+	if err := validateDocument(ManifestSchemaPath, manifestData); err != nil {
 		return fmt.Errorf("rendering %q %s does not meet %s: %w", language, ManifestFile, ManifestSchemaPath, err)
 	}
 	manifest := &rendering.Manifest

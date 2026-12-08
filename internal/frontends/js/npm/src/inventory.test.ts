@@ -15,7 +15,8 @@ import { inventory } from "./inventory/enumerate.ts";
 import { positionKey } from "./position.ts";
 import { UNANSWERED } from "./query.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, runSession } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 import { isRef, isUnsafe } from "./ref.ts";
 import { treeFindings } from "../__test-helpers__/tree-findings.ts";
 

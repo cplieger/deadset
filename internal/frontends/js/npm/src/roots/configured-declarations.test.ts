@@ -20,7 +20,8 @@ import { type Inventory } from "../inventory.ts";
 import { inventory } from "../inventory/enumerate.ts";
 import { Unanswerable } from "../query.ts";
 import { scopeForDir } from "../scope.ts";
-import { openEngine, runSession, type Engine, type ProjectView } from "../session.ts";
+import { openEngine, type Engine, type ProjectView } from "../session.ts";
+import { runSession } from "../../__test-helpers__/session.ts";
 
 /** The project every case resolves its entries in, written for that case. */
 function written(): string {

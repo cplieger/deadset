@@ -230,7 +230,7 @@ func TestConfiguredDeclarationsAreEntriesOfTheirKey(t *testing.T) {
 		if err != nil {
 			t.Fatalf("configOf(%s) = %v", fixture.Name, err)
 		}
-		if err := Validate("contract/config.schema.json", data); err != nil {
+		if err := validateDocument("contract/config.schema.json", data); err != nil {
 			t.Errorf("the configuration written for %s does not meet the configuration schema: %v", fixture.Name, err)
 		}
 	}
@@ -241,7 +241,7 @@ func TestConfiguredDeclarationsAreEntriesOfTheirKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if Validate("contract/config.schema.json", data) == nil {
+	if validateDocument("contract/config.schema.json", data) == nil {
 		t.Error("the configuration of an entry carrying two shapes meets the schema, want it refused")
 	}
 }

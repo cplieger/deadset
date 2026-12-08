@@ -354,8 +354,6 @@ export function buildReport(input: ReportInput): wire.Report {
       : {}),
     edge_evaluations: input.result.edgeEvaluations.map(wireEvaluation).sort(byEdge),
     stale_suppressions: input.result.staleSuppressions.map(wireStale).sort(canonicalStale),
-    // Every gap shares the one component of the canonical key a gap supplies, the analyzer's
-    // name, so the compact encodings alone order them.
     declared_gaps: [],
     excluded_by_cgo: [],
     test_file_rules: [...input.testFileRules]

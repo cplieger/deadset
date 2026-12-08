@@ -995,15 +995,15 @@ func TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage(t *te
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	read, err := LoadFixture(contract.Corpus(), doc0, fixture)
+	read, err := loadFixture(contract.Corpus(), doc0, fixture)
 	if err != nil {
-		t.Fatalf("Setup: LoadFixture(%s): %v", fixture, err)
+		t.Fatalf("Setup: loadFixture(%s): %v", fixture, err)
 	}
 	files := read.Renderings["go"].Files
 	load := func() Expectation {
-		held, err := LoadFixture(contract.Corpus(), doc0, fixture)
+		held, err := loadFixture(contract.Corpus(), doc0, fixture)
 		if err != nil {
-			t.Fatalf("Setup: LoadFixture(%s): %v", fixture, err)
+			t.Fatalf("Setup: loadFixture(%s): %v", fixture, err)
 		}
 		return held.Expect
 	}
@@ -1050,7 +1050,7 @@ func TestCorpusInstalledPackagesNameTheirPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	read, err := LoadFixture(contract.Corpus(), doc, "dependency-commands-and-peers")
+	read, err := loadFixture(contract.Corpus(), doc, "dependency-commands-and-peers")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}

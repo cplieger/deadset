@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/source"
@@ -265,7 +266,8 @@ func TestOpenRefusesACommandItCannotDigest(t *testing.T) {
 	}
 	planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: unreadable}, Languages: []vocab.Language{vocab.Go}}
 	p, err := source.Open(planned, t.TempDir())
-	if _, ok := errors.AsType[*source.CommandError](err); p != nil || !ok || !errors.Is(err, fs.ErrPermission) {
-		t.Errorf("Open(an unreadable command) = %v, %v, want a *CommandError satisfying fs.ErrPermission", p, err)
+	_, ok := errors.AsType[*source.CommandError](err)
+	if p != nil || !ok || !errors.Is(err, fs.ErrPermission) || failure.Of(err)[0].Class != vocab.RunMissingAnalyzer {
+		t.Errorf("Open(an unreadable command) = %v, %v, want a *CommandError satisfying fs.ErrPermission of class %s", p, err, vocab.RunMissingAnalyzer)
 	}
 }

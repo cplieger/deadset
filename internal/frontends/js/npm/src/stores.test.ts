@@ -5,7 +5,8 @@ import { nodeHost } from "../bin/node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import type { Reference } from "./references.ts";
-import { openEngine, runSession } from "./session.ts";
+import { openEngine } from "./session.ts";
+import { runSession } from "../__test-helpers__/session.ts";
 import { accessorsOf, storesOf } from "./stores.ts";
 
 function reference(to: string, use: Reference["use"], test: boolean): Reference {
