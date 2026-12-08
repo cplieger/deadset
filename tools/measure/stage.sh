@@ -23,6 +23,7 @@ else
   here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
   (cd "$here/../.." && go build -o "$out/.stage/measure" ./tools/measure)
   "$out/.stage/measure" exec --dir "$out/.stage" --side "$name" -- "$@" || rc=$?
+  [ "$(cat "$out/.stage/$name.exit" 2>/dev/null)" != timeout ] || rc=124
   peak=$(cat "$out/.stage/$name.rss" 2>/dev/null || echo unknown)
 fi
 end=$(date +%s.%N)

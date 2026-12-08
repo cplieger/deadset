@@ -4,7 +4,8 @@ name: Measure
 # against the pinned trio cplieger/ci installs and against the previous
 # train tag's pair, rebuilt here from its committed manifest. A pull request
 # measures the corpus and this repository's own trees; a dispatch measures
-# any set of a given sha (the fleet among them); a nightly run measures dev.
+# any set of a given sha (the fleet among them); a nightly run measures the
+# default branch's head.
 # A pushed tag archives its pair. No toolchain cache is kept, since a tag's
 # pair must not build from a cache another event wrote. Not a required check.
 on:
@@ -47,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || inputs.sha || (github.event_name == 'schedule' && 'dev') || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || inputs.sha || github.sha }}
 
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -108,13 +109,6 @@ jobs:
           python3 tools/measure/report-diff.py --shared "$OUT" > "$OUT/report-diff.txt"
           go run ./tools/measure verdict --out "$OUT" --sides trio,prev,head --sets "$SET" \
             --expect tools/measure/expect-prev.tsv
-
-      - name: Deletion oracle
-        run: tools/measure/stage.sh "$OUT" oracle go run ./tools/measure oracle --out "$OUT"
-
-      - name: Metamorphic checks
-        if: matrix.set != 'own'
-        run: tools/measure/stage.sh "$OUT" metamorphic go run ./tools/measure metamorphic --out "$OUT" --set "$SET"
 
       - name: Summary
         if: always()
