@@ -202,6 +202,24 @@ func TestPrintLanguagesNamesTheSourceOfAConfiguredLanguage(t *testing.T) {
 	}
 }
 
+// A go.mod whose require line the go command refuses still gives the census:
+// the module's name is the Go analyzer's to read, and its defect is the
+// analyzer's to report.
+func TestPrintLanguagesNamesAModuleWhoseGoModTheGoCommandRefuses(t *testing.T) {
+	t.Parallel()
+
+	target, _ := goTarget(t, both, "")
+	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n\nrequire example.com/x\n"))
+	printed := printLanguages(t, target)
+	if printed.code != vocab.ExitClean || printed.stderr != "" {
+		t.Fatalf("print-languages = %d, stderr %q, want %d and nothing on stderr", printed.code, printed.stderr, vocab.ExitClean)
+	}
+	want := []printedLanguage{{"go", "detected"}}
+	if got := decodedCensus(t, printed.stdout); !slices.Equal(got.Languages, want) {
+		t.Errorf("print-languages languages = %+v, want %+v", got.Languages, want)
+	}
+}
+
 // print-languages ends where analyze's plan ends the run, with the same exit
 // code and refusal, and prints no census: a census is never empty.
 func TestPrintLanguagesEndsAsTheRunEnds(t *testing.T) {

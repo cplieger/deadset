@@ -90,6 +90,44 @@ func TestAnalyzeRunsTheGoAnalyzerOverAGoModule(t *testing.T) {
 	}
 }
 
+// A go.mod whose module line is sound and whose require line the go command
+// refuses ends the run with the Go analyzer's setup class naming that line:
+// unreadable-configuration for the target, missing-consumer for a declared
+// consumer.
+func TestAnalyzeEndsOnAGoModTheGoCommandRefusesWithItsSetupClass(t *testing.T) {
+	t.Parallel()
+	goAnalyzerOnPath(t)
+
+	const refused = "usage: require module/path v1.2.3"
+	t.Run("target", func(t *testing.T) {
+		t.Parallel()
+
+		target, runDir := goModule(t, "package main\n\nfunc main() {}\n")
+		writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n\nrequire example.com/x\n"))
+		got := analyze(t, target, runDir)
+		lines := classLines(got.stderr)
+		if got.code != vocab.ExitFailure || len(lines) != 1 ||
+			!strings.HasPrefix(lines[0], "setup failure: unreadable-configuration: ") || !strings.Contains(lines[0], refused) {
+			t.Errorf("analyze = %d with class lines %q, want %d and one unreadable-configuration line naming %q\nstderr: %s",
+				got.code, lines, vocab.ExitFailure, refused, got.stderr)
+		}
+	})
+	t.Run("consumer", func(t *testing.T) {
+		t.Parallel()
+
+		base := t.TempDir()
+		extractArchive(t, filepath.Join("testdata", "consumers", "go.txtar"), base)
+		writeFile(t, filepath.Join(base, "consumer", "go.mod"), []byte("module example.com/consumer\n\ngo 1.27\n\nrequire example.com/broken\n"))
+		got := analyze(t, filepath.Join(base, "lib"), filepath.Join(base, "run"), "--scope="+filepath.Join(base, "scope.json"))
+		lines := classLines(got.stderr)
+		if got.code != vocab.ExitFailure || len(lines) != 1 ||
+			!strings.HasPrefix(lines[0], "setup failure: missing-consumer: ") || !strings.Contains(lines[0], refused) {
+			t.Errorf("analyze = %d with class lines %q, want %d and one missing-consumer line naming %q\nstderr: %s",
+				got.code, lines, vocab.ExitFailure, refused, got.stderr)
+		}
+	})
+}
+
 // A Go module whose only JavaScript the TypeScript analyzer leaves out for what
 // git, a convention or the file itself says of it puts TypeScript in scope,
 // and the TypeScript analyzer's no-program leaves it out: the run is the Go

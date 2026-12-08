@@ -6,6 +6,7 @@ package gomod
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,23 +17,25 @@ import (
 // fileName is the name of the file that makes a directory a module root.
 const fileName = "go.mod"
 
+// maxSize bounds the bytes read of a go.mod file, far above any real one.
+const maxSize = 16 << 20
+
 // Path is the module path of the Go module holding dir: the module directive
 // of the go.mod file in dir, or else in the nearest directory above it, which
 // is the file the go command takes as the main module's for a build in dir.
-// found is false where no directory up to the filesystem root holds one.
+// found is false where no directory up to the filesystem root holds one, and
+// where the go command's parser refuses the file, a defect the Go loader
+// reports.
 //
-// A go.mod file that cannot be read or parsed, or whose module directive is
-// absent or empty, is an error naming the file.
+// A go.mod file that is not a regular file, cannot be read, is larger than
+// 16 MiB, or whose module directive is absent or empty, is an error naming
+// the file.
 func Path(dir string) (path string, found bool, err error) {
 	file, found, err := governing(dir)
 	if err != nil || !found {
 		return "", found, err
 	}
-	path, err = read(file)
-	if err != nil {
-		return "", false, err
-	}
-	return path, true, nil
+	return read(file)
 }
 
 // governing is the go.mod file in dir or the nearest directory above it.
@@ -45,8 +48,10 @@ func governing(dir string) (file string, found bool, err error) {
 		file = filepath.Join(dir, fileName)
 		info, err := os.Stat(file)
 		switch {
-		case err == nil && !info.IsDir():
+		case err == nil && info.Mode().IsRegular():
 			return file, true, nil
+		case err == nil && !info.IsDir():
+			return "", false, fmt.Errorf("gomod: %s is not a regular file", file)
 		case err != nil && !errors.Is(err, fs.ErrNotExist):
 			return "", false, fmt.Errorf("gomod: %w", err)
 		}
@@ -59,21 +64,29 @@ func governing(dir string) (file string, found bool, err error) {
 }
 
 // read is the module path the module directive of the go.mod file at path
-// declares, read by the parser the go command uses, which names the file and
-// line of any refusal.
-func read(path string) (string, error) {
-	data, err := os.ReadFile(path)
+// declares, read by the parser the go command uses. found is false where that
+// parser refuses the file.
+func read(path string) (module string, found bool, err error) {
+	f, err := os.Open(path)
 	if err != nil {
-		return "", fmt.Errorf("gomod: %w", err)
+		return "", false, fmt.Errorf("gomod: %w", err)
 	}
-	f, err := modfile.ParseLax(path, data, nil)
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxSize+1))
 	switch {
 	case err != nil:
-		return "", fmt.Errorf("gomod: %w", err)
-	case f.Module == nil:
-		return "", fmt.Errorf("gomod: %s: the file holds no module directive", path)
-	case f.Module.Mod.Path == "":
-		return "", fmt.Errorf("gomod: %s: the module directive holds no module path", path)
+		return "", false, fmt.Errorf("gomod: %w", err)
+	case len(data) > maxSize:
+		return "", false, fmt.Errorf("gomod: %s is larger than %d bytes", path, maxSize)
 	}
-	return f.Module.Mod.Path, nil
+	parsed, err := modfile.ParseLax(path, data, nil)
+	switch {
+	case err != nil:
+		return "", false, nil
+	case parsed.Module == nil:
+		return "", false, fmt.Errorf("gomod: %s: the file holds no module directive", path)
+	case parsed.Module.Mod.Path == "":
+		return "", false, fmt.Errorf("gomod: %s: the module directive holds no module path", path)
+	}
+	return parsed.Module.Mod.Path, true, nil
 }
