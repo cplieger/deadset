@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -34,6 +34,19 @@ interface Results {
     }[];
     readonly unexpected: readonly { file: string; line: number; report: string }[];
   }[];
+}
+
+/** Every fixture of this checkout's corpus whose expectation file lists TypeScript, by name. */
+function typescriptFixtures(): string[] {
+  const fixtures = join(REPOSITORY, "corpus", "fixtures");
+  return readdirSync(fixtures)
+    .filter((name) => {
+      const expect = JSON.parse(readFileSync(join(fixtures, name, "expect.json"), "utf8")) as {
+        readonly languages: readonly string[];
+      };
+      return expect.languages.includes("ts");
+    })
+    .sort();
 }
 
 /** Every failed expectation, failed fixture and finding no row names, one line each. */
@@ -86,6 +99,10 @@ describe("the corpus, answered through the analyzer's command line", () => {
 
   afterAll(() => {
     rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it("answers every fixture holding a TypeScript expectation, the pending ones included", () => {
+    expect(results.fixtures.map((row) => row.fixture).sort()).toEqual(typescriptFixtures());
   });
 
   it("fails no expectation and no fixture outside the pending ones, so the corpus passes", () => {
