@@ -149,3 +149,16 @@ func TestBreakPackageSkipsAConstrainedFile(t *testing.T) {
 		t.Fatalf("unread file %q, %v", data, err)
 	}
 }
+
+// A side that wrote no report gives no unit: its blocking row is the diff's.
+func TestASideWithoutAReportGivesNoUnit(t *testing.T) {
+	out := seedOracle(t, "chain")
+	dir := filepath.Join(out, "defaults", "seeded", "chain")
+	if err := os.Remove(filepath.Join(dir, "trio.json")); err != nil {
+		t.Fatal(err)
+	}
+	results, err := runOracle(context.Background(), out, []string{"trio"})
+	if err != nil || len(results) != 0 {
+		t.Fatalf("results %v, err %v, want none", results, err)
+	}
+}

@@ -417,14 +417,12 @@ func unitsOf(dir, leg, target string, against []string, head map[string]any, see
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
+		// A side that wrote no report already gives a blocking row, and
+		// nothing of the head's report is checked against it here.
+		if !ok || other.report == nil {
 			continue
 		}
-		before := other.report
-		if before == nil {
-			before = map[string]any{}
-		}
-		for _, u := range changedUnits(leg, target, before, head) {
+		for _, u := range changedUnits(leg, target, other.report, head) {
 			key := target + " " + u.refs()
 			if !seen[key] {
 				seen[key] = true
