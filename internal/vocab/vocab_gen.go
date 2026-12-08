@@ -4,15 +4,13 @@ package vocab
 
 // The versions this module states: of the Contract, of the newest report schema it admits, and of the facts document it writes.
 const (
-	ContractVersion = "8.0.0"
-	SchemaVersion   = "9.0.0"
+	ContractVersion = "8.1.0"
+	SchemaVersion   = "10.0.0"
 	FactsVersion    = "1.0.0"
 	Prefix          = "DS"
 )
 
-var schemaVersions = []string{"9.0.0"}
-
-var factsVersions = []string{"1.0.0"}
+var schemaVersions = []string{"10.0.0"}
 
 // The languages the vocabularies name.
 const (

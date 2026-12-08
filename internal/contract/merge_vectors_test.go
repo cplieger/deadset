@@ -41,9 +41,7 @@ const (
 	mergeCleanExit    = 0
 	mergeFindingsExit = 1
 
-	mergeStateLive   = "live"
-	mergeStateDead   = "dead"
-	mergeStateAbsent = "absent"
+	mergeStateDead = "dead"
 )
 
 // mergeCaseEntries is every entry a case directory may hold.
@@ -516,7 +514,7 @@ func TestMergeCaseChecksRefuse(t *testing.T) {
 		{
 			name: "expected_report_names_a_member_the_schema_does_not_declare",
 			mutate: func(t *testing.T, m fstest.MapFS) {
-				mergeReplace(t, m, mergeExpectedFile, `"schema_version": "1.0.0"`, `"schema_version": "1.0.0", "merged_at": "now"`)
+				mergeReplace(t, m, mergeExpectedFile, `"schema_version": "10.0.0"`, `"schema_version": "10.0.0", "merged_at": "now"`)
 			},
 			wantMsg: `expected.json: the whole document: additional properties 'merged_at' not allowed`,
 		},
@@ -664,7 +662,7 @@ const (
 
 	// mergePlantedGoReport and mergePlantedTSReport are the case's two input reports: one finding
 	// each, and one live evaluation each of the two sides of one declared edge.
-	mergePlantedGoReport = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
+	mergePlantedGoReport = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
 		`"analyzer": {"name": "deadset-go", "version": "1.0.0", "languages": ["go"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		mergePlantedTarget +
 		`"findings": [` + mergePlantedAlphaInput + `], ` +
@@ -674,7 +672,7 @@ const (
 		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "conventions_applied": [], ` +
 		`"totals": {"findings": 1, "by_severity": {"allow": 0, "warn": 0, "deny": 1}, "deletable_lines": 1, ` +
 		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}` + "\n"
-	mergePlantedTSReport = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
+	mergePlantedTSReport = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
 		`"analyzer": {"name": "deadset-ts", "version": "1.0.0", "languages": ["ts"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		mergePlantedTarget +
 		`"findings": [` + mergePlantedBetaInput + `], ` +
@@ -688,7 +686,7 @@ const (
 	// mergePlantedMergedReport is what the merge returns over those two reports: both findings in
 	// canonical order, both live evaluations ordered by edge and then by side, and recomputed
 	// totals. Two deny findings, so the verdict step returns the findings code.
-	mergePlantedMergedReport = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
+	mergePlantedMergedReport = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
 		`"analyzer": {"name": "deadset", "version": "1.0.0", "languages": ["go", "ts"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		`"merged_from": [{"name": "deadset-go", "version": "1.0.0", "digest": "` + mergePlantedGoDigest + `", "languages": ["go"], ` + mergePlantedInputTotals + `}, ` +
 		`{"name": "deadset-ts", "version": "1.0.0", "digest": "` + mergePlantedTSDigest + `", "languages": ["ts"], ` + mergePlantedInputTotals + `}], ` +
@@ -710,7 +708,7 @@ const mergePlantedInputTotals = `"totals": {"findings": 1, "by_severity": {"allo
 
 // mergePlantedCaller is the planted case's caller.json: the merging product the planted merged
 // report names, and one digest per planted input.
-const mergePlantedCaller = `{"schema_version": "1.0.0", "contract_version": "1.0.0", ` +
+const mergePlantedCaller = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
 	`"analyzer": {"name": "deadset", "version": "1.0.0"}, ` +
 	`"digests": {"00-go.json": "` + mergePlantedGoDigest + `", "01-ts.json": "` + mergePlantedTSDigest + `"}, "fail_on": "deny"}` + "\n"
 

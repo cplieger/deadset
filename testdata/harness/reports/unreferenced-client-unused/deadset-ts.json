@@ -1,6 +1,6 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "deadset-ts",
     "version": "0.1.0",
@@ -8,7 +8,7 @@
       "ts"
     ],
     "schema_versions_accepted": [
-      "9.0.0"
+      "10.0.0"
     ]
   },
   "target": {

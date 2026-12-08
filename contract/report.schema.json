@@ -87,9 +87,9 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "The version of this schema the document is written to. A merge admits a report whose schema_version is in the range the caller accepts and refuses one that is not, naming both; contract.json's schema_versions lists every value this contract version admits.",
+      "description": "The version of this schema the document is written to, a value of contract.json schema_versions, which lists every value this contract version admits.",
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+      "enum": ["10.0.0"]
     },
     "contract_version": {
       "description": "The contract version the product named in analyzer implements, as contract.json's contract_version spells it, and the same value that product names in its resolved configuration. It is stated once, here, so a merged report carries the merging product's version and an input report's stays in that input report.",
@@ -122,7 +122,7 @@
           }
         },
         "schema_versions_accepted": {
-          "description": "Every schema_version the product reads. An analyzer names the versions it can decode; a merge names the range it admitted its input reports under, so a reader of a merged report knows which versions the admission step allowed.",
+          "description": "Every schema_version the product reads: contract.json's schema_versions.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -606,7 +606,7 @@
       }
     },
     "declared_gaps": {
-      "description": "Every capability the product declines, one row per fixture and capability, copied from the declared-gap file the product commits. The rows are ordered by the canonical key, for which a gap supplies no path, line, column, code or symbol reference and only the name of the analyzer whose report carried it; rows equal on every component are ordered by the bytewise comparison of their compact encodings in the property order of this schema, which is fixture, then symbol, then capability. A merge carries every row from every input report without deduplication.",
+      "description": "Every capability the product declines, one row per fixture and capability. No product built from this repository declares a gap, so its own report holds none; a merge still carries the rows of a provider's report. The rows are ordered by the canonical key, for which a gap supplies no path, line, column, code or symbol reference and only the name of the analyzer whose report carried it; rows equal on every component are ordered by the bytewise comparison of their compact encodings in the property order of this schema, which is fixture, then symbol, then capability. A merge carries every row from every input report without deduplication.",
       "type": "array",
       "items": {
         "type": "object",

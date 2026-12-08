@@ -1,11 +1,11 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "deadset-proto",
     "version": "2.0.0",
     "languages": ["proto"],
-    "schema_versions_accepted": ["9.0.0"]
+    "schema_versions_accepted": ["10.0.0"]
   },
   "target": {
     "root": ".",

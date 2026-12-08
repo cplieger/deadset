@@ -58,13 +58,13 @@ const STALE: StaleSuppressionsEntry = {
 
 function report(findings: readonly Finding[], stale: readonly StaleSuppressionsEntry[]): Report {
   return {
-    schema_version: "6.0.0",
+    schema_version: "10.0.0",
     contract_version: "3.2.0",
     analyzer: {
       name: "deadset-ts",
       version: "0.0.0",
       languages: ["ts"],
-      schema_versions_accepted: ["6.0.0"],
+      schema_versions_accepted: ["10.0.0"],
     },
     target: { kind: "application", root: ".", identity: "@example/app" },
     configurations: [{ id: "tsconfig.json", project: "tsconfig.json" }],

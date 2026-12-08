@@ -21,7 +21,7 @@ export const SETTINGS: readonly SettingRow[] = [
     key: "contract_version",
     role: "setting",
     read: true,
-    default: "8.0.0",
+    default: "8.1.0",
     value: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
   },
   { key: "target", role: "section", read: true },

@@ -13,6 +13,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // TestDecodeReadsEveryExampleReportBack decodes every report the Contract
@@ -46,6 +47,29 @@ func TestDecodeReadsEveryExampleReportBack(t *testing.T) {
 				t.Errorf("Encode(Decode(%s)) =\n%s\nwant the document it was decoded from", name, encoded.Bytes())
 			}
 		})
+	}
+}
+
+// TestDecodeRefusesAReportOfAnUnlistedSchemaVersion refuses a report written
+// to a schema version contract.json does not list, naming the member and the
+// version, also where the report holds a member of that version's shape.
+func TestDecodeRefusesAReportOfAnUnlistedSchemaVersion(t *testing.T) {
+	t.Parallel()
+
+	body := string(read(t, contracttest.Examples(), "examples/reports/clean.json"))
+	listed := `"schema_version": "` + vocab.SchemaVersion + `"`
+	if !strings.Contains(body, listed) {
+		t.Fatalf("Setup: examples/reports/clean.json holds no %s", listed)
+	}
+	old := strings.Replace(body, listed, `"schema_version": "9.0.0"`, 1)
+	for name, doc := range map[string]string{
+		"version-alone":  old,
+		"with-its-shape": strings.Replace(old, `"analyzer": {`, `"analyzer": {"conformance": {"result": "pass"}, `, 1),
+	} {
+		_, err := Decode([]byte(doc))
+		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "/schema_version") || !strings.Contains(err.Error(), `"9.0.0"`) {
+			t.Errorf("Decode(%s) = %v, want %v naming /schema_version and \"9.0.0\"", name, err, ErrInvalid)
+		}
 	}
 }
 

@@ -178,7 +178,7 @@ func (c *configContext) valueList(name string) ([]string, error) {
 	if held, ok := c.schemaValueList(name); ok {
 		return held, nil
 	}
-	return nil, fmt.Errorf("x-enum %q names no value list: languages, severities, reachability-classes, fixabilities, symbol-kinds, target-kinds, exemption-classes, severity-keys, facts-versions, generator-rows, proto-plugins, schema-languages, process-languages or in-process-analyzers", name)
+	return nil, fmt.Errorf("x-enum %q names no value list: languages, severities, reachability-classes, fixabilities, symbol-kinds, target-kinds, exemption-classes, severity-keys, facts-versions, schema-versions, generator-rows, proto-plugins, schema-languages, process-languages or in-process-analyzers", name)
 }
 
 // severityKeys is every key the severity object admits, ascending: the code of
@@ -380,6 +380,8 @@ func (c *configContext) schemaValueList(name string) ([]string, bool) {
 	switch name {
 	case "facts-versions":
 		return c.contract.FactsVersions, true
+	case "schema-versions":
+		return c.contract.SchemaVersions, true
 	case "generator-rows":
 		return c.generators.ids(), true
 	case "proto-plugins":
@@ -575,7 +577,7 @@ func (c *configContext) configVocab(rows []configKey, maxBytes *value) ([]byte, 
 	w.f("var languageRows = []LanguageRow{\n")
 	for i := range c.languages.Languages {
 		l := &c.languages.Languages[i]
-		w.f("{\nLanguage: %s,\nName: %q,\nKind: %q,\nScheme: %q,\nRunner: %q,\nAnalyzer: %q,\n", languageIdent(l.Language), l.Name, l.Kind, l.Scheme, l.Runner, l.Analyzer)
+		w.f("{\nLanguage: %s,\nName: %q,\nScheme: %q,\nRunner: %q,\nAnalyzer: %q,\n", languageIdent(l.Language), l.Name, l.Scheme, l.Runner, l.Analyzer)
 		w.f("Markers: %s,\nExtensions: %s,\nSkippedFiles: %s,\nSkippedDirectories: %s,\nWorkspaceFiles: %s,\n",
 			goStrings(l.Markers), goStrings(l.Extensions), goStrings(l.SkippedFiles), goStrings(l.SkippedDirectories), goStrings(l.WorkspaceFiles))
 		w.f("IdentitySource: IdentitySource{File: %q, Field: %q},\nTakesTargetKind: %t,\n},\n",

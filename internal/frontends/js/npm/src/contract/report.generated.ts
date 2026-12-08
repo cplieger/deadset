@@ -335,7 +335,7 @@ export interface ConventionsAppliedEntry {
 
 /** The object at report.schema.json#. */
 export interface Report {
-  readonly schema_version: string;
+  readonly schema_version: "10.0.0";
   readonly contract_version: string;
   readonly analyzer: Analyzer;
   readonly merged_from?: readonly MergedFromEntry[];
@@ -410,7 +410,7 @@ export const REPORT_SCHEMAS = {
       },
     ],
     properties: {
-      schema_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+      schema_version: { type: "string", enum: ["10.0.0"] },
       contract_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
       analyzer: {
         type: "object",

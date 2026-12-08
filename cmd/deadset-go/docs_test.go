@@ -204,28 +204,20 @@ func TestTheDocumentedContractVersionIsTheOneImplemented(t *testing.T) {
 	}
 }
 
-// TestEveryContractLinkNamesTheImplementedRelease refuses a link into the
-// contract's repository pinned to any tag but the release of the contract
-// version this analyzer implements, so a page never sends a reader to the rules
-// of another version.
-func TestEveryContractLinkNamesTheImplementedRelease(t *testing.T) {
+// TestNoPageLinksAContractOutsideThisRepository refuses a link into the
+// contract's former repository: the contract this analyzer implements is the
+// one under contract/, and a tag there holds another version's rules.
+func TestNoPageLinksAContractOutsideThisRepository(t *testing.T) {
 	t.Parallel()
 
 	pages, err := filepath.Glob(filepath.Join(docsDir, "*.md"))
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("Setup: glob docs/*.md = %v, %v", pages, err)
 	}
-	linked := 0
 	for _, page := range pages {
 		for _, tag := range matched(docsSpecLink, docPage(t, filepath.Base(page))) {
-			linked++
-			if want := "v" + vocab.ContractVersion; tag != want {
-				t.Errorf("docs/%s links the contract at %s, want %s, the release this analyzer implements", filepath.Base(page), tag, want)
-			}
+			t.Errorf("docs/%s links the contract's former repository at %s, want a link to this repository's contract/", filepath.Base(page), tag)
 		}
-	}
-	if linked == 0 {
-		t.Fatal("no page links the contract's repository, so this test pins nothing")
 	}
 }
 

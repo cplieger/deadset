@@ -49,7 +49,7 @@
       "pattern": "^[^\\r\\n]+$"
     },
     "rules": {
-      "description": "The rules of the analysis pages the fixture pins, each by its id. A rule of a page that is not one language's own, which is every page but the references page of each language, is followed by every language, and once a fixture outside pending cites it, at least one fixture listing every language cites it, so the corpus pins its parity. A fixture lists no language the cited rule's page does not cover.",
+      "description": "The rules of the analysis pages the fixture pins, each by an id an analysis page states. A rule of a page that is not one language's own, which is every page but the references page of each language, is followed by every language.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
