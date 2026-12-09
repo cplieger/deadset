@@ -71,8 +71,9 @@ jobs:
             echo "TRIO_DIR=$RUNNER_TEMP/trio"
             echo "MEASURE_TARGETS_DIR=$RUNNER_TEMP/targets"
           } >> "$GITHUB_ENV"
-          manifest="$(find tools/measure/pairs -name '*.json' | sort -V | tail -1)"
-          [ -n "$manifest" ] || { echo "tools/measure/pairs holds no manifest" >&2; exit 1; }
+          mapfile -t manifests < <(find tools/measure/pairs -name '*.json')
+          [ "${#manifests[@]}" -eq 1 ] || { echo "tools/measure/pairs must hold exactly the previous train tag's manifest" >&2; exit 1; }
+          manifest="${manifests[0]}"
           echo "tag=$(basename "$manifest" .json)" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
