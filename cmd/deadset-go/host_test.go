@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -35,9 +34,6 @@ var hostBuilt struct {
 // buildHost builds the host form for [hostBinary].
 func buildHost() {
 	hostBuilt.path = filepath.Join(fixtureBase, "bin", "deadset-go-host")
-	if runtime.GOOS == "windows" {
-		hostBuilt.path += ".exe"
-	}
 	hostBuilt.err = host.Build(context.Background(), packageDir, hostBuilt.path, "deadset_names")
 }
 

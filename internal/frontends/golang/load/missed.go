@@ -176,7 +176,7 @@ func ancestorIDs(dir string) map[dirID]bool {
 	for _, spelled := range spellings {
 		for at := filepath.Dir(spelled); ; at = filepath.Dir(at) {
 			if info, err := os.Stat(at); err == nil {
-				held[idOf(at, info)] = true
+				held[idOf(info)] = true
 			}
 			if filepath.Dir(at) == at {
 				break
@@ -263,7 +263,7 @@ func (w *treeWalk) outcome(path, rel string, how reach) metDir {
 	if statKind(info, err) != directory {
 		return w.unlisted(path, spelled)
 	}
-	met := metDir{id: idOf(path, info), spelling: spelled}
+	met := metDir{id: idOf(info), spelling: spelled}
 	switch {
 	case how != reachStart && IsModuleRoot(path):
 		met.outcome = dirModuleRoot
@@ -570,7 +570,7 @@ func dirIDOf(path string) (dirID, bool) {
 	if err != nil {
 		return dirID{}, false
 	}
-	return idOf(path, info), true
+	return idOf(info), true
 }
 
 // listedPackageDirs is the identity of the directory of every package the graphs of roots

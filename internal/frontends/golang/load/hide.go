@@ -68,15 +68,15 @@ type dirNode struct {
 // dirEdge is the entry name of a walked directory that leads to the directory to:
 // a subdirectory, or a symbolic link to one.
 type dirEdge struct {
-	name string
 	to   dirID
+	name string
 	link bool
 }
 
 // scanRoot is a path the scan walked a tree from, and the directory there.
 type scanRoot struct {
-	path string
 	id   dirID
+	path string
 }
 
 // hideScan is one walk for the entries the run's loads hide. It follows no
@@ -123,7 +123,7 @@ func (top *Topology) hide(ctx context.Context) error {
 		if err != nil || !info.IsDir() {
 			continue
 		}
-		id := idOf(dir, info)
+		id := idOf(info)
 		top.roots = append(top.roots, scanRoot{path: dir, id: id})
 		if err := s.visit(dir, id); err != nil {
 			return fmt.Errorf("load: find the entries the toolchain may block on: %w", err)
@@ -245,7 +245,7 @@ func (s *hideScan) entry(n *dirNode, name string, typ fs.FileMode) error {
 		if err != nil {
 			return nil
 		}
-		id := idOf(path, info)
+		id := idOf(info)
 		n.edges = append(n.edges, dirEdge{name: name, to: id})
 		return s.visit(path, id)
 	case leftOut:
@@ -279,7 +279,7 @@ func (s *hideScan) leftOut(n *dirNode, name, path string) {
 	if err != nil || !info.IsDir() || IsModuleRoot(path) {
 		return
 	}
-	n.edges = append(n.edges, dirEdge{name: name, to: idOf(path, info), link: true})
+	n.edges = append(n.edges, dirEdge{name: name, to: idOf(info), link: true})
 }
 
 // spell is every entry the topology hides, in path order: each file the scan hid,

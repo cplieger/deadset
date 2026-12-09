@@ -368,15 +368,10 @@ func lexicallyWithin(dir, path string) (string, bool) {
 	return filepath.ToSlash(relative), true
 }
 
-// absolute is path, resolved against base where it is relative. A path rooted
-// with no volume, which only Windows has, takes the volume of base: it names no
-// directory below base, and the current drive is not the document's.
+// absolute is path, resolved against base where it is relative.
 func absolute(path, base string) string {
-	switch {
-	case filepath.IsAbs(path):
+	if filepath.IsAbs(path) {
 		return path
-	case path != "" && os.IsPathSeparator(path[0]):
-		return filepath.Join(filepath.VolumeName(base), path)
 	}
 	return filepath.Join(base, path)
 }

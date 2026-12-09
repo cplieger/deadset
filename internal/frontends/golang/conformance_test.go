@@ -25,9 +25,8 @@ import (
 const product = "deadset-go"
 
 // corpusJobs is how many fixtures the corpus run answers at once. A fixture's
-// analyses mostly wait on the go command each starts, whose start-up and reads of
-// the toolchain's files cost several times more on Windows than elsewhere, so four
-// per processor keeps the host busy.
+// analyses mostly wait on the go command each starts, so four per processor keeps
+// the host busy.
 var corpusJobs = 4 * runtime.GOMAXPROCS(0)
 
 // processVariable set to 1 has the corpus run answer through the built command,
@@ -58,9 +57,6 @@ func run(m *testing.M) int {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	binary = filepath.Join(dir, product)
-	if runtime.GOOS == "windows" {
-		binary += ".exe"
-	}
 	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", binary, "../../../cmd/deadset-go")
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "build the command: %v\n%s", err, out)
