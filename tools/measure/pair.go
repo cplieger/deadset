@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 // pairManifest records how one tag's executables were built and what
@@ -40,10 +42,6 @@ type pairFile struct {
 	SHA256   string   `json:"sha256"`
 	Identity []string `json:"identity"`
 }
-
-// pairEnvironment is the build environment every pair executable is built
-// under; with -trimpath two builds of one commit are byte-identical.
-var pairEnvironment = map[string]string{"CGO_ENABLED": "0", "GOTOOLCHAIN": "go1.27.4"}
 
 // The build commands of a pair, run in the tag's source tree with DEST naming
 // the pair directory. The JS package's is run where it exists.
@@ -84,14 +82,18 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 	if err != nil {
 		return err
 	}
+	env, err := pairEnvironment(ctx, repo, commit)
+	if err != nil {
+		return err
+	}
 	manifest := &pairManifest{
 		Tag: tag, Commit: commit,
 		Names:       map[string]string{"host": "deadset", "go": "deadset-go", "js": "deadset-ts"},
 		Invocation:  "run-dir",
-		Environment: pairEnvironment,
+		Environment: env,
 		Commands:    pairCommands,
 	}
-	err = buildPair(ctx, repo, commit, dir)
+	err = buildPair(ctx, repo, commit, env, dir)
 	if err != nil {
 		return err
 	}
@@ -106,9 +108,9 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 }
 
 // rebuildManifest rebuilds the tag's pair from the manifest's commit into dir
-// and checks it against the manifest, which must record this program's recipe
-// and the commit origin's tag names. A tag moved to legacy/deadset/ still
-// rebuilds.
+// and checks it against the manifest, which must record this program's
+// commands, the commit origin's tag names and that commit's environment. A tag
+// moved to legacy/deadset/ still rebuilds.
 func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) error {
 	data, err := os.ReadFile(manifestFile)
 	if err != nil {
@@ -121,8 +123,8 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 	if manifest.Tag != tag {
 		return fmt.Errorf("%s records tag %s, not %s", manifestFile, manifest.Tag, tag)
 	}
-	if !slices.Equal(manifest.Commands, pairCommands) || !maps.Equal(manifest.Environment, pairEnvironment) {
-		return fmt.Errorf("%s records another build recipe than this program's", manifestFile)
+	if !slices.Equal(manifest.Commands, pairCommands) {
+		return fmt.Errorf("%s records other build commands than this program's", manifestFile)
 	}
 	commit, err := tagCommit(ctx, repo, tag)
 	if err != nil {
@@ -131,7 +133,18 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 	if commit != manifest.Commit {
 		return fmt.Errorf("tag %s names commit %s at origin, and %s records %s", tag, commit, manifestFile, manifest.Commit)
 	}
-	err = buildPair(ctx, repo, manifest.Commit, dir)
+	err = fetchCommit(ctx, repo, commit)
+	if err != nil {
+		return err
+	}
+	env, err := pairEnvironment(ctx, repo, commit)
+	if err != nil {
+		return err
+	}
+	if !maps.Equal(manifest.Environment, env) {
+		return fmt.Errorf("%s records environment %v, and commit %s builds under %v", manifestFile, manifest.Environment, commit, env)
+	}
+	err = buildPair(ctx, repo, commit, env, dir)
 	if err != nil {
 		return err
 	}
@@ -189,9 +202,34 @@ func gitOutput(ctx context.Context, repo string, args ...string) (string, error)
 	return strings.TrimSpace(string(out)), nil
 }
 
-// buildPair extracts commit from repo and runs pairCommands in it under
-// pairEnvironment, into dir.
-func buildPair(ctx context.Context, repo, commit, dir string) error {
+// pairEnvironment is the environment commit's pair builds under: cgo off and
+// the toolchain its go.mod names, the toolchain directive else the go
+// directive. With -trimpath two builds of one commit are byte-identical. The
+// parse is strict because modfile.ParseLax drops the toolchain directive.
+func pairEnvironment(ctx context.Context, repo, commit string) (map[string]string, error) {
+	data, err := gitOutput(ctx, repo, "show", commit+":go.mod")
+	if err != nil {
+		return nil, err
+	}
+	parsed, err := modfile.Parse("go.mod", []byte(data), nil)
+	if err != nil {
+		return nil, fmt.Errorf("go.mod at %s: %w", commit, err)
+	}
+	var toolchain string
+	switch {
+	case parsed.Toolchain != nil:
+		toolchain = parsed.Toolchain.Name
+	case parsed.Go != nil:
+		toolchain = "go" + parsed.Go.Version
+	default:
+		return nil, fmt.Errorf("go.mod at %s names no go or toolchain directive", commit)
+	}
+	return map[string]string{"CGO_ENABLED": "0", "GOTOOLCHAIN": toolchain}, nil
+}
+
+// buildPair extracts commit from repo and runs pairCommands in it under env,
+// into dir.
+func buildPair(ctx context.Context, repo, commit string, env map[string]string, dir string) error {
 	dest, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -209,9 +247,9 @@ func buildPair(ctx context.Context, repo, commit, dir string) error {
 	if err != nil {
 		return err
 	}
-	env := append(os.Environ(), "DEST="+dest)
-	for _, k := range slices.Sorted(maps.Keys(pairEnvironment)) {
-		env = append(env, k+"="+pairEnvironment[k])
+	environ := append(os.Environ(), "DEST="+dest)
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		environ = append(environ, k+"="+env[k])
 	}
 	for _, command := range pairCommands {
 		if command == buildJS {
@@ -220,7 +258,7 @@ func buildPair(ctx context.Context, repo, commit, dir string) error {
 			}
 		}
 		cmd := exec.CommandContext(ctx, "sh", "-c", command)
-		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = src, env, os.Stderr, os.Stderr
+		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = src, environ, os.Stderr, os.Stderr
 		if err = cmd.Run(); err != nil {
 			return fmt.Errorf("%s: %w", command, err)
 		}
@@ -228,14 +266,19 @@ func buildPair(ctx context.Context, repo, commit, dir string) error {
 	return nil
 }
 
-// extractCommit writes commit's tree into src, fetching the commit from
-// origin where repo lacks it.
-func extractCommit(ctx context.Context, repo, commit, src string) error {
-	if exec.CommandContext(ctx, "git", "-C", repo, "cat-file", "-e", commit+"^{commit}").Run() != nil {
-		if out, err := exec.CommandContext(ctx, "git", "-C", repo, "fetch", "--no-tags", "origin", commit).CombinedOutput(); err != nil {
-			return fmt.Errorf("git fetch origin %s: %w: %s", commit, err, out)
-		}
+// fetchCommit fetches commit from origin where repo lacks it.
+func fetchCommit(ctx context.Context, repo, commit string) error {
+	if exec.CommandContext(ctx, "git", "-C", repo, "cat-file", "-e", commit+"^{commit}").Run() == nil {
+		return nil
 	}
+	if out, err := exec.CommandContext(ctx, "git", "-C", repo, "fetch", "--no-tags", "origin", commit).CombinedOutput(); err != nil {
+		return fmt.Errorf("git fetch origin %s: %w: %s", commit, err, out)
+	}
+	return nil
+}
+
+// extractCommit writes commit's tree, which repo holds, into src.
+func extractCommit(ctx context.Context, repo, commit, src string) error {
 	archive := exec.CommandContext(ctx, "git", "-C", repo, "archive", commit)
 	extract := exec.CommandContext(ctx, "tar", "-x", "-C", src)
 	var err error
