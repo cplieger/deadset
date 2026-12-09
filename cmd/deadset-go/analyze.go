@@ -372,7 +372,7 @@ func (a *invocation) verdict(r *report.Report, failOn vocab.Severity, stderr io.
 // reader of the path sees the document of the previous run or this one, never a
 // truncated one, which a consumer could not tell from a malformed document. The
 // document takes the mode a new file takes in its directory: its readers need no
-// restriction, and filesafe refuses any mode option on Windows.
+// restriction.
 func publish(ctx context.Context, path string, write func(w io.Writer) error) error {
 	var rendered bytes.Buffer
 	if err := write(&rendered); err != nil {

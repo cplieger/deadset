@@ -402,8 +402,7 @@ func normalizeReport(doc map[string]any) map[string]any {
 		if accepted, ok := analyzer["schema_versions_accepted"].([]any); ok && len(accepted) == 1 && accepted[0] == "9.0.0" {
 			analyzer["schema_versions_accepted"] = stringValues(vocab.SchemaVersions())
 		}
-		// The dev set's reports carry a conformance record and this
-		// repository's do not: the record names the build, never a finding.
+		// The dev set and tags to v2.0.0-dev.60 carry a conformance record; it names the build, never a finding.
 		delete(analyzer, "conformance")
 	}
 	if merged, ok := out["merged_from"].([]any); ok {
