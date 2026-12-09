@@ -196,7 +196,8 @@ func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
 }
 
 // The identity allowance leaves the versions and digests of the build out, and
-// the contract and schema versions: changing every one of them gives no row.
+// reads the dev set's contract and schema versions as the head's: changing
+// every one of them gives no row.
 func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	out, dir := seed(t)
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
@@ -230,6 +231,36 @@ func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	}
 	if len(rows) != 0 {
 		t.Fatalf("rows %v, want none", rows)
+	}
+}
+
+// A previous tag's report whose contract or schema versions differ from the
+// head's, other than the dev set's, gives a blocking row for each.
+func TestAMovedVersionAgainstThePreviousTagBlocks(t *testing.T) {
+	out, dir := seed(t)
+	for _, ext := range []string{"json", "sarif", "text", "exit", "time"} {
+		data, err := os.ReadFile(filepath.Join(dir, "trio."+ext))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, "prev."+ext), string(data))
+	}
+	editJSON(t, filepath.Join(dir, "prev.json"), func(d map[string]any) {
+		d["schema_version"] = "11.0.0"
+		d["contract_version"] = "9.0.0"
+		obj(d, "analyzer")["schema_versions_accepted"] = []any{"11.0.0"}
+	})
+	rows, err := compareOut(out, "prev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcile(rows, prevSide, nil, nil)
+	for _, member := range []string{"schema_version", "contract_version", "schema_versions_accepted"} {
+		if !slices.ContainsFunc(rows, func(r row) bool {
+			return strings.Contains(r.Subject, member) && r.Status == statusBlocking
+		}) {
+			t.Errorf("no blocking row naming %s among %v", member, rows)
+		}
 	}
 }
 

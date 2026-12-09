@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The classes a row takes. Every class but identical blocks
@@ -388,14 +390,18 @@ func present(ok bool) string {
 func normalizeReport(doc map[string]any) map[string]any {
 	out := cloneObject(doc)
 	delete(out, "generated_at")
-	// The dev set writes contract 8.0.0's report schema 9.0.0 and this
-	// repository contract 8.1.0's 10.0.0, whose one change of shape is the
-	// conformance record below.
-	delete(out, "schema_version")
-	delete(out, "contract_version")
+	// Only the dev set and tags to v2.0.0-dev.60 write these values; they read as the head's.
+	if out["schema_version"] == "9.0.0" {
+		out["schema_version"] = vocab.SchemaVersion
+	}
+	if out["contract_version"] == "8.0.0" {
+		out["contract_version"] = vocab.ContractVersion
+	}
 	if analyzer, ok := out["analyzer"].(map[string]any); ok {
 		delete(analyzer, "version")
-		delete(analyzer, "schema_versions_accepted")
+		if accepted, ok := analyzer["schema_versions_accepted"].([]any); ok && len(accepted) == 1 && accepted[0] == "9.0.0" {
+			analyzer["schema_versions_accepted"] = stringValues(vocab.SchemaVersions())
+		}
 		// The dev set's reports carry a conformance record and this
 		// repository's do not: the record names the build, never a finding.
 		delete(analyzer, "conformance")
@@ -407,6 +413,14 @@ func normalizeReport(doc map[string]any) map[string]any {
 				delete(entry, "digest")
 			}
 		}
+	}
+	return out
+}
+
+func stringValues(values []string) []any {
+	out := make([]any, len(values))
+	for i, v := range values {
+		out[i] = v
 	}
 	return out
 }
