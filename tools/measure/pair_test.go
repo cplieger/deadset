@@ -22,7 +22,8 @@ func git(t *testing.T, dir string, args ...string) string {
 }
 
 // A rebuild refuses a manifest whose commit is not the one origin's tag names,
-// whether the tag is lightweight or annotated, before it builds anything.
+// whether the tag is lightweight or annotated and whether it sits under
+// refs/tags or refs/tags/legacy/deadset, before it builds anything.
 func TestRebuildRefusesAManifestNamingAnotherCommitThanTheTag(t *testing.T) {
 	base := t.TempDir()
 	origin, clone := filepath.Join(base, "origin"), filepath.Join(base, "clone")
@@ -36,9 +37,15 @@ func TestRebuildRefusesAManifestNamingAnotherCommitThanTheTag(t *testing.T) {
 	second := git(t, origin, "rev-parse", "HEAD")
 	git(t, origin, "tag", "light", first)
 	git(t, origin, "tag", "-a", "-m", "annotated", "annotated", first)
+	git(t, origin, "tag", "legacy/deadset/moved", first)
+	git(t, origin, "tag", "-a", "-m", "moved", "legacy/deadset/moved-annotated", first)
+	git(t, origin, "tag", "both", first)
+	git(t, origin, "tag", "legacy/deadset/both", first)
+	git(t, origin, "tag", "split", first)
+	git(t, origin, "tag", "legacy/deadset/split", second)
 	git(t, base, "clone", "-q", "--depth=1", "--no-tags", "file://"+origin, clone)
 
-	for _, tag := range []string{"light", "annotated"} {
+	for _, tag := range []string{"light", "annotated", "moved", "moved-annotated", "both"} {
 		got, err := tagCommit(context.Background(), clone, tag)
 		if err != nil || got != first {
 			t.Fatalf("tagCommit(%s) = %s, %v, want %s", tag, got, err, first)
@@ -60,5 +67,8 @@ func TestRebuildRefusesAManifestNamingAnotherCommitThanTheTag(t *testing.T) {
 	}
 	if _, err := tagCommit(context.Background(), clone, "absent"); err == nil || !strings.Contains(err.Error(), "no tag absent") {
 		t.Errorf("tagCommit(absent) = %v, want a refusal naming the tag", err)
+	}
+	if _, err := tagCommit(context.Background(), clone, "split"); err == nil || !strings.Contains(err.Error(), first) || !strings.Contains(err.Error(), second) {
+		t.Errorf("tagCommit(split) = %v, want a refusal naming both commits", err)
 	}
 }

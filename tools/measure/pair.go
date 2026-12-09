@@ -107,7 +107,8 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 
 // rebuildManifest rebuilds the tag's pair from the manifest's commit into dir
 // and checks it against the manifest, which must record this program's recipe
-// and the commit origin's tag names.
+// and the commit origin's tag names. A tag moved to legacy/deadset/ still
+// rebuilds.
 func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) error {
 	data, err := os.ReadFile(manifestFile)
 	if err != nil {
@@ -144,10 +145,13 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 	return nil
 }
 
-// tagCommit is the commit tag names at repo's origin, read from the remote so
-// a shallow or tagless checkout answers too.
+// tagCommit is the commit origin names for tag under refs/tags/<tag> or
+// refs/tags/legacy/deadset/<tag>, peeled where annotated, and refuses when
+// neither is present or the two disagree. It reads the remote so a shallow or
+// tagless checkout answers too.
 func tagCommit(ctx context.Context, repo, tag string) (string, error) {
-	out, err := gitOutput(ctx, repo, "ls-remote", "origin", "refs/tags/"+tag, "refs/tags/"+tag+"^{}")
+	refs := []string{"refs/tags/" + tag, "refs/tags/legacy/deadset/" + tag}
+	out, err := gitOutput(ctx, repo, "ls-remote", "origin", refs[0], refs[0]+"^{}", refs[1], refs[1]+"^{}")
 	if err != nil {
 		return "", err
 	}
@@ -157,13 +161,24 @@ func tagCommit(ctx context.Context, repo, tag string) (string, error) {
 			named[ref] = sha
 		}
 	}
-	if sha, ok := named["refs/tags/"+tag+"^{}"]; ok {
-		return sha, nil
+	commit := ""
+	for _, ref := range refs {
+		sha, ok := named[ref+"^{}"]
+		if !ok {
+			sha, ok = named[ref]
+		}
+		switch {
+		case !ok:
+		case commit == "":
+			commit = sha
+		case sha != commit:
+			return "", fmt.Errorf("origin of %s names commit %s for %s and %s for %s", repo, commit, refs[0], sha, refs[1])
+		}
 	}
-	if sha, ok := named["refs/tags/"+tag]; ok {
-		return sha, nil
+	if commit == "" {
+		return "", fmt.Errorf("origin of %s holds no tag %s under refs/tags or refs/tags/legacy/deadset", repo, tag)
 	}
-	return "", fmt.Errorf("origin of %s holds no tag %s", repo, tag)
+	return commit, nil
 }
 
 func gitOutput(ctx context.Context, repo string, args ...string) (string, error) {
