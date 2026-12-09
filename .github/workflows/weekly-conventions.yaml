@@ -118,7 +118,7 @@ jobs:
         env:
           SEED: ${{ github.run_number }}
         run: |
-          line=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/oracle.log" | grep -m1 '^Counterexample: ' || true)
+          line=$(grep -m1 '^Counterexample: ' < <(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/oracle.log") || true)
           delimiter="details_$(openssl rand -hex 8)"
           {
             echo "details<<$delimiter"
