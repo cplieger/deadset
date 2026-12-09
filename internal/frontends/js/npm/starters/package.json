@@ -4,7 +4,7 @@
   "type": "module",
   "description": "The pinned generators of the official starter projects the convention rows are checked against, and the pinned version of each row's enabling package. Nothing installs this manifest: the starter test runs each generator at the version here and sets the enabling package to the version here.",
   "devDependencies": {
-    "@builder.io/qwik-city": "1.20.4",
+    "@builder.io/qwik-city": "1.20.5",
     "@react-router/dev": "8.5.3",
     "@remix-run/dev": "2.17.5",
     "@solidjs/start": "2.2.4",
