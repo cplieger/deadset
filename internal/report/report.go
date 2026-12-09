@@ -4,8 +4,8 @@
 // schemas refuse; [Order], the canonical order of every array; the counts of
 // [Totals]; [Cap]; and the [Build] an analyzer assembles its report with.
 //
-// Admission of a decoded report against a schema range and a conformance
-// result is the reader's decision, not this package's.
+// Admission of a decoded report against a schema range is the reader's
+// decision, not this package's.
 package report
 
 import (
