@@ -7,8 +7,8 @@ import (
 )
 
 // waitingTests is how many parallel tests run per processor in a package whose tests
-// mostly wait on the go command each load starts, so that a package run at one test
-// per processor would spend most of its time waiting.
+// mostly wait on the go command each load starts: at one per processor such a package
+// spends most of its time waiting.
 const waitingTests = 4
 
 // WaitOnTheToolchain parses the test flags and, where the invocation gives no

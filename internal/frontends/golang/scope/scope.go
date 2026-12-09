@@ -285,8 +285,7 @@ func (r Root) entryPath(abs string) string {
 // failure line or a note names is ([program.10]): [Root.PlaceEntry] where the root
 // holds path, and otherwise from the resolved root to where path's directory
 // resolves, with `..` segments, which leave the directory a link resolves to
-// rather than the one it sits in. A path with no relative form, on another volume
-// or against the zero Root, is itself.
+// rather than the one it sits in. Against the zero Root, path is itself.
 func (r Root) Rel(path string) string {
 	if relative, inside := r.PlaceEntry(path); inside {
 		return relative
