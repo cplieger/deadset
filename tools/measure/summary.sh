@@ -20,8 +20,8 @@ for side in trio prev head; do
   [ -n "$runs" ] || continue
   for figure in time rss; do
     case $figure in
-    time) echo "| $side: slowest runs (seconds) | leg/target |" ;;
-    rss) echo "| $side: largest process-tree peaks (KiB) | leg/target |" ;;
+      time) echo "| $side: slowest runs (seconds) | leg/target |" ;;
+      rss) echo "| $side: largest process-tree peaks (KiB) | leg/target |" ;;
     esac
     echo "|---|---|"
     while IFS= read -r f; do
