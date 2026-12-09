@@ -1,6 +1,6 @@
 // Command deadset-go reports unused symbols in a Go module and its declared
-// consumers. It implements the deadset Contract published at
-// github.com/cplieger/deadset-spec/v8, and no verb edits a source file.
+// consumers. It implements the deadset contract under contract/, and no verb
+// edits a source file.
 package main
 
 import (

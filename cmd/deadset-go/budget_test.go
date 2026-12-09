@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/firstparty"
 )
 
 // toolsModule is the module the type information the analysis reads comes from,
@@ -18,9 +20,9 @@ const toolsModule = "golang.org/x/tools"
 var testOnlyModules = []string{"pgregory.net/rapid", "github.com/santhosh-tekuri/jsonschema/v6"}
 
 // firstParty reports whether a module is inside the budget by its path alone:
-// golang.org/x, and the first-party github.com/cplieger modules.
+// golang.org/x, and the first-party modules (firstparty.Module).
 func firstParty(module string) bool {
-	return strings.HasPrefix(module, "golang.org/x/") || strings.HasPrefix(module, "github.com/cplieger/")
+	return strings.HasPrefix(module, "golang.org/x/") || firstparty.Module(module)
 }
 
 // TestTheBuiltBinaryLinksNothingOutsideTheBudget reads the built program and
