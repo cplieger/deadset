@@ -15,19 +15,11 @@ func deviceOf(path string) any {
 	if err != nil {
 		return nil
 	}
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		return st.Dev
-	}
-	return nil
+	return info.Sys().(*syscall.Stat_t).Dev //nolint:errcheck // a unix Stat always carries *syscall.Stat_t
 }
 
-// idOf is the dirID of the directory at path, whose Stat, following links, gave info.
-func idOf(path string, info fs.FileInfo) dirID {
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		return dirID{dev: st.Dev, ino: st.Ino}
-	}
-	return resolvedID(path)
+// idOf is the dirID of the directory whose Stat, following links, gave info.
+func idOf(info fs.FileInfo) dirID {
+	st := info.Sys().(*syscall.Stat_t) //nolint:errcheck // a unix Stat always carries *syscall.Stat_t
+	return dirID{dev: st.Dev, ino: st.Ino}
 }
-
-// listedLink is false: a listing here gives a link as a link.
-func listedLink(string) bool { return false }

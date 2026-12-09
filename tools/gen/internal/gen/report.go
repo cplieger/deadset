@@ -26,8 +26,6 @@ var reportNames = map[string]string{
 	"report#":                     "Report",
 	"report#/properties/analyzer": "Analyzer",
 	"report#/properties/analyzer/properties/languages/items":                       vocabLanguage,
-	"report#/properties/analyzer/properties/conformance":                           "Conformance",
-	"report#/properties/analyzer/properties/conformance/properties/result":         "enum Result",
 	"report#/properties/merged_from/items":                                         "InputReport",
 	"report#/properties/target":                                                    "Target",
 	"report#/properties/target/properties/kind":                                    "enum TargetKind",

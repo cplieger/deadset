@@ -11,16 +11,14 @@ import (
 	"github.com/cplieger/deadset/v2/internal/report"
 )
 
-// Self is what the analyzer states about itself in every document it writes: its
-// identity with the corpus result, and every capability it declines.
+// Self is what the analyzer states about itself in every document it writes.
 type Self struct {
 	Analyzer report.Analyzer
-	Gaps     []report.DeclaredGap
 }
 
 // Report assembles the report the Contract declares. An envelope the Contract cannot
 // carry fails the run, because a document no reader admits says less than an error
-// does; an analyzer naming no conformance result is one.
+// does.
 func (f *Findings) Report(self *Self) (*report.Report, error) {
 	target, err := f.target()
 	if err != nil {
@@ -70,7 +68,7 @@ func (f *Findings) Report(self *Self) (*report.Report, error) {
 		Findings:               reported,
 		StaleSuppressions:      f.Result.Stale,
 		EdgeEvaluations:        evaluations,
-		DeclaredGaps:           self.Gaps,
+		DeclaredGaps:           []report.DeclaredGap{},
 		ExcludedByCgo:          excluded,
 		TestFileRules:          rules,
 		TypeErrorSkips:         skips,

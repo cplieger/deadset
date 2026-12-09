@@ -50,13 +50,13 @@ func TestRefWritesOnlyReferencesTheGrammarAcceptsAndThatReadBack(t *testing.T) {
 
 		scope, fragment, _ := strings.Cut(strings.TrimPrefix(Ref(KindFile, pkgPath, []string{name}), refPrefix), "#")
 		for i, spelled := range strings.Split(scope, "/") {
-			if got, canonical := segment.Read(segment.GoElement, spelled); !canonical || got != elements[i] {
-				t.Fatalf("element %d of %q reads as %q, %t, want %q, true", i, scope, got, canonical, elements[i])
+			if want := segment.Spell(segment.GoElement, elements[i]); spelled != want {
+				t.Fatalf("element %d of %q is spelled %q, want %q", i, scope, spelled, want)
 			}
 		}
 		operand := strings.TrimSuffix(fragment, ":file")
-		if got, canonical := segment.Read(segment.FileOperand, operand); !canonical || got != name {
-			t.Fatalf("the file operand %q reads as %q, %t, want %q, true", operand, got, canonical, name)
+		if want := segment.Spell(segment.FileOperand, name); operand != want {
+			t.Fatalf("the file operand is spelled %q, want %q", operand, want)
 		}
 	})
 }

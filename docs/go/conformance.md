@@ -4,25 +4,11 @@ This page states what deadset-go implements, what it declines, where it runs and
 
 ## The contract version
 
-deadset-go implements deadset contract version 8.0.0, and writes and reads report schema version 9.0.0. Every report names both, and `deadset-go describe` prints them with the analyzer's own version as JSON:
+deadset-go implements deadset contract version 8.1.0, and writes and reads report schema version 10.0.0. Every report names both in its `contract_version` and `schema_version` members, beside the analyzer's own version. A consumer that requires a particular contract version reads it there rather than from the analyzer's version number. The two move independently.
 
-```sh
-deadset-go describe
-```
+## The corpus
 
-A consumer that requires a particular contract version reads it from that output or from the `contract_version` member of any report, rather than from the analyzer's version number. The two move independently.
-
-## The conformance corpus
-
-The contract publishes a conformance corpus, a set of fixtures each carrying its own expectation, and deadset-go runs it as part of its own test suite. The corpus version this analyzer answers is 7.0.0, which publishes 702 fixtures, and the run answers the 277 fixtures of it that carry a Go rendering. 275 of them pass, 2 are pending, none is a gap and none fails. A pending fixture states a rule the contract has adopted and this release does not meet yet, and its `expect.json` names the rule; the run records what the analyzer answers and fails on none of them.
-
-Every report names the result in its `analyzer.conformance` block, with the corpus version answered and the digest of the results document the corpus run wrote. `describe` prints the same record. That document, `conformance-results.json` at the repository root, names the version of the build that ran the corpus. Under the test suite that version is `0.0.0-devel`, so the committed document is reproducible from the source at its commit, and its digest binds the record to that source. A merge admits a report whose result is a pass and no other, so a consumer gating on conformance reads that block rather than assuming one.
-
-### Declared gaps
-
-A capability this analyzer does not implement is declared rather than silently absent. The declarations live in `conformance.json` at the repository root, one row per fixture and capability, each naming the capability and the reason. A capability is an issue-kind code or an exemption class. An expectation the analyzer neither answers nor declares here is a failure of the corpus run rather than a gap.
-
-At corpus version 6.5.0 this analyzer declares no gap, so `conformance.json` carries an empty list and the `declared_gaps` member of every report is empty.
+The repository's corpus, under `corpus/fixtures`, is a set of fixtures each carrying its own expectation. Its version is the repository's version. The Go test suite answers every fixture that carries a Go rendering, and a fixture or expectation that fails fails the build, so a release of this analyzer answers the corpus of its own commit. A pending fixture states a rule the contract has adopted and this release does not meet yet, and its `expect.json` names the rule; the run records what the analyzer answers and fails on none of them.
 
 Four codes of the contract are outside this analyzer, and none of them is a gap in its Go coverage. `DS1004`, `DS1503` and `DS9006` apply to TypeScript and JavaScript, so the corpus fixtures for them carry no Go rendering, and `DS9005` is reported by the orchestrator's merge from the edge evaluations this analyzer publishes. All four are listed in [Issue kinds](kinds.md#kinds-this-analyzer-does-not-report). The four exemption classes the contract declares for TypeScript alone are outside this analyzer for the same reason. The nine Go classes are all implemented and are in [Exemption classes](exemptions.md).
 

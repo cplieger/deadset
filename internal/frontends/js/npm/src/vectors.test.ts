@@ -1,14 +1,6 @@
-import { join } from "node:path";
 import { CONTRACT_VERSION } from "./contract/contract.generated.ts";
 import { describe, expect, it } from "vitest";
-import {
-  configVectorCases,
-  contractDocument,
-  corpusLock,
-  digestOf,
-  ROOT,
-  vectorFile,
-} from "../__test-helpers__/fixtures.ts";
+import { configVectorCases, contractDocument, vectorFile } from "../__test-helpers__/fixtures.ts";
 import { refusedPlace } from "../__test-helpers__/refusal.ts";
 import type { Inputs } from "./config.ts";
 import { SETTINGS, type SettingRow } from "./contract/config.generated.ts";
@@ -76,20 +68,9 @@ function narrowed(value: Record<string, unknown>, at = ""): Record<string, unkno
   return held;
 }
 
-describe("the committed copy of the Contract", () => {
-  it("matches the digest corpus.lock.json records for each tree", () => {
-    const lock = corpusLock();
-
-    for (const [tree, digest] of Object.entries(lock.digests)) {
-      expect(digestOf(join(ROOT, tree))).toBe(digest);
-    }
-  });
-
+describe("the Contract", () => {
   it("carries the Contract version this analyzer implements", () => {
-    const lock = corpusLock();
-
     expect(contractDocument("contract.json")["contract_version"]).toBe(CONTRACT_VERSION);
-    expect(lock.contract_version).toBe(CONTRACT_VERSION);
   });
 
   it("names the usage code for every refusal configuration resolution makes", () => {

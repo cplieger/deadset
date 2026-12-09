@@ -1,4 +1,0 @@
-{
-  "target": { "kind": "application" },
-  "reporters": { "max_findings": null }
-}

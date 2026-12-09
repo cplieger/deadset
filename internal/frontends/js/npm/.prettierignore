@@ -2,9 +2,8 @@ node_modules/
 coverage/
 dist/
 
-# The committed copy of the Contract release corpus.lock.json names. Every file
-# is byte-identical to that release, which is what makes a diff against a clone
-# of the tag the verification, so nothing here is reformatted.
+# Test inputs and the reports the analyzer writes for them, compared byte for
+# byte, so nothing here is reformatted.
 fixtures/
 
 # Third-party source, kept byte for byte as scripts/vendor-unbash.ts writes it.

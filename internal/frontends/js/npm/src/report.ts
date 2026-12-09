@@ -7,7 +7,6 @@
 import { SCHEMA_VERSION, SCHEMA_VERSIONS } from "./contract/contract.generated.ts";
 import type * as wire from "./contract/report.generated.ts";
 import type { Sort, TargetKind } from "./config.ts";
-import type { Conformance, DeclaredGap } from "./conformance.ts";
 import type { EdgeEvaluation } from "./edges.ts";
 import type {
   CompletedFinding,
@@ -88,8 +87,6 @@ export type ReportNote =
 export interface ReportInput {
   readonly contractVersion: string;
   readonly version: string;
-  readonly conformance: Conformance;
-  readonly declaredGaps: readonly DeclaredGap[];
   readonly target: { readonly kind: TargetKind; readonly root: string; readonly identity: string };
   readonly configurations: readonly ReportConfiguration[];
   readonly notBuilt: readonly ReportNotBuilt[];
@@ -265,16 +262,6 @@ function canonicalStale(a: wire.StaleSuppressionsEntry, b: wire.StaleSuppression
   );
 }
 
-/** One declared gap as a report carries it, its members in the schema's order. */
-function wireGap(gap: DeclaredGap): wire.DeclaredGapsEntry {
-  return {
-    fixture: gap.fixture,
-    ...(gap.symbol === undefined ? {} : { symbol: gap.symbol }),
-    capability: gap.capability,
-    reason: gap.reason,
-  };
-}
-
 /** Edge evaluations by edge, then side, then their compact encodings. */
 function byEdge(a: wire.EdgeEvaluationsEntry, b: wire.EdgeEvaluationsEntry): number {
   return (
@@ -348,11 +335,6 @@ export function buildReport(input: ReportInput): wire.Report {
       version: input.version,
       languages: [LANGUAGE],
       schema_versions_accepted: SCHEMA_VERSIONS,
-      conformance: {
-        corpus_version: input.conformance.corpusVersion,
-        result: input.conformance.result,
-        digest: input.conformance.digest,
-      },
     },
     target: {
       kind: input.target.kind,
@@ -372,11 +354,7 @@ export function buildReport(input: ReportInput): wire.Report {
       : {}),
     edge_evaluations: input.result.edgeEvaluations.map(wireEvaluation).sort(byEdge),
     stale_suppressions: input.result.staleSuppressions.map(wireStale).sort(canonicalStale),
-    // Every gap shares the one component of the canonical key a gap supplies, the analyzer's
-    // name, so the compact encodings alone order them.
-    declared_gaps: input.declaredGaps
-      .map(wireGap)
-      .sort((a, b) => bytewise(JSON.stringify(a), JSON.stringify(b))),
+    declared_gaps: [],
     excluded_by_cgo: [],
     test_file_rules: [...input.testFileRules]
       .sort((a, b) => bytewise(a.rule, b.rule) || a.matched - b.matched)

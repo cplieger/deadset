@@ -2,18 +2,15 @@
 
 package vocab
 
-// The versions this module states: of the Contract, of the newest report schema it admits, of the facts document it writes, and of the conformance corpus.
+// The versions this module states: of the Contract, of the newest report schema it admits, and of the facts document it writes.
 const (
-	ContractVersion = "8.0.0"
-	SchemaVersion   = "9.0.0"
+	ContractVersion = "8.1.0"
+	SchemaVersion   = "10.0.0"
 	FactsVersion    = "1.0.0"
-	CorpusVersion   = "7.0.0"
 	Prefix          = "DS"
 )
 
-var schemaVersions = []string{"9.0.0"}
-
-var factsVersions = []string{"1.0.0"}
+var schemaVersions = []string{"10.0.0"}
 
 // The languages the vocabularies name.
 const (
@@ -834,15 +831,14 @@ const (
 
 // The run-failure classes.
 const (
-	RunUnwrittenOutput    = "unwritten-output"
-	RunUnreportablePath   = "unreportable-path"
-	RunMemoryExhausted    = "memory-exhausted"
-	RunMissingToolchain   = "missing-toolchain"
-	RunMissingAnalyzer    = "missing-analyzer"
-	RunUnadmittedAnalyzer = "unadmitted-analyzer"
-	RunUnresolvedEdge     = "unresolved-edge"
-	RunInterruptedRun     = "interrupted-run"
-	RunProductFault       = "product-fault"
+	RunUnwrittenOutput  = "unwritten-output"
+	RunUnreportablePath = "unreportable-path"
+	RunMemoryExhausted  = "memory-exhausted"
+	RunMissingToolchain = "missing-toolchain"
+	RunMissingAnalyzer  = "missing-analyzer"
+	RunUnresolvedEdge   = "unresolved-edge"
+	RunInterruptedRun   = "interrupted-run"
+	RunProductFault     = "product-fault"
 )
 
 // SetupFailurePrefix opens the line of standard error naming one setup failure.
@@ -871,7 +867,6 @@ var runClasses = []RunClass{
 	{Name: RunMemoryExhausted, Products: []string{"deadset-go"}},
 	{Name: RunMissingToolchain, Products: []string{"deadset-go"}},
 	{Name: RunMissingAnalyzer, Products: []string{"deadset"}},
-	{Name: RunUnadmittedAnalyzer, Products: []string{"deadset"}},
 	{Name: RunUnresolvedEdge, Products: []string{"deadset"}},
 	{Name: RunInterruptedRun, Products: []string{"deadset", "deadset-go"}},
 	{Name: RunProductFault, Products: []string{"deadset", "deadset-go", "deadset-ts"}},
@@ -925,7 +920,6 @@ var analyzerVerbs = []analyzerVerb{
 	{Verb: Verb{Name: "print-config", Summary: "Print the resolved configuration with the provenance of every setting.", ExitCodes: []int{0, 2, 3}}, Options: map[Language][]string{Go: []string{"target", "config", "central", "min-confidence"}, TS: []string{"target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"}}},
 	{Verb: Verb{Name: "print-roots", Summary: "Print the root set, each root with its kind.", ExitCodes: []int{0, 2, 3}}, Options: map[Language][]string{Go: []string{"target", "config", "central", "min-confidence"}, TS: []string{"target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"}}},
 	{Verb: Verb{Name: "print-retained", Summary: "Print every symbol an exemption held back, with its position and the classes that held it.", ExitCodes: []int{0, 2, 3}}, Options: map[Language][]string{Go: []string{"target", "config", "central", "scope", "min-confidence", "mode"}, TS: []string{"target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"}}},
-	{Verb: Verb{Name: "describe", Summary: "Print the build's capabilities as one JSON object, an instance of contract/describe.schema.json.", ExitCodes: []int{0, 2, 3}}, Options: map[Language][]string{Go: []string{}, TS: []string{}}},
 	{Verb: Verb{Name: "version", Summary: "Print the product's version and the Contract version it implements.", ExitCodes: []int{0, 2, 3}}, Options: map[Language][]string{Go: []string{}, TS: []string{}}},
 	{Verb: Verb{Name: "print-projects", Summary: "Print the compiler configurations the run would analyze, each with its origin.", ExitCodes: []int{0, 2, 3}}, Options: map[Language][]string{TS: []string{"target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"}}},
 }

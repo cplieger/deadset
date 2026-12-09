@@ -26,9 +26,9 @@ var schema = sync.OnceValues(func() (*document.Schema, error) {
 
 // Decode reads one report document. It refuses, wrapping [ErrInvalid], a
 // document that is not strict JSON, every value the report and finding
-// schemas refuse, and a components listing that is not one entry for each
-// component a finding names. It judges neither the schema version nor the
-// conformance result.
+// schemas refuse, a schema_version contract.json does not list among them,
+// and a components listing that is not one entry for each component a finding
+// names.
 func Decode(data []byte) (*Report, error) {
 	if err := check(data); err != nil {
 		return nil, err
@@ -41,18 +41,6 @@ func Decode(data []byte) (*Report, error) {
 		return nil, err
 	}
 	return &read, nil
-}
-
-// Validate refuses, as [Decode] would, a report built in memory.
-func Validate(r *Report) error {
-	encoded, err := marshal(r)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	if err := check(encoded); err != nil {
-		return err
-	}
-	return r.listsEveryComponent()
 }
 
 // Encode writes r in the encoding every report is compared in: two spaces of
@@ -89,10 +77,19 @@ func check(data []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	if found := compiled.CheckValue(value); len(found) > 0 {
-		return fmt.Errorf("%w: %w", ErrInvalid, &found[0])
+	found := compiled.CheckValue(value)
+	if len(found) == 0 {
+		return nil
 	}
-	return nil
+	// A report of another schema version is written to another shape, so its
+	// version is the refusal to name, not the shape errors that follow from it.
+	at := 0
+	for i := range found {
+		if found[i].Pointer == "/schema_version" {
+			at = i
+		}
+	}
+	return fmt.Errorf("%w: %w", ErrInvalid, &found[at])
 }
 
 // listsEveryComponent holds a report that lists components to one listing per

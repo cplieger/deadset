@@ -121,11 +121,11 @@ func TestMergePreservesEveryRecordWhateverTheInputOrder(t *testing.T) {
 		shuffled := rapid.Permutation(reports).Draw(t, "the order the merge reads them in")
 		before := encodeRecord(t, reports)
 
-		merged, err := Merge(inputs(reports...), accepted, &caller)
+		merged, err := Merge(inputs(reports...), &caller)
 		if err != nil {
 			t.Fatalf("Merge(the drawn reports) = %v, want a report", err)
 		}
-		reordered, err := Merge(inputs(shuffled...), accepted, &caller)
+		reordered, err := Merge(inputs(shuffled...), &caller)
 		if err != nil {
 			t.Fatalf("Merge(the drawn reports reordered) = %v, want a report", err)
 		}
@@ -279,8 +279,8 @@ func TestMergeResolvesEveryPendingFindingByItsPairsState(t *testing.T) {
 			}
 		}
 
-		merged, err := Merge(inputs(reports...), accepted, &caller)
-		reordered, reorderedErr := Merge(inputs(shuffled...), accepted, &caller)
+		merged, err := Merge(inputs(reports...), &caller)
+		reordered, reorderedErr := Merge(inputs(shuffled...), &caller)
 		if unresolvable {
 			if !errors.Is(err, errUnresolvedEdge) || reorderedErr == nil || reorderedErr.Error() != err.Error() {
 				t.Fatalf("Merge(an unresolvable pending finding) = %v, and reordered %v, want one *unresolvedError in both orders", err, reorderedErr)

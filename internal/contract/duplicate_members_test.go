@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
 )
 
@@ -18,7 +19,7 @@ func duplicateMemberTrees() map[string]fs.FS {
 		"contract": contract.FS,
 		"corpus":   contract.Corpus(),
 		"vectors":  contract.Vectors(),
-		"examples": contract.Examples(),
+		"examples": contracttest.Examples(),
 	}
 }
 

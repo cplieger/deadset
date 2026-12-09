@@ -1,7 +1,4 @@
 {
-  "describe": {
-    "stdout": "describe.json"
-  },
   "arms": [
     {
       "stderr": [

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 	"github.com/cplieger/go/filesafe"
@@ -190,7 +190,7 @@ func quote(s string) string {
 // Every published edges example reads, and every published negative of the
 // edges schema is refused.
 func TestReadHoldsThePublishedExamples(t *testing.T) {
-	body, err := contract.Examples().ReadFile("examples/edges/declared.json")
+	body, err := contracttest.Examples().ReadFile("examples/edges/declared.json")
 	if err != nil {
 		t.Fatalf("Setup: read examples/edges/declared.json: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestReadHoldsThePublishedExamples(t *testing.T) {
 		t.Errorf("Read(examples/edges/declared.json) carries no edge, want the declared ones")
 	}
 	for _, name := range []string{"edges-identifier-form.json", "edges-object-absent.json", "edges-reference-wildcard.json", "edges-unknown-member.json"} {
-		body, err := contract.Examples().ReadFile("examples/negatives/" + name)
+		body, err := contracttest.Examples().ReadFile("examples/negatives/" + name)
 		if err != nil {
 			t.Fatalf("Setup: read examples/negatives/%s: %v", name, err)
 		}

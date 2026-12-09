@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -248,7 +249,7 @@ func validateAgainst(t *testing.T, schemaPath string, document []byte) {
 func exampleFiles(t *testing.T, dir string) []string {
 	t.Helper()
 	at := path.Join(examplesDir, dir)
-	entries, err := fs.ReadDir(contract.Examples(), at)
+	entries, err := fs.ReadDir(contracttest.Examples(), at)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadDir(%q): %v", at, err)
 	}
@@ -271,7 +272,7 @@ func exampleFiles(t *testing.T, dir string) []string {
 func readExample(t *testing.T, dir, name string) []byte {
 	t.Helper()
 	at := path.Join(examplesDir, dir, name)
-	data, err := fs.ReadFile(contract.Examples(), at)
+	data, err := fs.ReadFile(contracttest.Examples(), at)
 	if err != nil {
 		t.Fatalf("Setup: fs.ReadFile(%q): %v", at, err)
 	}

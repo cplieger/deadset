@@ -1,8 +1,0 @@
-name: ci
-on: push
-permissions: {}
-jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - run: cd tools && npx lint-tool

@@ -1,14 +1,9 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "deadset",
-    "version": "2.0.0",
-    "conformance": {
-      "corpus_version": "7.0.0",
-      "result": "pass",
-      "digest": "sha256:c2b1f1c4f5a0200d55dc57145346fc248ad7d258853b486cb1ff145ad20ba90f"
-    }
+    "version": "2.0.0"
   },
   "digests": {
     "00-go.json": "sha256:11244732bbc2cdedc691fd91819a8ceb800f0fa1a08ae972363b7fc6079dbadc",

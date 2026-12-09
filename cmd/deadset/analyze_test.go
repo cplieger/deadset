@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,7 +21,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/source"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -118,11 +116,9 @@ func mergedReport(t *testing.T, runDir string) *report.Report {
 	return r
 }
 
-// stub is a source a test states: what its handshake answers, the published
-// report it writes and returns, what it prints, its exit code and the
+// stub is a source a test states: the published report it writes and returns, what it prints, its exit code and the
 // refusal of its read.
 type stub struct {
-	admit   error
 	err     error
 	report  string
 	printed string
@@ -134,7 +130,7 @@ type stub struct {
 func stubs(t *testing.T, held map[string]stub) *command {
 	t.Helper()
 
-	return &command{open: func(planned *plan.Source, _ string, _ io.Writer) (source.Source, error) {
+	return &command{open: func(planned *plan.Source, _ string) (source.Source, error) {
 		s, ok := held[planned.Entry.Name]
 		if !ok {
 			return nil, failure.Wrap(vocab.RunMissingAnalyzer, &source.CommandError{Err: fs.ErrNotExist, Name: planned.Entry.Name, Index: planned.Index})
@@ -151,13 +147,6 @@ type stubSource struct {
 }
 
 func (s *stubSource) Name() string { return s.name }
-
-func (s *stubSource) Admit(ctx context.Context, kept rundir.Entry, _ []string) error {
-	if s.admit != nil {
-		return s.admit
-	}
-	return kept.WriteDescribe(ctx, []byte("{}"))
-}
 
 func (s *stubSource) Produce(_ context.Context, files source.Files) source.Outcome {
 	out := source.Outcome{
@@ -309,15 +298,6 @@ func TestAnalyzeExitCodes(t *testing.T) {
 				return target, runDir, nil
 			},
 			code: vocab.ExitFailure, names: []string{"run failure: missing-analyzer: ", "deadset-ts", "providers.analyzers[1]"},
-		},
-		{
-			name:  "handshake-refused",
-			stubs: map[string]stub{"deadset-go": {admit: failure.Wrap(vocab.RunUnadmittedAnalyzer, &source.HandshakeError{Err: source.ErrDescribedName, Analyzer: "deadset-go"})}},
-			setup: func(t *testing.T) (string, string, []string) {
-				target, runDir := goTarget(t, goOnly, "")
-				return target, runDir, nil
-			},
-			code: vocab.ExitFailure, names: []string{"run failure: unadmitted-analyzer: ", "deadset-go", "another name"},
 		},
 		{
 			name:  "analyzer-refusing-its-configuration",
@@ -815,7 +795,7 @@ func TestAnalyzeResolvesARelativeRunDirectoryAgainstTheWorkingDirectory(t *testi
 	}
 }
 
-func fakeAnalyzer(t *testing.T, name string, languages []string, exit int, written string) (command, ranIn string) {
+func fakeAnalyzer(t *testing.T, exit int, written string) (command, ranIn string) {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -825,7 +805,7 @@ func fakeAnalyzer(t *testing.T, name string, languages []string, exit int, writt
 	}
 	writeFile(t, filepath.Join(dir, "written.json"), body)
 	ranIn = filepath.Join(dir, "pwd")
-	command = scriptedAnalyzer(t, dir, name, languages, strings.Join([]string{
+	command = scriptedAnalyzer(t, dir, strings.Join([]string{
 		fmt.Sprintf(`pwd > '%s'`, ranIn),
 		`for argument in "$@"; do case "$argument" in --report=*) report="${argument#--report=}" ;; esac; done`,
 		fmt.Sprintf(`cp '%s/written.json' "$report"`, dir),
@@ -834,22 +814,12 @@ func fakeAnalyzer(t *testing.T, name string, languages []string, exit int, writt
 	return command, ranIn
 }
 
-func scriptedAnalyzer(t *testing.T, dir, name string, languages []string, analyze string) string {
+func scriptedAnalyzer(t *testing.T, dir, analyze string) string {
 	t.Helper()
 
-	described, err := json.Marshal(map[string]any{
-		"name": name, "version": "1.0.0", "contract_version": vocab.ContractVersion,
-		"schema_versions_accepted": []string{vocab.SchemaVersion}, "languages": languages,
-		"conformance": map[string]string{"corpus_version": "1.9.0", "result": "pass", "digest": "sha256:" + strings.Repeat("0a", 32)},
-	})
-	if err != nil {
-		t.Fatalf("Setup: encode the describe document: %v", err)
-	}
-	writeFile(t, filepath.Join(dir, "described.json"), described)
 	command := filepath.Join(dir, "analyzer")
 	script := strings.Join([]string{
 		"#!/bin/sh",
-		fmt.Sprintf(`if [ "$1" = describe ]; then cat '%s/described.json'; exit 0; fi`, dir),
 		analyze,
 		"",
 	}, "\n")
@@ -857,7 +827,7 @@ func scriptedAnalyzer(t *testing.T, dir, name string, languages []string, analyz
 	// through, and exec then fails with ETXTBSY until that child execs
 	// (go.dev/issue/22315); a fork waits for every ForkLock reader.
 	syscall.ForkLock.RLock()
-	err = os.WriteFile(command, []byte(script), 0o700)
+	err := os.WriteFile(command, []byte(script), 0o700)
 	syscall.ForkLock.RUnlock()
 	if err != nil {
 		t.Fatalf("Setup: write %s: %v", command, err)
@@ -873,8 +843,8 @@ func scriptedAnalyzer(t *testing.T, dir, name string, languages []string, analyz
 func TestAnalyzeRunsEveryAnalyzerAsAProcess(t *testing.T) {
 	t.Parallel()
 
-	goCommand, goRanIn := fakeAnalyzer(t, "deadset-go", []string{"go"}, 1, goFindings)
-	tsCommand, tsRanIn := fakeAnalyzer(t, "deadset-ts", []string{"ts"}, 1, tsFindings)
+	goCommand, goRanIn := fakeAnalyzer(t, 1, goFindings)
+	tsCommand, tsRanIn := fakeAnalyzer(t, 1, tsFindings)
 	target, runDir := goTarget(t, []provider{
 		{Name: "deadset-go", Command: goCommand, Languages: []string{"go"}},
 		{Name: "deadset-ts", Command: tsCommand, Languages: []string{"ts"}},
@@ -886,7 +856,7 @@ func TestAnalyzeRunsEveryAnalyzerAsAProcess(t *testing.T) {
 		t.Fatalf("analyze = %d, want %d\nstderr: %s", got.code, vocab.ExitFindings, got.stderr)
 	}
 	want := []string{
-		"config.deadset-go.json", "config.deadset-ts.json", "describe.deadset-go.json", "describe.deadset-ts.json",
+		"config.deadset-go.json", "config.deadset-ts.json",
 		"report.deadset-go.json", "report.deadset-ts.json", "report.json", "scope.json",
 	}
 	if names := listing(t, runDir); !slices.Equal(names, want) {
@@ -935,7 +905,7 @@ func TestAnalyzeAdmitsAGoReportHoldingAnUnreadEntryNote(t *testing.T) {
 	}
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "written.json"), body)
-	command := scriptedAnalyzer(t, dir, "deadset-go", []string{"go"}, strings.Join([]string{
+	command := scriptedAnalyzer(t, dir, strings.Join([]string{
 		`for argument in "$@"; do case "$argument" in --report=*) report="${argument#--report=}" ;; esac; done`,
 		fmt.Sprintf(`cp '%s/written.json' "$report"`, dir),
 		"exit 1",

@@ -15,13 +15,12 @@ import (
 // errNoInput is a merge given no report to merge.
 var errNoInput = errors.New("merge: no input report")
 
-// The reasons an admission refusal names, one per admission rule. An
-// [*admissionError] wraps one of the first three, a [*languageKindsError] the
-// fourth, a [*targetError] the fifth, a [*kindClaimError] the sixth, an
-// [*entryError] one of the next two and a [*nameError] the last.
+// The reasons an admission refusal names, merge.md step 1. An
+// [*admissionError] wraps the first, a [*languageKindsError] the second, a
+// [*targetError] the third, a [*kindClaimError] the fourth, an [*entryError]
+// one of the next two, a [*nameError] the seventh and a [*factsError] one of
+// the last three.
 var (
-	errSchemaVersion = errors.New("the report's schema version is outside the accepted range")
-	errConformance   = errors.New("the report's analyzer has no conformance pass")
 	errOmitted       = errors.New("the report omits findings its analysis produced")
 	errLanguageKinds = errors.New("the report's language kinds are not the kinds of its languages")
 	errTarget        = errors.New("two reports name different targets")
@@ -35,7 +34,7 @@ var (
 )
 
 // factsError is an input whose facts document the admission step refuses,
-// merge.md step 1 rules 8 to 10. Err is [errFactsAnalyzer],
+// merge.md step 1 rules 6 to 8. Err is [errFactsAnalyzer],
 // [errFactsLanguage] or [errFactsFinding]; Named is what the rule read: the
 // facts document's analyzer, its language, or the component or reference.
 type factsError struct {
@@ -52,46 +51,25 @@ func (e *factsError) Error() string {
 // Unwrap is the reason for the refusal.
 func (e *factsError) Unwrap() error { return e.Err }
 
-// admissionError is one input report the admission step refuses. Err is
-// [errSchemaVersion], [errConformance] or [errOmitted].
+// admissionError is one input report the admission step refuses because its
+// totals count omitted findings.
 type admissionError struct {
-	Err error
-
 	// Analyzer is the refused report's analyzer name.
 	Analyzer string
-
-	// SchemaVersion is the schema version the refused report names, and
-	// Accepted the versions the merge admits.
-	SchemaVersion string
-
-	// Result is the refused report's conformance result.
-	Result report.Result
-
-	Accepted []string
 
 	// Omitted is how many findings the refused report's totals count as
 	// omitted.
 	Omitted int
 }
 
-// Error names the analyzer and what the refusal reads: for a schema version
-// both versions, for a conformance block its result, and for an omission the
-// count.
+// Error names the analyzer and the count.
 func (e *admissionError) Error() string {
-	switch {
-	case errors.Is(e.Err, errSchemaVersion):
-		return fmt.Sprintf("merge: %s writes schema version %s, and the merge accepts %s",
-			e.Analyzer, e.SchemaVersion, strings.Join(e.Accepted, ", "))
-	case errors.Is(e.Err, errOmitted):
-		return fmt.Sprintf("merge: %s omitted %d findings from its report, and a merge reads every finding an analysis produced",
-			e.Analyzer, e.Omitted)
-	default:
-		return fmt.Sprintf("merge: %s has no conformance pass: its conformance result is %q", e.Analyzer, e.Result)
-	}
+	return fmt.Sprintf("merge: %s omitted %d findings from its report, and a merge reads every finding an analysis produced",
+		e.Analyzer, e.Omitted)
 }
 
-// Unwrap is the reason for the refusal.
-func (e *admissionError) Unwrap() error { return e.Err }
+// Unwrap is [errOmitted].
+func (*admissionError) Unwrap() error { return errOmitted }
 
 // languageKindsError is an input report whose kind is mixed and whose
 // language kinds name other languages than the report covers, or one kind for
@@ -218,17 +196,17 @@ func (e *nameError) Error() string {
 func (*nameError) Unwrap() error { return errAnalyzerName }
 
 // admit runs the admission step over inputs in merged_from's order. Each
-// report is refused on its own first: its schema version, its conformance
-// result, its omitted count, its language kinds. Then the first pair that
+// report is refused on its own first: its omitted count, its language kinds,
+// its facts document. Then the first pair that
 // cannot merge is refused: two targets, two kinds of one language, one analyzer
 // name, two entries under one id that differ, one id in two states. Every
 // refusal is in merged_from's order, and two reports of one name are refused on
 // the name before their entries are compared, so the error does not depend on
 // the order of the inputs.
-func admit(ordered []Input, accepted []string) error {
+func admit(ordered []Input) error {
 	var refused []error
 	for i := range ordered {
-		if err := admitOne(ordered[i].Report, accepted); err != nil {
+		if err := admitOne(ordered[i].Report); err != nil {
 			refused = append(refused, err)
 		} else if err := admitFacts(&ordered[i]); err != nil {
 			refused = append(refused, err)
@@ -254,22 +232,11 @@ func admit(ordered []Input, accepted []string) error {
 	return nil
 }
 
-// admitOne is the refusal of one report, or nil. A report of a schema version
-// the merge does not accept is refused on that alone, because its other
-// members are of a shape the merge does not model.
-func admitOne(r *report.Report, accepted []string) error {
+// admitOne is the refusal of one report, or nil.
+func admitOne(r *report.Report) error {
 	switch {
-	case !slices.Contains(accepted, r.SchemaVersion):
-		return &admissionError{
-			Err:           errSchemaVersion,
-			Analyzer:      r.Analyzer.Name,
-			SchemaVersion: r.SchemaVersion,
-			Accepted:      slices.Clone(accepted),
-		}
-	case r.Analyzer.Conformance.Result != report.ResultPass:
-		return &admissionError{Err: errConformance, Analyzer: r.Analyzer.Name, Result: r.Analyzer.Conformance.Result}
 	case r.Totals.Omitted != 0:
-		return &admissionError{Err: errOmitted, Analyzer: r.Analyzer.Name, Omitted: r.Totals.Omitted}
+		return &admissionError{Analyzer: r.Analyzer.Name, Omitted: r.Totals.Omitted}
 	case r.Target.Kind == report.TargetKindMixed && !coversItsLanguages(r):
 		return &languageKindsError{
 			Analyzer:  r.Analyzer.Name,
@@ -280,7 +247,7 @@ func admitOne(r *report.Report, accepted []string) error {
 	return nil
 }
 
-// admitFacts runs rules 8 to 10 over an input's facts document: its analyzer
+// admitFacts runs rules 6 to 8 over an input's facts document: its analyzer
 // and version are the report's, its language one the report covers, and no
 // finding it carries names a component or a reference a finding of the
 // report names.
@@ -447,7 +414,6 @@ func compareInputs(a, b Input) int {
 		strings.Compare(a.Report.Analyzer.Version, b.Report.Analyzer.Version),
 		strings.Compare(a.Digest, b.Digest),
 		strings.Compare(a.Report.SchemaVersion, b.Report.SchemaVersion),
-		strings.Compare(string(a.Report.Analyzer.Conformance.Result), string(b.Report.Analyzer.Conformance.Result)),
 		cmp.Compare(a.Report.Totals.Omitted, b.Report.Totals.Omitted),
 		strings.Compare(string(a.Report.Target.Kind), string(b.Report.Target.Kind)),
 		compareLanguageKinds(a.Report.Target.LanguageKinds, b.Report.Target.LanguageKinds),

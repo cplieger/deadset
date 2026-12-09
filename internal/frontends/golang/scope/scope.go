@@ -285,8 +285,7 @@ func (r Root) entryPath(abs string) string {
 // failure line or a note names is ([program.10]): [Root.PlaceEntry] where the root
 // holds path, and otherwise from the resolved root to where path's directory
 // resolves, with `..` segments, which leave the directory a link resolves to
-// rather than the one it sits in. A path with no relative form, on another volume
-// or against the zero Root, is itself.
+// rather than the one it sits in. Against the zero Root, path is itself.
 func (r Root) Rel(path string) string {
 	if relative, inside := r.PlaceEntry(path); inside {
 		return relative
@@ -368,15 +367,10 @@ func lexicallyWithin(dir, path string) (string, bool) {
 	return filepath.ToSlash(relative), true
 }
 
-// absolute is path, resolved against base where it is relative. A path rooted
-// with no volume, which only Windows has, takes the volume of base: it names no
-// directory below base, and the current drive is not the document's.
+// absolute is path, resolved against base where it is relative.
 func absolute(path, base string) string {
-	switch {
-	case filepath.IsAbs(path):
+	if filepath.IsAbs(path) {
 		return path
-	case path != "" && os.IsPathSeparator(path[0]):
-		return filepath.Join(filepath.VolumeName(base), path)
 	}
 	return filepath.Join(base, path)
 }

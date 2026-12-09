@@ -1,3 +1,0 @@
-function dispatch() {
-  return helper();
-}

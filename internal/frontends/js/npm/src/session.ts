@@ -99,7 +99,7 @@ export function batched<T, A>(
 
 /** How a run opens its compiler client. */
 export interface EngineOptions {
-  /** Collect per-request timing, which the calibration record reads. */
+  /** Collect per-request timing. */
   readonly collectTiming: boolean;
   /**
    * The component files every snapshot reads. Present, every configuration a snapshot opens
@@ -283,13 +283,6 @@ export interface ProjectView<Brand> {
    */
   declarationAt(handle: NodeHandle): Handle<Brand> | undefined;
 }
-
-/**
- * What a run does with one project. It carries its own type parameter so each
- * invocation gets a distinct `Brand`: a handle taken from one invocation's view is
- * not a handle another invocation's view accepts.
- */
-export type ProjectVisitor<Result> = <Brand>(project: ProjectView<Brand>) => Result;
 
 /**
  * The source files of one program that `own` admits, in the program's order, none of
@@ -501,13 +494,6 @@ export type ProgramBuild =
   /** A configuration only the snapshot holds, at a path no file has. */
   | { readonly kind: "configuration"; readonly file: string; readonly text: string };
 
-/** One run's result: what the visitor answered for each project, and what it cost. */
-export interface SessionResult<Result> {
-  /** One answer per configuration, in the order named. */
-  readonly projects: readonly Result[];
-  readonly timing: TimingInfo;
-}
-
 /** One open snapshot's projects, valid only while the session that handed it out runs. */
 export interface OpenedSession {
   /** One view per configuration the snapshot opened a project for, in the order named. */
@@ -596,24 +582,4 @@ export function openSession<Result>(
   } finally {
     engine.close();
   }
-}
-
-/**
- * Runs `visit` over the project {@link openSession} opens for each configuration, and answers
- * in their order; a configuration the snapshot opens nothing for throws before any visit.
- */
-export function runSession<Result>(
-  engine: Engine,
-  configFiles: readonly string[],
-  visit: ProjectVisitor<Result>,
-): SessionResult<Result> {
-  return openSession(engine, configFiles, {}, (opened) => {
-    const unopened = configFiles.find(
-      (configFile) => !opened.views.some((view) => view.configFile === configFile),
-    );
-    if (unopened !== undefined) {
-      throw new Error(`${unopened} opened no project`);
-    }
-    return { projects: opened.views.map((view) => visit(view)), timing: engine.getTimingInfo() };
-  });
 }

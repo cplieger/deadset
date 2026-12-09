@@ -1,6 +1,6 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "deadset",
     "version": "2.0.0-dev.59",
@@ -8,13 +8,8 @@
       "ts"
     ],
     "schema_versions_accepted": [
-      "9.0.0"
-    ],
-    "conformance": {
-      "corpus_version": "7.0.0",
-      "result": "pass",
-      "digest": "sha256:88a08d2bbb4ff59991f2567ba7ae12fedd7b1d28d82c2be57e7fa263d07b9651"
-    }
+      "10.0.0"
+    ]
   },
   "merged_from": [
     {

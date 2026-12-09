@@ -156,7 +156,7 @@ export interface References {
 }
 
 /** How one run resolves references. */
-export interface ReferenceOptions {
+interface ReferenceOptions {
   /**
    * The greatest number of name nodes one batched lookup asks about. A batch is
    * answered by an array of its own length, so an uncapped batch over a large file

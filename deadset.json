@@ -13,16 +13,6 @@
       }
     ]
   },
-  "roots": {
-    "patterns": [
-      "go://github.com/cplieger/deadset/v2/internal/contract#Examples",
-      "go://github.com/cplieger/deadset/v2/internal/corpus#ResultsSchemaPath",
-      "go://github.com/cplieger/deadset/v2/internal/corpus#Unanswered",
-      "go://github.com/cplieger/deadset/v2/internal/report#Validate",
-      "go://github.com/cplieger/deadset/v2/internal/segment#Read",
-      "go://github.com/cplieger/deadset/v2/internal/vocab#Options"
-    ]
-  },
   "ts": {
     "test_files": [
       "internal/frontends/js/npm/**/*.test.{ts,tsx,mts,cts}",
@@ -31,8 +21,7 @@
     ],
     "entry_files": [
       "internal/frontends/js/npm/bin/deadset-ts.ts",
-      "internal/frontends/js/npm/bin/component-mapper.ts",
-      "internal/frontends/js/npm/scripts/calibrate-batch-cap.ts"
+      "internal/frontends/js/npm/bin/component-mapper.ts"
     ]
   },
   "proto": {

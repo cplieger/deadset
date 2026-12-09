@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,7 +19,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/run"
-	"github.com/cplieger/deadset/v2/internal/rundir"
 	"github.com/cplieger/deadset/v2/internal/scope"
 	"github.com/cplieger/deadset/v2/internal/source"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -40,8 +38,7 @@ func writeFile(t *testing.T, path, body string) {
 // recorder is a source a test states, which records the files it is handed,
 // every run, and in which directory it was opened.
 type recorder struct {
-	admit error
-	err   error
+	err error
 	// later is what the source answers from its second run on, where that
 	// differs from its first.
 	later *recorder
@@ -61,13 +58,6 @@ type recorder struct {
 }
 
 func (r *recorder) Name() string { return r.name }
-
-func (r *recorder) Admit(ctx context.Context, kept rundir.Entry, _ []string) error {
-	if r.admit != nil {
-		return r.admit
-	}
-	return kept.WriteDescribe(ctx, []byte("{}"))
-}
 
 func (r *recorder) Produce(_ context.Context, files source.Files) source.Outcome {
 	r.mu.Lock()
@@ -119,7 +109,7 @@ func request(t *testing.T, target, document string, declared *scope.Document, re
 	return &run.Request{
 		Resolved: resolved, Scope: declared, Root: target, RunDir: filepath.Join(t.TempDir(), "run"),
 		Render: &render.Options{}, Version: "1.0.0",
-		Open: func(planned *plan.Source, dir string, _ io.Writer) (source.Source, error) {
+		Open: func(planned *plan.Source, dir string) (source.Source, error) {
 			r, ok := recorders[planned.Entry.Name]
 			if !ok {
 				return nil, failure.Wrap(vocab.RunMissingAnalyzer, &source.CommandError{Err: fs.ErrNotExist, Name: planned.Entry.Name, Index: planned.Index})
@@ -223,7 +213,7 @@ func TestAnalyzeStopsAtTheFirstStageThatFails(t *testing.T) {
 	writeFile(t, filepath.Join(target, "go.mod"), "module example.com/app\n")
 	writeFile(t, filepath.Join(target, "tsconfig.json"), "{}")
 	declared := &scope.Document{Target: scope.Module{Path: target}}
-	refusedGo, refusedTS := errors.New("go refused"), errors.New("ts refused")
+	refusedTS := errors.New("ts refused")
 
 	unresolved := request(t, target, twoAnalyzers, declared, map[string]*recorder{"deadset-go": {name: "deadset-go"}})
 	if result, err := run.Analyze(t.Context(), unresolved); result != nil || !strings.Contains(err.Error(), "providers.analyzers[1]") {
@@ -233,12 +223,6 @@ func TestAnalyzeStopsAtTheFirstStageThatFails(t *testing.T) {
 		t.Errorf("Analyze(an entry resolving to nothing) left the run directory: %v", err)
 	}
 
-	recorders := map[string]*recorder{"deadset-go": {name: "deadset-go", admit: refusedGo}, "deadset-ts": {name: "deadset-ts", admit: refusedTS}}
-	result, err := run.Analyze(t.Context(), request(t, target, twoAnalyzers, declared, recorders))
-	if !errors.Is(err, refusedGo) || !errors.Is(err, refusedTS) || result == nil || result.Merged != nil || recorders["deadset-go"].ran {
-		t.Errorf("Analyze(two refused handshakes) = %+v, %v, want both refusals, the run directory and no analysis", result, err)
-	}
-
 	failing := map[string]*recorder{
 		"deadset-go": {name: "deadset-go", report: "vectors/merge/two-reports-no-edges/inputs/00-go.json"},
 		"deadset-ts": {name: "deadset-ts", err: refusedTS},
@@ -246,7 +230,7 @@ func TestAnalyzeStopsAtTheFirstStageThatFails(t *testing.T) {
 	failingRun := request(t, target, twoAnalyzers, declared, failing)
 	var shown []source.Outcome
 	failingRun.Print = func(outcomes []source.Outcome) error { shown = outcomes; return nil }
-	result, err = run.Analyze(t.Context(), failingRun)
+	result, err := run.Analyze(t.Context(), failingRun)
 	if !errors.Is(err, refusedTS) || result == nil || result.Merged != nil || len(shown) != 2 || shown[0].Report != nil {
 		t.Errorf("Analyze(one source refused) = %+v, %v, want every outcome and no report", result, err)
 	}

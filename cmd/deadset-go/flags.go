@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
@@ -156,24 +155,12 @@ func (f *configuredFlags) parse(args []string) error {
 }
 
 // under is path read from dir, as a process running in dir opens it: unchanged
-// where empty or absolute, on dir's volume where rooted (\name), and appended to
-// dir where relative, one relative to the working directory of dir's own drive
-// (C:name with dir on C:) among them, since a process in dir has dir as that
-// drive's. One relative to another drive's working directory is unchanged: the
-// host and a process in dir inherit the same one. The append is not cleaned,
-// because a process resolves a/.. past a symbolic link a, not lexically.
+// where empty or absolute, and appended to dir where relative. The append is not
+// cleaned, because a process resolves a/.. past a symbolic link a, not lexically.
 func under(dir, path string) string {
-	if volume := filepath.VolumeName(path); volume != "" && !filepath.IsAbs(path) && strings.EqualFold(volume, filepath.VolumeName(dir)) {
-		if rest := path[len(volume):]; rest != "" {
-			return under(dir, rest)
-		}
-		return dir
-	}
 	switch {
-	case dir == "", path == "", filepath.IsAbs(path), filepath.VolumeName(path) != "":
+	case dir == "", path == "", filepath.IsAbs(path):
 		return path
-	case os.IsPathSeparator(path[0]):
-		return filepath.VolumeName(dir) + path
 	case os.IsPathSeparator(dir[len(dir)-1]):
 		return dir + path
 	}

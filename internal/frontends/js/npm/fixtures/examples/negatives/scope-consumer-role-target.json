@@ -1,4 +1,0 @@
-{
-  "target": { "path": "app" },
-  "consumers": [{ "role": "target", "path": "consumer" }]
-}

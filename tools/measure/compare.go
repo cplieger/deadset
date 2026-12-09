@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The classes a row takes. Every class but identical blocks
@@ -43,8 +45,16 @@ const (
 )
 
 // maxRowsPerTarget caps the rows one target contributes; a capped target ends
-// on one more row, which blocks like the others.
+// on one more row, which always blocks.
 const maxRowsPerTarget = 200
+
+// capSubject is the subject of the row standing for every row past
+// maxRowsPerTarget, and bothAnsweredAlike the subject of a corpus fixture
+// both sides answered with no report and the same exit and class.
+const (
+	capSubject        = "rows"
+	bothAnsweredAlike = "expect"
+)
 
 // row is one difference between two sides of one leg and target.
 type row struct {
@@ -194,7 +204,7 @@ func (c *collector) add(subject, class, before, after string) {
 	}
 	if len(c.rows) == maxRowsPerTarget {
 		c.capped = true
-		c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: "rows", Class: classChanged, Before: "", After: fmt.Sprintf("more than %d rows", maxRowsPerTarget)})
+		c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: capSubject, Class: classChanged, Before: "", After: fmt.Sprintf("more than %d rows", maxRowsPerTarget)})
 		return
 	}
 	c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: subject, Class: class, Before: before, After: after})
@@ -326,7 +336,7 @@ func compareReportExpected(c *collector, before, after *side) {
 	noAfter := after.report == nil && len(after.analyzers) == 0
 	switch {
 	case noBefore && noAfter && before.exit == after.exit && before.class == after.class:
-		c.add("expect", classMissing, expectReport, "no report on either side: exit "+after.exit+", "+after.class)
+		c.add(bothAnsweredAlike, classMissing, expectReport, "no report on either side: exit "+after.exit+", "+after.class)
 	case noAfter:
 		c.add("expect head", classCrash, expectReport, "no report: "+after.class)
 	case noBefore:
@@ -380,11 +390,20 @@ func present(ok bool) string {
 func normalizeReport(doc map[string]any) map[string]any {
 	out := cloneObject(doc)
 	delete(out, "generated_at")
+	// Only the dev set and tags to v2.0.0-dev.60 write these values; they read as the head's.
+	if out["schema_version"] == "9.0.0" {
+		out["schema_version"] = vocab.SchemaVersion
+	}
+	if out["contract_version"] == "8.0.0" {
+		out["contract_version"] = vocab.ContractVersion
+	}
 	if analyzer, ok := out["analyzer"].(map[string]any); ok {
 		delete(analyzer, "version")
-		if conformance, ok := analyzer["conformance"].(map[string]any); ok {
-			delete(conformance, "digest")
+		if accepted, ok := analyzer["schema_versions_accepted"].([]any); ok && len(accepted) == 1 && accepted[0] == "9.0.0" {
+			analyzer["schema_versions_accepted"] = stringValues(vocab.SchemaVersions())
 		}
+		// The dev set and tags to v2.0.0-dev.60 carry a conformance record; it names the build, never a finding.
+		delete(analyzer, "conformance")
 	}
 	if merged, ok := out["merged_from"].([]any); ok {
 		for _, one := range merged {
@@ -393,6 +412,14 @@ func normalizeReport(doc map[string]any) map[string]any {
 				delete(entry, "digest")
 			}
 		}
+	}
+	return out
+}
+
+func stringValues(values []string) []any {
+	out := make([]any, len(values))
+	for i, v := range values {
+		out[i] = v
 	}
 	return out
 }
@@ -463,13 +490,17 @@ func unionKeys(a, b map[string]any) []string {
 	return out
 }
 
+// confidenceProbable is the confidence G3 gives the exposed surface of a
+// consumer that did not load.
+const confidenceProbable = "probable"
+
 // confidenceRank is the contract's order of confidence; zero is a value the
 // contract does not name.
 func confidenceRank(v any) int {
 	switch v {
 	case "possible":
 		return 1
-	case "probable":
+	case confidenceProbable:
 		return 2
 	case "certain":
 		return 3

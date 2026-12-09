@@ -2,18 +2,15 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
-	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -35,13 +32,11 @@ var (
 	docsKindRow         = regexp.MustCompile("(?m)^\\| `(DS[0-9]{4})` \\|")
 	docsClassHeading    = regexp.MustCompile(`(?m)^### ([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$`)
 	docsContractVersion = regexp.MustCompile(`(?is)contract version\s+([0-9]+\.[0-9]+\.[0-9]+)`)
-	docsCorpusVersion   = regexp.MustCompile(`(?is)corpus version this analyzer answers is\s+([0-9]+\.[0-9]+\.[0-9]+)`)
-	docsFixtureCount    = regexp.MustCompile(`(?is)the run answers the\s+([0-9]+) fixtures`)
-	docsPublishedCount  = regexp.MustCompile(`(?is)which publishes\s+([0-9]+) fixtures`)
-	docsPassCount       = regexp.MustCompile(`(?is)([0-9]+) of them pass,`)
-	docsPendingCount    = regexp.MustCompile(`(?is)([0-9]+) are pending, none is a gap`)
 	docsSpecLink        = regexp.MustCompile(`github\.com/cplieger/deadset-spec/(?:blob|tree)/([^/)\s]+)/`)
 )
+
+// docsDir is the front end's documentation pages, from this package's directory.
+var docsDir = filepath.Join("..", "..", "docs", "go")
 
 // reports reports whether this analyzer reports one code: an emitter's, or the stale
 // suppression the findings pass's ledger reports as a record of its own.
@@ -186,29 +181,6 @@ func configurationKeys(t *testing.T) []string {
 	return keys
 }
 
-// TestEveryDeclaredGapIsDocumented reads the committed declared-gap file and
-// refuses a capability the conformance page does not name.
-//
-// A gap is a capability this analyzer declines, so it is the one thing about the
-// corpus run a reader needs and the page cannot derive: the file is the run's
-// answer and the page is what is read instead of it.
-func TestEveryDeclaredGapIsDocumented(t *testing.T) {
-	t.Parallel()
-
-	gaps, declared := docsDeclaredGaps(t)
-	if !declared {
-		t.Log("no declared-gap file is committed yet, so no gap is asserted against docs/conformance.md")
-		return
-	}
-	page := docPage(t, "conformance.md")
-	for _, gap := range gaps {
-		if !strings.Contains(page, gap.Capability) {
-			t.Errorf("docs/conformance.md names no gap %s, which conformance.json declares for the fixture %s",
-				gap.Capability, gap.Fixture)
-		}
-	}
-}
-
 // TestTheDocumentedContractVersionIsTheOneImplemented refuses a conformance page
 // stating a contract version other than the one this analyzer implements.
 //
@@ -228,100 +200,19 @@ func TestTheDocumentedContractVersionIsTheOneImplemented(t *testing.T) {
 	}
 }
 
-// TestEveryContractLinkNamesTheImplementedRelease refuses a link into the
-// contract's repository pinned to any tag but the release of the contract
-// version this analyzer implements, so a page never sends a reader to the rules
-// of another version.
-func TestEveryContractLinkNamesTheImplementedRelease(t *testing.T) {
+// TestNoPageLinksAContractOutsideThisRepository refuses a link into the
+// contract's former repository: the contract this analyzer implements is the
+// one under contract/, and a tag there holds another version's rules.
+func TestNoPageLinksAContractOutsideThisRepository(t *testing.T) {
 	t.Parallel()
 
 	pages, err := filepath.Glob(filepath.Join(docsDir, "*.md"))
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("Setup: glob docs/*.md = %v, %v", pages, err)
 	}
-	linked := 0
 	for _, page := range pages {
 		for _, tag := range matched(docsSpecLink, docPage(t, filepath.Base(page))) {
-			linked++
-			if want := "v" + vocab.ContractVersion; tag != want {
-				t.Errorf("docs/%s links the contract at %s, want %s, the release this analyzer implements", filepath.Base(page), tag, want)
-			}
-		}
-	}
-	if linked == 0 {
-		t.Fatal("no page links the contract's repository, so this test pins nothing")
-	}
-}
-
-// TestTheDocumentedCorpusVersionIsTheOneAnswered refuses a conformance page stating
-// a corpus version other than the one this analyzer answers.
-//
-// It is the second version the page carries, and the one a reader compares a
-// published corpus against: a gap declared against one major says nothing about
-// another, so a page naming the wrong one misdescribes every gap under it.
-func TestTheDocumentedCorpusVersionIsTheOneAnswered(t *testing.T) {
-	t.Parallel()
-
-	stated := matched(docsCorpusVersion, docPage(t, "conformance.md"))
-	if len(stated) != 1 {
-		t.Fatalf("docs/conformance.md states the corpus version %v, want exactly one statement of it", stated)
-	}
-	if stated[0] != vocab.CorpusVersion {
-		t.Errorf("docs/conformance.md states corpus version %s, want %s, which this analyzer answers",
-			stated[0], vocab.CorpusVersion)
-	}
-}
-
-// TestTheDocumentedCorpusCountsAreTheOnesAnswered refuses a conformance page
-// stating a count other than the one it names: the fixtures the pinned
-// corpus publishes, and the fixtures, passes and pending rows the committed
-// results document records.
-//
-// The counts are what a reader compares a published corpus against, and they move
-// with every corpus release and every rule the analyzer comes to meet, which the
-// pages and the record move in together.
-func TestTheDocumentedCorpusCountsAreTheOnesAnswered(t *testing.T) {
-	t.Parallel()
-
-	var document struct {
-		Totals struct {
-			Fixtures int `json:"fixtures"`
-			Pass     int `json:"pass"`
-			Pending  int `json:"pending"`
-		} `json:"totals"`
-	}
-	path := filepath.Join(frontendDir, conformanceResultsFile)
-	body, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("Setup: read %s: %v", path, err)
-	}
-	if err := json.Unmarshal(body, &document); err != nil {
-		t.Fatalf("Setup: decode %s: %v", path, err)
-	}
-	published, err := corpus.Names(contract.Corpus())
-	if err != nil {
-		t.Fatalf("Setup: corpus.Names: %v", err)
-	}
-	conformance := docPage(t, "conformance.md")
-	counts := []struct {
-		page, text, count string
-		expression        *regexp.Regexp
-		want              int
-	}{
-		{"docs/conformance.md", conformance, "published fixtures", docsPublishedCount, len(published)},
-		{"docs/conformance.md", conformance, "fixtures", docsFixtureCount, document.Totals.Fixtures},
-		{"docs/conformance.md", conformance, "passing fixtures", docsPassCount, document.Totals.Pass},
-		{"docs/conformance.md", conformance, "pending fixtures", docsPendingCount, document.Totals.Pending},
-	}
-	for _, c := range counts {
-		stated := matched(c.expression, c.text)
-		if len(stated) != 1 {
-			t.Errorf("%s states the count of %s %v, want exactly one statement of it", c.page, c.count, stated)
-			continue
-		}
-		if want := strconv.Itoa(c.want); stated[0] != want {
-			t.Errorf("%s states %s %s, want %s, which the pinned corpus and %s record",
-				c.page, stated[0], c.count, want, conformanceResultsFile)
+			t.Errorf("docs/%s links the contract's former repository at %s, want a link to this repository's contract/", filepath.Base(page), tag)
 		}
 	}
 }
@@ -356,39 +247,4 @@ func matched(expression *regexp.Regexp, page string) []string {
 	}
 	slices.Sort(found)
 	return slices.Compact(found)
-}
-
-// declaredGap is one row of the committed declared-gap file: the capability this
-// analyzer declines, and the fixture it is declined for.
-type declaredGap struct {
-	Capability string `json:"capability"`
-	Fixture    string `json:"fixture"`
-}
-
-// docsDeclaredGaps reads the declared-gap file at the repository root and returns
-// its rows, and whether the file is there at all.
-//
-// The file is the conformance run's to write and this page's to describe, and the
-// two land in either order, so an absent file answers false rather than failing: the
-// assertion above binds from the moment the file exists.
-func docsDeclaredGaps(t *testing.T) ([]declaredGap, bool) {
-	t.Helper()
-
-	// The name the run commits the declarations under, beside the front end's
-	// conformance record.
-	path := filepath.Join(frontendDir, "conformance.json")
-	body, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, false
-	}
-	if err != nil {
-		t.Fatalf("Setup: read %s: %v", path, err)
-	}
-	var document struct {
-		Gaps []declaredGap `json:"gaps"`
-	}
-	if err := json.Unmarshal(body, &document); err != nil {
-		t.Fatalf("Setup: decode %s: %v", path, err)
-	}
-	return document.Gaps, true
 }

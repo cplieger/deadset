@@ -23,7 +23,7 @@ function stringsOf(value: unknown, into: Set<string>): void {
   }
 }
 
-/** Every `pattern` a schema of the Contract copy holds, and every key pattern of its setting table. */
+/** Every `pattern` a schema of the Contract holds, and every key pattern of its setting table. */
 function contractPatterns(): readonly string[] {
   const found = new Set<string>();
   const walk = (value: unknown): void => {
@@ -57,7 +57,7 @@ function jsonFiles(dir: string): readonly string[] {
   });
 }
 
-/** The strings the Contract copy's documents and vectors hold: values every pattern meets. */
+/** The strings the Contract's documents and vectors hold: values every pattern meets. */
 const SAMPLES: readonly string[] = (() => {
   const held = new Set<string>();
   for (const file of [...jsonFiles(fixture("contract")), ...jsonFiles(fixture("vectors"))]) {
@@ -82,7 +82,7 @@ const EDGES = [
 const PATTERNS = [...contractPatterns(), REF_SHAPE, ...REF_EXPRESSIONS, PATH_EXPRESSION];
 
 describe("expression", () => {
-  it("compiles every pattern the Contract copy publishes", () => {
+  it("compiles every pattern the Contract publishes", () => {
     expect(contractPatterns().length).toBeGreaterThan(10);
     for (const source of PATTERNS) {
       expect(() => new Expression(source), source).not.toThrow();

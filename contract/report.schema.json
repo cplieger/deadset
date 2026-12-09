@@ -87,9 +87,9 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "The version of this schema the document is written to. A merge admits a report whose schema_version is in the range the caller accepts and refuses one that is not, naming both; contract.json's schema_versions lists every value this contract version admits.",
+      "description": "The version of this schema the document is written to, a value of contract.json schema_versions, which lists every value this contract version admits.",
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+      "enum": ["10.0.0"]
     },
     "contract_version": {
       "description": "The contract version the product named in analyzer implements, as contract.json's contract_version spells it, and the same value that product names in its resolved configuration. It is stated once, here, so a merged report carries the merging product's version and an input report's stays in that input report.",
@@ -97,10 +97,10 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "analyzer": {
-      "description": "The product that wrote this document: an analyzer for a report of one analysis, the merging product for a merged report. A merge refuses an input report whose conformance block is absent or whose conformance result is not pass, naming the analyzer, so the block is required rather than optional.",
+      "description": "The product that wrote this document: an analyzer for a report of one analysis, the merging product for a merged report.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "languages", "schema_versions_accepted", "conformance"],
+      "required": ["name", "version", "languages", "schema_versions_accepted"],
       "properties": {
         "name": {
           "description": "The product's name: lowercase words joined by single hyphens. It is the last component of the canonical key, the name a declared gap and a stale-suppression record carry when a merge keeps them, and the name a merge states when it refuses a report.",
@@ -122,36 +122,13 @@
           }
         },
         "schema_versions_accepted": {
-          "description": "Every schema_version the product reads. An analyzer names the versions it can decode; a merge names the range it admitted its input reports under, so a reader of a merged report knows which versions the admission step allowed.",
+          "description": "Every schema_version the product reads: contract.json's schema_versions.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
           "items": {
             "type": "string",
             "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-          }
-        },
-        "conformance": {
-          "description": "The product's result over the conformance corpus, copied from the results document its corpus runner wrote. A product whose result is not pass is refused before it runs.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["corpus_version", "result", "digest"],
-          "properties": {
-            "corpus_version": {
-              "description": "The corpus_version of corpus.json the product answered.",
-              "type": "string",
-              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-            },
-            "result": {
-              "description": "The product's result over the whole corpus: fail when any fixture failed, pass otherwise. A declared gap never lowers it.",
-              "type": "string",
-              "enum": ["pass", "fail"]
-            },
-            "digest": {
-              "description": "sha256: followed by the lowercase hexadecimal SHA-256 of the bytes of the results document the corpus runner wrote, so a reader holding that file recomputes it.",
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
-            }
           }
         }
       }
@@ -629,7 +606,7 @@
       }
     },
     "declared_gaps": {
-      "description": "Every capability the product declines, one row per fixture and capability, copied from the declared-gap file the product commits. The rows are ordered by the canonical key, for which a gap supplies no path, line, column, code or symbol reference and only the name of the analyzer whose report carried it; rows equal on every component are ordered by the bytewise comparison of their compact encodings in the property order of this schema, which is fixture, then symbol, then capability. A merge carries every row from every input report without deduplication.",
+      "description": "Every capability the product declines, one row per fixture and capability. No product built from this repository declares a gap, so its own report holds none; a merge still carries the rows of a provider's report. The rows are ordered by the canonical key, for which a gap supplies no path, line, column, code or symbol reference and only the name of the analyzer whose report carried it; rows equal on every component are ordered by the bytewise comparison of their compact encodings in the property order of this schema, which is fixture, then symbol, then capability. A merge carries every row from every input report without deduplication.",
       "type": "array",
       "items": {
         "type": "object",

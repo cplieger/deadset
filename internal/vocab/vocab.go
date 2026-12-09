@@ -306,12 +306,6 @@ func SchemaVersions() []string {
 	return slices.Clone(schemaVersions)
 }
 
-// FactsVersions returns every facts document version the Contract lists, in
-// ascending order; [FactsVersion] is the last.
-func FactsVersions() []string {
-	return slices.Clone(factsVersions)
-}
-
 // Languages returns every language the vocabularies name, in their order.
 func Languages() []Language { return slices.Clone(languages) }
 
@@ -339,9 +333,6 @@ type Option struct {
 	Setting string
 	Summary string
 }
-
-// Options returns every option cli.json declares, in its order.
-func Options() []Option { return slices.Clone(options) }
 
 // OptionOf returns the option of one name, and false for one cli.json does
 // not declare.

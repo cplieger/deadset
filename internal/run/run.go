@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,10 +53,6 @@ func Streamed(format vocab.Format) bool {
 
 // Request is one analysis.
 type Request struct {
-	// Diagnostics receives what a source's handshake prints on its standard
-	// error.
-	Diagnostics io.Writer
-
 	Resolved *config.Resolved
 
 	// Scope is the declared scope, whose target is the target root.
@@ -76,7 +71,7 @@ type Request struct {
 
 	// Open makes the source of one planned source, run in dir; nil opens the
 	// analyzer process its provider entry names.
-	Open func(planned *plan.Source, dir string, diagnostics io.Writer) (source.Source, error)
+	Open func(planned *plan.Source, dir string) (source.Source, error)
 
 	// Root is the target root, which every position of a report is relative
 	// to and which a rendering reads source lines below.
@@ -134,17 +129,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 	if err != nil {
 		return result, err
 	}
-	accepted := vocab.SchemaVersions()
-	var refused []error
-	for i := range sources {
-		if refusal := sources[i].Admit(ctx, handed[i].entry, accepted); refusal != nil {
-			refused = append(refused, refusal)
-		}
-	}
-	if len(refused) > 0 {
-		return result, errors.Join(refused...)
-	}
-	outcomes, err := source.Run(ctx, sources, files(handed), planned.Detected)
+	outcomes, err := source.Run(ctx, sources, handed, planned.Detected)
 	last := planned
 	if err == nil {
 		last, err = narrow(ctx, &narrowing{in: in, tree: census, planned: planned, dir: dir, resolved: req.Resolved, sources: sources}, outcomes)
@@ -155,7 +140,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if result.Merged, err = merged(outcomes, last, accepted, req.Version, req.Resolved.Config.MinConfidence); err != nil {
+	if result.Merged, err = merged(outcomes, last, req.Version, req.Resolved.Config.MinConfidence); err != nil {
 		return result, err
 	}
 	result.Failing = policy.Apply(result.Merged, &policy.Options{
@@ -202,8 +187,8 @@ func runDirectory(path string) (*rundir.Dir, error) {
 func open(req *Request, planned *plan.Plan) ([]source.Source, error) {
 	opener := req.Open
 	if opener == nil {
-		opener = func(planned *plan.Source, dir string, diagnostics io.Writer) (source.Source, error) {
-			return source.Open(planned, dir, diagnostics)
+		opener = func(planned *plan.Source, dir string) (source.Source, error) {
+			return source.Open(planned, dir)
 		}
 	}
 	sources := make([]source.Source, len(planned.Sources))
@@ -214,7 +199,7 @@ func open(req *Request, planned *plan.Plan) ([]source.Source, error) {
 			continue
 		}
 		var err error
-		if sources[i], err = opener(&planned.Sources[i], planned.Dir, req.Diagnostics); err != nil {
+		if sources[i], err = opener(&planned.Sources[i], planned.Dir); err != nil {
 			failures = append(failures, err)
 		}
 	}
@@ -245,24 +230,9 @@ func readerView(planned *plan.Plan) (root, identity string, analyzed []vocab.Lan
 	return filepath.ToSlash(root), target.ID, analyzed
 }
 
-// handedFiles is one source's files in the run directory.
-type handedFiles struct {
-	entry rundir.Entry
-	files source.Files
-}
-
-// files is the files of every handed source, in order.
-func files(handed []handedFiles) []source.Files {
-	paths := make([]source.Files, len(handed))
-	for i := range handed {
-		paths[i] = handed[i].files
-	}
-	return paths
-}
-
 // prepare writes the run's scope document and, per source, its configuration
-// and any scope document of its own.
-func prepare(ctx context.Context, dir *rundir.Dir, resolved *config.Resolved, planned *plan.Plan, sources []source.Source) ([]handedFiles, error) {
+// and any scope document of its own, and returns each source's files in order.
+func prepare(ctx context.Context, dir *rundir.Dir, resolved *config.Resolved, planned *plan.Plan, sources []source.Source) ([]source.Files, error) {
 	whole, err := planned.Scope.Encode()
 	if err != nil {
 		return nil, err
@@ -270,7 +240,7 @@ func prepare(ctx context.Context, dir *rundir.Dir, resolved *config.Resolved, pl
 	if err := dir.WriteScope(ctx, whole); err != nil {
 		return nil, err
 	}
-	handed := make([]handedFiles, len(sources))
+	handed := make([]source.Files, len(sources))
 	for i := range sources {
 		entry, err := dir.Entry(sources[i].Name())
 		if err != nil {
@@ -286,7 +256,7 @@ func prepare(ctx context.Context, dir *rundir.Dir, resolved *config.Resolved, pl
 // hand writes one source's configuration, the split of resolved for its
 // languages, or for an in-process reader every key its language reads, and
 // its own scope document where it has one.
-func hand(ctx context.Context, dir *rundir.Dir, entry rundir.Entry, resolved *config.Resolved, planned *plan.Source) (handedFiles, error) {
+func hand(ctx context.Context, dir *rundir.Dir, entry rundir.Entry, resolved *config.Resolved, planned *plan.Source) (source.Files, error) {
 	var split []byte
 	var err error
 	if planned.InProcess {
@@ -295,19 +265,19 @@ func hand(ctx context.Context, dir *rundir.Dir, entry rundir.Entry, resolved *co
 		split, err = resolved.Split(planned.Languages...)
 	}
 	if err != nil {
-		return handedFiles{}, err
+		return source.Files{}, err
 	}
 	if err := entry.WriteConfig(ctx, split); err != nil {
-		return handedFiles{}, err
+		return source.Files{}, err
 	}
 	scopePath := dir.Scope()
 	if planned.Scope != nil {
 		encoded, err := planned.Scope.Encode()
 		if err != nil {
-			return handedFiles{}, err
+			return source.Files{}, err
 		}
 		if err := entry.WriteScope(ctx, encoded); err != nil {
-			return handedFiles{}, err
+			return source.Files{}, err
 		}
 		scopePath = entry.Scope()
 	}
@@ -315,7 +285,7 @@ func hand(ctx context.Context, dir *rundir.Dir, entry rundir.Entry, resolved *co
 	if planned.Facts || planned.InProcess {
 		files.Facts = entry.Facts()
 	}
-	return handedFiles{entry: entry, files: files}, nil
+	return files, nil
 }
 
 // narrowing is what [narrow] reads of a run whose sources have produced.
@@ -378,7 +348,7 @@ func narrow(ctx context.Context, n *narrowing, outcomes []source.Outcome) (*plan
 	}
 	// Not detected: each of these found a program before, so a no-program
 	// now is a failure and leaves out nothing more.
-	reran, err := source.Run(ctx, sources, files(handed), false)
+	reran, err := source.Run(ctx, sources, handed, false)
 	for j, i := range at {
 		outcomes[i] = reran[j]
 	}
@@ -440,7 +410,7 @@ func handedScope(p *plan.Plan, s *plan.Source) *scope.Document {
 // is, the report merged from none over last's target, under the run's minimum
 // confidence. Facts are merged only where last keeps the schema reader, so a
 // run that left the schema language out merges as one that never had it.
-func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, version string, minimum vocab.Class) (*report.Report, error) {
+func merged(outcomes []source.Outcome, last *plan.Plan, version string, minimum vocab.Class) (*report.Report, error) {
 	read := slices.ContainsFunc(last.Sources, func(s plan.Source) bool { return s.InProcess })
 	inputs := make([]merge.Input, 0, len(outcomes))
 	for i := range outcomes {
@@ -452,20 +422,15 @@ func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, versi
 			inputs = append(inputs, in)
 		}
 	}
-	conformance, err := merge.Conformance()
-	if err != nil {
-		return nil, err
-	}
 	caller := &merge.Caller{
 		SchemaVersion:   vocab.SchemaVersion,
 		ContractVersion: vocab.ContractVersion,
 		Name:            Product,
 		Version:         version,
 		MinConfidence:   minimum,
-		Conformance:     conformance,
 	}
 	if len(inputs) > 0 {
-		return merge.Merge(inputs, accepted, caller)
+		return merge.Merge(inputs, caller)
 	}
 	// The root is relative to the directory every analyzer runs in, as an
 	// analyzer's report names it.
@@ -473,7 +438,7 @@ func merged(outcomes []source.Outcome, last *plan.Plan, accepted []string, versi
 	if err != nil {
 		return nil, err
 	}
-	return merge.None(accepted, caller, report.Target{Root: filepath.ToSlash(root), Identity: last.Scope.Target.ID}), nil
+	return merge.None(caller, report.Target{Root: filepath.ToSlash(root), Identity: last.Scope.Target.ID}), nil
 }
 
 // writeFiles writes every rendering the formats name that is a file beside

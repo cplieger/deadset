@@ -14,15 +14,10 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 )
 
 const contractPath = "contract/contract.json"
-
-// contractVersionExempt is the one committed document that names a version this
-// contract does not admit: its whole job is to be the report a caller refuses on
-// admission, so it stays at the contract version and the schema version it was
-// written against.
-const contractVersionExempt = "vectors/merge/schema-version-out-of-range/inputs/00-go.json"
 
 // contractDocument mirrors contract/contract.json; an unknown key fails the
 // decode.
@@ -106,12 +101,9 @@ func TestContractVersionsAreTheOnesEveryCommittedDocumentNames(t *testing.T) {
 		t.Fatalf("Setup: %s schema_versions = %v, want at least one admitted report shape", contractPath, published.SchemaVersions)
 	}
 	documents := map[string]versionedDocument{}
-	maps.Copy(documents, contractVersionedDocuments(t, contract.Examples(), "examples"))
+	maps.Copy(documents, contractVersionedDocuments(t, contracttest.Examples(), "examples"))
 	maps.Copy(documents, contractVersionedDocuments(t, contract.Vectors(), "vectors"))
 	for _, p := range slices.Sorted(maps.Keys(documents)) {
-		if p == contractVersionExempt {
-			continue
-		}
 		doc := documents[p]
 		t.Run(caseName(strings.TrimSuffix(p, path.Ext(p))), func(t *testing.T) {
 			if doc.ContractVersion != "" && doc.ContractVersion != published.ContractVersion {

@@ -12,7 +12,6 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 )
 
 func at(path string, line int) wirePosition { return wirePosition{Path: path, Line: line} }
@@ -230,7 +230,7 @@ func TestConfiguredDeclarationsAreEntriesOfTheirKey(t *testing.T) {
 		if err != nil {
 			t.Fatalf("configOf(%s) = %v", fixture.Name, err)
 		}
-		if err := Validate("contract/config.schema.json", data); err != nil {
+		if err := validateDocument("contract/config.schema.json", data); err != nil {
 			t.Errorf("the configuration written for %s does not meet the configuration schema: %v", fixture.Name, err)
 		}
 	}
@@ -241,7 +241,7 @@ func TestConfiguredDeclarationsAreEntriesOfTheirKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if Validate("contract/config.schema.json", data) == nil {
+	if validateDocument("contract/config.schema.json", data) == nil {
 		t.Error("the configuration of an entry carrying two shapes meets the schema, want it refused")
 	}
 }
@@ -264,53 +264,33 @@ func TestRetainedListingReadsEachDeclarationsSiteAndClasses(t *testing.T) {
 	}
 }
 
-func TestDecideGapsARowADeclaredGapCovers(t *testing.T) {
-	row := &Row{Symbol: "DeadExport", Report: "DS1001"}
-	gaps := []GapRow{{Fixture: "f", Capability: "DS1001", Reason: "r"}}
-	got := ExpectationResult{Symbol: row.Symbol}
-	if decide(row, &got, gaps, "f"); got.Result != gap || got.Message != StaleGap {
-		t.Errorf("decide(an answered row under a gap) = %+v, want a gap with the stale-gap message", got)
+func TestDecideFailsARowTheSecondPhaseDidNotSilence(t *testing.T) {
+	answered := ExpectationResult{Symbol: "DeadExport"}
+	if decide(&answered); answered.Result != Pass {
+		t.Errorf("decide(an answered row) = %+v, want a pass", answered)
 	}
-	failed := ExpectationResult{Symbol: row.Symbol, Suppression: &Suppression{Suppressed: false}}
-	if decide(row, &failed, nil, "f"); failed.Result != Fail || !strings.Contains(failed.Message, "suppressed is false") {
+	failed := ExpectationResult{Symbol: "DeadExport", Suppression: &Suppression{Suppressed: false}}
+	if decide(&failed); failed.Result != Fail || !strings.Contains(failed.Message, "suppressed is false") {
 		t.Errorf("decide(a row the second phase did not silence) = %+v, want a failure naming the phase", failed)
 	}
 }
 
-func TestCheckCoverageRefusesATwoLanguageRuleNoTwoLanguageFixtureCites(t *testing.T) {
-	rules := ruleLanguages{"roots.1": {"go", "ts"}, "references-go.1": {"go"}}
-	fixture := func(name string, languages []string, pending string, rules ...string) Fixture {
-		return Fixture{Name: name, Expect: Expectation{Name: name, Languages: languages, Pending: pending, Rules: rules}}
-	}
-	cases := []struct {
-		name     string
-		fixtures []Fixture
-		want     error
-	}{
-		{name: "a_two_language_fixture", fixtures: []Fixture{fixture("a", []string{"go", "ts"}, "", "roots.1"), fixture("b", []string{"go"}, "", "roots.1")}},
-		{name: "one_language_alone", fixtures: []Fixture{fixture("a", []string{"go"}, "", "roots.1")}, want: errRuleOneLanguage},
-		{name: "pending_alone", fixtures: []Fixture{fixture("a", []string{"go"}, "the rule lands later", "roots.1")}},
-		{name: "a_rule_of_one_language", fixtures: []Fixture{fixture("a", []string{"go"}, "", "references-go.1")}},
-		{name: "a_rule_of_another_language", fixtures: []Fixture{fixture("a", []string{"ts"}, "", "references-go.1")}, want: errRuleLanguageMissing},
-		{name: "an_unknown_rule", fixtures: []Fixture{fixture("a", []string{"go"}, "", "roots.99")}, want: errUnknownRule},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := errors.Join(checkCoverage(tc.fixtures, rules)...)
-			if tc.want == nil && got != nil || tc.want != nil && !errors.Is(got, tc.want) {
-				t.Errorf("checkCoverage(%s) = %v, want %v", tc.name, got, tc.want)
-			}
-		})
-	}
-	read, err := readRules()
+func TestCheckRulesRefusesARuleIDNoAnalysisPageStates(t *testing.T) {
+	rules, err := readRules()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if langs := read["confidence.23"]; !slices.Equal(langs, []string{"go", "ts"}) {
-		t.Errorf("readRules()[confidence.23] = %v, want every language", langs)
+	if !rules["confidence.23"] || !rules["references-go.1"] {
+		t.Fatalf("readRules() = %d ids, want confidence.23 and references-go.1 among them", len(rules))
 	}
-	if langs := read["references-go.1"]; !slices.Equal(langs, []string{"go"}) {
-		t.Errorf("readRules()[references-go.1] = %v, want go alone", langs)
+	cited := func(ids ...string) []Fixture {
+		return []Fixture{{Name: "a", Expect: Expectation{Name: "a", Languages: []string{"go"}, Rules: ids}}}
+	}
+	if errs := checkRules(cited("confidence.23", "references-go.1"), rules); len(errs) != 0 {
+		t.Errorf("checkRules(stated ids) = %v, want none", errs)
+	}
+	if got := errors.Join(checkRules(cited("roots.99"), rules)...); !errors.Is(got, errUnknownRule) {
+		t.Errorf("checkRules(roots.99) = %v, want %v", got, errUnknownRule)
 	}
 }
 
@@ -584,9 +564,6 @@ func TestSetupFailureDifferenceHoldsTheRunToOneClassLine(t *testing.T) {
 }
 
 func TestRunCasesRunsTheTreeStubsAndInterruptsAtTheMarker(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows delivers no interrupt to another process; unrunnable's table holds the case unsupported there")
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	vectors := fstest.MapFS{
@@ -607,7 +584,6 @@ func TestRunCasesStartsAStubAsItsDocumentAnswers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	stub := `{
-		"describe": {"stderr": ["described"], "stdout": "describe.json"},
 		"arms": [
 			{"when": {"flag": "refuse"}, "stderr": ["handed {arg}"], "exit": 2},
 			{"when": {"scope_contains": "/again/"}, "stderr": ["again"], "exit": 5},
@@ -617,7 +593,6 @@ func TestRunCasesStartsAStubAsItsDocumentAnswers(t *testing.T) {
 	}`
 	tree := map[string]string{
 		"bin/tool":            stub,
-		"bin/describe.json":   `{"name": "stub"}`,
 		"bin/out.txt":         "printed",
 		"bin/report.json":     `{"identity": "IDENTITY"}`,
 		"scope.json":          `{"target": {"id": "scoped.example"}}`,
@@ -625,7 +600,6 @@ func TestRunCasesStartsAStubAsItsDocumentAnswers(t *testing.T) {
 		"unscoped/scope.json": `{"target": {}}`,
 	}
 	cases := map[string]string{
-		"describe":         `"argv": ["describe"], "expect": {"exit": 0, "stdout_contains": ["{\"name\": \"stub\"}"], "stderr_contains": ["described\n"]}`,
 		"refuse":           `"argv": ["analyze", "--refuse=yes"], "expect": {"exit": 2, "stderr_contains": ["handed --refuse=yes\n"]}`,
 		"again":            `"argv": ["analyze", "--scope=@TARGET@/again/scope.json"], "expect": {"exit": 5, "stderr_contains": ["again\n"]}`,
 		"scoped":           `"argv": ["analyze", "--scope=@TARGET@/scope.json", "--report=@OUT@/r.json"], "expect": {"exit": 4, "stdout_contains": ["printed"], "files_contain": {"@OUT@/r.json": ["\"identity\": \"scoped.example\""], "@TARGET@/touched": [""]}}`,
@@ -652,7 +626,7 @@ func TestRunCasesStartsAStubAsItsDocumentAnswers(t *testing.T) {
 func TestRunCasesRefusesAStubDocumentTheProgramCannotRun(t *testing.T) {
 	for name, doc := range map[string]string{
 		"an unknown member":            `{"arms": [{"exit": 0, "shell": "echo"}]}`,
-		"no arm":                       `{"describe": {"stdout": "describe.json"}}`,
+		"no arm":                       `{"arms": []}`,
 		"a condition naming no test":   `{"arms": [{"when": {}, "exit": 0}]}`,
 		"a condition naming two tests": `{"arms": [{"when": {"flag": "a", "scope_contains": "b"}, "exit": 0}]}`,
 	} {
@@ -759,11 +733,11 @@ func readerFixture() *Fixture {
 // files a process writes, and a fixture naming facts entries hands each form
 // --facts and answers the entries from the document written there.
 func TestRunAnswersAnInProcessProductAndHandsEveryProductFacts(t *testing.T) {
-	reportDoc, err := contract.Examples().ReadFile("examples/reports/proto-reader.json")
+	reportDoc, err := contracttest.Examples().ReadFile("examples/reports/proto-reader.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	factsDoc, err := contract.Examples().ReadFile("examples/facts/proto-reader.json")
+	factsDoc, err := contracttest.Examples().ReadFile("examples/facts/proto-reader.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -833,28 +807,6 @@ func TestCopyTreeWritesTheTargetInATreeFileAsAJSONStringHoldsIt(t *testing.T) {
 	}
 	if err := json.Unmarshal(data, &doc); err != nil || filepath.Clean(doc.Target.Path) != filepath.Join(dir, "lib") {
 		t.Errorf("copyTree wrote %s (decode: %v), want a JSON document naming %s", data, err, filepath.Join(dir, "lib"))
-	}
-}
-
-func TestACaseNeedingAnInterruptToAProcessIsUnsupportedOnWindows(t *testing.T) {
-	inProcess := Analyzer{InProcess: func(context.Context, string, []string) ([]byte, string, int) { return nil, "", 0 }}
-	tests := []struct {
-		name, goos string
-		c          Case
-		analyzer   Analyzer
-		want       string
-	}{
-		{"stubs on windows", "windows", Case{Stubs: []string{"bin/go"}}, Analyzer{}, ""},
-		{"an interrupt to a process on windows", "windows", Case{Interrupt: "@TARGET@/started"}, Analyzer{}, "no interrupt"},
-		{"an interrupt in process on windows", "windows", Case{Interrupt: "@TARGET@/started"}, inProcess, ""},
-		{"stubs and an interrupt on darwin", "darwin", Case{Stubs: []string{"bin/go"}, Interrupt: "@TARGET@/started"}, Analyzer{}, ""},
-		{"a plain case on windows", "windows", Case{}, Analyzer{}, ""},
-	}
-	for _, tc := range tests {
-		got := unrunnable(&tc.c, &tc.analyzer, tc.goos)
-		if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
-			t.Errorf("unrunnable(%s) = %q, want %q", tc.name, got, tc.want)
-		}
 	}
 }
 

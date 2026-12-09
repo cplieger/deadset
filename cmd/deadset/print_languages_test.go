@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -80,7 +79,7 @@ func decodedCensus(t *testing.T, printed string) printedCensus {
 // opened is a command whose analyze records every planned source it is asked
 // to open, and opens none, so the run ends before any analyzer runs.
 func opened(planned *[]printedAnalyzer) *command {
-	return &command{open: func(p *plan.Source, _ string, _ io.Writer) (source.Source, error) {
+	return &command{open: func(p *plan.Source, _ string) (source.Source, error) {
 		languages := make([]string, len(p.Languages))
 		for i, l := range p.Languages {
 			languages[i] = string(l)
@@ -198,6 +197,24 @@ func TestPrintLanguagesNamesTheSourceOfAConfiguredLanguage(t *testing.T) {
 		t.Fatalf("print-languages = %d, want %d\nstderr: %s", printed.code, vocab.ExitClean, printed.stderr)
 	}
 	want := []printedLanguage{{"ts", "repository: " + filepath.Join(target, "deadset.json")}}
+	if got := decodedCensus(t, printed.stdout); !slices.Equal(got.Languages, want) {
+		t.Errorf("print-languages languages = %+v, want %+v", got.Languages, want)
+	}
+}
+
+// A go.mod whose require line the go command refuses still gives the census:
+// the module's name is the Go analyzer's to read, and its defect is the
+// analyzer's to report.
+func TestPrintLanguagesNamesAModuleWhoseGoModTheGoCommandRefuses(t *testing.T) {
+	t.Parallel()
+
+	target, _ := goTarget(t, both, "")
+	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n\nrequire example.com/x\n"))
+	printed := printLanguages(t, target)
+	if printed.code != vocab.ExitClean || printed.stderr != "" {
+		t.Fatalf("print-languages = %d, stderr %q, want %d and nothing on stderr", printed.code, printed.stderr, vocab.ExitClean)
+	}
+	want := []printedLanguage{{"go", "detected"}}
 	if got := decodedCensus(t, printed.stdout); !slices.Equal(got.Languages, want) {
 		t.Errorf("print-languages languages = %+v, want %+v", got.Languages, want)
 	}

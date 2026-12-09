@@ -32,7 +32,7 @@ A declaration is reported only when it is dead in every project that holds it.
 
 ## How it finds references
 
-The analysis takes an inventory of every declaration a project's own files hold, down to class and type members. It then resolves every reference over that inventory in one pass, through the compiler's type information rather than a text search. The pass resolves each file's identifiers in batches, and [Batch-cap calibration](batch-cap-calibration.md) is the measurement behind the batch size.
+The analysis takes an inventory of every declaration a project's own files hold, down to class and type members. It then resolves every reference over that inventory in one pass, through the compiler's type information rather than a text search. The pass resolves each file's identifiers in batches of a bounded size.
 
 A test file that no discovered compiler configuration includes joins the nearest one at or above it, `tsconfig.json` first, and is analyzed with its options. It joins none when a `package.json` sits below that configuration's directory, in the test file's directory or one between them. Such a file belongs to another package. A test file with no such configuration, or outside every project `analysis.configurations` names, is still read for the modules it imports, without type information. A helper only such a test imports is then not reported as unused.
 

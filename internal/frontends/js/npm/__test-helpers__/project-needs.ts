@@ -9,7 +9,8 @@ import { discoverProjects } from "../src/load/discover.ts";
 import { inventory } from "../src/inventory/enumerate.ts";
 import { relativePath } from "../src/paths.ts";
 import { scopeForDir } from "../src/scope.ts";
-import { openEngine, runSession, type Engine } from "../src/session.ts";
+import { openEngine, type Engine } from "../src/session.ts";
+import { runSession } from "./session.ts";
 
 /** The bound on one case, each of which loads a whole project. */
 export const LOAD_TIMEOUT = 60_000;

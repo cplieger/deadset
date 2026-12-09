@@ -1,6 +1,6 @@
 # Issue kinds
 
-deadset-go reports 29 of the 33 issue kinds the deadset contract declares. This page states, per code, what this analyzer reports under it and what it treats as a use, so a reader can tell why a symbol was reported and why a symbol was not. The vocabulary itself, the code space and the fields a finding carries are stated once in the contract's [issue kinds page](https://github.com/cplieger/deadset-spec/blob/v8.0.0/docs/kinds.md), which this page does not restate.
+deadset-go reports 29 of the 33 issue kinds the deadset contract declares. This page states, per code, what this analyzer reports under it and what it treats as a use, so a reader can tell why a symbol was reported and why a symbol was not. The vocabulary itself, the code space and the fields a finding carries are stated once in the contract's [issue kinds page](../kinds.md), which this page does not restate.
 
 Every kind is enabled by default and every kind declares the confidence ceiling `certain`. `Severity` is what a finding does to the run. A `deny` finding fails it and a `warn` finding does not. `Fixability` is what a mechanical edit may do with the finding. A `deletable` finding's declaration can be removed, a `narrowable` one's visibility reduced, a `manual` one is for a maintainer to decide, and nothing mechanical acts on a `none` one. A configuration changes a severity by code or by two-digit family prefix, as [Configuration and invocation](configuration.md#settings) describes.
 
@@ -282,5 +282,3 @@ Every configured root and every configured root pattern that named no symbol of 
 | `DS1503` | `redundant-export-keyword` | The kind applies to TypeScript and JavaScript, which this analyzer does not read. |
 | `DS9005` | `stale-cross-language-edge` | An edge has two sides and this analyzer evaluates one. It publishes its side as an edge evaluation and the orchestrator's merge reports the code. |
 | `DS9006` | `unmatched-configured-declaration` | The configuration keys whose entries name a declaration are the TypeScript analyzer's, and no key of the `go` section names one. |
-
-The gaps this analyzer declares against the conformance corpus are in [conformance.md](conformance.md).

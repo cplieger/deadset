@@ -48,7 +48,7 @@ const (
 	// LeftOutLoaded is a package the load compiled, which names its imports.
 	LeftOutLoaded LeftOutReason = iota
 
-	// LeftOutUnbounded is a link or a Windows junction whose tree the run does not
+	// LeftOutUnbounded is a link whose tree the run does not
 	// walk, since it has no bound: one to a strict ancestor of the loaded module's
 	// directory, or one to another device ([treeWalk.outcome]). A plain directory
 	// on another device, a mount point, is walked.

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "code": "DS1001",
+      "language": "go",
+      "position": {
+        "path": "main.go",
+        "line": 7,
+        "column": 1,
+        "end_line": 9
+      },
+      "symbol": {
+        "ref": "go://example.com/oracle#send",
+        "kind": "function",
+        "name": "send"
+      },
+      "confidence": "certain",
+      "component": {
+        "id": "c-1",
+        "root": true
+      },
+      "fixability": "deletable"
+    },
+    {
+      "code": "DS2001",
+      "language": "proto",
+      "position": {
+        "path": "proto/ping.proto",
+        "line": 7,
+        "column": 1,
+        "end_line": 7
+      },
+      "symbol": {
+        "ref": "proto://oracle.Ping",
+        "kind": "message",
+        "name": "Ping"
+      },
+      "confidence": "certain",
+      "component": {
+        "id": "c-1",
+        "root": false
+      },
+      "fixability": "deletable"
+    }
+  ]
+}

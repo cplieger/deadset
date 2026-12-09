@@ -257,9 +257,6 @@ func reexecuted(t *testing.T, dir string, env []string, args ...string) *exec.Cm
 
 func TestASignalledRunEndsWithTheInterruptedRunClass(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("os.Process.Signal sends no interrupt or termination on Windows, and the toolchain stub is a shell script")
-	}
 	for _, tc := range []struct {
 		signal syscall.Signal
 		named  string
@@ -312,8 +309,8 @@ func TestASignalledRunEndsWithTheInterruptedRunClass(t *testing.T) {
 	}
 }
 
-// toolchainStub builds a program to stand for the go command on every operating
-// system: it creates started and then waits to be killed.
+// toolchainStub builds a program to stand for the go command: it creates started
+// and then waits to be killed.
 func toolchainStub(t *testing.T, started string) (dir string) {
 	t.Helper()
 	src := sandbox.Dir(t)
@@ -327,9 +324,6 @@ func toolchainStub(t *testing.T, started string) (dir string) {
 	}
 	dir = sandbox.Dir(t)
 	stub := filepath.Join(dir, "go")
-	if runtime.GOOS == "windows" {
-		stub += ".exe"
-	}
 	build := exec.Command("go", "build", "-o", stub, ".")
 	build.Dir = src
 	build.Env = append(build.Environ(), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH, "GOWORK=off", "GOFLAGS=")
@@ -339,9 +333,9 @@ func toolchainStub(t *testing.T, started string) (dir string) {
 	return dir
 }
 
-// An interrupt cancels the run's context, which is how every operating system's
-// interrupt reaches the analysis (signal.NotifyContext in governed), so this covers on
-// Windows what the signalled run above covers where a process can be signalled.
+// An interrupt cancels the run's context, which is how a signal reaches the
+// analysis (signal.NotifyContext in governed), so this covers the cancellation the
+// signalled run above reaches through a process.
 func TestARunCancelledWhileTheToolchainRunsEndsWithTheInterruptedRunClass(t *testing.T) {
 	dir := writeModule(t, map[string]string{
 		"go.mod":           "module example.com/app\n\ngo 1.27.1\n",

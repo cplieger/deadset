@@ -744,12 +744,8 @@ func checkDifferential(ctx context.Context, t *rapid.T, p *enumProgram, variants
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("deleting the reported members leaves a program that does not build: %v\n%s\noriginal:\n%s", err, out, program)
 	}
-	exe := ""
-	if runtime.GOOS == "windows" {
-		exe = ".exe"
-	}
 	runOne := func(name, input string) string {
-		cmd := exec.CommandContext(ctx, filepath.Join(bin, name+exe), input)
+		cmd := exec.CommandContext(ctx, filepath.Join(bin, name), input)
 		var out bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &out
 		err := cmd.Run()

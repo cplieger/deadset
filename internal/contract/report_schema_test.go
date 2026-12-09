@@ -23,8 +23,6 @@ const (
 	reportFindingRefPath    = "contract/" + reportFindingRef
 	reportEdgeItemPath      = "properties/edge_evaluations/items"
 	reportStaleItemPath     = "properties/stale_suppressions/items"
-	reportConformancePath   = "properties/analyzer/properties/conformance"
-	reportDigestPattern     = "^sha256:[0-9a-f]{64}$"
 	reportStaleCode         = "DS9003"
 	reportSchemaDialect     = "https://json-schema.org/draft/2020-12/schema"
 	reportFindingRefKeyword = "$ref"
@@ -142,8 +140,7 @@ func TestReportSchemaProperties(t *testing.T) {
 				"test_file_rules", "totals", "type_error_skips", "unanswered_questions",
 			},
 		},
-		{name: "analyzer", at: "properties/analyzer", want: []string{"conformance", "languages", "name", "schema_versions_accepted", "version"}},
-		{name: "conformance", at: reportConformancePath, want: []string{"corpus_version", "digest", "result"}},
+		{name: "analyzer", at: "properties/analyzer", want: []string{"languages", "name", "schema_versions_accepted", "version"}},
 		{name: "merged_from_entry", at: "properties/merged_from/items", want: []string{"digest", "languages", "name", "totals", "version"}},
 		{name: "target", at: "properties/target", want: []string{"identity", "kind", "language_kinds", "root"}},
 		{name: "configuration_platform", at: reportConfigurationPlatformPath, want: []string{"arch", "id", "os", "tags"}},
@@ -204,8 +201,7 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 				"type_error_skips", "notes", "unanswered_questions", "conventions_applied", "totals",
 			},
 		},
-		{name: "analyzer", at: "properties/analyzer", want: []string{"name", "version", "languages", "schema_versions_accepted", "conformance"}},
-		{name: "conformance", at: reportConformancePath, want: []string{"corpus_version", "result", "digest"}},
+		{name: "analyzer", at: "properties/analyzer", want: []string{"name", "version", "languages", "schema_versions_accepted"}},
 		{name: "target", at: "properties/target", want: []string{"root", "identity"}},
 		{name: "configuration_platform", at: reportConfigurationPlatformPath, want: []string{"id", "os", "arch", "tags"}},
 		{name: "configuration_project", at: reportConfigurationProjectPath, want: []string{"id", "project"}},
@@ -249,7 +245,6 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 func TestReportSchemaVocabulariesAreTheContractVocabularies(t *testing.T) {
 	schema := loadReportSchema(t)
 	kinds := loadKinds(t)
-	results := loadSchema(t, contract.Corpus(), resultsSchemaPath)
 	config := loadSchema(t, contract.FS, configSchemaPath)
 
 	cases := []struct {
@@ -259,7 +254,6 @@ func TestReportSchemaVocabulariesAreTheContractVocabularies(t *testing.T) {
 		source string
 	}{
 		{name: "languages", at: "properties/analyzer/properties/languages/items", want: contractLanguages(), source: languagesPath},
-		{name: "conformance_result", at: reportConformancePath + "/properties/result", want: enumAt(results, "properties/result"), source: resultsSchemaPath},
 		{name: "target_kind", at: "properties/target/properties/kind", want: append(enumAt(config, configTargetKindStringPath), "mixed"), source: configSchemaPath},
 		{name: "target_language_kind_go", at: "properties/target/properties/language_kinds/properties/go", want: enumAt(config, configTargetKindStringPath), source: configSchemaPath},
 		{name: "target_language_kind_ts", at: "properties/target/properties/language_kinds/properties/ts", want: enumAt(config, configTargetKindStringPath), source: configSchemaPath},
@@ -374,8 +368,5 @@ func TestReportSchemaStaleSuppressionCodeIsFixed(t *testing.T) {
 	}
 	if !fixed {
 		t.Errorf("%s row %s carries fixed = %t, want the record's constant code to name the kind that is fixed on", kindsPath, reportStaleCode, fixed)
-	}
-	if got, _ := objectAt(schema, reportConformancePath+"/properties/digest")["pattern"].(string); got != reportDigestPattern {
-		t.Errorf("schema[%s].properties.digest.pattern = %q, want %q", reportConformancePath, got, reportDigestPattern)
 	}
 }

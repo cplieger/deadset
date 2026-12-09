@@ -17,13 +17,8 @@ import { rootSet, type RootOptions, type Roots } from "../src/roots/root-set.ts"
 import { sourceFilesOf } from "../src/source-files.ts";
 import { readWorkflows } from "../src/entries/workflow-steps.ts";
 import { scopeForDir } from "../src/scope.ts";
-import {
-  narrowedTo,
-  openEngine,
-  runSession,
-  type Engine,
-  type ProjectView,
-} from "../src/session.ts";
+import { narrowedTo, openEngine, type Engine, type ProjectView } from "../src/session.ts";
+import { runSession } from "./session.ts";
 
 /**
  * A project written outside the repository, for a case whose input the committed

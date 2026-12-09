@@ -1,8 +1,0 @@
-{
-  "name": "@example/workspace",
-  "private": true,
-  "type": "module",
-  "workspaces": [
-    "packages/*"
-  ]
-}

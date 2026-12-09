@@ -185,7 +185,7 @@ func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			reconcile(rows, nil, nil)
+			reconcile(rows, trioSide, nil, nil)
 			if !slices.ContainsFunc(rows, func(r row) bool {
 				return r.Class == class && strings.Contains(r.Subject, subject) && r.Status == statusBlocking
 			}) {
@@ -195,13 +195,17 @@ func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
 	}
 }
 
-// The identity allowance leaves the versions and digests of the build out:
-// changing every one of them gives no row.
+// The identity allowance leaves the versions and digests of the build out, and
+// reads the dev set's contract and schema versions as the head's: changing
+// every one of them gives no row.
 func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	out, dir := seed(t)
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
 		obj(d, "analyzer")["version"] = "9.9.9"
-		obj(d, "analyzer", "conformance")["digest"] = "sha256:" + strings.Repeat("0", 64)
+		obj(d, "analyzer")["schema_versions_accepted"] = []any{"9.0.0"}
+		d["schema_version"] = "9.0.0"
+		d["contract_version"] = "8.0.0"
+		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "7.0.0", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
 		obj(d, "merged_from", 0)["version"] = "0.1.0"
 		obj(d, "merged_from", 0)["digest"] = "sha256:" + strings.Repeat("1", 64)
 		d["generated_at"] = "2026-12-06T00:00:00Z"
@@ -230,6 +234,36 @@ func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	}
 }
 
+// A previous tag's report whose contract or schema versions differ from the
+// head's, other than the dev set's, gives a blocking row for each.
+func TestAMovedVersionAgainstThePreviousTagBlocks(t *testing.T) {
+	out, dir := seed(t)
+	for _, ext := range []string{"json", "sarif", "text", "exit", "time"} {
+		data, err := os.ReadFile(filepath.Join(dir, "trio."+ext))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, "prev."+ext), string(data))
+	}
+	editJSON(t, filepath.Join(dir, "prev.json"), func(d map[string]any) {
+		d["schema_version"] = "11.0.0"
+		d["contract_version"] = "9.0.0"
+		obj(d, "analyzer")["schema_versions_accepted"] = []any{"11.0.0"}
+	})
+	rows, err := compareOut(out, "prev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcile(rows, prevSide, nil, nil)
+	for _, subject := range []string{"report.schema_version", "report.contract_version", "report.analyzer.schema_versions_accepted[0]"} {
+		if !slices.ContainsFunc(rows, func(r row) bool {
+			return r.Subject == subject && r.Status == statusBlocking
+		}) {
+			t.Errorf("no blocking row on %s among %v", subject, rows)
+		}
+	}
+}
+
 // A head run past 20 minutes is no hang where the trio's run passed them too
 // and the head took under three times as long.
 func TestASlowReferenceRunIsNoHang(t *testing.T) {
@@ -252,10 +286,36 @@ func TestAnAcceptedRowPassesAndARaisedRowNever(t *testing.T) {
 		{Leg: "defaults", Target: "t", Subject: "s", Class: classChanged, Before: "a", After: "c"},
 	}
 	accepted := map[string]string{rows[0].identity(): "rule one", rows[1].identity(): "rule two"}
-	reconcile(rows, accepted, nil)
+	reconcile(rows, trioSide, accepted, nil)
 	got := []string{rows[0].Status, rows[1].Status, rows[2].Status}
 	if want := []string{statusAccepted, statusBlocking, statusBlocking}; !slices.Equal(got, want) {
 		t.Fatalf("statuses %v, want %v", got, want)
+	}
+}
+
+// Against prev, an acceptance line matches only a fixture both sides answered
+// alike, and no ledger line matches the row standing for rows past the cap.
+func TestAgainstPrevOnlyAFixtureBothSidesAnsweredAlikeIsAccepted(t *testing.T) {
+	rows := []row{
+		{Leg: "defaults", Target: "corpus/f/proto", Subject: bothAnsweredAlike, Class: classMissing, Before: "report", After: "no report on either side"},
+		{Leg: "defaults", Target: "own/t", Subject: "s", Class: classChanged, Before: "a", After: "b"},
+		{Leg: "defaults", Target: "own/t", Subject: capSubject, Class: classChanged, After: "more than 200 rows"},
+	}
+	ledger := map[string]string{rows[0].identity(): "one", rows[1].identity(): "two", rows[2].identity(): "three"}
+	for _, c := range []struct {
+		against            string
+		accepted, expected map[string]string
+		want               []string
+	}{
+		{against: prevSide, accepted: ledger, want: []string{statusAccepted, statusBlocking, statusBlocking}},
+		{against: prevSide, expected: ledger, want: []string{statusExpected, statusExpected, statusBlocking}},
+		{against: trioSide, accepted: ledger, want: []string{statusAccepted, statusAccepted, statusBlocking}},
+	} {
+		held := slices.Clone(rows)
+		reconcile(held, c.against, c.accepted, c.expected)
+		if got := []string{held[0].Status, held[1].Status, held[2].Status}; !slices.Equal(got, c.want) {
+			t.Errorf("against %s, statuses %v, want %v", c.against, got, c.want)
+		}
 	}
 }
 
@@ -345,7 +405,7 @@ func TestAFixtureBothSidesRefuseAlikeIsOneMissingRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reconcile(rows, nil, nil)
+	reconcile(rows, trioSide, nil, nil)
 	if len(rows) != 1 || !hasRow(rows, classMissing, "expect") || rows[0].Status != statusBlocking {
 		t.Fatalf("rows %v, want one blocking missing row", rows)
 	}
@@ -367,7 +427,7 @@ func TestAnAnalyzerReportIsCompared(t *testing.T) {
 	}
 	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) {
 		d["findings"] = []any{}
-		obj(d, "analyzer", "conformance")["corpus_version"] = "0.0.1"
+		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "0.0.1", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
 	})
 	rows, err := compareOut(out, "trio")
 	if err != nil {
@@ -470,7 +530,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("rows %v, err %v, want one", rows, err)
 	}
-	reconcile(rows, nil, nil)
+	reconcile(rows, trioSide, nil, nil)
 	f, err := os.Create(filepath.Join(out, "trio.tsv"))
 	if err != nil {
 		t.Fatal(err)
@@ -486,7 +546,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := checkTSV(out, "trio", l)
+	found, err := checkTSV(out, "trio", l, []string{"seeded/target"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +556,65 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 			t.Errorf("problems %v, want one naming %q", problems, want)
 		}
 	}
+	// Against the previous tag, the trio's ledger is not required to match,
+	// and it accepts none of the same change; a ledger line of a target the
+	// measurement did not run never has to match.
+	for _, ext := range []string{"json", "sarif", "text", "exit", "time"} {
+		data, err := os.ReadFile(filepath.Join(dir, "trio."+ext))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, "prev."+ext), string(data))
+	}
+	prevRows, err := compareOut(out, "prev")
+	if err != nil || len(prevRows) != 1 {
+		t.Fatalf("prev rows %v, err %v, want one", prevRows, err)
+	}
+	reconcile(prevRows, prevSide, l.accepted, l.expected)
+	pf, err := os.Create(filepath.Join(out, "prev.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeTSV(pf, prevRows); err != nil {
+		t.Fatal(err)
+	}
+	pf.Close()
+	prevFound, err := checkTSV(out, "prev", l, []string{"seeded/target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(prevFound, func(p string) bool { return strings.Contains(p, "matches no row") || strings.Contains(p, "rerun diff") }) ||
+		!slices.ContainsFunc(prevFound, func(p string) bool { return strings.Contains(p, "blocking row") }) {
+		t.Errorf("prev problems %v, want the trio-accepted row blocking and no unmatched trio ledger line", prevFound)
+	}
+	unrun, err := checkTSV(out, "trio", l, []string{"other/target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(unrun, func(p string) bool { return strings.Contains(p, "matches no row") }) {
+		t.Errorf("problems %v, want no unmatched line of an unmeasured target", unrun)
+	}
 	if slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "blocking row") }) {
 		t.Errorf("problems %v: the accepted row blocks", problems)
+	}
+}
+
+// A measurement of some sets expects only their targets.
+func TestTheExpectedMatrixHoldsOnlyTheNamedSets(t *testing.T) {
+	targets := filepath.Join(t.TempDir(), "targets.json")
+	write(t, targets, `{"own": [{"name": "a", "nested": ["x/y"]}], "fleet": [{"name": "b"}]}`)
+	got, err := expectedTargets(targets, []string{"own"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"own/a", "own/a@x:y"}; !slices.Equal(got, want) {
+		t.Fatalf("expected %v, want %v", got, want)
+	}
+	all, err := expectedTargets(targets, []string{"corpus", "fleet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(all, "fleet/b") || slices.Contains(all, "own/a") || !strings.HasPrefix(all[0], "corpus/") {
+		t.Fatalf("expected %v, want the corpus and fleet/b only", all)
 	}
 }

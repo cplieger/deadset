@@ -42,7 +42,7 @@ var verbs = vocab.OrchestratorVerbs()
 // command is this program's command line and how it opens a source.
 type command struct {
 	// open is the run's [run.Request.Open].
-	open func(planned *plan.Source, dir string, diagnostics io.Writer) (source.Source, error)
+	open func(planned *plan.Source, dir string) (source.Source, error)
 }
 
 func main() {

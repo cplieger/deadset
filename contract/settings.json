@@ -8,7 +8,7 @@
       "owner": "product",
       "read_by": ["go", "ts"],
       "delivered": ["go", "ts"],
-      "default": "8.0.0",
+      "default": "8.1.0",
       "value": {
         "type": "string",
         "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"

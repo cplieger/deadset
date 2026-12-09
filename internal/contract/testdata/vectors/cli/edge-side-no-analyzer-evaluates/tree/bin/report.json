@@ -1,6 +1,6 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "deadset-go",
     "version": "0.0.0-devel",
@@ -8,13 +8,8 @@
       "go"
     ],
     "schema_versions_accepted": [
-      "9.0.0"
-    ],
-    "conformance": {
-      "corpus_version": "7.0.0",
-      "result": "pass",
-      "digest": "sha256:a5d64f79ddefbf55b1022f01333ed99ff3c1cc150ca040579d392c39a64f9837"
-    }
+      "10.0.0"
+    ]
   },
   "target": {
     "kind": "application",

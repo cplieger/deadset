@@ -24,7 +24,7 @@ const name = "deadset-go"
 // language is the language this analyzer claims.
 const language = vocab.Go
 
-const usage = "usage: deadset-go <analyze|explain|print-config|print-roots|print-retained|describe|version> [flags]"
+const usage = "usage: deadset-go <analyze|explain|print-config|print-roots|print-retained|version> [flags]"
 
 func main() {
 	os.Exit(governed("", os.Args[1:], os.Stdout, os.Stderr, memory.Platform()))
@@ -78,8 +78,6 @@ func invoke(ctx context.Context, dir string, args []string, stdout, stderr io.Wr
 			return unwrittenAnswer(stderr, "version", err)
 		}
 		return vocab.ExitClean
-	case "describe":
-		return describe(set.Args()[1:], stdout, stderr)
 	case "print-config":
 		return printConfig(ctx, dir, set.Args()[1:], stdout, stderr)
 	case "print-roots":

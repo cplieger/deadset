@@ -1,9 +1,9 @@
 package schema
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -42,7 +42,6 @@ func readTreeOrError(t *testing.T, files map[string]string, settings Settings) (
 	}
 	return Read(t.Context(), &Input{
 		Target: writeTree(t, files), Version: "1.0.0", Settings: settings, Analyzed: []vocab.Language{vocab.Go, vocab.TS},
-		Conformance: report.Conformance{CorpusVersion: "6.0.0", Result: report.ResultPass, Digest: "sha256:" + string(bytes.Repeat([]byte("0"), 64))},
 	})
 }
 
@@ -52,7 +51,7 @@ func readTree(t *testing.T, files map[string]string, settings Settings) *Result 
 	if err != nil {
 		t.Fatalf("Read = %v", err)
 	}
-	if err := report.Validate(result.Report); err != nil {
+	if err := report.Encode(io.Discard, result.Report); err != nil {
 		t.Errorf("the report is invalid: %v", err)
 	}
 	return result
@@ -1359,9 +1358,9 @@ func TestUnreadFileLeavesEdgesUnjudged(t *testing.T) {
 			t.Errorf("evaluations = %v, want %v", got, want)
 		}
 		merged, err := merge.Merge([]merge.Input{{Report: r.Report, Facts: r.Facts, Digest: "sha256:" + strings.Repeat("ab", 32)}},
-			[]string{r.Report.SchemaVersion}, &merge.Caller{
+			&merge.Caller{
 				SchemaVersion: r.Report.SchemaVersion, ContractVersion: r.Report.ContractVersion,
-				Name: "deadset", Version: "0.0.0-test", MinConfidence: vocab.Possible, Conformance: r.Report.Analyzer.Conformance,
+				Name: "deadset", Version: "0.0.0-test", MinConfidence: vocab.Possible,
 			})
 		if err != nil {
 			t.Fatalf("Merge = %v", err)

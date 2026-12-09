@@ -1,7 +1,6 @@
 // Package rundir lays out the run directory: the evidence for every exit code
-// the orchestrator returns. Per provider entry it holds what the analyzer
-// described itself as, the configuration it was handed, the report it wrote
-// and any scope document of its own, each keyed by the entry's name because
+// the orchestrator returns. Per provider entry it holds the configuration the
+// analyzer was handed, the report it wrote and any scope document of its own, each keyed by the entry's name because
 // two entries may claim one language; beside them it holds the run's scope
 // document, the merged report and the renderings of the merged report that
 // are files of their own. The files of the analyzers a run produces again
@@ -126,10 +125,6 @@ func (d *Dir) Entry(name string) (Entry, error) {
 	return Entry{dir: d.path, name: name}, nil
 }
 
-// Describe is the path of what the entry's analyzer printed when it described
-// itself.
-func (e Entry) Describe() string { return e.file("describe") }
-
 // Scope is the path of the scope document the entry's analyzer reads when the
 // run's own does not name its consumers: those of a run whose declared
 // consumers the entry's languages claim only some of.
@@ -143,12 +138,6 @@ func (e Entry) Report() string { return e.file("report") }
 
 // Facts is the path the entry's analyzer writes its facts document to.
 func (e Entry) Facts() string { return e.file("facts") }
-
-// WriteDescribe keeps document, the bytes the entry's analyzer printed when it
-// described itself, as they were printed.
-func (e Entry) WriteDescribe(ctx context.Context, document []byte) error {
-	return WriteFile(ctx, e.Describe(), document)
-}
 
 // WriteConfig writes document as the configuration the entry's analyzer
 // reads.

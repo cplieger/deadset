@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -21,11 +22,7 @@ var caller = Caller{
 	ContractVersion: vocab.ContractVersion,
 	Name:            "deadset",
 	Version:         "1.2.3",
-	Conformance:     report.Conformance{CorpusVersion: "1.0.0", Result: report.ResultPass, Digest: digest("f")},
 }
-
-// accepted is the schema versions the tests admit.
-var accepted = []string{vocab.SchemaVersion}
 
 func digest(hex string) string { return "sha256:" + strings.Repeat(hex, 64) }
 
@@ -40,7 +37,6 @@ func analyzerReport(name, language string) *report.Report {
 			Version:                "1.0.0",
 			Languages:              []vocab.Language{vocab.Language(language)},
 			SchemaVersionsAccepted: []string{vocab.SchemaVersion},
-			Conformance:            report.Conformance{CorpusVersion: "1.0.0", Result: report.ResultPass, Digest: digest("a")},
 		},
 		Target:                 report.Target{Kind: report.TargetKindApplication, Root: ".", Identity: "example.com/app"},
 		Configurations:         []report.Configuration{platform("linux-amd64")},
@@ -147,7 +143,7 @@ func inputs(reports ...*report.Report) []Input {
 func mustMerge(t *testing.T, in []Input) (*report.Report, []byte) {
 	t.Helper()
 
-	merged, err := Merge(in, accepted, &caller)
+	merged, err := Merge(in, &caller)
 	if err != nil {
 		t.Fatalf("Merge() = %v, want a report", err)
 	}
@@ -269,7 +265,7 @@ func TestMergeLeavesItsInputsAsTheyWere(t *testing.T) {
 func TestMergeRefusesNoInput(t *testing.T) {
 	t.Parallel()
 
-	if merged, err := Merge(nil, accepted, &caller); merged != nil || !errors.Is(err, errNoInput) {
+	if merged, err := Merge(nil, &caller); merged != nil || !errors.Is(err, errNoInput) {
 		t.Errorf("Merge(nil) = %v, %v, want no report and errNoInput", merged, err)
 	}
 }
@@ -281,9 +277,9 @@ func TestNoneIsAReportMergedFromNone(t *testing.T) {
 	t.Parallel()
 
 	target := report.Target{Root: "app", Identity: "."}
-	r := None(accepted, &caller, target)
-	if err := report.Validate(r); err != nil {
-		t.Fatalf("Validate(None()) = %v", err)
+	r := None(&caller, target)
+	if err := report.Encode(io.Discard, r); err != nil {
+		t.Fatalf("Encode(None()) = %v", err)
 	}
 	if r.MergedFrom == nil || len(r.MergedFrom) != 0 || len(r.Analyzer.Languages) != 0 || r.Analyzer.Name != caller.Name ||
 		!reflect.DeepEqual(r.Target, target) || len(r.Findings) != 0 || r.Totals.Findings != 0 {
@@ -294,39 +290,26 @@ func TestNoneIsAReportMergedFromNone(t *testing.T) {
 func TestMergeNamesEveryRefusedInputInMergedFromOrder(t *testing.T) {
 	t.Parallel()
 
-	old := analyzerReport("zeta-go", "go")
-	old.SchemaVersion = "1.0.0"
-	failing := analyzerReport("alpha-ts", "ts")
-	failing.Analyzer.Conformance.Result = report.ResultFail
+	capped := analyzerReport("zeta-go", "go")
+	capped.Totals.Omitted = 1
+	mixed := analyzerReport("alpha-ts", "ts")
+	mixed.Target.Kind = report.TargetKindMixed
 	passing := analyzerReport("beta-go", "go")
 
 	var messages []string
-	for _, order := range [][]*report.Report{{old, passing, failing}, {failing, old, passing}} {
-		merged, err := Merge(inputs(order...), accepted, &caller)
-		if merged != nil || !errors.Is(err, errSchemaVersion) || !errors.Is(err, errConformance) {
-			t.Fatalf("Merge(a schema refusal and a conformance refusal) = %v, %v, want no report and both refusals", merged, err)
+	for _, order := range [][]*report.Report{{capped, passing, mixed}, {mixed, capped, passing}} {
+		merged, err := Merge(inputs(order...), &caller)
+		if merged != nil || !errors.Is(err, errOmitted) || !errors.Is(err, errLanguageKinds) {
+			t.Fatalf("Merge(an omission refusal and a language kinds refusal) = %v, %v, want no report and both refusals", merged, err)
 		}
 		messages = append(messages, err.Error())
 	}
-	want := "merge: alpha-ts has no conformance pass: its conformance result is \"fail\"\n" +
-		"merge: zeta-go writes schema version 1.0.0, and the merge accepts " + vocab.SchemaVersion
+	want := "merge: alpha-ts covers ts and names the language kinds of no language, and a mixed kind names two kinds, one per language the report covers\n" +
+		"merge: zeta-go omitted 1 findings from its report, and a merge reads every finding an analysis produced"
 	for _, got := range messages {
 		if got != want {
 			t.Errorf("Merge() error = %q, want %q whatever the input order", got, want)
 		}
-	}
-}
-
-func TestMergeRefusesAnUnacceptedSchemaVersionOnThatAlone(t *testing.T) {
-	t.Parallel()
-
-	old := analyzerReport("deadset-go", "go")
-	old.SchemaVersion = "5.0.0"
-	old.Analyzer.Conformance.Result = report.ResultFail
-
-	_, err := Merge(inputs(old), accepted, &caller)
-	if !errors.Is(err, errSchemaVersion) || errors.Is(err, errConformance) {
-		t.Errorf("Merge(an unaccepted version with a failed conformance) = %v, want the schema version refusal alone", err)
 	}
 }
 
@@ -338,7 +321,7 @@ func TestMergeRefusesInputsNamingDifferentTargets(t *testing.T) {
 	typescript.Target.Identity = "@example/app"
 
 	for _, order := range [][]*report.Report{{golang, typescript}, {typescript, golang}} {
-		merged, err := Merge(inputs(order...), accepted, &caller)
+		merged, err := Merge(inputs(order...), &caller)
 		mismatch, ok := errors.AsType[*targetError](err)
 		if merged != nil || !ok {
 			t.Fatalf("Merge(two targets) = %v, %v, want no report and a *targetError", merged, err)
@@ -410,7 +393,7 @@ func TestMergeRefusesAMixedReportWhoseKindsAreNotItsLanguages(t *testing.T) {
 		t.Run(strings.ReplaceAll(name, " ", "_"), func(t *testing.T) {
 			t.Parallel()
 
-			merged, err := Merge(inputs(r), accepted, &caller)
+			merged, err := Merge(inputs(r), &caller)
 			refused, ok := errors.AsType[*languageKindsError](err)
 			if merged != nil || !ok || refused.Analyzer != "both" {
 				t.Errorf("Merge(%s) = %v, %v, want no report and a *languageKindsError naming both", name, merged, err)
@@ -437,7 +420,7 @@ func TestMergeRefusesTwoKindsOfOneLanguage(t *testing.T) {
 		t.Run(strings.ReplaceAll(name, " ", "_"), func(t *testing.T) {
 			t.Parallel()
 
-			merged, err := Merge(inputs(tc.reports...), accepted, &caller)
+			merged, err := Merge(inputs(tc.reports...), &caller)
 			refused, ok := errors.AsType[*kindClaimError](err)
 			if merged != nil || !ok || string(refused.Language) != tc.language || refused.Kinds[0] == refused.Kinds[1] {
 				t.Errorf("Merge(%s) = %v, %v, want no report and a *kindClaimError naming %s", name, merged, err, tc.language)
@@ -464,8 +447,8 @@ func TestMergeRefusesTwoReportsOfOneNameAlikeInEitherOrder(t *testing.T) {
 		t.Run(strings.ReplaceAll(name, " ", "_"), func(t *testing.T) {
 			t.Parallel()
 
-			_, forward := Merge(inputs(pair[0], pair[1]), accepted, &caller)
-			_, backward := Merge(inputs(pair[1], pair[0]), accepted, &caller)
+			_, forward := Merge(inputs(pair[0], pair[1]), &caller)
+			_, backward := Merge(inputs(pair[1], pair[0]), &caller)
 			if forward == nil || backward == nil || forward.Error() != backward.Error() {
 				t.Errorf("Merge(two reports differing in their %s) = %v, and in the other order %v, want one refusal", name, forward, backward)
 			}
@@ -485,7 +468,7 @@ func TestMergeNamesTheCallerWithTheInputsLanguagesAndTheAcceptedVersions(t *test
 	facts.SchemaVersion, facts.ContractVersion = "6.1.0", "3.9.0"
 
 	in := inputs(typescript, other, golang)
-	merged, err := Merge(in, accepted, &facts)
+	merged, err := Merge(in, &facts)
 	if err != nil {
 		t.Fatalf("Merge() = %v, want a report", err)
 	}
@@ -493,8 +476,7 @@ func TestMergeNamesTheCallerWithTheInputsLanguagesAndTheAcceptedVersions(t *test
 		Name:                   "deadset",
 		Version:                "1.2.3",
 		Languages:              []vocab.Language{vocab.Go, vocab.TS},
-		SchemaVersionsAccepted: accepted,
-		Conformance:            caller.Conformance,
+		SchemaVersionsAccepted: vocab.SchemaVersions(),
 	}
 	if !reflect.DeepEqual(merged.Analyzer, want) {
 		t.Errorf("Merge() analyzer = %+v, want %+v", merged.Analyzer, want)
@@ -686,7 +668,7 @@ func TestMergeRefusesTwoReportsDisagreeingOnAnID(t *testing.T) {
 			tc.golang(golang)
 			tc.typescript(typescript)
 			for _, order := range [][]*report.Report{{golang, typescript}, {typescript, golang}} {
-				merged, err := Merge(inputs(order...), accepted, &caller)
+				merged, err := Merge(inputs(order...), &caller)
 				refused, ok := errors.AsType[*entryError](err)
 				if merged != nil || !ok || !errors.Is(err, tc.reason) {
 					t.Fatalf("Merge(%s) = %v, %v, want no report and an *entryError for %v", tc.name, merged, err, tc.reason)
@@ -711,7 +693,7 @@ func TestMergeRefusesTwoReportsOfOneAnalyzerName(t *testing.T) {
 	newer.ConfigurationsNotBuilt = []report.ConfigurationNotBuilt{{Configuration: platform("linux-amd64"), Error: "no build"}}
 
 	for _, order := range [][]*report.Report{{older, newer}, {newer, older}} {
-		merged, err := Merge(inputs(order...), accepted, &caller)
+		merged, err := Merge(inputs(order...), &caller)
 		refused, ok := errors.AsType[*nameError](err)
 		if merged != nil || !ok {
 			t.Fatalf("Merge(one name twice) = %v, %v, want no report and a *nameError", merged, err)
@@ -768,7 +750,7 @@ func TestMergeRefusesAReportThatOmittedFindings(t *testing.T) {
 	capped.Totals = report.Totals{Findings: 3, BySeverity: report.BySeverity{Deny: 3}, Omitted: 2}
 	whole := analyzerReport("deadset-ts", "ts")
 
-	merged, err := Merge(inputs(whole, capped), accepted, &caller)
+	merged, err := Merge(inputs(whole, capped), &caller)
 	refused, ok := errors.AsType[*admissionError](err)
 	if merged != nil || !ok || !errors.Is(err, errOmitted) {
 		t.Fatalf("Merge(a capped input) = %v, %v, want no report and an *admissionError for errOmitted", merged, err)

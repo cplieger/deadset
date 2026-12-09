@@ -1,7 +1,7 @@
 {
   "description": "The closed vocabularies of the contract at the version this document records: the report shapes and facts shapes it admits, the live and retired issue-kind codes, the exemption classes, the subject kinds a finding may name and the exit codes. The suite compares it with the documents under contract/ on disk, so a code, a class, a subject kind, an exit code or a report shape added or retired while the version still names the version recorded here fails until this document records it, and the change that rewrites it moves the version as well unless the version already stands above the last release by the level the change needs. The rule contract.json states for itself is what this document enforces over the part of a contract change that is a set: contract_version moves when a document under contract/ changes in a way an implementation can observe. A change no set here holds, a mechanism sentence for example, still moves the version and leaves this document alone. Nothing outside this repository reads it, and no analyzer implements anything on account of it.",
-  "contract_version": "8.0.0",
-  "schema_versions": ["9.0.0"],
+  "contract_version": "8.1.0",
+  "schema_versions": ["10.0.0"],
   "facts_versions": ["1.0.0"],
   "kind_codes": ["DS1001", "DS1002", "DS1003", "DS1004", "DS1005", "DS1006", "DS1101", "DS1102", "DS1103", "DS1104", "DS1201", "DS1202", "DS1203", "DS1301", "DS1401", "DS1402", "DS1403", "DS1404", "DS1405", "DS1406", "DS1501", "DS1502", "DS1503", "DS1601", "DS1602", "DS1701", "DS1702", "DS1801", "DS1802", "DS1803", "DS1804", "DS1805", "DS9001", "DS9002", "DS9003", "DS9004", "DS9005", "DS9006"],
   "retired_codes": [],

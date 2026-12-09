@@ -159,13 +159,7 @@ func ReadWorkspace(root Root, file string) (Workspace, error) {
 		if use.Path == "" {
 			continue
 		}
-		// The toolchain joins every entry filepath.IsAbs refuses to the file's
-		// directory, a rooted entry on Windows included, so [absolute] is not its rule.
-		dir := use.Path
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(base, dir)
-		}
-		used = append(used, filepath.Clean(dir))
+		used = append(used, filepath.Clean(absolute(use.Path, base)))
 	}
 	w.Modules = used
 	return w, nil

@@ -1,23 +1,6 @@
 package corpus
 
-import (
-	"slices"
-	"testing"
-)
-
-func TestPageLanguagesFollowTheRowKindThePageSelects(t *testing.T) {
-	byKind := map[string][]string{"analyzed": {"go", "ts"}, "schema": {"proto"}}
-	for page, want := range map[string][]string{
-		"references-go": {"go"},
-		"schemas":       {"proto"},
-		"bindings":      {"go", "ts"},
-		"confidence":    {"go", "ts"},
-	} {
-		if got := pageLanguages(page, byKind); !slices.Equal(got, want) {
-			t.Errorf("pageLanguages(%q) = %v, want %v", page, got, want)
-		}
-	}
-}
+import "testing"
 
 func TestPerLanguageTargetKindNamesOnlyKindTakingLanguages(t *testing.T) {
 	env := &environment{

@@ -48,12 +48,9 @@ func goRun(t *testing.T, text string) (*source.Process, source.Files) {
 	}
 	entry := kept(t, "deadset-go")
 	planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: "deadset-go"}, Languages: []vocab.Language{vocab.Go}}
-	p, err := source.Open(planned, base, nil)
+	p, err := source.Open(planned, base)
 	if err != nil {
 		t.Fatalf("Setup: Open(deadset-go) = %v", err)
-	}
-	if err := p.Admit(t.Context(), entry, vocab.SchemaVersions()); err != nil {
-		t.Fatalf("Admit(deadset-go) = %v, want the Go analyzer admitted", err)
 	}
 	document, err := (&scope.Document{Target: scope.Module{ID: "example.com/app", Path: target}}).Encode()
 	if err != nil {

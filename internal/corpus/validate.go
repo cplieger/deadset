@@ -67,8 +67,8 @@ func addSchemas(compiler *jsonschema.Compiler, tree fs.FS, name string) (bool, e
 	return found, err
 }
 
-// Validate holds one document to the embedded schema at name.
-func Validate(name string, document []byte) error {
+// validateDocument holds one document to the embedded schema at name.
+func validateDocument(name string, document []byte) error {
 	schema, err := schema(name)
 	if err != nil {
 		return err
@@ -82,5 +82,5 @@ func Validate(name string, document []byte) error {
 
 // validateReport holds one report to contract/report.schema.json.
 func validateReport(document []byte) error {
-	return Validate("contract/report.schema.json", document)
+	return validateDocument("contract/report.schema.json", document)
 }

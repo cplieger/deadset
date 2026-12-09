@@ -2,7 +2,7 @@
 
 This page names every part of the deadset contract and the file under `contract/` that states it. It is for a developer implementing an analyzer, a merge or a tool that reads deadset reports.
 
-The contract is versioned as one unit, apart from every analyzer's version and from this repository's release tags. `contract/contract.json` carries the contract version, the report schema versions an analyzer may write and the platforms a released analyzer supports. The minor version moves for every change to a document under `contract/` that an implementation can observe. The major version moves only when a mechanism text changes so that an implementation that conformed before the change can fail a conformance run. Every analyzer names the contract version it implements in its report and in its resolved configuration.
+The contract is versioned as one unit, apart from every analyzer's version and from this repository's release tags. `contract/contract.json` carries the contract version, the report schema versions an analyzer may write and the platforms a released analyzer supports. The minor version moves for every change to a document under `contract/` that an implementation can observe. Every analyzer names the contract version it implements in its report and in its resolved configuration.
 
 ## Vocabularies
 
@@ -20,7 +20,6 @@ The contract is versioned as one unit, apart from every analyzer's version and f
 - The configuration key table, `contract/settings.json`, generated from the configuration schema and the vocabularies. Each key has one row naming its role, its owner, the languages that read it and receive it, its default, the schema of its value, the values its vocabulary admits and the option that supplies it.
 - The scope document, `contract/scope.schema.json`. It names the target an analysis reports on and the consumers whose references count against it. The product that invokes the analyzer writes it, and the analyzer reads it.
 - The edges document, `contract/edges.schema.json`. It declares the cross-language edges of one target, `deadset-edges.json` at the target root, which every analyzer the run invokes reads.
-- The describe document, `contract/describe.schema.json`. It is what an analyzer states about itself before any analysis runs, and the invoking product reads it to admit or refuse the analyzer.
 - The language census, `contract/census.schema.json`. The orchestrator's `print-languages` verb writes it: the languages a run puts in scope, the analyzers it runs and the languages it leaves out, from the same plan its `analyze` verb makes, before any analyzer runs. A tool that installs analyzers reads it to learn which ones a target needs.
 
 ## Grammars and rules

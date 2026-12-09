@@ -32,8 +32,7 @@ function invoke(args: readonly string[], host: Host = nodeHost()): Invocation {
 
 const USAGE =
   "usage: deadset-ts <verb> [options]\n" +
-  "verbs: analyze, explain, print-config, print-projects, print-roots, print-retained, " +
-  "describe, version\n";
+  "verbs: analyze, explain, print-config, print-projects, print-roots, print-retained, version\n";
 
 /**
  * A tree of this test's own, removed afterwards: the matrix vector's two projects,

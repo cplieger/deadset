@@ -8,7 +8,8 @@ import { projectParts } from "../intra-function-parts.ts";
 import { inventory } from "../inventory/enumerate.ts";
 import { tokenStart } from "../position.ts";
 import { scopeForDir } from "../scope.ts";
-import { openEngine, runSession } from "../session.ts";
+import { openEngine } from "../session.ts";
+import { runSession } from "../../__test-helpers__/session.ts";
 import {
   classifyComment,
   DIRECTIVE_EXPRESSIONS,

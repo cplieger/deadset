@@ -88,8 +88,6 @@ function input(pass: PassResult, overrides: Partial<ReportInput> = {}): ReportIn
   return {
     contractVersion: "3.2.0",
     version: "0.0.0",
-    conformance: { corpusVersion: "1.9.0", result: "pass", digest: `sha256:${"a".repeat(64)}` },
-    declaredGaps: [],
     target: { kind: "application", root: ".", identity: "@example/app" },
     configurations: [{ id: "tsconfig.json", project: "tsconfig.json" }],
     notBuilt: [],
@@ -260,37 +258,8 @@ describe("the report", () => {
     });
   });
 
-  it("states the conformance result it records as the analyzer object spells it", () => {
-    expect(buildReport(input(result([]))).analyzer.conformance).toEqual({
-      corpus_version: "1.9.0",
-      result: "pass",
-      digest: `sha256:${"a".repeat(64)}`,
-    });
-  });
-
-  it("carries every declared gap, ordered by its compact encoding, a symbol only where one is declared", () => {
-    const report = buildReport(
-      input(result([]), {
-        declaredGaps: [
-          { fixture: "zeta", capability: "DS1001", reason: "Not loaded." },
-          { fixture: "alpha", symbol: "Row", capability: "reflective-lookup", reason: "Resolved." },
-          { fixture: "alpha", capability: "DS1503", reason: "Not narrowed." },
-        ],
-      }),
-    );
-
-    expect(report.declared_gaps).toEqual([
-      { fixture: "alpha", capability: "DS1503", reason: "Not narrowed." },
-      { fixture: "alpha", symbol: "Row", capability: "reflective-lookup", reason: "Resolved." },
-      { fixture: "zeta", capability: "DS1001", reason: "Not loaded." },
-    ]);
-    expect(Object.keys(report.declared_gaps[1] ?? {})).toEqual([
-      "fixture",
-      "symbol",
-      "capability",
-      "reason",
-    ]);
-    expect(validate(report)).toEqual([]);
+  it("carries no declared gap", () => {
+    expect(buildReport(input(result([]))).declared_gaps).toEqual([]);
   });
 });
 

@@ -89,16 +89,15 @@ func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (i
 	}
 	opts := &render.Options{Template: template, BySize: reporters.BySize}
 	result, err := run.Analyze(ctx, &run.Request{
-		Resolved:    resolved,
-		Scope:       declared,
-		Root:        root,
-		RunDir:      a.runDir,
-		Render:      opts,
-		Version:     version(),
-		Diagnostics: stderr,
-		Started:     func(dir string) { fmt.Fprintf(stderr, "%s: the run directory is %s\n", run.Product, dir) },
-		Print:       func(outcomes []source.Outcome) error { return printOutcomes(stderr, outcomes) },
-		Open:        a.open,
+		Resolved: resolved,
+		Scope:    declared,
+		Root:     root,
+		RunDir:   a.runDir,
+		Render:   opts,
+		Version:  version(),
+		Started:  func(dir string) { fmt.Fprintf(stderr, "%s: the run directory is %s\n", run.Product, dir) },
+		Print:    func(outcomes []source.Outcome) error { return printOutcomes(stderr, outcomes) },
+		Open:     a.open,
 	})
 	if err != nil {
 		return 0, routed(err)

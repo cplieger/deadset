@@ -32,14 +32,12 @@ var refusedCases = map[string]error{
 	"binding-facts-language-not-handed":      errFactsLanguage,
 	"configuration-built-and-not-built":      errEntryState,
 	"configuration-entries-differ":           errEntryIdentity,
-	"conformance-not-passed":                 errConformance,
 	"consumer-entries-differ":                errEntryIdentity,
 	"consumer-loaded-and-unavailable":        errEntryState,
 	"findings-omitted":                       errOmitted,
 	"one-analyzer-name-twice":                errAnalyzerName,
 	"one-artifact-run-twice":                 errAnalyzerName,
 	"pending-pair-unevaluated":               errUnresolvedEdge,
-	"schema-version-out-of-range":            errSchemaVersion,
 	"target-kind-claims-differ":              errKindClaims,
 	"target-kinds-not-the-reports-languages": errLanguageKinds,
 	"targets-differ":                         errTarget,
@@ -51,7 +49,6 @@ type vectorCase struct {
 	caller   Caller
 	failOn   vocab.Severity
 	inputs   []Input
-	accepted []string
 	exit     int
 }
 
@@ -79,7 +76,7 @@ func TestMergeReproducesEveryPublishedVector(t *testing.T) {
 // typed refusal and that refusal's exit code. Otherwise it says how the
 // answer differs.
 func answer(c vectorCase, name string) error {
-	merged, err := Merge(c.inputs, c.accepted, &c.caller)
+	merged, err := Merge(c.inputs, &c.caller)
 	if c.expected == nil {
 		want, known := refusedCases[name]
 		switch {
@@ -118,21 +115,6 @@ func TestMergeRefusesThePublishedCasesNamingWhatFailed(t *testing.T) {
 		named []string
 		check func(error) bool
 	}{
-		{
-			name: "schema-version-out-of-range", named: []string{"deadset-go", "1.0.0", vocab.SchemaVersion},
-			check: func(err error) bool {
-				refused, ok := errors.AsType[*admissionError](err)
-				return ok && refused.Analyzer == "deadset-go" && refused.SchemaVersion == "1.0.0" &&
-					slices.Equal(refused.Accepted, []string{vocab.SchemaVersion})
-			},
-		},
-		{
-			name: "conformance-not-passed", named: []string{"deadset-go"},
-			check: func(err error) bool {
-				refused, ok := errors.AsType[*admissionError](err)
-				return ok && refused.Analyzer == "deadset-go" && refused.Result == report.ResultFail
-			},
-		},
 		{
 			name: "findings-omitted", named: []string{"deadset-go", "1"},
 			check: func(err error) bool {
@@ -228,7 +210,7 @@ func TestMergeRefusesThePublishedCasesNamingWhatFailed(t *testing.T) {
 			t.Parallel()
 
 			c := readCase(t, tc.name)
-			_, err := Merge(c.inputs, c.accepted, &c.caller)
+			_, err := Merge(c.inputs, &c.caller)
 			if !tc.check(err) {
 				t.Fatalf("Merge(%s) = %#v, want the refusal the case states", tc.name, err)
 			}
@@ -318,7 +300,7 @@ func TestMergeVectorComparisonFailsOnAOneFieldChange(t *testing.T) {
 			t.Run(name+"_"+strings.ReplaceAll(plant, " ", "_"), func(t *testing.T) {
 				t.Parallel()
 
-				merged, err := Merge(c.inputs, c.accepted, &c.caller)
+				merged, err := Merge(c.inputs, &c.caller)
 				if err != nil {
 					t.Fatalf("Merge(%s) = %v, want a report", name, err)
 				}
@@ -362,7 +344,7 @@ func caseNames(t *testing.T) []string {
 }
 
 // readCase decodes one case: its inputs in file order, each with the digest
-// caller.json gives it, the accepted schema versions, the caller's facts, the
+// caller.json gives it, the caller's facts, the
 // expected exit code, and the expected merged report's bytes where the case has
 // one. caller.json names this module's contract version and a schema version it
 // accepts, so a merging product passing its own versions writes the case's
@@ -371,7 +353,7 @@ func readCase(t *testing.T, name string) vectorCase {
 	t.Helper()
 
 	dir := path.Join(vectorsDir, name)
-	c := vectorCase{accepted: acceptedVersions(t, path.Join(dir, "accepted.txt"))}
+	var c vectorCase
 	exit, err := strconv.Atoi(strings.TrimSpace(string(readVector(t, path.Join(dir, "expected_exit")))))
 	if err != nil {
 		t.Fatalf("Setup: %s/expected_exit: %v", dir, err)
@@ -397,7 +379,6 @@ func readCase(t *testing.T, name string) vectorCase {
 		Name:            caller.Analyzer.Name,
 		Version:         caller.Analyzer.Version,
 		MinConfidence:   caller.MinConfidence,
-		Conformance:     caller.Analyzer.Conformance,
 	}
 	c.failOn = caller.FailOn
 
@@ -440,9 +421,8 @@ type callerFile struct {
 	FailOn          vocab.Severity    `json:"fail_on"`
 	MinConfidence   vocab.Class       `json:"min_confidence"`
 	Analyzer        struct {
-		Name        string             `json:"name"`
-		Version     string             `json:"version"`
-		Conformance report.Conformance `json:"conformance"`
+		Name    string `json:"name"`
+		Version string `json:"version"`
 	} `json:"analyzer"`
 }
 
@@ -454,22 +434,6 @@ func readVector(t *testing.T, name string) []byte {
 		t.Fatalf("Setup: read %s: %v", name, err)
 	}
 	return body
-}
-
-// acceptedVersions is the schema versions an accepted.txt names, in its
-// order: one line, the versions separated by single spaces.
-func acceptedVersions(t *testing.T, name string) []string {
-	t.Helper()
-
-	line, found := strings.CutSuffix(string(readVector(t, name)), "\n")
-	if !found || line == "" || strings.Contains(line, "\n") {
-		t.Fatalf("Setup: %s holds %q, want one line ending in a line feed", name, line)
-	}
-	versions := strings.Split(line, " ")
-	if slices.Contains(versions, "") {
-		t.Fatalf("Setup: %s names %q, want versions separated by single spaces", name, versions)
-	}
-	return versions
 }
 
 // encode is a merged report in the encoding expected.json is written in.

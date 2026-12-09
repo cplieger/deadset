@@ -4,15 +4,6 @@ package report
 
 import "github.com/cplieger/deadset/v2/internal/vocab"
 
-// Result is a closed vocabulary of the report schemas.
-type Result string
-
-// The values of Result.
-const (
-	ResultPass Result = "pass"
-	ResultFail Result = "fail"
-)
-
 // TargetKind is a closed vocabulary of the report schemas.
 type TargetKind string
 
@@ -72,20 +63,12 @@ const (
 	NoteKindUnresolvedSpecifier    NoteKind = "unresolved-specifier"
 )
 
-// Conformance is the object at report.schema.json#/properties/analyzer/properties/conformance.
-type Conformance struct {
-	CorpusVersion string `json:"corpus_version"`
-	Result        Result `json:"result"`
-	Digest        string `json:"digest"`
-}
-
 // Analyzer is the object at report.schema.json#/properties/analyzer.
 type Analyzer struct {
 	Name                   string           `json:"name"`
 	Version                string           `json:"version"`
 	Languages              []vocab.Language `json:"languages"`
 	SchemaVersionsAccepted []string         `json:"schema_versions_accepted"`
-	Conformance            Conformance      `json:"conformance"`
 }
 
 // BySeverity is the object at report.schema.json#/properties/totals/properties/by_severity.

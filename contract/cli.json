@@ -198,17 +198,6 @@
       "exit_codes": [0, 2, 3]
     },
     {
-      "verb": "describe",
-      "summary": "Print the build's capabilities as one JSON object, an instance of contract/describe.schema.json.",
-      "arguments": [],
-      "options": {
-        "go": [],
-        "ts": []
-      },
-      "stdout": "description",
-      "exit_codes": [0, 2, 3]
-    },
-    {
       "verb": "version",
       "summary": "Print the product's version and the Contract version it implements.",
       "arguments": [],
@@ -273,13 +262,13 @@
       "product": "deadset-go",
       "role": "analyzer",
       "languages": ["go"],
-      "verbs": ["analyze", "explain", "print-config", "print-roots", "print-retained", "describe", "version"]
+      "verbs": ["analyze", "explain", "print-config", "print-roots", "print-retained", "version"]
     },
     {
       "product": "deadset-ts",
       "role": "analyzer",
       "languages": ["ts"],
-      "verbs": ["analyze", "explain", "print-config", "print-projects", "print-roots", "print-retained", "describe", "version"]
+      "verbs": ["analyze", "explain", "print-config", "print-projects", "print-roots", "print-retained", "version"]
     }
   ]
 }

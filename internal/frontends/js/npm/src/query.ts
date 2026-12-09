@@ -23,13 +23,7 @@ import {
 } from "@typescript/native/sync";
 import { canonicalSymbols, canonicalTable, canonicalTypes } from "./canonical-order.ts";
 
-/**
- * The greatest number of locations one batched request asks about. A batch is
- * answered by an array of its own length, so an uncapped batch over a large file
- * makes one answer proportional to that file. The figure bounds the size of one
- * answer rather than the work: the median file is one batch at this cap and the
- * largest production file a handful.
- */
+/** The most locations one batched request asks about, so one answer's size stays bounded. */
 export const DEFAULT_BATCH_CAP = 4096;
 
 /** The answer to a question the checker could not answer. */

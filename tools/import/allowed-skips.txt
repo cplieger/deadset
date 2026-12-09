@@ -1,7 +1,7 @@
 #1 The go test skips this repository allows, as "<package> <test>" lines that
 #2 `go test -json ./...` skips, checked with comm -23 against this sorted file.
-#3 no test files: contract, internal/corpus/stub, golang/gotypes, golang/hostwire, golang/resolve, golang/testsupport/deadline, tools/corpus, tools/gen
-#4 an unreadable-entry case where a mode of 0 leaves the entry readable to root (cmd/deadset-go, golang/load, golang/matrix)
+#3 no test files: contract, internal/contract/contracttest, internal/corpus/stub, golang/gotypes, golang/hostwire, golang/resolve, golang/testsupport/deadline, proto/protocorpus, tools/gen
+#4 an unreadable-entry case where a mode of 0 leaves the entry readable to root (cmd/deadset-go, golang/load, golang/matrix, internal/source)
 #5 cmd/deadset-go TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant: the volume keeps the case of a name
 #6 cmd/deadset-go TestPublishedBaselineVectors: the vector is a round of another language's analyzer
 #7 internal/corpus TestCorpus/dead-store-overwritten-on-every-branch, member-held-only-by-a-possible-class: the fixture is pending
@@ -24,6 +24,7 @@ github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/third
 github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/typescript-parameters
 github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/typescript-rows
 github.com/cplieger/deadset/v2/contract 
+github.com/cplieger/deadset/v2/internal/contract/contracttest 
 github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten-on-every-branch/go
 github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten-on-every-branch/ts
 github.com/cplieger/deadset/v2/internal/corpus TestCorpus/member-held-only-by-a-possible-class/go
@@ -40,6 +41,7 @@ github.com/cplieger/deadset/v2/internal/frontends/golang/matrix TestDeriveReadsO
 github.com/cplieger/deadset/v2/internal/frontends/golang/resolve 
 github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline 
 github.com/cplieger/deadset/v2/internal/frontends/proto/proto TestRegenerateProtocOracle
+github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus 
 github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-all-unreferenced_a_test_file_rule
 github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-and-declared-edge-one-fixpoint_a_test_file_rule
 github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/binding-and-declared-edge-one-fixpoint_the_carried_analyzer
@@ -100,5 +102,5 @@ github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAO
 github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/pending-pair-live_the_carried_analyzer
 github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/target-kinds-of-two-languages_the_carried_analyzer
 github.com/cplieger/deadset/v2/internal/merge TestMergeVectorComparisonFailsOnAOneFieldChange/test-file-rule-counted-two-ways_the_carried_analyzer
-github.com/cplieger/deadset/v2/tools/corpus 
+github.com/cplieger/deadset/v2/internal/source TestOpenRefusesACommandItCannotDigest
 github.com/cplieger/deadset/v2/tools/gen 

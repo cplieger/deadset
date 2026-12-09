@@ -23,7 +23,7 @@ func TestMergeNamesTheFirstUnresolvedPendingFindingInCanonicalOrder(t *testing.T
 	typescript := analyzerReport("deadset-ts", "ts")
 	typescript.EdgeEvaluations = []report.EdgeEvaluation{evaluation("wire/C", report.SideUsedBy, report.StateLive)}
 
-	merged, err := Merge(inputs(typescript, golang), accepted, &caller)
+	merged, err := Merge(inputs(typescript, golang), &caller)
 	refused, ok := errors.AsType[*unresolvedError](err)
 	if merged != nil || !ok || !errors.Is(err, errUnresolvedEdge) {
 		t.Fatalf("Merge(two unresolved pending findings) = %v, %v, want no report and an *unresolvedError", merged, err)

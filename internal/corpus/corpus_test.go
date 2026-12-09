@@ -22,8 +22,9 @@ const tsVariable = "DEADSET_TS"
 // language: TestMain builds deadset-go from this tree.
 var commands = map[string]string{}
 
-// TestMain runs none of this package's tests on Windows, where the host is not
-// supported: the runner's tests start shell-script analyzers.
+// TestMain builds deadset-go for the corpus tests.
+//
+// On Windows, where deadset is not supported, it runs none of this package's tests.
 func TestMain(m *testing.M) {
 	if runtime.GOOS == "windows" {
 		fmt.Println("skip: this package's tests run on Linux and macOS")
@@ -42,9 +43,6 @@ func run(m *testing.M) int {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	binary := filepath.Join(dir, "deadset-go")
-	if runtime.GOOS == "windows" {
-		binary += ".exe"
-	}
 	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", binary, "../../cmd/deadset-go")
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "build deadset-go: %v\n%s", err, out)
@@ -55,12 +53,6 @@ func run(m *testing.M) int {
 		commands[string(vocab.TS)] = ts
 	}
 	return m.Run()
-}
-
-// gapsFiles are the gaps documents the products declare, by language.
-var gapsFiles = map[string]string{
-	string(vocab.Go): filepath.Join("..", "frontends", "golang", "conformance.json"),
-	string(vocab.TS): filepath.Join("..", "frontends", "js", "npm", "conformance.json"),
 }
 
 // TestCorpus answers every fixture in every language its expectation file
@@ -96,17 +88,6 @@ func answerFixture(t *testing.T, fixture, language string) {
 		analyzer.Command = []string{command}
 	}
 	options := corpus.Options{Fixtures: []string{fixture}, Scratch: t.TempDir()}
-	if path, declared := gapsFiles[language]; declared {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
-		var gaps corpus.Gaps
-		if err := corpus.DecodeStrict(data, &gaps); err != nil {
-			t.Fatalf("Setup: decode %s: %v", path, err)
-		}
-		options.Gaps = gaps.Gaps
-	}
 	results, err := corpus.Run(t.Context(), contract.Corpus(), analyzer, options)
 	if err != nil {
 		t.Fatalf("corpus.Run = %v", err)
@@ -124,7 +105,7 @@ func answerFixture(t *testing.T, fixture, language string) {
 		}
 	}
 	for _, held := range row.Expectations {
-		if held.Result == corpus.Fail || held.Message == corpus.StaleGap {
+		if held.Result == corpus.Fail {
 			t.Errorf("%s %s: %s", held.Symbol, held.Result, held.Message)
 		}
 	}

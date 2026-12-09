@@ -71,14 +71,13 @@ const SOURCES: Readonly<Record<string, string>> = {
 
 function report(findings: readonly Finding[], stale: readonly StaleSuppressionsEntry[]): Report {
   return {
-    schema_version: "6.0.0",
+    schema_version: "10.0.0",
     contract_version: "3.2.0",
     analyzer: {
       name: "deadset-ts",
       version: "1.2.3",
       languages: ["ts"],
-      schema_versions_accepted: ["6.0.0"],
-      conformance: { corpus_version: "1.9.0", result: "fail", digest: `sha256:${"0".repeat(64)}` },
+      schema_versions_accepted: ["10.0.0"],
     },
     target: { kind: "application", root: ".", identity: "@example/app" },
     configurations: [{ id: "tsconfig.json", project: "tsconfig.json" }],

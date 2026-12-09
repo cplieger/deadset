@@ -51,7 +51,6 @@ var fixes = map[string]string{
 	vocab.SetupUnreadableDocument: "make it a regular file inside the target root that the run can read, or remove it",
 	vocab.RunUnwrittenOutput:      "name a path the run can write, or correct the template that renders it",
 	vocab.RunMissingAnalyzer:      "install the analyzer, or correct the command of its provider entry",
-	vocab.RunUnadmittedAnalyzer:   "install a release of the analyzer that the run admits",
 	vocab.RunUnresolvedEdge:       "run the analyzer of that side's language, or remove the edge from " + vocab.EdgesFileName,
 	vocab.RunInterruptedRun:       "run it again without interrupting it",
 	vocab.RunProductFault:         "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",

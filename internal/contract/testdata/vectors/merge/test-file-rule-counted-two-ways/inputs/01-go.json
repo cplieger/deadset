@@ -1,6 +1,6 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "example-go",
     "version": "1.0.0",
@@ -8,13 +8,8 @@
       "go"
     ],
     "schema_versions_accepted": [
-      "9.0.0"
-    ],
-    "conformance": {
-      "corpus_version": "1.0.0",
-      "result": "pass",
-      "digest": "sha256:737f7f7cf7a04d7694a42410db90cf739550e4fc14767bb8f33338b73ef39300"
-    }
+      "10.0.0"
+    ]
   },
   "target": {
     "kind": "application",

@@ -19,7 +19,7 @@
     {
       "code": 3,
       "name": "failure",
-      "meaning": "The run cannot answer, for a cause a class of failure_classes names. A setup failure is a cause in the project: the run holds no program to analyze, a setup failure stops the analysis of a declared configuration or of every configuration the analysis derived, a declared consumer or a declared build configuration failed to load, a document the target holds at its root cannot be read, or a language in scope is one the orchestrator holds no reader of. A run failure is a cause in the environment or in a product: a document the run was asked to write cannot be produced or written, in which case a rendering that is not produced leaves the report already written, a path the report must name has no spelling the report admits, the analysis needs more memory than the machine makes available, an analyzer could not be found, started, described or admitted, an acquired artifact's digest did not match, a pending finding met no other side at the merge, the run was interrupted, or a product failed for a cause in itself. A type error in source the program holds is none of these: it skips the function holding it, as grammar/analysis/program.md states, and the exit code follows the findings. The errors are printed, the one class line among them, and no finding list is, so a partial result is never read as a clean tree."
+      "meaning": "The run cannot answer, for a cause a class of failure_classes names. A setup failure is a cause in the project: the run holds no program to analyze, a setup failure stops the analysis of a declared configuration or of every configuration the analysis derived, a declared consumer or a declared build configuration failed to load, a document the target holds at its root cannot be read, or a language in scope is one the orchestrator holds no reader of. A run failure is a cause in the environment or in a product: a document the run was asked to write cannot be produced or written, in which case a rendering that is not produced leaves the report already written, a path the report must name has no spelling the report admits, the analysis needs more memory than the machine makes available, an analyzer could not be found or started, a pending finding met no other side at the merge, the run was interrupted, or a product failed for a cause in itself. A type error in source the program holds is none of these: it skips the function holding it, as grammar/analysis/program.md states, and the exit code follows the findings. The errors are printed, the one class line among them, and no finding list is, so a partial result is never read as a clean tree."
     },
     {
       "code": 4,
@@ -133,12 +133,6 @@
           "products": ["deadset"],
           "meaning": "The command a provider entry names resolves to no executable on the local filesystem, or the executable does not start.",
           "fix": "Name the provider entry and its command, and tell the user to install the analyzer or to correct the command."
-        },
-        {
-          "class": "unadmitted-analyzer",
-          "products": ["deadset"],
-          "meaning": "An analyzer the run would run is not admitted: its describe verb fails or prints no document the describe schema admits, the description names another analyzer, does not claim every language the run hands it, reads no report schema version the run accepts or records no conformance pass, or an acquired artifact's digest does not match the digest its provider entry names.",
-          "fix": "Name the analyzer and the check it fails, and tell the user to install a release of it the run admits."
         },
         {
           "class": "unresolved-edge",

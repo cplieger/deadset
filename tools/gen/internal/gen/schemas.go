@@ -165,12 +165,10 @@ type detailsBranch struct {
 // filledSchemas are the published schemas whose source differs from them only
 // by the members x-inline, x-enum and x-per-language stand for, by source.
 var filledSchemas = map[string]string{
-	"tools/gen/authoring/census.schema.json":              "contract/census.schema.json",
-	"tools/gen/authoring/describe.schema.json":            "contract/describe.schema.json",
-	"tools/gen/authoring/report.schema.json":              "contract/report.schema.json",
-	"tools/gen/authoring/conformance-results.schema.json": "corpus/conformance-results.schema.json",
-	"tools/gen/authoring/expect.schema.json":              "corpus/expect.schema.json",
-	"tools/gen/authoring/facts.schema.json":               "contract/facts.schema.json",
+	"tools/gen/authoring/census.schema.json": "contract/census.schema.json",
+	"tools/gen/authoring/report.schema.json": "contract/report.schema.json",
+	"tools/gen/authoring/expect.schema.json": "corpus/expect.schema.json",
+	"tools/gen/authoring/facts.schema.json":  "contract/facts.schema.json",
 }
 
 // publishedSchemas writes each of filledSchemas from its source.

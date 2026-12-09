@@ -42,7 +42,8 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # The package's inputs are npm_dir_inputs in cplieger-ci.json, whose
             # Go paths tools/corpus's test holds equal to that runner's imports:
-            # the TS conformance test runs that corpus runner from this tree.
+            # the TS conformance test runs that corpus runner from this tree. The
+            # measurement harness runs the package too.
             mapfile -t inputs < <(jq -r '.npm_dir_inputs[]' .github/cplieger-ci.json)
             if [ "${#inputs[@]}" -eq 0 ]; then
               echo ".github/cplieger-ci.json names no npm_dir_inputs" >&2
@@ -50,7 +51,7 @@ jobs:
             fi
             status=0
             git diff --quiet "$BASE" HEAD -- "${inputs[@]}" \
-              '.github/cplieger-ci.json' '.github/workflows/js.yaml' || status=$?
+              '.github/cplieger-ci.json' '.github/workflows/js.yaml' tools/measure || status=$?
             case "$status" in
               0) run=false ;;
               1) run=true ;;

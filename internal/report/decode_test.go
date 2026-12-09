@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // TestDecodeReadsEveryExampleReportBack decodes every report the Contract
@@ -22,8 +24,8 @@ func TestDecodeReadsEveryExampleReportBack(t *testing.T) {
 	t.Parallel()
 
 	documents := map[string]fs.FS{}
-	for _, name := range glob(t, contract.Examples(), "examples/reports/*.json") {
-		documents[name] = contract.Examples()
+	for _, name := range glob(t, contracttest.Examples(), "examples/reports/*.json") {
+		documents[name] = contracttest.Examples()
 	}
 	for _, name := range glob(t, contract.Vectors(), "vectors/baseline/*/report.json") {
 		documents[name] = contract.Vectors()
@@ -45,6 +47,29 @@ func TestDecodeReadsEveryExampleReportBack(t *testing.T) {
 				t.Errorf("Encode(Decode(%s)) =\n%s\nwant the document it was decoded from", name, encoded.Bytes())
 			}
 		})
+	}
+}
+
+// TestDecodeRefusesAReportOfAnUnlistedSchemaVersion refuses a report written
+// to a schema version contract.json does not list, naming the member and the
+// version, also where the report holds a member of that version's shape.
+func TestDecodeRefusesAReportOfAnUnlistedSchemaVersion(t *testing.T) {
+	t.Parallel()
+
+	body := string(read(t, contracttest.Examples(), "examples/reports/clean.json"))
+	listed := `"schema_version": "` + vocab.SchemaVersion + `"`
+	if !strings.Contains(body, listed) {
+		t.Fatalf("Setup: examples/reports/clean.json holds no %s", listed)
+	}
+	old := strings.Replace(body, listed, `"schema_version": "9.0.0"`, 1)
+	for name, doc := range map[string]string{
+		"version-alone":  old,
+		"with-its-shape": strings.Replace(old, `"analyzer": {`, `"analyzer": {"conformance": {"result": "pass"}, `, 1),
+	} {
+		_, err := Decode([]byte(doc))
+		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "/schema_version") || !strings.Contains(err.Error(), `"9.0.0"`) {
+			t.Errorf("Decode(%s) = %v, want %v naming /schema_version and \"9.0.0\"", name, err, ErrInvalid)
+		}
 	}
 }
 
@@ -114,11 +139,11 @@ func TestEncodeWritesEveryCharacterStrictJSONLeavesUnescapedAsItIs(t *testing.T)
 func TestDecodeReadsEveryExampleFindingBack(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range glob(t, contract.Examples(), "examples/findings/*.json") {
+	for _, name := range glob(t, contracttest.Examples(), "examples/findings/*.json") {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			body := read(t, contract.Examples(), name)
+			body := read(t, contracttest.Examples(), name)
 			decoded, err := decodeFinding(body)
 			if err != nil {
 				t.Fatalf("decodeFinding(%s) = %v, want a finding", name, err)
@@ -149,7 +174,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 			InstancePath string `json:"instance_path"`
 		} `json:"negatives"`
 	}
-	if err := json.Unmarshal(read(t, contract.Examples(), "examples/negatives/index.json"), &index); err != nil {
+	if err := json.Unmarshal(read(t, contracttest.Examples(), "examples/negatives/index.json"), &index); err != nil {
 		t.Fatalf("Setup: decode examples/negatives/index.json: %v", err)
 	}
 	decoders := map[string]func([]byte) error{
@@ -172,7 +197,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 		t.Run(row.File, func(t *testing.T) {
 			t.Parallel()
 
-			err := decode(read(t, contract.Examples(), "examples/negatives/"+row.File))
+			err := decode(read(t, contracttest.Examples(), "examples/negatives/"+row.File))
 			var refused *document.Error
 			if !errors.As(err, &refused) {
 				t.Fatalf("decoding %s = %v, want an *document.Error refusing %s at %q", row.File, err, row.Constraint, row.InstancePath)

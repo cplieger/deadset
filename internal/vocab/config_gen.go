@@ -11,7 +11,6 @@ var languageRows = []LanguageRow{
 	{
 		Language:           Go,
 		Name:               "Go",
-		Kind:               "analyzed",
 		Scheme:             "go",
 		Runner:             "process",
 		Analyzer:           "deadset-go",
@@ -26,7 +25,6 @@ var languageRows = []LanguageRow{
 	{
 		Language:           TS,
 		Name:               "TypeScript",
-		Kind:               "analyzed",
 		Scheme:             "ts",
 		Runner:             "process",
 		Analyzer:           "deadset-ts",
@@ -41,7 +39,6 @@ var languageRows = []LanguageRow{
 	{
 		Language:           Proto,
 		Name:               "Protocol Buffers",
-		Kind:               "schema",
 		Scheme:             "proto",
 		Runner:             "in-process",
 		Analyzer:           "deadset-proto",
@@ -152,7 +149,7 @@ var configKeys = []ConfigKey{
 		Role:      RoleSetting,
 		ReadBy:    []Language{Go, TS},
 		Delivered: []Language{Go, TS},
-		Default:   `"8.0.0"`,
+		Default:   `"8.1.0"`,
 		Value:     `{"type":"string","pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+$"}`,
 	},
 	{

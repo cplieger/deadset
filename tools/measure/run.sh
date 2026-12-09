@@ -6,6 +6,7 @@
 # central file, the only configuration file the host takes on its command line.
 # usage: run.sh --sides trio,head[,prev] --targets FILE --set corpus,own,fleet
 #   --legs defaults,possible,cap1 --out OUT [--prev-tag TAG] [--only ID] [--jobs N]
+#   [--prepare-only true] (installs and builds the sides into OUT, runs nothing)
 set -euo pipefail
 
 die() {
@@ -13,7 +14,7 @@ die() {
   exit 2
 }
 
-sides="" targets="" sets="" legs="" out="" prev_tag="" only="" jobs=4
+sides="" targets="" sets="" legs="" out="" prev_tag="" only="" jobs=4 prepare_only=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --sides) sides=$2 ;;
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
     --prev-tag) prev_tag=$2 ;;
     --only) only=$2 ;;
     --jobs) jobs=$2 ;;
+    --prepare-only) prepare_only=$2 ;;
     *) die "unknown argument $1" ;;
   esac
   shift 2
@@ -103,6 +105,7 @@ pack_js() {
 
 # Checks out one repository target at its sha as a git checkout of its own, so
 # git ls-files answers as on a runner; an existing clean checkout is reused.
+# A target whose local clone is absent (on a runner) is cloned from its url.
 checkout() {
   local src=$1 url=$2 sha=$3 dir=$4
   if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" = "$sha" ] \
@@ -110,7 +113,11 @@ checkout() {
     return 0
   fi
   rm -rf "$dir"
-  git clone -q --shared --no-checkout "$src" "$dir"
+  if [ -e "$src/.git" ]; then
+    git clone -q --shared --no-checkout "$src" "$dir"
+  else
+    git clone -q --no-checkout "$url" "$dir"
+  fi
   if ! git -C "$dir" cat-file -e "$sha^{commit}" 2>/dev/null; then
     git -C "$dir" fetch -q --no-tags "$url" "$sha"
   fi
@@ -190,6 +197,9 @@ run_repo_leg() {
   local id=$1 root=$2 target=$3 sha=$4 leg=$5 dir s config key value backup="" effective
   dir="$out/$leg/$id"
   mkdir -p "$dir"
+  # Where the oracle and the metamorphic checks find the analyzed tree: the
+  # tree to copy, the target's path in it, and how the target runs.
+  printf '%s\n%s\nrepo\n' "$root" "$target" >"$dir/target"
   config="$root/$target/deadset.json"
   key="$(leg_path "$leg")"
   value="$(leg_value "$leg")"
@@ -226,6 +236,7 @@ run_corpus_one() {
   local id=$1 fixture_dir=$2 language=$3 leg=$4 s=$5 digest=$6 dir central run rc opts=()
   dir="$out/$leg/$id"
   mkdir -p "$dir"
+  printf '%s\n%s\ncorpus\n' "$fixture_dir" "$(sed -n 's/^--target=//p' "$fixture_dir/options")" >"$dir/target"
   rm -rf "${dir:?}/$s".*
   central="$dir/$s.central.json"
   cp "$fixture_dir/deadset.json" "$central"
@@ -319,6 +330,7 @@ exec 9>"$out/.prepare.lock"
 flock 9
 prepare_sides
 flock -u 9
+[ "$prepare_only" = true ] && exit 0
 for set in "${set_list[@]}"; do
   : >"$out/runs/$set.targets"
   case "$set" in

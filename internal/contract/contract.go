@@ -1,5 +1,5 @@
-// Package contract reads the contract documents, and finds the corpus, vector
-// and example trees of the repository checkout the program was built from.
+// Package contract reads the contract documents, and finds the corpus and vector
+// trees of the repository checkout the program was built from.
 package contract
 
 import (
@@ -27,20 +27,16 @@ type Tree interface {
 var FS Tree = subtree{name: "contract", fsys: data.FS}
 
 // Corpus holds corpus/: the corpus documents and fixtures.
-func Corpus() Tree { return checkout("corpus", "corpus") }
+func Corpus() Tree { return Checkout("corpus", "corpus") }
 
 // Vectors holds vectors/: the merge, configuration, template, SARIF and baseline
 // vectors an implementation is tested against.
-func Vectors() Tree { return checkout("vectors", "internal", "contract", "testdata", "vectors") }
+func Vectors() Tree { return Checkout("vectors", "internal", "contract", "testdata", "vectors") }
 
-// Examples holds examples/: the documents that illustrate the schemas, and the
-// negative documents a conforming validator refuses.
-func Examples() Tree { return checkout("examples", "internal", "contract", "testdata", "examples") }
-
-// checkout is the directory at dir below the checkout this file was compiled
-// from, which a -trimpath build has none of: these trees are for tests and the
-// repository's own tools only.
-func checkout(name string, dir ...string) Tree {
+// Checkout is the directory at dir below the checkout this file was compiled
+// from, shown as the directory name: a -trimpath build has no checkout, so
+// these trees are for tests and the repository's own tools only.
+func Checkout(name string, dir ...string) Tree {
 	root, err := Root()
 	if err != nil {
 		panic(err)

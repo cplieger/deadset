@@ -58,7 +58,7 @@ func listed(t *testing.T, path string) []string {
 
 // TestARunKeepsEveryFileKeyedByEntryName writes what a run writes for two
 // entries claiming one language, one of them reading a scope document of its
-// own, and the run directory holds one describe, one configuration and one
+// own, and the run directory holds one configuration and one
 // report per entry and that entry's scope document, each named for the entry,
 // beside the run's scope document and the merged report, with nothing else.
 func TestARunKeepsEveryFileKeyedByEntryName(t *testing.T) {
@@ -70,9 +70,6 @@ func TestARunKeepsEveryFileKeyedByEntryName(t *testing.T) {
 	}
 	for _, name := range []string{"deadset-go", "deadset-go-next"} {
 		e := entry(t, dir, name)
-		if err := e.WriteDescribe(t.Context(), []byte(`{"name":"deadset-go"}`)); err != nil {
-			t.Fatalf("Entry(%q).WriteDescribe() = %v", name, err)
-		}
 		if err := e.WriteConfig(t.Context(), []byte("{}")); err != nil {
 			t.Fatalf("Entry(%q).WriteConfig(go) = %v", name, err)
 		}
@@ -96,7 +93,6 @@ func TestARunKeepsEveryFileKeyedByEntryName(t *testing.T) {
 
 	want := []string{
 		"config.deadset-go-next.json", "config.deadset-go.json",
-		"describe.deadset-go-next.json", "describe.deadset-go.json",
 		"report.deadset-go-next.json", "report.deadset-go.json",
 		"report.json", "scope.deadset-go-next.json", "scope.json",
 	}
@@ -188,26 +184,6 @@ func TestCreateTempMakesAnEmptyDirectoryOfItsOwn(t *testing.T) {
 	}
 }
 
-// TestWriteDescribeKeepsTheBytesAsPrinted pins that the describe evidence is the
-// analyzer's output itself, whatever it holds.
-func TestWriteDescribeKeepsTheBytesAsPrinted(t *testing.T) {
-	t.Parallel()
-
-	dir, _ := created(t)
-	e := entry(t, dir, "deadset-go")
-	printed := []byte("{\"name\": \"deadset-go\",\n  \"truncated")
-	if err := e.WriteDescribe(t.Context(), printed); err != nil {
-		t.Fatalf("WriteDescribe() = %v", err)
-	}
-	got, err := os.ReadFile(e.Describe())
-	if err != nil {
-		t.Fatalf("read %s: %v", e.Describe(), err)
-	}
-	if !bytes.Equal(got, printed) {
-		t.Errorf("WriteDescribe(%q) kept %q, want the bytes as printed", printed, got)
-	}
-}
-
 // TestEveryFileIsWrittenOnce pins that a second write of any file of the run
 // directory is refused and leaves the first one as it was.
 func TestEveryFileIsWrittenOnce(t *testing.T) {
@@ -222,11 +198,6 @@ func TestEveryFileIsWrittenOnce(t *testing.T) {
 		path  func(*rundir.Dir, rundir.Entry) string
 		name  string
 	}{
-		{
-			name:  "describe",
-			write: func(_ *rundir.Dir, e rundir.Entry) error { return e.WriteDescribe(t.Context(), []byte("{}")) },
-			path:  func(_ *rundir.Dir, e rundir.Entry) string { return e.Describe() },
-		},
 		{
 			name:  "config",
 			write: func(_ *rundir.Dir, e rundir.Entry) error { return e.WriteConfig(t.Context(), []byte("{}")) },

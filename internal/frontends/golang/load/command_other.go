@@ -1,5 +1,7 @@
 //go:build !unix
 
+// This file builds the package on non-unix GOOS for ci's cross-platform vet; deadset runs on Linux only.
+
 package load
 
 import "os/exec"

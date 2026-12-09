@@ -1,8 +1,0 @@
-{
-  "name": "vitest",
-  "version": "4.999.0",
-  "private": true,
-  "bin": {
-    "vitest": "./vitest.mjs"
-  }
-}

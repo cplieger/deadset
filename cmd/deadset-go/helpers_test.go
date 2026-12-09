@@ -133,7 +133,7 @@ func (f *fixture) report(ctx context.Context) (*report.Report, error) {
 			return
 		}
 		req.RunDir = dir
-		f.envelope, f.reportErr = reportOf(ctx, req, corpusAnswered())
+		f.envelope, f.reportErr = reportOf(ctx, req, selfOf())
 	})
 	return f.envelope, f.reportErr
 }
@@ -204,11 +204,7 @@ var packageDir string
 // (the deadset_names tag): a file parsed by a name the run did not give it, or
 // under two names, fails the run.
 func buildCommand() {
-	name := "deadset-go"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	built.path = filepath.Join(fixtureBase, "bin", name)
+	built.path = filepath.Join(fixtureBase, "bin", "deadset-go")
 	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-tags=deadset_names", "-o", built.path, ".")
 	build.Dir = packageDir
 	build.Env = append(build.Environ(), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)

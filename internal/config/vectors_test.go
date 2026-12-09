@@ -14,6 +14,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -248,7 +249,7 @@ func dottedPath(pointer string) string {
 func TestPublishedRefusedConfigurations(t *testing.T) {
 	t.Parallel()
 
-	data, err := contract.Examples().ReadFile("examples/negatives/index.json")
+	data, err := contracttest.Examples().ReadFile("examples/negatives/index.json")
 	if err != nil {
 		t.Fatalf("Setup: read examples/negatives/index.json: %v", err)
 	}
@@ -270,7 +271,7 @@ func TestPublishedRefusedConfigurations(t *testing.T) {
 		t.Run(strings.TrimSuffix(row.File, ".json"), func(t *testing.T) {
 			t.Parallel()
 
-			document, err := contract.Examples().ReadFile("examples/negatives/" + row.File)
+			document, err := contracttest.Examples().ReadFile("examples/negatives/" + row.File)
 			if err != nil {
 				t.Fatalf("Setup: read examples/negatives/%s: %v", row.File, err)
 			}

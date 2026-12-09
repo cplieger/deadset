@@ -11,7 +11,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -159,7 +158,7 @@ func sameJoinedPath(base, got, want string) bool {
 	return err == nil && rel == filepath.Clean(filepath.FromSlash(wantPath))
 }
 
-// A path JSON escapes, as every Windows path is, still compares as the path it names.
+// A path JSON escapes still compares as the path it names.
 func TestPrintConfigsDocumentsCompareByThePathsTheyName(t *testing.T) {
 	t.Parallel()
 
@@ -244,20 +243,6 @@ func TestUnderReadsAPathAsAProcessInTheDirectoryOpensIt(t *testing.T) {
 		{"/run", "a/../b", "/run/a/../b"},
 		{"/run", "/abs/a", "/abs/a"},
 		{"/", "a", "/a"},
-	}
-	if runtime.GOOS == "windows" {
-		tests = []struct{ dir, path, want string }{
-			{`C:\run`, "", ""},
-			{`C:\run`, `a`, `C:\run\a`},
-			{`C:\run`, `a\..\b`, `C:\run\a\..\b`},
-			{`C:\run`, `D:\abs`, `D:\abs`},
-			{`C:\run`, `\rooted`, `C:\rooted`},
-			{`C:\run`, `D:drive-relative`, `D:drive-relative`},
-			{`C:\run`, `C:drive-relative`, `C:\run\drive-relative`},
-			{`C:\run`, `c:drive-relative`, `C:\run\drive-relative`},
-			{`C:\run`, `C:`, `C:\run`},
-			{`C:\`, `a`, `C:\a`},
-		}
 	}
 	for _, tc := range tests {
 		if got := under(tc.dir, tc.path); got != tc.want {

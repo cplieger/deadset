@@ -42,8 +42,8 @@ const missingConsumerClass = "missing-consumer"
 const edgesDocumentPath = TargetDir + "/" + vocab.EdgesFileName
 
 // Check holds every fixture of the corpus in fsys to the corpus format and to the
-// Contract's vocabularies, and the corpus to its coverage rules. It names every
-// defect, prefixed with the fixture it is in.
+// Contract's vocabularies, and each cited rule id to the analysis pages. It names
+// every defect, prefixed with the fixture it is in.
 func Check(fsys fs.FS) []error {
 	doc, err := ReadDocument(fsys)
 	if err != nil {
@@ -80,7 +80,7 @@ func Check(fsys fs.FS) []error {
 			fixtures = append(fixtures, *fixture)
 		}
 	}
-	return append(errs, checkCoverage(fixtures, rules)...)
+	return append(errs, checkRules(fixtures, rules)...)
 }
 
 // environment is what the fixture checks read from the Contract and the
@@ -145,7 +145,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 	}
 	expect := &fixture.Expect
 	errs := checkExpectation(expect, env)
-	if err := Validate(ExpectSchemaPath, data); err != nil {
+	if err := validateDocument(ExpectSchemaPath, data); err != nil {
 		errs = append(errs, fmt.Errorf("%s does not meet %s: %w", ExpectFile, ExpectSchemaPath, err))
 	}
 	if expect.Name != name {
@@ -168,7 +168,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 	}
 	for _, language := range expect.Languages {
 		if _, stated := doc.Layout.Renderings[language]; !stated {
-			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, DocumentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
+			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, documentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
 		}
 	}
 	return fixture, errors.Join(errs...)
@@ -256,7 +256,7 @@ func checkRendering(expect *Expectation, rendering *Rendering) error {
 	if err := DecodeStrict(manifestData, &rendering.Manifest); err != nil {
 		return fmt.Errorf("rendering %q %s: %w", language, ManifestFile, err)
 	}
-	if err := Validate(ManifestSchemaPath, manifestData); err != nil {
+	if err := validateDocument(ManifestSchemaPath, manifestData); err != nil {
 		return fmt.Errorf("rendering %q %s does not meet %s: %w", language, ManifestFile, ManifestSchemaPath, err)
 	}
 	manifest := &rendering.Manifest

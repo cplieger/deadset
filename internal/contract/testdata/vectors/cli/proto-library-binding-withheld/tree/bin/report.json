@@ -1,6 +1,6 @@
 {
-  "schema_version": "9.0.0",
-  "contract_version": "8.0.0",
+  "schema_version": "10.0.0",
+  "contract_version": "8.1.0",
   "analyzer": {
     "name": "deadset-go",
     "version": "2.0.0",
@@ -8,13 +8,8 @@
       "go"
     ],
     "schema_versions_accepted": [
-      "9.0.0"
-    ],
-    "conformance": {
-      "corpus_version": "7.0.0",
-      "result": "pass",
-      "digest": "sha256:4cc23a0c21691ad9cd8b37e2b6027d0abf345947076d3ab308e0422dbfbd375e"
-    }
+      "10.0.0"
+    ]
   },
   "target": {
     "kind": "library",

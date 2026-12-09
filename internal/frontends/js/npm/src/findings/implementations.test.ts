@@ -6,7 +6,8 @@ import { discoverProjects } from "../load/discover.ts";
 import { implementations, mergeImplementations, type Implementations } from "./implementations.ts";
 import { inventory } from "../inventory/enumerate.ts";
 import { scopeForDir } from "../scope.ts";
-import { openEngine, runSession, type Engine } from "../session.ts";
+import { openEngine, type Engine } from "../session.ts";
+import { runSession } from "../../__test-helpers__/session.ts";
 
 /** One run's answers, by display name: who implements what, how each method is written, what is unknown. */
 interface Read {

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/run"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"github.com/cplieger/deadset/v2/internal/host/render"
 	"github.com/cplieger/deadset/v2/internal/report"
@@ -27,28 +25,6 @@ const (
 	textLinePage     = "contract/grammar/text-line.md"
 	expressionPrefix = "^(?<path>"
 )
-
-// corpusAnswered is what the analyzer states about itself in a test's report, with a
-// corpus result of the test's own rather than the committed one.
-func corpusAnswered() *run.Self {
-	self := unanswered()
-	self.Analyzer.Conformance = report.Conformance{
-		CorpusVersion: "1.0.0",
-		Result:        "pass",
-		Digest:        "sha256:" + strings.Repeat("ab", 32),
-	}
-	return self
-}
-
-// unanswered is the analyzer's identity with no corpus result.
-func unanswered() *run.Self {
-	return &run.Self{Analyzer: report.Analyzer{
-		Name:                   name,
-		Version:                version(),
-		Languages:              []vocab.Language{language},
-		SchemaVersionsAccepted: vocab.SchemaVersions(),
-	}}
-}
 
 // reportOfArchive is the envelope of one run over the module one archive declares,
 // assembled once per archive: several tests read one report of the suppression fixture,
@@ -72,7 +48,7 @@ func reportOfDir(t *testing.T, dir string) *report.Report {
 		t.Fatalf("Setup: resolve the configuration of %s = %d, want %d", dir, code, vocab.ExitClean)
 	}
 	resolved.RunDir = dir
-	envelope, err := reportOf(t.Context(), resolved, corpusAnswered())
+	envelope, err := reportOf(t.Context(), resolved, selfOf())
 	if err != nil {
 		t.Fatalf("reportOf(%s) = error %v, want the report of the run", dir, err)
 	}
@@ -283,7 +259,7 @@ func TestReportOfSitesAConfiguredRootInTheDocumentThatDeclaredIt(t *testing.T) {
 			if code != vocab.ExitClean {
 				t.Fatalf("Setup: resolve the configuration of %s = %d, want %d", dir, code, vocab.ExitClean)
 			}
-			envelope, err := reportOf(t.Context(), resolved, corpusAnswered())
+			envelope, err := reportOf(t.Context(), resolved, selfOf())
 			if err != nil {
 				t.Fatalf("reportOf(%s) = error %v, want the report of the run", dir, err)
 			}
@@ -321,7 +297,7 @@ func TestReportOfSitesAConfiguredRootAtTheConventionalDocumentWhereNoDocumentOfT
 		t.Fatalf("Setup: resolve the configuration of %s = %d, want %d", dir, code, vocab.ExitClean)
 	}
 	resolved.RunDir = dir
-	envelope, err := reportOf(t.Context(), resolved, corpusAnswered())
+	envelope, err := reportOf(t.Context(), resolved, selfOf())
 	if err != nil {
 		t.Fatalf("reportOf(%s) = error %v, want the report of the run", dir, err)
 	}
@@ -497,30 +473,6 @@ func publishedFindingLine(t *testing.T) *regexp.Regexp {
 	return nil
 }
 
-func TestReportOfRefusesAnEnvelopeNamingNoConformanceResult(t *testing.T) {
-	t.Parallel()
-	dir := findingsFixture(t, `{"target": {"kind": "application"}}`)
-	resolved, code := resolve(t.Context(), "print-roots", printRootsUsage, "", []string{"--target=" + dir}, &strings.Builder{})
-	if code != vocab.ExitClean {
-		t.Fatalf("Setup: resolve the configuration of %s = %d, want %d", dir, code, vocab.ExitClean)
-	}
-	resolved.RunDir = dir
-
-	built, err := reportOf(t.Context(), resolved, unanswered())
-	if err == nil {
-		err = report.Validate(built)
-	}
-	if err == nil {
-		t.Fatalf("reportOf() with no corpus record wrote a report, want a refusal: a merge refuses a report carrying no conformance result")
-	}
-	if !errors.Is(err, report.ErrInvalid) {
-		t.Errorf("reportOf() with no corpus record = %v, want a %v", err, report.ErrInvalid)
-	}
-	if !strings.Contains(err.Error(), "conformance") {
-		t.Errorf("reportOf() with no corpus record = %v, want an error naming the conformance result", err)
-	}
-}
-
 func TestReportOfRefusesATargetTheRunDirectoryDoesNotContain(t *testing.T) {
 	t.Parallel()
 	dir := findingsFixture(t, `{"target": {"kind": "application"}}`)
@@ -533,7 +485,7 @@ func TestReportOfRefusesATargetTheRunDirectoryDoesNotContain(t *testing.T) {
 	// directory, so the run fails rather than writing a document no reader admits.
 	resolved.RunDir = sandbox.Dir(t)
 
-	_, err := reportOf(t.Context(), resolved, corpusAnswered())
+	_, err := reportOf(t.Context(), resolved, selfOf())
 	if failures := failure.Of(err); failures[0].Class != vocab.RunUnreportablePath {
 		t.Fatalf("reportOf() over a target outside the run directory = %v, want the run failure %s", err, vocab.RunUnreportablePath)
 	}

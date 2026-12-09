@@ -8,7 +8,8 @@ import { htmlEntries } from "./html-entries.ts";
 import { relativePath } from "../paths.ts";
 import { resolve } from "../resolve.ts";
 import { scopeForDir } from "../scope.ts";
-import { openEngine, runSession } from "../session.ts";
+import { openEngine } from "../session.ts";
+import { runSession } from "../../__test-helpers__/session.ts";
 import { sourceFilesOf } from "../source-files.ts";
 
 /** A source file holding one statement, so a file nothing loads is its one finding. */

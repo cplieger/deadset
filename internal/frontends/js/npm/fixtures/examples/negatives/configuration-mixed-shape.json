@@ -1,9 +1,0 @@
-{
-  "contract_version": "8.0.0",
-  "target": { "kind": "application" },
-  "analysis": {
-    "configurations": [
-      { "id": "tsconfig.json", "os": "linux", "arch": "amd64", "project": "tsconfig.json" }
-    ]
-  }
-}

@@ -1,0 +1,46 @@
+{
+  "findings": [
+    {
+      "code": "DS1001",
+      "language": "go",
+      "position": {
+        "path": "main.go",
+        "line": 7,
+        "column": 1,
+        "end_line": 9
+      },
+      "symbol": {
+        "ref": "go://example.com/oracle#a",
+        "kind": "function",
+        "name": "a"
+      },
+      "confidence": "certain",
+      "component": {
+        "id": "c-1",
+        "root": true
+      },
+      "fixability": "deletable"
+    },
+    {
+      "code": "DS1001",
+      "language": "go",
+      "position": {
+        "path": "main.go",
+        "line": 11,
+        "column": 1,
+        "end_line": 13
+      },
+      "symbol": {
+        "ref": "go://example.com/oracle#b",
+        "kind": "function",
+        "name": "b"
+      },
+      "confidence": "certain",
+      "component": {
+        "id": "c-1",
+        "root": false
+      },
+      "fixability": "deletable"
+    }
+  ]
+}

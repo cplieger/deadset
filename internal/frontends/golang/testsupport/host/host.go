@@ -29,9 +29,6 @@ import (
 // environment pins its children to, and with tags beside deadset_host. The build
 // ends with ctx.
 func Build(ctx context.Context, dir, binary string, tags ...string) error {
-	if runtime.GOOS == "windows" && !strings.HasSuffix(binary, ".exe") {
-		return fmt.Errorf("build the host at %s: a Windows binary's name ends in .exe", binary)
-	}
 	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-trimpath", //nolint:gosec // G204: the module's own command
 		"-tags="+strings.Join(append([]string{"deadset_host"}, tags...), ","), "-o", binary, ".")
 	build.Dir = dir

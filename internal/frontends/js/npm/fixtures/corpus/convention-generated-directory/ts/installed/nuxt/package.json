@@ -1,8 +1,0 @@
-{
-  "name": "nuxt",
-  "version": "4.999.0",
-  "private": true,
-  "bin": {
-    "nuxi": "./cli.js"
-  }
-}
