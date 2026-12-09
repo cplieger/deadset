@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -33,7 +34,13 @@ import (
 //
 // The directory cannot belong to a test: a fixture module is declared by several of
 // them and written once, so it outlives whichever one declared it first.
+//
+// On Windows, where deadset is not supported, it runs none of this package's tests.
 func TestMain(m *testing.M) {
+	if runtime.GOOS == "windows" {
+		fmt.Println("skip: this package's tests run on Linux and macOS")
+		os.Exit(0)
+	}
 	os.Exit(runTests(m))
 }
 

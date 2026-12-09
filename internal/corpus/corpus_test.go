@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
@@ -22,7 +23,13 @@ const tsVariable = "DEADSET_TS"
 var commands = map[string]string{}
 
 // TestMain builds deadset-go for the corpus tests.
+//
+// On Windows, where deadset is not supported, it runs none of this package's tests.
 func TestMain(m *testing.M) {
+	if runtime.GOOS == "windows" {
+		fmt.Println("skip: this package's tests run on Linux and macOS")
+		os.Exit(0)
+	}
 	os.Exit(run(m))
 }
 
