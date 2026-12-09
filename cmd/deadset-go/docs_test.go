@@ -35,12 +35,8 @@ var (
 	docsSpecLink        = regexp.MustCompile(`github\.com/cplieger/deadset-spec/(?:blob|tree)/([^/)\s]+)/`)
 )
 
-// The front end's documentation pages and its packages, from this package's
-// directory.
-var (
-	docsDir     = filepath.Join("..", "..", "docs", "go")
-	frontendDir = filepath.Join("..", "..", "internal", "frontends", "golang")
-)
+// docsDir is the front end's documentation pages, from this package's directory.
+var docsDir = filepath.Join("..", "..", "docs", "go")
 
 // reports reports whether this analyzer reports one code: an emitter's, or the stale
 // suppression the findings pass's ledger reports as a record of its own.

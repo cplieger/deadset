@@ -31,13 +31,13 @@ var errDuplicateSection = errors.New("txtar section declared twice")
 
 // ReadDocument decodes corpus/corpus.json from a tree holding the corpus.
 func ReadDocument(fsys fs.FS) (*Document, error) {
-	data, err := fs.ReadFile(fsys, DocumentPath)
+	data, err := fs.ReadFile(fsys, documentPath)
 	if err != nil {
 		return nil, err
 	}
 	var doc Document
 	if err := DecodeStrict(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", DocumentPath, err)
+		return nil, fmt.Errorf("%s: %w", documentPath, err)
 	}
 	return &doc, nil
 }

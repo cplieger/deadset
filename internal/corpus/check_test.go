@@ -25,7 +25,7 @@ func TestCheckHoldsTheEmbeddedCorpus(t *testing.T) {
 // plantedCorpus is files beside the corpus document and the expectation schema
 // the spec module publishes, which is the tree Check reads.
 func plantedCorpus(files fstest.MapFS) fstest.MapFS {
-	for _, name := range []string{DocumentPath, ExpectSchemaPath} {
+	for _, name := range []string{documentPath, ExpectSchemaPath} {
 		data, err := contract.Corpus().ReadFile(name)
 		if err != nil {
 			panic(err)

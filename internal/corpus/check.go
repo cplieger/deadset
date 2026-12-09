@@ -168,7 +168,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 	}
 	for _, language := range expect.Languages {
 		if _, stated := doc.Layout.Renderings[language]; !stated {
-			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, DocumentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
+			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, documentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
 		}
 	}
 	return fixture, errors.Join(errs...)

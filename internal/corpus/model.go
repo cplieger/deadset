@@ -19,7 +19,7 @@ import (
 
 // The paths of the corpus documents inside the spec module's corpus tree.
 const (
-	DocumentPath       = "corpus/corpus.json"
+	documentPath       = "corpus/corpus.json"
 	ExpectSchemaPath   = "corpus/expect.schema.json"
 	ManifestSchemaPath = "corpus/fixture.schema.json"
 	FixturesDir        = "corpus/fixtures"
