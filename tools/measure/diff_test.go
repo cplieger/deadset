@@ -255,11 +255,11 @@ func TestAMovedVersionAgainstThePreviousTagBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	reconcile(rows, prevSide, nil, nil)
-	for _, member := range []string{"schema_version", "contract_version", "schema_versions_accepted"} {
+	for _, subject := range []string{"report.schema_version", "report.contract_version", "report.analyzer.schema_versions_accepted[0]"} {
 		if !slices.ContainsFunc(rows, func(r row) bool {
-			return strings.Contains(r.Subject, member) && r.Status == statusBlocking
+			return r.Subject == subject && r.Status == statusBlocking
 		}) {
-			t.Errorf("no blocking row naming %s among %v", member, rows)
+			t.Errorf("no blocking row on %s among %v", subject, rows)
 		}
 	}
 }
