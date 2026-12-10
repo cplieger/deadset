@@ -1,0 +1,139 @@
+# The graph
+
+Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members, and [`boundary.md`](boundary.md) states how fragments of different languages link. `graph_version` 1 is the format this page describes; it moves when a record changes, so a fragment's digest names the format it was taken in.
+
+## Transfer
+
+A front end's transfer is its fragments, then its coverage, then `end`. A front end that runs in the host process writes the records to the host's builder as values; a front end that runs in a worker process sends each record as one frame, after a `hello` record naming its build identity. A worker that meets a setup failure sends one `failure` record and exits with the setup code instead.
+
+A fragment is one package instance under one reading: a Go package as the go command resolved it, type-checked under one configuration; one JS module file within one project; one proto file. Two configurations share one fragment only when their whole reading is equal, which the fragment's `inputs` record states. A fragment is its `fragment` record, then its `names`, `inputs-part`, `node`, `edge`, `root`, `candidate`, `question`, `unread`, `mark` and `note` records, then a `complete` record whose counts equal the records received. The builder refuses, and the run fails naming the front end and the record:
+
+- a record after `complete`, or a fragment opened before the previous one is complete;
+- a key sent twice, or a fragment after coverage;
+- a `names` chunk that does not start at the number of strings received so far;
+- a string index outside the table, or a local id outside the fragment;
+- a node or candidate id out of the canonical order (Local ids);
+- counts that differ from what arrived;
+- a remote endpoint naming a fragment the transfer does not hold, checked at `end`;
+- `end` with no coverage, or any record after `end`.
+
+## Strings
+
+A fragment names each path, ref, kind and reason once, in its string table, and every record names it by index. A string is well-formed Unicode, written as a JSON string; a JavaScript string holding a lone surrogate, written as `{"utf16": base64}` of its UTF-16 code units, big-endian; or a name that is not UTF-8, written as `{"bytes": base64}`. A value that could be written as a JSON string must be, so each value has one spelling and two different inputs never decode to one key.
+
+## Local ids
+
+A front end numbers its fragment's nodes from 0 in the canonical order: by the first span's path, start offset and end offset, then kind, then ref. Candidates are numbered from 0 by subject node, part range, site and code. The builder refuses an id that is not the next number or a record that does not follow the previous one in that order, so the same source gives the same ids whatever order the front end discovered it in.
+
+## Records
+
+| record | meaning |
+|---|---|
+| `fragment` | Opens a fragment: its key (language, package instance, reading), the configurations it serves and its `inputs`. |
+| `names` | A chunk of the string table, by the index of its first string. |
+| `inputs-part` | More files, settings, dependencies and lookups of the fragment's `inputs`. |
+| `node` | A declaration, file, import binding or dependency: its public ref, its symbol kind, its spans, whether it is reportable, generated or test code, its confidence caps, its edit hazards, the node whose deletion removes its text (`owner`) and its positional dependents. |
+| `edge` | A reference from one endpoint to another (Edges). |
+| `root` | Gives facts to a node with no caller in the graph (Roots). |
+| `candidate` | One possible finding: its subject (a node, or a part of one), its code, site and details, and the condition that publishes it (Conditions). |
+| `question` | An unanswered semantic question. It holds every candidate it could reach: the nodes it lists, or the whole package, target or run. |
+| `unread` | An entry the front end did not read. It holds nothing and lowers every finding in its scope to `possible`. |
+| `mark` | An inline suppression directive: its text and position, the codes it names, its reason, and the nodes or candidates it binds. A declaration mark roots the nodes it binds at tier `mark`; a part mark withholds only the candidates it binds. |
+| `note` | A note about the run. |
+| `complete` | Closes the fragment with the count of each record type. |
+| `coverage` | After every fragment, the state of each reading the host expected: `loaded`, `empty`, `missing` or `failed` with its class. An expected reading with no state counts as `failed`. |
+| `end` | Closes the transfer. |
+
+## Facts
+
+A fact is one reason a node is live. A node holds each fact at a tier.
+
+| fact | the node is live because |
+|---|---|
+| `reached` | production code reaches it |
+| `test` | test code reaches it |
+| `evaluated` | its module or package initializer runs |
+| `escaped` | a namespace object holding it escapes |
+| `whole` | it is read in a way no rule judged, reaching everything it exports |
+| `passed` | a re-export passes it on whole |
+| `used` | code the analysis does not see uses it |
+| `generated` | only the generated-file exemption holds it |
+| `held` | a question or a lost reading holds it |
+
+The tiers, strongest first, are `caller`, `exemption` and `mark`. The unmarked view of a run is every fact held at `exemption` or stronger; the marked view adds `mark`. A suppression record is stale or dormant by comparing the two views.
+
+## Edges
+
+An edge's `kind` is `runtime` (a reference that executes), `requires` (a compile-time requirement: a method an interface needs, a type a signature names) or `together` (two declarations removed in one edit). `runtime` and `requires` edges propagate facts; a `together` edge propagates none and has no `use`. An edge fires when its source holds every fact in `when`, or any fact when `when` is empty, and gives its target each fact in `gives` at the weaker of the edge's tier and the tier at which the source holds the facts it fired on. A `runtime` edge names its `use`: `call`, `read`, `write`, `type`, `assert`, `discard-result` or `other`. The pass counts the live in-edges of each node by use, production and test apart, and the conditions read those counts. An endpoint is a node of the fragment, a node of another fragment by its public ref, or a boundary identity with its role ([`boundary.md`](boundary.md)).
+
+## Roots
+
+A root gives its facts to its node at its tier, for its reason: a class of [`analysis/roots.md`](analysis/roots.md), an exemption class of [`exemptions.json`](../exemptions.json) or a convention row. A root whose `caller` is `observed` stands for a caller the run sees. A root whose `caller` is `hypothetical` stands for a library's published API: it gives no fact, so the node stays dead unless an observed use reaches it, and it sets the class [`analysis/confidence.md`](analysis/confidence.md) gives the exposed surface.
+
+## Conditions
+
+A candidate is published when every predicate of its condition holds over the pass's result:
+
+| predicate | holds when |
+|---|---|
+| `dead` | the node's public ref is dead: no node carrying it holds a fact |
+| `test-only` | the node holds `test` and no production fact |
+| `no-use` | no live source has an in-edge of the node with a use the predicate lists |
+| `has-use` | some live source has an in-edge of the node with a use the predicate lists |
+| `no-outside-use` | no live in-edge of the node comes from another package or module |
+| `results-discarded` | every live `call` in-edge of the node is `discard-result`, and the node has no live in-edge of use `other` |
+| `callers-complete` | the node is not a library's exposed surface, and every reading that could call it is `loaded` |
+| `always` | the front end decided it inside one declaration |
+
+Each code of [`kinds.json`](../kinds.json) has one row. A front end's candidate for a code carries that row's conjunction. A code whose subject is a `record` is never a candidate: the host decides it, from the suppression records, the configured roots and the edges file.
+
+| code | conjunction |
+|---|---|
+| DS1001 | `dead` |
+| DS1002 | `dead` |
+| DS1003 | `dead` |
+| DS1004 | `dead` |
+| DS1005 | `dead` |
+| DS1006 | `dead` |
+| DS1101 | `dead` |
+| DS1102 | `test-only` |
+| DS1103 | `test-only`, `dead` |
+| DS1104 | `dead` |
+| DS1201 | `dead` |
+| DS1202 | `dead` |
+| DS1203 | `dead` |
+| DS1301 | `no-use`, `has-use` |
+| DS1401 | `always` |
+| DS1402 | `always` |
+| DS1403 | `results-discarded`, `callers-complete` |
+| DS1404 | `always` |
+| DS1405 | `always` |
+| DS1406 | `always` |
+| DS1501 | `no-outside-use` |
+| DS1502 | `no-outside-use` |
+| DS1503 | `no-outside-use` |
+| DS1601 | `dead` |
+| DS1602 | `dead` |
+| DS1701 | `dead` |
+| DS1702 | `dead` |
+| DS1801 | `dead` |
+| DS1802 | `dead` |
+| DS1803 | `dead` |
+| DS1804 | `dead` |
+| DS1805 | `dead` |
+| DS9001 | host |
+| DS9002 | host |
+| DS9003 | host |
+| DS9004 | host |
+| DS9005 | host |
+| DS9006 | host |
+
+DS1103's `dead` reads each node the test tests, which the candidate's details name. DS1203's subject is the assertion's own node. DS1301's `no-use` lists `read` and its `has-use` lists `write`. DS1403's front end also states, in the candidate's details, that the function satisfies no interface and is assigned to no function type.
+
+## Inputs
+
+A fragment's `inputs` record states how it was produced: every source and generated file read with its SHA-256; the compiler identity and the effective build options as settings; the front end's build identity; the conventions data version and the rows that activated; the resolver settings; each consumed dependency by its key with the SHA-256 of its own source files; and every directory listing, symlink resolution and failed lookup whose outcome could change if a file were added. Settings that only shape the report are left out. A reading that read something the front end cannot account for sets `reusable` to false.
+
+## Digest
+
+A fragment's digest is the SHA-256 of its canonical encoding, computed by the host from the records it received. The encoding is JSON with sorted object keys and no insignificant whitespace; every string is resolved from the table to its form; nodes and candidates are in id order; every other list is sorted by its own key and then by its encoded bytes. So two discovery orders of one fragment give one digest. No front end computes a digest and none crosses the worker boundary.
