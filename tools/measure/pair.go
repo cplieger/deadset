@@ -6,12 +6,12 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -228,9 +228,13 @@ func pairEnvironment(ctx context.Context, repo, commit string) (map[string]strin
 	return map[string]string{"CGO_ENABLED": "0", "GOTOOLCHAIN": toolchain}, nil
 }
 
-// buildPair extracts tag's commit from repo, gives a placeholder JS package
-// the tag's version as the release does, and runs pairCommands in it under
-// env, into dir.
+// buildPair builds tag's commit from repo with pairCommands under env, into
+// dir. A tree whose JS package carries the placeholder version is built as the
+// release builds it: from a clean checkout of the tag, so Go stamps the tag on
+// each executable, with the package given the tag's version only after the Go
+// builds, and the host's identity must equal the one the pack writes. Any
+// other tree is built from its archive, which keeps the pairs of tags before
+// the placeholder byte for byte.
 func buildPair(ctx context.Context, repo, tag, commit string, env map[string]string, dir string) error {
 	dest, err := filepath.Abs(dir)
 	if err != nil {
@@ -245,7 +249,15 @@ func buildPair(ctx context.Context, repo, tag, commit string, env map[string]str
 		return err
 	}
 	defer os.RemoveAll(src)
-	err = extractCommit(ctx, repo, commit, src)
+	placeholder, err := carriesPlaceholder(ctx, repo, commit)
+	if err != nil {
+		return err
+	}
+	if placeholder {
+		err = checkoutTag(ctx, repo, tag, commit, src)
+	} else {
+		err = extractCommit(ctx, repo, commit, src)
+	}
 	if err != nil {
 		return err
 	}
@@ -253,18 +265,38 @@ func buildPair(ctx context.Context, repo, tag, commit string, env map[string]str
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		environ = append(environ, k+"="+env[k])
 	}
-	if versionErr := releaseVersion(ctx, filepath.Join(src, "internal", "frontends", "js", "npm"), tag); versionErr != nil {
-		return versionErr
+	release := ""
+	if placeholder {
+		release = tag
 	}
+	if err := runPairCommands(ctx, src, release, environ); err != nil {
+		return err
+	}
+	if placeholder {
+		return sameIdentity(dest)
+	}
+	return nil
+}
+
+// runPairCommands runs pairCommands in src under environ, the JS package's
+// only where src has one, after giving it release's version when release is
+// set.
+func runPairCommands(ctx context.Context, src, release string, environ []string) error {
+	npmDir := filepath.Join(src, "internal", "frontends", "js", "npm")
 	for _, command := range pairCommands {
 		if command == buildJS {
-			if _, statErr := os.Stat(filepath.Join(src, "internal", "frontends", "js", "npm", "package.json")); statErr != nil {
+			if _, err := os.Stat(filepath.Join(npmDir, "package.json")); err != nil {
 				continue
+			}
+			if release != "" {
+				if err := releaseVersion(ctx, npmDir, release); err != nil {
+					return err
+				}
 			}
 		}
 		cmd := exec.CommandContext(ctx, "sh", "-c", command)
 		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = src, environ, os.Stderr, os.Stderr
-		if err = cmd.Run(); err != nil {
+		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("%s: %w", command, err)
 		}
 	}
@@ -274,29 +306,82 @@ func buildPair(ctx context.Context, repo, tag, commit string, env map[string]str
 // placeholderVersion is the JS package's in-tree version, which names no release.
 const placeholderVersion = "0.0.0-devel"
 
-// releaseVersion sets the JS package at dir, when it carries the placeholder,
-// to tag without its v, as the release's version edit does before it packs.
-// An extracted tree has no git metadata, so a placeholder pack would fail to
-// name its commit; a tree with another version or no package is left alone,
-// which keeps the pairs of tags before the placeholder byte for byte.
-func releaseVersion(ctx context.Context, dir, tag string) error {
-	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+// packagePath is the JS package's manifest below a tree's root.
+const packagePath = "internal/frontends/js/npm/package.json"
+
+// carriesPlaceholder reports whether commit's JS package carries the
+// placeholder version; a commit with no package carries none.
+func carriesPlaceholder(ctx context.Context, repo, commit string) (bool, error) {
+	if exec.CommandContext(ctx, "git", "-C", repo, "cat-file", "-e", commit+":"+packagePath).Run() != nil {
+		return false, nil
 	}
+	data, err := gitOutput(ctx, repo, "show", commit+":"+packagePath)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var manifest struct {
 		Version string `json:"version"`
 	}
-	if err = json.Unmarshal(data, &manifest); err != nil || manifest.Version != placeholderVersion {
-		return err
+	if err = json.Unmarshal([]byte(data), &manifest); err != nil {
+		return false, fmt.Errorf("%s at %s: %w", packagePath, commit, err)
 	}
+	return manifest.Version == placeholderVersion, nil
+}
+
+// checkoutTag checks commit out into src, a clone sharing repo's objects,
+// with tag on it there: the tag may sit under another name in repo, or only
+// at origin, and Go stamps a build's version only from a tag on HEAD.
+func checkoutTag(ctx context.Context, repo, tag, commit, src string) error {
+	for _, args := range [][]string{
+		{"clone", "--quiet", "--shared", "--no-checkout", "--no-tags", repo, src},
+		{"-C", src, "checkout", "--quiet", "--detach", commit},
+		{"-C", src, "update-ref", "refs/tags/" + tag, commit},
+	} {
+		if out, err := exec.CommandContext(ctx, "git", args...).CombinedOutput(); err != nil {
+			return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, out)
+		}
+	}
+	return nil
+}
+
+// releaseVersion sets the JS package at dir to tag without its v, as the
+// release's version edit does before it packs.
+func releaseVersion(ctx context.Context, dir, tag string) error {
 	cmd := exec.CommandContext(ctx, "npm", "version", "--no-git-tag-version", "--allow-same-version", "--ignore-scripts", strings.TrimPrefix(tag, "v")) //nolint:gosec // npm version with a tag git resolved to the pair's commit
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stderr, os.Stderr
-	if err = cmd.Run(); err != nil {
+	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("npm version %s: %w", tag, err)
+	}
+	return nil
+}
+
+// sameIdentity refuses a pair in dest whose host does not carry the identity
+// its pack writes, the check the host makes of the worker's hello: the host's
+// stamped version without its v, the identity of a build of a release tag.
+func sameIdentity(dest string) error {
+	info, err := buildinfo.ReadFile(filepath.Join(dest, "bin", "deadset"))
+	if err != nil {
+		return err
+	}
+	host := strings.TrimPrefix(info.Main.Version, "v")
+	lines, err := tarballIdentity(filepath.Join(dest, "deadset-ts.tgz"))
+	if err != nil {
+		return err
+	}
+	packed := ""
+	for _, line := range lines {
+		if id, isID := strings.CutPrefix(line, "build-id "); isID {
+			var written struct {
+				Build string `json:"build"`
+			}
+			if err = json.Unmarshal([]byte(id), &written); err != nil {
+				return fmt.Errorf("the packed build-id.json: %w", err)
+			}
+			packed = written.Build
+		}
+	}
+	if packed == "" || packed != host {
+		return fmt.Errorf("the pair's host is %q and its pack writes %q, which must be one identity", host, packed)
 	}
 	return nil
 }

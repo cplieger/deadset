@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"debug/buildinfo"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,32 +76,85 @@ func TestRebuildRefusesAManifestNamingAnotherCommitThanTheTag(t *testing.T) {
 	}
 }
 
-// A pair builds under the toolchain its own commit's go.mod names, its
-// toolchain directive else its go directive, and a rebuild refuses a manifest
-// recording another environment before it builds anything.
-// TestAPairGivesAPlaceholderPackageItsTagsVersion runs the release's version
-// edit on a placeholder package, and on no other.
-func TestAPairGivesAPlaceholderPackageItsTagsVersion(t *testing.T) {
-	for in, want := range map[string]string{placeholderVersion: "2.0.0-dev.63", "0.1.0": "0.1.0"} {
-		dir := t.TempDir()
-		write(t, filepath.Join(dir, "package.json"), `{"name":"p","version":"`+in+`"}`+"\n")
-		if err := releaseVersion(context.Background(), dir, "v2.0.0-dev.63"); err != nil {
-			t.Fatal(err)
-		}
-		data, err := os.ReadFile(filepath.Join(dir, "package.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got struct{ Version string }
-		if err := json.Unmarshal(data, &got); err != nil || got.Version != want {
-			t.Errorf("version %s became %s, %v, want %s", in, got.Version, err, want)
-		}
-	}
-	if err := releaseVersion(context.Background(), t.TempDir(), "v1.0.0"); err != nil {
-		t.Errorf("a tree with no package: %v", err)
+// pairTree is a repository tree a pair builds: two commands and a JS package
+// of the version given, whose prepack writes the identity writer returns.
+func pairTree(version, writer string) map[string]string {
+	return map[string]string{
+		"go.mod":                 "module example.com/pair\n\ngo " + strings.TrimPrefix(runtime.Version(), "go") + "\n",
+		"cmd/deadset/main.go":    "package main\n\nfunc main() {}\n",
+		"cmd/deadset-go/main.go": "package main\n\nfunc main() {}\n",
+		"internal/frontends/js/npm/package.json": `{"name":"p","version":"` + version + `","files":["src"],` +
+			`"scripts":{"prepack":"node write.js"}}` + "\n",
+		"internal/frontends/js/npm/package-lock.json": `{"name":"p","version":"` + version + `","lockfileVersion":3,` +
+			`"requires":true,"packages":{"":{"name":"p","version":"` + version + `"}}}` + "\n",
+		"internal/frontends/js/npm/write.js": "const fs = require('fs');\n" +
+			"const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;\n" +
+			"fs.mkdirSync('src', { recursive: true });\n" +
+			"fs.writeFileSync('src/build-id.json', JSON.stringify({ build: " + writer + " }) + '\\n');\n",
 	}
 }
 
+// A pair of a tag whose JS package carries the placeholder is built as the
+// release builds it: its host carries the tag, its pack the tag's version, and
+// a rebuild from a clone gives the same bytes. A pack writing another identity
+// than the host's is refused, and a tree whose package names a version is
+// built from its archive as before, its host unstamped.
+func TestAPairOfAPlaceholderTagCarriesTheTagOnBothHalves(t *testing.T) {
+	base := t.TempDir()
+	origin := filepath.Join(base, "origin")
+	git(t, base, "init", "-q", origin)
+	for _, c := range []struct{ tag, version, writer string }{
+		{"v1.2.3", placeholderVersion, "version"},
+		{"v1.2.4", placeholderVersion, "'devel+unknown'"},
+		{"v1.2.5", "0.1.0", "version"},
+	} {
+		for name, text := range pairTree(c.version, c.writer) {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(origin, name)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(origin, name), text)
+			git(t, origin, "add", name)
+		}
+		git(t, origin, "commit", "-q", "-m", c.tag)
+		git(t, origin, "tag", c.tag)
+	}
+	ctx := context.Background()
+
+	dir := filepath.Join(base, "pair-v1.2.3")
+	if err := buildManifest(ctx, origin, "v1.2.3", dir); err != nil {
+		t.Fatalf("buildManifest(v1.2.3) = %v", err)
+	}
+	info, err := buildinfo.ReadFile(filepath.Join(dir, "bin", "deadset"))
+	if err != nil || info.Main.Version != "v1.2.3" {
+		t.Fatalf("the v1.2.3 host is stamped %v, %v, want v1.2.3", info, err)
+	}
+	lines, err := tarballIdentity(filepath.Join(dir, "deadset-ts.tgz"))
+	if err != nil || !slices.Contains(lines, `build-id {"build":"1.2.3"}`) {
+		t.Fatalf("the v1.2.3 pack identity is %v, %v, want build 1.2.3", lines, err)
+	}
+	clone := filepath.Join(base, "clone")
+	git(t, base, "clone", "-q", "--no-tags", "file://"+origin, clone)
+	if err = rebuildManifest(ctx, clone, "v1.2.3", filepath.Join(dir, "manifest.json"), filepath.Join(base, "again")); err != nil {
+		t.Errorf("rebuildManifest(v1.2.3) = %v, want the same pair", err)
+	}
+
+	err = buildManifest(ctx, origin, "v1.2.4", filepath.Join(base, "pair-v1.2.4"))
+	if err == nil || !strings.Contains(err.Error(), `host is "1.2.4" and its pack writes "devel+unknown"`) {
+		t.Errorf("buildManifest(v1.2.4, a pack writing devel+unknown) = %v, want a refusal naming both", err)
+	}
+
+	dir = filepath.Join(base, "pair-v1.2.5")
+	if err = buildManifest(ctx, origin, "v1.2.5", dir); err != nil {
+		t.Fatalf("buildManifest(v1.2.5) = %v", err)
+	}
+	if info, err = buildinfo.ReadFile(filepath.Join(dir, "bin", "deadset")); err != nil || info.Main.Version != "(devel)" {
+		t.Errorf("the v1.2.5 host is stamped %v, %v, want (devel) from its archive", info, err)
+	}
+}
+
+// A pair builds under the toolchain its own commit's go.mod names, its
+// toolchain directive else its go directive, and a rebuild refuses a manifest
+// recording another environment before it builds anything.
 func TestAPairBuildsUnderTheToolchainItsCommitNames(t *testing.T) {
 	base := t.TempDir()
 	origin, clone := filepath.Join(base, "origin"), filepath.Join(base, "clone")
