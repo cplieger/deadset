@@ -105,7 +105,7 @@
       "maximum": 2147483646
     },
     "count": {
-      "description": "A non-negative integer below 2^31: a local id, a byte offset, a line, a column or a count.",
+      "description": "A non-negative integer below 2^31: a byte offset, a line, a column or a count.",
       "type": "integer",
       "minimum": 0,
       "maximum": 2147483647
