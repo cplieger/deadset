@@ -281,8 +281,8 @@ func check(data []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	if found := compiled.CheckValue(value); len(found) > 0 {
-		return fmt.Errorf("%w: %w", ErrInvalid, &found[0])
+	if found := compiled.CheckValue(value); found.Len() > 0 {
+		return fmt.Errorf("%w: %w", ErrInvalid, found.At(0))
 	}
 	return nil
 }

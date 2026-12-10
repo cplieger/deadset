@@ -485,8 +485,8 @@ func decodeFinding(data []byte) (*Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	if found := compiled.CheckValue(value); len(found) > 0 {
-		return nil, &found[0]
+	if found := compiled.CheckValue(value); found.Len() > 0 {
+		return nil, found.At(0)
 	}
 	var read Finding
 	if err := json.Unmarshal(data, &read); err != nil {

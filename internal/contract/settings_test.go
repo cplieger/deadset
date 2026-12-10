@@ -54,7 +54,7 @@ func TestEveryConfigKeysDefaultIsAnInstanceOfItsValue(t *testing.T) {
 				t.Fatalf("decoding %s's default = %v", key.Key, err)
 			}
 			if key.Role != vocab.RoleKeyed {
-				if refused := schema.CheckValue(def); len(refused) != 0 {
+				if refused := schema.FirstRefusal(def); refused != nil {
 					t.Errorf("%s's default %s is refused by its value schema: %v", key.Key, key.Default, refused)
 				}
 				return
@@ -67,7 +67,7 @@ func TestEveryConfigKeysDefaultIsAnInstanceOfItsValue(t *testing.T) {
 			}
 			members, _ := def.(map[string]any)
 			for name, member := range members {
-				if refused := schema.CheckValue(member); len(refused) != 0 {
+				if refused := schema.FirstRefusal(member); refused != nil {
 					t.Errorf("%s's default member %s is refused by its value schema: %v", key.Key, name, refused)
 				}
 			}

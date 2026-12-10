@@ -59,8 +59,8 @@ func decodedCensus(t *testing.T, printed string) printedCensus {
 	if err != nil {
 		t.Fatalf("print-languages printed %q, which does not decode: %v", printed, err)
 	}
-	if found := schema.CheckValue(value); len(found) != 0 {
-		t.Errorf("print-languages printed %q, which the census schema refuses: %v", printed, found)
+	if refused := schema.FirstRefusal(value); refused != nil {
+		t.Errorf("print-languages printed %q, which the census schema refuses: %v", printed, refused)
 	}
 	var compact, indented bytes.Buffer
 	if err := json.Compact(&compact, []byte(printed)); err != nil {

@@ -24,7 +24,8 @@ func allocated(f func()) uint64 {
 
 // TestTheCostOfAValueDoesNotGrowWithTheNameItSitsUnder decodes and checks
 // the wide array under a long name, its items passing and then each one
-// refused, and bounds what each walk allocates. It runs alone, so the
+// refused, and bounds what each walk allocates, CheckValue's with every
+// refusal's place compared to a pointer. It runs alone, so the
 // allocation it reads is its own.
 func TestTheCostOfAValueDoesNotGrowWithTheNameItSitsUnder(t *testing.T) {
 	schema, err := CompileBytes("open", []byte(`{"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}}`))
@@ -51,6 +52,22 @@ func TestTheCostOfAValueDoesNotGrowWithTheNameItSitsUnder(t *testing.T) {
 		}
 		if spent > 64<<20 {
 			t.Errorf("FirstRefusal(items %s) allocated %d MiB for a %d KiB document", c.item, spent>>20, len(payload)>>10)
+		}
+		var found Refusals
+		var atVersion int
+		spent = allocated(func() {
+			found = schema.CheckValue(value)
+			for i := range found.Len() {
+				if found.IsAt(i, "/schema_version") {
+					atVersion++
+				}
+			}
+		})
+		if want := map[bool]int{false: 0, true: 50_000}[c.refused]; found.Len() != want || atVersion != 0 {
+			t.Fatalf("CheckValue(items %s) = %d refusals, %d at /schema_version, want %d and none", c.item, found.Len(), atVersion, want)
+		}
+		if spent > 64<<20 {
+			t.Errorf("CheckValue(items %s) allocated %d MiB for a %d KiB document", c.item, spent>>20, len(payload)>>10)
 		}
 	}
 }

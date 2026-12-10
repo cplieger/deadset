@@ -78,18 +78,18 @@ func check(data []byte) error {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	found := compiled.CheckValue(value)
-	if len(found) == 0 {
+	if found.Len() == 0 {
 		return nil
 	}
 	// A report of another schema version is written to another shape, so its
 	// version is the refusal to name, not the shape errors that follow from it.
 	at := 0
-	for i := range found {
-		if found[i].Pointer == "/schema_version" {
+	for i := range found.Len() {
+		if found.IsAt(i, "/schema_version") {
 			at = i
 		}
 	}
-	return fmt.Errorf("%w: %w", ErrInvalid, &found[at])
+	return fmt.Errorf("%w: %w", ErrInvalid, found.At(at))
 }
 
 // listsEveryComponent holds a report that lists components to one listing per

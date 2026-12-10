@@ -41,16 +41,45 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s: %s: %s", at, e.Keyword, e.Reason)
 }
 
+// Refusals is what a schema refuses in one value, in the order it checks the
+// value. A refusal's Pointer is spelled only when [Refusals.At] takes it, so
+// a check costs no copy of a long member name per refusal.
+type Refusals struct {
+	found []Error
+}
+
 // CheckValue returns what s refuses in v, a value decoded with its numbers
-// kept as [json.Number]; none means v is an instance. Every refusal's Pointer
-// is spelled, which costs its length per refusal; [Schema.FirstRefusal] spells one.
-func (s *Schema) CheckValue(v any) []Error {
-	var found []Error
-	s.root.check(v, &place{}, &found)
-	for i := range found {
-		found[i].render()
-	}
+// kept as [json.Number]; none means v is an instance.
+func (s *Schema) CheckValue(v any) Refusals {
+	var found Refusals
+	s.root.check(v, &place{}, &found.found)
 	return found
+}
+
+// Len is the number of refusals.
+func (r Refusals) Len() int { return len(r.found) }
+
+// At returns refusal i with its Pointer spelled.
+func (r Refusals) At(i int) *Error {
+	refused := r.found[i]
+	refused.render()
+	return &refused
+}
+
+// IsAt reports whether refusal i is at the value the JSON Pointer names,
+// spelling none of its steps.
+func (r Refusals) IsAt(i int, pointer string) bool {
+	steps := r.found[i].at.steps
+	names := segments(pointer)
+	if len(names) != len(steps) {
+		return false
+	}
+	for j, s := range steps {
+		if s.index >= 0 && names[j] != strconv.Itoa(s.index) || s.index < 0 && names[j] != s.name {
+			return false
+		}
+	}
+	return true
 }
 
 // Decode reads data as one strict JSON value with its numbers kept exact, the
