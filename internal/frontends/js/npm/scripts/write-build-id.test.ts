@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildId, PLACEHOLDER } from "./write-build-id.ts";
+import { buildId, commitDigits, PLACEHOLDER } from "./write-build-id.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
@@ -22,6 +22,12 @@ describe("buildId", () => {
     expect(buildId(version, checkout(dirty))).toBe(want);
   });
 
+  it("names the 12-digit commit a pseudo-version stamps when told to", () => {
+    expect(buildId(PLACEHOLDER, checkout(false), commitDigits("12"))).toBe(
+      `devel+${SHA.slice(0, 12)}`,
+    );
+  });
+
   it("reads no checkout for a release version", () => {
     const unread = {
       head: () => {
@@ -32,5 +38,15 @@ describe("buildId", () => {
       },
     };
     expect(buildId("1.0.0", unread)).toBe("1.0.0");
+  });
+});
+
+describe("commitDigits", () => {
+  it.each([[undefined], [""]])("takes every digit for %j", (value) => {
+    expect(commitDigits(value)).toBeUndefined();
+  });
+
+  it.each([["40"], ["short"], [" 12"], ["12\n"]])("refuses %j", (value) => {
+    expect(() => commitDigits(value)).toThrow(/BUILD_ID_DIGITS/);
   });
 });

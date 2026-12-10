@@ -125,8 +125,11 @@ func TestTheBuildIdentityFollowsHowTheBuildWasMade(t *testing.T) {
 		"go build in a clean checkout": {
 			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.62.0.20261210010203-0123456789ab"}, Settings: vcs("false")}, want: "devel+" + sha,
 		},
-		"go build in a checkout at a tag": {
-			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.63"}, Settings: vcs("false")}, want: "devel+" + sha,
+		"go build in a clean checkout at a tag": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.63"}, Settings: vcs("false")}, want: "2.0.0-dev.63",
+		},
+		"go build in a dirty checkout at a tag": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.63+dirty"}, Settings: vcs("true")}, want: "devel+" + sha + "+dirty",
 		},
 		"go build in a dirty checkout": {
 			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.62.0.20261210010203-0123456789ab+dirty"}, Settings: vcs("true")}, want: "devel+" + sha + "+dirty",

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Rehearses the release's npm pack: copies HEAD's JS package, sets its
 # version as the release does, packs it, and requires the packed
-# src/build-id.json to name exactly that version.
+# src/build-id.json to name exactly that version. Usage: check-pack.sh
+# [version]. A pack for a host installed from a pseudo-version is made
+# with BUILD_ID_DIGITS=12 npm pack, which names the 12-digit commit.
 set -euo pipefail
 
 version="${1:-9.9.9-rehearsal.1}"

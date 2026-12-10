@@ -39,6 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           run=true
+          pack=true
           if [ "$EVENT" = pull_request ]; then
             # The package's inputs are npm_dir_inputs in cplieger-ci.json, whose
             # Go paths tools/corpus's test holds equal to that runner's imports:
@@ -57,8 +58,19 @@ jobs:
               1) run=true ;;
               *) echo "git diff failed with status $status" >&2; exit "$status" ;;
             esac
+            # The release rehearsal reads what decides the packed build identity.
+            status=0
+            git diff --quiet "$BASE" HEAD -- internal/frontends/js/npm/package.json \
+              internal/frontends/js/npm/scripts .github/workflows/release.yaml \
+              tools/release/check-pack.sh '.github/workflows/js.yaml' || status=$?
+            case "$status" in
+              0) pack=false ;;
+              1) pack=true ;;
+              *) echo "git diff failed with status $status" >&2; exit "$status" ;;
+            esac
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "pack=$pack" >> "$GITHUB_OUTPUT"
 
       - name: Setup Go
         if: steps.changed.outputs.run == 'true'
@@ -67,7 +79,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Setup Node.js
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' || steps.changed.outputs.pack == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
@@ -93,3 +105,8 @@ jobs:
       - name: Test
         if: steps.changed.outputs.run == 'true'
         run: npm test
+
+      - name: Rehearse the release pack
+        if: steps.changed.outputs.pack == 'true'
+        working-directory: .
+        run: tools/release/check-pack.sh

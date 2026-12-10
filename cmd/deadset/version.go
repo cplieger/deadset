@@ -59,11 +59,12 @@ func versionOf(stamped string) string {
 }
 
 // buildIdentity is the one string that names this build of the host and of
-// the JS worker built beside it, which the worker's hello must equal. A
-// checkout build carries its VCS stamp and is devel+<commit>, +dirty when the
-// tree had changes; a go install of a release tag is the tag without its v; a
-// go install of a pseudo-version carries no VCS stamp and is devel+ its
-// 12-digit commit; anything else is devel+unknown, which no worker matches.
+// the JS worker built beside it, which the worker's hello must equal. A build
+// of a release tag, by go install or in a clean checkout at the tag, is the tag
+// without its v; another checkout build is devel+<commit>, +dirty when the tree
+// had changes (the toolchain then stamps +dirty on the version too); a go
+// install of a pseudo-version carries no VCS stamp and is devel+ its 12-digit
+// commit; anything else is devel+unknown, which no worker matches.
 func buildIdentity(info *debug.BuildInfo) string {
 	var revision, modified string
 	for _, s := range info.Settings {
@@ -76,6 +77,8 @@ func buildIdentity(info *debug.BuildInfo) string {
 	}
 	stamped := info.Main.Version
 	switch {
+	case semver.IsValid(stamped) && semver.Build(stamped) == "" && !modversion.IsPseudoVersion(stamped):
+		return strings.TrimPrefix(stamped, "v")
 	case revision != "" && modified == "true":
 		return "devel+" + revision + "+dirty"
 	case revision != "":
@@ -84,8 +87,6 @@ func buildIdentity(info *debug.BuildInfo) string {
 		if rev, err := modversion.PseudoVersionRev(stamped); err == nil {
 			return "devel+" + rev
 		}
-	case semver.IsValid(stamped) && semver.Build(stamped) == "":
-		return strings.TrimPrefix(stamped, "v")
 	}
 	return "devel+unknown"
 }
