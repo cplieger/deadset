@@ -5,7 +5,9 @@ name: Measure
 # train tag's pair, rebuilt here from its committed manifest. A pull request
 # measures the corpus and this repository's own trees; a dispatch measures
 # any set of a given sha (the fleet among them); a nightly run measures the
-# default branch's head.
+# default branch's head. The fleet runs one job per target and leg, each
+# running all three sides on its runner so their times compare, and
+# fleet-verdict judges the merged results.
 # No toolchain cache is kept, since the previous tag's pair must not build
 # from a cache another event wrote. Not a required check.
 on:
@@ -29,16 +31,51 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      fleet: ${{ steps.plan.outputs.fleet }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || inputs.sha || github.sha }}
+
+      - name: Plan the jobs
+        id: plan
+        env:
+          SETS: ${{ github.event_name == 'workflow_dispatch' && inputs.sets || github.event_name == 'schedule' && '["corpus","own","fleet"]' || '["corpus","own"]' }}
+        run: |
+          set -euo pipefail
+          jq -en --argjson sets "$SETS" '$sets | type == "array" and length > 0 and all(.[]; IN("corpus", "own", "fleet"))' >/dev/null \
+            || { echo "sets must be a JSON array of corpus, own and fleet" >&2; exit 1; }
+          jobs="$(jq -c --argjson sets "$SETS" '
+            [$sets[] | select(. != "fleet") | {set: ., only: "", legs: "defaults,possible,cap1", key: .}]
+            + if ($sets | index("fleet")) == null then [] else
+                [.fleet[] | .name as $n | ([$n] + [.nested[] | "\($n)@\(gsub("/"; ":"))"])[] as $id
+                 | ("defaults", "possible", "cap1") as $leg
+                 | {set: "fleet", only: "fleet/\($id)", legs: $leg, key: "fleet-\($id | gsub("[@:]"; "-"))-\($leg)"}]
+              end' tools/measure/targets.json)"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+          echo "fleet=$(jq -n --argjson sets "$SETS" '$sets | index("fleet") != null')" >> "$GITHUB_OUTPUT"
+
   differential:
-    name: Differential (${{ matrix.set }})
+    name: Differential (${{ matrix.key }})
+    needs: plan
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        set: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.sets || github.event_name == 'schedule' && '["corpus","own","fleet"]' || '["corpus","own"]') }}
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     env:
       SET: ${{ matrix.set }}
+      ONLY: ${{ matrix.only }}
+      LEGS: ${{ matrix.legs }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,9 +133,10 @@ jobs:
           PREV: ${{ steps.prev.outputs.tag }}
         run: |
           tools/measure/stage.sh "$OUT" "run-$SET" tools/measure/run.sh --sides trio,prev,head --prev-tag "$PREV" \
-            --targets tools/measure/targets.json --set "$SET" --legs defaults,possible,cap1 --out "$OUT"
+            --targets tools/measure/targets.json --set "$SET" --legs "$LEGS" --only "$ONLY" --out "$OUT"
 
       - name: Compare
+        if: matrix.set != 'fleet'
         run: |
           set -euo pipefail
           go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv"
@@ -116,7 +154,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: measure-${{ matrix.set }}-${{ steps.prev.outputs.sha }}
+          name: measure-${{ matrix.key }}-${{ steps.prev.outputs.sha }}
           path: |
             ${{ env.OUT }}
             !${{ env.OUT }}/trio
@@ -126,4 +164,75 @@ jobs:
             !${{ env.OUT }}/.bin
             !${{ env.OUT }}/.stage
             !${{ env.OUT }}/**/*.d
+          if-no-files-found: error
+
+  fleet-verdict:
+    name: Fleet verdict
+    needs: [plan, differential]
+    if: always() && needs.plan.outputs.fleet == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || inputs.sha || github.sha }}
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Head
+        id: head
+        run: |
+          set -euo pipefail
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Download the fleet jobs' results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: measure-fleet-*-${{ steps.head.outputs.sha }}
+          path: ${{ runner.temp }}/parts
+
+      - name: Merge
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT/runs"
+          printf 'stage\texit\tseconds\tpeak_kib\n' >"$OUT/stages.tsv"
+          for part in "$RUNNER_TEMP"/parts/*/; do
+            name="$(basename "$part")"
+            for leg in defaults possible cap1; do
+              if [ -d "$part/$leg" ]; then
+                mkdir -p "$OUT/$leg"
+                cp -a "$part/$leg/." "$OUT/$leg/"
+              fi
+            done
+            if [ -f "$part/runs/fleet.json" ]; then cp "$part/runs/fleet.json" "$OUT/runs/$name.json"; fi
+            if [ -f "$part/stages.tsv" ]; then tail -n +2 "$part/stages.tsv" | sed "s/^/$name:/" >>"$OUT/stages.tsv"; fi
+          done
+
+      - name: Compare
+        run: |
+          set -euo pipefail
+          go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv"
+          go run ./tools/measure diff --out "$OUT" --against prev --accepted tools/measure/accepted.tsv \
+            --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv"
+          python3 tools/measure/report-diff.py --shared "$OUT" > "$OUT/report-diff.txt"
+          go run ./tools/measure verdict --out "$OUT" --sides trio,prev,head --sets fleet \
+            --expect tools/measure/expect-prev.tsv
+
+      - name: Summary
+        if: always()
+        run: tools/measure/summary.sh "$OUT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the verdict
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measure-verdict-fleet-${{ steps.head.outputs.sha }}
+          path: ${{ env.OUT }}
           if-no-files-found: error
