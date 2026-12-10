@@ -94,12 +94,6 @@ func Stat(name string) (fs.FileInfo, error) {
 	return info, Record(err)
 }
 
-// Lstat is [os.Lstat], recording a refusal.
-func Lstat(name string) (fs.FileInfo, error) {
-	info, err := os.Lstat(name)
-	return info, Record(err)
-}
-
 // Open is [os.Open], recording a refusal.
 func Open(name string) (*os.File, error) {
 	f, err := os.Open(name)
@@ -123,7 +117,8 @@ func WalkDir(root string, fn fs.WalkDirFunc) error {
 // which filepath.Glob drops. It matches as filepath.Glob does on Unix.
 func Glob(pattern string) ([]string, error) {
 	if !hasMeta(pattern) {
-		if _, err := Lstat(pattern); err != nil {
+		_, err := os.Lstat(pattern)
+		if Record(err) != nil {
 			return nil, nil //nolint:nilerr // filepath.Glob matches nothing where the path is absent
 		}
 		return []string{pattern}, nil
