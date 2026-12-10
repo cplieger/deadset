@@ -1,0 +1,236 @@
+// Package frontend holds what a front end shares with the host: the frame
+// codec a worker process sends its graph records in.
+package frontend
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"sync"
+
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/graph"
+)
+
+// MaxFrame is the largest payload a frame may carry; a record list longer than
+// one frame holds is sent as several chunk records.
+const MaxFrame = 16 << 20
+
+var (
+	// ErrOversize is a frame whose length prefix exceeds MaxFrame.
+	ErrOversize = errors.New("frame larger than 16 MiB")
+	// ErrTruncated is a stream that ends inside a frame.
+	ErrTruncated = errors.New("stream ends inside a frame")
+	// ErrRecord is a payload that is not one record graph.schema.json admits.
+	ErrRecord = errors.New("frame is not a graph record")
+)
+
+// ReadFrame reads one frame's payload: a 4-byte big-endian length, then that
+// many bytes. It returns io.EOF only at a frame boundary.
+func ReadFrame(r io.Reader) ([]byte, error) {
+	var prefix [4]byte
+	if _, err := io.ReadFull(r, prefix[:]); err != nil {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, ErrTruncated
+		}
+		return nil, err
+	}
+	n := binary.BigEndian.Uint32(prefix[:])
+	if n > MaxFrame {
+		return nil, fmt.Errorf("%w: %d bytes", ErrOversize, n)
+	}
+	payload := make([]byte, n)
+	if _, err := io.ReadFull(r, payload); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, ErrTruncated
+		}
+		return nil, err
+	}
+	return payload, nil
+}
+
+// WriteFrame writes payload as one frame.
+func WriteFrame(w io.Writer, payload []byte) error {
+	if len(payload) > MaxFrame {
+		return fmt.Errorf("%w: %d bytes", ErrOversize, len(payload))
+	}
+	frame := binary.BigEndian.AppendUint32(make([]byte, 0, 4+len(payload)), uint32(len(payload))) //nolint:gosec // bounded by MaxFrame above
+	_, err := w.Write(append(frame, payload...))
+	return err
+}
+
+// Hello is a worker's first record: its build identity.
+type Hello struct {
+	Type  string `json:"type"`
+	Build string `json:"build"`
+}
+
+// Failure is a setup failure inside a worker.
+type Failure struct {
+	Type  string   `json:"type"`
+	Class string   `json:"class"`
+	Lines []string `json:"lines"`
+}
+
+// Names is a chunk of a fragment's string table.
+type Names struct {
+	Type    string      `json:"type"`
+	Strings []graph.Str `json:"strings"`
+	First   uint32      `json:"first"`
+}
+
+// FragmentRecord opens a fragment.
+type FragmentRecord struct {
+	Type string `json:"type"`
+	graph.Fragment
+}
+
+// InputsPart continues a fragment's input lists.
+type InputsPart struct {
+	Type         string             `json:"type"`
+	Files        []graph.FileDigest `json:"files"`
+	Settings     []graph.Setting    `json:"settings"`
+	Dependencies []graph.FileDigest `json:"dependencies"`
+	Lookups      []graph.Lookup     `json:"lookups"`
+}
+
+// NodeRecord is a node.
+type NodeRecord struct {
+	Type string `json:"type"`
+	graph.Node
+}
+
+// EdgeRecord is an edge.
+type EdgeRecord struct {
+	Type string `json:"type"`
+	graph.Edge
+}
+
+// RootRecord is a root.
+type RootRecord struct {
+	Type string `json:"type"`
+	graph.Root
+}
+
+// CandidateRecord is a candidate.
+type CandidateRecord struct {
+	Type string `json:"type"`
+	graph.Candidate
+}
+
+// QuestionRecord is a question.
+type QuestionRecord struct {
+	Type string `json:"type"`
+	graph.Question
+}
+
+// UnreadRecord is an unread entry.
+type UnreadRecord struct {
+	Type string `json:"type"`
+	graph.Unread
+}
+
+// MarkRecord is an inline suppression directive.
+type MarkRecord struct {
+	Type string `json:"type"`
+	graph.Mark
+}
+
+// NoteRecord is a note.
+type NoteRecord struct {
+	Type string `json:"type"`
+	graph.Note
+}
+
+// Complete closes a fragment.
+type Complete struct {
+	Type   string       `json:"type"`
+	Counts graph.Counts `json:"counts"`
+}
+
+// Coverage is a chunk of the coverage table.
+type Coverage struct {
+	Type    string                `json:"type"`
+	Entries []graph.CoverageEntry `json:"entries"`
+}
+
+// End closes a transfer.
+type End struct {
+	Type string `json:"type"`
+}
+
+// records maps each record type to a new value of its Go type.
+var records = map[string]func() any{
+	"hello":       func() any { return &Hello{} },
+	"failure":     func() any { return &Failure{} },
+	"names":       func() any { return &Names{} },
+	"fragment":    func() any { return &FragmentRecord{} },
+	"inputs-part": func() any { return &InputsPart{} },
+	"node":        func() any { return &NodeRecord{} },
+	"edge":        func() any { return &EdgeRecord{} },
+	"root":        func() any { return &RootRecord{} },
+	"candidate":   func() any { return &CandidateRecord{} },
+	"question":    func() any { return &QuestionRecord{} },
+	"unread":      func() any { return &UnreadRecord{} },
+	"mark":        func() any { return &MarkRecord{} },
+	"note":        func() any { return &NoteRecord{} },
+	"complete":    func() any { return &Complete{} },
+	"coverage":    func() any { return &Coverage{} },
+	"end":         func() any { return &End{} },
+}
+
+var recordSchema = sync.OnceValues(func() (*document.Schema, error) {
+	return document.Compile(contract.FS, "contract/graph.schema.json")
+})
+
+// Decode reads one payload as the record its type names, a pointer to one of
+// this package's record types. A payload graph.schema.json refuses (an unknown
+// type or member, a missing required member, a value out of range, a string
+// in the wrong form) wraps ErrRecord.
+func Decode(payload []byte) (any, error) {
+	schema, err := recordSchema()
+	if err != nil {
+		return nil, err
+	}
+	value, err := document.Decode(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRecord, err)
+	}
+	if refused := schema.FirstRefusal(value); refused != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRecord, refused)
+	}
+	kind, _ := value.(map[string]any)["type"].(string)
+	record := records[kind]()
+	dec := json.NewDecoder(bytes.NewReader(payload))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(record); err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrRecord, kind, err)
+	}
+	return record, nil
+}
+
+// Encode is the payload of one record: its JSON with object keys sorted, the
+// form a worker writes.
+func Encode(record any) ([]byte, error) {
+	raw, err := json.Marshal(record)
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var value any
+	if err := dec.Decode(&value); err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}

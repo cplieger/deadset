@@ -21,6 +21,7 @@ const CANONICAL: Readonly<Record<string, string>> = {
   corpus: join("corpus", "fixtures"),
   vectors: join("internal", "contract", "testdata", "vectors"),
   examples: join("internal", "contract", "testdata", "examples"),
+  frames: join("internal", "frontend", "testdata", "frames"),
 };
 
 /** One path below the fixtures directory, or below the repository's home of its tree. */

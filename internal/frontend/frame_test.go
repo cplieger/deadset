@@ -1,0 +1,202 @@
+package frontend
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/graph"
+)
+
+func goldens(t *testing.T) map[string][]byte {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join("testdata", "frames", "*.frame"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("Setup: no golden frames: %v", err)
+	}
+	out := map[string][]byte{}
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		out[strings.TrimSuffix(filepath.Base(p), ".frame")] = data
+	}
+	return out
+}
+
+// TestEveryGoldenFrameDecodesAndEncodesBackByteForByte reads each shared golden
+// frame, the same files the TypeScript codec is tested against, and writes it
+// back: one record type per frame and every string form.
+func TestEveryGoldenFrameDecodesAndEncodesBackByteForByte(t *testing.T) {
+	t.Parallel()
+	seen := map[string]bool{}
+	for name, frame := range goldens(t) {
+		payload, err := ReadFrame(bytes.NewReader(frame))
+		if err != nil {
+			t.Errorf("%s: ReadFrame: %v", name, err)
+			continue
+		}
+		record, err := Decode(payload)
+		if err != nil {
+			t.Errorf("%s: Decode: %v", name, err)
+			continue
+		}
+		var out bytes.Buffer
+		encoded, err := Encode(record)
+		if err == nil {
+			err = WriteFrame(&out, encoded)
+		}
+		if err != nil {
+			t.Errorf("%s: Encode: %v", name, err)
+			continue
+		}
+		if !bytes.Equal(out.Bytes(), frame) {
+			t.Errorf("%s: written back as\n%s\nwant\n%s", name, out.Bytes()[4:], frame[4:])
+		}
+		seen[strings.SplitN(name, "-", 2)[0]] = true
+	}
+	for kind := range records {
+		if !seen[strings.SplitN(kind, "-", 2)[0]] {
+			t.Errorf("no golden frame holds a %s record", kind)
+		}
+	}
+}
+
+func TestTheGoldenStringsKeepTheirForms(t *testing.T) {
+	t.Parallel()
+	frames := goldens(t)
+	strs := func(name string) []graph.Str {
+		payload, err := ReadFrame(bytes.NewReader(frames[name]))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		record, err := Decode(payload)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return record.(*Names).Strings
+	}
+	utf16 := strs("names-utf16")
+	if want := graph.UTF16([]uint16{'a', 0xd800}); utf16[0] != want || utf16[0].Form != graph.FormUTF16 {
+		t.Errorf("names-utf16[0] = %+v, want %+v", utf16[0], want)
+	}
+	if utf16[2] != graph.Text("pair \U0001F600 kept") {
+		t.Errorf("names-utf16[2] = %+v, want a surrogate pair as text", utf16[2])
+	}
+	raw := strs("names-bytes")
+	if raw[0] != graph.Bytes("\xff") || raw[0].Form != graph.FormBytes {
+		t.Errorf("names-bytes[0] = %+v, want the byte 0xff", raw[0])
+	}
+}
+
+func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"an unknown type":                  `{"type":"cache"}`,
+		"an unknown member":                `{"type":"end","extra":1}`,
+		"a missing member":                 `{"type":"hello"}`,
+		"a lone surrogate as text":         `{"type":"names","first":0,"strings":["a\ud800"]}`,
+		"a well-formed utf16 form":         `{"type":"names","first":0,"strings":[{"utf16":"AGE="}]}`,
+		"a bytes form that is UTF-8":       `{"type":"names","first":0,"strings":[{"bytes":"YQ=="}]}`,
+		"a form that is not base64":        `{"type":"names","first":0,"strings":[{"bytes":"!!"}]}`,
+		"an id at 2^31":                    `{"type":"root","node":2147483648,"tier":"caller","caller":"observed","reason":0,"gives":["reached"]}`,
+		"an unknown fact":                  `{"type":"root","node":0,"tier":"caller","caller":"observed","reason":0,"gives":["seen"]}`,
+		"two endpoint forms":               `{"type":"edge","from":{"node":0,"remote":{"language":0,"package":0,"reading":0,"ref":0}},"to":{"node":1},"kind":"requires","tier":"caller","reason":0,"test":false}`,
+		"a value of the wrong type":        `{"type":"complete","counts":"all"}`,
+		"a member named twice":             `{"type":"end","type":"end"}`,
+		"data after the record":            `{"type":"end"} {}`,
+		"an empty candidate condition":     `{"type":"candidate","id":0,"subject":{"node":0},"code":0,"site":{"path":0,"line":1,"column":1},"condition":[]}`,
+		"a coverage state outside the set": `{"type":"coverage","entries":[{"subject":"a","configuration":"b","state":"partial"}]}`,
+	}
+	for name, payload := range cases {
+		if _, err := Decode([]byte(payload)); !errors.Is(err, ErrRecord) {
+			t.Errorf("%s: Decode gives %v, want ErrRecord", name, err)
+		}
+	}
+}
+
+func TestReadFrameRefusesAnOversizeOrTruncatedFrame(t *testing.T) {
+	t.Parallel()
+	if _, err := ReadFrame(bytes.NewReader([]byte{0x01, 0x00, 0x00, 0x01})); !errors.Is(err, ErrOversize) {
+		t.Errorf("a 16 MiB + 1 prefix gives %v, want ErrOversize", err)
+	}
+	if _, err := ReadFrame(bytes.NewReader([]byte{0x00, 0x00})); !errors.Is(err, ErrTruncated) {
+		t.Errorf("half a prefix gives %v, want ErrTruncated", err)
+	}
+	if _, err := ReadFrame(bytes.NewReader([]byte{0x00, 0x00, 0x00, 0x05, '{'})); !errors.Is(err, ErrTruncated) {
+		t.Errorf("a short payload gives %v, want ErrTruncated", err)
+	}
+	if _, err := ReadFrame(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
+		t.Errorf("an empty stream gives %v, want io.EOF at a frame boundary", err)
+	}
+	if err := WriteFrame(io.Discard, make([]byte, MaxFrame+1)); !errors.Is(err, ErrOversize) {
+		t.Errorf("writing 16 MiB + 1 gives %v, want ErrOversize", err)
+	}
+	var buf bytes.Buffer
+	if err := WriteFrame(&buf, make([]byte, MaxFrame)); err != nil {
+		t.Fatalf("writing exactly 16 MiB: %v", err)
+	}
+	if payload, err := ReadFrame(&buf); err != nil || len(payload) != MaxFrame {
+		t.Errorf("reading exactly 16 MiB gives %d bytes, %v", len(payload), err)
+	}
+}
+
+// TestAStringTableLargerThanOneFrameTravelsInChunks sends a table that no single
+// frame holds as several names records and rebuilds it in a builder.
+func TestAStringTableLargerThanOneFrameTravelsInChunks(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("x", 1<<20)
+	table := make([]graph.Str, 20)
+	for i := range table {
+		table[i] = graph.Text(long + string(rune('a'+i)))
+	}
+	if whole, _ := Encode(&Names{Type: "names", Strings: table}); len(whole) <= MaxFrame {
+		t.Fatalf("Setup: the table encodes to %d bytes, want more than one frame", len(whole))
+	}
+	var stream bytes.Buffer
+	for first := 0; first < len(table); first += 8 {
+		end := min(first+8, len(table))
+		payload, err := Encode(&Names{Type: "names", First: uint32(first), Strings: table[first:end]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := WriteFrame(&stream, payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := graph.NewBuilder("test")
+	fb, err := b.Fragment(&graph.Fragment{
+		Key:            graph.FragmentKey{Language: graph.Text("go"), Package: graph.Text("p"), Reading: graph.Text("r")},
+		Configurations: []graph.Str{graph.Text("r")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	chunks := uint32(0)
+	for {
+		payload, err := ReadFrame(&stream)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		record, err := Decode(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := record.(*Names)
+		if err := fb.Names(n.First, n.Strings); err != nil {
+			t.Fatal(err)
+		}
+		chunks++
+	}
+	if err := fb.Complete(graph.Counts{Names: chunks}); err != nil {
+		t.Fatalf("Complete after %d chunks: %v", chunks, err)
+	}
+}
