@@ -223,6 +223,9 @@ func (c *canon) endpoint(e *Endpoint) map[string]any {
 	if bd.Scope != nil {
 		m["scope"] = c.names[*bd.Scope]
 	}
+	if bd.Cap != nil {
+		m["cap"] = c.names[*bd.Cap]
+	}
 	return map[string]any{"boundary": m}
 }
 

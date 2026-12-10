@@ -14,10 +14,15 @@ const (
 	seedQuestion
 	seedMark
 	seedLostReading
+	seedBoundary
+	seedEdgeSide
+	seedUserRoot
+	seedEligible
 )
 
 // seed gives facts to a node with no predecessor: a root, a question's hold,
-// a mark or a lost reading's hold.
+// a mark, a lost reading's hold, a boundary or edges-file hold, a configured
+// root or an eligibility round's hold.
 type seed struct {
 	node   int
 	reason int
@@ -30,23 +35,26 @@ type seed struct {
 // Result is a solved run: every node's facts with their tiers and
 // predecessors, read by the candidates, components and confidence.
 type Result struct {
-	c        *Core
-	lost     map[int]bool
-	byKey    map[[3]int]int
-	refIndex map[int][]int
-	predItem []int
-	tier     []uint8
-	pred     []int
-	seeds    []seed
-	refNode  []int
-	together [][2]int
-	csrAttr  []int
-	refOf    []int
-	exposed  []bool
-	csrTo    []int
-	csrOff   []int
-	nreal    int
-	reverse  bool
+	c         *Core
+	lost      map[int]bool
+	byKey     map[[3]int]int
+	refIndex  map[int][]int
+	boundary  *boundaries
+	stale     []int
+	unmatched []int
+	predItem  []int
+	tier      []uint8
+	pred      []int
+	seeds     []seed
+	refNode   []int
+	together  [][2]int
+	csrAttr   []int
+	refOf     []int
+	exposed   []bool
+	csrTo     []int
+	csrOff    []int
+	nreal     int
+	reverse   bool
 }
 
 // n is the number of nodes the pass labels, synthetic ref nodes included.
@@ -65,10 +73,13 @@ func (c *Core) solve(reverse bool) (*Result, error) {
 	r.index()
 	var pairs [][3]int
 	r.refNodes(&pairs)
+	r.linkBoundaries()
+	r.linkEntries(&pairs)
 	r.linkEdges(&pairs)
 	r.csr(pairs)
 	r.seed()
 	r.pass()
+	r.eligibility()
 	return r, nil
 }
 
@@ -242,15 +253,14 @@ func sortBy[T any](items []T, frag func(*T) *int, rank []int) {
 }
 
 // resolve is the nodes an edge end names: a local node, every node of the
-// named fragment carrying the remote ref; a boundary identity resolves to
-// no node until the boundary links are built.
+// named fragment carrying the remote ref, or a boundary identity's nodes.
 func (r *Result) resolve(end int) []int {
 	if end >= 0 {
 		return []int{end}
 	}
 	ep := &r.c.ends[-end-1]
 	if ep.boundary {
-		return nil
+		return r.boundary.nodesOf(-end - 1)
 	}
 	f, ok := r.byKey[[3]int{ep.language, ep.pkg, ep.reading}]
 	if !ok {
@@ -268,7 +278,12 @@ func (r *Result) resolve(end int) []int {
 // synthetic appends one synthetic edge record, the attribute of every
 // adjacency entry the core links for one reason, and returns its index.
 func (r *Result) synthetic(reason string, fires factSet) int {
-	r.c.edges = append(r.c.edges, edge{reason: r.c.intern(graph.Text(reason)), kind: graph.EdgeRuntime, fires: fires, synthetic: true, from: -1, to: -1, sitePath: -1, frag: -1})
+	return r.syntheticAt(reason, fires, tierCaller)
+}
+
+// syntheticAt is synthetic at tier t.
+func (r *Result) syntheticAt(reason string, fires factSet, t uint8) int {
+	r.c.edges = append(r.c.edges, edge{reason: r.c.intern(graph.Text(reason)), kind: graph.EdgeRuntime, fires: fires, tier: t, synthetic: true, from: -1, to: -1, sitePath: -1, frag: -1})
 	return len(r.c.edges) - 1
 }
 
@@ -354,7 +369,8 @@ func (r *Result) addSeed(n int, gives factSet, tier uint8, reason int, kind uint
 }
 
 // seed lists every seed: the observed roots, the questions' holds, the exact
-// marks and the lost readings' holds, in the fixed order.
+// marks, the lost readings' holds, the boundary holds and the configured
+// roots, in the fixed order.
 func (r *Result) seed() {
 	c := r.c
 	held := factSet(1 << factHeld)
@@ -378,6 +394,14 @@ func (r *Result) seed() {
 		}
 	}
 	r.lostReadings()
+	r.boundary.seed(r)
+	r.userRootSeeds()
+	r.sortSeeds()
+}
+
+// sortSeeds puts the seeds in the fixed order: tier, node, kind, reason.
+func (r *Result) sortSeeds() {
+	c := r.c
 	slices.SortStableFunc(r.seeds, func(a, b seed) int {
 		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.node, b.node), cmp.Compare(a.kind, b.kind), compareStr(c.str[a.reason], c.str[b.reason]))
 	})

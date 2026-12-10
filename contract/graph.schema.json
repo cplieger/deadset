@@ -371,6 +371,10 @@
                 "scope": {
                   "description": "all or types; a fallback endpoint names it and no other endpoint does.",
                   "$ref": "#/$defs/name"
+                },
+                "cap": {
+                  "description": "certain, probable or possible: the class a binds endpoint caps the declared proto node at; no other role names it.",
+                  "$ref": "#/$defs/name"
                 }
               },
               "required": [

@@ -10,33 +10,39 @@ import (
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Core holds every folded fragment of a run. Fold it fragments, give it each
 // transfer's coverage, then Solve it once.
 type Core struct {
-	strs      map[graph.Str]int
-	rootsCap  map[int]bool
-	str       []graph.Str
-	frags     []frag
-	nodes     []node
-	spans     []span
-	caps      []capRow
-	deps      []int
-	ends      []endpoint
-	edges     []edge
-	roots     []root
-	cands     []cand
-	details   []detail
-	conds     []graph.Predicate
-	questions []question
-	unread    []unread
-	marks     []mark
-	notes     []note
-	ints      []int
-	coverage  []coverage
-	expected  []expected
-	solved    bool
+	strs        map[graph.Str]int
+	rootsCap    map[int]bool
+	off         func(string) bool
+	minimum     vocab.Class
+	str         []graph.Str
+	frags       []frag
+	nodes       []node
+	spans       []span
+	caps        []capRow
+	deps        []int
+	ends        []endpoint
+	edges       []edge
+	roots       []root
+	cands       []cand
+	details     []detail
+	conds       []graph.Predicate
+	questions   []question
+	unread      []unread
+	marks       []mark
+	notes       []note
+	ints        []int
+	coverage    []coverage
+	expected    []expected
+	entries     []edgeEntry
+	userRoots   []userRoot
+	publication bool
+	solved      bool
 }
 
 // New is an empty core.
@@ -106,6 +112,7 @@ type endpoint struct {
 	name      int
 	file      int
 	scope     int
+	cap       int
 	boundary  bool
 }
 
@@ -302,9 +309,12 @@ func (fd *folding) end(e *graph.Endpoint) int {
 		c.ends = append(c.ends, endpoint{frag: fd.fi, language: names[r.Language], pkg: names[r.Package], reading: names[r.Reading], ref: names[r.Ref]})
 	default:
 		bd := e.Boundary
-		ep := endpoint{frag: fd.fi, boundary: true, role: bd.Role, protocol: names[bd.Protocol], namespace: names[bd.Namespace], name: names[bd.Name], file: names[bd.File], scope: -1}
+		ep := endpoint{frag: fd.fi, boundary: true, role: bd.Role, protocol: names[bd.Protocol], namespace: names[bd.Namespace], name: names[bd.Name], file: names[bd.File], scope: -1, cap: -1}
 		if bd.Scope != nil {
 			ep.scope = names[*bd.Scope]
+		}
+		if bd.Cap != nil {
+			ep.cap = names[*bd.Cap]
 		}
 		c.ends = append(c.ends, ep)
 	}

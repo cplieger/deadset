@@ -450,7 +450,9 @@ type Remote struct {
 
 // Boundary is a boundary identity endpoint with its role.
 type Boundary struct {
-	Scope     *Name `json:"scope,omitempty"`
+	Scope *Name `json:"scope,omitempty"`
+	// Cap is the class a binds endpoint caps the declared proto node at.
+	Cap       *Name `json:"cap,omitempty"`
 	Role      Role  `json:"role"`
 	Protocol  Name  `json:"protocol"`
 	Namespace Name  `json:"namespace"`

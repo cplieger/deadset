@@ -507,6 +507,12 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 		"an edge-side endpoint from a front end": func(t *testing.T) error {
 			return sendBoundary(t, "edge", "pair", RoleEdgeSide, nil)
 		},
+		"a cap on an endpoint that does not bind": func(t *testing.T) error {
+			return sendCap(t, RoleUses, "possible")
+		},
+		"a cap that is no class": func(t *testing.T) error {
+			return sendCap(t, RoleBinds, "persistence")
+		},
 		"an input digest that is not hex": func(t *testing.T) error {
 			f := sample(sampleNames).fragment
 			f.Inputs.Files = []FileDigest{{Path: Text("a.go"), SHA256: "nope"}}
@@ -541,6 +547,18 @@ func sendBoundary(t *testing.T, protocol, namespace string, role Role, scope *st
 	}
 	f := sample(names)
 	f.edges[0].To = Endpoint{Boundary: bd}
+	_, err := send(t, f, 4)
+	return err
+}
+
+// sendCap sends the sample with its call edge pointed at a proto message
+// identity of the given role, naming cap.
+func sendCap(t *testing.T, role Role, class string) error {
+	t.Helper()
+	names := append(append([]string(nil), sampleNames...), "proto", "message", "pkg.M", "v1/m.proto", class)
+	n := Name(len(sampleNames))
+	f := sample(names)
+	f.edges[0].To = Endpoint{Boundary: &Boundary{Role: role, Protocol: n, Namespace: n + 1, Name: n + 2, File: n + 3, Cap: new(n + 4)}}
 	_, err := send(t, f, 4)
 	return err
 }
@@ -703,6 +721,9 @@ func TestABuilderAcceptsEachBoundaryScheme(t *testing.T) {
 		if err := sendBoundary(t, c.protocol, c.namespace, c.role, c.scope); err != nil {
 			t.Errorf("%s %s %s: %v", c.protocol, c.namespace, c.role, err)
 		}
+	}
+	if err := sendCap(t, RoleBinds, "possible"); err != nil {
+		t.Errorf("a binds endpoint naming a cap: %v", err)
 	}
 }
 

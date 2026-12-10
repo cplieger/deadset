@@ -165,7 +165,8 @@ func (r *Result) exposure() map[int]vocab.Class {
 
 // classOf is a candidate's reachability class: certain for a part, else G3's
 // class on the exposed surface, lowered by every cap any node carrying the
-// ref holds and to possible inside an unread scope.
+// ref holds or a binds endpoint sets on it, and to possible inside an unread
+// scope.
 func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 	if k.part != nil {
 		return vocab.Certain
@@ -182,6 +183,11 @@ func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 		nd := &c.nodes[m]
 		for _, cp := range c.caps[nd.capAt : nd.capAt+nd.capN] {
 			class = lower(class, vocab.Class(c.str[cp.class].Value))
+		}
+	}
+	for _, m := range r.refIndex[r.refOf[k.node]] {
+		for _, cp := range r.boundCaps(m) {
+			class = lower(class, cp)
 		}
 	}
 	if r.unreadCovers(k.node) {

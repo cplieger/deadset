@@ -438,12 +438,13 @@ func (f *fragmentBuilder) endpoint(e *Endpoint) error {
 	return nil
 }
 
-// The protocols, proto namespaces and fallback scopes of
+// The protocols, proto namespaces, fallback scopes and binding caps of
 // contract/grammar/boundary.md.
 var (
 	protocols       = []Str{Text("proto"), Text("edge")}
 	protoNamespaces = []Str{Text("message"), Text("enum"), Text("field"), Text("value"), Text("service"), Text("rpc")}
 	fallbackScopes  = []Str{Text("all"), Text("types")}
+	capClasses      = []Str{Text("certain"), Text("probable"), Text("possible")}
 )
 
 func (f *fragmentBuilder) boundary(bd *Boundary) error {
@@ -454,6 +455,8 @@ func (f *fragmentBuilder) boundary(bd *Boundary) error {
 		return f.b.refuse("edge", "the host writes edge-side endpoints, never a front end")
 	case (bd.Role == RoleFallback) != (bd.Scope != nil):
 		return f.b.refuse("edge", "a fallback endpoint, and only one, names its scope")
+	case bd.Cap != nil && bd.Role != RoleBinds:
+		return f.b.refuse("edge", "only a binds endpoint names a cap")
 	}
 	if err := f.names("edge", "boundary", bd.Protocol, bd.Namespace, bd.Name, bd.File); err != nil {
 		return err
@@ -466,12 +469,27 @@ func (f *fragmentBuilder) boundary(bd *Boundary) error {
 	case protocol == Text("proto") && !slices.Contains(protoNamespaces, names[bd.Namespace]):
 		return f.b.refuse("edge", "unknown proto namespace %q", names[bd.Namespace].Value)
 	}
+	return f.boundaryOptions(bd)
+}
+
+// boundaryOptions checks a fallback endpoint's scope and a binds endpoint's
+// cap.
+func (f *fragmentBuilder) boundaryOptions(bd *Boundary) error {
+	names := f.built.Names
 	if bd.Scope != nil {
 		if err := f.name("edge", "scope", *bd.Scope); err != nil {
 			return err
 		}
 		if !slices.Contains(fallbackScopes, names[*bd.Scope]) {
 			return f.b.refuse("edge", "fallback scope %q is not all or types", names[*bd.Scope].Value)
+		}
+	}
+	if bd.Cap != nil {
+		if err := f.name("edge", "cap", *bd.Cap); err != nil {
+			return err
+		}
+		if !slices.Contains(capClasses, names[*bd.Cap]) {
+			return f.b.refuse("edge", "cap %q is not certain, probable or possible", names[*bd.Cap].Value)
 		}
 	}
 	return nil
@@ -875,6 +893,7 @@ func cloneEndpoint(e Endpoint) Endpoint {
 	if e.Boundary != nil {
 		e.Boundary = clonePtr(e.Boundary)
 		e.Boundary.Scope = clonePtr(e.Boundary.Scope)
+		e.Boundary.Cap = clonePtr(e.Boundary.Cap)
 	}
 	return e
 }

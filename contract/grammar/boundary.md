@@ -27,7 +27,7 @@ The role stays on the endpoint, so a match never takes a consumer for an impleme
 | `fallback` | the Go and JS front ends, once per schema file a fallback generated file names, with `scope` `all` or `types` | the file's declarations bind only as a whole: every `declares` node of a matching file whose kind the scope covers is held at tier `exemption`, reason `binding-fallback`; `types` covers every kind but `service` and `rpc` |
 | `edge-side` | the host, from each entry of the edges file, for each side | either side live holds the other |
 
-A `fallback` endpoint names its `scope`, and no other endpoint does.
+A `fallback` endpoint names its `scope`, and no other endpoint does. A `binds` endpoint may name a `cap`, a class, and no other endpoint does.
 
 ## Linking
 
@@ -37,5 +37,5 @@ A `fallback` endpoint names its `scope`, and no other endpoint does.
 2. A `provides` edge whose RPC no proto declaration in scope declares links nothing, and its method is held at tier `exemption`, reason `unbound-boundary`.
 3. Each side of an edges-file entry holds every node of the other side at tier `exemption`, whichever side it is. A side is absent only when its language's front end read the package the ref names completely, in every applicable configuration, and no node carries the ref; then the edge is reported under DS9005 and the other side is held. A side whose package is unread, failed or out of scope never establishes absence.
 4. A dead edges-file side, `provides` target or implementer whose finding the publication minimum or a severity withholds reads as live for the other side.
-5. A `binds` edge from a front end whose target kind is `library`, or from a binding row that states a cap, caps the declared proto node at that class.
+5. A `binds` endpoint that names a `cap` caps the declared proto node at that class: the front end names one for a target of kind `library` (`possible`) and for a binding row that states a cap.
 6. A proto member is linked to its container by an `owner` link and a `requires` edge, so a container is never deleted while a member stays.

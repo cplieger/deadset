@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/conventions"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
@@ -470,7 +471,7 @@ func (d *rootDetection) configured(symbols []inventory.Symbol, patterns []string
 		for i := range symbols {
 			// A blank declaration carries its container's reference rather than
 			// one of its own, so no configured string names it.
-			if symbols[i].Blank || !matchRef(pattern, symbols[i].Ref) {
+			if symbols[i].Blank || !core.MatchRef(pattern, symbols[i].Ref) {
 				continue
 			}
 			d.add(symbols[i].ID, kind, pattern)
@@ -580,38 +581,4 @@ func testSignature(p *packages.Package, fn *ast.FuncDecl, param string) bool {
 // isPattern reports whether a configured string carries either special character.
 func isPattern(s string) bool {
 	return strings.ContainsAny(s, "*?")
-}
-
-// matchRef reports whether one configured string names the symbol reference ref.
-func matchRef(pattern, ref string) bool {
-	if !isPattern(pattern) {
-		return pattern == ref
-	}
-	return matchGlob([]rune(pattern), []rune(ref))
-}
-
-// matchGlob matches ref against a pattern whose only special characters are * and
-// ?, counting a character as one code point. A star keeps the position it last
-// stood at so the shortest run it can stand for is tried first.
-func matchGlob(pattern, ref []rune) bool {
-	next, star, resume := 0, -1, 0
-	for at := 0; at < len(ref); {
-		switch {
-		case next < len(pattern) && (pattern[next] == '?' || pattern[next] == ref[at]):
-			next++
-			at++
-		case next < len(pattern) && pattern[next] == '*':
-			star, resume = next, at
-			next++
-		case star >= 0:
-			resume++
-			next, at = star+1, resume
-		default:
-			return false
-		}
-	}
-	for next < len(pattern) && pattern[next] == '*' {
-		next++
-	}
-	return next == len(pattern)
 }
