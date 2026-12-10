@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // ErrIncomplete is the error of every refused transfer: the run fails with
@@ -18,18 +19,18 @@ var ErrIncomplete = errors.New("incomplete graph")
 const maxID = 1<<31 - 1
 
 // Sink receives one front end's transfer: fragments, each closed by Complete,
-// then one or more Coverage chunks, then End. It keeps every slice it
-// receives, so the caller must not change one after the call.
+// then the coverage chunks index 0 to total-1, then End. It copies what it
+// keeps, so a caller may reuse its buffers after each call.
 type Sink interface {
 	Fragment(*Fragment) (FragmentBuilder, error)
-	Coverage([]CoverageEntry) error
+	Coverage(index, total uint32, entries []CoverageEntry) error
 	End() error
 }
 
 // FragmentBuilder receives one fragment's records. Nodes and candidates carry
 // their local ids, which must follow the canonical order (graph.md "Local
-// ids"); every other list is sorted by the canonical encoding. The builder
-// keeps every slice it receives, so the caller must not change one after the call.
+// ids"); every other list is sorted by the canonical encoding. It copies what
+// it keeps, so a caller may reuse its buffers after each call.
 type FragmentBuilder interface {
 	InputsPart(*InputsPart) error
 	Names(first uint32, strings []Str) error
@@ -68,18 +69,24 @@ type Graph struct {
 // Builder is the Sink that checks a transfer as it arrives. After its first
 // refusal every call returns that refusal again.
 type Builder struct {
-	err       error
-	open      *fragmentBuilder
-	keys      map[FragmentKey]*Built
-	frontEnd  string
-	graph     Graph
-	coverages int
-	ended     bool
+	err      error
+	open     *fragmentBuilder
+	keys     map[FragmentKey]*Built
+	served   map[reading]bool
+	covered  map[reading]bool
+	frontEnd string
+	graph    Graph
+	chunks   uint32
+	total    uint32
+	ended    bool
 }
+
+// reading is one package under one configuration, the key of a coverage entry.
+type reading struct{ subject, configuration Str }
 
 // NewBuilder is the builder of one front end's transfer, named in its refusals.
 func NewBuilder(frontEnd string) *Builder {
-	return &Builder{frontEnd: frontEnd, keys: map[FragmentKey]*Built{}}
+	return &Builder{frontEnd: frontEnd, keys: map[FragmentKey]*Built{}, served: map[reading]bool{}, covered: map[reading]bool{}}
 }
 
 func (b *Builder) refuse(record, format string, args ...any) error {
@@ -98,9 +105,10 @@ func (b *Builder) Fragment(f *Fragment) (FragmentBuilder, error) {
 		return nil, b.refuse("fragment", "after end")
 	case b.open != nil:
 		return nil, b.refuse("fragment", "the previous fragment has no complete record")
-	case b.coverages > 0:
+	case b.chunks > 0:
 		return nil, b.refuse("fragment", "after coverage")
 	}
+	f = cloneFragment(f)
 	if _, ok := b.keys[f.Key]; ok {
 		return nil, b.refuse("fragment", "key sent twice")
 	}
@@ -118,8 +126,10 @@ func (b *Builder) Fragment(f *Fragment) (FragmentBuilder, error) {
 	return fb, nil
 }
 
-// Coverage takes one chunk of the coverage table, after every fragment.
-func (b *Builder) Coverage(entries []CoverageEntry) error {
+// Coverage takes chunk index of the total chunks of the coverage table, after
+// every fragment. Each reading has one entry, and a loaded reading names a
+// package and configuration a complete fragment of the transfer serves.
+func (b *Builder) Coverage(index, total uint32, entries []CoverageEntry) error {
 	switch {
 	case b.err != nil:
 		return b.err
@@ -127,20 +137,40 @@ func (b *Builder) Coverage(entries []CoverageEntry) error {
 		return b.refuse("coverage", "after end")
 	case b.open != nil:
 		return b.refuse("coverage", "the last fragment has no complete record")
+	case index != b.chunks || index >= total || (b.chunks > 0 && total != b.total):
+		return b.refuse("coverage", "chunk %d of %d after %d chunks of %d", index, total, b.chunks, b.total)
 	}
+	for i := range entries {
+		if err := b.coverageEntry(&entries[i]); err != nil {
+			return err
+		}
+	}
+	b.chunks, b.total = b.chunks+1, total
 	for _, e := range entries {
-		if err := checkStrs(append([]Str{e.Subject, e.Configuration, e.Class}, e.Paths...)...); err != nil {
-			return b.refuse("coverage", "%v", err)
-		}
-		if !slices.Contains(allStates, e.State) {
-			return b.refuse("coverage", "unknown state %q", e.State)
-		}
-		if (e.State == StateFailed) != (e.Class != Str{}) {
-			return b.refuse("coverage", "a failed reading, and only one, names its class")
-		}
+		e.Paths = slices.Clone(e.Paths)
+		b.graph.Coverage = append(b.graph.Coverage, e)
 	}
-	b.coverages++
-	b.graph.Coverage = append(b.graph.Coverage, entries...)
+	return nil
+}
+
+func (b *Builder) coverageEntry(e *CoverageEntry) error {
+	if err := checkStrs(append([]Str{e.Subject, e.Configuration, e.Class}, e.Paths...)...); err != nil {
+		return b.refuse("coverage", "%v", err)
+	}
+	if !slices.Contains(allStates, e.State) {
+		return b.refuse("coverage", "unknown state %q", e.State)
+	}
+	if (e.State == StateFailed) != (e.Class != Str{}) {
+		return b.refuse("coverage", "a failed reading, and only one, names its class")
+	}
+	key := reading{e.Subject, e.Configuration}
+	if b.covered[key] {
+		return b.refuse("coverage", "reading %q %q has two entries", e.Subject.Value, e.Configuration.Value)
+	}
+	if e.State == StateLoaded && !b.served[key] {
+		return b.refuse("coverage", "reading %q %q is loaded, and no complete fragment serves it", e.Subject.Value, e.Configuration.Value)
+	}
+	b.covered[key] = true
 	return nil
 }
 
@@ -154,11 +184,19 @@ func (b *Builder) End() error {
 		return b.refuse("end", "sent twice")
 	case b.open != nil:
 		return b.refuse("end", "the last fragment has no complete record")
-	case b.coverages == 0:
-		return b.refuse("end", "no coverage record")
+	case b.chunks == 0 || b.chunks != b.total:
+		return b.refuse("end", "%d of %d coverage chunks", b.chunks, b.total)
+	}
+	refs := make(map[FragmentKey]map[Str]bool, len(b.graph.Fragments))
+	for _, f := range b.graph.Fragments {
+		held := make(map[Str]bool, len(f.Nodes))
+		for i := range f.Nodes {
+			held[f.Names[f.Nodes[i].Ref]] = true
+		}
+		refs[f.Fragment.Key] = held
 	}
 	for _, f := range b.graph.Fragments {
-		if err := b.remotesResolve(f); err != nil {
+		if err := b.remotesResolve(f, refs); err != nil {
 			return err
 		}
 	}
@@ -186,9 +224,9 @@ func (b *Builder) Graph() (*Graph, error) {
 	return &b.graph, nil
 }
 
-// remotesResolve checks that every remote endpoint of f names a fragment of
-// the transfer.
-func (b *Builder) remotesResolve(f *Built) error {
+// remotesResolve checks that every remote endpoint of f names a node of a
+// fragment of the transfer: refs holds each fragment's public refs.
+func (b *Builder) remotesResolve(f *Built, refs map[FragmentKey]map[Str]bool) error {
 	for i := range f.Edges {
 		for _, end := range []*Endpoint{&f.Edges[i].From, &f.Edges[i].To} {
 			r := end.Remote
@@ -196,8 +234,12 @@ func (b *Builder) remotesResolve(f *Built) error {
 				continue
 			}
 			key := FragmentKey{Language: f.Names[r.Language], Package: f.Names[r.Package], Reading: f.Names[r.Reading]}
-			if _, ok := b.keys[key]; !ok {
+			held, ok := refs[key]
+			switch {
+			case !ok:
 				return b.refuse("end", "an edge of fragment %s names an unknown fragment %s", describe(f.Fragment.Key), describe(key))
+			case !held[f.Names[r.Ref]]:
+				return b.refuse("end", "an edge of fragment %s names ref %q, which no node of fragment %s carries", describe(f.Fragment.Key), f.Names[r.Ref].Value, describe(key))
 			}
 		}
 	}
@@ -257,20 +299,20 @@ func (f *fragmentBuilder) InputsPart(in *InputsPart) error {
 	return nil
 }
 
-func (f *fragmentBuilder) Names(first uint32, strings []Str) error {
+func (f *fragmentBuilder) Names(first uint32, table []Str) error {
 	if err := f.check("names"); err != nil {
 		return err
 	}
 	if int(first) != len(f.built.Names) {
 		return f.b.refuse("names", "chunk starts at %d, want %d", first, len(f.built.Names))
 	}
-	if len(f.built.Names)+len(strings) > maxID {
+	if len(f.built.Names)+len(table) > maxID {
 		return f.b.refuse("names", "the table exceeds %d strings", maxID)
 	}
-	if err := checkStrs(strings...); err != nil {
+	if err := checkStrs(table...); err != nil {
 		return f.b.refuse("names", "%v", err)
 	}
-	f.built.Names = append(f.built.Names, strings...)
+	f.built.Names = append(f.built.Names, table...)
 	f.counts.Names++
 	return nil
 }
@@ -351,7 +393,7 @@ func (f *fragmentBuilder) Node(n *Node) error {
 			return f.b.refuse("node", "node %d is not after node %d in the canonical order", n.ID, n.ID-1)
 		}
 	}
-	f.built.Nodes = append(f.built.Nodes, *n)
+	f.built.Nodes = append(f.built.Nodes, cloneNode(n))
 	f.counts.Nodes++
 	return nil
 }
@@ -489,7 +531,7 @@ func (f *fragmentBuilder) Edge(e *Edge) error {
 	if err := f.name("edge", "reason", e.Reason); err != nil {
 		return err
 	}
-	f.built.Edges = append(f.built.Edges, *e)
+	f.built.Edges = append(f.built.Edges, cloneEdge(e))
 	f.counts.Edges++
 	return nil
 }
@@ -510,7 +552,9 @@ func (f *fragmentBuilder) Root(r *Root) error {
 	if err := f.name("root", "reason", r.Reason); err != nil {
 		return err
 	}
-	f.built.Roots = append(f.built.Roots, *r)
+	r2 := *r
+	r2.Gives = slices.Clone(r.Gives)
+	f.built.Roots = append(f.built.Roots, r2)
 	f.counts.Roots++
 	return nil
 }
@@ -526,26 +570,51 @@ func (f *fragmentBuilder) candidateKey(c *Candidate) []Str {
 	return []Str{offset(c.Subject.Node), part, offset(start), offset(end), f.built.Names[c.Site.Path], offset(c.Site.Line), offset(c.Site.Column), f.built.Names[c.Code]}
 }
 
-// conditionShape is why a condition is not a conjunction of known
-// predicates, each with uses exactly when it reads them, or the empty string.
-func conditionShape(condition []Predicate) string {
-	if len(condition) == 0 {
-		return "no condition"
+var (
+	dead          = []Predicate{{Op: OpDead}}
+	always        = []Predicate{{Op: OpAlways}}
+	noOutsideUse  = []Predicate{{Op: OpNoOutsideUse}}
+	unusedResults = []Predicate{{Op: OpResultsDiscarded}, {Op: OpCallersComplete}}
+)
+
+// conditions is each code's conjunction, the table of contract/grammar/graph.md
+// "Conditions"; a code it lacks is decided by the host and is never a candidate.
+var conditions = map[string][]Predicate{
+	"DS1001": dead, "DS1002": dead, "DS1003": dead, "DS1004": dead, "DS1005": dead, "DS1006": dead,
+	"DS1101": dead, "DS1102": {{Op: OpTestOnly}}, "DS1103": {{Op: OpTestOnly}, {Op: OpDead}}, "DS1104": dead,
+	"DS1201": dead, "DS1202": dead, "DS1203": dead,
+	"DS1301": {{Op: OpNoUse, Uses: []Use{UseRead}}, {Op: OpHasUse, Uses: []Use{UseWrite}}},
+	"DS1401": always, "DS1402": always, "DS1403": unusedResults, "DS1404": always, "DS1405": always, "DS1406": always,
+	"DS1501": noOutsideUse, "DS1502": noOutsideUse, "DS1503": noOutsideUse,
+	"DS1601": dead, "DS1602": dead, "DS1701": dead, "DS1702": dead,
+	"DS1801": dead, "DS1802": dead, "DS1803": dead, "DS1804": dead, "DS1805": dead,
+}
+
+// conditionShape is why a candidate's condition is not its code's conjunction,
+// in any order, or why a DS1103 candidate names no target; else the empty string.
+func conditionShape(code Str, c *Candidate, names []Str) string {
+	want, ok := conditions[code.Value]
+	if !ok || code.Form != FormText {
+		return fmt.Sprintf("code %q is no front end's candidate", code.Value)
 	}
-	for _, p := range condition {
-		if !slices.Contains(allOps, p.Op) {
-			return fmt.Sprintf("unknown predicate %q", p.Op)
-		}
-		if takesUses := p.Op == OpNoUse || p.Op == OpHasUse; takesUses != (len(p.Uses) > 0) {
-			return fmt.Sprintf("predicate %q takes uses only when it is no-use or has-use", p.Op)
-		}
-		for _, u := range p.Uses {
-			if !slices.Contains(allUses, u) {
-				return fmt.Sprintf("unknown use %q", u)
-			}
-		}
+	if !slices.EqualFunc(sortedConjunction(c.Condition), sortedConjunction(want), func(x, y Predicate) bool {
+		return x.Op == y.Op && slices.Equal(x.Uses, y.Uses)
+	}) {
+		return fmt.Sprintf("a %s candidate's condition is not graph.md's conjunction for it", code.Value)
+	}
+	if code.Value == "DS1103" && !slices.ContainsFunc(c.Details, func(d Detail) bool { return names[d.Key] == Text("target") }) {
+		return "a DS1103 candidate names no target"
 	}
 	return ""
+}
+
+func sortedConjunction(condition []Predicate) []Predicate {
+	out := make([]Predicate, len(condition))
+	for i, p := range condition {
+		out[i] = Predicate{Op: p.Op, Uses: sorted(p.Uses)}
+	}
+	slices.SortFunc(out, func(x, y Predicate) int { return strings.Compare(string(x.Op), string(y.Op)) })
+	return out
 }
 
 func (f *fragmentBuilder) Candidate(c *Candidate) error {
@@ -571,7 +640,7 @@ func (f *fragmentBuilder) Candidate(c *Candidate) error {
 			return err
 		}
 	}
-	if reason := conditionShape(c.Condition); reason != "" {
+	if reason := conditionShape(f.built.Names[c.Code], c, f.built.Names); reason != "" {
 		return f.b.refuse("candidate", "%s", reason)
 	}
 	if k := len(f.built.Candidates); k > 0 {
@@ -579,7 +648,7 @@ func (f *fragmentBuilder) Candidate(c *Candidate) error {
 			return f.b.refuse("candidate", "candidate %d is not after candidate %d in the canonical order", c.ID, c.ID-1)
 		}
 	}
-	f.built.Candidates = append(f.built.Candidates, *c)
+	f.built.Candidates = append(f.built.Candidates, cloneCandidate(c))
 	f.counts.Candidates++
 	return nil
 }
@@ -606,7 +675,9 @@ func (f *fragmentBuilder) Question(q *Question) error {
 	if err := f.name("question", "reason", q.Reason); err != nil {
 		return err
 	}
-	f.built.Questions = append(f.built.Questions, *q)
+	q2 := *q
+	q2.Nodes = slices.Clone(q.Nodes)
+	f.built.Questions = append(f.built.Questions, q2)
 	f.counts.Questions++
 	return nil
 }
@@ -627,7 +698,9 @@ func (f *fragmentBuilder) Unread(u *Unread) error {
 	if err := f.name("unread", "class", u.Class); err != nil {
 		return err
 	}
-	f.built.Unread = append(f.built.Unread, *u)
+	u2 := *u
+	u2.Paths = slices.Clone(u.Paths)
+	f.built.Unread = append(f.built.Unread, u2)
 	f.counts.Unread++
 	return nil
 }
@@ -645,7 +718,9 @@ func (f *fragmentBuilder) Mark(m *Mark) error {
 	if err := f.names("mark", "code", m.Codes...); err != nil {
 		return err
 	}
-	f.built.Marks = append(f.built.Marks, *m)
+	m2 := *m
+	m2.Codes, m2.Nodes, m2.Candidates = slices.Clone(m.Codes), slices.Clone(m.Nodes), slices.Clone(m.Candidates)
+	f.built.Marks = append(f.built.Marks, m2)
 	f.counts.Marks++
 	return nil
 }
@@ -682,6 +757,9 @@ func (f *fragmentBuilder) Complete(want Counts) error {
 	f.complete = true
 	f.b.open = nil
 	f.b.keys[f.built.Fragment.Key] = f.built
+	for _, c := range f.built.Fragment.Configurations {
+		f.b.served[reading{f.built.Fragment.Key.Package, c}] = true
+	}
 	f.b.graph.Fragments = append(f.b.graph.Fragments, f.built)
 	return nil
 }
@@ -773,4 +851,54 @@ func checkStrs(strs ...Str) error {
 		}
 	}
 	return nil
+}
+
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func cloneFragment(f *Fragment) *Fragment {
+	c := *f
+	c.Configurations = slices.Clone(f.Configurations)
+	in := &c.Inputs
+	in.Rows, in.Files, in.Settings = slices.Clone(in.Rows), slices.Clone(in.Files), slices.Clone(in.Settings)
+	in.Dependencies, in.Lookups = slices.Clone(in.Dependencies), slices.Clone(in.Lookups)
+	return &c
+}
+
+func cloneNode(p *Node) Node {
+	n := *p
+	n.Owner = clonePtr(n.Owner)
+	n.Spans, n.Caps, n.Hazards, n.Dependents = slices.Clone(n.Spans), slices.Clone(n.Caps), slices.Clone(n.Hazards), slices.Clone(n.Dependents)
+	return n
+}
+
+func cloneEndpoint(e Endpoint) Endpoint {
+	e.Node, e.Remote = clonePtr(e.Node), clonePtr(e.Remote)
+	if e.Boundary != nil {
+		e.Boundary = clonePtr(e.Boundary)
+		e.Boundary.Scope = clonePtr(e.Boundary.Scope)
+	}
+	return e
+}
+
+func cloneEdge(p *Edge) Edge {
+	e := *p
+	e.Site, e.From, e.To = clonePtr(e.Site), cloneEndpoint(e.From), cloneEndpoint(e.To)
+	e.When, e.Gives = slices.Clone(e.When), slices.Clone(e.Gives)
+	return e
+}
+
+func cloneCandidate(p *Candidate) Candidate {
+	c := *p
+	c.Subject.Part, c.Details = clonePtr(c.Subject.Part), slices.Clone(c.Details)
+	c.Condition = slices.Clone(c.Condition)
+	for i := range c.Condition {
+		c.Condition[i].Uses = slices.Clone(c.Condition[i].Uses)
+	}
+	return c
 }

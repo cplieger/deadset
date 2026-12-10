@@ -39,35 +39,54 @@ export function frame(payload: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Splits a byte stream into frame payloads as its chunks arrive. */
+/**
+ * Splits a byte stream into frame payloads as its chunks arrive. Each byte is
+ * copied once: into the length prefix, or into the payload buffer the prefix
+ * sized after checking it.
+ */
 export class FrameReader {
-  #held: Uint8Array = new Uint8Array(0);
+  readonly #prefix = new Uint8Array(4);
+  #prefixed = 0;
+  #payload: Uint8Array | undefined;
+  #filled = 0;
 
   /** The payloads the chunk completes, in order. */
   push(chunk: Uint8Array): Uint8Array[] {
-    const joined = new Uint8Array(this.#held.length + chunk.length);
-    joined.set(this.#held);
-    joined.set(chunk, this.#held.length);
     const payloads: Uint8Array[] = [];
     let at = 0;
-    while (joined.length - at >= 4) {
-      const length = new DataView(joined.buffer, at, 4).getUint32(0);
-      if (length > MAX_FRAME) {
-        throw new RangeError(`frame of ${String(length)} bytes is larger than 16 MiB`);
+    while (at < chunk.length) {
+      if (this.#payload === undefined) {
+        const taken = Math.min(4 - this.#prefixed, chunk.length - at);
+        this.#prefix.set(chunk.subarray(at, at + taken), this.#prefixed);
+        this.#prefixed += taken;
+        at += taken;
+        if (this.#prefixed < 4) {
+          break;
+        }
+        const length = new DataView(this.#prefix.buffer).getUint32(0);
+        if (length > MAX_FRAME) {
+          throw new RangeError(`frame of ${String(length)} bytes is larger than 16 MiB`);
+        }
+        this.#payload = new Uint8Array(length);
+        this.#filled = 0;
       }
-      if (joined.length - at - 4 < length) {
+      const taken = Math.min(this.#payload.length - this.#filled, chunk.length - at);
+      this.#payload.set(chunk.subarray(at, at + taken), this.#filled);
+      this.#filled += taken;
+      at += taken;
+      if (this.#filled < this.#payload.length) {
         break;
       }
-      payloads.push(joined.slice(at + 4, at + 4 + length));
-      at += 4 + length;
+      payloads.push(this.#payload);
+      this.#payload = undefined;
+      this.#prefixed = 0;
     }
-    this.#held = joined.slice(at);
     return payloads;
   }
 
   /** Throws when the stream ended inside a frame. */
   end(): void {
-    if (this.#held.length > 0) {
+    if (this.#prefixed > 0 || this.#payload !== undefined) {
       throw new RangeError("stream ends inside a frame");
     }
   }
@@ -194,23 +213,80 @@ function read(value: unknown): RecordValue {
     }
     return text;
   }
-  const out: Record<string, RecordValue> = {};
-  for (const key of keys) {
-    out[key] = read(object[key]);
+  // fromEntries defines own members, so a "__proto__" member stays data.
+  return Object.fromEntries(keys.map((key) => [key, read(object[key])]));
+}
+
+/** How deeply a record nests; the deepest record type nests five levels. */
+const MAX_DEPTH = 8;
+
+/** Every number of a record is an integer below 2^31. */
+const INTEGER = /^(?:0|[1-9][0-9]{0,9})$/u;
+
+/**
+ * Refuses a payload nested deeper than MAX_DEPTH, holding a number that is not an
+ * integer of at most 10 digits with no sign, fraction, exponent or leading zero, or
+ * naming one member twice, before JSON.parse spends work on it. The Go codec
+ * (internal/frontend checkShape) applies the same depth and number rule, and its
+ * decoder refuses a member named twice.
+ */
+function checkShape(text: string): void {
+  const open: (Set<string> | undefined)[] = [];
+  let key = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (c === '"') {
+      const start = i;
+      for (i++; i < text.length && text.charAt(i) !== '"'; i++) {
+        if (text.charAt(i) === "\\") {
+          i++;
+        }
+      }
+      const members = open.at(-1);
+      if (key && members !== undefined) {
+        const name = JSON.parse(text.slice(start, i + 1)) as string;
+        if (members.has(name)) {
+          throw new SyntaxError(`a record names the member ${JSON.stringify(name)} twice`);
+        }
+        members.add(name);
+        key = false;
+      }
+    } else if (c === "{" || c === "[") {
+      if (open.push(c === "{" ? new Set() : undefined) > MAX_DEPTH) {
+        throw new SyntaxError(`a record nests deeper than ${String(MAX_DEPTH)}`);
+      }
+      key = c === "{";
+    } else if (c === "}" || c === "]") {
+      open.pop();
+      key = false;
+    } else if (c === ",") {
+      key = open.at(-1) !== undefined;
+    } else if (c === "-" || (c >= "0" && c <= "9")) {
+      const start = i;
+      while (i + 1 < text.length && "0123456789+-.eE".includes(text.charAt(i + 1))) {
+        i++;
+      }
+      if (!INTEGER.test(text.slice(start, i + 1))) {
+        throw new SyntaxError(
+          `the number ${text.slice(start, i + 1).slice(0, 20)} is not an integer below 2^31`,
+        );
+      }
+    }
   }
-  return out;
 }
 
 /** The record a payload holds; it must be UTF-8 JSON naming its `type`. */
 export function decodeRecord(
   payload: Uint8Array,
 ): { readonly type: string } & Record<string, RecordValue> {
-  const value = read(JSON.parse(utf8.decode(payload)));
+  const text = utf8.decode(payload);
+  checkShape(text);
+  const value = read(JSON.parse(text));
   if (typeof value !== "object" || value === null || Array.isArray(value) || isRawBytes(value)) {
     throw new SyntaxError("a record is a JSON object");
   }
   const record = value as Record<string, RecordValue>;
-  if (typeof record["type"] !== "string") {
+  if (!Object.hasOwn(record, "type") || typeof record["type"] !== "string") {
     throw new SyntaxError("a record names its type");
   }
   return record as { readonly type: string } & Record<string, RecordValue>;

@@ -22,6 +22,13 @@ func feed(b *graph.Builder, payloads [][]byte) error {
 		if err != nil {
 			return fmt.Errorf("record %d: %w", i+1, err)
 		}
+		if _, opens := record.(*FragmentRecord); fb == nil && !opens {
+			switch record.(type) {
+			case *Coverage, *End:
+			default:
+				return fmt.Errorf("record %d: a %T before any fragment", i+1, record)
+			}
+		}
 		switch r := record.(type) {
 		case *FragmentRecord:
 			fb, err = b.Fragment(&r.Fragment)
@@ -48,7 +55,7 @@ func feed(b *graph.Builder, payloads [][]byte) error {
 		case *Complete:
 			err = fb.Complete(r.Counts)
 		case *Coverage:
-			err = b.Coverage(r.Entries)
+			err = b.Coverage(r.Index, r.Total, r.Entries)
 		case *End:
 			err = b.End()
 		default:
@@ -92,8 +99,12 @@ func TestEveryGraphContractFixtureIsACompleteTransfer(t *testing.T) {
 			}
 			var payloads [][]byte
 			lines := bufio.NewScanner(bytes.NewReader(data))
+			lines.Buffer(nil, MaxFrame+1)
 			for lines.Scan() {
 				payloads = append(payloads, slices.Clone(lines.Bytes()))
+			}
+			if err := lines.Err(); err != nil {
+				t.Fatal(err)
 			}
 			b := graph.NewBuilder(entry.Name())
 			if err := feed(b, payloads); err != nil {

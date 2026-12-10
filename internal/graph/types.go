@@ -324,9 +324,6 @@ const (
 	OpAlways           Op = "always"
 )
 
-// allOps lists every predicate.
-var allOps = []Op{OpDead, OpTestOnly, OpNoUse, OpHasUse, OpNoOutsideUse, OpResultsDiscarded, OpCallersComplete, OpAlways}
-
 // State is what a front end did with one expected reading.
 type State string
 

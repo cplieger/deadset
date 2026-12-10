@@ -9,6 +9,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -39,7 +41,7 @@ func goldens(t *testing.T) map[string][]byte {
 // back: one record type per frame and every string form.
 func TestEveryGoldenFrameDecodesAndEncodesBackByteForByte(t *testing.T) {
 	t.Parallel()
-	seen := map[string]bool{}
+	seen := map[reflect.Type]bool{}
 	for name, frame := range goldens(t) {
 		payload, err := ReadFrame(bytes.NewReader(frame))
 		if err != nil {
@@ -63,10 +65,10 @@ func TestEveryGoldenFrameDecodesAndEncodesBackByteForByte(t *testing.T) {
 		if !bytes.Equal(out.Bytes(), frame) {
 			t.Errorf("%s: written back as\n%s\nwant\n%s", name, out.Bytes()[4:], frame[4:])
 		}
-		seen[strings.SplitN(name, "-", 2)[0]] = true
+		seen[reflect.TypeOf(record)] = true
 	}
-	for kind := range records {
-		if !seen[strings.SplitN(kind, "-", 2)[0]] {
+	for kind, construct := range records {
+		if !seen[reflect.TypeOf(construct())] {
 			t.Errorf("no golden frame holds a %s record", kind)
 		}
 	}
@@ -106,6 +108,11 @@ func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
 		"no type":                          `{}`,
 		"a type that is not a string":      `{"type":1}`,
 		"a payload that is not an object":  `["end"]`,
+		"a payload nested past the bound":  `{"type":"names","first":0,"strings":[[[[[[[["a"]]]]]]]]}`,
+		"a number with a fraction":         `{"type":"names","first":0.0,"strings":[]}`,
+		"a number with an exponent":        `{"type":"names","first":0e0,"strings":[]}`,
+		"a number with a leading zero":     `{"type":"names","first":01,"strings":[]}`,
+		"a number of 11 digits":            `{"type":"names","first":10000000000,"strings":[]}`,
 		"a local id at 2^31 - 1":           `{"type":"root","node":2147483647,"tier":"caller","caller":"observed","reason":0,"gives":["reached"]}`,
 		"an unknown member":                `{"type":"end","extra":1}`,
 		"a missing member":                 `{"type":"hello"}`,
@@ -125,6 +132,48 @@ func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
 	for name, payload := range cases {
 		if _, err := Decode([]byte(payload)); !errors.Is(err, ErrRecord) {
 			t.Errorf("%s: Decode gives %v, want ErrRecord", name, err)
+		}
+	}
+}
+
+// TestDecodeRefusesDeepNestingBeforeDecoding sends a frame of 400 nested
+// objects under long keys, which a decoder that names each value by its JSON
+// Pointer allocates gigabytes for, and requires a refusal within a few frames
+// of allocation. It runs alone, so the allocation it reads is its own.
+func TestDecodeRefusesDeepNestingBeforeDecoding(t *testing.T) {
+	const depth = 400
+	open := `{"` + strings.Repeat("k", (MaxFrame-100)/depth-6) + `":`
+	payload := []byte(`{"type":"names","first":0,"strings":` + strings.Repeat(open, depth) + "1" + strings.Repeat("}", depth) + "}")
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := Decode(payload)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, ErrRecord) {
+		t.Fatalf("Decode gives %v, want ErrRecord", err)
+	}
+	if spent := after.TotalAlloc - before.TotalAlloc; spent > 4*MaxFrame {
+		t.Errorf("Decode allocated %d MiB for one %d MiB frame", spent>>20, len(payload)>>20)
+	}
+}
+
+// TestEncodeWritesANilListAsEmpty encodes records whose required lists are
+// nil, as a builder of records leaves them, and requires Decode to accept each.
+func TestEncodeWritesANilListAsEmpty(t *testing.T) {
+	t.Parallel()
+	for _, record := range []any{
+		&Failure{Type: "failure", Class: "setup"},
+		&Names{Type: "names"},
+		&FragmentRecord{Type: "fragment", Configurations: []graph.Str{graph.Text("c")}},
+		&InputsPart{Type: "inputs-part"},
+		&NodeRecord{Type: "node"},
+		&Coverage{Type: "coverage", Total: 1},
+	} {
+		payload, err := Encode(record)
+		if err != nil {
+			t.Fatalf("Encode(%T): %v", record, err)
+		}
+		if _, err := Decode(payload); err != nil {
+			t.Errorf("Decode(Encode(%T)) = %v; payload %s", record, err, payload)
 		}
 	}
 }

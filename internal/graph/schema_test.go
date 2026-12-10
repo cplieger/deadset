@@ -138,7 +138,7 @@ func TestTheGraphSchemaNamesTheGoVocabularies(t *testing.T) {
 		{"edge kind", enumAt(record("edge"), "properties", "kind"), str(allEdgeKinds)},
 		{"caller", enumAt(record("root"), "properties", "caller"), str(allCallers)},
 		{"hazard", enumAt(record("node"), "properties", "hazards", "items"), str(allHazards)},
-		{"predicate", enumAt(record("candidate"), "properties", "condition", "items", "properties", "op"), str(allOps)},
+		{"predicate", sortedStrings(enumAt(record("candidate"), "properties", "condition", "items", "properties", "op")), conditionOps()},
 		{"state", enumAt(defs["coverage_entry"].(map[string]any), "properties", "state"), str(allStates)},
 	}
 	endpoint := defs["endpoint"].(map[string]any)["oneOf"].([]any)[2].(map[string]any)
@@ -151,5 +151,53 @@ func TestTheGraphSchemaNamesTheGoVocabularies(t *testing.T) {
 		if !slices.Equal(c.got, c.want) {
 			t.Errorf("graph.schema.json %s %v, the Go list %v", c.name, c.got, c.want)
 		}
+	}
+}
+
+func sortedStrings(s []string) []string { return slices.Sorted(slices.Values(s)) }
+
+// conditionOps is every predicate the conditions table uses, sorted.
+func conditionOps() []string {
+	var out []string
+	for _, conj := range conditions {
+		for _, p := range conj {
+			if !slices.Contains(out, string(p.Op)) {
+				out = append(out, string(p.Op))
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestTheConditionsTableIsGraphMd ties the builder's conditions to the code
+// rows of contract/grammar/graph.md "Conditions": the same codes, host rows
+// left out, each with the same predicates.
+func TestTheConditionsTableIsGraphMd(t *testing.T) {
+	t.Parallel()
+	page, err := fs.ReadFile(contract.FS, "contract/grammar/graph.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(page), "\n## Conditions\n")
+	section, _, _ = strings.Cut(section, "\n## ")
+	got := map[string][]string{}
+	for line := range strings.SplitSeq(section, "\n") {
+		cells := strings.Split(strings.Trim(line, "| "), " | ")
+		if len(cells) != 2 || !strings.HasPrefix(cells[0], "DS") || cells[1] == "host" {
+			continue
+		}
+		for op := range strings.SplitSeq(cells[1], ", ") {
+			got[cells[0]] = append(got[cells[0]], strings.Trim(op, "`"))
+		}
+	}
+	want := map[string][]string{}
+	for code, conj := range conditions {
+		for _, p := range conj {
+			want[code] = append(want[code], string(p.Op))
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("graph.md conditions %v, the builder's %v", got, want)
 	}
 }

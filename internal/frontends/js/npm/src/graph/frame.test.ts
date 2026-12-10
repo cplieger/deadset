@@ -44,6 +44,14 @@ describe("decodeRecord", () => {
     ["a form that is not base64", `{"type":"names","strings":[{"bytes":"!!"}]}`],
     ["a record with no type", `{"first":0}`],
     ["a value that is not an object", `[]`],
+    ["a member named twice", `{"type":"end","type":"end"}`],
+    ["a member named twice under two spellings", String.raw`{"type":"end","\u0074ype":"end"}`],
+    ["a type only its prototype names", `{"__proto__":{"type":"end"}}`],
+    ["a payload nested past the bound", `{"type":"names","strings":[[[[[[[["a"]]]]]]]]}`],
+    ["a number with a fraction", `{"type":"names","first":0.0}`],
+    ["a number with an exponent", `{"type":"names","first":0e0}`],
+    ["a number with a leading zero", `{"type":"names","first":01}`],
+    ["a number of 11 digits", `{"type":"names","first":10000000000}`],
   ])("refuses %s", (_name, payload) => {
     expect(() => decodeRecord(new TextEncoder().encode(payload))).toThrow();
   });
@@ -88,6 +96,20 @@ describe("frames", () => {
     expect(() => {
       short.end();
     }).toThrow();
+  });
+
+  it("reads every golden frame pushed one byte at a time", () => {
+    for (const name of goldens) {
+      const bytes = new Uint8Array(readFileSync(fixture("frames", name)));
+      const reader = new FrameReader();
+      const payloads = [...bytes].flatMap((byte) => reader.push(new Uint8Array([byte])));
+      reader.end();
+      expect(payloads).toEqual([bytes.subarray(4)]);
+    }
+  });
+
+  it("reads an empty payload as soon as its prefix arrives", () => {
+    expect(new FrameReader().push(new Uint8Array(4))).toEqual([new Uint8Array(0)]);
   });
 
   it("refuses a frame larger than 16 MiB, writing or reading", () => {

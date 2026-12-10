@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
@@ -149,10 +150,12 @@ type Complete struct {
 	Counts graph.Counts `json:"counts"`
 }
 
-// Coverage is a chunk of the coverage table.
+// Coverage is chunk Index of the Total chunks of the coverage table.
 type Coverage struct {
 	Type    string                `json:"type"`
 	Entries []graph.CoverageEntry `json:"entries"`
+	Index   uint32                `json:"index"`
+	Total   uint32                `json:"total"`
 }
 
 // End closes a transfer.
@@ -203,6 +206,9 @@ func Decode(payload []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if refused := checkShape(payload); refused != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRecord, refused)
+	}
 	value, err := document.Decode(payload)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrRecord, err)
@@ -225,6 +231,73 @@ func Decode(payload []byte) (any, error) {
 	return record, nil
 }
 
+// maxDepth bounds how deeply a record nests; the deepest record type nests
+// five levels, and decoding and checking walk a payload recursively.
+const maxDepth = 8
+
+// maxDigits bounds a number: every number of a record is an integer below 2^31.
+const maxDigits = 10
+
+// checkShape refuses a payload nested deeper than maxDepth or holding a number
+// that is not an integer of at most maxDigits digits with no sign, fraction,
+// exponent or leading zero, before any decoder spends work on it. The TS codec
+// (src/graph/frame.ts checkShape) applies the same rule.
+func checkShape(payload []byte) error {
+	depth := 0
+	for i := 0; i < len(payload); i++ {
+		switch c := payload[i]; {
+		case c == '"':
+			i = stringEnd(payload, i)
+		case c == '{' || c == '[':
+			depth++
+			if depth > maxDepth {
+				return fmt.Errorf("nested deeper than %d", maxDepth)
+			}
+		case c == '}' || c == ']':
+			depth--
+		case c == '-' || (c >= '0' && c <= '9'):
+			end := numberEnd(payload, i)
+			if !integer(payload[i:end]) {
+				return fmt.Errorf("number %.20q is not an integer of at most %d digits", payload[i:end], maxDigits)
+			}
+			i = end - 1
+		}
+	}
+	return nil
+}
+
+// stringEnd is the index of the quote closing the string opened at open.
+func stringEnd(payload []byte, open int) int {
+	i := open + 1
+	for ; i < len(payload) && payload[i] != '"'; i++ {
+		if payload[i] == '\\' {
+			i++
+		}
+	}
+	return i
+}
+
+// numberEnd is the index after the number token starting at start.
+func numberEnd(payload []byte, start int) int {
+	i := start + 1
+	for i < len(payload) && strings.IndexByte("0123456789+-.eE", payload[i]) >= 0 {
+		i++
+	}
+	return i
+}
+
+func integer(token []byte) bool {
+	if len(token) == 0 || len(token) > maxDigits || (token[0] == '0' && len(token) > 1) {
+		return false
+	}
+	for _, c := range token {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // Encode is the payload of one record: its JSON with object keys sorted, the
 // form a worker writes.
 func Encode(record any) ([]byte, error) {
@@ -238,6 +311,7 @@ func Encode(record any) ([]byte, error) {
 	if err := dec.Decode(&value); err != nil {
 		return nil, err
 	}
+	value = emptyLists(value)
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -245,4 +319,22 @@ func Encode(record any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+// emptyLists writes null as the empty list: the record types write null only
+// for a nil slice, and no member of graph.schema.json is nullable.
+func emptyLists(v any) any {
+	switch v := v.(type) {
+	case nil:
+		return []any{}
+	case []any:
+		for i := range v {
+			v[i] = emptyLists(v[i])
+		}
+	case map[string]any:
+		for k := range v {
+			v[k] = emptyLists(v[k])
+		}
+	}
+	return v
 }

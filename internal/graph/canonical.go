@@ -3,6 +3,7 @@ package graph
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"slices"
 )
 
@@ -28,13 +29,13 @@ func canonical(b *Built) ([]byte, error) {
 		"graph_version": version,
 		"fragment":      c.fragment(&b.Fragment),
 		keyNodes:        mapSlice(b.Nodes, c.node),
-		"edges":         c.sortedBy(mapSlice(b.Edges, c.edge), "from", "to", "kind", "use", "site"),
-		"roots":         c.sortedBy(mapSlice(b.Roots, c.root), keyNode, keyReason),
+		"edges":         c.sortedBy("edge", mapSlice(b.Edges, c.edge), "from", "to", "kind", "use", "site"),
+		"roots":         c.sortedBy("root", mapSlice(b.Roots, c.root), keyNode, keyReason),
 		"candidates":    mapSlice(b.Candidates, c.candidate),
-		"questions":     c.sortedBy(mapSlice(b.Questions, c.question), keySite, keyReason),
-		"unread":        c.sortedBy(mapSlice(b.Unread, c.unread)),
-		"marks":         c.sortedBy(mapSlice(b.Marks, c.mark), "record"),
-		"notes":         c.sortedBy(mapSlice(b.Notes, c.note), keyPath, "code"),
+		"questions":     c.sortedBy("question", mapSlice(b.Questions, c.question), keySite, keyReason),
+		"unread":        c.sortedBy("unread", mapSlice(b.Unread, c.unread)),
+		"marks":         c.sortedBy("mark", mapSlice(b.Marks, c.mark), "record"),
+		"notes":         c.sortedBy("note", mapSlice(b.Notes, c.note), keyPath, "code"),
 	}
 	if c.err != nil {
 		return nil, c.err
@@ -74,8 +75,9 @@ func (c *canon) bytesOf(v any) []byte {
 }
 
 // sortedBy sorts records by the encoded values of the named fields in turn,
-// then by each record's whole encoding, which makes the order total.
-func (c *canon) sortedBy(records []map[string]any, fields ...string) []any {
+// then by each record's whole encoding, which makes the order total. Two equal
+// records of one type are refused, so a fragment's counts count distinct records.
+func (c *canon) sortedBy(record string, records []map[string]any, fields ...string) []any {
 	type keyed struct {
 		record map[string]any
 		key    [][]byte
@@ -98,6 +100,10 @@ func (c *canon) sortedBy(records []map[string]any, fields ...string) []any {
 	})
 	out := make([]any, len(ks))
 	for i, k := range ks {
+		last := len(k.key) - 1
+		if i > 0 && bytes.Equal(k.key[last], ks[i-1].key[last]) && c.err == nil {
+			c.err = fmt.Errorf("two equal %s records", record)
+		}
 		out[i] = k.record
 	}
 	return out

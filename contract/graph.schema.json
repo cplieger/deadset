@@ -1237,7 +1237,7 @@
       ]
     },
     "record-coverage": {
-      "description": "A chunk of the coverage table, after every fragment.",
+      "description": "A chunk of the coverage table, after every fragment. The chunks are numbered from 0 and each names the total, so end refuses a transfer that lost one.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1245,8 +1245,18 @@
           "description": "The record type.",
           "const": "coverage"
         },
+        "index": {
+          "description": "The chunk's number, from 0.",
+          "$ref": "#/$defs/count"
+        },
+        "total": {
+          "description": "The number of coverage chunks.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
         "entries": {
-          "description": "The entries.",
+          "description": "The entries; each reading has one entry in the table.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/coverage_entry"
@@ -1255,7 +1265,9 @@
       },
       "required": [
         "type",
-        "entries"
+        "entries",
+        "index",
+        "total"
       ]
     },
     "record-end": {

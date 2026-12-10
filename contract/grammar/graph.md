@@ -15,8 +15,11 @@ A fragment is one package instance under one reading: a Go package as the go com
 - a node or candidate id out of the canonical order (Local ids);
 - a boundary endpoint with an unknown protocol, proto namespace or fallback scope, or with the role `edge-side`, which only the host writes ([`boundary.md`](boundary.md));
 - counts that differ from what arrived;
-- a remote endpoint naming a fragment the transfer does not hold, checked at `end`;
-- `end` with no coverage, or any record after `end`.
+- two equal records of one type in a fragment, so the counts count distinct records;
+- a candidate whose code has no row in Conditions, whose row is `host`, or whose condition is not that row's conjunction;
+- a remote endpoint naming a fragment the transfer does not hold, or a ref no node of that fragment carries, checked at `end`;
+- a coverage chunk out of its numbering, a reading with two entries, or a `loaded` reading that no complete fragment serves (its package under one of its configurations);
+- `end` before every coverage chunk arrived, or any record after `end`.
 
 ## Strings
 
@@ -24,7 +27,7 @@ A fragment names each path, ref, kind and reason once, in its string table, and 
 
 ## Local ids
 
-A front end numbers its fragment's nodes from 0 in the canonical order: by the first span's path, start offset and end offset, then kind, then ref. Candidates are numbered from 0 by subject node, part range (a candidate with no part first), site and code. Strings compare by form (text, then utf16, then bytes), then bytewise over their UTF-8 or raw bytes, never by UTF-16 code unit; ids, offsets, lines and columns compare as numbers. The builder refuses an id that is not the next number or a record that does not follow the previous one in that order, so the same source gives the same ids whatever order the front end discovered it in.
+A front end numbers its fragment's nodes from 0 in the canonical order: by the first span's path, start offset and end offset (a node with no span sorts as the empty path at offsets 0), then kind, then ref. Candidates are numbered from 0 by subject node, part range (a candidate with no part first), site and code. Strings compare by form (text, then utf16, then bytes), then bytewise over their UTF-8 or raw bytes, never by UTF-16 code unit; ids, offsets, lines and columns compare as numbers. The builder refuses an id that is not the next number or a record that does not follow the previous one in that order, so the same source gives the same ids whatever order the front end discovered it in.
 
 ## Records
 
@@ -42,7 +45,7 @@ A front end numbers its fragment's nodes from 0 in the canonical order: by the f
 | `mark` | An inline suppression directive: its text and position, the codes it names, its reason, and the nodes or candidates it binds. A declaration mark roots the nodes it binds at tier `mark`; a part mark withholds only the candidates it binds. |
 | `note` | A note about the run. |
 | `complete` | Closes the fragment with the count of each record type. |
-| `coverage` | After every fragment, the state of each reading the host expected: `loaded`, `empty`, `missing` or `failed` with its class. An expected reading with no state counts as `failed`. |
+| `coverage` | After every fragment, the state of each reading the host expected: `loaded`, `empty`, `missing` or `failed` with its class. The chunks are numbered from 0 and each names the total. An expected reading with no state counts as `failed`. |
 | `end` | Closes the transfer. |
 
 ## Facts
