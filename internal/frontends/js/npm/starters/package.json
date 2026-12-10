@@ -8,7 +8,7 @@
     "@react-router/dev": "8.5.3",
     "@remix-run/dev": "2.17.5",
     "@solidjs/start": "2.2.4",
-    "@sveltejs/kit": "3.5.0",
+    "@sveltejs/kit": "3.5.1",
     "astro": "7.4.14",
     "create-astro": "5.3.3",
     "create-expo-app": "5.0.0",
