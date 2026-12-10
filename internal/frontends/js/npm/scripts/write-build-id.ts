@@ -37,8 +37,8 @@ function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
 }
 
-/** Writes the identity of the package at `root` and returns it. */
-function writeBuildId(root: string): string {
+/** Writes the identity of the package at `root`. */
+function writeBuildId(root: string): void {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
     version?: unknown;
   };
@@ -50,7 +50,6 @@ function writeBuildId(root: string): string {
     dirty: () => git(root, "status", "--porcelain").trim() !== "",
   });
   writeFileSync(join(root, BUILD_ID), `${JSON.stringify({ build: id })}\n`);
-  return id;
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
