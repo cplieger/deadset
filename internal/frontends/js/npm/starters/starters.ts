@@ -1,11 +1,12 @@
 /**
  * The official starter project each convention row is checked against: how to generate
- * it, which of its files the framework's documentation calls an entry, and the pins in
- * this directory's `package.json` that name the generator and the enabling package.
+ * it, which of its files the framework's documentation calls an entry, the pins in this
+ * directory's `package.json` that name the generator and the enabling package, and the
+ * record in `records/` of the dependency tree a pinned run installs.
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -265,8 +266,12 @@ function pinned(spec: string, key: string): { readonly name: string; readonly ve
     : { name: alias[1] ?? key, version: alias[2] ?? "" };
 }
 
-/** Which versions a run checks: the pinned ones, or each row's latest release. */
-export type Mode = "pinned" | "latest";
+/**
+ * Which versions a run checks: the pinned ones with the recorded dependency tree, the
+ * pinned ones with a freshly resolved tree that is then recorded, or each row's latest
+ * release.
+ */
+export type Mode = "pinned" | "record" | "latest";
 
 /** The generator and the enabling package's version one run of one starter uses. */
 export function versionsFor(
@@ -276,7 +281,7 @@ export function versionsFor(
   const all = pins();
   const generator = pinned(all[starter.generator] ?? "", starter.generator);
   const framework = pinned(all[starter.framework] ?? "", starter.framework);
-  if (mode === "pinned") {
+  if (mode !== "latest") {
     return { generator: `${generator.name}@${generator.version}`, framework: framework.version };
   }
   return {
@@ -286,6 +291,61 @@ export function versionsFor(
 }
 
 const SECTIONS = ["dependencies", "devDependencies", "peerDependencies"] as const;
+
+/** The manifest fields a lockfile's root entry repeats, which `npm ci` checks it against. */
+const RECORDED = [...SECTIONS, "optionalDependencies", "peerDependenciesMeta"] as const;
+
+/** The pins a record was made at, each as `<package>@<version>`. */
+interface Pins {
+  readonly generator: string;
+  readonly host?: string;
+  readonly framework: string;
+}
+
+/** One pinned row's dependency tree: the pins and the lockfile `npm install` wrote for them. */
+interface Recorded extends Pins {
+  readonly lockfile: { readonly packages: Readonly<Record<string, Record<string, unknown>>> };
+}
+
+function pinsOf(
+  starter: Starter,
+  versions: { readonly generator: string; readonly framework: string },
+): Pins {
+  return {
+    generator: versions.generator,
+    ...(starter.host === undefined
+      ? {}
+      : { host: `${starter.host.generator}@${pins()[starter.host.generator] ?? ""}` }),
+    framework: `${starter.package}@${versions.framework}`,
+  };
+}
+
+function describePins(one: Pins): string {
+  return [one.generator, one.host, one.framework].filter((pin) => pin !== undefined).join(", ");
+}
+
+/** Where a row's record lives, by its generator pin's key, which no two rows share. */
+function recordPath(starter: Starter): string {
+  return join(HERE, "records", `${starter.generator}.json`);
+}
+
+/** The row's record, which must have been made at the pins given. */
+function readRecord(starter: Starter, wanted: Pins): Recorded {
+  const path = recordPath(starter);
+  const again = "run the starter test with DEADSET_STARTERS=record to record it";
+  if (!existsSync(path)) {
+    throw new Error(
+      `row ${starter.row}: no record of the dependency tree at ${describePins(wanted)}; ${again}`,
+    );
+  }
+  const record = JSON.parse(readFileSync(path, "utf8")) as Recorded;
+  if (describePins(record) !== describePins(wanted)) {
+    throw new Error(
+      `row ${starter.row}: the record was made at ${describePins(record)}, the pins are ${describePins(wanted)}; ${again}`,
+    );
+  }
+  return record;
+}
 
 function sh(command: string, args: readonly string[], cwd: string): void {
   execFileSync(command, args, {
@@ -297,16 +357,17 @@ function sh(command: string, args: readonly string[], cwd: string): void {
 }
 
 /**
- * Generates one starter below `dir`, sets its enabling package to the version given and
- * installs it, its scripts included, because a framework writes the generated
- * configurations its compiler configuration extends from an install script. Answers the
- * project's directory.
+ * Generates one starter below `dir` at the versions `mode` names and installs it, its
+ * scripts included, because a framework writes the generated configurations its compiler
+ * configuration extends from an install script. A pinned run sets the manifest's
+ * dependencies to the row's record and installs its lockfile; the others set the
+ * enabling package's version and resolve the rest, and a record run then writes the
+ * record. Answers the project's directory.
  */
-export function generate(
-  starter: Starter,
-  dir: string,
-  versions: { readonly generator: string; readonly framework: string },
-): string {
+export function generate(starter: Starter, dir: string, mode: Mode): string {
+  const versions = versionsFor(starter, mode);
+  const wanted = pinsOf(starter, versions);
+  const record = mode === "pinned" ? readRecord(starter, wanted) : undefined;
   const name = "starter-project";
   const project = join(dir, name);
   mkdirSync(dir, { recursive: true });
@@ -321,19 +382,39 @@ export function generate(
     starter.inside === true ? project : dir,
   );
   const manifestPath = join(project, "package.json");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<
-    string,
-    Record<string, string> | undefined
-  >;
-  const section = SECTIONS.find((one) => manifest[one]?.[starter.package] !== undefined);
-  const held = manifest[section ?? "devDependencies"] ?? {};
-  held[starter.package] = versions.framework;
-  manifest[section ?? "devDependencies"] = held;
-  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
   for (const lock of ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock"]) {
     rmSync(join(project, lock), { force: true });
   }
-  sh("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], project);
+  const install = ["--no-audit", "--no-fund", "--loglevel=error"];
+  if (record !== undefined) {
+    const root = record.lockfile.packages[""] ?? {};
+    // A field the root entry lacks is set to undefined, which the manifest's JSON then omits.
+    for (const field of RECORDED) {
+      manifest[field] = root[field];
+    }
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(
+      join(project, "package-lock.json"),
+      `${JSON.stringify(record.lockfile, null, 2)}\n`,
+    );
+    sh("npm", ["ci", ...install], project);
+  } else {
+    const sections = manifest as Record<string, Record<string, string> | undefined>;
+    const section = SECTIONS.find((one) => sections[one]?.[starter.package] !== undefined);
+    const held = sections[section ?? "devDependencies"] ?? {};
+    held[starter.package] = versions.framework;
+    sections[section ?? "devDependencies"] = held;
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    sh("npm", ["install", ...install], project);
+    if (mode === "record") {
+      const lockfile = JSON.parse(
+        readFileSync(join(project, "package-lock.json"), "utf8"),
+      ) as Recorded["lockfile"];
+      mkdirSync(dirname(recordPath(starter)), { recursive: true });
+      writeFileSync(recordPath(starter), `${JSON.stringify({ ...wanted, lockfile }, null, 2)}\n`);
+    }
+  }
   if (starter.prepare !== undefined) {
     const [command = "", ...args] = starter.prepare;
     sh(command, args, project);

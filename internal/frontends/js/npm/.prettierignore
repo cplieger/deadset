@@ -8,3 +8,6 @@ fixtures/
 
 # Third-party source, kept byte for byte as scripts/vendor-unbash.ts writes it.
 src/vendor/
+
+# The npm lockfiles the starter test records, kept as npm writes them.
+starters/records/

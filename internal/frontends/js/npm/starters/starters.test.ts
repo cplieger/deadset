@@ -9,11 +9,16 @@ import { generate, STARTERS, versionsFor, type Mode } from "./starters.ts";
 /**
  * Each row against its framework's official starter: generated, installed and analyzed,
  * the row must apply and no file the documentation calls an entry may be reported as
- * never imported or as an unused export. `DEADSET_STARTERS=latest` checks each row's
- * latest release instead of the pins; `DEADSET_STARTERS_KEEP` keeps the projects there.
+ * never imported or as an unused export. By default each row installs the dependency tree
+ * recorded for its pins; `DEADSET_STARTERS=record` resolves the tree at the pins afresh
+ * and records it, and `DEADSET_STARTERS=latest` checks each row's latest release instead
+ * of the pins. A record run reads npm's own settings, so `npm_config_before` records the
+ * tree as of a past date for pins that today's releases no longer install with.
+ * `DEADSET_STARTERS_KEEP` keeps the projects there.
  */
 
-const MODE: Mode = process.env["DEADSET_STARTERS"] === "latest" ? "latest" : "pinned";
+const MODES: readonly Mode[] = ["pinned", "record", "latest"];
+const MODE: Mode = MODES.find((one) => one === process.env["DEADSET_STARTERS"]) ?? "pinned";
 const KEEP = process.env["DEADSET_STARTERS_KEEP"];
 const ENTRY_CODES = new Set(["DS1602", "DS1001"]);
 
@@ -45,7 +50,7 @@ describe(`the convention rows against their starters (${MODE})`, () => {
           rmSync(dir, { recursive: true, force: true });
         });
       }
-      const project = generate(starter, dir, versions);
+      const project = generate(starter, dir, MODE);
       writeFileSync(join(dir, "config.json"), '{ "target": { "kind": "application" } }\n');
       const err = new MemoryWriter();
       const host = { ...nodeHost(), workingDirectory: () => dir };
