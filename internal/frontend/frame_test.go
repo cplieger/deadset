@@ -156,6 +156,24 @@ func TestDecodeRefusesDeepNestingBeforeDecoding(t *testing.T) {
 	}
 }
 
+// TestDecodeSpendsNoCopyOfANamePerItem sends a frame of one 64 KiB member
+// name over 50,000 items, which a decoder that names each value by its JSON
+// Pointer allocates gigabytes for, and bounds what Decode allocates. It runs
+// alone, so the allocation it reads is its own.
+func TestDecodeSpendsNoCopyOfANamePerItem(t *testing.T) {
+	payload := []byte(`{"type":"end","` + strings.Repeat("k", 64<<10) + `":[` + strings.Repeat("0,", 49_999) + `0]}`)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := Decode(payload)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, ErrRecord) {
+		t.Fatalf("Decode gives %v, want ErrRecord", err)
+	}
+	if spent := after.TotalAlloc - before.TotalAlloc; spent > 16<<20 {
+		t.Errorf("Decode allocated %d MiB for one %d KiB frame", spent>>20, len(payload)>>10)
+	}
+}
+
 // TestEncodeWritesANilListAsEmpty encodes records whose required lists are
 // nil, as a builder of records leaves them, and requires Decode to accept each.
 func TestEncodeWritesANilListAsEmpty(t *testing.T) {

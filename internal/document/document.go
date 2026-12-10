@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -20,7 +22,10 @@ type Error struct {
 	// oneOf is the node whose oneOf no alternative matches, for a oneOf
 	// refusal, so [Schema.FirstRefusal] explains that oneOf and not another
 	// one checked at the same place.
-	oneOf   *node
+	oneOf *node
+	// at is the place Pointer spells, kept as steps until the refusal
+	// leaves the package.
+	at      *place
 	Pointer string
 	Keyword string
 	Reason  string
@@ -37,10 +42,14 @@ func (e *Error) Error() string {
 }
 
 // CheckValue returns what s refuses in v, a value decoded with its numbers
-// kept as [json.Number]; none means v is an instance.
+// kept as [json.Number]; none means v is an instance. Every refusal's Pointer
+// is spelled, which costs its length per refusal; [Schema.FirstRefusal] spells one.
 func (s *Schema) CheckValue(v any) []Error {
 	var found []Error
-	s.root.check(v, "", &found)
+	s.root.check(v, &place{}, &found)
+	for i := range found {
+		found[i].render()
+	}
 	return found
 }
 
@@ -66,6 +75,50 @@ func (s *Schema) Unmarshal(data []byte, v any) error {
 		return refused
 	}
 	return json.Unmarshal(data, v)
+}
+
+// render spells Pointer from the place the refusal was found at.
+func (e *Error) render() {
+	if e.at != nil {
+		e.Pointer = pointer(e.at.steps)
+	}
+}
+
+// step is one member name, or one array index when index is not -1.
+type step struct {
+	name  string
+	index int
+}
+
+// place is where a walk is, one step per level entered. A walk enters and
+// leaves each value on the same steps, so a step costs no copy of the pointer
+// however long a member name is; a refusal copies the steps and one leaving
+// the package renders them.
+type place struct {
+	steps []step
+}
+
+func (p *place) member(name string) { p.steps = append(p.steps, step{name: name, index: -1}) }
+
+func (p *place) item(index int) { p.steps = append(p.steps, step{index: index}) }
+
+func (p *place) leave() { p.steps = p.steps[:len(p.steps)-1] }
+
+// here is a copy of the place, for a refusal found at it.
+func (p *place) here() *place { return &place{steps: slices.Clone(p.steps)} }
+
+// pointer spells steps as a JSON Pointer (RFC 6901).
+func pointer(steps []step) string {
+	var b strings.Builder
+	for _, s := range steps {
+		b.WriteByte('/')
+		if s.index >= 0 {
+			b.WriteString(strconv.Itoa(s.index))
+			continue
+		}
+		b.WriteString(escape(s.name))
+	}
+	return b.String()
 }
 
 // escape spells one member name as a JSON Pointer token.
