@@ -3,10 +3,11 @@ package load
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"syscall"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 )
 
 // Kind is what one entry of a tree is to every walk of it, decided before anything
@@ -95,7 +96,7 @@ func kindOfType(mode fs.FileMode) Kind {
 // below top's root is recorded in [Topology.Unread] or [Topology.LeftOut].
 // visit's fs.SkipAll ends the walk, and any other error ends it with that error.
 func (top *Topology) Walk(root string, enters func(dir string) bool, visit func(path string, kind Kind) error) error {
-	err := top.walk(root, statKind(os.Stat(root)).recorded(), enters, visit)
+	err := top.walk(root, statKind(exhaust.Stat(root)).recorded(), enters, visit)
 	if errors.Is(err, fs.SkipAll) {
 		return nil
 	}
@@ -107,7 +108,7 @@ func (top *Topology) walk(path string, kind Kind, enters func(string) bool, visi
 	var entries []fs.DirEntry
 	if kind == directory {
 		var err error
-		if entries, err = os.ReadDir(path); err != nil {
+		if entries, err = exhaust.ReadDir(path); err != nil {
 			kind = Unread
 		}
 	}
@@ -117,7 +118,7 @@ func (top *Topology) walk(path string, kind Kind, enters func(string) bool, visi
 	}
 	for _, entry := range entries {
 		child := filepath.Join(path, entry.Name())
-		childKind := KindOf(child, entry.Type(), os.Stat)
+		childKind := KindOf(child, entry.Type(), exhaust.Stat)
 		if childKind == directory && !enters(child) {
 			continue
 		}

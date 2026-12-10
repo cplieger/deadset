@@ -838,6 +838,7 @@ const (
 	RunMissingAnalyzer  = "missing-analyzer"
 	RunUnresolvedEdge   = "unresolved-edge"
 	RunInterruptedRun   = "interrupted-run"
+	RunUnreadableSource = "unreadable-source"
 	RunProductFault     = "product-fault"
 )
 
@@ -869,6 +870,7 @@ var runClasses = []RunClass{
 	{Name: RunMissingAnalyzer, Products: []string{"deadset"}},
 	{Name: RunUnresolvedEdge, Products: []string{"deadset"}},
 	{Name: RunInterruptedRun, Products: []string{"deadset", "deadset-go"}},
+	{Name: RunUnreadableSource, Products: []string{"deadset-go"}},
 	{Name: RunProductFault, Products: []string{"deadset", "deadset-go", "deadset-ts"}},
 }
 

@@ -1459,5 +1459,6 @@ export const FAILURE_CLASSES = {
   "missing-analyzer": "run",
   "unresolved-edge": "run",
   "interrupted-run": "run",
+  "unreadable-source": "run",
   "product-fault": "run",
 } as const;

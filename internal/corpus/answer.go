@@ -32,11 +32,19 @@ type wireReport struct {
 		Path string `json:"path"`
 		Line int    `json:"line"`
 	} `json:"type_error_skips"`
-	Notes              []Note       `json:"notes"`
+	Notes              []wireNote   `json:"notes"`
 	ConventionsApplied []Convention `json:"conventions_applied"`
 	Totals             struct {
 		SuppressionsInEffect int `json:"suppressions_in_effect"`
 	} `json:"totals"`
+}
+
+// wireNote is a report's note with its message, which a failure naming the note
+// quotes, so the cause of a note no fixture expects is in the corpus run's output.
+type wireNote struct {
+	Kind    string `json:"kind"`
+	Path    string `json:"path"`
+	Message string `json:"message"`
 }
 
 type wirePosition struct {
@@ -503,6 +511,9 @@ func (r *runner) suppressionPhase(ctx context.Context, at *scratch, expect *Expe
 	if err != nil {
 		return "", err
 	}
+	if differences := noteDifferences(expect, second.report); differences != "" {
+		return "", fixtureError("the second analysis: %s", differences)
+	}
 	for i := range rows {
 		entry, ok := covered[rows[i].Symbol]
 		if !ok {
@@ -849,7 +860,7 @@ func noteDifferences(expect *Expectation, report *wireReport) string {
 	}
 	for _, record := range report.Notes {
 		if !slices.ContainsFunc(expect.Notes, func(one Note) bool { return one.Kind == record.Kind && one.Path == record.Path }) {
-			held = append(held, fmt.Sprintf("%s note at %s, which no entry names", record.Kind, record.Path))
+			held = append(held, fmt.Sprintf("%s note at %s, which no entry names: %s", record.Kind, record.Path, record.Message))
 		}
 	}
 	return strings.Join(held, "; ")

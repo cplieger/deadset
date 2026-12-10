@@ -5,11 +5,11 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
@@ -326,7 +326,7 @@ func readSource(names scope.Root, p *packages.Package) *Source {
 	fset := token.NewFileSet()
 	var files []*ast.File
 	for _, name := range p.CompiledGoFiles {
-		src, err := os.ReadFile(name)
+		src, err := exhaust.ReadFile(name)
 		if err != nil {
 			continue
 		}

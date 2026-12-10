@@ -1,14 +1,19 @@
 package load
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
 // readsOfRequiresAndReplaces names every function of the module's production code
@@ -183,7 +188,7 @@ func TestEveryLoadOfTheRunAppliesTheConsumptionRule(t *testing.T) {
 			*held = module
 			asked := got
 			asked.dropped = false
-			a := &asker{ctx: t.Context(), top: top, answerOf: func(*discoveredModule, string) answer { return asked }}
+			a := &asker{ctx: t.Context(), top: top, answerOf: func(*discoveredModule, string) (answer, error) { return asked, nil }}
 			decide := a.decideLoaded
 			if role == roleProbe {
 				decide = a.decideProbes
@@ -213,5 +218,30 @@ func TestEveryLoadOfTheRunAppliesTheConsumptionRule(t *testing.T) {
 				t.Errorf("role %d, answer %s: buildsUnknown = %v, want %v", role, name, (*held)[0].buildsUnknown, got.unknown)
 			}
 		}
+	}
+}
+
+// A go command the machine refuses a resource, as one past the process's file
+// limit is, gives no answer of the module graph: the run ends rather than leave
+// out every export of a unit, so one target gives one report however loaded the
+// machine is.
+func TestAGoCommandTheMachineRefusesEndsTheRun(t *testing.T) {
+	target, bin := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, moduleFileName), []byte("module example.com/target\n\ngo 1.27.0\n"), 0o600); err != nil {
+		t.Fatalf("Setup: write the module file: %v", err)
+	}
+	script := "#!/bin/sh\necho 'go: open go.mod: " + syscall.EMFILE.Error() + "' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, goCommand), []byte(script), 0o700); err != nil {
+		t.Fatalf("Setup: write the go command: %v", err)
+	}
+	t.Setenv("PATH", bin)
+	top := &Topology{Root: target, root: scope.RootOf(target), ConsumerWorkspace: workspaceOff}
+	top.Units = []discoveredModule{{Dir: target, Path: "example.com/target", Workspace: workspaceOff, File: &ModuleFile{}}}
+	err := top.withAsker(t.Context(), (*asker).decideLoaded)
+	if !errors.Is(err, syscall.EMFILE) && (err == nil || !strings.Contains(err.Error(), syscall.EMFILE.Error())) {
+		t.Errorf("decideLoaded under a refused go command = %v, want the refusal; left out %+v", err, top.unloaded)
+	}
+	if len(top.unloaded) > 0 {
+		t.Errorf("decideLoaded under a refused go command left out %+v, want nothing", top.unloaded)
 	}
 }

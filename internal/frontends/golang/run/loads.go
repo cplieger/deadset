@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"go/token"
 	"hash/fnv"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
@@ -144,7 +144,7 @@ func (l *loads) drop() {
 // configuredOf enumerates one configuration's declarations, with the resolver and
 // the facts index over them.
 func configuredOf(result *load.Result, root string) (*findings.Configured, error) {
-	inv, err := inventory.Of(result, root, os.ReadFile)
+	inv, err := inventory.Of(result, root, exhaust.ReadFile)
 	if err != nil {
 		return nil, err
 	}

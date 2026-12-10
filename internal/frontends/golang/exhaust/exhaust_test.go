@@ -1,0 +1,93 @@
+package exhaust
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"syscall"
+	"testing"
+)
+
+// A refusal is one in the error chain or, as the go command reports one it met,
+// in the text alone; an error the target itself causes is none.
+func TestIsNamesTheMachinesRefusalsAlone(t *testing.T) {
+	t.Parallel()
+	for _, err := range []error{
+		&fs.PathError{Op: "open", Path: "a.go", Err: syscall.EMFILE},
+		fmt.Errorf("load: %w", &os.SyscallError{Syscall: "pipe2", Err: syscall.ENFILE}),
+		&exec.Error{Name: "go", Err: syscall.EAGAIN},
+		errors.New("err: exit status 1: stderr: go: open go.mod: " + syscall.EMFILE.Error()),
+		&fs.PathError{Op: "read", Path: "a.go", Err: syscall.EIO},
+	} {
+		if !Is(err) {
+			t.Errorf("Is(%v) = false, want true", err)
+		}
+	}
+	for _, err := range []error{
+		nil,
+		&fs.PathError{Op: "open", Path: "a.go", Err: syscall.EACCES},
+		&fs.PathError{Op: "stat", Path: "a.go", Err: syscall.ENOENT},
+		errors.New("a.go:3:1: expected declaration"),
+	} {
+		if Is(err) {
+			t.Errorf("Is(%v) = true, want false", err)
+		}
+	}
+}
+
+// A run started before a refusal is recorded ends with it, and one started after
+// it does not.
+func TestSinceNamesARefusalRecordedAfterTheMark(t *testing.T) {
+	mark := Mark()
+	if err := Since(mark); err != nil {
+		t.Fatalf("Since(the mark) with nothing recorded = %v, want nil", err)
+	}
+	Record(&fs.PathError{Op: "open", Path: "a.go", Err: syscall.EACCES})
+	if err := Since(mark); err != nil {
+		t.Errorf("Since(the mark) after a permission error = %v, want nil", err)
+	}
+	refusal := &fs.PathError{Op: "open", Path: "a.go", Err: syscall.EMFILE}
+	if got := Record(refusal); got != error(refusal) {
+		t.Errorf("Record(err) = %v, want err itself", got)
+	}
+	if err := Since(mark); !errors.Is(err, syscall.EMFILE) {
+		t.Errorf("Since(the mark) after a refusal = %v, want it to wrap the refusal", err)
+	}
+	if err := Since(Mark()); err != nil {
+		t.Errorf("Since(a mark after the refusal) = %v, want nil", err)
+	}
+}
+
+// Glob matches as filepath.Glob does, a link to nothing included, for an
+// absolute and a relative pattern.
+func TestGlobMatchesAsFilepathGlob(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.tmpl", "b.tmpl", "c.txt", "sub/d.tmpl"} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(dir, "absent"), filepath.Join(dir, "e.tmpl")); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	for _, pattern := range []string{filepath.Join(dir, "*.tmpl"), filepath.Join(dir, "*", "*.tmpl")} {
+		want, _ := filepath.Glob(pattern)
+		got, err := Glob(pattern)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("Glob(%s) = %v, %v, want %v", pattern, got, err, want)
+		}
+	}
+	t.Chdir(dir)
+	want, _ := filepath.Glob("*.tmpl")
+	if got, err := Glob("*.tmpl"); err != nil || !slices.Equal(got, want) {
+		t.Errorf("Glob(*.tmpl) from the directory = %v, %v, want %v", got, err, want)
+	}
+}

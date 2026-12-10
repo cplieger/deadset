@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	pathpkg "path"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
 )
@@ -153,7 +153,7 @@ type treeFS struct {
 }
 
 // hostFS is the host's file system.
-var hostFS = treeFS{stat: os.Stat, readDir: os.ReadDir, deviceOf: deviceOf}
+var hostFS = treeFS{stat: exhaust.Stat, readDir: exhaust.ReadDir, deviceOf: deviceOf}
 
 // goTreeWith is [Topology.goTreeOf] asking fsys.
 func (top *Topology) goTreeWith(ctx context.Context, dir, root string, fsys treeFS) (goTree, error) {
@@ -170,12 +170,12 @@ func (top *Topology) goTreeWith(ctx context.Context, dir, root string, fsys tree
 func ancestorIDs(dir string) map[dirID]bool {
 	held := make(map[dirID]bool)
 	spellings := []string{dir}
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+	if resolved, err := exhaust.EvalSymlinks(dir); err == nil {
 		spellings = append(spellings, resolved)
 	}
 	for _, spelled := range spellings {
 		for at := filepath.Dir(spelled); ; at = filepath.Dir(at) {
-			if info, err := os.Stat(at); err == nil {
+			if info, err := exhaust.Stat(at); err == nil {
 				held[idOf(info)] = true
 			}
 			if filepath.Dir(at) == at {
@@ -226,7 +226,7 @@ func (w *treeWalk) apply(path, rel string, met *metDir) error {
 	switch met.outcome {
 	case dirSeen:
 	case dirModuleRoot:
-		resolved, err := filepath.EvalSymlinks(path)
+		resolved, err := exhaust.EvalSymlinks(path)
 		if err != nil {
 			resolved = path
 		}
@@ -469,7 +469,7 @@ func (l *loader) candidateOf(m treeModule, d *treeDir, named bool) fileCandidate
 // the ignore tag ([buildconstraint.OnlyUnderIgnore]); one it cannot read or whose
 // constraint does not parse may build.
 func onlyUnderIgnore(path string) bool {
-	content, err := os.ReadFile(path)
+	content, err := exhaust.ReadFile(path)
 	if err != nil {
 		return false
 	}
@@ -566,7 +566,7 @@ func (l *loader) metadata(spec *loadSpec, patterns []string) (bool, error) {
 // dirIDOf is the identity of the directory at path, links followed, and whether
 // Stat answered.
 func dirIDOf(path string) (dirID, bool) {
-	info, err := os.Stat(path)
+	info, err := exhaust.Stat(path)
 	if err != nil {
 		return dirID{}, false
 	}
