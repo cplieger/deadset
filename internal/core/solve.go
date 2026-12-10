@@ -1,0 +1,463 @@
+package core
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+
+	"github.com/cplieger/deadset/v2/internal/graph"
+)
+
+// Seed kinds: why a seed gives its facts.
+const (
+	seedRoot uint8 = iota
+	seedQuestion
+	seedMark
+	seedLostReading
+)
+
+// seed gives facts to a node with no predecessor: a root, a question's hold,
+// a mark or a lost reading's hold.
+type seed struct {
+	node   int
+	reason int
+	index  int
+	gives  factSet
+	tier   uint8
+	kind   uint8
+}
+
+// Result is a solved run: every node's facts with their tiers and
+// predecessors, read by the candidates, components and confidence.
+type Result struct {
+	c        *Core
+	lost     map[int]bool
+	byKey    map[[3]int]int
+	refIndex map[int][]int
+	predItem []int
+	tier     []uint8
+	pred     []int
+	seeds    []seed
+	refNode  []int
+	together [][2]int
+	csrAttr  []int
+	refOf    []int
+	exposed  []bool
+	csrTo    []int
+	csrOff   []int
+	nreal    int
+	reverse  bool
+}
+
+// n is the number of nodes the pass labels, synthetic ref nodes included.
+func (r *Result) n() int { return len(r.refOf) }
+
+// Solve links the folded fragments and runs the pass. A core is solved once.
+func (c *Core) Solve() (*Result, error) { return c.solve(false) }
+
+func (c *Core) solve(reverse bool) (*Result, error) {
+	if c.solved {
+		return nil, errors.New("core: solved twice")
+	}
+	c.solved = true
+	c.order()
+	r := &Result{c: c, nreal: len(c.nodes), reverse: reverse}
+	r.index()
+	var pairs [][3]int
+	r.refNodes(&pairs)
+	r.linkEdges(&pairs)
+	r.csr(pairs)
+	r.seed()
+	r.pass()
+	return r, nil
+}
+
+// index builds the fragment key, ref and exposed-surface indexes.
+func (r *Result) index() {
+	c := r.c
+	r.byKey, r.refIndex = map[[3]int]int{}, map[int][]int{}
+	for i, f := range c.frags {
+		r.byKey[[3]int{f.language, f.pkg, f.reading}] = i
+	}
+	r.refOf = make([]int, len(c.nodes))
+	for i := range c.nodes {
+		r.refOf[i] = c.nodes[i].ref
+		r.refIndex[c.nodes[i].ref] = append(r.refIndex[c.nodes[i].ref], i)
+	}
+	r.exposed = make([]bool, len(c.nodes))
+	for _, rt := range c.roots {
+		if rt.hypothetical {
+			r.exposed[rt.node] = true
+		}
+	}
+}
+
+// linkEdges resolves every front-end edge's ends into adjacency pairs, and
+// keeps each together edge apart: it propagates nothing.
+func (r *Result) linkEdges(pairs *[][3]int) {
+	for i := range r.c.edges {
+		e := &r.c.edges[i]
+		if e.synthetic {
+			continue
+		}
+		froms, tos := r.resolve(e.from), r.resolve(e.to)
+		for _, f := range froms {
+			for _, t := range tos {
+				if e.kind == graph.EdgeTogether {
+					r.together = append(r.together, [2]int{f, t})
+				} else {
+					*pairs = append(*pairs, [3]int{f, t, i})
+				}
+			}
+		}
+	}
+}
+
+// order sorts the fragments by key and renumbers every node and candidate so
+// a node's global id is its fragment's place in that order plus its local id,
+// whatever order the fragments arrived in; every record list follows the same
+// order, so seeds and adjacency are in it too.
+func (c *Core) order() {
+	idx := make([]int, len(c.frags))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortFunc(idx, func(a, b int) int { return c.compareFrags(&c.frags[a], &c.frags[b]) })
+	rank := make([]int, len(c.frags))
+	for r, i := range idx {
+		rank[i] = r
+	}
+	nodeAt, candAt := make([]int, len(c.frags)), make([]int, len(c.frags))
+	var next, nextCand int
+	for _, i := range idx {
+		nodeAt[i], candAt[i] = next, nextCand
+		next += c.frags[i].nodes
+		nextCand += c.frags[i].cands
+	}
+	nodeOf, candOf := c.renumbering(nodeAt, candAt)
+	c.renumber(nodeOf, candOf)
+	c.permute(nodeOf, candOf, rank)
+	frags := make([]frag, len(c.frags))
+	for old, f := range c.frags {
+		f.firstNode, f.firstCand = nodeAt[old], candAt[old]
+		frags[rank[old]] = f
+	}
+	c.frags = frags
+	c.sortRecords(rank)
+}
+
+// compareFrags orders fragments by key: language, package, reading.
+func (c *Core) compareFrags(a, b *frag) int {
+	return cmp.Or(compareStr(c.str[a.language], c.str[b.language]), compareStr(c.str[a.pkg], c.str[b.pkg]), compareStr(c.str[a.reading], c.str[b.reading]))
+}
+
+// renumbering is the map from each node's and candidate's arrival id to its
+// id in fragment-key order; a negative node index (an endpoint) is kept.
+func (c *Core) renumbering(nodeAt, candAt []int) (nodeOf, candOf func(int) int) {
+	newNode, newCand := make([]int, len(c.nodes)), make([]int, len(c.cands))
+	for i := range c.nodes {
+		f := c.nodes[i].frag
+		newNode[i] = nodeAt[f] + i - c.frags[f].firstNode
+	}
+	for i := range c.cands {
+		f := c.cands[i].frag
+		newCand[i] = candAt[f] + i - c.frags[f].firstCand
+	}
+	nodeOf = func(old int) int {
+		if old < 0 {
+			return old
+		}
+		return newNode[old]
+	}
+	return nodeOf, func(old int) int { return newCand[old] }
+}
+
+// renumber rewrites every node and candidate index the records hold.
+func (c *Core) renumber(nodeOf, candOf func(int) int) {
+	for i := range c.edges {
+		c.edges[i].from, c.edges[i].to = nodeOf(c.edges[i].from), nodeOf(c.edges[i].to)
+	}
+	for i := range c.roots {
+		c.roots[i].node = nodeOf(c.roots[i].node)
+	}
+	for i := range c.deps {
+		c.deps[i] = nodeOf(c.deps[i])
+	}
+	remap := func(at, n int, of func(int) int) {
+		for j := at; j < at+n; j++ {
+			c.ints[j] = of(c.ints[j])
+		}
+	}
+	for _, q := range c.questions {
+		remap(q.nodesAt, q.nodesN, nodeOf)
+	}
+	for _, m := range c.marks {
+		remap(m.nodesAt, m.nodesN, nodeOf)
+		remap(m.candsAt, m.candsN, candOf)
+	}
+}
+
+// permute moves the nodes and candidates to their new ids.
+func (c *Core) permute(nodeOf, candOf func(int) int, rank []int) {
+	nodes := make([]node, len(c.nodes))
+	for old := range c.nodes {
+		n := c.nodes[old]
+		n.owner = nodeOf(n.owner)
+		n.frag = rank[n.frag]
+		nodes[nodeOf(old)] = n
+	}
+	c.nodes = nodes
+	cands := make([]cand, len(c.cands))
+	for old := range c.cands {
+		k := c.cands[old]
+		k.node = nodeOf(k.node)
+		k.frag = rank[k.frag]
+		cands[candOf(old)] = k
+	}
+	c.cands = cands
+}
+
+// sortRecords puts every per-fragment record list in fragment-key order and
+// rewrites each record's fragment to its rank.
+func (c *Core) sortRecords(rank []int) {
+	for i := range c.ends {
+		c.ends[i].frag = rank[c.ends[i].frag]
+	}
+	sortBy(c.edges, func(e *edge) *int { return &e.frag }, rank)
+	sortBy(c.questions, func(q *question) *int { return &q.frag }, rank)
+	sortBy(c.unread, func(u *unread) *int { return &u.frag }, rank)
+	sortBy(c.marks, func(m *mark) *int { return &m.frag }, rank)
+	sortBy(c.notes, func(n *note) *int { return &n.frag }, rank)
+	slices.SortStableFunc(c.roots, func(a, b root) int { return cmp.Compare(c.nodes[a.node].frag, c.nodes[b.node].frag) })
+}
+
+// sortBy rewrites each item's fragment to its rank, then stably sorts the
+// items by it.
+func sortBy[T any](items []T, frag func(*T) *int, rank []int) {
+	for i := range items {
+		p := frag(&items[i])
+		*p = rank[*p]
+	}
+	slices.SortStableFunc(items, func(a, b T) int { return cmp.Compare(*frag(&a), *frag(&b)) })
+}
+
+// resolve is the nodes an edge end names: a local node, every node of the
+// named fragment carrying the remote ref; a boundary identity resolves to
+// no node until the boundary links are built.
+func (r *Result) resolve(end int) []int {
+	if end >= 0 {
+		return []int{end}
+	}
+	ep := &r.c.ends[-end-1]
+	if ep.boundary {
+		return nil
+	}
+	f, ok := r.byKey[[3]int{ep.language, ep.pkg, ep.reading}]
+	if !ok {
+		return nil
+	}
+	var out []int
+	for _, n := range r.refIndex[ep.ref] {
+		if r.c.nodes[n].frag == f {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// synthetic appends one synthetic edge record, the attribute of every
+// adjacency entry the core links for one reason, and returns its index.
+func (r *Result) synthetic(reason string, fires factSet) int {
+	r.c.edges = append(r.c.edges, edge{reason: r.c.intern(graph.Text(reason)), kind: graph.EdgeRuntime, fires: fires, synthetic: true, from: -1, to: -1, sitePath: -1, frag: -1})
+	return len(r.c.edges) - 1
+}
+
+// node appends a synthetic node carrying ref and returns its id.
+func (r *Result) node(ref int) int {
+	r.refOf = append(r.refOf, ref)
+	return len(r.refOf) - 1
+}
+
+// refNodes adds one ref node per public ref several nodes carry, linked both
+// ways to each of them: one ref, one fate. A ref one node carries needs none,
+// since its node's fate is the ref's.
+func (r *Result) refNodes(pairs *[][3]int) {
+	r.refNode = make([]int, r.nreal)
+	for i := range r.refNode {
+		r.refNode[i] = -1
+	}
+	attr := r.synthetic("shared-ref", allFacts)
+	refs := make([]int, 0, len(r.refIndex))
+	for ref, ns := range r.refIndex {
+		if len(ns) > 1 {
+			refs = append(refs, ref)
+		}
+	}
+	slices.SortFunc(refs, func(a, b int) int { return cmp.Compare(r.refIndex[a][0], r.refIndex[b][0]) })
+	for _, ref := range refs {
+		rn := r.node(ref)
+		for _, n := range r.refIndex[ref] {
+			r.refNode[n] = rn
+			*pairs = append(*pairs, [3]int{n, rn, attr}, [3]int{rn, n, attr})
+		}
+	}
+}
+
+// csr builds the adjacency from the (from, to, attribute) pairs, each
+// source's entries ordered by target, then by the edge's tier, reason, use
+// and kind, so a predecessor never depends on the order a front end sent its
+// edges in.
+func (r *Result) csr(pairs [][3]int) {
+	c := r.c
+	slices.SortStableFunc(pairs, func(a, b [3]int) int {
+		ea, eb := &c.edges[a[2]], &c.edges[b[2]]
+		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(ea.tier, eb.tier),
+			compareStr(c.str[ea.reason], c.str[eb.reason]), cmp.Compare(ea.use, eb.use), cmp.Compare(ea.kind, eb.kind))
+	})
+	n := r.n()
+	r.csrOff = make([]int, n+1)
+	for _, p := range pairs {
+		r.csrOff[p[0]+1]++
+	}
+	for i := range n {
+		r.csrOff[i+1] += r.csrOff[i]
+	}
+	r.csrTo, r.csrAttr = make([]int, len(pairs)), make([]int, len(pairs))
+	fill := slices.Clone(r.csrOff[:n])
+	for _, p := range pairs {
+		at := fill[p[0]]
+		r.csrTo[at], r.csrAttr[at] = p[1], p[2]
+		fill[p[0]]++
+	}
+}
+
+// sourceOf is the node whose adjacency holds entry i.
+func (r *Result) sourceOf(i int) int {
+	at, _ := slices.BinarySearch(r.csrOff, i+1)
+	return at - 1
+}
+
+// compareStr orders strings as graph.Str.Less does.
+func compareStr(a, b graph.Str) int {
+	switch {
+	case a.Less(b):
+		return -1
+	case b.Less(a):
+		return 1
+	}
+	return 0
+}
+
+// addSeed appends a seed for node n.
+func (r *Result) addSeed(n int, gives factSet, tier uint8, reason int, kind uint8, index int) {
+	r.seeds = append(r.seeds, seed{node: n, gives: gives, tier: tier, reason: reason, kind: kind, index: index})
+}
+
+// seed lists every seed: the observed roots, the questions' holds, the exact
+// marks and the lost readings' holds, in the fixed order.
+func (r *Result) seed() {
+	c := r.c
+	held := factSet(1 << factHeld)
+	exemption := tierExemption
+	for i, rt := range c.roots {
+		if !rt.hypothetical {
+			r.addSeed(rt.node, rt.gives, rt.tier, rt.reason, seedRoot, i)
+		}
+	}
+	for i, q := range c.questions {
+		for _, n := range r.questionNodes(&q) {
+			r.addSeed(n, held, exemption, q.reason, seedQuestion, i)
+		}
+	}
+	for i, m := range c.marks {
+		if !m.exact {
+			continue
+		}
+		for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
+			r.addSeed(n, 1<<factUsed, tierMark, m.reason, seedMark, i)
+		}
+	}
+	r.lostReadings()
+	slices.SortStableFunc(r.seeds, func(a, b seed) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.node, b.node), cmp.Compare(a.kind, b.kind), compareStr(c.str[a.reason], c.str[b.reason]))
+	})
+}
+
+// questionNodes is every node a question holds.
+func (r *Result) questionNodes(q *question) []int {
+	c := r.c
+	if q.scope == graph.ScopeNodes {
+		return c.ints[q.nodesAt : q.nodesAt+q.nodesN]
+	}
+	f := &c.frags[q.frag]
+	var out []int
+	for i := range c.nodes {
+		g := &c.frags[c.nodes[i].frag]
+		switch {
+		case q.scope == graph.ScopeRun,
+			q.scope == graph.ScopeTarget && g.language == f.language,
+			q.scope == graph.ScopePackage && g.language == f.language && g.pkg == f.pkg:
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// lostReadings holds the whole target of each language with a target reading
+// that failed or is missing, the plan's expected readings with no state
+// included: the core cannot bound what such a reading could call, so it holds
+// everything a reading of that language could reach.
+func (r *Result) lostReadings() {
+	c := r.c
+	r.lost = map[int]bool{}
+	for _, cv := range r.readings() {
+		if !cv.consumer && (cv.state == graph.StateFailed || cv.state == graph.StateMissing) {
+			r.lost[cv.language] = true
+		}
+	}
+	reason := c.intern(graph.Text("lost-reading"))
+	for i := range c.nodes {
+		if r.lost[c.frags[c.nodes[i].frag].language] {
+			r.addSeed(i, 1<<factHeld, tierExemption, reason, seedLostReading, 0)
+		}
+	}
+}
+
+// reading is one reconciled reading: its state and whether the plan names it
+// a declared consumer.
+type reading struct {
+	state         graph.State
+	language      int
+	subject       int
+	configuration int
+	consumer      bool
+}
+
+// readings reconciles the plan's expected readings with the reported
+// coverage: an expected reading with no reported state is failed, and a
+// reported one the plan did not expect keeps its state as a target reading.
+func (r *Result) readings() []reading {
+	c := r.c
+	type key struct{ language, subject, configuration int }
+	reported := map[key]graph.State{}
+	for _, cv := range c.coverage {
+		reported[key{cv.language, cv.subject, cv.configuration}] = cv.state
+	}
+	var out []reading
+	planned := map[key]bool{}
+	for _, e := range c.expected {
+		k := key{e.language, e.subject, e.configuration}
+		planned[k] = true
+		state, ok := reported[k]
+		if !ok {
+			state = graph.StateFailed
+		}
+		out = append(out, reading{language: e.language, subject: e.subject, configuration: e.configuration, state: state, consumer: e.consumer})
+	}
+	for _, cv := range c.coverage {
+		if k := (key{cv.language, cv.subject, cv.configuration}); !planned[k] {
+			out = append(out, reading{language: cv.language, subject: cv.subject, configuration: cv.configuration, state: cv.state})
+		}
+	}
+	return out
+}

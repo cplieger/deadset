@@ -862,7 +862,7 @@
           "uniqueItems": true
         },
         "gives": {
-          "description": "The facts the edge gives the target.",
+          "description": "The facts the edge gives the target; empty gives the facts it fired on.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/fact"

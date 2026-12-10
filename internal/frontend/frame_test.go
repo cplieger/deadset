@@ -271,7 +271,7 @@ func TestAStringTableLargerThanOneFrameTravelsInChunks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b := graph.NewBuilder("test")
+	b := graph.NewBuilder("test", func(*graph.Built) error { return nil })
 	fb, err := b.Fragment(&graph.Fragment{
 		Key:            graph.FragmentKey{Language: graph.Text("go"), Package: graph.Text("p"), Reading: graph.Text("r")},
 		Configurations: []graph.Str{graph.Text("r")},

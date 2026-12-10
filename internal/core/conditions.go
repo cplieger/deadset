@@ -1,0 +1,268 @@
+package core
+
+import (
+	"slices"
+
+	"github.com/cplieger/deadset/v2/internal/graph"
+)
+
+// uses is every use, in graph.go's order; a use count's index is its place here.
+var uses = []graph.Use{graph.UseCall, graph.UseRead, graph.UseWrite, graph.UseType, graph.UseAssert, graph.UseDiscardResult, graph.UseOther}
+
+// useCounts is how a ref's live in-edges use it, in one view: per use, and
+// how many come from another package.
+type useCounts struct {
+	byUse   [7]int
+	outside int
+}
+
+// views is the two views a condition is read in: unmarked, then marked.
+var views = [2]uint8{tierExemption, tierMark}
+
+// fired reports whether adjacency entry i is a use in the view: the source
+// holds, at the view's tier or stronger, a fact the edge fires on other than
+// held, and every fact its when names. A held source counts no use, so a
+// question's hold never makes a candidate look referenced.
+func (r *Result) fired(src, i int, limit uint8) bool {
+	e := &r.c.edges[r.csrAttr[i]]
+	for w := range nfacts {
+		if e.when.has(w) && r.tier[src*nfacts+w] > limit {
+			return false
+		}
+	}
+	for f := range nfacts {
+		if f != factHeld && e.fires.has(f) && (e.when == 0 || e.when.has(f)) && r.tier[src*nfacts+f] <= limit {
+			return true
+		}
+	}
+	return false
+}
+
+// counts is the use counts of every ref in need, per view, from the edges
+// the front ends wrote: a synthetic link is no use. Counts are per ref, so a
+// use of any occurrence counts for all of them.
+func (r *Result) counts(need map[int]bool) map[int]*[2]useCounts {
+	out := map[int]*[2]useCounts{}
+	for src := range r.n() {
+		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
+			r.countEntry(src, i, need, out)
+		}
+	}
+	return out
+}
+
+// countEntry adds adjacency entry i, from src, to its target ref's counts in
+// each view it fires in.
+func (r *Result) countEntry(src, i int, need map[int]bool, out map[int]*[2]useCounts) {
+	e := &r.c.edges[r.csrAttr[i]]
+	to := r.csrTo[i]
+	if e.synthetic || e.use == "" || to >= r.nreal || !need[r.refOf[to]] {
+		return
+	}
+	c := out[r.refOf[to]]
+	if c == nil {
+		c = new([2]useCounts)
+		out[r.refOf[to]] = c
+	}
+	for v, limit := range views {
+		if !r.fired(src, i, limit) {
+			continue
+		}
+		c[v].byUse[slices.Index(uses, e.use)]++
+		if src < r.nreal && r.otherPackage(src, to) {
+			c[v].outside++
+		}
+	}
+}
+
+// otherPackage reports whether a and b belong to different packages of one
+// language, or to different languages.
+func (r *Result) otherPackage(a, b int) bool {
+	fa, fb := &r.c.frags[r.c.nodes[a].frag], &r.c.frags[r.c.nodes[b].frag]
+	return fa.language != fb.language || fa.pkg != fb.pkg
+}
+
+// Finding is one candidate and whether each view publishes it.
+type Finding struct {
+	Part      *graph.Span
+	Code      string
+	Path      string
+	Ref       graph.Str
+	Candidate int
+	Node      int
+	Line      uint32
+	Column    uint32
+	// Published is the unmarked view's answer: every predicate holds.
+	Published bool
+	// Marked is the marked view's answer: a mark binding the candidate, or
+	// one holding its subject, withholds it there.
+	Marked bool
+}
+
+// Findings decides every candidate in both views, in candidate order.
+func (r *Result) Findings() []Finding {
+	c := r.c
+	need := map[int]bool{}
+	for i := range c.cands {
+		for _, p := range c.conds[c.cands[i].condAt : c.cands[i].condAt+c.cands[i].condN] {
+			if p.Op != graph.OpDead && p.Op != graph.OpTestOnly && p.Op != graph.OpAlways {
+				need[r.refOf[c.cands[i].node]] = true
+			}
+		}
+	}
+	counts := r.counts(need)
+	complete := r.completeLanguages()
+	bound := r.markBound()
+	out := make([]Finding, len(c.cands))
+	for i := range c.cands {
+		k := &c.cands[i]
+		f := Finding{
+			Candidate: i, Node: k.node, Code: c.str[k.code].Value, Ref: r.Ref(k.node),
+			Path: c.str[k.sitePath].Value, Line: k.site.Line, Column: k.site.Column, Part: k.part,
+		}
+		f.Published = r.holds(k, 0, counts, complete)
+		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete)
+		out[i] = f
+	}
+	return out
+}
+
+// markBound is every candidate a mark withholds in the marked view: the
+// candidates a part mark binds, and each candidate of a code an exact mark
+// names (every code when it names none) whose subject the mark binds.
+func (r *Result) markBound() map[int]bool {
+	c := r.c
+	bound := map[int]bool{}
+	byNode := map[int][]int{}
+	for i := range c.cands {
+		byNode[c.cands[i].node] = append(byNode[c.cands[i].node], i)
+	}
+	for _, m := range c.marks {
+		for _, k := range c.ints[m.candsAt : m.candsAt+m.candsN] {
+			bound[k] = true
+		}
+		if m.exact {
+			r.bindExact(&m, byNode, bound)
+		}
+	}
+	return bound
+}
+
+// bindExact adds to bound each candidate of exact mark m's codes on the
+// nodes it binds.
+func (r *Result) bindExact(m *mark, byNode map[int][]int, bound map[int]bool) {
+	c := r.c
+	codes := c.ints[m.codesAt : m.codesAt+m.codesN]
+	for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
+		for _, k := range byNode[n] {
+			if len(codes) == 0 || slices.Contains(codes, c.cands[k].code) {
+				bound[k] = true
+			}
+		}
+	}
+}
+
+// completeLanguages is each language every reading of which, declared
+// consumers included, was loaded or complete and empty.
+func (r *Result) completeLanguages() map[int]bool {
+	out := map[int]bool{}
+	for _, f := range r.c.frags {
+		out[f.language] = true
+	}
+	for _, rd := range r.readings() {
+		if rd.state != graph.StateLoaded && rd.state != graph.StateEmpty {
+			out[rd.language] = false
+		}
+	}
+	return out
+}
+
+// holds reports whether every predicate of candidate k's condition holds in
+// view v.
+func (r *Result) holds(k *cand, v int, counts map[int]*[2]useCounts, complete map[int]bool) bool {
+	var uc useCounts
+	if p := counts[r.refOf[k.node]]; p != nil {
+		uc = p[v]
+	}
+	for _, p := range r.c.conds[k.condAt : k.condAt+k.condN] {
+		if !r.predicate(k, &p, views[v], &uc, complete) {
+			return false
+		}
+	}
+	return true
+}
+
+// predicate reports whether p holds for candidate k in the view of limit,
+// with uc the subject ref's use counts in that view.
+func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCounts, complete map[int]bool) bool {
+	c := r.c
+	switch p.Op {
+	case graph.OpDead:
+		if c.str[k.code].Value == "DS1103" {
+			return r.targetsDead(k, limit)
+		}
+		return r.dead(k.node, limit)
+	case graph.OpTestOnly:
+		return r.testOnly(k.node, limit)
+	case graph.OpNoUse:
+		return uc.count(p.Uses) == 0
+	case graph.OpHasUse:
+		return uc.count(p.Uses) > 0
+	case graph.OpNoOutsideUse:
+		return uc.outside == 0
+	case graph.OpResultsDiscarded:
+		return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
+			r.detail(k, "signature-free") == "true"
+	case graph.OpCallersComplete:
+		return !r.exposedRef(k.node) && complete[c.frags[c.nodes[k.node].frag].language]
+	}
+	return true
+}
+
+// count is the number of live in-edges with a use in us.
+func (uc *useCounts) count(us []graph.Use) int {
+	var n int
+	for _, u := range us {
+		n += uc.byUse[slices.Index(uses, u)]
+	}
+	return n
+}
+
+// targetsDead reports whether every node a DS1103 candidate's test tests is
+// dead. A target ref no node carries is not known dead.
+func (r *Result) targetsDead(k *cand, limit uint8) bool {
+	c := r.c
+	found := false
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if c.str[d.key].Value != "target" {
+			continue
+		}
+		ns := r.refIndex[d.value]
+		if len(ns) == 0 || !r.dead(ns[0], limit) {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
+// detail is the value of candidate k's detail key, or the empty string.
+func (r *Result) detail(k *cand, key string) string {
+	c := r.c
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if c.str[d.key].Value == key {
+			return c.str[d.value].Value
+		}
+	}
+	return ""
+}
+
+// exposedRef reports whether a library root names any node carrying n's ref.
+func (r *Result) exposedRef(n int) bool {
+	for _, m := range r.refIndex[r.refOf[n]] {
+		if r.exposed[m] {
+			return true
+		}
+	}
+	return false
+}

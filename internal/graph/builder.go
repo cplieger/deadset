@@ -60,33 +60,39 @@ type Built struct {
 	Digest     [sha256.Size]byte
 }
 
-// Graph is one front end's complete transfer, its fragments in key order.
-type Graph struct {
-	Fragments []*Built
-	Coverage  []CoverageEntry
-}
-
-// Builder is the Sink that checks a transfer as it arrives. After its first
-// refusal every call returns that refusal again.
+// Builder is the Sink that checks a transfer as it arrives and hands each
+// complete fragment to its fold, keeping none: it holds only each fragment's
+// public refs and remote endpoints, for the check at End, and the coverage.
+// After its first refusal every call returns that refusal again.
 type Builder struct {
 	err      error
 	open     *fragmentBuilder
-	keys     map[FragmentKey]*Built
+	fold     func(*Built) error
+	refs     map[FragmentKey]map[Str]bool
 	served   map[reading]bool
 	covered  map[reading]bool
 	frontEnd string
-	graph    Graph
+	remotes  []remoteRef
+	coverage []CoverageEntry
 	chunks   uint32
 	total    uint32
 	ended    bool
+}
+
+// remoteRef is a remote endpoint of a fragment: the fragment it names and the ref.
+type remoteRef struct {
+	from, to FragmentKey
+	ref      Str
 }
 
 // reading is one package under one configuration, the key of a coverage entry.
 type reading struct{ subject, configuration Str }
 
 // NewBuilder is the builder of one front end's transfer, named in its refusals.
-func NewBuilder(frontEnd string) *Builder {
-	return &Builder{frontEnd: frontEnd, keys: map[FragmentKey]*Built{}, served: map[reading]bool{}, covered: map[reading]bool{}}
+// fold takes each fragment once it is complete; its error refuses the transfer.
+// The fragment is fold's to keep: the builder never touches it again.
+func NewBuilder(frontEnd string, fold func(*Built) error) *Builder {
+	return &Builder{frontEnd: frontEnd, fold: fold, refs: map[FragmentKey]map[Str]bool{}, served: map[reading]bool{}, covered: map[reading]bool{}}
 }
 
 func (b *Builder) refuse(record, format string, args ...any) error {
@@ -109,7 +115,7 @@ func (b *Builder) Fragment(f *Fragment) (FragmentBuilder, error) {
 		return nil, b.refuse("fragment", "after coverage")
 	}
 	f = cloneFragment(f)
-	if _, ok := b.keys[f.Key]; ok {
+	if _, ok := b.refs[f.Key]; ok {
 		return nil, b.refuse("fragment", "key sent twice")
 	}
 	if err := checkStrs(append([]Str{f.Key.Language, f.Key.Package, f.Key.Reading}, f.Configurations...)...); err != nil {
@@ -148,7 +154,7 @@ func (b *Builder) Coverage(index, total uint32, entries []CoverageEntry) error {
 	b.chunks, b.total = b.chunks+1, total
 	for _, e := range entries {
 		e.Paths = slices.Clone(e.Paths)
-		b.graph.Coverage = append(b.graph.Coverage, e)
+		b.coverage = append(b.coverage, e)
 	}
 	return nil
 }
@@ -187,63 +193,46 @@ func (b *Builder) End() error {
 	case b.chunks == 0 || b.chunks != b.total:
 		return b.refuse("end", "%d of %d coverage chunks", b.chunks, b.total)
 	}
-	refs := make(map[FragmentKey]map[Str]bool, len(b.graph.Fragments))
-	for _, f := range b.graph.Fragments {
-		held := make(map[Str]bool, len(f.Nodes))
-		for i := range f.Nodes {
-			held[f.Names[f.Nodes[i].Ref]] = true
-		}
-		refs[f.Fragment.Key] = held
-	}
-	for _, f := range b.graph.Fragments {
-		if err := b.remotesResolve(f, refs); err != nil {
-			return err
-		}
-	}
-	slices.SortFunc(b.graph.Fragments, func(x, y *Built) int {
+	for i := range b.remotes {
+		r := &b.remotes[i]
+		held, ok := b.refs[r.to]
 		switch {
-		case x.Fragment.Key.Less(y.Fragment.Key):
-			return -1
-		case y.Fragment.Key.Less(x.Fragment.Key):
-			return 1
+		case !ok:
+			return b.refuse("end", "an edge of fragment %s names an unknown fragment %s", describe(r.from), describe(r.to))
+		case !held[r.ref]:
+			return b.refuse("end", "an edge of fragment %s names ref %q, which no node of fragment %s carries", describe(r.from), r.ref.Value, describe(r.to))
 		}
-		return 0
-	})
+	}
 	b.ended = true
 	return nil
 }
 
-// Graph is the transfer once End accepted it.
-func (b *Builder) Graph() (*Graph, error) {
+// Covered is the transfer's coverage once End accepted it.
+func (b *Builder) Covered() ([]CoverageEntry, error) {
 	if b.err != nil {
 		return nil, b.err
 	}
 	if !b.ended {
 		return nil, b.refuse("end", "missing")
 	}
-	return &b.graph, nil
+	return b.coverage, nil
 }
 
-// remotesResolve checks that every remote endpoint of f names a node of a
-// fragment of the transfer: refs holds each fragment's public refs.
-func (b *Builder) remotesResolve(f *Built, refs map[FragmentKey]map[Str]bool) error {
+// keep records f's public refs and remote endpoints for the check at End.
+func (b *Builder) keep(f *Built) {
+	held := make(map[Str]bool, len(f.Nodes))
+	for i := range f.Nodes {
+		held[f.Names[f.Nodes[i].Ref]] = true
+	}
+	b.refs[f.Fragment.Key] = held
 	for i := range f.Edges {
 		for _, end := range []*Endpoint{&f.Edges[i].From, &f.Edges[i].To} {
-			r := end.Remote
-			if r == nil {
-				continue
-			}
-			key := FragmentKey{Language: f.Names[r.Language], Package: f.Names[r.Package], Reading: f.Names[r.Reading]}
-			held, ok := refs[key]
-			switch {
-			case !ok:
-				return b.refuse("end", "an edge of fragment %s names an unknown fragment %s", describe(f.Fragment.Key), describe(key))
-			case !held[f.Names[r.Ref]]:
-				return b.refuse("end", "an edge of fragment %s names ref %q, which no node of fragment %s carries", describe(f.Fragment.Key), f.Names[r.Ref].Value, describe(key))
+			if r := end.Remote; r != nil {
+				to := FragmentKey{Language: f.Names[r.Language], Package: f.Names[r.Package], Reading: f.Names[r.Reading]}
+				b.remotes = append(b.remotes, remoteRef{from: f.Fragment.Key, to: to, ref: f.Names[r.Ref]})
 			}
 		}
 	}
-	return nil
 }
 
 func describe(k FragmentKey) string {
@@ -756,11 +745,15 @@ func (f *fragmentBuilder) Complete(want Counts) error {
 	f.built.Digest = sha256.Sum256(digest)
 	f.complete = true
 	f.b.open = nil
-	f.b.keys[f.built.Fragment.Key] = f.built
+	f.b.keep(f.built)
 	for _, c := range f.built.Fragment.Configurations {
 		f.b.served[reading{f.built.Fragment.Key.Package, c}] = true
 	}
-	f.b.graph.Fragments = append(f.b.graph.Fragments, f.built)
+	built := f.built
+	f.built = nil
+	if err := f.b.fold(built); err != nil {
+		return f.b.refuse("complete", "%v", err)
+	}
 	return nil
 }
 

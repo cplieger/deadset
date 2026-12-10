@@ -86,11 +86,26 @@ func sample(names []string) fixture {
 
 var sampleNames = []string{"a.go", "go://example.com/a#main", "go://example.com/a#helper", "function", "reference", "main", "library-api", "DS1002", "n1", "n2", "first", "second", "inline"}
 
+// transfer is what a collecting builder's fold received, and its coverage.
+type transfer struct {
+	Fragments []*Built
+	Coverage  []CoverageEntry
+}
+
+// collecting is a builder whose fold keeps every fragment in got.
+func collecting() (b *Builder, got *transfer) {
+	got = &transfer{}
+	return NewBuilder("test", func(f *Built) error { got.Fragments = append(got.Fragments, f); return nil }), got
+}
+
+// newBuilder is a builder whose fold keeps nothing.
+func newBuilder() *Builder { return NewBuilder("test", func(*Built) error { return nil }) }
+
 // send writes f into a fresh builder, completes it with its own counts, and
 // ends the transfer.
-func send(t *testing.T, f fixture, chunk int) (*Graph, error) {
+func send(t *testing.T, f fixture, chunk int) (*transfer, error) {
 	t.Helper()
-	b := NewBuilder("test")
+	b, got := collecting()
 	fb, err := b.Fragment(&f.fragment)
 	if err != nil {
 		return nil, err
@@ -142,7 +157,9 @@ func send(t *testing.T, f fixture, chunk int) (*Graph, error) {
 	if err := b.End(); err != nil {
 		return nil, err
 	}
-	return b.Graph()
+	cov, err := b.Covered()
+	got.Coverage = cov
+	return got, err
 }
 
 func TestABuilderAcceptsACompleteTransfer(t *testing.T) {
@@ -354,7 +371,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return err
 		},
 		"a names chunk out of order": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			fb, err := b.Fragment(new(sample(sampleNames).fragment))
 			if err != nil {
 				return nil
@@ -362,7 +379,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return fb.Names(2, []Str{Text("x")})
 		},
 		"complete counts that differ": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			fb, err := b.Fragment(new(sample(sampleNames).fragment))
 			if err != nil {
 				return nil
@@ -370,7 +387,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return fb.Complete(Counts{Nodes: 1})
 		},
 		"a record after complete": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			fb, _ := b.Fragment(new(sample(sampleNames).fragment))
 			if err := fb.Complete(Counts{}); err != nil {
 				return nil
@@ -378,7 +395,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return fb.Names(0, []Str{Text("x")})
 		},
 		"a fragment before the last is complete": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			f := sample(sampleNames).fragment
 			_, _ = b.Fragment(&f)
 			f.Key.Package = Text("example.com/b")
@@ -386,7 +403,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return err
 		},
 		"one key sent twice": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			f := sample(sampleNames).fragment
 			fb, _ := b.Fragment(&f)
 			if err := fb.Complete(Counts{}); err != nil {
@@ -396,7 +413,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return err
 		},
 		"end with no coverage": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			fb, _ := b.Fragment(new(sample(sampleNames).fragment))
 			if err := fb.Complete(Counts{}); err != nil {
 				return nil
@@ -404,12 +421,12 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return b.End()
 		},
 		"end while a fragment is open": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			_, _ = b.Fragment(new(sample(sampleNames).fragment))
 			return b.End()
 		},
 		"a fragment after coverage": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			if err := b.Coverage(0, 1, nil); err != nil {
 				return nil
 			}
@@ -417,7 +434,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return err
 		},
 		"a failed reading with no class": func(t *testing.T) error {
-			return NewBuilder("test").Coverage(0, 1, []CoverageEntry{{Subject: Text("p"), Configuration: Text("c"), State: StateFailed}})
+			return newBuilder().Coverage(0, 1, []CoverageEntry{{Subject: Text("p"), Configuration: Text("c"), State: StateFailed}})
 		},
 		"a remote endpoint naming no fragment of the transfer": func(t *testing.T) error {
 			f := sample(append(append([]string(nil), sampleNames...), "go", "example.com/b", "linux/amd64"))
@@ -427,24 +444,24 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			return err
 		},
 		"a loaded reading no complete fragment serves": func(t *testing.T) error {
-			return NewBuilder("test").Coverage(0, 1, []CoverageEntry{{Subject: Text("p"), Configuration: Text("c"), State: StateLoaded}})
+			return newBuilder().Coverage(0, 1, []CoverageEntry{{Subject: Text("p"), Configuration: Text("c"), State: StateLoaded}})
 		},
 		"one reading with two entries": func(t *testing.T) error {
 			entry := CoverageEntry{Subject: Text("p"), Configuration: Text("c"), State: StateMissing}
-			return NewBuilder("test").Coverage(0, 1, []CoverageEntry{entry, entry})
+			return newBuilder().Coverage(0, 1, []CoverageEntry{entry, entry})
 		},
 		"a coverage chunk out of order": func(t *testing.T) error {
-			return NewBuilder("test").Coverage(1, 2, nil)
+			return newBuilder().Coverage(1, 2, nil)
 		},
 		"a coverage chunk past its total": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			if err := b.Coverage(0, 1, nil); err != nil {
 				return nil
 			}
 			return b.Coverage(1, 1, nil)
 		},
 		"end with a coverage chunk lost": func(t *testing.T) error {
-			b := NewBuilder("test")
+			b := newBuilder()
 			if err := b.Coverage(0, 2, nil); err != nil {
 				return nil
 			}
@@ -493,7 +510,7 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 		"an input digest that is not hex": func(t *testing.T) error {
 			f := sample(sampleNames).fragment
 			f.Inputs.Files = []FileDigest{{Path: Text("a.go"), SHA256: "nope"}}
-			_, err := NewBuilder("test").Fragment(&f)
+			_, err := newBuilder().Fragment(&f)
 			return err
 		},
 	}
@@ -533,7 +550,7 @@ func sendBoundary(t *testing.T, protocol, namespace string, role Role, scope *st
 // at ref in the second fragment.
 func sendPair(t *testing.T, ref string) error {
 	t.Helper()
-	b := NewBuilder("test")
+	b := newBuilder()
 	other := Fragment{
 		Key:            FragmentKey{Language: Text("go"), Package: Text("example.com/b"), Reading: Text("linux/amd64")},
 		Configurations: []Str{Text("linux/amd64")},
@@ -603,7 +620,7 @@ func TestABuilderCopiesWhatItKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := sample(sampleNames)
-	b := NewBuilder("test")
+	b, kept := collecting()
 	fb, err := b.Fragment(&f.fragment)
 	if err != nil {
 		t.Fatal(err)
@@ -659,7 +676,7 @@ func TestABuilderCopiesWhatItKeeps(t *testing.T) {
 	if err := fb.Complete(counts); err != nil {
 		t.Fatal(err)
 	}
-	got := b.graph.Fragments[0]
+	got := kept.Fragments[0]
 	if got.Digest != want.Fragments[0].Digest {
 		t.Fatal("a buffer changed after its call reached the accepted fragment")
 	}
@@ -691,7 +708,7 @@ func TestABuilderAcceptsEachBoundaryScheme(t *testing.T) {
 
 func TestARefusalStaysTheBuildersAnswer(t *testing.T) {
 	t.Parallel()
-	b := NewBuilder("test")
+	b := newBuilder()
 	fb, _ := b.Fragment(new(sample(sampleNames).fragment))
 	first := fb.Names(5, nil)
 	if !errors.Is(first, ErrIncomplete) {
@@ -700,7 +717,7 @@ func TestARefusalStaysTheBuildersAnswer(t *testing.T) {
 	if err := fb.Names(0, []Str{Text("x")}); err != first {
 		t.Errorf("a later record gives %v, want the first refusal %v", err, first)
 	}
-	if _, err := b.Graph(); err != first {
-		t.Errorf("Graph gives %v, want the first refusal", err)
+	if _, err := b.Covered(); err != first {
+		t.Errorf("Covered gives %v, want the first refusal", err)
 	}
 }

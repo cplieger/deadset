@@ -106,16 +106,16 @@ func TestEveryGraphContractFixtureIsACompleteTransfer(t *testing.T) {
 			if err := lines.Err(); err != nil {
 				t.Fatal(err)
 			}
-			b := graph.NewBuilder(entry.Name())
+			var fragments []*graph.Built
+			b := graph.NewBuilder(entry.Name(), func(f *graph.Built) error { fragments = append(fragments, f); return nil })
 			if err := feed(b, payloads); err != nil {
 				t.Fatal(err)
 			}
-			g, err := b.Graph()
-			if err != nil {
+			if _, err := b.Covered(); err != nil {
 				t.Fatal(err)
 			}
 			var refs []string
-			for _, f := range g.Fragments {
+			for _, f := range fragments {
 				for _, n := range f.Nodes {
 					refs = append(refs, f.Names[n.Ref].Value)
 				}

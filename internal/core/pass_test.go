@@ -1,0 +1,287 @@
+package core
+
+import (
+	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/graph"
+)
+
+const (
+	pkgA = "go://example.com/m/a"
+	pkgB = "go://example.com/m/b"
+)
+
+// A declaration two readings share keeps the callee only one reading of it
+// calls: the Linux reading's root reaches the shared ref, and the ref node
+// passes that to the Windows node, which calls the Windows-only callee.
+func TestOneRefKeepsEveryOccurrencesCallees(t *testing.T) {
+	t.Parallel()
+	linux := newTF("go", "example.com/m/a", "linux-amd64")
+	main := linux.node(pkgA + "#main")
+	shared := linux.node(pkgA + "#Render")
+	linux.root(main, graph.TierCaller, graph.FactReached)
+	linux.edge(main, shared)
+	windows := newTF("go", "example.com/m/a", "windows-amd64")
+	wshared := windows.node(pkgA + "#Render")
+	only := windows.node(pkgA + "#renderConsole")
+	dead := windows.node(pkgA + "#unused")
+	windows.edge(wshared, only)
+	windows.cand(only, "DS1002")
+	windows.cand(dead, "DS1002")
+	r := solve(t, linux, windows)
+	if !liveRef(r, pkgA+"#renderConsole") || !liveRef(r, pkgA+"#Render") {
+		t.Fatal("the Windows-only callee of a shared ref is dead")
+	}
+	if p, _ := published(t, r, "DS1002", pkgA+"#renderConsole"); p {
+		t.Error("the Windows-only callee is reported")
+	}
+	if p, _ := published(t, r, "DS1002", pkgA+"#unused"); !p {
+		t.Error("the dead declaration of the Windows reading is not reported")
+	}
+}
+
+// An edge gives the weakest of its own tier and the tier its source holds
+// the facts it fires on at, and an edge waiting on a fact fires only once the
+// source holds it.
+func TestAnEdgeGivesTheWeakestTierItFiresOn(t *testing.T) {
+	t.Parallel()
+	f := newTF("go", "example.com/m/a", "linux-amd64")
+	held := f.node(pkgA + "#Held")
+	callee := f.node(pkgA + "#callee")
+	marked := f.node(pkgA + "#Marked")
+	init := f.node(pkgA + "#init")
+	gated := f.node(pkgA + "#gated")
+	f.root(held, graph.TierExemption, graph.FactReached)
+	f.edge(held, callee)
+	f.edge(callee, marked, tier(graph.TierMark))
+	f.root(init, graph.TierCaller, graph.FactReached)
+	f.edge(init, gated, when(graph.FactEvaluated), gives(graph.FactReached))
+	r := solve(t, f)
+	for _, c := range []struct {
+		ref  string
+		fact graph.Fact
+		want graph.Tier
+	}{
+		{"#callee", graph.FactReached, graph.TierExemption},
+		{"#Marked", graph.FactReached, graph.TierMark},
+		{"#gated", graph.FactReached, ""},
+	} {
+		if got := holding(r, pkgA+c.ref, c.fact); got != c.want {
+			t.Errorf("%s holds %s at %q, want %q", c.ref, c.fact, got, c.want)
+		}
+	}
+
+	f = newTF("go", "example.com/m/a", "linux-amd64")
+	init = f.node(pkgA + "#init")
+	gated = f.node(pkgA + "#gated")
+	f.root(init, graph.TierMark, graph.FactEvaluated)
+	f.root(init, graph.TierCaller, graph.FactReached)
+	f.edge(init, gated, when(graph.FactEvaluated, graph.FactReached), gives(graph.FactReached))
+	r = solve(t, f)
+	if got := holding(r, pkgA+"#gated", graph.FactReached); got != graph.TierMark {
+		t.Errorf("an edge waiting on two facts gives reached at %q, want mark, the weaker fact's tier", got)
+	}
+}
+
+// A question holds what it names and that node's callees, live in both
+// views, and counts no use for them.
+func TestAQuestionHoldsWithoutAUse(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	b := newTF("go", "example.com/m/b", "linux-amd64")
+	asked := a.node(pkgA + "#Asked")
+	a.question(asked)
+	exported := b.node(pkgB + "#Exported")
+	a.remote(asked, b, pkgB+"#Exported")
+	a.cand(asked, "DS1002")
+	b.cand(exported, "DS1501")
+	r := solve(t, a, b)
+	if holding(r, pkgB+"#Exported", graph.FactHeld) != graph.TierExemption {
+		t.Fatal("a question's hold does not reach the callee")
+	}
+	if p, m := published(t, r, "DS1002", pkgA+"#Asked"); p || m {
+		t.Error("a held declaration is reported")
+	}
+	if p, _ := published(t, r, "DS1501", pkgB+"#Exported"); !p {
+		t.Error("a held caller counts as an outside use")
+	}
+}
+
+// The conditions read the live in-edges by use: DS1301 needs a write and no
+// read, DS1501 no use from another package, DS1403 only discarded results of
+// a signature-free function nothing outside the analysis can call.
+func TestTheConditionsReadTheLiveUses(t *testing.T) {
+	t.Parallel()
+	build := func(extra func(a *tf, main, field, fn uint32), library bool) *Result {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		main := a.node(pkgA + "#main")
+		field := a.node(pkgA + "#T.field")
+		fn := a.node(pkgA + "#Compute")
+		a.root(main, graph.TierCaller, graph.FactReached)
+		a.edge(main, field, use(graph.UseWrite))
+		a.edge(main, fn, use(graph.UseDiscardResult))
+		if library {
+			a.library(fn)
+		}
+		if extra != nil {
+			extra(a, main, field, fn)
+		}
+		a.cand(field, "DS1301")
+		a.cand(fn, "DS1403", "signature-free", "true")
+		a.cand(fn, "DS1501")
+		return solve(t, a)
+	}
+	r := build(nil, false)
+	for _, code := range []string{"DS1403", "DS1501"} {
+		if p, _ := published(t, r, code, pkgA+"#Compute"); !p {
+			t.Errorf("%s is not published", code)
+		}
+	}
+	if p, _ := published(t, r, "DS1301", pkgA+"#T.field"); !p {
+		t.Error("a written field nothing reads is not reported")
+	}
+	r = build(func(a *tf, main, field, fn uint32) {
+		a.edge(main, field, use(graph.UseRead))
+		a.edge(main, fn)
+	}, false)
+	if p, _ := published(t, r, "DS1301", pkgA+"#T.field"); p {
+		t.Error("a field a live source reads is reported")
+	}
+	if p, _ := published(t, r, "DS1403", pkgA+"#Compute"); p {
+		t.Error("a function whose result a caller uses is reported")
+	}
+	r = build(nil, true)
+	if p, _ := published(t, r, "DS1403", pkgA+"#Compute"); p {
+		t.Error("an exposed function's discarded result is reported")
+	}
+}
+
+// A use from another package's live code makes DS1501 not hold; a dead
+// source's use counts nothing.
+func TestAnOutsideUseNeedsALiveSource(t *testing.T) {
+	t.Parallel()
+	for _, live := range []bool{true, false} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		b := newTF("go", "example.com/m/b", "linux-amd64")
+		exported := a.node(pkgA + "#Exported")
+		a.cand(exported, "DS1501")
+		caller := b.node(pkgB + "#Caller")
+		if live {
+			b.root(caller, graph.TierCaller, graph.FactReached)
+		}
+		b.remote(caller, a, pkgA+"#Exported")
+		r := solve(t, a, b)
+		if p, _ := published(t, r, "DS1501", pkgA+"#Exported"); p == live {
+			t.Errorf("caller live %v: DS1501 published %v", live, p)
+		}
+	}
+}
+
+// A reading the plan expects and no front end reports, and a failed one,
+// hold their language's whole target; a declared consumer's does not.
+func TestALostReadingHoldsItsTarget(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name     string
+		failed   bool
+		consumer bool
+		held     bool
+	}{
+		{"unreported", false, false, true},
+		{"failed", true, false, true},
+		{"consumer", false, true, false},
+	} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		dead := a.node(pkgA + "#dead")
+		a.cand(dead, "DS1002")
+		if c.failed {
+			a.coverage = []graph.CoverageEntry{
+				{Subject: graph.Text("example.com/m/a"), Configuration: graph.Text("linux-amd64"), State: graph.StateLoaded},
+				{Subject: graph.Text("example.com/m/b"), Configuration: graph.Text("linux-amd64"), State: graph.StateFailed, Class: graph.Text("type-check")},
+			}
+		}
+		core := New()
+		send(t, core, a)
+		if !c.failed {
+			core.Expect("go", "example.com/m/b", "linux-amd64", c.consumer)
+		}
+		r, err := core.Solve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p, _ := published(t, r, "DS1002", pkgA+"#dead"); p == c.held {
+			t.Errorf("%s: the dead declaration published %v", c.name, p)
+		}
+	}
+}
+
+// A test-only declaration holds test and nothing else; DS1103 also needs
+// every node its test tests dead.
+func TestTestOnlyReadsTheTestFact(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	helper := a.node(pkgA + "#helper")
+	target := a.node(pkgA + "#target")
+	test := a.node(pkgA+"#TestTarget", inTest)
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, helper)
+	a.cand(helper, "DS1102")
+	a.cand(target, "DS1002")
+	a.cand(test, "DS1103", "target", pkgA+"#target")
+	r := solve(t, a)
+	if p, _ := published(t, r, "DS1102", pkgA+"#helper"); !p {
+		t.Error("a declaration only a test reaches is not test-only")
+	}
+	if p, _ := published(t, r, "DS1103", pkgA+"#TestTarget"); !p {
+		t.Error("a test of a dead declaration is not reported")
+	}
+	a.root(target, graph.TierCaller, graph.FactReached)
+	r = solve(t, a)
+	if p, _ := published(t, r, "DS1103", pkgA+"#TestTarget"); p {
+		t.Error("a test of a live declaration is reported")
+	}
+}
+
+// A declaration mark withholds its subject and the subject's callees in the
+// marked view only; a part mark withholds only the candidates it binds.
+func TestAMarkWithholdsOnlyInTheMarkedView(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	kept := a.node(pkgA + "#kept")
+	callee := a.node(pkgA + "#callee")
+	other := a.node(pkgA + "#other")
+	a.edge(kept, callee)
+	a.cand(kept, "DS1002")
+	a.cand(callee, "DS1002")
+	part := a.cand(other, "DS1002")
+	a.mark(true, []uint32{kept}, nil, "DS1002")
+	a.mark(false, nil, []uint32{part}, "DS1002")
+	r := solve(t, a)
+	for _, ref := range []string{"#kept", "#callee", "#other"} {
+		p, m := published(t, r, "DS1002", pkgA+ref)
+		if !p || m {
+			t.Errorf("%s: unmarked %v marked %v, want true false", ref, p, m)
+		}
+	}
+}
+
+// Explain walks the predecessors from a node back to the seed that holds it.
+func TestExplainEndsAtTheSeed(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	b := newTF("go", "example.com/m/b", "linux-amd64")
+	main := a.node(pkgA + "#main")
+	mid := a.node(pkgA + "#mid")
+	a.root(main, graph.TierCaller, graph.FactReached)
+	a.edge(main, mid)
+	a.remote(mid, b, pkgB+"#Leaf")
+	b.node(pkgB + "#Leaf")
+	r := solve(t, a, b)
+	steps := r.Explain(r.Nodes(graph.Text(pkgB + "#Leaf"))[0])
+	if len(steps) != 3 || !steps[2].Seed || steps[2].Reason != "main" || steps[0].Reason != "reference" {
+		t.Fatalf("explain gives %+v, want two references then the main root", steps)
+	}
+	if r.Ref(steps[0].From).Value != pkgA+"#mid" || r.Ref(steps[1].From).Value != pkgA+"#main" {
+		t.Errorf("explain names %s and %s", r.Ref(steps[0].From).Value, r.Ref(steps[1].From).Value)
+	}
+}
