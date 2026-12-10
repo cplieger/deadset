@@ -25,9 +25,15 @@ func graphSchema(t *testing.T) map[string]any {
 	return schema
 }
 
-// fields is the JSON member names of a struct type, and those it always writes.
+// fields is the JSON member names of a struct type, embedded structs
+// flattened as encoding/json does, and those it always writes.
 func fields(typ reflect.Type) (all, required []string) {
 	for f := range typ.Fields() {
+		if f.Anonymous {
+			a, r := fields(f.Type)
+			all, required = append(all, a...), append(required, r...)
+			continue
+		}
 		tag := f.Tag.Get("json")
 		name, opts, _ := strings.Cut(tag, ",")
 		all = append(all, name)
@@ -56,15 +62,9 @@ func members(def map[string]any) (all, required []string) {
 func TestTheGraphSchemaDescribesTheGoTypes(t *testing.T) {
 	t.Parallel()
 	defs := graphSchema(t)["$defs"].(map[string]any)
-	inputsPart := reflect.TypeFor[struct {
-		Files        []FileDigest `json:"files"`
-		Settings     []Setting    `json:"settings"`
-		Dependencies []FileDigest `json:"dependencies"`
-		Lookups      []Lookup     `json:"lookups"`
-	}]()
 	types := map[string]reflect.Type{
 		"record-fragment":    reflect.TypeFor[Fragment](),
-		"record-inputs-part": inputsPart,
+		"record-inputs-part": reflect.TypeFor[InputsPart](),
 		"record-node":        reflect.TypeFor[Node](),
 		"record-edge":        reflect.TypeFor[Edge](),
 		"record-root":        reflect.TypeFor[Root](),
@@ -132,21 +132,21 @@ func TestTheGraphSchemaNamesTheGoVocabularies(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{"fact", enumAt(defs["fact"].(map[string]any)), str(Facts)},
-		{"tier", enumAt(defs["tier"].(map[string]any)), str(Tiers)},
-		{"use", enumAt(defs["use"].(map[string]any)), str(Uses)},
-		{"edge kind", enumAt(record("edge"), "properties", "kind"), str(EdgeKinds)},
-		{"caller", enumAt(record("root"), "properties", "caller"), str(Callers)},
-		{"hazard", enumAt(record("node"), "properties", "hazards", "items"), str(Hazards)},
-		{"predicate", enumAt(record("candidate"), "properties", "condition", "items", "properties", "op"), str(Ops)},
-		{"state", enumAt(defs["coverage_entry"].(map[string]any), "properties", "state"), str(States)},
+		{"fact", enumAt(defs["fact"].(map[string]any)), str(allFacts)},
+		{"tier", enumAt(defs["tier"].(map[string]any)), str(allTiers)},
+		{"use", enumAt(defs["use"].(map[string]any)), str(allUses)},
+		{"edge kind", enumAt(record("edge"), "properties", "kind"), str(allEdgeKinds)},
+		{"caller", enumAt(record("root"), "properties", "caller"), str(allCallers)},
+		{"hazard", enumAt(record("node"), "properties", "hazards", "items"), str(allHazards)},
+		{"predicate", enumAt(record("candidate"), "properties", "condition", "items", "properties", "op"), str(allOps)},
+		{"state", enumAt(defs["coverage_entry"].(map[string]any), "properties", "state"), str(allStates)},
 	}
 	endpoint := defs["endpoint"].(map[string]any)["oneOf"].([]any)[2].(map[string]any)
 	cases = append(cases, struct {
 		name string
 		got  []string
 		want []string
-	}{"role", enumAt(endpoint, "properties", "boundary", "properties", "role"), str(Roles)})
+	}{"role", enumAt(endpoint, "properties", "boundary", "properties", "role"), str(allRoles)})
 	for _, c := range cases {
 		if !slices.Equal(c.got, c.want) {
 			t.Errorf("graph.schema.json %s %v, the Go list %v", c.name, c.got, c.want)

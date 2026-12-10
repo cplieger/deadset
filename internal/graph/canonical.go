@@ -13,17 +13,19 @@ const (
 	keyNode   = "node"
 	keyReason = "reason"
 	keySite   = "site"
+	keyKey    = "key"
+	keyKind   = "kind"
 )
 
-// Canonical is a fragment's canonical encoding, the bytes its digest is taken
+// canonical is a fragment's canonical encoding, the bytes its digest is taken
 // over: JSON with sorted object keys and no insignificant whitespace, every
 // string resolved from the table to its tagged form, nodes and candidates in
 // their id order, and every other list sorted by its own key and then by its
 // encoded bytes, so the order the front end discovered records in never shows.
-func Canonical(b *Built) ([]byte, error) {
+func canonical(b *Built) ([]byte, error) {
 	c := canon{names: b.Names}
 	doc := map[string]any{
-		"graph_version": Version,
+		"graph_version": version,
 		"fragment":      c.fragment(&b.Fragment),
 		keyNodes:        mapSlice(b.Nodes, c.node),
 		"edges":         c.sortedBy(mapSlice(b.Edges, c.edge), "from", "to", "kind", "use", "site"),
@@ -133,27 +135,37 @@ func sorted[T ~string | ~uint32](items []T) []T {
 func (c *canon) fragment(f *Fragment) map[string]any {
 	in := &f.Inputs
 	return map[string]any{
-		"key":            f.Key,
+		keyKey:           f.Key,
 		"configurations": c.sortedStrs(f.Configurations),
 		"inputs": map[string]any{
 			"front_end":    in.FrontEnd,
 			"conventions":  in.Conventions,
 			"rows":         c.sortedStrs(in.Rows),
 			"reusable":     in.Reusable,
-			"files":        c.sortedAny(toAny(in.Files)),
-			"settings":     c.sortedAny(toAny(in.Settings)),
-			"dependencies": c.sortedAny(toAny(in.Dependencies)),
-			"lookups":      c.sortedAny(toAny(in.Lookups)),
+			"files":        c.sortedAny(toAny(in.Files, fileDigest)),
+			"settings":     c.sortedAny(toAny(in.Settings, setting)),
+			"dependencies": c.sortedAny(toAny(in.Dependencies, fileDigest)),
+			"lookups":      c.sortedAny(toAny(in.Lookups, lookup)),
 		},
 	}
 }
 
-func toAny[T any](items []T) []any {
+func toAny[T any](items []T, f func(T) map[string]any) []any {
 	out := make([]any, len(items))
 	for i, v := range items {
-		out[i] = v
+		out[i] = f(v)
 	}
 	return out
+}
+
+func fileDigest(d FileDigest) map[string]any {
+	return map[string]any{"sha256": d.SHA256, keyPath: d.Path}
+}
+
+func setting(s Setting) map[string]any { return map[string]any{keyKey: s.Key, "value": s.Value} }
+
+func lookup(l Lookup) map[string]any {
+	return map[string]any{keyKind: l.Kind, keyPath: l.Path, "outcome": l.Outcome}
 }
 
 func (c *canon) span(s *Span) map[string]any {
@@ -177,7 +189,7 @@ func (c *canon) node(n *Node) map[string]any {
 	}
 	hazards := sorted(n.Hazards)
 	m := map[string]any{
-		"id": n.ID, "ref": c.names[n.Ref], "kind": c.names[n.Kind],
+		"id": n.ID, "ref": c.names[n.Ref], keyKind: c.names[n.Kind],
 		"spans":      mapSlice(n.Spans, c.span),
 		"reportable": n.Reportable, "generated": n.Generated, "test": n.Test,
 		"caps": c.sortedAny(caps), "hazards": hazards, "dependents": sorted(n.Dependents),
@@ -211,7 +223,7 @@ func (c *canon) endpoint(e *Endpoint) map[string]any {
 func (c *canon) edge(e *Edge) map[string]any {
 	return map[string]any{
 		"from": c.endpoint(&e.From), "to": c.endpoint(&e.To),
-		"kind": e.Kind, "use": e.Use, "tier": e.Tier,
+		keyKind: e.Kind, "use": e.Use, "tier": e.Tier,
 		"when": sorted(e.When), "gives": sorted(e.Gives),
 		keyReason: c.names[e.Reason], keySite: c.site(e.Site), "test": e.Test,
 	}
@@ -227,7 +239,7 @@ func (c *canon) root(r *Root) map[string]any {
 func (c *canon) candidate(k *Candidate) map[string]any {
 	details := make([]any, len(k.Details))
 	for i, d := range k.Details {
-		details[i] = map[string]any{"key": c.names[d.Key], "value": c.names[d.Value]}
+		details[i] = map[string]any{keyKey: c.names[d.Key], "value": c.names[d.Value]}
 	}
 	condition := make([]any, len(k.Condition))
 	for i, p := range k.Condition {

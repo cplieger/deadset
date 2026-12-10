@@ -22,7 +22,7 @@ func tableRows(section string) [][]string {
 			header = true
 			continue
 		}
-		if header || strings.HasPrefix(line, "|---") {
+		if header || strings.Trim(line, "|-: ") == "" {
 			header = false
 			continue
 		}

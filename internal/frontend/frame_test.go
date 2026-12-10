@@ -2,13 +2,18 @@ package frontend
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/graph"
 )
 
@@ -82,7 +87,7 @@ func TestTheGoldenStringsKeepTheirForms(t *testing.T) {
 		return record.(*Names).Strings
 	}
 	utf16 := strs("names-utf16")
-	if want := graph.UTF16([]uint16{'a', 0xd800}); utf16[0] != want || utf16[0].Form != graph.FormUTF16 {
+	if want := (graph.Str{Value: "\x00a\xd8\x00", Form: graph.FormUTF16}); utf16[0] != want {
 		t.Errorf("names-utf16[0] = %+v, want %+v", utf16[0], want)
 	}
 	if utf16[2] != graph.Text("pair \U0001F600 kept") {
@@ -98,6 +103,10 @@ func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
 		"an unknown type":                  `{"type":"cache"}`,
+		"no type":                          `{}`,
+		"a type that is not a string":      `{"type":1}`,
+		"a payload that is not an object":  `["end"]`,
+		"a local id at 2^31 - 1":           `{"type":"root","node":2147483647,"tier":"caller","caller":"observed","reason":0,"gives":["reached"]}`,
 		"an unknown member":                `{"type":"end","extra":1}`,
 		"a missing member":                 `{"type":"hello"}`,
 		"a lone surrogate as text":         `{"type":"names","first":0,"strings":["a\ud800"]}`,
@@ -117,6 +126,32 @@ func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
 		if _, err := Decode([]byte(payload)); !errors.Is(err, ErrRecord) {
 			t.Errorf("%s: Decode gives %v, want ErrRecord", name, err)
 		}
+	}
+}
+
+// TestEverySchemaRecordTypeHasAGoType ties the schema's oneOf to the records
+// map, so a record type added to one is decoded by the other.
+func TestEverySchemaRecordTypeHasAGoType(t *testing.T) {
+	t.Parallel()
+	data, err := fs.ReadFile(contract.FS, "contract/graph.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		OneOf []struct {
+			Ref string `json:"$ref"`
+		} `json:"oneOf"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, alt := range schema.OneOf {
+		got = append(got, strings.TrimPrefix(alt.Ref, "#/$defs/record-"))
+	}
+	slices.Sort(got)
+	if want := slices.Sorted(maps.Keys(records)); !slices.Equal(got, want) {
+		t.Errorf("graph.schema.json oneOf names %v, the records map %v", got, want)
 	}
 }
 

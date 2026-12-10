@@ -13,11 +13,13 @@ import (
 // frontend-failed naming the front end and the record.
 var ErrIncomplete = errors.New("incomplete graph")
 
-// maxID bounds every local id, so a JS number holds it exactly.
+// maxID is one past the last local id or string index, and the largest count
+// graph.schema.json's count admits, so a fragment's counts fit its complete record.
 const maxID = 1<<31 - 1
 
 // Sink receives one front end's transfer: fragments, each closed by Complete,
-// then one or more Coverage chunks, then End.
+// then one or more Coverage chunks, then End. It keeps every slice it
+// receives, so the caller must not change one after the call.
 type Sink interface {
 	Fragment(*Fragment) (FragmentBuilder, error)
 	Coverage([]CoverageEntry) error
@@ -26,9 +28,10 @@ type Sink interface {
 
 // FragmentBuilder receives one fragment's records. Nodes and candidates carry
 // their local ids, which must follow the canonical order (graph.md "Local
-// ids"); every other list is sorted by the canonical encoding.
+// ids"); every other list is sorted by the canonical encoding. The builder
+// keeps every slice it receives, so the caller must not change one after the call.
 type FragmentBuilder interface {
-	InputsPart(*Inputs) error
+	InputsPart(*InputsPart) error
 	Names(first uint32, strings []Str) error
 	Node(*Node) error
 	Edge(*Edge) error
@@ -129,7 +132,7 @@ func (b *Builder) Coverage(entries []CoverageEntry) error {
 		if err := checkStrs(append([]Str{e.Subject, e.Configuration, e.Class}, e.Paths...)...); err != nil {
 			return b.refuse("coverage", "%v", err)
 		}
-		if !slices.Contains(States, e.State) {
+		if !slices.Contains(allStates, e.State) {
 			return b.refuse("coverage", "unknown state %q", e.State)
 		}
 		if (e.State == StateFailed) != (e.Class != Str{}) {
@@ -238,14 +241,11 @@ func (f *fragmentBuilder) names(record, field string, ns ...Name) error {
 	return nil
 }
 
-func (f *fragmentBuilder) InputsPart(in *Inputs) error {
+func (f *fragmentBuilder) InputsPart(in *InputsPart) error {
 	if err := f.check("inputs-part"); err != nil {
 		return err
 	}
-	if in.FrontEnd != (Str{}) || in.Conventions != (Str{}) || len(in.Rows) > 0 || in.Reusable {
-		return f.b.refuse("inputs-part", "a part carries only files, settings, dependencies and lookups")
-	}
-	if err := checkInputs(in); err != nil {
+	if err := checkPart(in); err != nil {
 		return f.b.refuse("inputs-part", "%v", err)
 	}
 	have := &f.built.Fragment.Inputs
@@ -372,7 +372,7 @@ func (f *fragmentBuilder) nodeParts(n *Node) error {
 		}
 	}
 	for _, h := range n.Hazards {
-		if !slices.Contains(Hazards, h) {
+		if !slices.Contains(allHazards, h) {
 			return f.b.refuse("node", "unknown hazard %q", h)
 		}
 	}
@@ -381,7 +381,7 @@ func (f *fragmentBuilder) nodeParts(n *Node) error {
 
 func (f *fragmentBuilder) facts(record string, facts []Fact) error {
 	for _, x := range facts {
-		if !slices.Contains(Facts, x) {
+		if !slices.Contains(allFacts, x) {
 			return f.b.refuse(record, "unknown fact %q", x)
 		}
 	}
@@ -402,19 +402,46 @@ func (f *fragmentBuilder) endpoint(e *Endpoint) error {
 	case e.Remote != nil:
 		return f.names("edge", "remote", e.Remote.Language, e.Remote.Package, e.Remote.Reading, e.Remote.Ref)
 	case e.Boundary != nil:
-		bd := e.Boundary
-		if !slices.Contains(Roles, bd.Role) {
-			return f.b.refuse("edge", "unknown role %q", bd.Role)
+		return f.boundary(e.Boundary)
+	}
+	return nil
+}
+
+// The protocols, proto namespaces and fallback scopes of
+// contract/grammar/boundary.md.
+var (
+	protocols       = []Str{Text("proto"), Text("edge")}
+	protoNamespaces = []Str{Text("message"), Text("enum"), Text("field"), Text("value"), Text("service"), Text("rpc")}
+	fallbackScopes  = []Str{Text("all"), Text("types")}
+)
+
+func (f *fragmentBuilder) boundary(bd *Boundary) error {
+	switch {
+	case !slices.Contains(allRoles, bd.Role):
+		return f.b.refuse("edge", "unknown role %q", bd.Role)
+	case bd.Role == RoleEdgeSide:
+		return f.b.refuse("edge", "the host writes edge-side endpoints, never a front end")
+	case (bd.Role == RoleFallback) != (bd.Scope != nil):
+		return f.b.refuse("edge", "a fallback endpoint, and only one, names its scope")
+	}
+	if err := f.names("edge", "boundary", bd.Protocol, bd.Namespace, bd.Name, bd.File); err != nil {
+		return err
+	}
+	names := f.built.Names
+	protocol := names[bd.Protocol]
+	switch {
+	case !slices.Contains(protocols, protocol):
+		return f.b.refuse("edge", "unknown protocol %q", protocol.Value)
+	case protocol == Text("proto") && !slices.Contains(protoNamespaces, names[bd.Namespace]):
+		return f.b.refuse("edge", "unknown proto namespace %q", names[bd.Namespace].Value)
+	}
+	if bd.Scope != nil {
+		if err := f.name("edge", "scope", *bd.Scope); err != nil {
+			return err
 		}
-		if (bd.Role == RoleFallback) != (bd.Scope != nil) {
-			return f.b.refuse("edge", "a fallback endpoint, and only one, names its scope")
+		if !slices.Contains(fallbackScopes, names[*bd.Scope]) {
+			return f.b.refuse("edge", "fallback scope %q is not all or types", names[*bd.Scope].Value)
 		}
-		if bd.Scope != nil {
-			if err := f.name("edge", "scope", *bd.Scope); err != nil {
-				return err
-			}
-		}
-		return f.names("edge", "boundary", bd.Protocol, bd.Namespace, bd.Name, bd.File)
 	}
 	return nil
 }
@@ -423,13 +450,13 @@ func (f *fragmentBuilder) endpoint(e *Endpoint) error {
 // or the empty string.
 func edgeShape(e *Edge) string {
 	switch {
-	case !slices.Contains(EdgeKinds, e.Kind) || !slices.Contains(Tiers, e.Tier):
+	case !slices.Contains(allEdgeKinds, e.Kind) || !slices.Contains(allTiers, e.Tier):
 		return fmt.Sprintf("kind %q or tier %q is unknown", e.Kind, e.Tier)
 	case e.Kind == EdgeTogether && (len(e.When) > 0 || len(e.Gives) > 0 || e.Use != ""):
 		return "a together edge propagates nothing and has no use"
-	case e.Kind == EdgeRuntime && !slices.Contains(Uses, e.Use):
+	case e.Kind == EdgeRuntime && !slices.Contains(allUses, e.Use):
 		return fmt.Sprintf("a runtime edge has use %q", e.Use)
-	case e.Kind == EdgeRequires && e.Use != "" && !slices.Contains(Uses, e.Use):
+	case e.Kind == EdgeRequires && e.Use != "" && !slices.Contains(allUses, e.Use):
 		return fmt.Sprintf("unknown use %q", e.Use)
 	}
 	return ""
@@ -471,7 +498,7 @@ func (f *fragmentBuilder) Root(r *Root) error {
 	if err := f.check("root"); err != nil {
 		return err
 	}
-	if !slices.Contains(Tiers, r.Tier) || !slices.Contains(Callers, r.Caller) {
+	if !slices.Contains(allTiers, r.Tier) || !slices.Contains(allCallers, r.Caller) {
 		return f.b.refuse("root", "tier %q or caller %q is unknown", r.Tier, r.Caller)
 	}
 	if (r.Caller == CallerHypothetical) == (len(r.Gives) > 0) {
@@ -506,14 +533,14 @@ func conditionShape(condition []Predicate) string {
 		return "no condition"
 	}
 	for _, p := range condition {
-		if !slices.Contains(Ops, p.Op) {
+		if !slices.Contains(allOps, p.Op) {
 			return fmt.Sprintf("unknown predicate %q", p.Op)
 		}
 		if takesUses := p.Op == OpNoUse || p.Op == OpHasUse; takesUses != (len(p.Uses) > 0) {
 			return fmt.Sprintf("predicate %q takes uses only when it is no-use or has-use", p.Op)
 		}
 		for _, u := range p.Uses {
-			if !slices.Contains(Uses, u) {
+			if !slices.Contains(allUses, u) {
 				return fmt.Sprintf("unknown use %q", u)
 			}
 		}
@@ -647,7 +674,7 @@ func (f *fragmentBuilder) Complete(want Counts) error {
 	if err := f.localIDs(); err != nil {
 		return err
 	}
-	digest, err := Canonical(f.built)
+	digest, err := canonical(f.built)
 	if err != nil {
 		return f.b.refuse("complete", "%v", err)
 	}
@@ -716,8 +743,14 @@ func optional(p *uint32) []uint32 {
 var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func checkInputs(in *Inputs) error {
-	strs := []Str{in.FrontEnd, in.Conventions}
-	strs = append(strs, in.Rows...)
+	if err := checkStrs(append([]Str{in.FrontEnd, in.Conventions}, in.Rows...)...); err != nil {
+		return err
+	}
+	return checkPart(&in.InputsPart)
+}
+
+func checkPart(in *InputsPart) error {
+	var strs []Str
 	for _, d := range slices.Concat(in.Files, in.Dependencies) {
 		if !sha256Hex.MatchString(d.SHA256) {
 			return fmt.Errorf("inputs: %q is not a hex sha256", d.SHA256)

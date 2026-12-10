@@ -129,6 +129,26 @@ func TestCompileRefusesAKeywordItDoesNotEvaluate(t *testing.T) {
 	}
 }
 
+func TestCompileAtAPointerChecksOnlyThatSchema(t *testing.T) {
+	t.Parallel()
+
+	fsys := fstest.MapFS{"one.schema.json": {Data: []byte(`{"oneOf": [{"$ref": "#/$defs/a"}, {"$ref": "#/$defs/b"}],
+		"$defs": {"a": {"type": "string"}, "b": {"type": "integer"}}}`)}}
+	s, err := Compile(fsys, "one.schema.json#/$defs/a")
+	if err != nil {
+		t.Fatalf("Compile(a pointer) = %v", err)
+	}
+	if found := s.CheckValue("x"); len(found) != 0 {
+		t.Errorf("CheckValue(a string) = %v, want none", found)
+	}
+	if found := s.CheckValue(json.Number("1")); len(found) == 0 {
+		t.Error("CheckValue(an integer) found nothing, want the other definition's value refused")
+	}
+	if _, err := Compile(fsys, "one.schema.json#/$defs/c"); !errors.Is(err, errSchema) {
+		t.Errorf("Compile(a pointer naming no value) = %v, want errSchema", err)
+	}
+}
+
 func TestMinPropertiesRefusesAnObjectWithTooFewMembers(t *testing.T) {
 	t.Parallel()
 

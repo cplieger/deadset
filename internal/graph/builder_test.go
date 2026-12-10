@@ -43,7 +43,7 @@ func sample(names []string) fixture {
 			Configurations: []Str{Text("linux/amd64")},
 			Inputs: Inputs{
 				FrontEnd: Text("devel+abc"), Conventions: Text("1"),
-				Files: []FileDigest{{Path: Text("a.go"), SHA256: zeros}},
+				InputsPart: InputsPart{Files: []FileDigest{{Path: Text("a.go"), SHA256: zeros}}},
 			},
 		},
 		names: strs,
@@ -230,8 +230,8 @@ func TestTwoDiscoveryOrdersGiveOneDigest(t *testing.T) {
 		t.Fatalf("send reversed: %v", err)
 	}
 	if first.Fragments[0].Digest != second.Fragments[0].Digest {
-		a, _ := Canonical(first.Fragments[0])
-		b, _ := Canonical(second.Fragments[0])
+		a, _ := canonical(first.Fragments[0])
+		b, _ := canonical(second.Fragments[0])
 		t.Fatalf("digests differ across discovery orders:\n%s\n%s", a, b)
 	}
 }
@@ -249,9 +249,7 @@ func TestADigestMovesWithEveryRecordAndStringForm(t *testing.T) {
 		"a dropped note":    func(f *fixture) { f.notes = f.notes[:1] },
 		"an input file":     func(f *fixture) { f.fragment.Inputs.Files[0].SHA256 = strings.Repeat("1", 64) },
 		"a byte name":       func(f *fixture) { f.names[11] = Str{Value: "second\xff", Form: FormBytes} },
-		"a utf16 name": func(f *fixture) {
-			f.names[11] = UTF16([]uint16{'s', 0xd800})
-		},
+		"a utf16 name":      func(f *fixture) { f.names[11] = Str{Value: "\x00s\xd8\x00", Form: FormUTF16} },
 	}
 	for name, change := range changes {
 		f := sample(sampleNames)
@@ -398,6 +396,18 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			_, err := send(t, f, 4)
 			return err
 		},
+		"an unknown protocol": func(t *testing.T) error {
+			return sendBoundary(t, "grpc", "message", RoleDeclares, nil)
+		},
+		"a proto namespace outside the six": func(t *testing.T) error {
+			return sendBoundary(t, "proto", "widget", RoleDeclares, nil)
+		},
+		"a fallback scope that is not all or types": func(t *testing.T) error {
+			return sendBoundary(t, "proto", "message", RoleFallback, new("message"))
+		},
+		"an edge-side endpoint from a front end": func(t *testing.T) error {
+			return sendBoundary(t, "edge", "pair", RoleEdgeSide, nil)
+		},
 		"an input digest that is not hex": func(t *testing.T) error {
 			f := sample(sampleNames).fragment
 			f.Inputs.Files = []FileDigest{{Path: Text("a.go"), SHA256: "nope"}}
@@ -416,6 +426,40 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 				t.Errorf("%v does not name the front end", err)
 			}
 		})
+	}
+}
+
+// sendBoundary sends the sample with its call edge pointed at a boundary
+// identity of the given protocol, namespace, role and fallback scope.
+func sendBoundary(t *testing.T, protocol, namespace string, role Role, scope *string) error {
+	t.Helper()
+	names := append(append([]string(nil), sampleNames...), protocol, namespace, "pkg.M", "v1/m.proto")
+	n := Name(len(sampleNames))
+	bd := &Boundary{Role: role, Protocol: n, Namespace: n + 1, Name: n + 2, File: n + 3}
+	if scope != nil {
+		names = append(names, *scope)
+		bd.Scope = new(n + 4)
+	}
+	f := sample(names)
+	f.edges[0].To = Endpoint{Boundary: bd}
+	_, err := send(t, f, 4)
+	return err
+}
+
+func TestABuilderAcceptsEachBoundaryScheme(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		protocol, namespace string
+		role                Role
+		scope               *string
+	}{
+		{"proto", "rpc", RoleProvides, nil},
+		{"proto", "message", RoleFallback, new("types")},
+		{"edge", "pair", RoleUses, nil},
+	} {
+		if err := sendBoundary(t, c.protocol, c.namespace, c.role, c.scope); err != nil {
+			t.Errorf("%s %s %s: %v", c.protocol, c.namespace, c.role, err)
+		}
 	}
 }
 

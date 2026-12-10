@@ -6,18 +6,16 @@ package graph
 
 import (
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
-// Version is graph_version: it moves when a record changes, so a digest names
+// version is graph_version: it moves when a record changes, so a digest names
 // the format it was taken in.
-const Version = 1
+const version = 1
 
 // Form is how a string's value is held: well-formed Unicode, UTF-16 code units
 // holding a lone surrogate, or raw bytes.
@@ -49,19 +47,6 @@ func Bytes(s string) Str {
 		return Text(s)
 	}
 	return Str{Value: s, Form: FormBytes}
-}
-
-// UTF16 is the string of units as text when the units are well-formed UTF-16
-// and as code units otherwise.
-func UTF16(units []uint16) Str {
-	if wellFormed(units) {
-		return Text(string(utf16.Decode(units)))
-	}
-	b := make([]byte, 0, 2*len(units))
-	for _, u := range units {
-		b = binary.BigEndian.AppendUint16(b, u)
-	}
-	return Str{Value: string(b), Form: FormUTF16}
 }
 
 func wellFormed(units []uint16) bool {
@@ -223,8 +208,8 @@ const (
 	FactHeld      Fact = "held"
 )
 
-// Facts lists every fact.
-var Facts = []Fact{FactReached, FactTest, FactEvaluated, FactEscaped, FactWhole, FactPassed, FactUsed, FactGenerated, FactHeld}
+// allFacts lists every fact.
+var allFacts = []Fact{FactReached, FactTest, FactEvaluated, FactEscaped, FactWhole, FactPassed, FactUsed, FactGenerated, FactHeld}
 
 // Tier is how strongly a fact is held, strongest first.
 type Tier string
@@ -236,8 +221,8 @@ const (
 	TierMark      Tier = "mark"
 )
 
-// Tiers lists every tier, strongest first.
-var Tiers = []Tier{TierCaller, TierExemption, TierMark}
+// allTiers lists every tier, strongest first.
+var allTiers = []Tier{TierCaller, TierExemption, TierMark}
 
 // EdgeKind is what an edge stands for: an executed reference, a compile-time
 // requirement, or two declarations removed in one edit.
@@ -250,8 +235,8 @@ const (
 	EdgeTogether EdgeKind = "together"
 )
 
-// EdgeKinds lists every edge kind.
-var EdgeKinds = []EdgeKind{EdgeRuntime, EdgeRequires, EdgeTogether}
+// allEdgeKinds lists every edge kind.
+var allEdgeKinds = []EdgeKind{EdgeRuntime, EdgeRequires, EdgeTogether}
 
 // Use is how a reference uses its target.
 type Use string
@@ -267,8 +252,8 @@ const (
 	UseOther         Use = "other"
 )
 
-// Uses lists every use.
-var Uses = []Use{UseCall, UseRead, UseWrite, UseType, UseAssert, UseDiscardResult, UseOther}
+// allUses lists every use.
+var allUses = []Use{UseCall, UseRead, UseWrite, UseType, UseAssert, UseDiscardResult, UseOther}
 
 // Role is what a boundary endpoint is to its identity.
 type Role string
@@ -284,8 +269,8 @@ const (
 	RoleEdgeSide  Role = "edge-side"
 )
 
-// Roles lists every role.
-var Roles = []Role{RoleDeclares, RoleBinds, RoleUses, RoleProvides, RoleRegisters, RoleFallback, RoleEdgeSide}
+// allRoles lists every role.
+var allRoles = []Role{RoleDeclares, RoleBinds, RoleUses, RoleProvides, RoleRegisters, RoleFallback, RoleEdgeSide}
 
 // Hazard is an edit hazard that vetoes deletable for a node's component.
 type Hazard string
@@ -298,8 +283,8 @@ const (
 	HazardSignature      Hazard = "signature"
 )
 
-// Hazards lists every hazard.
-var Hazards = []Hazard{HazardInitializer, HazardPositional, HazardExternalResult, HazardSignature}
+// allHazards lists every hazard.
+var allHazards = []Hazard{HazardInitializer, HazardPositional, HazardExternalResult, HazardSignature}
 
 // Caller is whether a root's caller is seen or is a library's hypothetical one.
 type Caller string
@@ -310,8 +295,8 @@ const (
 	CallerHypothetical Caller = "hypothetical"
 )
 
-// Callers lists every caller.
-var Callers = []Caller{CallerObserved, CallerHypothetical}
+// allCallers lists every caller.
+var allCallers = []Caller{CallerObserved, CallerHypothetical}
 
 // Scope is how far a question or an unread entry reaches.
 type Scope string
@@ -339,8 +324,8 @@ const (
 	OpAlways           Op = "always"
 )
 
-// Ops lists every predicate.
-var Ops = []Op{OpDead, OpTestOnly, OpNoUse, OpHasUse, OpNoOutsideUse, OpResultsDiscarded, OpCallersComplete, OpAlways}
+// allOps lists every predicate.
+var allOps = []Op{OpDead, OpTestOnly, OpNoUse, OpHasUse, OpNoOutsideUse, OpResultsDiscarded, OpCallersComplete, OpAlways}
 
 // State is what a front end did with one expected reading.
 type State string
@@ -353,8 +338,8 @@ const (
 	StateFailed  State = "failed"
 )
 
-// States lists every coverage state.
-var States = []State{StateLoaded, StateEmpty, StateMissing, StateFailed}
+// allStates lists every coverage state.
+var allStates = []State{StateLoaded, StateEmpty, StateMissing, StateFailed}
 
 // FragmentKey names one package instance under one reading.
 type FragmentKey struct {
@@ -382,17 +367,21 @@ type Fragment struct {
 	Inputs         Inputs      `json:"inputs"`
 }
 
-// Inputs is how a fragment was produced (graph.md "Inputs"). An inputs-part
-// record appends to Files, Settings, Dependencies and Lookups.
+// Inputs is how a fragment was produced (graph.md "Inputs").
 type Inputs struct {
-	FrontEnd     Str          `json:"front_end"`
-	Conventions  Str          `json:"conventions"`
+	FrontEnd    Str   `json:"front_end"`
+	Conventions Str   `json:"conventions"`
+	Rows        []Str `json:"rows"`
+	InputsPart
+	Reusable bool `json:"reusable"`
+}
+
+// InputsPart is the input lists an inputs-part record appends to.
+type InputsPart struct {
 	Files        []FileDigest `json:"files"`
 	Settings     []Setting    `json:"settings"`
 	Dependencies []FileDigest `json:"dependencies"`
 	Lookups      []Lookup     `json:"lookups"`
-	Rows         []Str        `json:"rows"`
-	Reusable     bool         `json:"reusable"`
 }
 
 // FileDigest is a source file, or a consumed dependency by its key, with the

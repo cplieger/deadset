@@ -99,11 +99,13 @@ type compiler struct {
 	built map[string]*node
 }
 
-// Compile compiles the schema document at name in fsys, reading every document a
-// $ref names relative to it.
+// Compile compiles the schema at name in fsys, reading every document a $ref
+// names relative to it. A name may end in # and a JSON Pointer, as a $ref is
+// spelled, to compile one schema inside the document.
 func Compile(fsys fs.FS, name string) (*Schema, error) {
 	c := &compiler{fsys: fsys, docs: make(map[string]any), built: make(map[string]*node)}
-	root, err := c.at(name, "")
+	doc, pointer, _ := strings.Cut(name, "#")
+	root, err := c.at(doc, pointer)
 	if err != nil {
 		return nil, err
 	}

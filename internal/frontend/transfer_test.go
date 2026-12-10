@@ -28,7 +28,7 @@ func feed(b *graph.Builder, payloads [][]byte) error {
 		case *Names:
 			err = fb.Names(r.First, r.Strings)
 		case *InputsPart:
-			err = fb.InputsPart(&graph.Inputs{Files: r.Files, Settings: r.Settings, Dependencies: r.Dependencies, Lookups: r.Lookups})
+			err = fb.InputsPart(&r.InputsPart)
 		case *NodeRecord:
 			err = fb.Node(&r.Node)
 		case *EdgeRecord:

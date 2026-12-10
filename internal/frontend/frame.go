@@ -91,11 +91,8 @@ type FragmentRecord struct {
 
 // InputsPart continues a fragment's input lists.
 type InputsPart struct {
-	Type         string             `json:"type"`
-	Files        []graph.FileDigest `json:"files"`
-	Settings     []graph.Setting    `json:"settings"`
-	Dependencies []graph.FileDigest `json:"dependencies"`
-	Lookups      []graph.Lookup     `json:"lookups"`
+	Type string `json:"type"`
+	graph.InputsPart
 }
 
 // NodeRecord is a node.
@@ -183,8 +180,18 @@ var records = map[string]func() any{
 	"end":         func() any { return &End{} },
 }
 
-var recordSchema = sync.OnceValues(func() (*document.Schema, error) {
-	return document.Compile(contract.FS, "contract/graph.schema.json")
+// recordSchemas compiles each record type's own schema, $defs/record-<type>,
+// so a payload is checked against the one record its type names.
+var recordSchemas = sync.OnceValues(func() (map[string]*document.Schema, error) {
+	schemas := make(map[string]*document.Schema, len(records))
+	for kind := range records {
+		schema, err := document.Compile(contract.FS, "contract/graph.schema.json#/$defs/record-"+kind)
+		if err != nil {
+			return nil, err
+		}
+		schemas[kind] = schema
+	}
+	return schemas, nil
 })
 
 // Decode reads one payload as the record its type names, a pointer to one of
@@ -192,7 +199,7 @@ var recordSchema = sync.OnceValues(func() (*document.Schema, error) {
 // type or member, a missing required member, a value out of range, a string
 // in the wrong form) wraps ErrRecord.
 func Decode(payload []byte) (any, error) {
-	schema, err := recordSchema()
+	schemas, err := recordSchemas()
 	if err != nil {
 		return nil, err
 	}
@@ -200,10 +207,15 @@ func Decode(payload []byte) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrRecord, err)
 	}
-	if refused := schema.FirstRefusal(value); refused != nil {
-		return nil, fmt.Errorf("%w: %w", ErrRecord, refused)
+	object, _ := value.(map[string]any)
+	kind, _ := object["type"].(string)
+	schema, known := schemas[kind]
+	if !known {
+		return nil, fmt.Errorf("%w: no record type %q", ErrRecord, kind)
 	}
-	kind, _ := value.(map[string]any)["type"].(string)
+	if refused := schema.FirstRefusal(value); refused != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrRecord, kind, refused)
+	}
 	record := records[kind]()
 	dec := json.NewDecoder(bytes.NewReader(payload))
 	dec.DisallowUnknownFields()

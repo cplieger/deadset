@@ -98,6 +98,12 @@
       "minimum": 0,
       "maximum": 2147483646
     },
+    "id": {
+      "description": "A local id of a node or candidate: below the largest count, so a fragment's count of ids fits its complete record.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483646
+    },
     "count": {
       "description": "A non-negative integer below 2^31: a local id, a byte offset, a line, a column or a count.",
       "type": "integer",
@@ -278,7 +284,7 @@
           "properties": {
             "node": {
               "description": "Its local id.",
-              "$ref": "#/$defs/count"
+              "$ref": "#/$defs/id"
             }
           },
           "required": [
@@ -351,7 +357,7 @@
                   "$ref": "#/$defs/name"
                 },
                 "role": {
-                  "description": "What the endpoint is to the identity.",
+                  "description": "What the endpoint is to the identity. The host writes edge-side; a front end's transfer holding it is refused.",
                   "enum": [
                     "declares",
                     "binds",
@@ -728,7 +734,7 @@
         },
         "id": {
           "description": "The local id, the node's place in the canonical order.",
-          "$ref": "#/$defs/count"
+          "$ref": "#/$defs/id"
         },
         "ref": {
           "description": "The public ref.",
@@ -796,13 +802,13 @@
         },
         "owner": {
           "description": "The node whose deletion removes this one's text.",
-          "$ref": "#/$defs/count"
+          "$ref": "#/$defs/id"
         },
         "dependents": {
           "description": "Its positional dependents.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/count"
+            "$ref": "#/$defs/id"
           },
           "uniqueItems": true
         }
@@ -901,7 +907,7 @@
         },
         "node": {
           "description": "The node.",
-          "$ref": "#/$defs/count"
+          "$ref": "#/$defs/id"
         },
         "gives": {
           "description": "The facts given; a hypothetical root gives none.",
@@ -946,7 +952,7 @@
         },
         "id": {
           "description": "The local id, its place in the canonical order.",
-          "$ref": "#/$defs/count"
+          "$ref": "#/$defs/id"
         },
         "subject": {
           "description": "A node, or a part of a node.",
@@ -955,7 +961,7 @@
           "properties": {
             "node": {
               "description": "The node, or the part's owner.",
-              "$ref": "#/$defs/count"
+              "$ref": "#/$defs/id"
             },
             "part": {
               "description": "The part's range.",
@@ -975,7 +981,7 @@
           "$ref": "#/$defs/site"
         },
         "details": {
-          "description": "The finding's details.",
+          "description": "The finding's details. DS1103 carries one target per tested node, its value the node's public ref; DS1403 carries signature-free, value true, when the function satisfies no interface and is assigned to no function type.",
           "type": "array",
           "items": {
             "description": "One detail.",
@@ -1065,7 +1071,7 @@
           "description": "The nodes a nodes question holds.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/count"
+            "$ref": "#/$defs/id"
           }
         },
         "site": {
@@ -1161,14 +1167,14 @@
           "description": "The nodes it binds.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/count"
+            "$ref": "#/$defs/id"
           }
         },
         "candidates": {
           "description": "The candidates it binds.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/count"
+            "$ref": "#/$defs/id"
           }
         }
       },

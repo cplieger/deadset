@@ -13,6 +13,7 @@ A fragment is one package instance under one reading: a Go package as the go com
 - a `names` chunk that does not start at the number of strings received so far;
 - a string index outside the table, or a local id outside the fragment;
 - a node or candidate id out of the canonical order (Local ids);
+- a boundary endpoint with an unknown protocol, proto namespace or fallback scope, or with the role `edge-side`, which only the host writes ([`boundary.md`](boundary.md));
 - counts that differ from what arrived;
 - a remote endpoint naming a fragment the transfer does not hold, checked at `end`;
 - `end` with no coverage, or any record after `end`.
@@ -23,7 +24,7 @@ A fragment names each path, ref, kind and reason once, in its string table, and 
 
 ## Local ids
 
-A front end numbers its fragment's nodes from 0 in the canonical order: by the first span's path, start offset and end offset, then kind, then ref. Candidates are numbered from 0 by subject node, part range, site and code. The builder refuses an id that is not the next number or a record that does not follow the previous one in that order, so the same source gives the same ids whatever order the front end discovered it in.
+A front end numbers its fragment's nodes from 0 in the canonical order: by the first span's path, start offset and end offset, then kind, then ref. Candidates are numbered from 0 by subject node, part range (a candidate with no part first), site and code. Strings compare by form (text, then utf16, then bytes), then bytewise over their UTF-8 or raw bytes, never by UTF-16 code unit; ids, offsets, lines and columns compare as numbers. The builder refuses an id that is not the next number or a record that does not follow the previous one in that order, so the same source gives the same ids whatever order the front end discovered it in.
 
 ## Records
 
@@ -128,7 +129,7 @@ Each code of [`kinds.json`](../kinds.json) has one row. A front end's candidate 
 | DS9005 | host |
 | DS9006 | host |
 
-DS1103's `dead` reads each node the test tests, which the candidate's details name. DS1203's subject is the assertion's own node. DS1301's `no-use` lists `read` and its `has-use` lists `write`. DS1403's front end also states, in the candidate's details, that the function satisfies no interface and is assigned to no function type.
+DS1103's `dead` reads each node the test tests: the candidate carries one detail `target` per tested node, whose value is that node's public ref. DS1203's subject is the assertion's own node. DS1301's `no-use` lists `read` and its `has-use` lists `write`. A DS1403 candidate carries the detail `signature-free` with the value `true` when the function satisfies no interface and is assigned to no function type; without it the condition does not hold.
 
 ## Inputs
 
