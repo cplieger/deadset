@@ -13,10 +13,10 @@ import { fileURLToPath } from "node:url";
 export const PLACEHOLDER = "0.0.0-devel";
 
 /** The file this script writes, relative to the package root. */
-export const BUILD_ID = join("src", "build-id.json");
+const BUILD_ID = join("src", "build-id.json");
 
 /** How the identity is read from a checkout. */
-export interface Checkout {
+interface Checkout {
   readonly head: () => string;
   readonly dirty: () => boolean;
 }
@@ -38,7 +38,7 @@ function git(root: string, ...args: string[]): string {
 }
 
 /** Writes the identity of the package at `root` and returns it. */
-export function writeBuildId(root: string): string {
+function writeBuildId(root: string): string {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
     version?: unknown;
   };

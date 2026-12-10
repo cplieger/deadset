@@ -28,7 +28,7 @@ A front end numbers its fragment's nodes from 0 in the canonical order: by the f
 ## Records
 
 | record | meaning |
-|---|---|
+| --- | --- |
 | `fragment` | Opens a fragment: its key (language, package instance, reading), the configurations it serves and its `inputs`. |
 | `names` | A chunk of the string table, by the index of its first string. |
 | `inputs-part` | More files, settings, dependencies and lookups of the fragment's `inputs`. |
@@ -49,7 +49,7 @@ A front end numbers its fragment's nodes from 0 in the canonical order: by the f
 A fact is one reason a node is live. A node holds each fact at a tier.
 
 | fact | the node is live because |
-|---|---|
+| --- | --- |
 | `reached` | production code reaches it |
 | `test` | test code reaches it |
 | `evaluated` | its module or package initializer runs |
@@ -75,7 +75,7 @@ A root gives its facts to its node at its tier, for its reason: a class of [`ana
 A candidate is published when every predicate of its condition holds over the pass's result:
 
 | predicate | holds when |
-|---|---|
+| --- | --- |
 | `dead` | the node's public ref is dead: no node carrying it holds a fact |
 | `test-only` | the node holds `test` and no production fact |
 | `no-use` | no live source has an in-edge of the node with a use the predicate lists |
@@ -88,7 +88,7 @@ A candidate is published when every predicate of its condition holds over the pa
 Each code of [`kinds.json`](../kinds.json) has one row. A front end's candidate for a code carries that row's conjunction. A code whose subject is a `record` is never a candidate: the host decides it, from the suppression records, the configured roots and the edges file.
 
 | code | conjunction |
-|---|---|
+| --- | --- |
 | DS1001 | `dead` |
 | DS1002 | `dead` |
 | DS1003 | `dead` |

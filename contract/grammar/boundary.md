@@ -7,7 +7,7 @@ A boundary identity links declarations of different languages that stand for one
 An identity is a protocol, a namespace, a canonical name and, for `proto`, a schema file.
 
 | protocol | namespace | name | file |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `proto` | `message`, `enum`, `field`, `value`, `service` or `rpc` | the proto full name; `pkg.Svc/Method` for an RPC | the schema file's import path as the generator wrote it |
 | `edge` | the edge's identifier in the edges file | the side's public ref | the empty string |
 
@@ -18,7 +18,7 @@ Two `proto` identities match when their namespaces and names are equal bytewise 
 The role stays on the endpoint, so a match never takes a consumer for an implementer.
 
 | role | written by | meaning |
-|---|---|---|
+| --- | --- | --- |
 | `declares` | the proto front end, on each proto declaration | the declaration the identity names |
 | `binds` | the Go and JS front ends, from each generated declaration that stands for a proto declaration | generated code exists for it; it fires only on the facts `reached`, `test`, `evaluated`, `escaped`, `whole`, `passed` and `used` |
 | `uses` | any front end, from a call site of a generated client method | a client call |

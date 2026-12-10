@@ -23,11 +23,10 @@ type fixture struct {
 
 const zeros = "0000000000000000000000000000000000000000000000000000000000000000"
 
-//go:fix inline
-func u32(v uint32) *uint32 { return new(v) }
-
 // sample is a fragment of two functions, a call between them, a root and a
 // candidate on the callee. names must hold every string the records index.
+//
+//go:fix inline
 func sample(names []string) fixture {
 	idx := map[string]Name{}
 	strs := make([]Str, len(names))
@@ -173,8 +172,7 @@ func reversed(f fixture) fixture {
 		out.nodes = append(out.nodes, nd)
 	}
 	out.edges = nil
-	for i := len(f.edges) - 1; i >= 0; i-- {
-		e := f.edges[i]
+	for _, e := range slices.Backward(f.edges) {
 		e.Reason = remap(e.Reason)
 		if e.Site != nil {
 			s := *e.Site
@@ -185,8 +183,7 @@ func reversed(f fixture) fixture {
 		out.edges = append(out.edges, e)
 	}
 	out.roots = nil
-	for i := len(f.roots) - 1; i >= 0; i-- {
-		r := f.roots[i]
+	for _, r := range slices.Backward(f.roots) {
 		r.Reason = remap(r.Reason)
 		out.roots = append(out.roots, r)
 	}
@@ -206,8 +203,7 @@ func reversed(f fixture) fixture {
 		out.marks = append(out.marks, m)
 	}
 	out.notes = nil
-	for i := len(f.notes) - 1; i >= 0; i-- {
-		nt := f.notes[i]
+	for _, nt := range slices.Backward(f.notes) {
 		nt.Code, nt.Path, nt.Text = remap(nt.Code), remap(nt.Path), remap(nt.Text)
 		out.notes = append(out.notes, nt)
 	}
