@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
@@ -54,7 +55,8 @@ var errUnanswered = errors.New("a main module of the graph carries an error")
 // file names. A module of the graph builds from a unit's directory where it is a
 // main module there, dir's own aside, or a replacement without a version names
 // it, one by dir itself included. An error of the command or of a main module of
-// the graph is returned: the answer is unknown.
+// the graph is returned: the answer is unknown. A refusal of the machine
+// ([exhaust.Is]) is recorded.
 func (top *Topology) consumes(ctx context.Context, dir, workspace string, tc toolchain) (consumption, error) {
 	settings, err := loadSettings(&Configuration{}, dir, workspace, tc)
 	if err != nil {
@@ -69,7 +71,7 @@ func (top *Topology) consumes(ctx context.Context, dir, workspace string, tc too
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return consumption{}, fmt.Errorf("list the module graph of %s: %w: %s", top.Rel(dir), err, strings.TrimSpace(stderr.String()))
+		return consumption{}, exhaust.Record(fmt.Errorf("list the module graph of %s: %w: %s", top.Rel(dir), err, strings.TrimSpace(stderr.String())))
 	}
 	var held consumption
 	for decoder := json.NewDecoder(bytes.NewReader(out)); ; {
@@ -257,7 +259,7 @@ func (top *Topology) trees(ctx context.Context) error {
 type asker struct {
 	ctx      context.Context
 	top      *Topology
-	answerOf func(m *discoveredModule, workspace string) answer
+	answerOf func(m *discoveredModule, workspace string) (answer, error)
 	tc       toolchain
 }
 
@@ -313,9 +315,12 @@ func (a *asker) keep(held []discoveredModule, role moduleRole) ([]discoveredModu
 // [consumptionRule] in role, leaving out unloaded at m's directory, or a probe's
 // link, each export the verdict gives up, and reports whether m loads.
 func (a *asker) decide(role moduleRole, m *discoveredModule, workspace string) (bool, error) {
-	got := a.answerOf(m, workspace)
-	if err := a.ctx.Err(); err != nil {
-		return false, fmt.Errorf("load: %w", err)
+	got, err := a.answerOf(m, workspace)
+	if ctxErr := a.ctx.Err(); ctxErr != nil {
+		return false, fmt.Errorf("load: %w", ctxErr)
+	}
+	if err != nil {
+		return false, err
 	}
 	got.dropped = role != roleProbe && (m.Refused != nil || m.File == nil || m.FileErr != nil)
 	m.builds, m.buildsUnknown = got.consumption, got.unknown
@@ -336,16 +341,22 @@ func (a *asker) decide(role moduleRole, m *discoveredModule, workspace string) (
 // ask is what the build of m under workspace resolves of the units. It is unknown
 // where the run cannot read m's module file or its workspace file, and where the
 // go command cannot list its module graph: a build of it may still compile, the
-// go command fetching a newer toolchain or a module the offline run cannot.
-func (a *asker) ask(m *discoveredModule, workspace string) answer {
+// go command fetching a newer toolchain or a module the offline run cannot. A
+// refusal of the machine ([exhaust.Is]), such as a go command past the process's
+// file limit that does not start, is no answer, and its error ends the run: an
+// unknown answer there would make the report depend on how loaded the host is.
+func (a *asker) ask(m *discoveredModule, workspace string) (answer, error) {
 	if m.File == nil || m.FileErr != nil || workspace != workspaceOff && a.top.workspaceRead(workspace) != "" {
-		return answer{unknown: true}
+		return answer{unknown: true}, nil
 	}
 	builds, err := a.top.consumes(a.ctx, m.Dir, workspace, a.tc)
-	if err != nil {
-		return answer{unknown: true}
+	switch {
+	case exhaust.Is(err):
+		return answer{}, fmt.Errorf("load: %w", err)
+	case err != nil:
+		return answer{unknown: true}, nil
 	}
-	return answer{consumption: builds}
+	return answer{consumption: builds}, nil
 }
 
 // treeRoots is the module at each module root a walk of a module's tree meets,

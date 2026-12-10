@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -53,7 +54,7 @@ type hiddenEntry struct {
 // file nor a directory: a pipe or a device, which the go command may block on or
 // read without end, or a socket, which it cannot open.
 func hides(path string) bool {
-	info, err := os.Stat(path)
+	info, err := exhaust.Stat(path)
 	return err == nil && !info.Mode().IsRegular() && !info.IsDir()
 }
 
@@ -119,7 +120,7 @@ func (top *Topology) hide(ctx context.Context) error {
 	for len(s.queue) > 0 {
 		dir := s.queue[0]
 		s.queue = s.queue[1:]
-		info, err := os.Stat(dir)
+		info, err := exhaust.Stat(dir)
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -217,7 +218,7 @@ func (s *hideScan) visit(path string, id dirID) error {
 	n := &dirNode{path: path}
 	s.top.nodes[id] = n
 	// The other walks record a directory the run cannot list.
-	entries, _ := os.ReadDir(path)
+	entries, _ := exhaust.ReadDir(path)
 	for _, entry := range entries {
 		if err := s.ctx.Err(); err != nil {
 			return err
@@ -236,12 +237,12 @@ func (s *hideScan) visit(path string, id dirID) error {
 // which git fills with regular files only.
 func (s *hideScan) entry(n *dirNode, name string, typ fs.FileMode) error {
 	path := filepath.Join(n.path, name)
-	switch KindOf(path, typ, os.Stat) {
+	switch KindOf(path, typ, exhaust.Stat) {
 	case directory:
 		if IsModuleRoot(path) || objectStore(path) {
 			return nil
 		}
-		info, err := os.Stat(path)
+		info, err := exhaust.Stat(path)
 		if err != nil {
 			return nil
 		}
@@ -275,7 +276,7 @@ func (s *hideScan) leftOut(n *dirNode, name, path string) {
 		}
 		return
 	}
-	info, err := os.Stat(path)
+	info, err := exhaust.Stat(path)
 	if err != nil || !info.IsDir() || IsModuleRoot(path) {
 		return
 	}

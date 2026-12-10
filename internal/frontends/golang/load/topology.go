@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -312,7 +313,7 @@ func Discover(ctx context.Context, doc scope.Document) (*Topology, error) {
 	if target == "" {
 		return nil, scope.ErrNoTarget
 	}
-	if _, err := os.Stat(target); err != nil {
+	if _, err := exhaust.Stat(target); err != nil {
 		return nil, fmt.Errorf("load: target %s: %w", target, err)
 	}
 	top := &Topology{Root: target, root: scope.RootOf(target), ConsumerWorkspace: workspaceOff}
@@ -843,7 +844,7 @@ func (top *Topology) blockingFailure(path string) error {
 // irregularKind names what the entry at path, links followed, is where it is no
 // regular file, with what the go command's read of it does.
 func irregularKind(path string) string {
-	info, err := os.Stat(path)
+	info, err := exhaust.Stat(path)
 	if err != nil {
 		return "an entry the run cannot read the kind of"
 	}
@@ -870,7 +871,7 @@ func (top *Topology) Place(path string) (string, bool) { return top.root.Place(p
 
 // openable reports whether the run can open the regular file at path.
 func openable(path string) bool {
-	f, err := os.Open(path)
+	f, err := exhaust.Open(path)
 	if err != nil {
 		return false
 	}
@@ -881,7 +882,7 @@ func openable(path string) bool {
 // IsModuleRoot reports whether dir holds a module file, which makes it the root of
 // a module of its own.
 func IsModuleRoot(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, moduleFileName))
+	info, err := exhaust.Stat(filepath.Join(dir, moduleFileName))
 	return err == nil && !info.IsDir()
 }
 

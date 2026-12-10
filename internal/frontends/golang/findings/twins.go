@@ -3,10 +3,10 @@ package findings
 import (
 	"go/ast"
 	"go/parser"
-	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
@@ -52,7 +52,7 @@ func (t *twins) read(one *Configured, files []typedFile) {
 // twinFile is the declarations of the ignored Go file at path, nil where it
 // cannot be read or parsed. No position of it is kept: twins key a file by its path.
 func twinFile(path string) *ast.File {
-	src, err := os.ReadFile(path)
+	src, err := exhaust.ReadFile(path)
 	if err != nil {
 		return nil
 	}

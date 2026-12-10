@@ -2,11 +2,11 @@ package run
 
 import (
 	"context"
-	"os"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/edges"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
@@ -62,6 +62,14 @@ type Prepared struct {
 // that test makes, which a production sweep does not count. It reads the target's
 // edges document first, and a refused one ends it ([edges.Read]).
 func (l *Loaded) Prepare(ctx context.Context, production bool) (*Prepared, error) {
+	p, prepareErr := l.prepare(ctx, production)
+	if err := refused(l.mark, prepareErr); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (l *Loaded) prepare(ctx context.Context, production bool) (*Prepared, error) {
 	declared, refused := edges.Read(ctx, l.Root)
 	if refused != nil {
 		return nil, refused
@@ -92,9 +100,9 @@ func (l *Loaded) Prepare(ctx context.Context, production bool) (*Prepared, error
 			Facts:      one.Facts,
 			Symbols:    one.Symbols,
 			Root:       l.Root,
-			Read:       os.ReadFile,
-			ReadDir:    os.ReadDir,
-			Stat:       os.Stat,
+			Read:       exhaust.ReadFile,
+			ReadDir:    exhaust.ReadDir,
+			Stat:       exhaust.Stat,
 			References: l.Merged.References,
 			Options:    options,
 			Mode:       p.Mode,

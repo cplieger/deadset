@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
@@ -73,6 +74,18 @@ type Loaded struct {
 	// Unbuilt is every derived configuration the target does not build, which the
 	// load dropped from the matrix and a verb names.
 	Unbuilt []load.Unbuilt
+
+	mark uint64 // the point the run started from ([exhaust.Mark])
+}
+
+// refused is err, or the run failure unreadable-source where the machine refused
+// the run a resource after mark ([exhaust.Since]), whatever the stage answered
+// from what it could read.
+func refused(mark uint64, err error) error {
+	if cause := exhaust.Since(mark); cause != nil {
+		return failure.Wrap(vocab.RunUnreadableSource, cause)
+	}
+	return err
 }
 
 // Load runs the load stage. A configuration that does not load fails the run with
@@ -80,6 +93,16 @@ type Loaded struct {
 // reports dead what only that configuration uses. A configured string is
 // unmatched only where no configuration matched it.
 func Load(ctx context.Context, req *Request) (*Loaded, error) {
+	mark := exhaust.Mark()
+	l, loadErr := loadStage(ctx, req)
+	if err := refused(mark, loadErr); err != nil {
+		return nil, err
+	}
+	l.mark = mark
+	return l, nil
+}
+
+func loadStage(ctx context.Context, req *Request) (*Loaded, error) {
 	document := req.Scope
 	if !req.ScopeNamed {
 		document.Consumers = nameable(req.RunDir, document.Consumers)

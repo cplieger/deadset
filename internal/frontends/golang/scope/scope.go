@@ -9,13 +9,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -131,7 +131,7 @@ func existingDir(dir string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("scope: resolve %s: %w", dir, err)
 	}
-	info, err := os.Stat(abs)
+	info, err := exhaust.Stat(abs)
 	if err != nil {
 		return "", namedError{fmt.Errorf("scope: target %s: %w", abs, err)}
 	}
@@ -210,11 +210,11 @@ func (r Root) Dir() string {
 }
 
 // resolvePath is the absolute path with every link on it resolved, by
-// filepath.EvalSymlinks: where path does not exist, its deepest existing ancestor
+// exhaust.EvalSymlinks: where path does not exist, its deepest existing ancestor
 // resolved and the names below that ancestor kept.
 func resolvePath(path string) string {
 	for _, at := range ancestors(path) {
-		if resolved, err := filepath.EvalSymlinks(at); err == nil {
+		if resolved, err := exhaust.EvalSymlinks(at); err == nil {
 			rest, _ := filepath.Rel(at, path)
 			return filepath.Join(resolved, rest)
 		}

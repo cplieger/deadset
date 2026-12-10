@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/mod/modfile"
@@ -33,13 +33,13 @@ const IrregularFix = "replace it with a regular file"
 // never end it. Its error names path relative to root, as every path a setup
 // failure names is ([program.10]).
 func ReadRegularFile(root Root, path string) ([]byte, error) {
-	info, err := os.Stat(path)
+	info, err := exhaust.Stat(path)
 	if err == nil && !info.Mode().IsRegular() {
 		err = ErrIrregular
 	}
 	var text []byte
 	if err == nil {
-		text, err = os.ReadFile(path)
+		text, err = exhaust.ReadFile(path)
 	}
 	if err != nil {
 		if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
@@ -123,7 +123,7 @@ func WorkspaceOf(ctx context.Context, root Root, dir string) (Workspace, error) 
 func workspaceFile(dir string) (string, bool) {
 	for at := dir; ; {
 		file := filepath.Join(at, workspaceFileName)
-		if info, err := os.Stat(file); err == nil && !info.IsDir() {
+		if info, err := exhaust.Stat(file); err == nil && !info.IsDir() {
 			return file, true
 		}
 		parent := filepath.Dir(at)

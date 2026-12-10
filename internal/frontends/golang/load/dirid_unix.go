@@ -4,14 +4,15 @@ package load
 
 import (
 	"io/fs"
-	"os"
 	"syscall"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 )
 
 // deviceOf is the device holding the entry at path, links followed, nil where Stat
 // fails.
 func deviceOf(path string) any {
-	info, err := os.Stat(path)
+	info, err := exhaust.Stat(path)
 	if err != nil {
 		return nil
 	}

@@ -27,10 +27,10 @@ type Findings struct {
 func (s *Swept) Findings(ctx context.Context) (*Findings, error) {
 	in, err := s.input()
 	if err != nil {
-		return nil, err
+		return nil, refused(s.mark, err)
 	}
-	computed, err := findings.Compute(in, findings.Emitters)
-	if err != nil {
+	computed, computeErr := findings.Compute(in, findings.Emitters)
+	if err := refused(s.mark, computeErr); err != nil {
 		return nil, err
 	}
 	// The passes after the load read no context, so a run cancelled while they ran

@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
@@ -295,7 +296,7 @@ func (c *checker) checkShared(p *packages.Package) {
 	c.checkOne(p, false, false)
 	d.types, d.errs, d.terrs = p.Types, slices.Clone(p.Errors), slices.Clone(p.TypeErrors)
 	store.mu.Lock()
-	if c.ctx.Err() != nil || !p.Types.Complete() {
+	if c.ctx.Err() != nil || !p.Types.Complete() || slices.ContainsFunc(p.Errors, func(e packages.Error) bool { return exhaust.Is(e) }) {
 		d.failed = true
 		delete(store.decls, key)
 	} else {
@@ -322,7 +323,7 @@ func (t *syntaxCache) declarationKey(p *packages.Package, sizes types.Sizes) (st
 	}
 	fmt.Fprintf(&b, "%s\x00%s\x00%d,%d\x00%s", p.PkgPath, p.Name, sizes.Sizeof(types.Typ[types.Uintptr]), sizes.Alignof(types.Typ[types.Int64]), version)
 	for _, name := range p.CompiledGoFiles {
-		info, err := os.Stat(name)
+		info, err := exhaust.Stat(name)
 		if err != nil {
 			return "", false
 		}
@@ -453,7 +454,7 @@ func (c *checker) parse(name string, whole bool) (*ast.File, error) {
 // The read is inside the slot, so a file waiting for one holds none of its bytes.
 func (c *checker) parseOnce(name string, mode parser.Mode) (*ast.File, error) {
 	defer c.acquire()()
-	src, err := os.ReadFile(name)
+	src, err := exhaust.ReadFile(name)
 	if err != nil {
 		return nil, err
 	}

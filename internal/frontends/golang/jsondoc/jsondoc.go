@@ -15,9 +15,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/go/filesafe"
 )
 
@@ -25,7 +25,7 @@ import (
 // bytes, wrapping [filesafe.ErrFileTooLarge], without reading it whole. An
 // absent document is an error satisfying errors.Is(err, fs.ErrNotExist).
 func Read(ctx context.Context, path string, limit int64) ([]byte, error) {
-	file, err := os.Open(path)
+	file, err := exhaust.Open(path)
 	if err != nil {
 		return nil, err
 	}

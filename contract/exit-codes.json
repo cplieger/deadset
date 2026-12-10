@@ -102,7 +102,7 @@
     },
     "run": {
       "prefix": "run failure: ",
-      "meaning": "A cause in the environment the run meets or in a product itself: an output the run cannot write, an invocation whose paths the report cannot name, a machine without the memory the analysis needs, a toolchain the analyzer cannot find, an analyzer the orchestrator cannot find, admit or merge, a run interrupted before it ends, or a fault of a product. The fix is to the invocation, the machine or the installed products.",
+      "meaning": "A cause in the environment the run meets or in a product itself: an output the run cannot write, an invocation whose paths the report cannot name, a machine without the memory the analysis needs or refusing a resource it needs to read the target, a toolchain the analyzer cannot find, an analyzer the orchestrator cannot find, admit or merge, a run interrupted before it ends, or a fault of a product. The fix is to the invocation, the machine or the installed products.",
       "classes": [
         {
           "class": "unwritten-output",
@@ -145,6 +145,12 @@
           "products": ["deadset", "deadset-go"],
           "meaning": "The run received an interrupt or a termination signal before it produced an answer, and stopped every stage and analyzer it was running.",
           "fix": "Name the signal that stopped the run, and tell the user to run it again without interrupting it."
+        },
+        {
+          "class": "unreadable-source",
+          "products": ["deadset-go"],
+          "meaning": "The machine refused the analysis a resource it needs to read the target's sources, directly or through the toolchain that lists them: an open file, for the process or the whole system, a process or thread, memory, or a read that failed with an input or output error. Such a refusal depends on how loaded the machine is, not on the target, so the run ends before it writes a report rather than answer from what it could read, and one target gives one report however loaded the machine is.",
+          "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine or with a higher limit on open files and processes."
         },
         {
           "class": "product-fault",

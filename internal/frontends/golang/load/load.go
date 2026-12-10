@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -692,6 +693,7 @@ func (t *syntaxCache) list(cfg *packages.Config, patterns []string) ([]*packages
 		return copyGraph(held.pkgs), held.err
 	}
 	pkgs, err := packages.Load(cfg, patterns...)
+	recordRefusals(pkgs, err)
 	nameFiles(t.root, pkgs)
 	if cfg.Context.Err() != nil {
 		return pkgs, err
@@ -1001,6 +1003,18 @@ func loadSettings(c *Configuration, dir, workspace string, tc toolchain) ([]stri
 		settings = append(settings, "GOENV=off")
 	}
 	return settings, nil
+}
+
+// recordRefusals records a refusal of the machine ([exhaust.Is]) the listing of
+// pkgs ended with or any package of it reports, which the go command reports as
+// a package's error rather than its own failure.
+func recordRefusals(pkgs []*packages.Package, err error) {
+	_ = exhaust.Record(err)
+	packages.Visit(pkgs, nil, func(p *packages.Package) {
+		for _, e := range p.Errors {
+			_ = exhaust.Record(e)
+		}
+	})
 }
 
 // withoutTestBinaries returns every package of a test load except the test

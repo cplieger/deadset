@@ -13,6 +13,7 @@ import (
 	"strings"
 	"text/template/parse"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
@@ -130,7 +131,7 @@ func scanTemplateDir(root, dir string, delims Delimiters) ([]reference, error) {
 	}
 	opened, err := os.OpenRoot(filepath.Join(root, filepath.FromSlash(dir)))
 	if err != nil {
-		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, err)
+		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, exhaust.Record(err))
 	}
 	defer func() { _ = opened.Close() }()
 
@@ -151,7 +152,7 @@ func scanTemplateDir(root, dir string, delims Delimiters) ([]reference, error) {
 		return nil
 	}
 	if err := fs.WalkDir(files, ".", walk); err != nil {
-		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, err)
+		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, exhaust.Record(err))
 	}
 	return refs, nil
 }

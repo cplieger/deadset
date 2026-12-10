@@ -18,13 +18,13 @@ import (
 	"fmt"
 	"go/build/constraint"
 	"go/parser"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
@@ -129,7 +129,7 @@ func (c *collector) readPackage(dir string) error {
 // parse queues what parsed: the load reports that file. A file it cannot read is
 // recorded as unread and left out.
 func (c *collector) read(path string) error {
-	content, err := os.ReadFile(path)
+	content, err := exhaust.ReadFile(path)
 	if err != nil {
 		c.top.AddUnread(path)
 		return nil
