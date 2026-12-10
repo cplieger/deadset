@@ -1,0 +1,1270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "deadset graph record",
+  "description": "One record of the graph a front end sends the host, as contract/grammar/graph.md defines it: in process the record is a value the host's builder takes, and across the worker boundary it is one length-prefixed frame. graph_version 1. A transfer is hello, then fragments, each its fragment record, its names, inputs-part, node, edge, root, candidate, question, unread, mark and note records and a complete record whose counts match, then one or more coverage records, then end; a failure record replaces the rest. An unknown type, an unknown member or a record out of that order fails the run.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/record-hello"
+    },
+    {
+      "$ref": "#/$defs/record-failure"
+    },
+    {
+      "$ref": "#/$defs/record-names"
+    },
+    {
+      "$ref": "#/$defs/record-fragment"
+    },
+    {
+      "$ref": "#/$defs/record-inputs-part"
+    },
+    {
+      "$ref": "#/$defs/record-node"
+    },
+    {
+      "$ref": "#/$defs/record-edge"
+    },
+    {
+      "$ref": "#/$defs/record-root"
+    },
+    {
+      "$ref": "#/$defs/record-candidate"
+    },
+    {
+      "$ref": "#/$defs/record-question"
+    },
+    {
+      "$ref": "#/$defs/record-unread"
+    },
+    {
+      "$ref": "#/$defs/record-mark"
+    },
+    {
+      "$ref": "#/$defs/record-note"
+    },
+    {
+      "$ref": "#/$defs/record-complete"
+    },
+    {
+      "$ref": "#/$defs/record-coverage"
+    },
+    {
+      "$ref": "#/$defs/record-end"
+    }
+  ],
+  "$defs": {
+    "string": {
+      "description": "A string of the graph. Well-formed Unicode is a JSON string. A JavaScript string holding a lone surrogate is an object holding its UTF-16 code units, big-endian, in base64 under utf16; a name that is not UTF-8 is an object holding its bytes in base64 under bytes. A form that could be written as a JSON string is refused, so one value has one spelling.",
+      "oneOf": [
+        {
+          "description": "Well-formed Unicode.",
+          "type": "string"
+        },
+        {
+          "description": "UTF-16 code units holding a lone surrogate.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "utf16": {
+              "description": "The code units, big-endian, in standard base64.",
+              "type": "string",
+              "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+            }
+          },
+          "required": [
+            "utf16"
+          ]
+        },
+        {
+          "description": "Bytes that are not UTF-8.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bytes": {
+              "description": "The bytes, in standard base64.",
+              "type": "string",
+              "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+            }
+          },
+          "required": [
+            "bytes"
+          ]
+        }
+      ]
+    },
+    "name": {
+      "description": "An index into the fragment's string table.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483646
+    },
+    "count": {
+      "description": "A non-negative integer below 2^31: a local id, a byte offset, a line, a column or a count.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "fact": {
+      "description": "One reason a node is live, as grammar/graph.md \"Facts\" defines it.",
+      "enum": [
+        "reached",
+        "test",
+        "evaluated",
+        "escaped",
+        "whole",
+        "passed",
+        "used",
+        "generated",
+        "held"
+      ]
+    },
+    "tier": {
+      "description": "How strongly a fact is held, strongest first.",
+      "enum": [
+        "caller",
+        "exemption",
+        "mark"
+      ]
+    },
+    "use": {
+      "description": "How a reference uses its target.",
+      "enum": [
+        "call",
+        "read",
+        "write",
+        "type",
+        "assert",
+        "discard-result",
+        "other"
+      ]
+    },
+    "sha256": {
+      "description": "A lowercase hex SHA-256.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "span": {
+      "description": "One source range of a node or a part.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "The file.",
+          "$ref": "#/$defs/name"
+        },
+        "start": {
+          "description": "The first byte, from 0.",
+          "$ref": "#/$defs/count"
+        },
+        "end": {
+          "description": "The byte after the last.",
+          "$ref": "#/$defs/count"
+        },
+        "line": {
+          "description": "The first line, from 1.",
+          "$ref": "#/$defs/count"
+        },
+        "end_line": {
+          "description": "The last line, from 1.",
+          "$ref": "#/$defs/count"
+        },
+        "column": {
+          "description": "The first column, from 1.",
+          "$ref": "#/$defs/count"
+        }
+      },
+      "required": [
+        "column",
+        "end",
+        "end_line",
+        "line",
+        "path",
+        "start"
+      ]
+    },
+    "site": {
+      "description": "A source position.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "The file.",
+          "$ref": "#/$defs/name"
+        },
+        "line": {
+          "description": "The line, from 1.",
+          "$ref": "#/$defs/count"
+        },
+        "column": {
+          "description": "The column, from 1.",
+          "$ref": "#/$defs/count"
+        }
+      },
+      "required": [
+        "column",
+        "line",
+        "path"
+      ]
+    },
+    "file_digest": {
+      "description": "A file read, or a consumed dependency by its key, with the SHA-256 of its bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "The path or the dependency key.",
+          "$ref": "#/$defs/string"
+        },
+        "sha256": {
+          "description": "The digest.",
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "setting": {
+      "description": "A compiler or resolver setting the reading depended on.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "The setting.",
+          "$ref": "#/$defs/string"
+        },
+        "value": {
+          "description": "Its effective value.",
+          "$ref": "#/$defs/string"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ]
+    },
+    "lookup": {
+      "description": "A directory listing, symlink resolution or failed lookup whose outcome could change if a file were added.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "listing, symlink or missing.",
+          "$ref": "#/$defs/string"
+        },
+        "path": {
+          "description": "The path looked up.",
+          "$ref": "#/$defs/string"
+        },
+        "outcome": {
+          "description": "What the lookup gave.",
+          "$ref": "#/$defs/string"
+        }
+      },
+      "required": [
+        "kind",
+        "outcome",
+        "path"
+      ]
+    },
+    "endpoint": {
+      "description": "One end of an edge: a node of this fragment, a node of another fragment by its public ref, or a boundary identity with its role.",
+      "oneOf": [
+        {
+          "description": "A node of this fragment.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node": {
+              "description": "Its local id.",
+              "$ref": "#/$defs/count"
+            }
+          },
+          "required": [
+            "node"
+          ]
+        },
+        {
+          "description": "A node of another fragment of the transfer.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "remote": {
+              "description": "The fragment's key and the node's public ref.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "language": {
+                  "description": "The fragment's language.",
+                  "$ref": "#/$defs/name"
+                },
+                "package": {
+                  "description": "Its package instance.",
+                  "$ref": "#/$defs/name"
+                },
+                "reading": {
+                  "description": "Its reading.",
+                  "$ref": "#/$defs/name"
+                },
+                "ref": {
+                  "description": "The public ref.",
+                  "$ref": "#/$defs/name"
+                }
+              },
+              "required": [
+                "language",
+                "package",
+                "reading",
+                "ref"
+              ]
+            }
+          },
+          "required": [
+            "remote"
+          ]
+        },
+        {
+          "description": "A boundary identity, as grammar/boundary.md defines it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "boundary": {
+              "description": "The identity and the role of this endpoint.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "protocol": {
+                  "description": "proto or edge.",
+                  "$ref": "#/$defs/name"
+                },
+                "namespace": {
+                  "description": "The scheme's namespace.",
+                  "$ref": "#/$defs/name"
+                },
+                "name": {
+                  "description": "The canonical name.",
+                  "$ref": "#/$defs/name"
+                },
+                "file": {
+                  "description": "The schema file, for proto; the empty string otherwise.",
+                  "$ref": "#/$defs/name"
+                },
+                "role": {
+                  "description": "What the endpoint is to the identity.",
+                  "enum": [
+                    "declares",
+                    "binds",
+                    "uses",
+                    "provides",
+                    "registers",
+                    "fallback",
+                    "edge-side"
+                  ]
+                },
+                "scope": {
+                  "description": "all or types; a fallback endpoint names it and no other endpoint does.",
+                  "$ref": "#/$defs/name"
+                }
+              },
+              "required": [
+                "file",
+                "name",
+                "namespace",
+                "protocol",
+                "role"
+              ]
+            }
+          },
+          "required": [
+            "boundary"
+          ]
+        }
+      ]
+    },
+    "counts": {
+      "description": "The number of records of each type the fragment holds.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "names": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "inputs_parts": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "nodes": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "edges": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "roots": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "candidates": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "questions": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "unread": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "marks": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        },
+        "notes": {
+          "description": "Records of this type.",
+          "$ref": "#/$defs/count"
+        }
+      },
+      "required": [
+        "candidates",
+        "edges",
+        "inputs_parts",
+        "marks",
+        "names",
+        "nodes",
+        "notes",
+        "questions",
+        "roots",
+        "unread"
+      ]
+    },
+    "coverage_entry": {
+      "description": "The state of one expected reading.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "description": "The target package or declared consumer.",
+          "$ref": "#/$defs/string"
+        },
+        "configuration": {
+          "description": "The configuration.",
+          "$ref": "#/$defs/string"
+        },
+        "state": {
+          "description": "What the front end did with the reading.",
+          "enum": [
+            "loaded",
+            "empty",
+            "missing",
+            "failed"
+          ]
+        },
+        "class": {
+          "description": "The failure class; a failed reading names it and no other does.",
+          "$ref": "#/$defs/string"
+        },
+        "paths": {
+          "description": "The paths the failure names.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/string"
+          }
+        }
+      },
+      "required": [
+        "configuration",
+        "state",
+        "subject"
+      ]
+    },
+    "inputs": {
+      "description": "How the fragment was produced, as grammar/graph.md \"Inputs\" states. Long lists continue in inputs-part records.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "description": "Every source and generated file read.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file_digest"
+          }
+        },
+        "settings": {
+          "description": "The compiler and resolver settings.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/setting"
+          }
+        },
+        "dependencies": {
+          "description": "Each consumed dependency by its key, with the SHA-256 of its own source files.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file_digest"
+          }
+        },
+        "lookups": {
+          "description": "Every lookup whose outcome could change.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lookup"
+          }
+        },
+        "front_end": {
+          "description": "The front end's build identity.",
+          "$ref": "#/$defs/string"
+        },
+        "conventions": {
+          "description": "The conventions data version.",
+          "$ref": "#/$defs/string"
+        },
+        "rows": {
+          "description": "The convention rows that activated.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/string"
+          }
+        },
+        "reusable": {
+          "description": "False when the reading read something the front end cannot account for.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "conventions",
+        "dependencies",
+        "files",
+        "front_end",
+        "lookups",
+        "reusable",
+        "rows",
+        "settings"
+      ]
+    },
+    "record-hello": {
+      "description": "The worker's first record: its build identity, which must equal the host's.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "hello"
+        },
+        "build": {
+          "description": "The build identity.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "build"
+      ]
+    },
+    "record-failure": {
+      "description": "A setup failure inside the worker, which then exits with the setup code.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "failure"
+        },
+        "class": {
+          "description": "The setup-failure class.",
+          "type": "string"
+        },
+        "lines": {
+          "description": "The lines the failure prints.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "class",
+        "lines"
+      ]
+    },
+    "record-names": {
+      "description": "A chunk of the fragment's string table.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "names"
+        },
+        "first": {
+          "description": "The index of the chunk's first string, the count received so far.",
+          "$ref": "#/$defs/count"
+        },
+        "strings": {
+          "description": "The strings.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "first",
+        "strings"
+      ]
+    },
+    "record-fragment": {
+      "description": "Opens a fragment: one package instance under one reading.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "fragment"
+        },
+        "key": {
+          "description": "The fragment's key.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "description": "The language.",
+              "$ref": "#/$defs/string"
+            },
+            "package": {
+              "description": "The package instance.",
+              "$ref": "#/$defs/string"
+            },
+            "reading": {
+              "description": "The reading.",
+              "$ref": "#/$defs/string"
+            }
+          },
+          "required": [
+            "language",
+            "package",
+            "reading"
+          ]
+        },
+        "configurations": {
+          "description": "The configurations the fragment serves.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/string"
+          },
+          "minItems": 1
+        },
+        "inputs": {
+          "description": "How it was produced.",
+          "$ref": "#/$defs/inputs"
+        }
+      },
+      "required": [
+        "type",
+        "configurations",
+        "inputs",
+        "key"
+      ]
+    },
+    "record-inputs-part": {
+      "description": "More of the fragment's input lists.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "inputs-part"
+        },
+        "files": {
+          "description": "Every source and generated file read.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file_digest"
+          }
+        },
+        "settings": {
+          "description": "The compiler and resolver settings.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/setting"
+          }
+        },
+        "dependencies": {
+          "description": "Each consumed dependency by its key, with the SHA-256 of its own source files.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file_digest"
+          }
+        },
+        "lookups": {
+          "description": "Every lookup whose outcome could change.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lookup"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "dependencies",
+        "files",
+        "lookups",
+        "settings"
+      ]
+    },
+    "record-node": {
+      "description": "A declaration, file, import binding or dependency.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "node"
+        },
+        "id": {
+          "description": "The local id, the node's place in the canonical order.",
+          "$ref": "#/$defs/count"
+        },
+        "ref": {
+          "description": "The public ref.",
+          "$ref": "#/$defs/name"
+        },
+        "kind": {
+          "description": "The kinds.json symbol kind.",
+          "$ref": "#/$defs/name"
+        },
+        "spans": {
+          "description": "Its source ranges, in path and offset order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/span"
+          }
+        },
+        "reportable": {
+          "description": "False for a declaration never reported.",
+          "type": "boolean"
+        },
+        "generated": {
+          "description": "From a generated file.",
+          "type": "boolean"
+        },
+        "test": {
+          "description": "Declared in test code.",
+          "type": "boolean"
+        },
+        "caps": {
+          "description": "Its confidence caps.",
+          "type": "array",
+          "items": {
+            "description": "An evidence row capping the node's confidence.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "class": {
+                "description": "The class it caps at.",
+                "$ref": "#/$defs/name"
+              },
+              "row": {
+                "description": "The confidence.json row.",
+                "$ref": "#/$defs/name"
+              }
+            },
+            "required": [
+              "class",
+              "row"
+            ]
+          }
+        },
+        "hazards": {
+          "description": "Hazards vetoing deletable for its component.",
+          "type": "array",
+          "items": {
+            "description": "An edit hazard.",
+            "enum": [
+              "initializer",
+              "positional",
+              "external-result",
+              "signature"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "owner": {
+          "description": "The node whose deletion removes this one's text.",
+          "$ref": "#/$defs/count"
+        },
+        "dependents": {
+          "description": "Its positional dependents.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/count"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "type",
+        "generated",
+        "id",
+        "kind",
+        "ref",
+        "reportable",
+        "spans",
+        "test"
+      ]
+    },
+    "record-edge": {
+      "description": "A reference, a compile-time requirement or a joint deletion.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "edge"
+        },
+        "from": {
+          "description": "The source.",
+          "$ref": "#/$defs/endpoint"
+        },
+        "to": {
+          "description": "The target.",
+          "$ref": "#/$defs/endpoint"
+        },
+        "kind": {
+          "description": "What the edge stands for.",
+          "enum": [
+            "runtime",
+            "requires",
+            "together"
+          ]
+        },
+        "use": {
+          "description": "How a runtime edge uses its target; a together edge has none.",
+          "$ref": "#/$defs/use"
+        },
+        "when": {
+          "description": "The facts the source must hold for the edge to fire; empty fires on any.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          },
+          "uniqueItems": true
+        },
+        "gives": {
+          "description": "The facts the edge gives the target.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          },
+          "uniqueItems": true
+        },
+        "tier": {
+          "description": "The edge's tier.",
+          "$ref": "#/$defs/tier"
+        },
+        "reason": {
+          "description": "reference, or an exemption or convention row id.",
+          "$ref": "#/$defs/name"
+        },
+        "site": {
+          "description": "Where the reference is written.",
+          "$ref": "#/$defs/site"
+        },
+        "test": {
+          "description": "Written in test code.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "kind",
+        "reason",
+        "test",
+        "tier",
+        "to"
+      ]
+    },
+    "record-root": {
+      "description": "Gives facts to a node with no caller in the graph.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "root"
+        },
+        "node": {
+          "description": "The node.",
+          "$ref": "#/$defs/count"
+        },
+        "gives": {
+          "description": "The facts given; a hypothetical root gives none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          },
+          "uniqueItems": true
+        },
+        "tier": {
+          "description": "The tier.",
+          "$ref": "#/$defs/tier"
+        },
+        "reason": {
+          "description": "A roots.md class, an exemption class or a convention row id.",
+          "$ref": "#/$defs/name"
+        },
+        "caller": {
+          "description": "observed for a caller the run sees, hypothetical for a library API root.",
+          "enum": [
+            "observed",
+            "hypothetical"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "caller",
+        "node",
+        "reason",
+        "tier"
+      ]
+    },
+    "record-candidate": {
+      "description": "One possible finding.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "candidate"
+        },
+        "id": {
+          "description": "The local id, its place in the canonical order.",
+          "$ref": "#/$defs/count"
+        },
+        "subject": {
+          "description": "A node, or a part of a node.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node": {
+              "description": "The node, or the part's owner.",
+              "$ref": "#/$defs/count"
+            },
+            "part": {
+              "description": "The part's range.",
+              "$ref": "#/$defs/span"
+            }
+          },
+          "required": [
+            "node"
+          ]
+        },
+        "code": {
+          "description": "The kinds.json code.",
+          "$ref": "#/$defs/name"
+        },
+        "site": {
+          "description": "Where the finding is reported.",
+          "$ref": "#/$defs/site"
+        },
+        "details": {
+          "description": "The finding's details.",
+          "type": "array",
+          "items": {
+            "description": "One detail.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "description": "The detail's name.",
+                "$ref": "#/$defs/name"
+              },
+              "value": {
+                "description": "Its value.",
+                "$ref": "#/$defs/name"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ]
+          }
+        },
+        "condition": {
+          "description": "The conjunction that publishes the candidate.",
+          "type": "array",
+          "items": {
+            "description": "One predicate of grammar/graph.md \"Conditions\".",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "description": "The predicate.",
+                "enum": [
+                  "dead",
+                  "test-only",
+                  "no-use",
+                  "has-use",
+                  "no-outside-use",
+                  "results-discarded",
+                  "callers-complete",
+                  "always"
+                ]
+              },
+              "uses": {
+                "description": "The uses no-use and has-use read.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/use"
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "condition",
+        "id",
+        "site",
+        "subject"
+      ]
+    },
+    "record-question": {
+      "description": "An unanswered semantic question, holding every candidate it could reach.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "question"
+        },
+        "scope": {
+          "description": "nodes for the listed nodes, else how far it holds.",
+          "enum": [
+            "nodes",
+            "package",
+            "target",
+            "run"
+          ]
+        },
+        "nodes": {
+          "description": "The nodes a nodes question holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/count"
+          }
+        },
+        "site": {
+          "description": "Where the question arises.",
+          "$ref": "#/$defs/site"
+        },
+        "reason": {
+          "description": "Why it is unanswered.",
+          "$ref": "#/$defs/name"
+        }
+      },
+      "required": [
+        "type",
+        "reason",
+        "scope",
+        "site"
+      ]
+    },
+    "record-unread": {
+      "description": "An entry the front end did not read, lowering its scope's findings to possible.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "unread"
+        },
+        "scope": {
+          "description": "How far it lowers.",
+          "enum": [
+            "package",
+            "target",
+            "run"
+          ]
+        },
+        "paths": {
+          "description": "The unread paths.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1
+        },
+        "class": {
+          "description": "Why it was not read.",
+          "$ref": "#/$defs/name"
+        }
+      },
+      "required": [
+        "type",
+        "class",
+        "paths",
+        "scope"
+      ]
+    },
+    "record-mark": {
+      "description": "An inline suppression directive and what it binds.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "mark"
+        },
+        "record": {
+          "description": "The directive's position.",
+          "$ref": "#/$defs/site"
+        },
+        "text": {
+          "description": "The directive's text.",
+          "$ref": "#/$defs/name"
+        },
+        "mechanism": {
+          "description": "inline.",
+          "$ref": "#/$defs/name"
+        },
+        "codes": {
+          "description": "The codes it names.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "reason": {
+          "description": "The reason it gives.",
+          "$ref": "#/$defs/name"
+        },
+        "exact": {
+          "description": "A declaration mark rather than a part mark.",
+          "type": "boolean"
+        },
+        "nodes": {
+          "description": "The nodes it binds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/count"
+          }
+        },
+        "candidates": {
+          "description": "The candidates it binds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/count"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "codes",
+        "exact",
+        "mechanism",
+        "reason",
+        "record",
+        "text"
+      ]
+    },
+    "record-note": {
+      "description": "A note the front end attaches to the run.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "note"
+        },
+        "code": {
+          "description": "The note's code.",
+          "$ref": "#/$defs/name"
+        },
+        "path": {
+          "description": "The path it is about.",
+          "$ref": "#/$defs/name"
+        },
+        "text": {
+          "description": "Its text.",
+          "$ref": "#/$defs/name"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "path",
+        "text"
+      ]
+    },
+    "record-complete": {
+      "description": "Closes the fragment; the counts must equal what was received.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "complete"
+        },
+        "counts": {
+          "description": "The fragment's record counts.",
+          "$ref": "#/$defs/counts"
+        }
+      },
+      "required": [
+        "type",
+        "counts"
+      ]
+    },
+    "record-coverage": {
+      "description": "A chunk of the coverage table, after every fragment.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "coverage"
+        },
+        "entries": {
+          "description": "The entries.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/coverage_entry"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "entries"
+      ]
+    },
+    "record-end": {
+      "description": "Closes the transfer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "end"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    }
+  }
+}

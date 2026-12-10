@@ -80,3 +80,19 @@ func TestCensusAdmitsALineBreakInAPathItNames(t *testing.T) {
   "left_out": [{"language": "proto", "reason": "the consumer /w/sche\nma", "consumers": ["/w/sche\nma"]}]
 }`))
 }
+
+// TestGraphSchemaIsClosedAndDescribed holds the graph record schema to the
+// dialect and the closed key sets every published schema carries.
+func TestGraphSchemaIsClosedAndDescribed(t *testing.T) {
+	const graphSchemaPath = "contract/graph.schema.json"
+	schema := decodeContractSchema(t, graphSchemaPath)
+	if schema["$schema"] != reportSchemaDialect {
+		t.Errorf("%s $schema = %v, want %q", graphSchemaPath, schema["$schema"], reportSchemaDialect)
+	}
+	if got := openObjects(schema, ""); len(got) != 0 {
+		t.Errorf("openObjects(%s) = %v, want every object schema to close its key set", graphSchemaPath, got)
+	}
+	if got := undescribedProperties(schema, ""); len(got) != 0 {
+		t.Errorf("undescribedProperties(%s) = %v, want a description on every property", graphSchemaPath, got)
+	}
+}
