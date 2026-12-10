@@ -198,6 +198,24 @@ jobs:
           pattern: measure-fleet-*-${{ steps.head.outputs.sha }}
           path: ${{ runner.temp }}/parts
 
+      - name: Check every planned part finished
+        env:
+          RESULT: ${{ needs.differential.result }}
+          PLANNED: ${{ needs.plan.outputs.jobs }}
+          SHA: ${{ steps.head.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [ "$RESULT" = success ] || { echo "the differential jobs ended $RESULT" >&2; exit 1; }
+          # A part's run record is written only when its run finished, naming
+          # the one target and leg it was planned for.
+          jq -c '.[] | select(.set == "fleet")' <<<"$PLANNED" | while read -r job; do
+            key="$(jq -r .key <<<"$job")"
+            record="$RUNNER_TEMP/parts/measure-$key-$SHA/runs/fleet.json"
+            [ -f "$record" ] || { echo "part $key has no run record" >&2; exit 1; }
+            jq -e --argjson job "$job" '.targets == [$job.only] and .legs == [$job.legs]' "$record" >/dev/null \
+              || { echo "part $key's run record does not name $job" >&2; exit 1; }
+          done
+
       - name: Merge
         run: |
           set -euo pipefail

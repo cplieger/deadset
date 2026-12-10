@@ -76,6 +76,29 @@ func TestRebuildRefusesAManifestNamingAnotherCommitThanTheTag(t *testing.T) {
 // A pair builds under the toolchain its own commit's go.mod names, its
 // toolchain directive else its go directive, and a rebuild refuses a manifest
 // recording another environment before it builds anything.
+// TestAPairGivesAPlaceholderPackageItsTagsVersion runs the release's version
+// edit on a placeholder package, and on no other.
+func TestAPairGivesAPlaceholderPackageItsTagsVersion(t *testing.T) {
+	for in, want := range map[string]string{placeholderVersion: "2.0.0-dev.63", "0.1.0": "0.1.0"} {
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, "package.json"), `{"name":"p","version":"`+in+`"}`+"\n")
+		if err := releaseVersion(context.Background(), dir, "v2.0.0-dev.63"); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct{ Version string }
+		if err := json.Unmarshal(data, &got); err != nil || got.Version != want {
+			t.Errorf("version %s became %s, %v, want %s", in, got.Version, err, want)
+		}
+	}
+	if err := releaseVersion(context.Background(), t.TempDir(), "v1.0.0"); err != nil {
+		t.Errorf("a tree with no package: %v", err)
+	}
+}
+
 func TestAPairBuildsUnderTheToolchainItsCommitNames(t *testing.T) {
 	base := t.TempDir()
 	origin, clone := filepath.Join(base, "origin"), filepath.Join(base, "clone")

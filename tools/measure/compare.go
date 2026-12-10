@@ -305,10 +305,12 @@ func compareOutputs(c *collector, before, after *side) {
 }
 
 // compareExpect rows a side that answered a fixture other than as the fixture
-// declares, and a changed diagnostic class.
+// declares, and a changed diagnostic class. A repository target declares a
+// report, so sides that all refused it alike block until a ledger accepts it.
 func compareExpect(c *collector, expect string, before, after *side) {
 	switch expect {
 	case "":
+		compareReportExpected(c, before, after)
 		return
 	case expectReport:
 		compareReportExpected(c, before, after)

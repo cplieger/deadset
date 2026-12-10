@@ -414,6 +414,28 @@ func TestAFixtureBothSidesRefuseAlikeIsOneMissingRow(t *testing.T) {
 	}
 }
 
+// A repository target every side refused alike, with no report, is one
+// blocking missing row: a runner fault must not pass as no difference.
+func TestARepositoryTargetNoSideReportedIsOneMissingRow(t *testing.T) {
+	out, dir := seed(t)
+	for _, s := range []string{"trio", "head"} {
+		for _, ext := range []string{".json", ".sarif"} {
+			if err := os.Remove(filepath.Join(dir, s+ext)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, filepath.Join(dir, s+".exit"), "3\n")
+	}
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcile(rows, trioSide, nil, nil)
+	if !hasRow(rows, classMissing, "expect") || slices.ContainsFunc(rows, func(r row) bool { return r.Status != statusBlocking }) {
+		t.Fatalf("rows %v, want a blocking missing row", rows)
+	}
+}
+
 // A fixture's analyzer reports are compared where the run refused after the
 // analyzers ran, so a finding they lose is a row.
 func TestAnAnalyzerReportIsCompared(t *testing.T) {

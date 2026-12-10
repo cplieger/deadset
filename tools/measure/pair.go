@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -93,7 +94,7 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 		Environment: env,
 		Commands:    pairCommands,
 	}
-	err = buildPair(ctx, repo, commit, env, dir)
+	err = buildPair(ctx, repo, tag, commit, env, dir)
 	if err != nil {
 		return err
 	}
@@ -144,7 +145,7 @@ func rebuildManifest(ctx context.Context, repo, tag, manifestFile, dir string) e
 	if !maps.Equal(manifest.Environment, env) {
 		return fmt.Errorf("%s records environment %v, and commit %s builds under %v", manifestFile, manifest.Environment, commit, env)
 	}
-	err = buildPair(ctx, repo, commit, env, dir)
+	err = buildPair(ctx, repo, tag, commit, env, dir)
 	if err != nil {
 		return err
 	}
@@ -227,9 +228,10 @@ func pairEnvironment(ctx context.Context, repo, commit string) (map[string]strin
 	return map[string]string{"CGO_ENABLED": "0", "GOTOOLCHAIN": toolchain}, nil
 }
 
-// buildPair extracts commit from repo and runs pairCommands in it under env,
-// into dir.
-func buildPair(ctx context.Context, repo, commit string, env map[string]string, dir string) error {
+// buildPair extracts tag's commit from repo, gives a placeholder JS package
+// the tag's version as the release does, and runs pairCommands in it under
+// env, into dir.
+func buildPair(ctx context.Context, repo, tag, commit string, env map[string]string, dir string) error {
 	dest, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -251,6 +253,9 @@ func buildPair(ctx context.Context, repo, commit string, env map[string]string, 
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		environ = append(environ, k+"="+env[k])
 	}
+	if versionErr := releaseVersion(ctx, filepath.Join(src, "internal", "frontends", "js", "npm"), tag); versionErr != nil {
+		return versionErr
+	}
 	for _, command := range pairCommands {
 		if command == buildJS {
 			if _, statErr := os.Stat(filepath.Join(src, "internal", "frontends", "js", "npm", "package.json")); statErr != nil {
@@ -262,6 +267,36 @@ func buildPair(ctx context.Context, repo, commit string, env map[string]string, 
 		if err = cmd.Run(); err != nil {
 			return fmt.Errorf("%s: %w", command, err)
 		}
+	}
+	return nil
+}
+
+// placeholderVersion is the JS package's in-tree version, which names no release.
+const placeholderVersion = "0.0.0-devel"
+
+// releaseVersion sets the JS package at dir, when it carries the placeholder,
+// to tag without its v, as the release's version edit does before it packs.
+// An extracted tree has no git metadata, so a placeholder pack would fail to
+// name its commit; a tree with another version or no package is left alone,
+// which keeps the pairs of tags before the placeholder byte for byte.
+func releaseVersion(ctx context.Context, dir, tag string) error {
+	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if err = json.Unmarshal(data, &manifest); err != nil || manifest.Version != placeholderVersion {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "npm", "version", "--no-git-tag-version", "--allow-same-version", "--ignore-scripts", strings.TrimPrefix(tag, "v")) //nolint:gosec // npm version with a tag git resolved to the pair's commit
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stderr, os.Stderr
+	if err = cmd.Run(); err != nil {
+		return fmt.Errorf("npm version %s: %w", tag, err)
 	}
 	return nil
 }
