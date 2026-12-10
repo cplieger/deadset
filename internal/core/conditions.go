@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // uses is every use, in graph.go's order; a use count's index is its place here.
@@ -84,12 +85,18 @@ func (r *Result) otherPackage(a, b int) bool {
 
 // Finding is one candidate and whether each view publishes it.
 type Finding struct {
-	Part      *graph.Span
-	Code      string
-	Path      string
-	Ref       graph.Str
-	Candidate int
-	Node      int
+	Part *graph.Span
+	Code string
+	Path string
+	// Class and Confidence are a published finding's reachability class and
+	// its confidence after every cap.
+	Class, Confidence vocab.Class
+	Ref               graph.Str
+	Candidate         int
+	Node              int
+	// Component is the deletion component of a published declaration
+	// finding's subject, or -1; Root reports a root member of it.
+	Component int
 	Line      uint32
 	Column    uint32
 	// Published is the unmarked view's answer: every predicate holds.
@@ -97,6 +104,10 @@ type Finding struct {
 	// Marked is the marked view's answer: a mark binding the candidate, or
 	// one holding its subject, withholds it there.
 	Marked bool
+	Root   bool
+	// Deletable is false for a part, and for a member of a held component, of
+	// one a hazard vetoes, or of one a together edge links to a live node.
+	Deletable bool
 }
 
 // Findings decides every candidate in both views, in candidate order.
@@ -124,6 +135,7 @@ func (r *Result) Findings() []Finding {
 		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete)
 		out[i] = f
 	}
+	r.confidence(out)
 	return out
 }
 

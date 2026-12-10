@@ -16,6 +16,7 @@ import (
 // transfer's coverage, then Solve it once.
 type Core struct {
 	strs      map[graph.Str]int
+	rootsCap  map[int]bool
 	str       []graph.Str
 	frags     []frag
 	nodes     []node

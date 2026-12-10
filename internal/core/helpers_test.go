@@ -21,6 +21,7 @@ type tf struct {
 	questions  []graph.Question
 	unread     []graph.Unread
 	marks      []graph.Mark
+	notes      []graph.Note
 	coverage   []graph.CoverageEntry
 	noCoverage bool
 }
@@ -223,6 +224,10 @@ func sendOne(t *testing.T, b *graph.Builder, f *tf) {
 	for i := range f.marks {
 		check(fb.Mark(&f.marks[i]))
 		counts.Marks++
+	}
+	for i := range f.notes {
+		check(fb.Note(&f.notes[i]))
+		counts.Notes++
 	}
 	check(fb.Complete(counts))
 }
