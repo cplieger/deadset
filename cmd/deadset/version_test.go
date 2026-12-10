@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"regexp"
+	"runtime/debug"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
@@ -101,4 +102,50 @@ func analyzerVersionPattern(t *testing.T) *regexp.Regexp {
 		t.Fatal("Setup: contract/report.schema.json declares no pattern for analyzer.version")
 	}
 	return regexp.MustCompile(schema.Properties.Analyzer.Properties.Version.Pattern)
+}
+
+// TestTheBuildIdentityFollowsHowTheBuildWasMade pins the identity rule over the
+// build information each way of building the host records.
+func TestTheBuildIdentityFollowsHowTheBuildWasMade(t *testing.T) {
+	t.Parallel()
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	vcs := func(modified string) []debug.BuildSetting {
+		return []debug.BuildSetting{{Key: "vcs", Value: "git"}, {Key: "vcs.revision", Value: sha}, {Key: "vcs.modified", Value: modified}}
+	}
+	for name, one := range map[string]struct {
+		info debug.BuildInfo
+		want string
+	}{
+		"go install of a release tag": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.63"}}, want: "2.0.0-dev.63",
+		},
+		"go install of a pseudo-version": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.62.0.20261210010203-0123456789ab"}}, want: "devel+0123456789ab",
+		},
+		"go build in a clean checkout": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.62.0.20261210010203-0123456789ab"}, Settings: vcs("false")}, want: "devel+" + sha,
+		},
+		"go build in a checkout at a tag": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.63"}, Settings: vcs("false")}, want: "devel+" + sha,
+		},
+		"go build in a dirty checkout": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v2.0.0-dev.62.0.20261210010203-0123456789ab+dirty"}, Settings: vcs("true")}, want: "devel+" + sha + "+dirty",
+		},
+		"a build that records neither": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "(devel)"}}, want: "devel+unknown",
+		},
+		"a build with no version at all": {
+			info: debug.BuildInfo{}, want: "devel+unknown",
+		},
+		"a version with build metadata and no VCS stamp": {
+			info: debug.BuildInfo{Main: debug.Module{Version: "v1.2.3+dirty"}}, want: "devel+unknown",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := buildIdentity(&one.info); got != one.want {
+				t.Errorf("buildIdentity(%+v) = %q, want %q", one.info, got, one.want)
+			}
+		})
+	}
 }

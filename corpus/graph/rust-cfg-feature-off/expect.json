@@ -1,0 +1,8 @@
+{
+  "description": "The only call of helper is in generated code compiled only under a feature the default configuration leaves off, so that reading does not read src/generated.rs. The unread file lowers every finding of its package to possible: helper is not reported at the default minimum, and neither is the other dead function of the package.",
+  "live": [],
+  "findings": [
+    { "code": "DS1002", "ref": "rust://crate#helper", "class": "possible" },
+    { "code": "DS1002", "ref": "rust://crate#lib_only_dead", "class": "possible" }
+  ]
+}

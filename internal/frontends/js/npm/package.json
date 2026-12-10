@@ -1,6 +1,6 @@
 {
   "name": "@cplieger/deadset-ts",
-  "version": "0.1.0",
+  "version": "0.0.0-devel",
   "type": "module",
   "sideEffects": false,
   "description": "Deterministic dead-code analysis for TypeScript, class and type members included",
@@ -21,7 +21,7 @@
     "build": "tsc -p tsconfig.build.json",
     "gen": "node scripts/gen-contract.ts",
     "vendor": "node scripts/vendor-unbash.ts",
-    "prepack": "npm run build",
+    "prepack": "npm run build && node scripts/write-build-id.ts",
     "typecheck": "tsc -p tsconfig.json",
     "typecheck:tests": "tsc -p tsconfig.test.json",
     "test": "vitest --run",
