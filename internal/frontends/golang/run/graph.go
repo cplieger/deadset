@@ -798,10 +798,7 @@ func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
 	case inventory.KindInterface:
 		return vocab.UnusedInterface
 	case inventory.KindInterfaceMethod:
-		if sh.Fixed {
-			return ""
-		}
-		return vocab.UncalledInterfaceMethod
+		return interfaceMethodCode(s, sh)
 	case inventory.KindTypeParam:
 		if sh.TypeParameter {
 			return vocab.UnusedTypeParameter
@@ -821,6 +818,15 @@ func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
 		return vocab.UnusedExported
 	}
 	return vocab.UnusedUnexported
+}
+
+// interfaceMethodCode is DS1202 for an interface method outside a test file
+// that no call site reaches and no method set fixes, else none.
+func interfaceMethodCode(s *inventory.Symbol, sh findings.Shape) vocab.Code {
+	if sh.Fixed || s.InTestFile {
+		return ""
+	}
+	return vocab.UncalledInterfaceMethod
 }
 
 // writable reports whether a declaration is a write-only subject: a

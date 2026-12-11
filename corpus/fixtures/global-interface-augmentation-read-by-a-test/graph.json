@@ -53,15 +53,6 @@
       },
       {
         "from": "ts://@example/target/sheets.test.ts#value",
-        "to": "ts://@example/target/env.d.ts#OwnGlobal",
-        "kind": "runtime",
-        "use": "read",
-        "tier": "caller",
-        "reason": "reference",
-        "test": true
-      },
-      {
-        "from": "ts://@example/target/sheets.test.ts#value",
         "to": "ts://@example/target/env.d.ts#OwnGlobal.read",
         "kind": "runtime",
         "use": "read",
@@ -92,25 +83,7 @@
         ]
       },
       {
-        "ref": "ts://@example/target/env.d.ts#ImportMeta",
-        "reason": "test-reference",
-        "tier": "caller",
-        "caller": "observed",
-        "gives": [
-          "test"
-        ]
-      },
-      {
         "ref": "ts://@example/target/env.d.ts#ImportMeta.glob",
-        "reason": "test-reference",
-        "tier": "caller",
-        "caller": "observed",
-        "gives": [
-          "test"
-        ]
-      },
-      {
-        "ref": "ts://@example/target/env.d.ts#OwnGlobal",
         "reason": "test-reference",
         "tier": "caller",
         "caller": "observed",
@@ -210,9 +183,10 @@
     ],
     "live": [
       "ts://@example/target/env.d.ts#ImportMeta",
-      "ts://@example/target/env.d.ts#OwnGlobal",
       "ts://@example/target/env.d.ts#ownGlobal"
     ],
-    "dead": []
+    "dead": [
+      "ts://@example/target/env.d.ts#OwnGlobal"
+    ]
   }
 }

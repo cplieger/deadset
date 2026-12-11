@@ -107,6 +107,8 @@ interface Fragment {
   readonly held: Set<number>;
   /** The configurations a load by a computed path in this file is compiled under. */
   readonly computed: Set<string>;
+  /** The data members the open retention holds back, by union position. */
+  readonly opened: Set<number>;
 }
 
 /** One edge's propagation: the facts it waits on and the facts it gives. */
@@ -181,6 +183,30 @@ function useOf(use: string): string {
   }
 }
 
+/** The kinds of declaration that are members of a class, an interface, a type or an enum. */
+const MEMBER_KINDS: ReadonlySet<string> = new Set([
+  "method",
+  "class-member",
+  "type-member",
+  "enum-member",
+  "interface-method",
+]);
+
+/**
+ * The kinds the production sweep judges by their own rule, which a test reference does not
+ * hold: a production interface and type parameter only tests name are reported as unused.
+ */
+const KIND_JUDGED: ReadonlySet<string> = new Set(["interface", "type-parameter"]);
+
+/** Whether a production declaration is of a kind {@link KIND_JUDGED} names. */
+function kindJudged(graph: Graph, at: number): boolean {
+  return (
+    graph.test[at] !== true &&
+    graph.support[at] !== true &&
+    KIND_JUDGED.has(graph.symbols[at]?.kind ?? "")
+  );
+}
+
 /** What selects a dead subject's code beside its liveness. */
 interface Shapes {
   readonly deprecated: ReadonlySet<string>;
@@ -200,6 +226,10 @@ interface Shapes {
 function deadCodeOf(graph: Graph, at: number, shapes: Shapes): string {
   const symbol = graph.symbols[at];
   if (symbol === undefined) {
+    return "";
+  }
+  // A member of test code falls with its container, whose finding stands for it.
+  if ((graph.test[at] === true || graph.support[at] === true) && MEMBER_KINDS.has(symbol.kind)) {
     return "";
   }
   const made = graph.made[at];
@@ -278,6 +308,7 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
         marks: [],
         held: new Set(),
         computed: new Set(),
+        opened: new Set(),
       };
       fragments.set(path, fragment);
     }
@@ -397,7 +428,7 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
   // A guessed reference is held by the question its own answer left, not followed.
   graph.out.forEach((edges, from) => {
     for (const edge of edges) {
-      if (edge.guessed) {
+      if (edge.guessed || (edge.test && kindJudged(graph, edge.to))) {
         continue;
       }
       const reference = graph.references[edge.reference];
@@ -425,7 +456,8 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       if (
         !edge.guessed &&
         graph.test[edge.to] !== true &&
-        graph.symbols[edge.to]?.kind !== "file"
+        graph.symbols[edge.to]?.kind !== "file" &&
+        !kindJudged(graph, edge.to)
       ) {
         addRoot(edge.to, "caller", ["test"], "test-reference");
       }
@@ -504,12 +536,10 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       }
     }
   }
-  // The open retention (references-ts.41) holds a data member in the marked view alone, so
-  // its own finding and those of what only it reaches are withheld as at `allow`.
   for (const id of analysis.swept.opened) {
     const at = graph.at(id);
     if (at !== OUTSIDE) {
-      addRoot(at, "mark", ["reached", "used"], "open-retention");
+      fileOf(at)?.opened.add(at);
     }
   }
   // A source module a declaration file beside it types (references-ts.45) is seen only
@@ -656,6 +686,7 @@ function sendFragment(
     };
   });
   const candidates: GraphRecord[] = [];
+  const opened: GraphRecord[] = [];
   for (const at of fragment.places) {
     const symbol = graph.symbols[at];
     const code = deadCodeOf(graph, at, shapes);
@@ -708,6 +739,7 @@ function sendFragment(
       }
     }
     codes.sort(([a], [b]) => bytewise(a, b));
+    const first = candidates.length;
     for (const [code, condition] of codes) {
       candidates.push({
         type: "candidate",
@@ -717,6 +749,20 @@ function sendFragment(
         site,
         ...(code === "DS1103" ? { details } : {}),
         condition,
+      });
+    }
+    // The open retention (references-ts.41) withholds a data member's own findings in the
+    // marked view, as at `allow`, and holds nothing, so what falls with it stays dead.
+    if (fragment.opened.has(at)) {
+      opened.push({
+        type: "mark",
+        codes: [],
+        candidates: candidates.slice(first).map((_one, i) => first + i),
+        record: site,
+        text: names.of(symbol.ref),
+        mechanism: names.of("open-retention"),
+        reason: names.of("open-retention"),
+        exact: false,
       });
     }
   }
@@ -774,6 +820,7 @@ function sendFragment(
     ...candidates,
     ...questions,
     ...fragment.marks,
+    ...opened,
     ...notes,
   ]) {
     send(record);
@@ -789,7 +836,7 @@ function sendFragment(
       candidates: candidates.length,
       questions: questions.length,
       unread: 0,
-      marks: fragment.marks.length,
+      marks: fragment.marks.length + opened.length,
       notes: notes.length,
     },
   });

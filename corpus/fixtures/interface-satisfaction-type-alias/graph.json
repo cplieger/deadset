@@ -70,16 +70,6 @@
         ]
       },
       {
-        "ref": "ts://@example/target/main.ts#Shape.kind",
-        "reason": "open-retention",
-        "tier": "mark",
-        "caller": "observed",
-        "gives": [
-          "reached",
-          "used"
-        ]
-      },
-      {
         "ref": "ts://@example/target/main.ts#Square.area",
         "reason": "interface-satisfaction",
         "tier": "exemption",
@@ -93,16 +83,6 @@
         "ref": "ts://@example/target/main.ts#Square.kind",
         "reason": "interface-satisfaction",
         "tier": "exemption",
-        "caller": "observed",
-        "gives": [
-          "reached",
-          "used"
-        ]
-      },
-      {
-        "ref": "ts://@example/target/main.ts#Square.kind",
-        "reason": "open-retention",
-        "tier": "mark",
         "caller": "observed",
         "gives": [
           "reached",

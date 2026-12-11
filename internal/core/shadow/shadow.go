@@ -27,10 +27,17 @@ import (
 
 // The classes of a row. Superset is a fail-closed superset change: the core
 // reports less, at a lower confidence, or with a deletion it vetoes, so its
-// answer is at least as safe. Unclassified is any other difference, which
+// answer is at least as safe. Listed is a component-root difference of a
+// finding both sides report at one confidence: it adds no finding and
+// raises none, and the switch's report differential compares the field and
+// blocks until it is resolved. Duplicate is one subject both sides report
+// dead under two codes of one fixability, the core's at no higher
+// confidence: the two rules that pick the code disagreed. Unclassified is any other difference, which
 // fails the shadow until it is fixed or explained.
 const (
 	Superset     = "fail-closed-superset"
+	Listed       = "listed-for-switch"
+	Duplicate    = "explained-duplicate"
 	Unclassified = "unclassified"
 )
 
@@ -207,9 +214,10 @@ func Compare(target, language string, report []byte, r *core.Result, off func(co
 	}
 	got := map[[3]string]finding{}
 	findings := r.Findings()
+	withheld := withheldComponents(findings, off)
 	for i := range findings {
 		f := &findings[i]
-		if f.Marked && !off(f.Code) {
+		if f.Marked && !off(f.Code) && !withheld[f.Component] {
 			kind, _ := vocab.KindOf(vocab.Code(f.Code))
 			got[keyOf(f.Code, f.Ref.Value, f.Path, int(f.Line))] = finding{confidence: string(f.Confidence), root: f.Root, deletable: f.Deletable && kind.Fixability == vocab.Deletable}
 		}
@@ -228,7 +236,78 @@ func Compare(target, language string, report []byte, r *core.Result, off func(co
 			rows = append(rows, fields(&row, o, g, falls(k[0]))...)
 		}
 	}
+	recoded(rows, old, got)
 	return rows, nil
+}
+
+// pairRecoded classes rows g (only the report's) and a (only the core's) as
+// Duplicate when their codes share a fixability and the core's confidence is
+// no higher.
+func pairRecoded(rows []Row, g, a int, old, got map[[3]string]finding) {
+	o, c := old[[3]string{rows[g].Code, rows[g].Ref, rows[g].Site}], got[[3]string{rows[a].Code, rows[a].Ref, rows[a].Site}]
+	ko, _ := vocab.KindOf(vocab.Code(rows[g].Code))
+	kc, _ := vocab.KindOf(vocab.Code(rows[a].Code))
+	if ko.Fixability != kc.Fixability || rank(c.confidence) > rank(o.confidence) {
+		return
+	}
+	reason := "the sweeps pick another code for one dead subject at no higher confidence: " + rows[g].Code + " in the report, " + rows[a].Code + " in the core"
+	rows[a].Class, rows[a].Reason = Duplicate, reason
+	rows[g].Class, rows[g].Reason = Duplicate, reason
+}
+
+// recoded classes as Duplicate each pair of reported rows on one subject
+// and site where the report holds one dead-declaration code and the core
+// another of the same fixability, at no higher a confidence.
+func recoded(rows []Row, old, got map[[3]string]finding) {
+	type at struct{ ref, site string }
+	only := map[at][]int{}
+	for i := range rows {
+		if r := &rows[i]; r.Field == fieldReported && falls(r.Code) && r.Ref != "" {
+			only[at{r.Ref, r.Site}] = append(only[at{r.Ref, r.Site}], i)
+		}
+	}
+	for _, ix := range only {
+		gone, added := splitReported(rows, ix)
+		for _, a := range added {
+			for _, g := range gone {
+				pairRecoded(rows, g, a, old, got)
+			}
+		}
+	}
+}
+
+// splitReported splits row indexes ix into the rows only the report holds
+// and those only the core holds.
+func splitReported(rows []Row, ix []int) (gone, added []int) {
+	for _, i := range ix {
+		if rows[i].Old == "yes" {
+			gone = append(gone, i)
+		} else {
+			added = append(added, i)
+		}
+	}
+	return gone, added
+}
+
+// withheldComponents is each component a withheld finding about one of its
+// root members withholds whole, as the host's dials do: a record or a
+// severity that withholds a root withholds what falls with it. A root
+// another finding stands for, a test of dead code, is not withheld.
+func withheldComponents(findings []core.Finding, off func(code string) bool) map[int]bool {
+	standing := map[int]bool{}
+	for i := range findings {
+		if f := &findings[i]; f.Marked && !off(f.Code) {
+			standing[f.Node] = true
+		}
+	}
+	out := map[int]bool{}
+	for i := range findings {
+		f := &findings[i]
+		if f.Published && f.Root && f.Component >= 0 && ((!f.Marked && !standing[f.Node]) || off(f.Code)) {
+			out[f.Component] = true
+		}
+	}
+	return out
 }
 
 // reported is every finding of a report the core decides, by its key.
@@ -268,7 +347,9 @@ func fields(row *Row, o, g finding, falls bool) []Row {
 		rows = append(rows, classed(row, fieldConfidence, o.confidence, g.confidence, rank(g.confidence) < rank(o.confidence)))
 	}
 	if falls && o.root != g.root {
-		rows = append(rows, classed(row, "component-root", strconv.FormatBool(o.root), strconv.FormatBool(g.root), false))
+		r := classed(row, "component-root", strconv.FormatBool(o.root), strconv.FormatBool(g.root), false)
+		r.Class, r.Reason = Listed, "the component this finding roots differs; no finding is added and no confidence rises"
+		rows = append(rows, r)
 	}
 	if o.deletable != g.deletable {
 		rows = append(rows, classed(row, fieldDeletable, strconv.FormatBool(o.deletable), strconv.FormatBool(g.deletable), !g.deletable))

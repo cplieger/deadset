@@ -40,9 +40,13 @@ var views = [2]uint8{tierExemption, tierMark}
 // fired reports whether adjacency entry i is a use in the view: the source
 // holds, at the view's tier or stronger, a fact the edge fires on other than
 // held, and every fact its when names. A held source counts no use, so a
-// question's hold never makes a candidate look referenced.
+// question's hold never makes a candidate look referenced. A library's
+// published API uses what it references, as an outside caller reaches it.
 func (r *Result) fired(src, i int, limit uint8) bool {
 	e := &r.c.edges[r.csrAttr[i]]
+	if r.apiReach(src, e) {
+		return true
+	}
 	for w := range nfacts {
 		if e.when.has(w) && r.tier[src*nfacts+w] > limit {
 			return false
@@ -54,6 +58,12 @@ func (r *Result) fired(src, i int, limit uint8) bool {
 		}
 	}
 	return false
+}
+
+// apiReach reports whether edge e leaves a node a hypothetical root names
+// and fires on reached, which an outside caller of the API does.
+func (r *Result) apiReach(src int, e *edge) bool {
+	return src < r.nreal && r.exposed[src] && !e.synthetic && e.fires.has(factReached) && (e.when == 0 || e.when == 1<<factReached)
 }
 
 // counts is the use counts of every ref in need, per view, from the edges
@@ -279,7 +289,7 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 		if c.str[k.code].Value == testOfDeadCode {
 			return !r.production(k.node, limit)
 		}
-		return r.testOnly(k.node, limit)
+		return !r.isTest(k.node) && r.testOnly(k.node, limit)
 	case graph.OpNoUse, graph.OpHasUse, graph.OpNoOutsideUse, graph.OpResultsDiscarded:
 		return r.usePredicate(k, p, limit, uc)
 	case graph.OpCallersComplete:

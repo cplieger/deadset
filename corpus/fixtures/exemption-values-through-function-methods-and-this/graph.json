@@ -272,16 +272,6 @@
       },
       {
         "ref": "ts://@example/target/src/main.ts#Record.key",
-        "reason": "open-retention",
-        "tier": "mark",
-        "caller": "observed",
-        "gives": [
-          "reached",
-          "used"
-        ]
-      },
-      {
-        "ref": "ts://@example/target/src/main.ts#Record.key",
         "reason": "serialization-contract",
         "tier": "exemption",
         "caller": "observed",
