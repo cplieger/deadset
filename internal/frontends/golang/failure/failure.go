@@ -56,7 +56,7 @@ var fixes = map[string]string{
 	vocab.RunUnreportablePath:          "run from a directory that holds the target, or analyze a target that holds the configuration",
 	vocab.RunMissingToolchain:          "install Go, or put the directory that holds its go command on PATH",
 	vocab.RunInterruptedRun:            "run it again without interrupting it",
-	vocab.RunUnreadableSource:          "run it again with fewer analyses at once on the machine, or with a higher limit on open files and processes",
+	vocab.RunUnreadableSource:          "run it again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes",
 	vocab.RunProductFault:              "reinstall " + product + ", and report the fault to its maintainers if a reinstalled " + product + " fails the same way",
 }
 
