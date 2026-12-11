@@ -48,5 +48,9 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "TestPublished", "dead": "Live", "reason": { "root": "test" }, "languages": ["go"] },
+    { "live": "TestPublished", "dead": "Live", "reason": { "root": "test-runner" }, "languages": ["ts"] }
   ]
 }

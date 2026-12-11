@@ -23,10 +23,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// graphFile is the file of a fixture holding, per language, the graph its
-// front end must emit.
-const graphFile = "graph.json"
-
 // graphUpdate, set, rewrites each fixture's graph.json entry from what its
 // front end emits, keeping its live and dead lists; the diff is then reviewed.
 const graphUpdate = "DEADSET_GRAPH_UPDATE"
@@ -98,7 +94,7 @@ func TestGraphConformance(t *testing.T) {
 	byLanguage := map[string][]string{}
 	wants := map[[2]string]graphWant{}
 	for _, f := range fixtures {
-		raw, err := fs.ReadFile(contract.Corpus(), path.Join(corpus.FixturesDir, f.Name, graphFile))
+		raw, err := fs.ReadFile(contract.Corpus(), path.Join(corpus.FixturesDir, f.Name, corpus.GraphFile))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -109,11 +105,11 @@ func TestGraphConformance(t *testing.T) {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&per); err != nil {
-			t.Fatalf("%s/%s: %v", f.Name, graphFile, err)
+			t.Fatalf("%s/%s: %v", f.Name, corpus.GraphFile, err)
 		}
 		for language, want := range per {
 			if !slices.Contains(f.Expect.Languages, language) {
-				t.Errorf("%s/%s names %s, which the fixture does not render", f.Name, graphFile, language)
+				t.Errorf("%s/%s names %s, which the fixture does not render", f.Name, corpus.GraphFile, language)
 			}
 			byLanguage[language] = append(byLanguage[language], f.Name)
 			wants[[2]string{language, f.Name}] = want
@@ -135,10 +131,14 @@ func TestGraphConformance(t *testing.T) {
 	}
 }
 
-// emitted is one front end's transfer of a fixture, solved by the core.
+// emitted is one front end's transfer of a fixture, solved by the core, the
+// refs of the nodes whose first span starts at each path and line, and each
+// fragment's input record by package and reading.
 type emitted struct {
 	got    graphWant
 	result *core.Result
+	sites  map[string][]string
+	inputs map[[2]string]graph.Inputs
 }
 
 func checkGraph(t *testing.T, fixture *corpus.Fixture, language string, want graphWant) {
@@ -197,6 +197,13 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 	if err != nil {
 		return nil, err
 	}
+	return emitRendered(t, dir, options, language, nil)
+}
+
+// emitRendered is emitGraph over a fixture rendered into dir with options,
+// the analyzer run with env added to its environment.
+func emitRendered(t *testing.T, dir string, options []string, language string, env []string) (*emitted, error) {
+	t.Helper()
 	transfer := filepath.Join(dir, "graph.frames")
 	args := append([]string{"analyze"}, options...)
 	args = append(args, "--report="+filepath.Join(dir, "report.json"), "--graph-transfer="+transfer)
@@ -209,7 +216,7 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 	}
 	cmd := exec.CommandContext(t.Context(), commands[language], args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), corpus.HostEnvironment...)
+	cmd.Env = slices.Concat(cmd.Environ(), corpus.HostEnvironment, env)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
@@ -236,8 +243,17 @@ func foldTransfer(transfer, language string) (*emitted, error) {
 	}
 	c := core.New()
 	var got graphWant
+	sites := map[string][]string{}
+	inputs := map[[2]string]graph.Inputs{}
 	b := graph.NewBuilder(language, func(f *graph.Built) error {
 		got.add(f)
+		inputs[[2]string{f.Fragment.Key.Package.Value, f.Fragment.Key.Reading.Value}] = f.Fragment.Inputs
+		for _, n := range f.Nodes {
+			if len(n.Spans) > 0 {
+				at := siteKey(f.Names[n.Spans[0].Path].Value, n.Spans[0].Line)
+				sites[at] = append(sites[at], f.Names[n.Ref].Value)
+			}
+		}
 		return c.Fold(f)
 	})
 	if err := frontend.Feed(b, payloads); err != nil {
@@ -269,8 +285,11 @@ func foldTransfer(transfer, language string) (*emitted, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &emitted{got: got, result: r}, nil
+	return &emitted{got: got, result: r, sites: sites, inputs: inputs}, nil
 }
+
+// siteKey is the key of a path and line in emitted.sites.
+func siteKey(path string, line uint32) string { return fmt.Sprintf("%s:%d", path, line) }
 
 // add records one fragment's edges, roots and candidates by public ref.
 func (g *graphWant) add(f *graph.Built) {
@@ -318,7 +337,7 @@ func writeGraphWant(t *testing.T, fixture, language string, want graphWant, got 
 	if err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(root, filepath.FromSlash(corpus.FixturesDir), fixture, graphFile)
+	file := filepath.Join(root, filepath.FromSlash(corpus.FixturesDir), fixture, corpus.GraphFile)
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)

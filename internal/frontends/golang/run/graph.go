@@ -120,6 +120,7 @@ type emission struct {
 	frags     map[fragKey]*fragOut
 	generated map[string]bool
 	digests   map[string]string
+	listings  map[string]string
 	ids       map[inventory.SymbolID]int
 	tested    map[inventory.SymbolID][]string
 	bound     [][]facts.Binding
@@ -139,7 +140,7 @@ type unseenCode struct {
 
 func newEmission(f *Findings) *emission {
 	e := &emission{
-		f: f, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{},
+		f: f, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{}, listings: map[string]string{},
 		ids: make(map[inventory.SymbolID]int, len(f.Merged.Symbols)), nconfig: len(f.Configurations),
 	}
 	for i := range f.Merged.Symbols {
@@ -263,7 +264,7 @@ func (e *emission) typeError(skip *roots.TypeErrorSkip, c int) {
 }
 
 func compareQuestions(a, b graph.Question) int {
-	return cmp.Or(cmp.Compare(a.Site.Line, b.Site.Line), cmp.Compare(a.Site.Path, b.Site.Path), slices.Compare(a.Nodes, b.Nodes))
+	return cmp.Or(cmp.Compare(a.Site.Line, b.Site.Line), cmp.Compare(uint32(a.Site.Path), uint32(b.Site.Path)), slices.Compare(a.Nodes, b.Nodes))
 }
 
 // testedBy is, for each test the matrix roots, the refs of the production
@@ -986,18 +987,29 @@ func sortedCaps(caps []graph.Cap, n *names) []graph.Cap {
 }
 
 // inputs is a fragment's input record: the files its nodes are written in
-// with their digests, and the configuration's platform and tags.
+// with their digests, the listing of each directory holding one, and the
+// configuration's platform and tags. GOFLAGS is no input: the front end
+// replaces it for every go command it runs.
 func (e *emission) inputs(fo *fragOut, cfg *load.Configuration) graph.Inputs {
 	in := graph.Inputs{FrontEnd: graph.Text(frontEndName), Conventions: graph.Text("1"), Reusable: true}
 	var files []string
 	for _, i := range fo.symbols {
-		if f := e.f.Merged.Symbols[i].File; f != "" && !slices.Contains(files, f) {
+		if f := e.f.Merged.Symbols[i].File; f != "" && !scope.Listed(files, f) {
 			files = append(files, f)
 		}
 	}
-	slices.Sort(files)
+	slices.SortFunc(files, scope.Order)
 	for _, f := range files {
 		in.Files = append(in.Files, graph.FileDigest{Path: graph.Bytes(f), SHA256: e.digest(f)})
+	}
+	var dirs []string
+	for _, f := range files {
+		if d := filepath.ToSlash(filepath.Dir(filepath.FromSlash(f))); !scope.Listed(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	for _, d := range dirs {
+		in.Lookups = append(in.Lookups, graph.Lookup{Kind: graph.Text("listing"), Path: graph.Bytes(d), Outcome: graph.Text(e.listing(d))})
 	}
 	in.Settings = []graph.Setting{{Key: graph.Text("GOARCH"), Value: graph.Bytes(cfg.Arch)}, {Key: graph.Text("GOOS"), Value: graph.Bytes(cfg.OS)}}
 	for _, t := range cfg.Tags {
@@ -1016,6 +1028,22 @@ func (e *emission) digest(path string) string {
 	sum := sha256.Sum256(data)
 	e.digests[path] = hex.EncodeToString(sum[:])
 	return e.digests[path]
+}
+
+// listing is the hex sha256 of a target-relative directory's entry names,
+// one per line in order, or of nothing where it cannot be read, so a file
+// added beside the package's files changes it.
+func (e *emission) listing(dir string) string {
+	if l, ok := e.listings[dir]; ok {
+		return l
+	}
+	entries, _ := os.ReadDir(filepath.Join(e.f.Root, filepath.FromSlash(dir)))
+	h := sha256.New()
+	for _, entry := range entries {
+		h.Write([]byte(entry.Name() + "\n"))
+	}
+	e.listings[dir] = hex.EncodeToString(h.Sum(nil))
+	return e.listings[dir]
 }
 
 // coverage is one loaded entry per fragment, and the readings the plan
@@ -1154,7 +1182,8 @@ func identityOf(fo *fragOut, role graph.Role, b *facts.Binding) *graph.Boundary 
 // protoName is the proto full name a proto:// reference of namespace ns
 // spells: the package and the fragment, and pkg.Svc/Method for an RPC.
 func protoName(ns, ref string) string {
-	pkg, fragment, _ := strings.Cut(strings.TrimPrefix(ref, "proto://"), "#")
+	_, ref, _ = strings.Cut(ref, "://")
+	pkg, fragment, _ := strings.Cut(ref, "#")
 	if i := strings.LastIndexByte(fragment, '.'); ns == "rpc" && i >= 0 {
 		fragment = fragment[:i] + "/" + fragment[i+1:]
 	}

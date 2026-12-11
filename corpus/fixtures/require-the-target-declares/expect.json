@@ -29,5 +29,6 @@
       "symbol": "calledOnlyByDead",
       "liveness_relation": "reachability"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "require", "dead": "deadCaller", "reason": { "root": "manifest-entry" } }]
 }

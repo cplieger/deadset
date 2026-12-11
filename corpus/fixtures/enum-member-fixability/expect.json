@@ -133,5 +133,6 @@
       "symbol": "Tier.Top",
       "report": "none"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "Phase.Running", "dead": "Spare", "reason": { "root": "manifest-entry" } }]
 }

@@ -1,0 +1,36 @@
+The Go rendering: an application whose entry calls a function each platform
+declares, of which only the windows one calls a function every configuration
+declares, beside a function nothing calls.
+
+-- fixture.json --
+{
+  "configurations": ["linux-amd64", "windows-amd64"],
+  "symbols": {
+    "flush": { "file": "target/flush.go", "line": 4 },
+    "spare": { "file": "target/flush.go", "line": 7 }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { run() }
+-- target/run_linux.go --
+package main
+
+func run() {}
+-- target/run_windows.go --
+package main
+
+func run() { flush() }
+-- target/flush.go --
+package main
+
+// flush is called by the windows run alone.
+func flush() {}
+
+// spare is called by nothing.
+func spare() {}

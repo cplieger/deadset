@@ -12,5 +12,6 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "tableSize", "dead": "lateSize", "reason": { "exemption": "generated-file" } }]
 }

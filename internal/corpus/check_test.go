@@ -516,6 +516,38 @@ func TestCheckFixtureRefuses(t *testing.T) {
 			wantMsg: `name = "other"`,
 		},
 		{
+			name: "application_with_graph_names_no_witness",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`"library"`), []byte(`"application"`), 1)
+				m["corpus/fixtures/planted/graph.json"] = &fstest.MapFile{Data: []byte(`{}`)}
+			},
+			wantMsg: ErrMissingWitness.Error() + " for [go ts]",
+		},
+		{
+			name: "witness_live_names_a_reported_row",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
+					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root":"consumer"}}]}`), 1)
+			},
+			wantMsg: `witness live names "DeadExport", want a row reporting none`,
+		},
+		{
+			name: "witness_dead_names_a_row_reporting_none",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
+					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root":"consumer"}}]}`), 1)
+			},
+			wantMsg: `witness dead names "UsedByConsumer", want a row reporting a dead declaration`,
+		},
+		{
+			name: "witness_exemption_outside_the_vocabulary",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
+					[]byte(`],"witnesses":[{"live":"UsedByConsumer","dead":"DeadExport","reason":{"exemption":"no-such-class"}}]}`), 1)
+			},
+			wantMsg: `witness reason exemption = "no-such-class"`,
+		},
+		{
 			name:    "listed_rendering_missing",
 			mutate:  func(m fstest.MapFS) { delete(m, "corpus/fixtures/planted/go.txtar") },
 			wantMsg: `rendering "go" listed but unreadable`,

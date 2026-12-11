@@ -41,5 +41,6 @@
       "symbol": "testClock",
       "report": "none"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "testClock", "dead": "deadOnly", "reason": { "root": "test-runner" } }]
 }

@@ -25,5 +25,6 @@
       "symbol": "IconsCount",
       "report": "none"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "ThemeVersion", "dead": "IconsDefault", "reason": { "root": "manifest-entry" } }]
 }

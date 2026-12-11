@@ -24,10 +24,12 @@ const (
 	ManifestSchemaPath = "corpus/fixture.schema.json"
 	FixturesDir        = "corpus/fixtures"
 	ExpectFile         = "expect.json"
+	GraphFile          = "graph.json"
 	ManifestFile       = "fixture.json"
 	TargetDir          = "target"
 	InstalledDir       = "installed"
 	reportNone         = "none"
+	targetApplication  = "application"
 )
 
 // Document is corpus/corpus.json.
@@ -97,6 +99,7 @@ type Expectation struct {
 	Description            string                           `json:"description"`
 	Pending                string                           `json:"pending"`
 	MinConfidence          string                           `json:"min_confidence"`
+	GeneratedFiles         string                           `json:"generated_files"`
 	ConsumerTests          string                           `json:"consumer_tests"`
 	Languages              []string                         `json:"languages"`
 	Rules                  []string                         `json:"rules"`
@@ -113,6 +116,33 @@ type Expectation struct {
 	DisabledConventions    []string                         `json:"disabled_conventions"`
 	DisabledExemptions     []DisabledExemption              `json:"disabled_exemptions"`
 	Expect                 []Row                            `json:"expect"`
+	Witnesses              []Witness                        `json:"witnesses"`
+}
+
+// Witness is a fixture's independent answer for the core: a subject the
+// analysis must hold live, a dead neighbour, and the reason the live one is
+// held, which the runner checks against the core's explanation; one naming
+// Languages applies to those renderings alone.
+type Witness struct {
+	Reason    WitnessReason `json:"reason"`
+	Live      string        `json:"live"`
+	Dead      string        `json:"dead"`
+	Languages []string      `json:"languages"`
+}
+
+// AppliesTo reports whether the witness is answered by the rendering of
+// language.
+func (w *Witness) AppliesTo(language string) bool {
+	return len(w.Languages) == 0 || slices.Contains(w.Languages, language)
+}
+
+// WitnessReason is what holds a witness's live subject, exactly one of: the
+// class of the root its explanation starts at, the exemption class of that
+// root, or the role of a boundary endpoint the explanation crosses.
+type WitnessReason struct {
+	Root      string `json:"root,omitempty"`
+	Exemption string `json:"exemption,omitempty"`
+	Boundary  string `json:"boundary,omitempty"`
 }
 
 // The facts a closed_world member may name.

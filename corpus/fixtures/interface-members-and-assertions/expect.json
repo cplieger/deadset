@@ -57,5 +57,6 @@
         "root": false
       }
     }
-  ]
+  ],
+  "witnesses": [{ "live": "CalledMethod", "dead": "UnusedInterface", "reason": { "root": "main" } }]
 }

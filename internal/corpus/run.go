@@ -433,6 +433,9 @@ func configOf(expect *Expectation, manifest *Manifest, language string) ([]byte,
 	if expect.MinConfidence != "" {
 		analysis["min_confidence"] = expect.MinConfidence
 	}
+	if expect.GeneratedFiles != "" {
+		analysis["generated_files"] = expect.GeneratedFiles
+	}
 	if expect.ConsumerTests != "" {
 		analysis["consumer_tests"] = expect.ConsumerTests
 	}

@@ -34,5 +34,6 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "count", "dead": "dead", "reason": { "root": "type-error" } }]
 }

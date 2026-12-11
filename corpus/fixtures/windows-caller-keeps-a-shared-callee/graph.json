@@ -1,0 +1,85 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#run",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#run",
+        "to": "go://example.com/app#flush",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/app#flush",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#flush",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#run",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#run",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#spare",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#spare",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/app",
+        "configuration": "windows-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/app#flush"
+    ],
+    "dead": [
+      "go://example.com/app#spare"
+    ]
+  }
+}

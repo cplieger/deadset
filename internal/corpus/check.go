@@ -41,6 +41,10 @@ const missingConsumerClass = "missing-consumer"
 // declares.
 const edgesDocumentPath = TargetDir + "/" + vocab.EdgesFileName
 
+// ErrMissingWitness is the defect of a fixture whose graph the per-front-end
+// conformance holds and whose rows name a witness pair, but which names none.
+var ErrMissingWitness = errors.New("fixture names no witness")
+
 // Check holds every fixture of the corpus in fsys to the corpus format and to the
 // Contract's vocabularies, and each cited rule id to the analysis pages. It names
 // every defect, prefixed with the fixture it is in.
@@ -171,6 +175,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, documentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
 		}
 	}
+	errs = append(errs, checkWitnesses(fsys, fixture, env.exemptions)...)
 	return fixture, errors.Join(errs...)
 }
 
@@ -191,6 +196,87 @@ func checkExpectation(expect *Expectation, env *environment) []error {
 	errs = append(errs, checkLivenessRelation(expect)...)
 	errs = append(errs, checkDisabledExemptions(expect, env.exemptionLanguages)...)
 	return errs
+}
+
+// checkWitnesses holds each witness to checkWitness, and a fixture that
+// carries a graph file to a witness for each language unwitnessed names.
+func checkWitnesses(fsys fs.FS, fixture *Fixture, exemptions []string) []error {
+	var matrices [][]string
+	for _, rendering := range fixture.Renderings {
+		if len(rendering.Manifest.Configurations) > 0 {
+			matrices = append(matrices, rendering.Manifest.Configurations)
+		}
+	}
+	expect := &fixture.Expect
+	rows := map[string]*Row{}
+	for i := range expect.Expect {
+		rows[expect.Expect[i].Symbol] = &expect.Expect[i]
+	}
+	var errs []error
+	for i := range expect.Witnesses {
+		errs = append(errs, checkWitness(&expect.Witnesses[i], rows, expect.Languages, exemptions, matrices)...)
+	}
+	if _, err := fs.Stat(fsys, path.Join(FixturesDir, fixture.Name, GraphFile)); err == nil {
+		if missing := unwitnessed(expect, matrices); len(missing) > 0 {
+			errs = append(errs, fmt.Errorf("%w for %v: the fixture carries %s and rows a witness can name", ErrMissingWitness, missing, GraphFile))
+		}
+	}
+	return errs
+}
+
+// checkWitness holds a witness's live name to a row reporting none, its dead
+// name to a row deadWitness accepts, its languages to the fixture's and an
+// exemption reason to the exemption vocabulary.
+func checkWitness(w *Witness, rows map[string]*Row, languages, exemptions []string, matrices [][]string) []error {
+	var errs []error
+	if row, ok := rows[w.Live]; !ok || row.Report != reportNone {
+		errs = append(errs, fmt.Errorf("%s witness live names %q, want a row reporting %s", ExpectFile, w.Live, reportNone))
+	}
+	if row, ok := rows[w.Dead]; !ok || !deadWitness(row, matrices) {
+		errs = append(errs, fmt.Errorf("%s witness dead names %q, want a row reporting a dead declaration in every configuration", ExpectFile, w.Dead))
+	}
+	if e := w.Reason.Exemption; e != "" && !slices.Contains(exemptions, e) {
+		errs = append(errs, fmt.Errorf("%w: witness reason exemption = %q, want one of %v", errOutsideVocabulary, e, exemptions))
+	}
+	for _, language := range w.Languages {
+		if !slices.Contains(languages, language) {
+			errs = append(errs, fmt.Errorf("%w: witness of %s names %s, which the fixture does not list", errOutsideVocabulary, w.Live, language))
+		}
+	}
+	return errs
+}
+
+// deadWitness reports whether a row says its subject is dead in production:
+// it reports a declaration finding that does not hold its subject live, in
+// every configuration of each rendering's matrix, since a finding of some
+// configurations is judged per configuration where the core judges one ref
+// across them.
+func deadWitness(row *Row, matrices [][]string) bool {
+	kind, live := vocab.KindOf(vocab.Code(row.Report))
+	every := len(row.Configurations) == 0 || !slices.ContainsFunc(matrices, func(m []string) bool { return !slices.Equal(m, row.Configurations) })
+	return live && kind.Subject == vocab.SubjectDeclaration && !kind.HoldsLive && every
+}
+
+// unwitnessed is the languages of a fixture no witness applies to, where its
+// rows name a witness pair, a row reporting none and a row deadWitness
+// accepts, in an application. In a library a row reporting none may be
+// published API, which no observed caller holds.
+func unwitnessed(expect *Expectation, matrices [][]string) []string {
+	application := expect.TargetKind.One == targetApplication
+	if per := expect.TargetKind.PerLanguage; per != nil {
+		application = !slices.ContainsFunc(expect.Languages, func(l string) bool { k, ok := per[l]; return ok && k != targetApplication })
+	}
+	var live, dead bool
+	for i := range expect.Expect {
+		live = live || expect.Expect[i].Report == reportNone
+		dead = dead || deadWitness(&expect.Expect[i], matrices)
+	}
+	if !application || !live || !dead {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(expect.Languages), func(l string) bool {
+		return slices.ContainsFunc(expect.Witnesses, func(w Witness) bool { return w.AppliesTo(l) })
+	})
 }
 
 // checkDisabledExemptions holds each class a fixture switches off to the
@@ -562,6 +648,8 @@ func checkSetupFailure(expect *Expectation) []error {
 		"notes":                   len(expect.Notes) != 0,
 		"conventions_applied":     len(expect.ConventionsApplied) != 0,
 		"min_confidence":          expect.MinConfidence != "",
+		"generated_files":         expect.GeneratedFiles != "",
+		"witnesses":               len(expect.Witnesses) != 0,
 		"consumer_tests":          expect.ConsumerTests != "",
 		"entry_files":             len(expect.EntryFiles) != 0,
 		"disabled_conventions":    len(expect.DisabledConventions) != 0,

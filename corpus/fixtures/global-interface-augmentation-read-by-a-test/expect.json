@@ -33,5 +33,6 @@
         "root": true
       }
     }
-  ]
+  ],
+  "witnesses": [{ "live": "ImportMeta", "dead": "OwnGlobal", "reason": { "root": "global-augmentation" } }]
 }

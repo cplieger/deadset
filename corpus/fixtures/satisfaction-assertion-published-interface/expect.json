@@ -76,5 +76,6 @@
       "reachability_class": "certain",
       "symbol_kind": "interface-method"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "PublishedAssertion", "dead": "UnexportedInterfaceMethod", "reason": { "exemption": "interface-satisfaction" } }]
 }

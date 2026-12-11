@@ -60,5 +60,6 @@
         "serialization-contract"
       ]
     }
-  ]
+  ],
+  "witnesses": [{ "live": "ByCall.connectedCallback", "dead": "ByLeft.connectedCallback", "reason": { "exemption": "framework-lifecycle" } }]
 }

@@ -22,5 +22,6 @@
       "symbol_kind": "method",
       "liveness_relation": "reference-counting"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "Area", "dead": "Spare", "reason": { "exemption": "interface-satisfaction" } }]
 }
