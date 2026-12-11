@@ -69,6 +69,11 @@ describe(`the convention rows against their starters (${MODE})`, () => {
       const installed = JSON.parse(
         readFileSync(join(project, "node_modules", starter.package, "package.json"), "utf8"),
       ) as { version: string };
+      if (MODE !== "latest") {
+        expect(installed.version, `row ${starter.row}: ${starter.package} is not at its pin`).toBe(
+          versions.framework,
+        );
+      }
       expect(
         report.conventions_applied.map((one) => one.name),
         `row ${starter.row} did not apply to its starter, ${starter.package} ${installed.version} installed`,
