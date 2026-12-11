@@ -20,6 +20,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/draws"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/modproxy"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
@@ -176,7 +177,7 @@ func (l layout) prepare(t *testing.T, root string) (outside string) {
 		linkTo(outside)(t, filepath.Join(root, "p", "o"))
 	}
 	if l.replace == 2 {
-		tidyFromCache(t, root, cacheEntry{path: "example.com/b", version: "v1.2.0", files: map[string]string{
+		tidyFromCache(t, root, modproxy.Module{Path: "example.com/b", Version: "v1.2.0", Files: map[string]string{
 			"go.mod": "module example.com/b\n\ngo 1.22\n", "q/q.go": "package q\n\nimport _ \"example.com/b/r\"\n", "r/r.go": "package r\n",
 		}})
 	}

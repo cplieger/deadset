@@ -7,6 +7,8 @@ import (
 	"go/token"
 	"path/filepath"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 )
 
 // namesChecked is whether [Root.Parse] fails the run on a file parsed by a name
@@ -48,7 +50,11 @@ func (r Root) Parse(fset *token.FileSet, path string, src []byte, mode parser.Mo
 		r.saw(path)
 	}
 	if src == nil {
-		return parser.ParseFile(fset, path, nil, mode)
+		read, err := exhaust.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		src = read
 	}
 	return parser.ParseFile(fset, path, src, mode)
 }

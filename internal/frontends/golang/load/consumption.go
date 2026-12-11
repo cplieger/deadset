@@ -343,8 +343,9 @@ func (a *asker) decide(role moduleRole, m *discoveredModule, workspace string) (
 // go command cannot list its module graph: a build of it may still compile, the
 // go command fetching a newer toolchain or a module the offline run cannot. A
 // refusal of the machine ([exhaust.Is]), such as a go command past the process's
-// file limit that does not start, is no answer, and its error ends the run: an
-// unknown answer there would make the report depend on how loaded the host is.
+// file limit that does not start, is no answer: its error stops the load at once,
+// where the refusal [Topology.consumes] recorded would end the run only once the
+// load is over.
 func (a *asker) ask(m *discoveredModule, workspace string) (answer, error) {
 	if m.File == nil || m.FileErr != nil || workspace != workspaceOff && a.top.workspaceRead(workspace) != "" {
 		return answer{unknown: true}, nil
