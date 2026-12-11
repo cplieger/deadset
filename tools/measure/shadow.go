@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -42,6 +43,7 @@ exec %s "$@"
 type shadowTarget struct {
 	Name   string `json:"name"`
 	Source string `json:"source"`
+	SHA    string `json:"sha"`
 }
 
 // cmdShadow runs the host over every target of targets.json with every
@@ -58,13 +60,14 @@ func cmdShadow(args []string) (int, error) {
 	goAnalyzer := flags.String("deadset-go", "deadset-go", "the Go analyzer executable")
 	tsAnalyzer := flags.String("deadset-ts", os.Getenv("DEADSET_TS"), "the TypeScript analyzer executable")
 	timeout := flags.Duration("timeout", hangFactor*hangSeconds*time.Second, "how long one target may run")
+	checkouts := flags.String("checkouts", cmp.Or(os.Getenv("MEASURE_TARGETS_DIR"), "/data/deadset/wt/one-repo/_targets"), "run.sh's checkouts of each target at its sha")
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
 	if *targets == "" || *out == "" || *tsAnalyzer == "" {
 		return 2, fmt.Errorf("%w: shadow needs --targets, --out and --deadset-ts", errUsage)
 	}
-	list, err := readShadowTargets(*targets)
+	list, err := readShadowTargets(*targets, *checkouts)
 	if err != nil {
 		return 1, err
 	}
@@ -118,8 +121,10 @@ func unclassified(rows []shadow.Row) int {
 	return n
 }
 
-// readShadowTargets is every own and fleet target, in the file's order.
-func readShadowTargets(path string) ([]shadowTarget, error) {
+// readShadowTargets is every own and fleet target, in the file's order,
+// each read from run.sh's checkout of it at its sha where one exists, and
+// the head from this repository.
+func readShadowTargets(path, checkouts string) ([]shadowTarget, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -134,11 +139,23 @@ func readShadowTargets(path string) ([]shadowTarget, error) {
 	dir := filepath.Dir(filepath.Dir(filepath.Dir(path)))
 	list := slices.Concat(doc.Own, doc.Fleet)
 	for i := range list {
-		if !filepath.IsAbs(list[i].Source) {
-			list[i].Source = filepath.Join(dir, list[i].Source)
+		t := &list[i]
+		if !filepath.IsAbs(t.Source) {
+			t.Source = filepath.Join(dir, t.Source)
+		}
+		if len(t.SHA) >= 12 {
+			if at := filepath.Join(checkouts, t.Name+"-"+t.SHA[:12]); isDir(at) {
+				t.Source = at
+			}
 		}
 	}
 	return list, nil
+}
+
+// isDir reports whether path is a directory.
+func isDir(path string) bool {
+	info, err := os.Stat(path) //nolint:gosec // the checkouts directory and a targets.json name are this verb's inputs
+	return err == nil && info.IsDir()
 }
 
 // writeWrappers writes one wrapper per analyzer name into dir.
