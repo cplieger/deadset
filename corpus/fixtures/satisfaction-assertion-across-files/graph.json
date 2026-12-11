@@ -1,0 +1,157 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#encoder.Encode",
+        "to": "go://example.com/app#payload.Encode",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#payload",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#payload.body",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#payload.body",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#payload.Encode",
+        "to": "go://example.com/app#payload",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#payload.Encode",
+        "to": "go://example.com/app#payload.body",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#encoder",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#payload",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/app#encoder",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#encoder",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/app#encoder.Encode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#encoder.Encode",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#payload",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload.Encode",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/app#payload.Encode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload.body",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/app#payload.body",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload.body",
+        "code": "DS1301"
+      },
+      {
+        "ref": "payload.go:8:5",
+        "code": "DS1203"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/app#encoder",
+      "go://example.com/app#payload"
+    ],
+    "dead": [
+      "payload.go:8:5",
+      "go://example.com/app#encoder.Encode",
+      "go://example.com/app#payload.Encode"
+    ]
+  }
+}

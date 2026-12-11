@@ -41,6 +41,7 @@ const (
 	classLeftOut     = "left-out"
 	classUnlisted    = "unlisted-command"
 	reasonTypeError  = "type-error"
+	reasonAssertion  = "satisfaction-assertion"
 )
 
 // Expectation is one reading the plan expects of the Go front end: a target
@@ -516,7 +517,9 @@ func (e *emission) references() {
 	}
 }
 
-// reference writes reference r under configuration c.
+// reference writes reference r under configuration c. A reference from a
+// satisfaction assertion DS1203 judges roots its target as the assertion's
+// own root did, so the assertion's node is dead and what it names is not.
 func (e *emission) reference(r *facts.Reference, c int) {
 	to, ti := e.at(r.To, c)
 	if to == nil {
@@ -533,6 +536,10 @@ func (e *emission) reference(r *facts.Reference, c int) {
 	}
 	from, fi := e.at(r.From, c)
 	if from == nil {
+		return
+	}
+	if e.f.Result.Shapes[r.From].Assertion {
+		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: to.names.of(reasonAssertion)})
 		return
 	}
 	kind, use := edgeOf(r.Kind)
@@ -553,7 +560,7 @@ func (e *emission) rootsOf() {
 		}
 	}
 	for _, r := range e.f.Merged.Roots {
-		if r.Kind == roots.RootBlank && yielded[r.ID] {
+		if r.Kind == roots.RootBlank && (yielded[r.ID] || e.f.Result.Shapes[r.ID].Assertion) {
 			continue
 		}
 		fo, i := e.at(r.ID, r.Config)
@@ -574,7 +581,9 @@ func (e *emission) rootsOf() {
 // exemptions writes every exemption under each configuration its symbol
 // exists in: a root at tier exemption, or an edge from each holder, and a
 // test file's evidence as test code's. A holder with co-holders is an edge
-// from each, which holds at least what the gate on all of them held.
+// from each, which holds at least what the gate on all of them held. A
+// satisfaction assertion DS1203 judges takes none: its targets are rooted
+// in its place.
 func (e *emission) exemptions() {
 	for i := range e.f.Exemptions {
 		e.exemption(&e.f.Exemptions[i], false)
@@ -586,7 +595,7 @@ func (e *emission) exemptions() {
 
 func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 	i, ok := e.ids[x.ID]
-	if !ok {
+	if !ok || e.f.Result.Shapes[x.ID].Assertion {
 		return
 	}
 	give := graph.FactUsed
@@ -638,6 +647,11 @@ func (e *emission) capsOf() {
 	}
 	for id := range e.f.filled {
 		add(id, rowFilled)
+	}
+	for id, sh := range e.f.Result.Shapes {
+		if sh.AssertionUnseen {
+			add(id, rowUnseen)
+		}
 	}
 	for _, list := range [][]findingsRow{rowsOf(e.f.Result.Findings), rowsOf(e.f.Result.Withheld)} {
 		for _, r := range list {
@@ -701,8 +715,16 @@ func compareBool(a, b bool) int {
 }
 
 // codeOf is the declaration code a node's shape selects, or the empty
-// string for a node no declaration code reports.
+// string for a node no declaration code reports. A blank declaration is
+// reported only as a satisfaction assertion nothing keeps, which roots
+// what it names instead of reaching it, so its node is dead.
 func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
+	if s.Blank {
+		if sh.Assertion {
+			return vocab.UnusedSatisfactionAssertion
+		}
+		return ""
+	}
 	switch s.Kind {
 	case inventory.KindPackage, inventory.KindFile:
 		return ""
@@ -838,6 +860,9 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	}
 	sh := e.f.Result.Shapes[s.ID]
 	cand(codeOf(s, sh), nil, graph.Predicate{Op: graph.OpDead})
+	if s.Blank {
+		return out
+	}
 	if targets := e.tested[s.ID]; len(targets) > 0 {
 		details := make([]graph.Detail, 0, len(targets))
 		for _, ref := range targets {
@@ -924,7 +949,7 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	slices.Sort(n.Dependents)
 	n.Dependents = slices.Compact(n.Dependents)
 	n.Caps = slices.Compact(sortedCaps(fo.caps[i], &fo.names))
-	n.Reportable = codeOf(s, e.f.Result.Shapes[s.ID]) != "" && !s.Blank && !n.Generated
+	n.Reportable = codeOf(s, e.f.Result.Shapes[s.ID]) != "" && !n.Generated
 	return n
 }
 

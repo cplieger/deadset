@@ -1,0 +1,480 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/lib#Checker.Check",
+        "to": "go://example.com/lib#Limiter.Check",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/lib#Limiter",
+        "to": "go://example.com/lib#Limiter.Name",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/lib#Limiter",
+        "to": "lib.go:27:5",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/lib#Limiter",
+        "to": "lib.go:29:5",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Check",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Name",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Probe",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Probe",
+        "to": "go://example.com/lib#Limiter.check",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Probe",
+        "to": "go://example.com/lib/internal/inner#Impl",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Probe",
+        "to": "go://example.com/lib/internal/inner#Impl.Probe",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.check",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#checker.check",
+        "to": "go://example.com/lib#Limiter.check",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/lib#lib.go:file",
+        "to": "go://example.com/lib/internal/inner#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib/internal/inner#Impl.Probe",
+        "to": "go://example.com/lib/internal/inner#Impl",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib/internal/inner#Prober.Probe",
+        "to": "go://example.com/lib#Limiter.Probe",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/lib/internal/inner#Prober.Probe",
+        "to": "go://example.com/lib/internal/inner#Impl.Probe",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "lib.go:27:5",
+        "to": "go://example.com/lib#Checker",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "lib.go:27:5",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "lib.go:29:5",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "lib.go:29:5",
+        "to": "go://example.com/lib#Named",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/lib#",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Checker",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Checker.Check",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Name",
+        "reason": "interface-satisfaction",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Name",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Probe",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Probe",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Named",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Named",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Named.Name",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Named.Name",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#checker",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Impl",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Prober",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/lib#Checker",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Checker",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/lib#Checker",
+        "code": "DS1501"
+      },
+      {
+        "ref": "go://example.com/lib#Checker.Check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Checker.Check",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Name",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Name",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Probe",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Probe",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.check",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Named",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Named",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/lib#Named.Name",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Named.Name",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/lib#checker",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#checker",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/lib#checker.check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#checker.check",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Impl",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Impl",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Impl.Probe",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Impl.Probe",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Prober",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Prober",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Prober",
+        "code": "DS1501"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Prober.Probe",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib/internal/inner#Prober.Probe",
+        "code": "DS1202"
+      },
+      {
+        "ref": "internal/inner/inner.go:11:5",
+        "code": "DS1203"
+      },
+      {
+        "ref": "lib.go:31:5",
+        "code": "DS1203"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/consumer",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/lib",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/lib/internal/inner",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/lib#checker",
+      "go://example.com/lib/internal/inner#Prober",
+      "go://example.com/lib/internal/inner#Impl"
+    ],
+    "dead": [
+      "lib.go:31:5",
+      "internal/inner/inner.go:11:5",
+      "go://example.com/lib#checker.check"
+    ]
+  }
+}

@@ -1,0 +1,410 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#disk.Load",
+        "to": "go://example.com/app#disk",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#disk.Load",
+        "to": "go://example.com/app#disk.held",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#disk.Put",
+        "to": "go://example.com/app#disk",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#disk.Put",
+        "to": "go://example.com/app#disk.held",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#encoder.Encode",
+        "to": "go://example.com/app#payload.Encode",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/app#file.read",
+        "to": "go://example.com/app#file",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#file.read",
+        "to": "go://example.com/app#file.name",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#disk",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#disk.Load",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#disk.Put",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#file",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#file.name",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#file.read",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#payload",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#payload.body",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#payload.body",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#write",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#payload.Encode",
+        "to": "go://example.com/app#payload",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#payload.Encode",
+        "to": "go://example.com/app#payload.body",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#reader.read",
+        "to": "go://example.com/app#file.read",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/app#store.Load",
+        "to": "go://example.com/app#disk.Load",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/app#write",
+        "to": "go://example.com/app#store",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#write",
+        "to": "go://example.com/app#store.Put",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#encoder",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#payload",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "encoder.go:12:5",
+        "code": "DS1203"
+      },
+      {
+        "ref": "go://example.com/app#disk",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#disk",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#disk.Load",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/app#disk.Load",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#disk.Put",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/app#disk.Put",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#disk.held",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/app#disk.held",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#disk.held",
+        "code": "DS1301"
+      },
+      {
+        "ref": "go://example.com/app#encoder",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#encoder",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/app#encoder.Encode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#encoder.Encode",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/app#file",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#file",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#file.name",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/app#file.name",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#file.name",
+        "code": "DS1301"
+      },
+      {
+        "ref": "go://example.com/app#file.read",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#file.read",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#payload",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload.Encode",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/app#payload.Encode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload.body",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/app#payload.body",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#payload.body",
+        "code": "DS1301"
+      },
+      {
+        "ref": "go://example.com/app#reader",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#reader",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/app#reader.read",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#reader.read",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/app#store",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#store",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/app#store.Load",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#store.Load",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/app#store.Put",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#store.Put",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/app#write",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#write",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/app#encoder",
+      "go://example.com/app#payload",
+      "go://example.com/app#store",
+      "go://example.com/app#store.Put",
+      "go://example.com/app#disk.Load"
+    ],
+    "dead": [
+      "encoder.go:12:5",
+      "go://example.com/app#reader",
+      "go://example.com/app#store.Load",
+      "go://example.com/app#encoder.Encode",
+      "go://example.com/app#payload.Encode"
+    ]
+  }
+}
