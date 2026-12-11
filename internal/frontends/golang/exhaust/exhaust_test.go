@@ -24,6 +24,8 @@ func TestIsNamesTheMachinesRefusalsAlone(t *testing.T) {
 		errors.New("err: exit status 1: stderr: go: open go.mod: " + syscall.EMFILE.Error()),
 		&fs.PathError{Op: "read", Path: "a.go", Err: syscall.EIO},
 		errors.New("go: fork/exec /go/pkg/tool/compile: " + syscall.EAGAIN.Error() + "\nexit status 1"),
+		errors.New("go: open /t/a:b/go.mod: " + syscall.EMFILE.Error()),
+		errors.New("go: readdirent /t/p: " + syscall.EIO.Error()),
 	} {
 		if !Is(err) {
 			t.Errorf("Is(%v) = false, want true", err)
@@ -36,6 +38,7 @@ func TestIsNamesTheMachinesRefusalsAlone(t *testing.T) {
 		errors.New("a.go:3:1: expected declaration"),
 		errors.New("-: main.go:3:8: invalid import path: " + syscall.EMFILE.Error()),
 		errors.New(`malformed import path "example.com/fx/` + syscall.EAGAIN.Error() + `": invalid char ' '`),
+		errors.New(`malformed import path "example.com/fx/a open b: ` + syscall.EMFILE.Error() + `": invalid char ' '`),
 	} {
 		if Is(err) {
 			t.Errorf("Is(%v) = true, want false", err)
@@ -63,6 +66,57 @@ func TestSinceNamesARefusalRecordedAfterTheMark(t *testing.T) {
 	}
 	if err := Since(Mark()); err != nil {
 		t.Errorf("Since(a mark after the refusal) = %v, want nil", err)
+	}
+}
+
+// A read through a root records the refusal it meets, of the file or of one
+// file of a tree, and reads the file once the refusal is lifted.
+func TestReadsInARootRecordARefusal(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	for _, name := range []string{"a.txt", "sub/b.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+	}
+	readTree := func() ([]string, error) {
+		var read []string
+		err := ReadTreeInRoot(dir, func(name string, body []byte) error {
+			read = append(read, name+"="+string(body))
+			return nil
+		})
+		return read, err
+	}
+
+	mark := Mark()
+	restore := Refuse(filepath.Join(dir, "a.txt"))
+	if _, err := ReadBoundedInRoot(t.Context(), dir, "a.txt", 64); !errors.Is(err, syscall.EMFILE) {
+		t.Errorf("ReadBoundedInRoot(a refused file) = _, %v, want EMFILE", err)
+	}
+	restore()
+	restore = Refuse(filepath.Join(dir, "sub", "b.txt"))
+	if _, err := readTree(); !errors.Is(err, syscall.EMFILE) {
+		t.Errorf("ReadTreeInRoot(a tree holding a refused file) = %v, want EMFILE", err)
+	}
+	restore()
+	if err := Since(mark); !errors.Is(err, syscall.EMFILE) {
+		t.Errorf("Since(the mark) after refused reads = %v, want it to wrap the refusal", err)
+	}
+
+	mark = Mark()
+	if body, err := ReadBoundedInRoot(t.Context(), dir, "a.txt", 64); err != nil || string(body) != "a.txt" {
+		t.Errorf("ReadBoundedInRoot(a.txt) = %q, %v, want its bytes", body, err)
+	}
+	if _, err := ReadBoundedInRoot(t.Context(), filepath.Join(dir, "absent"), "a.txt", 64); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ReadBoundedInRoot(an absent directory) = _, %v, want fs.ErrNotExist", err)
+	}
+	if read, err := readTree(); err != nil || !slices.Equal(read, []string{"a.txt=a.txt", "sub/b.txt=sub/b.txt"}) {
+		t.Errorf("ReadTreeInRoot = %v, %v, want both files by their slash names", read, err)
+	}
+	if err := Since(mark); err != nil {
+		t.Errorf("Since(a mark after the refusals were lifted) = %v, want nil", err)
 	}
 }
 

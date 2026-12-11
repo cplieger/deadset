@@ -8,6 +8,7 @@
 package exhaust
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/cplieger/go/filesafe"
 )
 
 // refusals are the errors of a machine out of a resource, open files for the
@@ -26,14 +29,15 @@ import (
 var refusals = [...]syscall.Errno{syscall.EMFILE, syscall.ENFILE, syscall.EAGAIN, syscall.ENOMEM, syscall.EIO}
 
 // refusalText is a line ending in a refusal as the go command prints an OS error,
-// "<op> <path>: <errno text>". Text elsewhere in a line can quote the target (an
-// import path, a directory name), which must not decide the failure class.
+// "<op> <path>: <errno text>", where the path can hold a colon. Text elsewhere in
+// a line can quote the target (an import path, a directory name), which must not
+// decide the failure class.
 var refusalText = func() *regexp.Regexp {
 	texts := make([]string, len(refusals))
 	for i, refusal := range refusals {
 		texts[i] = regexp.QuoteMeta(refusal.Error())
 	}
-	return regexp.MustCompile(`(?m)(?:^|\s)(?:open|read|l?stat|fork/exec|pipe2?)(?: [^:\n]*)?: (?:` + strings.Join(texts, "|") + `)$`)
+	return regexp.MustCompile(`(?m)(?:^|\s)(?:open|read|readdirent|l?stat|fork/exec|pipe2?)(?: [^\n]*)?: (?:` + strings.Join(texts, "|") + `)$`)
 }()
 
 // Is reports whether err is a refusal, in its chain or in its text: the go
@@ -92,8 +96,9 @@ func Since(mark uint64) error {
 // refused is the paths [Refuse] makes every read refuse.
 var refused sync.Map
 
-// Refuse makes [ReadFile], [ReadDir], [Stat] and [Open] of path fail with EMFILE,
-// recorded as a refusal of the machine, until restore is called.
+// Refuse makes every read of path through this package fail with EMFILE,
+// recorded as a refusal of the machine, until restore is called. [Stat] of path
+// still succeeds, as stat(2) takes no descriptor and never fails with EMFILE.
 //
 //deadset:ignore DS1102 -- the load package's tests refuse a target's file through it
 func Refuse(path string) (restore func()) {
@@ -102,18 +107,18 @@ func Refuse(path string) (restore func()) {
 	return func() { refused.Delete(path) }
 }
 
-// refusedRead is the recorded error of a read by op of name where [Refuse] set it,
+// refusedRead is the recorded error of an open of name where [Refuse] set it,
 // and nil otherwise.
-func refusedRead(op, name string) error {
+func refusedRead(name string) error {
 	if _, ok := refused.Load(filepath.Clean(name)); !ok {
 		return nil
 	}
-	return Record(&fs.PathError{Op: op, Path: name, Err: syscall.EMFILE})
+	return Record(&fs.PathError{Op: "open", Path: name, Err: syscall.EMFILE})
 }
 
 // ReadFile is [os.ReadFile], recording a refusal.
 func ReadFile(name string) ([]byte, error) {
-	if err := refusedRead("open", name); err != nil {
+	if err := refusedRead(name); err != nil {
 		return nil, err
 	}
 	data, err := os.ReadFile(name)
@@ -122,7 +127,7 @@ func ReadFile(name string) ([]byte, error) {
 
 // ReadDir is [os.ReadDir], recording a refusal.
 func ReadDir(name string) ([]fs.DirEntry, error) {
-	if err := refusedRead("open", name); err != nil {
+	if err := refusedRead(name); err != nil {
 		return nil, err
 	}
 	entries, err := os.ReadDir(name)
@@ -131,16 +136,13 @@ func ReadDir(name string) ([]fs.DirEntry, error) {
 
 // Stat is [os.Stat], recording a refusal.
 func Stat(name string) (fs.FileInfo, error) {
-	if err := refusedRead("stat", name); err != nil {
-		return nil, err
-	}
 	info, err := os.Stat(name)
 	return info, Record(err)
 }
 
 // Open is [os.Open], recording a refusal.
 func Open(name string) (*os.File, error) {
-	if err := refusedRead("open", name); err != nil {
+	if err := refusedRead(name); err != nil {
 		return nil, err
 	}
 	f, err := os.Open(name)
@@ -164,6 +166,59 @@ type recordingFile struct{ *os.File }
 func (f recordingFile) Read(p []byte) (int, error) {
 	n, err := f.File.Read(p)
 	return n, Record(err)
+}
+
+// ReadBoundedFile is [filesafe.ReadBoundedFile], recording a refusal.
+func ReadBoundedFile(ctx context.Context, f *os.File, limit int64) ([]byte, error) {
+	if err := refusedRead(f.Name()); err != nil {
+		return nil, err
+	}
+	body, err := filesafe.ReadBoundedFile(ctx, f, limit)
+	return body, Record(err)
+}
+
+// ReadBoundedInRoot is [filesafe.ReadBoundedInRoot] of name in a root opened at
+// dir, recording a refusal of the open or the read. An absent dir is an error
+// satisfying errors.Is(err, fs.ErrNotExist), as an absent name is.
+func ReadBoundedInRoot(ctx context.Context, dir, name string, limit int64) ([]byte, error) {
+	if err := refusedRead(filepath.Join(dir, name)); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, Record(err)
+	}
+	defer func() { _ = root.Close() }()
+	body, err := filesafe.ReadBoundedInRoot(ctx, root, name, limit)
+	return body, Record(err)
+}
+
+// ReadTreeInRoot hands fn every regular file under dir, by its slash path below
+// dir, and its bytes, in lexical order. It reads through a root opened at dir, so a
+// symbolic link is never followed out of it, and records a refusal it meets.
+func ReadTreeInRoot(dir string, fn func(name string, body []byte) error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return Record(err)
+	}
+	defer func() { _ = root.Close() }()
+	files := root.FS()
+	return fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return Record(err)
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		if refusal := refusedRead(filepath.Join(dir, filepath.FromSlash(name))); refusal != nil {
+			return refusal
+		}
+		body, err := fs.ReadFile(files, name)
+		if err != nil {
+			return Record(err)
+		}
+		return fn(name, body)
+	})
 }
 
 // EvalSymlinks is [filepath.EvalSymlinks], recording a refusal.

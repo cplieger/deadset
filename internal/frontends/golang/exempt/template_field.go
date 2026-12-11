@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"go/token"
 	"go/types"
-	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -129,30 +127,13 @@ func scanTemplateDir(root, dir string, delims Delimiters) ([]reference, error) {
 	if !filepath.IsLocal(filepath.FromSlash(dir)) {
 		return nil, fmt.Errorf("%w %s: outside the target root", ErrTemplateDir, dir)
 	}
-	opened, err := os.OpenRoot(filepath.Join(root, filepath.FromSlash(dir)))
-	if err != nil {
-		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, exhaust.Record(err))
-	}
-	defer func() { _ = opened.Close() }()
-
-	files := opened.FS()
 	var refs []reference
-	walk := func(name string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		src, err := fs.ReadFile(files, name)
-		if err != nil {
-			return err
-		}
+	read := func(name string, src []byte) error {
 		refs = append(refs, templateFileRefs(path.Join(dir, name), src, delims)...)
 		return nil
 	}
-	if err := fs.WalkDir(files, ".", walk); err != nil {
-		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, exhaust.Record(err))
+	if err := exhaust.ReadTreeInRoot(filepath.Join(root, filepath.FromSlash(dir)), read); err != nil {
+		return nil, fmt.Errorf("%w %s: %w", ErrTemplateDir, dir, err)
 	}
 	return refs, nil
 }

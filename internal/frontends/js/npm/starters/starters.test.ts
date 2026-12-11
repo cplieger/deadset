@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
 import { run, type Writer } from "../src/run.ts";
-import { generate, STARTERS, versionsFor, type Mode } from "./starters.ts";
+import { generate, STARTERS, testName, versionsFor, type Mode } from "./starters.ts";
 
 /**
  * Each row against its framework's official starter: generated, installed and analyzed,
@@ -40,7 +40,7 @@ interface Report {
 describe(`the convention rows against their starters (${MODE})`, () => {
   STARTERS.forEach((starter, index) => {
     const versions = versionsFor(starter, MODE);
-    it(`${starter.row}: ${versions.generator}, ${starter.package} ${versions.framework}`, () => {
+    it(testName(starter, MODE), () => {
       const dir =
         KEEP === undefined
           ? mkdtempSync(join(tmpdir(), "deadset-ts-starter-"))
