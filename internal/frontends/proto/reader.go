@@ -42,6 +42,9 @@ type Input struct {
 type Result struct {
 	Report *report.Report
 	Facts  *facts.Document
+
+	// reading is the reading [Result.Emit] writes the graph of.
+	reading *reading
 }
 
 // SetupError is a reading that ends with the failure code, of one
@@ -63,7 +66,10 @@ func Read(ctx context.Context, in *Input) (*Result, error) {
 		return nil, fmt.Errorf("schema: %w", openErr)
 	}
 	defer func() { _ = root.Close() }()
-	r := &reading{in: in, tree: root.FS(), byFull: map[string]*decl{}, byRef: map[string]*decl{}, bufDocs: map[string]bufDoc{}, unclean: map[string]uncleanFile{}, notes: []report.Note{}}
+	r := &reading{
+		in: in, tree: root.FS(), byFull: map[string]*decl{}, byRef: map[string]*decl{}, bufDocs: map[string]bufDoc{}, unclean: map[string]uncleanFile{}, notes: []report.Note{},
+		rooted: map[*decl]string{}, marked: map[*decl]bool{},
+	}
 	if err := r.load(); err != nil {
 		return nil, err
 	}
@@ -71,11 +77,21 @@ func Read(ctx context.Context, in *Input) (*Result, error) {
 	r.declare()
 	r.exempt()
 	r.classify()
+	for _, d := range r.decls {
+		if d.held != "" {
+			r.rooted[d] = d.held
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if err := r.suppress(ctx); err != nil {
 		return nil, err
+	}
+	for _, d := range r.decls {
+		if d.held != "" && r.rooted[d] == "" {
+			r.marked[d] = true
+		}
 	}
 	r.withhold()
 	r.mint()

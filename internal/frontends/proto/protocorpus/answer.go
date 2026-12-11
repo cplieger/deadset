@@ -5,6 +5,7 @@ package protocorpus
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 
 	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/frontend"
 	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/report"
@@ -44,6 +46,7 @@ func analyze(ctx context.Context, dir string, args []string, stderr io.Writer) i
 	set := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	target, config, reportPath, factsPath := set.String("target", ".", ""), set.String("config", "", ""), set.String("report", "", ""), set.String("facts", "", "")
 	set.String("scope", "", "")
+	transfer := set.String("graph-transfer", "", "")
 	if err := set.Parse(args); err != nil {
 		return vocab.ExitUsage
 	}
@@ -80,6 +83,12 @@ func analyze(ctx context.Context, dir string, args []string, stderr io.Writer) i
 			return vocab.ExitFailure
 		}
 	}
+	if *transfer != "" {
+		if err := writeGraph(*transfer, result); err != nil {
+			fmt.Fprintln(stderr, err)
+			return vocab.ExitFailure
+		}
+	}
 	if len(result.Report.Findings) > 0 {
 		return vocab.ExitFindings
 	}
@@ -92,4 +101,22 @@ func write(path string, encode func(io.Writer) error) error {
 		return err
 	}
 	return os.WriteFile(path, b.Bytes(), 0o600)
+}
+
+// writeGraph writes the reading's graph transfer to path as frames, and the
+// readings the plan expects to path.plan, one JSON array.
+func writeGraph(path string, result *schema.Result) error {
+	var frames bytes.Buffer
+	expected, err := result.Emit(frontend.NewWriter(&frames))
+	if err != nil {
+		return err
+	}
+	plan, err := json.Marshal(expected)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, frames.Bytes(), 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(path+".plan", plan, 0o600)
 }

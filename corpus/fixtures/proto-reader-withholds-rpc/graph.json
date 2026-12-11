@@ -1,0 +1,95 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:v1.PingRequest",
+        "to": "proto://v1#PingRequest",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.PingResponse",
+        "to": "proto://v1#PingResponse",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.PingService",
+        "to": "proto://v1#PingService",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.PingService/Ping",
+        "to": "proto://v1#PingService.Ping",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://v1#PingService.Ping",
+        "to": "proto://v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "type"
+      },
+      {
+        "from": "proto://v1#PingService.Ping",
+        "to": "proto://v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "type"
+      },
+      {
+        "from": "proto://v1#PingService.Ping",
+        "to": "proto://v1#PingService",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": null,
+    "candidates": [
+      {
+        "ref": "proto://v1#PingRequest",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://v1#PingResponse",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://v1#PingService",
+        "code": "DS1804"
+      },
+      {
+        "ref": "proto://v1#PingService.Ping",
+        "code": "DS1805"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "v1/ping.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "proto://v1#PingRequest",
+      "proto://v1#PingResponse",
+      "proto://v1#PingService",
+      "proto://v1#PingService.Ping"
+    ],
+    "dead": []
+  }
+}

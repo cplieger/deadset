@@ -1,0 +1,89 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:v1.Ping",
+        "to": "proto://v1#Ping",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.Ping.number",
+        "to": "proto://v1#Ping.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.label",
+        "to": "proto://v1#label",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.unused_label",
+        "to": "proto://v1#unused_label",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://v1#Ping.number",
+        "to": "proto://v1#Ping",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://v1#label",
+        "reason": "schema-option",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://v1#Ping",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://v1#Ping.number",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://v1#label",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://v1#unused_label",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "v1/options.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "proto://v1#Ping",
+      "proto://v1#Ping.number",
+      "proto://v1#label",
+      "proto://v1#unused_label"
+    ],
+    "dead": []
+  }
+}

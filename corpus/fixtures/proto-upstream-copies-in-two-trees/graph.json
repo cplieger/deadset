@@ -1,0 +1,172 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:google.api.HttpRule",
+        "to": "proto://google.api#HttpRule",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.api.HttpRule.get",
+        "to": "proto://google.api#HttpRule.get",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:svc_a.api.v1.Route",
+        "to": "proto://svc_a.api.v1#Route",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:svc_a.api.v1.Route.rule",
+        "to": "proto://svc_a.api.v1#Route.rule",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:svc_b.api.v1.Route",
+        "to": "proto://svc_b.api.v1#Route",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:svc_b.api.v1.Route.rule",
+        "to": "proto://svc_b.api.v1#Route.rule",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://google.api#HttpRule.get",
+        "to": "proto://google.api#HttpRule",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://svc_a.api.v1#Route.rule",
+        "to": "proto://google.api#HttpRule",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "type"
+      },
+      {
+        "from": "proto://svc_a.api.v1#Route.rule",
+        "to": "proto://svc_a.api.v1#Route",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://svc_b.api.v1#Route.rule",
+        "to": "proto://google.api#HttpRule",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "type"
+      },
+      {
+        "from": "proto://svc_b.api.v1#Route.rule",
+        "to": "proto://svc_b.api.v1#Route",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://google.api#HttpRule",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://google.api#HttpRule.get",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://google.api#HttpRule",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://google.api#HttpRule.get",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://svc_a.api.v1#Route",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://svc_a.api.v1#Route.rule",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://svc_b.api.v1#Route",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://svc_b.api.v1#Route.rule",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "svc-a/proto/api/v1/service.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "svc-a/proto/google/api/http.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "svc-b/proto/api/v1/service.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://google.api#HttpRule",
+      "proto://google.api#HttpRule.get",
+      "proto://svc_a.api.v1#Route",
+      "proto://svc_a.api.v1#Route.rule",
+      "proto://svc_b.api.v1#Route",
+      "proto://svc_b.api.v1#Route.rule"
+    ],
+    "dead": []
+  }
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -118,7 +119,7 @@ func TestGraphConformance(t *testing.T) {
 			wants[[2]string{language, f.Name}] = want
 		}
 	}
-	for _, language := range []string{string(vocab.Go)} {
+	for _, language := range []string{string(vocab.Go), string(vocab.Proto)} {
 		t.Run(language, func(t *testing.T) {
 			for _, name := range byLanguage[language] {
 				fixture := fixtures[slices.IndexFunc(fixtures, func(f corpus.Fixture) bool { return f.Name == name })]
@@ -196,6 +197,13 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 	transfer := filepath.Join(dir, "graph.frames")
 	args := append([]string{"analyze"}, options...)
 	args = append(args, "--report="+filepath.Join(dir, "report.json"), "--graph-transfer="+transfer)
+	if language == string(vocab.Proto) {
+		_, stderr, code := protocorpus.Answer(t.Context(), dir, args)
+		if code != vocab.ExitClean && code != vocab.ExitFindings {
+			return nil, fmt.Errorf("analyze: exit %d: %s", code, stderr)
+		}
+		return foldTransfer(transfer, language)
+	}
 	cmd := exec.CommandContext(t.Context(), commands[language], args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), corpus.HostEnvironment...)

@@ -88,6 +88,11 @@ type reading struct {
 	built  fs.FS
 	byFull map[string]*decl
 	byRef  map[string]*decl
+	// rooted is the reason each declaration the reader's own rules hold is
+	// held, and marked each one only a suppression record holds, which the
+	// graph writes as roots and marks.
+	rooted map[*decl]string
+	marked map[*decl]bool
 	// unclean is why each schema file not read cleanly is so, by its
 	// target-relative path: the target's schema files less the clean ones.
 	unclean  map[string]uncleanFile
@@ -367,7 +372,7 @@ func (r *reading) result(evaluations []report.EdgeEvaluation) (*Result, error) {
 	if err != nil {
 		return nil, fmt.Errorf("schema: the report: %w", err)
 	}
-	return &Result{Report: rep, Facts: built}, nil
+	return &Result{Report: rep, Facts: built, reading: r}, nil
 }
 
 func orDot(s string) string {
