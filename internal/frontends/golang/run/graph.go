@@ -1,0 +1,731 @@
+package run
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/graph"
+	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/vocab"
+)
+
+// The strings the Go front end's graph names its reasons and rows by.
+const (
+	goLanguage       = "go"
+	frontEndName     = "deadset-go"
+	reasonReference  = "reference"
+	reasonConsumer   = "consumer"
+	reasonUncalled   = "uncalled-interface-method"
+	reasonSuppressed = "inline-suppression"
+	rowUnseen        = "unseen"
+	rowFilled        = "filled"
+	rowNameLiteral   = "name-literal"
+	generatedClass   = "generated-file"
+)
+
+// Expectation is one reading the plan expects of the Go front end: a target
+// package or a declared consumer under one configuration.
+type Expectation struct {
+	Subject, Configuration string
+	Consumer               bool
+}
+
+// Emit writes the run's graph to sink beside the report: one fragment per
+// package under each configuration that compiles it, one empty fragment per
+// loaded consumer, then the coverage and End. It returns the readings the
+// plan expects, for the core's reconciliation.
+func (f *Findings) Emit(sink graph.Sink) ([]Expectation, error) {
+	e := newEmission(f)
+	if err := e.collect(); err != nil {
+		return nil, err
+	}
+	for _, k := range e.order() {
+		if err := e.fragment(sink, e.frags[k]); err != nil {
+			return nil, err
+		}
+	}
+	coverage, expected := e.coverage()
+	if err := sink.Coverage(0, 1, coverage); err != nil {
+		return nil, err
+	}
+	return expected, sink.End()
+}
+
+// fragKey is one fragment: a package, or a loaded consumer, under one
+// configuration.
+type fragKey struct {
+	pkg      string
+	config   int
+	consumer bool
+}
+
+// fragOut is one fragment's records before they are sent.
+type fragOut struct {
+	local   map[int]uint32
+	caps    map[int][]graph.Cap
+	seen    map[string]bool
+	names   names
+	symbols []int // places in Merged.Symbols, in local id order once sorted
+	edges   []graph.Edge
+	roots   []graph.Root
+	marks   []graph.Mark
+	key     fragKey
+}
+
+// names is one fragment's string table.
+type names struct {
+	at    map[graph.Str]graph.Name
+	table []graph.Str
+}
+
+func (n *names) of(s string) graph.Name {
+	str := graph.Bytes(s)
+	if i, ok := n.at[str]; ok {
+		return i
+	}
+	if n.at == nil {
+		n.at = map[graph.Str]graph.Name{}
+	}
+	n.table = append(n.table, str)
+	n.at[str] = graph.Name(len(n.table) - 1) //nolint:gosec // a table never nears 2^31 strings
+	return n.at[str]
+}
+
+// emission is one run's graph as it is assembled.
+type emission struct {
+	f         *Findings
+	frags     map[fragKey]*fragOut
+	generated map[string]bool
+	digests   map[string]string
+	ids       map[inventory.SymbolID]int
+	nconfig   int
+}
+
+func newEmission(f *Findings) *emission {
+	e := &emission{
+		f: f, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{},
+		ids: make(map[inventory.SymbolID]int, len(f.Merged.Symbols)), nconfig: len(f.Configurations),
+	}
+	for i := range f.Merged.Symbols {
+		e.ids[f.Merged.Symbols[i].ID] = i
+	}
+	return e
+}
+
+// pkgOf is the package a symbol's fragment is keyed by.
+func pkgOf(s *inventory.Symbol) string { return cmp.Or(s.PkgPath, ".") }
+
+// refOf is the public ref a symbol's node carries. A blank declaration
+// shares its container's ref, so it carries its own identity instead: one
+// ref, one fate would otherwise hold the container live through it.
+func refOf(s *inventory.Symbol) string {
+	if s.Blank {
+		return string(s.ID)
+	}
+	return s.Ref
+}
+
+// configs is every configuration of the matrix a symbol exists in.
+func (e *emission) configs(s *inventory.Symbol) []int {
+	var out []int
+	for _, c := range s.Configs.Indexes() {
+		if c < e.nconfig {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (e *emission) frag(k fragKey) *fragOut {
+	fo := e.frags[k]
+	if fo == nil {
+		fo = &fragOut{key: k, local: map[int]uint32{}, caps: map[int][]graph.Cap{}, seen: map[string]bool{}}
+		e.frags[k] = fo
+	}
+	return fo
+}
+
+// at is the fragment and place of a symbol under configuration c, or nil.
+func (e *emission) at(id inventory.SymbolID, c int) (fo *fragOut, place int) {
+	i, ok := e.ids[id]
+	if !ok || !e.f.Merged.Symbols[i].Configs.Has(c) {
+		return nil, 0
+	}
+	return e.frags[fragKey{pkg: pkgOf(&e.f.Merged.Symbols[i]), config: c}], i
+}
+
+func (e *emission) collect() error {
+	for i := range e.f.loads.Len() {
+		one, err := e.f.loads.At(i)
+		if err != nil {
+			return err
+		}
+		generated := one.Facts.Generated()
+		for i := range generated {
+			e.generated[generated[i].Path] = true
+		}
+	}
+	m := e.f.Merged
+	for i := range m.Symbols {
+		for _, c := range e.configs(&m.Symbols[i]) {
+			fo := e.frag(fragKey{pkg: pkgOf(&m.Symbols[i]), config: c})
+			fo.symbols = append(fo.symbols, i)
+		}
+	}
+	for _, consumer := range e.f.consumers().Loaded {
+		for c := range e.nconfig {
+			e.frag(fragKey{pkg: consumer, config: c, consumer: true})
+		}
+	}
+	for _, fo := range e.frags {
+		e.number(fo)
+	}
+	e.references()
+	e.rootsOf()
+	e.exemptions()
+	e.capsOf()
+	e.marksOf()
+	return nil
+}
+
+// number sorts a fragment's symbols into the canonical order and gives
+// each its local id; two symbols with one key share a node.
+func (e *emission) number(fo *fragOut) {
+	m := e.f.Merged
+	key := func(i int) (string, int, string, string) {
+		s := &m.Symbols[i]
+		if s.Pos.Line == 0 {
+			return "", 0, s.Kind.String(), refOf(s)
+		}
+		return s.File, s.Pos.Offset, s.Kind.String(), refOf(s)
+	}
+	slices.SortStableFunc(fo.symbols, func(a, b int) int {
+		pa, oa, ka, ra := key(a)
+		pb, ob, kb, rb := key(b)
+		return cmp.Or(compareStr(graph.Bytes(pa), graph.Bytes(pb)), cmp.Compare(oa, ob), cmp.Compare(ka, kb), cmp.Compare(ra, rb))
+	})
+	kept := fo.symbols[:0]
+	for _, i := range fo.symbols {
+		if n := len(kept); n > 0 {
+			pa, oa, ka, ra := key(kept[n-1])
+			pb, ob, kb, rb := key(i)
+			if pa == pb && oa == ob && ka == kb && ra == rb {
+				fo.local[i] = fo.local[kept[n-1]]
+				continue
+			}
+		}
+		fo.local[i] = uint32(len(kept)) //nolint:gosec // a fragment never nears 2^31 nodes
+		kept = append(kept, i)
+	}
+	fo.symbols = kept
+}
+
+// endpoint is the endpoint from fragment from names symbol i of fragment to
+// by: local within one fragment, remote by ref across two.
+func (e *emission) endpoint(from, to *fragOut, i int) graph.Endpoint {
+	if from == to {
+		return graph.Local(to.local[i])
+	}
+	return graph.Endpoint{Remote: &graph.Remote{
+		Language: from.names.of(goLanguage), Package: from.names.of(to.key.pkg),
+		Reading: from.names.of(e.f.Configurations[to.key.config].ID), Ref: from.names.of(refOf(&e.f.Merged.Symbols[i])),
+	}}
+}
+
+// edgeOf is the kind and use a reference of kind k makes.
+func edgeOf(k facts.RefKind) (graph.EdgeKind, graph.Use) {
+	switch k {
+	case facts.RefWrite:
+		return graph.EdgeRuntime, graph.UseWrite
+	case facts.RefCall:
+		return graph.EdgeRuntime, graph.UseCall
+	case facts.RefTypeUse, facts.RefEmbed:
+		return graph.EdgeRequires, graph.UseType
+	case facts.RefConversion:
+		return graph.EdgeRuntime, graph.UseOther
+	case facts.RefAssert:
+		return graph.EdgeRuntime, graph.UseAssert
+	}
+	return graph.EdgeRuntime, graph.UseRead
+}
+
+// add appends an edge to fo once.
+func (fo *fragOut) add(ed *graph.Edge) {
+	k := edgeKey(ed)
+	if fo.seen[k] {
+		return
+	}
+	fo.seen[k] = true
+	fo.edges = append(fo.edges, *ed)
+}
+
+func edgeKey(ed *graph.Edge) string {
+	end := func(p graph.Endpoint) string {
+		if p.Node != nil {
+			return "n" + strconv.Itoa(int(*p.Node))
+		}
+		r := p.Remote
+		return "r" + strconv.Itoa(int(r.Package)) + "/" + strconv.Itoa(int(r.Reading)) + "/" + strconv.Itoa(int(r.Ref))
+	}
+	site := ""
+	if ed.Site != nil {
+		site = strconv.Itoa(int(ed.Site.Path)) + ":" + strconv.Itoa(int(ed.Site.Line)) + ":" + strconv.Itoa(int(ed.Site.Column))
+	}
+	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test)
+}
+
+// siteOf is a position as a site of fo, or nil where it names no line.
+func siteOf(fo *fragOut, path string, line, column int) *graph.Site {
+	if path == "" || line <= 0 {
+		return nil
+	}
+	return &graph.Site{Path: fo.names.of(path), Line: uint32(line), Column: uint32(max(column, 1))} //nolint:gosec // positions fit
+}
+
+// references writes every reference: an edge from the declaration that makes
+// it, or, for a loaded consumer's, a root on its target.
+func (e *emission) references() {
+	for ri := range e.f.Merged.References {
+		r := &e.f.Merged.References[ri]
+		for _, c := range r.Configs.Indexes() {
+			e.reference(r, c)
+		}
+	}
+	for _, use := range e.f.Merged.Uncalled.Uses {
+		for c := range e.nconfig {
+			from, fi := e.at(use.From, c)
+			to, ti := e.at(use.To, c)
+			if from != nil && to != nil {
+				from.add(&graph.Edge{From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: from.names.of(reasonUncalled)})
+			}
+		}
+	}
+}
+
+// reference writes reference r under configuration c.
+func (e *emission) reference(r *facts.Reference, c int) {
+	to, ti := e.at(r.To, c)
+	if to == nil {
+		return
+	}
+	test := e.f.Mode.TestReference(r)
+	if r.From == "" {
+		give := graph.FactReached
+		if test {
+			give = graph.FactTest
+		}
+		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{give}, Reason: to.names.of(reasonConsumer)})
+		return
+	}
+	from, fi := e.at(r.From, c)
+	if from == nil {
+		return
+	}
+	kind, use := edgeOf(r.Kind)
+	from.add(&graph.Edge{
+		From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: kind, Use: use, Tier: graph.TierCaller,
+		Reason: from.names.of(reasonReference), Test: test, Site: siteOf(from, r.Pos.Filename, r.Pos.Line, r.Pos.Column),
+	})
+}
+
+// rootsOf writes every root the matrix detected: a library's published API
+// as a hypothetical caller, a test as test code, every other as production.
+// A blank root an exemption's holder holds is that holder's to give.
+func (e *emission) rootsOf() {
+	yielded := map[inventory.SymbolID]bool{}
+	for i := range e.f.Exemptions {
+		if e.f.Exemptions[i].Holder != "" {
+			yielded[e.f.Exemptions[i].ID] = true
+		}
+	}
+	for _, r := range e.f.Merged.Roots {
+		if r.Kind == roots.RootBlank && yielded[r.ID] {
+			continue
+		}
+		fo, i := e.at(r.ID, r.Config)
+		if fo == nil {
+			continue
+		}
+		root := graph.Root{Node: fo.local[i], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: fo.names.of(r.Kind.String())}
+		switch r.Kind {
+		case roots.RootPublishedAPI:
+			root.Caller, root.Gives = graph.CallerHypothetical, nil
+		case roots.RootTest:
+			root.Gives = []graph.Fact{graph.FactTest}
+		}
+		fo.roots = append(fo.roots, root)
+	}
+}
+
+// exemptions writes every exemption under each configuration its symbol
+// exists in: a root at tier exemption, or an edge from each holder, and a
+// test file's evidence as test code's. A holder with co-holders is an edge
+// from each, which holds at least what the gate on all of them held.
+func (e *emission) exemptions() {
+	for i := range e.f.Exemptions {
+		e.exemption(&e.f.Exemptions[i], false)
+	}
+	for i := range e.f.testEvidence {
+		e.exemption(&e.f.testEvidence[i], true)
+	}
+}
+
+func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
+	i, ok := e.ids[x.ID]
+	if !ok {
+		return
+	}
+	give := graph.FactUsed
+	switch {
+	case evidence:
+		give = graph.FactTest
+	case x.Class == generatedClass:
+		give = graph.FactGenerated
+	}
+	for _, c := range e.configs(&e.f.Merged.Symbols[i]) {
+		to, ti := e.at(x.ID, c)
+		if x.Confidence == vocab.Possible {
+			to.caps[ti] = append(to.caps[ti], graph.Cap{Class: to.names.of(string(vocab.Possible)), Row: to.names.of(x.Class)})
+			continue
+		}
+		if x.Holder == "" {
+			to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{give}, Reason: to.names.of(x.Class)})
+			continue
+		}
+		for _, holder := range append([]inventory.SymbolID{x.Holder}, x.CoHolders...) {
+			from, fi := e.at(holder, c)
+			if from == nil {
+				continue
+			}
+			from.add(&graph.Edge{
+				From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
+				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.f.Merged.Symbols[fi].InTestFile,
+			})
+		}
+	}
+}
+
+// capsOf writes the evidence rows that lower a declaration's class: the
+// declarations outside programs may call, the fields only a callee outside
+// the program fills, and a name literal spelling the subject.
+func (e *emission) capsOf() {
+	add := func(id inventory.SymbolID, row string) {
+		i, ok := e.ids[id]
+		if !ok {
+			return
+		}
+		for _, c := range e.configs(&e.f.Merged.Symbols[i]) {
+			fo, at := e.at(id, c)
+			fo.caps[at] = append(fo.caps[at], graph.Cap{Class: fo.names.of(string(vocab.Possible)), Row: fo.names.of(row)})
+		}
+	}
+	for id := range e.f.unseen {
+		add(id, rowUnseen)
+	}
+	for id := range e.f.filled {
+		add(id, rowFilled)
+	}
+	for _, list := range [][]findingsRow{rowsOf(e.f.Result.Findings), rowsOf(e.f.Result.Withheld)} {
+		for _, r := range list {
+			if r.nameLiteral {
+				add(r.id, rowNameLiteral)
+			}
+		}
+	}
+}
+
+// marksOf writes each record that marks a declaration live as an exact mark
+// on its node in every configuration.
+func (e *emission) marksOf() {
+	for ri := range e.f.Marks {
+		rec := &e.f.Marks[ri]
+		if !rec.MarksLive() {
+			continue
+		}
+		id := inventory.SymbolID(rec.Bound)
+		i, ok := e.ids[id]
+		if !ok {
+			continue
+		}
+		for _, c := range e.configs(&e.f.Merged.Symbols[i]) {
+			fo, at := e.at(id, c)
+			site := siteOf(fo, cmp.Or(rec.Site.Path, e.f.Merged.Symbols[i].Pos.Filename), max(rec.Site.Line, 1), 1)
+			if site == nil {
+				continue
+			}
+			fo.marks = append(fo.marks, graph.Mark{
+				Codes: []graph.Name{fo.names.of(string(rec.Code))}, Nodes: []uint32{fo.local[at]}, Record: *site,
+				Text: fo.names.of(rec.Symbol), Mechanism: fo.names.of(string(mechanismOf(rec))), Reason: fo.names.of(cmp.Or(rec.Reason, reasonSuppressed)), Exact: true,
+			})
+		}
+	}
+}
+
+func mechanismOf(rec *core.Record) core.Mechanism { return cmp.Or(rec.Mechanism, core.Inline) }
+
+// order is every fragment key, consumers last, then by package and
+// configuration.
+func (e *emission) order() []fragKey {
+	keys := make([]fragKey, 0, len(e.frags))
+	for k := range e.frags {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b fragKey) int {
+		return cmp.Or(compareBool(a.consumer, b.consumer), cmp.Compare(a.pkg, b.pkg), cmp.Compare(a.config, b.config))
+	})
+	return keys
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
+// codeOf is the declaration code a node's shape selects, or the empty
+// string for a node no declaration code reports.
+func codeOf(s *inventory.Symbol) vocab.Code {
+	switch s.Kind {
+	case inventory.KindPackage, inventory.KindFile:
+		return ""
+	case inventory.KindField:
+		return vocab.UnusedMember
+	case inventory.KindInterface:
+		return vocab.UnusedInterface
+	case inventory.KindInterfaceMethod:
+		return vocab.UncalledInterfaceMethod
+	case inventory.KindTypeParam:
+		return vocab.UnusedTypeParameter
+	}
+	if s.Exported {
+		return vocab.UnusedExported
+	}
+	return vocab.UnusedUnexported
+}
+
+// fragment sends one fragment.
+func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
+	cfg := e.f.Configurations[fo.key.config]
+	nodes, cands := e.nodes(fo)
+	slices.SortStableFunc(fo.roots, func(a, b graph.Root) int { return cmp.Compare(a.Node, b.Node) })
+	fo.roots = dedupe(fo.roots, func(r graph.Root) string {
+		return strconv.Itoa(int(r.Node)) + string(r.Tier) + string(r.Caller) + strconv.Itoa(int(r.Reason)) + factsKey(r.Gives)
+	})
+	inputs := e.inputs(fo, &cfg)
+	fb, err := sink.Fragment(&graph.Fragment{
+		Key:            graph.FragmentKey{Language: graph.Text(goLanguage), Package: graph.Bytes(fo.key.pkg), Reading: graph.Bytes(cfg.ID)},
+		Configurations: []graph.Str{graph.Bytes(cfg.ID)},
+		Inputs:         inputs,
+	})
+	if err != nil {
+		return err
+	}
+	if err := fb.Names(0, fo.names.table); err != nil {
+		return err
+	}
+	for _, send := range []func() error{
+		func() error { return each(nodes, fb.Node) }, func() error { return each(fo.edges, fb.Edge) },
+		func() error { return each(fo.roots, fb.Root) }, func() error { return each(cands, fb.Candidate) },
+		func() error { return each(fo.marks, fb.Mark) },
+	} {
+		if err := send(); err != nil {
+			return err
+		}
+	}
+	return fb.Complete(graph.Counts{
+		Names: 1, Nodes: count(nodes), Edges: count(fo.edges), Roots: count(fo.roots), Candidates: count(cands), Marks: count(fo.marks),
+	})
+}
+
+// each sends every record of xs, stopping at the first refusal.
+func each[T any](xs []T, send func(*T) error) error {
+	for i := range xs {
+		if err := send(&xs[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func count[T any](xs []T) uint32 { return uint32(len(xs)) } //nolint:gosec // a fragment never nears 2^31 records
+
+func factsKey(fs []graph.Fact) string {
+	var s strings.Builder
+	for _, f := range fs {
+		s.WriteString(string(f) + ",")
+	}
+	return s.String()
+}
+
+func dedupe[T any](xs []T, key func(T) string) []T {
+	seen := map[string]bool{}
+	out := xs[:0]
+	for _, x := range xs {
+		if k := key(x); !seen[k] {
+			seen[k] = true
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// nodes is a fragment's nodes and candidates, in local id order. All its
+// names are taken before the table is sent.
+func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candidate) {
+	nodes = make([]graph.Node, 0, len(fo.symbols))
+	for id, i := range fo.symbols {
+		s := &e.f.Merged.Symbols[i]
+		n := e.node(fo, i, uint32(id))
+		nodes = append(nodes, n)
+		if site := siteOf(fo, s.Pos.Filename, s.Pos.Line, s.Pos.Column); n.Reportable && site != nil {
+			cands = append(cands, graph.Candidate{Subject: graph.Subject{Node: n.ID}, Code: fo.names.of(string(codeOf(s))), Site: *site, Condition: []graph.Predicate{{Op: graph.OpDead}}})
+			if !n.Test {
+				cands = append(cands, graph.Candidate{Subject: graph.Subject{Node: n.ID}, Code: fo.names.of(string(vocab.TestOnlyUse)), Site: *site, Condition: []graph.Predicate{{Op: graph.OpTestOnly}}})
+			}
+		}
+	}
+	slices.SortStableFunc(cands, func(a, b graph.Candidate) int {
+		return cmp.Or(cmp.Compare(a.Subject.Node, b.Subject.Node), compareStr(fo.names.table[a.Code], fo.names.table[b.Code]))
+	})
+	for i := range cands {
+		cands[i].ID = count(cands[:i])
+	}
+	return nodes, cands
+}
+
+// node is the node of symbol i in fo, with local id id.
+func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
+	s := &e.f.Merged.Symbols[i]
+	n := graph.Node{ID: id, Ref: fo.names.of(refOf(s)), Kind: fo.names.of(s.Kind.String()), Generated: e.generated[s.File], Test: s.InTestFile || s.TestSupport}
+	if s.Pos.Line > 0 {
+		line := cmp.Or(s.Line, s.Pos.Line)
+		n.Spans = []graph.Span{{
+			Path: fo.names.of(s.File), Start: uint32(s.Pos.Offset), End: uint32(s.Pos.Offset), //nolint:gosec // positions fit
+			Line: uint32(line), EndLine: uint32(max(line, line+s.EndLine-s.Pos.Line)), Column: uint32(max(s.Pos.Column, 1)), //nolint:gosec // positions fit
+		}}
+	}
+	n.Owner = e.owner(fo, s)
+	for _, d := range s.Dependents {
+		if j, ok := e.ids[d]; ok && pkgOf(&e.f.Merged.Symbols[j]) == fo.key.pkg {
+			if l, ok := fo.local[j]; ok {
+				n.Dependents = append(n.Dependents, l)
+			}
+		}
+	}
+	slices.Sort(n.Dependents)
+	n.Dependents = slices.Compact(n.Dependents)
+	n.Caps = slices.Compact(sortedCaps(fo.caps[i], &fo.names))
+	n.Reportable = codeOf(s) != "" && !s.Blank && !n.Generated
+	return n
+}
+
+// owner is the local id of the first container of s that fo holds.
+func (e *emission) owner(fo *fragOut, s *inventory.Symbol) *uint32 {
+	for _, p := range s.Parents {
+		j, ok := e.ids[p]
+		if !ok {
+			continue
+		}
+		if l, held := fo.local[j]; held && e.f.Merged.Symbols[j].Configs.Has(fo.key.config) && pkgOf(&e.f.Merged.Symbols[j]) == fo.key.pkg {
+			return &l
+		}
+	}
+	return nil
+}
+
+func sortedCaps(caps []graph.Cap, n *names) []graph.Cap {
+	out := slices.Clone(caps)
+	slices.SortFunc(out, func(a, b graph.Cap) int {
+		return cmp.Or(compareStr(n.table[a.Class], n.table[b.Class]), compareStr(n.table[a.Row], n.table[b.Row]))
+	})
+	return out
+}
+
+// inputs is a fragment's input record: the files its nodes are written in
+// with their digests, and the configuration's platform and tags.
+func (e *emission) inputs(fo *fragOut, cfg *load.Configuration) graph.Inputs {
+	in := graph.Inputs{FrontEnd: graph.Text(frontEndName), Conventions: graph.Text("1"), Reusable: true}
+	var files []string
+	for _, i := range fo.symbols {
+		if f := e.f.Merged.Symbols[i].File; f != "" && !slices.Contains(files, f) {
+			files = append(files, f)
+		}
+	}
+	slices.Sort(files)
+	for _, f := range files {
+		in.Files = append(in.Files, graph.FileDigest{Path: graph.Bytes(f), SHA256: e.digest(f)})
+	}
+	in.Settings = []graph.Setting{{Key: graph.Text("GOARCH"), Value: graph.Bytes(cfg.Arch)}, {Key: graph.Text("GOOS"), Value: graph.Bytes(cfg.OS)}}
+	for _, t := range cfg.Tags {
+		in.Settings = append(in.Settings, graph.Setting{Key: graph.Text("tag"), Value: graph.Bytes(t)})
+	}
+	return in
+}
+
+// digest is the hex sha256 of a target-relative file, or of nothing where
+// it cannot be read.
+func (e *emission) digest(path string) string {
+	if d, ok := e.digests[path]; ok {
+		return d
+	}
+	data, _ := os.ReadFile(filepath.Join(e.f.Root, filepath.FromSlash(path)))
+	sum := sha256.Sum256(data)
+	e.digests[path] = hex.EncodeToString(sum[:])
+	return e.digests[path]
+}
+
+// coverage is one loaded entry per fragment, and the readings the plan
+// expects. A declared consumer that does not load ends the run before any
+// graph, as the missing-consumer setup failure.
+func (e *emission) coverage() ([]graph.CoverageEntry, []Expectation) {
+	keys := e.order()
+	entries := make([]graph.CoverageEntry, 0, len(keys))
+	expected := make([]Expectation, 0, len(keys))
+	for _, k := range keys {
+		id := e.f.Configurations[k.config].ID
+		entries = append(entries, graph.CoverageEntry{Subject: graph.Bytes(k.pkg), Configuration: graph.Bytes(id), State: graph.StateLoaded})
+		expected = append(expected, Expectation{Subject: k.pkg, Configuration: id, Consumer: k.consumer})
+	}
+	return entries, expected
+}
+
+// findingsRow is what the evidence caps read of one finding.
+type findingsRow struct {
+	id          inventory.SymbolID
+	nameLiteral bool
+}
+
+func rowsOf(fs []findings.Finding) []findingsRow {
+	out := make([]findingsRow, 0, len(fs))
+	for i := range fs {
+		out = append(out, findingsRow{id: fs[i].Declaration(), nameLiteral: fs[i].Details.NameLiteral != nil})
+	}
+	return out
+}
+
+// compareStr orders strings as graph.Str.Less does.
+func compareStr(a, b graph.Str) int {
+	switch {
+	case a.Less(b):
+		return -1
+	case b.Less(a):
+		return 1
+	}
+	return 0
+}

@@ -1,0 +1,308 @@
+package corpus_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/core"
+	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/graph"
+	"github.com/cplieger/deadset/v2/internal/vocab"
+)
+
+// graphFile is the file of a fixture holding, per language, the graph its
+// front end must emit.
+const graphFile = "graph.json"
+
+// graphUpdate, set, rewrites each fixture's graph.json entry from what its
+// front end emits, keeping its live and dead lists; the diff is then reviewed.
+const graphUpdate = "DEADSET_GRAPH_UPDATE"
+
+// graphWant is one language's expected graph, by public ref and reason: every
+// distinct edge, root and candidate of the target's fragments, the coverage,
+// and the refs the core decides live and dead over it.
+type graphWant struct {
+	Edges      []graphEdge      `json:"edges"`
+	Roots      []graphRoot      `json:"roots"`
+	Candidates []graphCandidate `json:"candidates"`
+	Coverage   []graphCoverage  `json:"coverage"`
+	Live       []string         `json:"live"`
+	Dead       []string         `json:"dead"`
+}
+
+type graphEdge struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Kind   string `json:"kind"`
+	Use    string `json:"use,omitempty"`
+	Tier   string `json:"tier"`
+	Reason string `json:"reason"`
+	Test   bool   `json:"test,omitempty"`
+}
+
+type graphRoot struct {
+	Ref    string   `json:"ref"`
+	Reason string   `json:"reason"`
+	Tier   string   `json:"tier"`
+	Caller string   `json:"caller"`
+	Gives  []string `json:"gives,omitempty"`
+}
+
+type graphCandidate struct {
+	Ref  string `json:"ref"`
+	Code string `json:"code"`
+}
+
+type graphCoverage struct {
+	Subject       string `json:"subject"`
+	Configuration string `json:"configuration"`
+	State         string `json:"state"`
+}
+
+// TestGraphConformance runs each fixture carrying a graph.json entry for a
+// language through that language's front end, one subtest each, named
+// <language>/<fixture>, and holds the transfer it emits to the entry.
+func TestGraphConformance(t *testing.T) {
+	fixtures, err := corpus.Load(contract.Corpus())
+	if err != nil {
+		t.Fatalf("Setup: corpus.Load: %v", err)
+	}
+	byLanguage := map[string][]string{}
+	wants := map[[2]string]graphWant{}
+	for _, f := range fixtures {
+		raw, err := fs.ReadFile(contract.Corpus(), path.Join(corpus.FixturesDir, f.Name, graphFile))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		var per map[string]graphWant
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&per); err != nil {
+			t.Fatalf("%s/%s: %v", f.Name, graphFile, err)
+		}
+		for language, want := range per {
+			if !slices.Contains(f.Expect.Languages, language) {
+				t.Errorf("%s/%s names %s, which the fixture does not render", f.Name, graphFile, language)
+			}
+			byLanguage[language] = append(byLanguage[language], f.Name)
+			wants[[2]string{language, f.Name}] = want
+		}
+	}
+	for _, language := range []string{string(vocab.Go)} {
+		t.Run(language, func(t *testing.T) {
+			for _, name := range byLanguage[language] {
+				fixture := fixtures[slices.IndexFunc(fixtures, func(f corpus.Fixture) bool { return f.Name == name })]
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					checkGraph(t, &fixture, language, wants[[2]string{language, name}])
+				})
+			}
+		})
+	}
+}
+
+// emitted is one front end's transfer of a fixture, solved by the core.
+type emitted struct {
+	got    graphWant
+	result *core.Result
+}
+
+func checkGraph(t *testing.T, fixture *corpus.Fixture, language string, want graphWant) {
+	t.Helper()
+	got, err := emitGraph(t, fixture, language)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv(graphUpdate) != "" {
+		writeGraphWant(t, fixture.Name, language, want, &got.got)
+		return
+	}
+	same := func(what string, w, g any) {
+		wj, _ := json.MarshalIndent(w, "", " ")
+		gj, _ := json.MarshalIndent(g, "", " ")
+		if !bytes.Equal(wj, gj) {
+			t.Errorf("%s: got\n%s\nwant\n%s", what, gj, wj)
+		}
+	}
+	same("edges", sortedJSON(want.Edges), sortedJSON(got.got.Edges))
+	same("roots", sortedJSON(want.Roots), sortedJSON(got.got.Roots))
+	same("candidates", sortedJSON(want.Candidates), sortedJSON(got.got.Candidates))
+	same("coverage", sortedJSON(want.Coverage), sortedJSON(got.got.Coverage))
+	for _, ref := range want.Live {
+		if len(got.result.Nodes(graph.Bytes(ref))) == 0 || !got.result.Live(graph.Bytes(ref)) {
+			t.Errorf("%s: want live", ref)
+		}
+	}
+	for _, ref := range want.Dead {
+		if len(got.result.Nodes(graph.Bytes(ref))) == 0 || got.result.Live(graph.Bytes(ref)) {
+			t.Errorf("%s: want dead", ref)
+		}
+	}
+}
+
+// sortedJSON is xs as distinct JSON values, sorted, so a record several
+// configurations emit compares once.
+func sortedJSON[T any](xs []T) []string {
+	out := make([]string, 0, len(xs))
+	for _, x := range xs {
+		b, _ := json.Marshal(x)
+		out = append(out, string(b))
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// emitGraph runs the fixture's analysis with the graph transfer asked for,
+// folds the transfer into a core and solves it.
+func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted, error) {
+	t.Helper()
+	dir := t.TempDir()
+	options, err := corpus.Render(fixture, language, dir)
+	if err != nil {
+		return nil, err
+	}
+	transfer := filepath.Join(dir, "graph.frames")
+	args := append([]string{"analyze"}, options...)
+	args = append(args, "--report="+filepath.Join(dir, "report.json"), "--graph-transfer="+transfer)
+	cmd := exec.CommandContext(t.Context(), commands[language], args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), corpus.HostEnvironment...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || (exit.ExitCode() != vocab.ExitClean && exit.ExitCode() != vocab.ExitFindings) {
+			return nil, fmt.Errorf("analyze: %w: %s", err, stderr.String())
+		}
+	}
+	return foldTransfer(transfer, language)
+}
+
+func foldTransfer(transfer, language string) (*emitted, error) {
+	data, err := os.ReadFile(transfer)
+	if err != nil {
+		return nil, err
+	}
+	payloads, err := frontend.ReadTransfer(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	c := core.New()
+	var got graphWant
+	b := graph.NewBuilder(language, func(f *graph.Built) error {
+		got.add(f)
+		return c.Fold(f)
+	})
+	if err := frontend.Feed(b, payloads); err != nil {
+		return nil, err
+	}
+	covered, err := b.Covered()
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range covered {
+		got.Coverage = append(got.Coverage, graphCoverage{Subject: e.Subject.Value, Configuration: e.Configuration.Value, State: string(e.State)})
+	}
+	c.Coverage(language, covered)
+	plan, err := os.ReadFile(transfer + ".plan")
+	if err != nil {
+		return nil, err
+	}
+	var expected []struct {
+		Subject, Configuration string
+		Consumer               bool
+	}
+	if err := json.Unmarshal(plan, &expected); err != nil {
+		return nil, err
+	}
+	for _, e := range expected {
+		c.Expect(language, e.Subject, e.Configuration, e.Consumer)
+	}
+	r, err := c.Solve()
+	if err != nil {
+		return nil, err
+	}
+	return &emitted{got: got, result: r}, nil
+}
+
+// add records one fragment's edges, roots and candidates by public ref.
+func (g *graphWant) add(f *graph.Built) {
+	ref := func(e graph.Endpoint) string {
+		switch {
+		case e.Node != nil:
+			return f.Names[f.Nodes[*e.Node].Ref].Value
+		case e.Remote != nil:
+			return f.Names[e.Remote.Ref].Value
+		}
+		return string(e.Boundary.Role) + ":" + f.Names[e.Boundary.Name].Value
+	}
+	for _, e := range f.Edges {
+		g.Edges = append(g.Edges, graphEdge{From: ref(e.From), To: ref(e.To), Kind: string(e.Kind), Use: string(e.Use), Tier: string(e.Tier), Reason: f.Names[e.Reason].Value, Test: e.Test})
+	}
+	for _, r := range f.Roots {
+		gives := make([]string, 0, len(r.Gives))
+		for _, x := range r.Gives {
+			gives = append(gives, string(x))
+		}
+		g.Roots = append(g.Roots, graphRoot{Ref: f.Names[f.Nodes[r.Node].Ref].Value, Reason: f.Names[r.Reason].Value, Tier: string(r.Tier), Caller: string(r.Caller), Gives: gives})
+	}
+	for _, c := range f.Candidates {
+		g.Candidates = append(g.Candidates, graphCandidate{Ref: f.Names[f.Nodes[c.Subject.Node].Ref].Value, Code: f.Names[c.Code].Value})
+	}
+}
+
+func writeGraphWant(t *testing.T, fixture, language string, want graphWant, got *graphWant) {
+	t.Helper()
+	root, err := contract.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, filepath.FromSlash(corpus.FixturesDir), fixture, graphFile)
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	per := map[string]graphWant{}
+	if err := json.Unmarshal(raw, &per); err != nil {
+		t.Fatal(err)
+	}
+	entry := graphWant{Live: want.Live, Dead: want.Dead}
+	entry.Edges = distinct(got.Edges)
+	entry.Roots = distinct(got.Roots)
+	entry.Candidates = distinct(got.Candidates)
+	entry.Coverage = distinct(got.Coverage)
+	per[language] = entry
+	out, err := json.MarshalIndent(per, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, append(out, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// distinct is xs once each, in sortedJSON's order.
+func distinct[T any](xs []T) []T {
+	var out []T
+	for _, s := range sortedJSON(xs) {
+		var x T
+		_ = json.Unmarshal([]byte(s), &x)
+		out = append(out, x)
+	}
+	return out
+}

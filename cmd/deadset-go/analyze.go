@@ -103,8 +103,11 @@ type invocation struct {
 	report        string
 	facts         string
 	baselineWrite string
-	formats       formatList
-	exitCodeOff   bool
+	// graph is the path the hidden test-only flag names: the run's graph
+	// transfer is written there, and its plan beside it.
+	graph       string
+	formats     formatList
+	exitCodeOff bool
 }
 
 // analyze writes the report of one run and returns the verdict the Contract's
@@ -127,6 +130,11 @@ func analyze(ctx context.Context, dir string, args []string, stderr io.Writer) i
 	built, err := found.Report(self)
 	if err != nil {
 		return failed(ctx, stderr, err)
+	}
+	if asked.graph != "" {
+		if err = writeGraph(asked.graph, found); err != nil {
+			return failed(ctx, stderr, fmt.Errorf("write the graph transfer: %w", err))
+		}
 	}
 	namedUnbuilt(stderr, found.Unbuilt)
 	for _, skip := range built.TypeErrorSkips {
@@ -200,6 +208,7 @@ func analyzeFlags(ctx context.Context, dir string, args []string, stderr io.Writ
 	templatePath := flags.set.String("template", "", "the file holding the template the template rendering reads")
 	flags.set.StringVar(&asked.baselineWrite, "baseline-write", "",
 		"the path a baseline recording the findings of this target is written to")
+	flags.set.StringVar(&asked.graph, "graph-transfer", "", "")
 	exitCode := flags.set.String("exit-code", exitCodeOn,
 		"whether the exit code carries the verdict of the run: "+exitCodeOn+" or "+exitCodeOff)
 

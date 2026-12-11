@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -13,60 +12,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/graph"
 )
-
-// feed sends decoded records to a builder in order, as a worker's frames arrive.
-func feed(b *graph.Builder, payloads [][]byte) error {
-	var fb graph.FragmentBuilder
-	for i, payload := range payloads {
-		record, err := Decode(payload)
-		if err != nil {
-			return fmt.Errorf("record %d: %w", i+1, err)
-		}
-		if _, opens := record.(*FragmentRecord); fb == nil && !opens {
-			switch record.(type) {
-			case *Coverage, *End:
-			default:
-				return fmt.Errorf("record %d: a %T before any fragment", i+1, record)
-			}
-		}
-		switch r := record.(type) {
-		case *FragmentRecord:
-			fb, err = b.Fragment(&r.Fragment)
-		case *Names:
-			err = fb.Names(r.First, r.Strings)
-		case *InputsPart:
-			err = fb.InputsPart(&r.InputsPart)
-		case *NodeRecord:
-			err = fb.Node(&r.Node)
-		case *EdgeRecord:
-			err = fb.Edge(&r.Edge)
-		case *RootRecord:
-			err = fb.Root(&r.Root)
-		case *CandidateRecord:
-			err = fb.Candidate(&r.Candidate)
-		case *QuestionRecord:
-			err = fb.Question(&r.Question)
-		case *UnreadRecord:
-			err = fb.Unread(&r.Unread)
-		case *MarkRecord:
-			err = fb.Mark(&r.Mark)
-		case *NoteRecord:
-			err = fb.Note(&r.Note)
-		case *Complete:
-			err = fb.Complete(r.Counts)
-		case *Coverage:
-			err = b.Coverage(r.Index, r.Total, r.Entries)
-		case *End:
-			err = b.End()
-		default:
-			err = fmt.Errorf("a hand-written transfer holds no %T", record)
-		}
-		if err != nil {
-			return fmt.Errorf("record %d: %w", i+1, err)
-		}
-	}
-	return nil
-}
 
 type graphExpect struct {
 	Description string   `json:"description"`
@@ -108,7 +53,7 @@ func TestEveryGraphContractFixtureIsACompleteTransfer(t *testing.T) {
 			}
 			var fragments []*graph.Built
 			b := graph.NewBuilder(entry.Name(), func(f *graph.Built) error { fragments = append(fragments, f); return nil })
-			if err := feed(b, payloads); err != nil {
+			if err := Feed(b, payloads); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := b.Covered(); err != nil {

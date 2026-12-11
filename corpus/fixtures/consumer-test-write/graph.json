@@ -1,0 +1,123 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#Defaults",
+        "to": "go://example.com/target#Options",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#Defaults",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#Defaults",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#Defaults",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/target#Options",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/target#Options.Label",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#Options.Label",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#Defaults",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target#Defaults",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#Options",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target#Options",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#Options.Label",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/target#Options.Label",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/consumer",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/target#Defaults",
+      "go://example.com/target#Options",
+      "go://example.com/target#Options.Label"
+    ],
+    "dead": []
+  }
+}
