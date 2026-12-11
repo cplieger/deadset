@@ -3,8 +3,6 @@
 package load
 
 import (
-	"archive/zip"
-	"bytes"
 	"cmp"
 	"fmt"
 	"go/types"
@@ -20,9 +18,9 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/modproxy"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"github.com/cplieger/deadset/v2/internal/vocab"
-	"golang.org/x/mod/module"
 )
 
 // Trees the rows of the toolchain table build on: a target root holding no module
@@ -523,7 +521,7 @@ func TestLoadMeetsAFileTheToolchainWouldBlockOnBeforeItRuns(t *testing.T) {
 		{
 			name: "a_nested_module_the_target_requires_from_the_cache_holding_a_pipe", tree: cachedNestedTree,
 			prepare: func(t *testing.T, root string) {
-				tidyFromCache(t, root, cacheEntry{path: "example.com/m/sub", version: "v0.1.0", files: map[string]string{
+				tidyFromCache(t, root, modproxy.Module{Path: "example.com/m/sub", Version: "v0.1.0", Files: map[string]string{
 					"go.mod": "module example.com/m/sub\n\ngo 1.22\n", "q/q.go": "package q\n\nfunc Q() {}\n",
 				}})
 			},
@@ -912,16 +910,10 @@ var (
 		"a/p/p.go":   "package p\n",
 		"ext/r/r.go": "package r\n\n// R is what main calls.\nfunc R() {}\n",
 	}
-	cachedX = cacheEntry{path: "example.com/x", version: "v1.2.0", files: map[string]string{
+	cachedX = modproxy.Module{Path: "example.com/x", Version: "v1.2.0", Files: map[string]string{
 		"go.mod": "module example.com/x\n\ngo 1.22\n", "q/q.go": "package q\n\n// Q is what main calls.\nfunc Q() {}\n",
 	}}
 )
-
-// cacheEntry is one module version a row's module cache holds.
-type cacheEntry struct {
-	files         map[string]string
-	path, version string
-}
 
 // vendorModule writes the vendor directory of the module at root.
 func vendorModule(t *testing.T, root string) {
@@ -939,36 +931,11 @@ func envFile(t *testing.T, body string) {
 
 // tidyFromCache gives every load a module cache of its own holding modules, and
 // writes the module sum of the module at root against it.
-func tidyFromCache(t *testing.T, root string, modules ...cacheEntry) {
+func tidyFromCache(t *testing.T, root string, modules ...modproxy.Module) {
 	t.Helper()
-	proxy := sandbox.Dir(t)
-	for _, m := range modules {
-		escaped, err := module.EscapePath(m.path)
-		if err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
-		at := filepath.Join(proxy, filepath.FromSlash(escaped), "@v")
-		writeBody(m.version+"\n")(t, filepath.Join(mkdir(t, at), "list"))
-		writeBody(`{"Version":"`+m.version+`"}`)(t, filepath.Join(at, m.version+".info"))
-		writeBody(m.files["go.mod"])(t, filepath.Join(at, m.version+".mod"))
-		var archive bytes.Buffer
-		w := zip.NewWriter(&archive)
-		for _, name := range slices.Sorted(maps.Keys(m.files)) {
-			f, err := w.Create(m.path + "@" + m.version + "/" + name)
-			if err == nil {
-				_, err = f.Write([]byte(m.files[name]))
-			}
-			if err != nil {
-				t.Fatalf("Setup: %v", err)
-			}
-		}
-		if err := w.Close(); err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
-		writeBody(archive.String())(t, filepath.Join(at, m.version+".zip"))
-	}
+	proxy := modproxy.Write(t, modules...)
 	t.Setenv("GOMODCACHE", sandbox.Dir(t))
-	runGo(t, root, []string{"GOPROXY=file://" + filepath.ToSlash(proxy), "GOSUMDB=off"}, "mod", "tidy", "-e")
+	runGo(t, root, []string{"GOPROXY=" + proxy, "GOSUMDB=off"}, "mod", "tidy", "-e")
 }
 
 // runGo runs the go command with args in dir under env, in module mode with a
