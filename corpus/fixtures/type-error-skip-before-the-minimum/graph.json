@@ -1,0 +1,71 @@
+{
+  "go": {
+    "edges": null,
+    "roots": [
+      {
+        "ref": "go://example.com/target#broken",
+        "reason": "type-error",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#broken",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#broken",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#spelled",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#spelled",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "nodes",
+        "reason": "type-error",
+        "refs": [
+          "go://example.com/target#broken"
+        ]
+      }
+    ],
+    "live": [
+      "go://example.com/target#broken"
+    ],
+    "dead": []
+  }
+}

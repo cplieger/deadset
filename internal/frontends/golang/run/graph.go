@@ -40,6 +40,7 @@ const (
 	classObscured    = "obscured"
 	classLeftOut     = "left-out"
 	classUnlisted    = "unlisted-command"
+	reasonTypeError  = "type-error"
 )
 
 // Expectation is one reading the plan expects of the Go front end: a target
@@ -89,6 +90,7 @@ type fragOut struct {
 	roots   []graph.Root
 	marks   []graph.Mark
 	unread  []graph.Unread
+	asked   []graph.Question
 	key     fragKey
 }
 
@@ -224,7 +226,43 @@ func (e *emission) collect() error {
 	e.bindings()
 	e.unreadOf()
 	e.testedBy()
+	e.typeErrors()
 	return nil
+}
+
+// typeErrors writes a question over the declarations each type error skips,
+// in every fragment declaring them: what a type error skipped is never
+// reported, and what it may call is held with it.
+func (e *emission) typeErrors() {
+	for i := range e.f.TypeErrorSkips {
+		for c := range e.nconfig {
+			e.typeError(&e.f.TypeErrorSkips[i], c)
+		}
+	}
+	for _, fo := range e.frags {
+		slices.SortFunc(fo.asked, compareQuestions)
+		fo.asked = slices.CompactFunc(fo.asked, func(a, b graph.Question) bool { return compareQuestions(a, b) == 0 })
+	}
+}
+
+// typeError writes skip's question under configuration c.
+func (e *emission) typeError(skip *roots.TypeErrorSkip, c int) {
+	at := map[*fragOut][]uint32{}
+	for _, id := range skip.Declarations {
+		if fo, place := e.at(id, c); fo != nil {
+			at[fo] = append(at[fo], fo.local[place])
+		}
+	}
+	for fo, nodes := range at {
+		if site := siteOf(fo, skip.Path, max(skip.Line, 1), 1); site != nil {
+			slices.Sort(nodes)
+			fo.asked = append(fo.asked, graph.Question{Scope: graph.ScopeNodes, Nodes: slices.Compact(nodes), Site: *site, Reason: fo.names.of(reasonTypeError)})
+		}
+	}
+}
+
+func compareQuestions(a, b graph.Question) int {
+	return cmp.Or(cmp.Compare(a.Site.Line, b.Site.Line), cmp.Compare(a.Site.Path, b.Site.Path), slices.Compare(a.Nodes, b.Nodes))
 }
 
 // testedBy is, for each test the matrix roots, the refs of the production
@@ -722,14 +760,15 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	for _, send := range []func() error{
 		func() error { return each(nodes, fb.Node) }, func() error { return each(fo.edges, fb.Edge) },
 		func() error { return each(fo.roots, fb.Root) }, func() error { return each(cands, fb.Candidate) },
-		func() error { return each(fo.unread, fb.Unread) }, func() error { return each(fo.marks, fb.Mark) },
+		func() error { return each(fo.asked, fb.Question) }, func() error { return each(fo.unread, fb.Unread) },
+		func() error { return each(fo.marks, fb.Mark) },
 	} {
 		if err := send(); err != nil {
 			return err
 		}
 	}
 	return fb.Complete(graph.Counts{
-		Names: 1, Nodes: count(nodes), Edges: count(fo.edges), Roots: count(fo.roots), Candidates: count(cands), Unread: count(fo.unread), Marks: count(fo.marks),
+		Names: 1, Nodes: count(nodes), Edges: count(fo.edges), Roots: count(fo.roots), Candidates: count(cands), Questions: count(fo.asked), Unread: count(fo.unread), Marks: count(fo.marks),
 	})
 }
 

@@ -31,13 +31,15 @@ const graphFile = "graph.json"
 const graphUpdate = "DEADSET_GRAPH_UPDATE"
 
 // graphWant is one language's expected graph, by public ref and reason: every
-// distinct edge, root, candidate and unread record of the target's fragments,
-// the coverage, and the refs the core decides live and dead over it.
+// distinct edge, root, candidate, question and unread record of the target's
+// fragments, the coverage, and the refs the core decides live and dead over
+// it.
 type graphWant struct {
 	Edges      []graphEdge      `json:"edges"`
 	Roots      []graphRoot      `json:"roots"`
 	Candidates []graphCandidate `json:"candidates"`
 	Coverage   []graphCoverage  `json:"coverage"`
+	Questions  []graphQuestion  `json:"questions,omitempty"`
 	Unread     []graphUnread    `json:"unread,omitempty"`
 	Live       []string         `json:"live"`
 	Dead       []string         `json:"dead"`
@@ -64,6 +66,12 @@ type graphRoot struct {
 type graphCandidate struct {
 	Ref  string `json:"ref"`
 	Code string `json:"code"`
+}
+
+type graphQuestion struct {
+	Scope  string   `json:"scope"`
+	Reason string   `json:"reason"`
+	Refs   []string `json:"refs,omitempty"`
 }
 
 type graphUnread struct {
@@ -150,6 +158,7 @@ func checkGraph(t *testing.T, fixture *corpus.Fixture, language string, want gra
 	same("roots", sortedJSON(want.Roots), sortedJSON(got.got.Roots))
 	same("candidates", sortedJSON(want.Candidates), sortedJSON(got.got.Candidates))
 	same("coverage", sortedJSON(want.Coverage), sortedJSON(got.got.Coverage))
+	same("questions", sortedJSON(want.Questions), sortedJSON(got.got.Questions))
 	same("unread", sortedJSON(want.Unread), sortedJSON(got.got.Unread))
 	for _, ref := range want.Live {
 		if len(got.result.Nodes(graph.Bytes(ref))) == 0 || !got.result.Live(graph.Bytes(ref)) {
@@ -272,6 +281,13 @@ func (g *graphWant) add(f *graph.Built) {
 	for _, c := range f.Candidates {
 		g.Candidates = append(g.Candidates, graphCandidate{Ref: f.Names[f.Nodes[c.Subject.Node].Ref].Value, Code: f.Names[c.Code].Value})
 	}
+	for _, q := range f.Questions {
+		refs := make([]string, 0, len(q.Nodes))
+		for _, n := range q.Nodes {
+			refs = append(refs, f.Names[f.Nodes[n].Ref].Value)
+		}
+		g.Questions = append(g.Questions, graphQuestion{Scope: string(q.Scope), Reason: f.Names[q.Reason].Value, Refs: refs})
+	}
 	for _, u := range f.Unread {
 		paths := make([]string, 0, len(u.Paths))
 		for _, p := range u.Paths {
@@ -301,6 +317,7 @@ func writeGraphWant(t *testing.T, fixture, language string, want graphWant, got 
 	entry.Roots = distinct(got.Roots)
 	entry.Candidates = distinct(got.Candidates)
 	entry.Coverage = distinct(got.Coverage)
+	entry.Questions = distinct(got.Questions)
 	entry.Unread = distinct(got.Unread)
 	per[language] = entry
 	out, err := json.MarshalIndent(per, "", "  ")
