@@ -114,31 +114,35 @@
     "candidates": [
       {
         "ref": "go://example.com/app#BenchmarkC",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#Example",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#FuzzD",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#Run",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#Run",
         "code": "DS1102"
       },
       {
+        "ref": "go://example.com/app#Run",
+        "code": "DS1501"
+      },
+      {
         "ref": "go://example.com/app#TestA",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#TestB",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#main",

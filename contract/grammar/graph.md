@@ -84,7 +84,7 @@ A candidate is published when every predicate of its condition holds over the pa
 | `test-only` | the node holds `test` and no production fact |
 | `no-use` | no live source has an in-edge of the node with a use the predicate lists |
 | `has-use` | some live source has an in-edge of the node with a use the predicate lists |
-| `no-outside-use` | no live in-edge of the node comes from another package or module |
+| `no-outside-use` | the node is live, a live in-edge reaches it, and none comes from another package or module |
 | `results-discarded` | every live `call` in-edge of the node is `discard-result`, and the node has no live in-edge of use `other` |
 | `callers-complete` | the node is not a library's exposed surface, and every reading that could call it is `loaded` |
 | `always` | the front end decided it inside one declaration |

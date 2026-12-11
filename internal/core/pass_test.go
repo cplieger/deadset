@@ -92,6 +92,9 @@ func TestAQuestionHoldsWithoutAUse(t *testing.T) {
 	asked := a.node(pkgA + "#Asked")
 	a.question(asked)
 	exported := b.node(pkgB + "#Exported")
+	local := b.node(pkgB + "#local")
+	b.root(local, graph.TierCaller, graph.FactReached)
+	b.edge(local, exported)
 	a.remote(asked, b, pkgB+"#Exported")
 	a.cand(asked, "DS1002")
 	b.cand(exported, "DS1501")
@@ -104,6 +107,23 @@ func TestAQuestionHoldsWithoutAUse(t *testing.T) {
 	}
 	if p, _ := published(t, r, "DS1501", pkgB+"#Exported"); !p {
 		t.Error("a held caller counts as an outside use")
+	}
+}
+
+// DS1501 needs a live subject a live source uses: a dead export and one
+// only a question holds are no narrowing subject.
+func TestNoOutsideUseNeedsALiveUse(t *testing.T) {
+	t.Parallel()
+	for _, held := range []bool{true, false} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		exported := a.node(pkgA + "#Exported")
+		if held {
+			a.question(exported)
+		}
+		a.cand(exported, "DS1501")
+		if p, _ := published(t, solve(t, a), "DS1501", pkgA+"#Exported"); p {
+			t.Errorf("held %v: DS1501 published with no live use", held)
+		}
 	}
 }
 
@@ -164,6 +184,9 @@ func TestAnOutsideUseNeedsALiveSource(t *testing.T) {
 		a := newTF("go", "example.com/m/a", "linux-amd64")
 		b := newTF("go", "example.com/m/b", "linux-amd64")
 		exported := a.node(pkgA + "#Exported")
+		local := a.node(pkgA + "#local")
+		a.root(local, graph.TierCaller, graph.FactReached)
+		a.edge(local, exported)
 		a.cand(exported, "DS1501")
 		caller := b.node(pkgB + "#Caller")
 		if live {

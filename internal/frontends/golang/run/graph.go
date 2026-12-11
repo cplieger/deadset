@@ -637,23 +637,39 @@ func compareBool(a, b bool) int {
 
 // codeOf is the declaration code a node's shape selects, or the empty
 // string for a node no declaration code reports.
-func codeOf(s *inventory.Symbol) vocab.Code {
+func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
 	switch s.Kind {
 	case inventory.KindPackage, inventory.KindFile:
 		return ""
-	case inventory.KindField:
-		return vocab.UnusedMember
 	case inventory.KindInterface:
 		return vocab.UnusedInterface
 	case inventory.KindInterfaceMethod:
 		return vocab.UncalledInterfaceMethod
 	case inventory.KindTypeParam:
-		return vocab.UnusedTypeParameter
+		if sh.TypeParameter {
+			return vocab.UnusedTypeParameter
+		}
+		return ""
 	}
-	if s.Exported {
+	switch {
+	case sh.EnumMember:
+		return vocab.UnusedEnumMember
+	case sh.Deprecated:
+		return vocab.DeprecatedUnused
+	case s.Kind == inventory.KindField:
+		return vocab.UnusedMember
+	case s.Exported && !sh.Importable:
+		return vocab.UnreachableExport
+	case s.Exported:
 		return vocab.UnusedExported
 	}
 	return vocab.UnusedUnexported
+}
+
+// writable reports whether a declaration is a write-only subject: a
+// package-level variable or a field.
+func writable(s *inventory.Symbol) bool {
+	return s.Kind == inventory.KindVar || s.Kind == inventory.KindField
 }
 
 // fragment sends one fragment.
@@ -730,20 +746,77 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 		s := &e.f.Merged.Symbols[i]
 		n := e.node(fo, i, uint32(id))
 		nodes = append(nodes, n)
-		if site := siteOf(fo, s.Pos.Filename, s.Pos.Line, s.Pos.Column); n.Reportable && site != nil {
-			cands = append(cands, graph.Candidate{Subject: graph.Subject{Node: n.ID}, Code: fo.names.of(string(codeOf(s))), Site: *site, Condition: []graph.Predicate{{Op: graph.OpDead}}})
-			if !n.Test {
-				cands = append(cands, graph.Candidate{Subject: graph.Subject{Node: n.ID}, Code: fo.names.of(string(vocab.TestOnlyUse)), Site: *site, Condition: []graph.Predicate{{Op: graph.OpTestOnly}}})
-			}
+		site := siteOf(fo, s.Pos.Filename, s.Pos.Line, s.Pos.Column)
+		if !n.Reportable || site == nil {
+			continue
+		}
+		sh := e.f.Result.Shapes[s.ID]
+		cand := func(code vocab.Code, condition ...graph.Predicate) {
+			cands = append(cands, graph.Candidate{Subject: graph.Subject{Node: n.ID}, Code: fo.names.of(string(code)), Site: *site, Condition: condition})
+		}
+		cand(codeOf(s, sh), graph.Predicate{Op: graph.OpDead})
+		if n.Test {
+			continue
+		}
+		cand(vocab.TestOnlyUse, graph.Predicate{Op: graph.OpTestOnly})
+		if writable(s) {
+			cand(vocab.WriteOnlySymbol, graph.Predicate{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseRead}}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
+		}
+		if sh.Narrowable {
+			cand(vocab.UnnecessaryExport, graph.Predicate{Op: graph.OpNoOutsideUse})
 		}
 	}
-	slices.SortStableFunc(cands, func(a, b graph.Candidate) int {
-		return cmp.Or(cmp.Compare(a.Subject.Node, b.Subject.Node), compareStr(fo.names.table[a.Code], fo.names.table[b.Code]))
-	})
+	cands = append(cands, e.partsIn(fo)...)
+	slices.SortStableFunc(cands, func(a, b graph.Candidate) int { return compareCandidates(&fo.names, &a, &b) })
+	cands = slices.CompactFunc(cands, func(a, b graph.Candidate) bool { return compareCandidates(&fo.names, &a, &b) == 0 })
 	for i := range cands {
 		cands[i].ID = count(cands[:i])
 	}
 	return nodes, cands
+}
+
+// compareCandidates orders candidates as the builder's canonical order does:
+// subject node, part range, site, then code.
+func compareCandidates(n *names, a, b *graph.Candidate) int {
+	part := func(c *graph.Candidate) (bool, uint32, uint32) {
+		if p := c.Subject.Part; p != nil {
+			return true, p.Start, p.End
+		}
+		return false, 0, 0
+	}
+	pa, sa, ea := part(a)
+	pb, sb, eb := part(b)
+	return cmp.Or(cmp.Compare(a.Subject.Node, b.Subject.Node), compareBool(pa, pb), cmp.Compare(sa, sb), cmp.Compare(ea, eb),
+		compareStr(n.table[a.Site.Path], n.table[b.Site.Path]), cmp.Compare(a.Site.Line, b.Site.Line), cmp.Compare(a.Site.Column, b.Site.Column),
+		compareStr(n.table[a.Code], n.table[b.Code]))
+}
+
+// partsIn is a fragment's part candidates: every part finding whose owner
+// the fragment holds, under a configuration the finding names.
+func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
+	if fo.key.consumer {
+		return nil
+	}
+	id := e.f.Configurations[fo.key.config].ID
+	var out []graph.Candidate
+	for i := range e.f.Result.Parts {
+		p := &e.f.Result.Parts[i]
+		if p.Code == vocab.UnusedResult || (len(p.Configurations) > 0 && !slices.Contains(p.Configurations, id)) {
+			continue
+		}
+		to, at := e.at(p.Owner(), fo.key.config)
+		site := siteOf(fo, p.Position.Path, p.Position.Line, p.Position.Column)
+		if to != fo || site == nil {
+			continue
+		}
+		span := graph.Span{Path: site.Path, Line: site.Line, EndLine: uint32(max(p.Position.EndLine, p.Position.Line)), Column: site.Column} //nolint:gosec // positions fit
+		out = append(out, graph.Candidate{
+			Subject: graph.Subject{Node: fo.local[at], Part: &span}, Code: fo.names.of(string(p.Code)), Site: *site,
+			Details:   []graph.Detail{{Key: fo.names.of("ref"), Value: fo.names.of(p.Symbol.Ref)}, {Key: fo.names.of("name"), Value: fo.names.of(p.Symbol.Name)}},
+			Condition: []graph.Predicate{{Op: graph.OpAlways}},
+		})
+	}
+	return out
 }
 
 // node is the node of symbol i in fo, with local id id.
@@ -768,7 +841,7 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	slices.Sort(n.Dependents)
 	n.Dependents = slices.Compact(n.Dependents)
 	n.Caps = slices.Compact(sortedCaps(fo.caps[i], &fo.names))
-	n.Reportable = codeOf(s) != "" && !s.Blank && !n.Generated
+	n.Reportable = codeOf(s, e.f.Result.Shapes[s.ID]) != "" && !s.Blank && !n.Generated
 	return n
 }
 

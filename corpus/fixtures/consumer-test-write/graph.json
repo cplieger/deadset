@@ -99,6 +99,10 @@
       {
         "ref": "go://example.com/target#Options.Label",
         "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#Options.Label",
+        "code": "DS1301"
       }
     ],
     "coverage": [

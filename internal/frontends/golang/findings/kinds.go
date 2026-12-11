@@ -416,6 +416,12 @@ type Result struct {
 	// listing names them, where the run lists components in full, and nil otherwise.
 	Members map[string][]report.Positioned
 
+	// Shapes is every declaration's [Shape], and Parts every part finding
+	// before the component cap, the dials and the ledger, which the graph
+	// the run emits beside its report reads.
+	Shapes map[inventory.SymbolID]Shape
+	Parts  []Finding
+
 	Findings    []Finding
 	Withheld    []Finding
 	Evaluations []evaluation
@@ -487,6 +493,7 @@ func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	parts := partsOf(findings)
 	in.cohere(findings)
 	in.dialed = in.dial(findings)
 	ledger, would, err := in.decide(findings, skipped, emitters)
@@ -497,7 +504,7 @@ func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 	kept, withheld := in.reportable(findings, ledger)
 	slices.SortStableFunc(kept, compare)
 	in.annotate(kept)
-	result := Result{Withheld: withheld, Stale: in.stale(ledger, would)}
+	result := Result{Withheld: withheld, Stale: in.stale(ledger, would), Shapes: in.shapes(), Parts: parts}
 	result.Findings, result.Evaluations = in.evaluate(kept)
 	result.Withheld, _ = in.evaluate(result.Withheld)
 	result.InEffect, result.Reasons = core.Counts(in.Marks, ledger)

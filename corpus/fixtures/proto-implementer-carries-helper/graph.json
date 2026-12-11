@@ -1587,7 +1587,7 @@
       },
       {
         "ref": "go://example.com/target#server.Ping",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/target#server.Ping",
@@ -1600,6 +1600,10 @@
       {
         "ref": "go://example.com/target#server.UnimplementedPingServiceServer",
         "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#server.UnimplementedPingServiceServer",
+        "code": "DS1301"
       }
     ],
     "coverage": [

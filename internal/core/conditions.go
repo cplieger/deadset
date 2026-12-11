@@ -221,7 +221,7 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 	case graph.OpHasUse:
 		return uc.count(p.Uses) > 0
 	case graph.OpNoOutsideUse:
-		return uc.outside == 0
+		return uc.outside == 0 && uc.count(uses) > 0 && !r.dead(k.node, limit)
 	case graph.OpResultsDiscarded:
 		return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
 			r.detail(k, "signature-free") == "true"

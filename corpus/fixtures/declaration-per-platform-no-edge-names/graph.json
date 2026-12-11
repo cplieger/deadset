@@ -56,19 +56,27 @@
     "candidates": [
       {
         "ref": "go://example.com/app#Generated",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#Generated",
         "code": "DS1102"
       },
       {
+        "ref": "go://example.com/app#Generated",
+        "code": "DS1501"
+      },
+      {
         "ref": "go://example.com/app#Other",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/app#Other",
         "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#Other",
+        "code": "DS1501"
       },
       {
         "ref": "go://example.com/app#encode",

@@ -58,7 +58,7 @@
       },
       {
         "ref": "go://example.com/target#handler.Ping",
-        "code": "DS1001"
+        "code": "DS1101"
       },
       {
         "ref": "go://example.com/target#handler.Ping",
