@@ -72,7 +72,7 @@ An edge's `kind` is `runtime` (a reference that executes), `requires` (a compile
 
 ## Roots
 
-A root gives its facts to its node at its tier, for its reason: a class of [`analysis/roots.md`](analysis/roots.md), an exemption class of [`exemptions.json`](../exemptions.json) or a convention row. A root whose `caller` is `observed` stands for a caller the run sees. A root whose `caller` is `hypothetical` stands for a library's published API: it gives no fact, so the node stays dead unless an observed use reaches it, and it sets the class [`analysis/confidence.md`](analysis/confidence.md) gives the exposed surface.
+A root gives its facts to its node at its tier, for its reason: a class of [`analysis/roots.md`](analysis/roots.md), an exemption class of [`exemptions.json`](../exemptions.json) or a convention row. A root whose `caller` is `observed` stands for a caller the run sees. A root whose `caller` is `hypothetical` stands for a library's published API: it gives its node no fact, so the node stays dead unless an observed use reaches it, and it sets the class [`analysis/confidence.md`](analysis/confidence.md) gives the exposed surface. Its node's edges that fire on `reached` give their targets what they would give from a node holding `reached` at the root's tier, because an outside caller of the API reaches what the API reaches; the edges linking the node to other nodes of its own public ref are not followed.
 
 ## Conditions
 
@@ -82,10 +82,10 @@ A candidate is published when every predicate of its condition holds over the pa
 | --- | --- |
 | `dead` | the node's public ref is dead: no node carrying it holds a fact |
 | `test-only` | the node holds `test` and no other fact but `whole`, which says how test code reads it |
-| `no-use` | no live source has an in-edge of the node with a use the predicate lists |
+| `no-use` | no live source has an in-edge of the node with a use the predicate lists, and the node does not hold `used` |
 | `has-use` | some live source has an in-edge of the node with a use the predicate lists |
-| `no-outside-use` | the node is live, a live in-edge reaches it, and none comes from another package or module |
-| `results-discarded` | every live `call` in-edge of the node is `discard-result`, and the node has no live in-edge of use `other` |
+| `no-outside-use` | the node is live, a live in-edge reaches it, none comes from another package or module, and the node does not hold `used` |
+| `results-discarded` | every live `call` in-edge of the node is `discard-result`, the node has no live in-edge of use `other`, and it does not hold `used` |
 | `callers-complete` | the node is not a library's exposed surface, and every reading that could call it is `loaded` |
 | `always` | the front end decided it inside one declaration |
 

@@ -265,6 +265,50 @@ func TestTestOnlyReadsTheTestFact(t *testing.T) {
 	}
 }
 
+// A library's published function holds no fact, so it is reported, but what
+// it calls is reached, as an outside caller would reach it, and explained
+// through the published function's edge.
+func TestAPublishedRootReachesWhatItCalls(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	api := a.node(pkgA + "#API")
+	helper := a.node(pkgA + "#helper")
+	a.library(api)
+	a.edge(api, helper)
+	a.cand(api, "DS1001")
+	a.cand(helper, "DS1002")
+	r := solve(t, a)
+	if p, _ := published(t, r, "DS1001", pkgA+"#API"); !p {
+		t.Error("a published function nothing calls is not reported")
+	}
+	if p, _ := published(t, r, "DS1002", pkgA+"#helper"); p {
+		t.Error("what a published function calls is reported")
+	}
+	steps := r.Explain(r.Nodes(graph.Text(pkgA + "#helper"))[0])
+	if len(steps) != 2 || steps[0].Reason != "reference" || !steps[1].Seed || steps[1].Reason != "library-api" || r.Ref(steps[0].From).Value != pkgA+"#API" {
+		t.Errorf("explain gives %+v, want the reference from API then the library-api root", steps)
+	}
+}
+
+// Code the analysis does not see may read a field an exemption holds, so a
+// write-only candidate on it is not published.
+func TestAnUnseenUseHoldsAgainstNoUse(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	main := a.node(pkgA + "#main")
+	field := a.node(pkgA + "#T.F")
+	a.root(main, graph.TierCaller, graph.FactReached)
+	a.edge(main, field, func(e *graph.Edge) { e.Use = graph.UseWrite })
+	a.cand(field, "DS1301")
+	if p, _ := published(t, solve(t, a), "DS1301", pkgA+"#T.F"); !p {
+		t.Error("a field only written is not write-only")
+	}
+	a.root(field, graph.TierExemption, graph.FactUsed)
+	if p, _ := published(t, solve(t, a), "DS1301", pkgA+"#T.F"); p {
+		t.Error("a field unseen code uses is write-only")
+	}
+}
+
 // A declaration test code reads whole holds test and whole, and is still
 // test-only; one production code also reaches is not.
 func TestTestOnlyAllowsAWholeRead(t *testing.T) {

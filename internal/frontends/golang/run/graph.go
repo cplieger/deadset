@@ -964,11 +964,17 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	return n
 }
 
-// owner is the local id of the first container of s that fo holds.
+// owner is the local id of the first declaration containing s that fo
+// holds. A package or a file owns nothing: deleting a member never deletes
+// it, and as the old components read it a member is a deletion site of its
+// own unless its container falls with it.
 func (e *emission) owner(fo *fragOut, s *inventory.Symbol) *uint32 {
 	for _, p := range s.Parents {
 		j, ok := e.ids[p]
 		if !ok {
+			continue
+		}
+		if k := e.f.Merged.Symbols[j].Kind; k == inventory.KindPackage || k == inventory.KindFile {
 			continue
 		}
 		if l, held := fo.local[j]; held && e.f.Merged.Symbols[j].Configs.Has(fo.key.config) && pkgOf(&e.f.Merged.Symbols[j]) == fo.key.pkg {

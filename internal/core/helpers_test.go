@@ -111,6 +111,7 @@ func (f *tf) cand(n uint32, code string, details ...string) uint32 {
 
 // conditionsOf is graph.md's conjunction of the codes the tests use.
 var conditionsOf = map[string][]graph.Predicate{
+	"DS1001": {{Op: graph.OpDead}},
 	"DS1002": {{Op: graph.OpDead}},
 	"DS1102": {{Op: graph.OpTestOnly}},
 	"DS1103": {{Op: graph.OpTestOnly}, {Op: graph.OpDead}},

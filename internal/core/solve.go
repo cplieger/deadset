@@ -27,9 +27,11 @@ type seed struct {
 	node   int
 	reason int
 	index  int
-	gives  factSet
-	tier   uint8
-	kind   uint8
+	// via is the adjacency entry a hypothetical root's seed stands for, or -1.
+	via   int
+	gives factSet
+	tier  uint8
+	kind  uint8
 }
 
 // Result is a solved run: every node's facts with their tiers and
@@ -365,7 +367,27 @@ func compareStr(a, b graph.Str) int {
 
 // addSeed appends a seed for node n.
 func (r *Result) addSeed(n int, gives factSet, tier uint8, reason int, kind uint8, index int) {
-	r.seeds = append(r.seeds, seed{node: n, gives: gives, tier: tier, reason: reason, kind: kind, index: index})
+	r.seeds = append(r.seeds, seed{node: n, gives: gives, tier: tier, reason: reason, kind: kind, index: index, via: -1})
+}
+
+// seedReach seeds what a hypothetical root's node references: an outside
+// caller of the published API reaches what it reaches, as production code
+// would, though the node itself holds no fact. Its links to the other nodes
+// of its own ref are not followed, so they do not hand the node a fact back.
+func (r *Result) seedReach(rt root, index int) {
+	reached := factSet(1 << factReached)
+	for k := r.csrOff[rt.node]; k < r.csrOff[rt.node+1]; k++ {
+		e := &r.c.edges[r.csrAttr[k]]
+		if e.synthetic || !e.fires.has(factReached) || (e.when != 0 && e.when != reached) {
+			continue
+		}
+		give := e.gives
+		if give == 0 {
+			give = reached
+		}
+		r.addSeed(r.csrTo[k], give, max(e.tier, rt.tier), rt.reason, seedRoot, index)
+		r.seeds[len(r.seeds)-1].via = k
+	}
 }
 
 // seed lists every seed: the observed roots, the questions' holds, the exact
@@ -376,7 +398,9 @@ func (r *Result) seed() {
 	held := factSet(1 << factHeld)
 	exemption := tierExemption
 	for i, rt := range c.roots {
-		if !rt.hypothetical {
+		if rt.hypothetical {
+			r.seedReach(rt, i)
+		} else {
 			r.addSeed(rt.node, rt.gives, rt.tier, rt.reason, seedRoot, i)
 		}
 	}

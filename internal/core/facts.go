@@ -23,11 +23,12 @@ const allFacts factSet = 1<<nfacts - 1
 var bindingFacts = setOf([]graph.Fact{graph.FactReached, graph.FactTest, graph.FactEvaluated, graph.FactEscaped, graph.FactWhole, graph.FactPassed, graph.FactUsed})
 
 var (
-	factTest  = slices.Index(facts, graph.FactTest)
-	factWhole = slices.Index(facts, graph.FactWhole)
-	factUsed  = slices.Index(facts, graph.FactUsed)
-	factHeld  = slices.Index(facts, graph.FactHeld)
-	factGen   = slices.Index(facts, graph.FactGenerated)
+	factReached = slices.Index(facts, graph.FactReached)
+	factTest    = slices.Index(facts, graph.FactTest)
+	factWhole   = slices.Index(facts, graph.FactWhole)
+	factUsed    = slices.Index(facts, graph.FactUsed)
+	factHeld    = slices.Index(facts, graph.FactHeld)
+	factGen     = slices.Index(facts, graph.FactGenerated)
 )
 
 func setOf(fs []graph.Fact) factSet {

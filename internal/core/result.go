@@ -144,6 +144,12 @@ func (r *Result) Explain(n int) []Step {
 		st := Step{Fact: facts[x%nfacts], Tier: tiers[r.tier[x]]}
 		if p < len(r.seeds) {
 			s := &r.seeds[p]
+			if s.via >= 0 {
+				e := &r.c.edges[r.csrAttr[s.via]]
+				from := r.c.roots[s.index].node
+				steps = append(steps, Step{Fact: st.Fact, Tier: st.Tier, Reason: r.c.str[e.reason].Value, Role: r.roleOf(e), From: from})
+				st.Tier = tiers[r.c.roots[s.index].tier]
+			}
 			st.Seed, st.Reason, st.From = true, r.c.str[s.reason].Value, -1
 			return append(steps, st)
 		}

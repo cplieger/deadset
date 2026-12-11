@@ -216,19 +216,38 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 		return r.dead(k.node, limit)
 	case graph.OpTestOnly:
 		return r.testOnly(k.node, limit)
-	case graph.OpNoUse:
-		return uc.count(p.Uses) == 0
-	case graph.OpHasUse:
-		return uc.count(p.Uses) > 0
-	case graph.OpNoOutsideUse:
-		return uc.outside == 0 && uc.count(uses) > 0 && !r.dead(k.node, limit)
-	case graph.OpResultsDiscarded:
-		return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
-			r.detail(k, "signature-free") == "true"
+	case graph.OpNoUse, graph.OpHasUse, graph.OpNoOutsideUse, graph.OpResultsDiscarded:
+		return r.usePredicate(k, p, limit, uc)
 	case graph.OpCallersComplete:
 		return !r.exposedRef(k.node) && complete[c.frags[c.nodes[k.node].frag].language]
 	}
 	return true
+}
+
+// usePredicate reports whether a predicate over the subject's uses holds.
+// Code the analysis does not see may use the subject in any way, so only
+// has-use holds of a subject that holds used.
+func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useCounts) bool {
+	if p.Op == graph.OpHasUse {
+		return uc.count(p.Uses) > 0
+	}
+	if r.unseenUse(k.node, limit) {
+		return false
+	}
+	switch p.Op {
+	case graph.OpNoUse:
+		return uc.count(p.Uses) == 0
+	case graph.OpNoOutsideUse:
+		return uc.outside == 0 && uc.count(uses) > 0 && !r.dead(k.node, limit)
+	}
+	return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
+		r.detail(k, "signature-free") == "true"
+}
+
+// unseenUse reports whether n's ref holds used in the view: code the
+// analysis does not see uses it, in any way and from anywhere.
+func (r *Result) unseenUse(n int, limit uint8) bool {
+	return r.tier[r.fate(n)*nfacts+factUsed] <= limit
 }
 
 // count is the number of live in-edges with a use in us.
