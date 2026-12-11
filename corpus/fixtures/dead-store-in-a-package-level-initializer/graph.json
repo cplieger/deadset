@@ -1,0 +1,97 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#handler",
+        "to": "go://example.com/target#next",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#handler",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "main.go:9:5",
+        "to": "go://example.com/target#next",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "main.go:9:5",
+        "reason": "blank",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#handler",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#handler",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#handler",
+        "code": "DS1301"
+      },
+      {
+        "ref": "go://example.com/target#handler",
+        "code": "DS1404"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#next",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#next",
+        "code": "DS1102"
+      },
+      {
+        "ref": "main.go:9:5",
+        "code": "DS1404"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

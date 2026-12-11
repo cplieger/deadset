@@ -85,6 +85,10 @@
         "code": "DS1001"
       },
       {
+        "ref": "go://example.com/lib#TestUsed",
+        "code": "DS1103"
+      },
+      {
         "ref": "go://example.com/lib#Used",
         "code": "DS1001"
       },

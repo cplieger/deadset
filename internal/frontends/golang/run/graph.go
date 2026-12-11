@@ -118,6 +118,7 @@ type emission struct {
 	generated map[string]bool
 	digests   map[string]string
 	ids       map[inventory.SymbolID]int
+	tested    map[inventory.SymbolID][]string
 	bound     [][]facts.Binding
 	capped    []map[inventory.SymbolID]facts.Cap
 	unseenBy  []unseenCode
@@ -222,7 +223,33 @@ func (e *emission) collect() error {
 	e.marksOf()
 	e.bindings()
 	e.unreadOf()
+	e.testedBy()
 	return nil
+}
+
+// testedBy is, for each test the matrix roots, the refs of the production
+// declarations it references, which its DS1103 candidate names.
+func (e *emission) testedBy() {
+	tests := map[inventory.SymbolID]bool{}
+	for _, r := range e.f.Merged.Roots {
+		if r.Kind == roots.RootTest {
+			tests[r.ID] = true
+		}
+	}
+	e.tested = map[inventory.SymbolID][]string{}
+	for ri := range e.f.Merged.References {
+		r := &e.f.Merged.References[ri]
+		i, ok := e.ids[r.To]
+		if !ok || !tests[r.From] {
+			continue
+		}
+		if s := &e.f.Merged.Symbols[i]; !s.InTestFile && !s.TestSupport && !slices.Contains(e.tested[r.From], refOf(s)) {
+			e.tested[r.From] = append(e.tested[r.From], refOf(s))
+		}
+	}
+	for id := range e.tested {
+		slices.Sort(e.tested[id])
+	}
 }
 
 // unseenOf is what load r does not read, placed under root.
@@ -750,21 +777,7 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 		if !n.Reportable || site == nil {
 			continue
 		}
-		sh := e.f.Result.Shapes[s.ID]
-		cand := func(code vocab.Code, condition ...graph.Predicate) {
-			cands = append(cands, graph.Candidate{Subject: graph.Subject{Node: n.ID}, Code: fo.names.of(string(code)), Site: *site, Condition: condition})
-		}
-		cand(codeOf(s, sh), graph.Predicate{Op: graph.OpDead})
-		if n.Test {
-			continue
-		}
-		cand(vocab.TestOnlyUse, graph.Predicate{Op: graph.OpTestOnly})
-		if writable(s) {
-			cand(vocab.WriteOnlySymbol, graph.Predicate{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseRead}}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
-		}
-		if sh.Narrowable {
-			cand(vocab.UnnecessaryExport, graph.Predicate{Op: graph.OpNoOutsideUse})
-		}
+		cands = append(cands, e.candidatesOf(fo, s, n.ID, *site, n.Test)...)
 	}
 	cands = append(cands, e.partsIn(fo)...)
 	slices.SortStableFunc(cands, func(a, b graph.Candidate) int { return compareCandidates(&fo.names, &a, &b) })
@@ -773,6 +786,37 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 		cands[i].ID = count(cands[:i])
 	}
 	return nodes, cands
+}
+
+// candidatesOf is the candidates of declaration s, node id of fo, at site:
+// its dead code, DS1103 for a test that references production code, and for
+// production code DS1102, DS1301 for a variable or a field and DS1501 for a
+// narrowable export.
+func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, site graph.Site, test bool) []graph.Candidate {
+	var out []graph.Candidate
+	cand := func(code vocab.Code, details []graph.Detail, condition ...graph.Predicate) {
+		out = append(out, graph.Candidate{Subject: graph.Subject{Node: id}, Code: fo.names.of(string(code)), Site: site, Details: details, Condition: condition})
+	}
+	sh := e.f.Result.Shapes[s.ID]
+	cand(codeOf(s, sh), nil, graph.Predicate{Op: graph.OpDead})
+	if targets := e.tested[s.ID]; len(targets) > 0 {
+		details := make([]graph.Detail, 0, len(targets))
+		for _, ref := range targets {
+			details = append(details, graph.Detail{Key: fo.names.of("target"), Value: fo.names.of(ref)})
+		}
+		cand(vocab.TestOfDeadCode, details, graph.Predicate{Op: graph.OpTestOnly}, graph.Predicate{Op: graph.OpDead})
+	}
+	if test {
+		return out
+	}
+	cand(vocab.TestOnlyUse, nil, graph.Predicate{Op: graph.OpTestOnly})
+	if writable(s) {
+		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseRead}}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
+	}
+	if sh.Narrowable {
+		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
+	}
+	return out
 }
 
 // compareCandidates orders candidates as the builder's canonical order does:
