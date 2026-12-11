@@ -21,7 +21,7 @@
         "from": "go://example.com/target#call",
         "to": "go://example.com/target/gen/v1#PingServiceClient.Ping",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -37,7 +37,7 @@
         "from": "go://example.com/target#call",
         "to": "go://example.com/target/gen/v1/v1connect#PingServiceClient.Ping",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -45,7 +45,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target#call",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -789,7 +789,7 @@
         "from": "go://example.com/target/gen/v1#init",
         "to": "go://example.com/target/gen/v1#file_v1_service_proto_init",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },

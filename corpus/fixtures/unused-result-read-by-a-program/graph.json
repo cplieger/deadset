@@ -1,0 +1,94 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/tally#Count",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/tally#Spare",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main.go:file",
+        "to": "go://example.com/target/tally#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/tally#Count",
+        "reason": "program",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/tally#Count",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/tally#Count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/tally#Spare",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/tally#Spare",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/tally#Spare",
+        "code": "DS1403"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/tally",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

@@ -53,7 +53,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target#spawned",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       }

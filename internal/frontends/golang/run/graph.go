@@ -543,6 +543,9 @@ func (e *emission) reference(r *facts.Reference, c int) {
 		return
 	}
 	kind, use := edgeOf(r.Kind)
+	if use == graph.UseCall && e.f.Result.Discarded[findings.SiteKey(r.Pos.Filename, r.Pos.Line, r.Pos.Column)] {
+		use = graph.UseDiscardResult
+	}
 	from.add(&graph.Edge{
 		From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: kind, Use: use, Tier: graph.TierCaller,
 		Reason: from.names.of(reasonReference), Test: test, Site: siteOf(from, r.Pos.Filename, r.Pos.Line, r.Pos.Column),
@@ -900,7 +903,9 @@ func compareCandidates(n *names, a, b *graph.Candidate) int {
 }
 
 // partsIn is a fragment's part candidates: every part finding whose owner
-// the fragment holds, under a configuration the finding names.
+// the fragment holds, under a configuration the finding names. An unused
+// result is the findings pass's only where its signature is free, and the
+// core holds it to every live call discarding every result.
 func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 	if fo.key.consumer {
 		return nil
@@ -909,7 +914,7 @@ func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 	var out []graph.Candidate
 	for i := range e.f.Result.Parts {
 		p := &e.f.Result.Parts[i]
-		if p.Code == vocab.UnusedResult || (len(p.Configurations) > 0 && !slices.Contains(p.Configurations, id)) {
+		if len(p.Configurations) > 0 && !slices.Contains(p.Configurations, id) {
 			continue
 		}
 		to, at := e.at(p.Owner(), fo.key.config)
@@ -917,11 +922,16 @@ func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 		if to != fo || site == nil {
 			continue
 		}
+		details := []graph.Detail{{Key: fo.names.of("ref"), Value: fo.names.of(p.Symbol.Ref)}, {Key: fo.names.of("name"), Value: fo.names.of(p.Symbol.Name)}}
+		condition := []graph.Predicate{{Op: graph.OpAlways}}
+		if p.Code == vocab.UnusedResult {
+			details = append(details, graph.Detail{Key: fo.names.of("signature-free"), Value: fo.names.of("true")})
+			condition = []graph.Predicate{{Op: graph.OpResultsDiscarded}, {Op: graph.OpCallersComplete}}
+		}
 		span := graph.Span{Path: site.Path, Line: site.Line, EndLine: uint32(max(p.Position.EndLine, p.Position.Line)), Column: site.Column} //nolint:gosec // positions fit
 		out = append(out, graph.Candidate{
 			Subject: graph.Subject{Node: fo.local[at], Part: &span}, Code: fo.names.of(string(p.Code)), Site: *site,
-			Details:   []graph.Detail{{Key: fo.names.of("ref"), Value: fo.names.of(p.Symbol.Ref)}, {Key: fo.names.of("name"), Value: fo.names.of(p.Symbol.Name)}},
-			Condition: []graph.Predicate{{Op: graph.OpAlways}},
+			Details: details, Condition: condition,
 		})
 	}
 	return out

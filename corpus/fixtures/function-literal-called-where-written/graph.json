@@ -5,7 +5,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target#deferred",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -13,7 +13,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target#inPlace",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -21,7 +21,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target#reading",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -29,7 +29,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target#spawn",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       }

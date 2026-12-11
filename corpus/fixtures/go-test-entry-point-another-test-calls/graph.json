@@ -5,7 +5,7 @@
         "from": "go://example.com/app#TestA",
         "to": "go://example.com/app#BenchmarkC",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -14,7 +14,7 @@
         "from": "go://example.com/app#TestA",
         "to": "go://example.com/app#Example",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -23,7 +23,7 @@
         "from": "go://example.com/app#TestA",
         "to": "go://example.com/app#FuzzD",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -32,7 +32,7 @@
         "from": "go://example.com/app#TestA",
         "to": "go://example.com/app#Run",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -41,7 +41,7 @@
         "from": "go://example.com/app#TestA",
         "to": "go://example.com/app#TestB",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -50,7 +50,7 @@
         "from": "go://example.com/app#main",
         "to": "go://example.com/app#Run",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       }

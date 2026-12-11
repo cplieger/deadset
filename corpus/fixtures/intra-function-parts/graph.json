@@ -1,0 +1,264 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#classify",
+        "to": "go://example.com/app#node",
+        "kind": "runtime",
+        "use": "assert",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#classify",
+        "to": "go://example.com/app#node.str",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/app#classify",
+        "to": "go://example.com/app#stringer",
+        "kind": "runtime",
+        "use": "assert",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#classify",
+        "to": "go://example.com/app#stringer.str",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#classify",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#doubled",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#halted",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#node",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#node.str",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#node.str",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#overwritten",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#scaled",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#tally",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#total",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#node.str",
+        "to": "go://example.com/app#node",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/app#classify",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#classify",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#classify",
+        "code": "DS1406"
+      },
+      {
+        "ref": "go://example.com/app#doubled",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#doubled",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#halted",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#halted",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#halted",
+        "code": "DS1405"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#node",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#node",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#node.str",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#node.str",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#overwritten",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#overwritten",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#overwritten",
+        "code": "DS1404"
+      },
+      {
+        "ref": "go://example.com/app#scaled",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#scaled",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#scaled",
+        "code": "DS1401"
+      },
+      {
+        "ref": "go://example.com/app#stringer",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#stringer",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/app#stringer.str",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#stringer.str",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/app#tally",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#tally",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#tally",
+        "code": "DS1403"
+      },
+      {
+        "ref": "go://example.com/app#total",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#total",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

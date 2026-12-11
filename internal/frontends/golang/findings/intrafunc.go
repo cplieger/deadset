@@ -108,6 +108,10 @@ func unreachableCase(in *pass) ([]draft, error) {
 type intrafunc struct {
 	in *pass
 
+	// discarded is every call that drops every result, by its callee's
+	// rendered position ([SiteKey]).
+	discarded map[string]bool
+
 	// compiled is every file by the configurations that compiled it, named as the
 	// file set names it before any line directive ([inventory.Offset]).
 	compiled map[string]inventory.ConfigSet
@@ -420,10 +424,57 @@ func (g *intrafunc) read(config int, one *Configured, files []typedFile) error {
 		g.compiled[file] = g.compiled[file].With(config)
 		w.read(typed.pkg.TypesInfo, typed.file)
 	}
-	for id := range w.calls {
+	for id, sites := range w.calls {
 		g.called[id] = true
+		for _, site := range sites {
+			if err := g.discarding(one, site); err != nil {
+				return err
+			}
+		}
 	}
 	return g.answer(config, &w)
+}
+
+// discarding records the callee position of a call that drops every result,
+// which the graph's call edge from that position names as discard-result.
+func (g *intrafunc) discarding(one *Configured, site *callSite) error {
+	if !site.discardsAll() {
+		return nil
+	}
+	at, err := one.Resolve.Render(calleeName(site.call.Fun).Pos())
+	if err != nil {
+		return err
+	}
+	if g.discarded == nil {
+		g.discarded = map[string]bool{}
+	}
+	g.discarded[SiteKey(at.Filename, at.Line, at.Column)] = true
+	return nil
+}
+
+// SiteKey is the key [Result.Discarded] names a rendered position by.
+func SiteKey(path string, line, column int) string {
+	return path + ":" + strconv.Itoa(line) + ":" + strconv.Itoa(column)
+}
+
+// calleeName is the expression whose identifier a call's reference is made
+// at: the selected name, or the name past any parentheses and type
+// arguments.
+func calleeName(fun ast.Expr) ast.Expr {
+	for {
+		switch e := fun.(type) {
+		case *ast.ParenExpr:
+			fun = e.X
+		case *ast.IndexExpr:
+			fun = e.X
+		case *ast.IndexListExpr:
+			fun = e.X
+		case *ast.SelectorExpr:
+			return e.Sel
+		default:
+			return fun
+		}
+	}
 }
 
 // answer adds what each kind finds in one configuration's walk to its parts. A
@@ -797,6 +848,27 @@ func usedAtAnySite(sites []*callSite, index, count int) bool {
 type callSite struct {
 	parent ast.Node
 	call   *ast.CallExpr
+}
+
+// discardsAll reports whether the call drops every result: a call in
+// statement position, under go or defer, or the whole right side of an
+// assignment to blank identifiers only.
+func (s *callSite) discardsAll() bool {
+	switch parent := s.parent.(type) {
+	case *ast.ExprStmt, *ast.GoStmt, *ast.DeferStmt:
+		return true
+	case *ast.AssignStmt:
+		if len(parent.Rhs) != 1 || parent.Rhs[0] != s.call {
+			return false
+		}
+		for _, lhs := range parent.Lhs {
+			if name, isName := lhs.(*ast.Ident); !isName || name.Name != blankName {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // uses reports whether the call uses the result at one index of a signature

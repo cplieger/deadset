@@ -5,7 +5,7 @@
         "from": "go://example.com/app#Generated",
         "to": "go://example.com/app#helper",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -13,7 +13,7 @@
         "from": "go://example.com/app#main",
         "to": "go://example.com/app#encode",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -21,7 +21,7 @@
         "from": "go://example.com/app#main",
         "to": "go://example.com/app#run",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -29,7 +29,7 @@
         "from": "go://example.com/app#run",
         "to": "go://example.com/app#Generated",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -37,7 +37,7 @@
         "from": "go://example.com/app#run",
         "to": "go://example.com/app#Other",
         "kind": "runtime",
-        "use": "call",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       }

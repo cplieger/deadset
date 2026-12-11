@@ -422,6 +422,10 @@ type Result struct {
 	Shapes map[inventory.SymbolID]Shape
 	Parts  []Finding
 
+	// Discarded is every call that drops every result, by its callee's
+	// rendered position ([SiteKey]), which the graph's call edges read.
+	Discarded map[string]bool
+
 	Findings    []Finding
 	Withheld    []Finding
 	Evaluations []evaluation
@@ -504,7 +508,7 @@ func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 	kept, withheld := in.reportable(findings, ledger)
 	slices.SortStableFunc(kept, compare)
 	in.annotate(kept)
-	result := Result{Withheld: withheld, Stale: in.stale(ledger, would), Shapes: in.shapes(), Parts: parts}
+	result := Result{Withheld: withheld, Stale: in.stale(ledger, would), Shapes: in.shapes(), Parts: parts, Discarded: in.intra.discarded}
 	result.Findings, result.Evaluations = in.evaluate(kept)
 	result.Withheld, _ = in.evaluate(result.Withheld)
 	result.InEffect, result.Reasons = core.Counts(in.Marks, ledger)
