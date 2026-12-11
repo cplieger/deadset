@@ -1,0 +1,81 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/lib#Throttle",
+        "to": "go://example.com/lib#limit",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/lib#",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Spare",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Throttle",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Throttle",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/lib#Spare",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Spare",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Throttle",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Throttle",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#limit",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/lib#limit",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/lib",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

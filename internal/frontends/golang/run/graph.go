@@ -16,6 +16,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	core "github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/report"
@@ -36,6 +37,9 @@ const (
 	generatedClass   = "generated-file"
 	reasonBinding    = "binding"
 	protoProtocol    = "proto"
+	classObscured    = "obscured"
+	classLeftOut     = "left-out"
+	classUnlisted    = "unlisted-command"
 )
 
 // Expectation is one reading the plan expects of the Go front end: a target
@@ -84,6 +88,7 @@ type fragOut struct {
 	edges   []graph.Edge
 	roots   []graph.Root
 	marks   []graph.Mark
+	unread  []graph.Unread
 	key     fragKey
 }
 
@@ -115,7 +120,17 @@ type emission struct {
 	ids       map[inventory.SymbolID]int
 	bound     [][]facts.Binding
 	capped    []map[inventory.SymbolID]facts.Cap
+	unseenBy  []unseenCode
 	nconfig   int
+}
+
+// unseenCode is the code one configuration's load does not read, by
+// target-relative directory: directories it sees only part of, the packages
+// of the target a package it leaves out reaches, and the commands it cannot
+// list.
+type unseenCode struct {
+	obscured, unlisted []string
+	reached            []load.PackageID
 }
 
 func newEmission(f *Findings) *emission {
@@ -183,6 +198,7 @@ func (e *emission) collect() error {
 		}
 		e.bound = append(e.bound, one.Facts.Bindings())
 		e.capped = append(e.capped, one.Facts.Caps())
+		e.unseenBy = append(e.unseenBy, unseenOf(one.Result, scope.RootOf(e.f.Root)))
 	}
 	m := e.f.Merged
 	for i := range m.Symbols {
@@ -205,7 +221,109 @@ func (e *emission) collect() error {
 	e.capsOf()
 	e.marksOf()
 	e.bindings()
+	e.unreadOf()
 	return nil
+}
+
+// unseenOf is what load r does not read, placed under root.
+func unseenOf(r *load.Result, root scope.Root) unseenCode {
+	var u unseenCode
+	if r == nil {
+		return u
+	}
+	for _, dir := range r.Obscured {
+		if rel, inside := root.Place(dir); inside {
+			u.obscured = append(u.obscured, rel)
+		}
+	}
+	for _, dir := range r.Unlisted {
+		if rel, inside := root.Place(dir); inside {
+			u.unlisted = append(u.unlisted, rel)
+		}
+	}
+	for i := range r.LeftOut {
+		for _, id := range r.LeftOut[i].Reaches {
+			if rel, inside := root.Place(id.Dir); inside {
+				u.reached = append(u.reached, load.PackageID{Path: id.Path, Dir: rel})
+			}
+		}
+	}
+	return u
+}
+
+// unreadOf writes an unread record wherever a configuration's load leaves
+// code unread that may name the target's declarations: a package whose
+// directory it sees only part of, a package of the target a left-out package
+// reaches, and, for a command it cannot list, the whole target.
+func (e *emission) unreadOf() {
+	pkgAt := map[string]string{}
+	for i := range e.f.Merged.Symbols {
+		if s := &e.f.Merged.Symbols[i]; s.File != "" {
+			pkgAt[dirOf(s.File)] = pkgOf(s)
+		}
+	}
+	for c := range min(len(e.unseenBy), e.nconfig) {
+		e.unreadIn(c, &e.unseenBy[c], pkgAt)
+	}
+	for _, fo := range e.frags {
+		slices.SortFunc(fo.unread, func(a, b graph.Unread) int { return compareUnread(&fo.names, &a, &b) })
+		fo.unread = slices.CompactFunc(fo.unread, func(a, b graph.Unread) bool { return compareUnread(&fo.names, &a, &b) == 0 })
+	}
+}
+
+// unreadIn writes configuration c's unread records; pkgAt is the package
+// each target-relative directory declares.
+func (e *emission) unreadIn(c int, u *unseenCode, pkgAt map[string]string) {
+	for _, dir := range u.obscured {
+		if pkg, ok := pkgAt[dir]; ok {
+			e.addUnread(fragKey{pkg: pkg, config: c}, graph.ScopePackage, classObscured, []string{dir})
+		}
+	}
+	for _, id := range u.reached {
+		e.addUnread(fragKey{pkg: cmp.Or(id.Path, pkgAt[id.Dir]), config: c}, graph.ScopePackage, classLeftOut, []string{cmp.Or(id.Dir, ".")})
+	}
+	if k, ok := e.firstOf(c); ok && len(u.unlisted) > 0 {
+		e.addUnread(k, graph.ScopeTarget, classUnlisted, slices.Sorted(slices.Values(u.unlisted)))
+	}
+}
+
+// addUnread adds an unread record to fragment k, where the run emits it.
+func (e *emission) addUnread(k fragKey, sc graph.Scope, class string, paths []string) {
+	fo := e.frags[k]
+	if fo == nil {
+		return
+	}
+	u := graph.Unread{Scope: sc, Class: fo.names.of(class)}
+	for _, p := range paths {
+		u.Paths = append(u.Paths, fo.names.of(p))
+	}
+	fo.unread = append(fo.unread, u)
+}
+
+// dirOf is the directory of a target-relative, slash-separated file.
+func dirOf(file string) string {
+	if dir, _, found := strings.CutLast(file, "/"); found {
+		return dir
+	}
+	return "."
+}
+
+// firstOf is the first package fragment of configuration c in emission
+// order.
+func (e *emission) firstOf(c int) (fragKey, bool) {
+	for _, k := range e.order() {
+		if !k.consumer && k.config == c {
+			return k, true
+		}
+	}
+	return fragKey{}, false
+}
+
+func compareUnread(n *names, a, b *graph.Unread) int {
+	if d := cmp.Or(cmp.Compare(a.Scope, b.Scope), compareStr(n.table[a.Class], n.table[b.Class])); d != 0 {
+		return d
+	}
+	return slices.CompareFunc(a.Paths, b.Paths, func(x, y graph.Name) int { return compareStr(n.table[x], n.table[y]) })
 }
 
 // number sorts a fragment's symbols into the canonical order and gives
@@ -561,14 +679,14 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	for _, send := range []func() error{
 		func() error { return each(nodes, fb.Node) }, func() error { return each(fo.edges, fb.Edge) },
 		func() error { return each(fo.roots, fb.Root) }, func() error { return each(cands, fb.Candidate) },
-		func() error { return each(fo.marks, fb.Mark) },
+		func() error { return each(fo.unread, fb.Unread) }, func() error { return each(fo.marks, fb.Mark) },
 	} {
 		if err := send(); err != nil {
 			return err
 		}
 	}
 	return fb.Complete(graph.Counts{
-		Names: 1, Nodes: count(nodes), Edges: count(fo.edges), Roots: count(fo.roots), Candidates: count(cands), Marks: count(fo.marks),
+		Names: 1, Nodes: count(nodes), Edges: count(fo.edges), Roots: count(fo.roots), Candidates: count(cands), Unread: count(fo.unread), Marks: count(fo.marks),
 	})
 }
 
@@ -788,9 +906,9 @@ func (e *emission) binding(b *facts.Binding, c int, files map[string]inventory.S
 		}
 	case facts.Fallback:
 		e.bindsFrom(files[b.GeneratedFile], c, func(fo *fragOut) *graph.Boundary {
-			scope := fo.names.of("all")
+			all := fo.names.of("all")
 			return &graph.Boundary{
-				Role: graph.RoleFallback, Scope: &scope, Protocol: fo.names.of(protoProtocol),
+				Role: graph.RoleFallback, Scope: &all, Protocol: fo.names.of(protoProtocol),
 				Namespace: fo.names.of("message"), Name: fo.names.of(""), File: fo.names.of(b.SchemaFile),
 			}
 		})
