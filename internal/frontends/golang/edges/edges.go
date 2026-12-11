@@ -22,6 +22,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -87,10 +88,11 @@ type wireDocument struct {
 func Read(ctx context.Context, dir string) (*Document, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, fmt.Errorf("edges: open the target root %s: %w", dir, err)
+		return nil, fmt.Errorf("edges: open the target root %s: %w", dir, exhaust.Record(err))
 	}
 	defer func() { _ = root.Close() }()
 	body, err := filesafe.ReadBoundedInRoot(ctx, root, vocab.EdgesFileName, vocab.DocumentMaxBytes)
+	err = exhaust.Record(err)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return &Document{}, nil

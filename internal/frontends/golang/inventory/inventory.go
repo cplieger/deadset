@@ -147,8 +147,7 @@ type Symbol struct {
 
 // ReadFile returns the bytes of one file the load compiled. A loaded package
 // carries no source text, and converting Go's byte column into the UTF-16 code
-// units a position counts needs the line a declaration starts on; the
-// composition root passes os.ReadFile.
+// units a position counts needs the line a declaration starts on.
 type ReadFile func(name string) ([]byte, error)
 
 // Inventory is one configuration's declarations, each also keyed by the

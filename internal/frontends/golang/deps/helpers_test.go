@@ -9,6 +9,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/modproxy"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"golang.org/x/tools/txtar"
 )
@@ -82,6 +83,21 @@ func targetOf(t *testing.T, archive string) (File, *load.Result) {
 	t.Helper()
 	dir := extract(t, archive)
 	return moduleFileOf(t, dir), loadDir(t, dir)
+}
+
+// cacheModules gives every go command of the test a module cache of its own
+// holding modules, served from a proxy of its own, and writes the module sum of
+// the module at dir against it.
+func cacheModules(t *testing.T, dir string, modules ...modproxy.Module) {
+	t.Helper()
+	proxy := modproxy.Write(t, modules...)
+	t.Setenv("GOMODCACHE", sandbox.Dir(t))
+	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+	tidy.Dir = dir
+	tidy.Env = append(tidy.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod -modcacherw", "GOPROXY="+proxy, "GOSUMDB=off")
+	if out, err := tidy.CombinedOutput(); err != nil {
+		t.Fatalf("Setup: go mod tidy in %s: %v\n%s", dir, err, out)
+	}
 }
 
 // requirementPaths lists the module paths of a requirement set, in the order the
