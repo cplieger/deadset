@@ -30,7 +30,7 @@ func Read(ctx context.Context, path string, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
-	body, err := filesafe.ReadBoundedFile(ctx, file, limit)
+	body, err := exhaust.ReadBoundedFile(ctx, file, limit)
 	if errors.Is(err, filesafe.ErrFileTooLarge) {
 		return nil, fmt.Errorf("%w: %s is larger than %d bytes", filesafe.ErrFileTooLarge, path, limit)
 	}

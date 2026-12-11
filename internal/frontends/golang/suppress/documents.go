@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
@@ -52,9 +51,11 @@ func BaselineRows(path string) ([]core.Entry, error) {
 }
 
 // documentEntries reads one suppression document's entries, an absent file
-// holding none and a present one it cannot read an [ErrUnreadable].
+// holding none and a present one it cannot read an [ErrUnreadable]. It reads
+// through the document's directory, so a name resolving outside that directory
+// or to anything but a regular file is refused.
 func documentEntries(path string, read func([]byte) ([]core.Entry, error)) ([]core.Entry, error) {
-	body, err := readInDir(path)
+	body, err := exhaust.ReadBoundedInRoot(context.Background(), filepath.Dir(path), filepath.Base(path), vocab.DocumentMaxBytes)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil
@@ -64,18 +65,6 @@ func documentEntries(path string, read func([]byte) ([]core.Entry, error)) ([]co
 		return nil, fmt.Errorf("%s %w: %w", filepath.Base(path), ErrUnreadable, err)
 	}
 	return read(body)
-}
-
-// readInDir reads the regular file at path through its directory, so a name
-// resolving outside that directory or to anything but a regular file is refused.
-func readInDir(path string) ([]byte, error) {
-	root, err := os.OpenRoot(filepath.Dir(path))
-	if err != nil {
-		return nil, exhaust.Record(err)
-	}
-	defer func() { _ = root.Close() }()
-	body, err := filesafe.ReadBoundedInRoot(context.Background(), root, filepath.Base(path), vocab.DocumentMaxBytes)
-	return body, exhaust.Record(err)
 }
 
 // bind resolves the entries of this analyzer's scheme against the inventory, by

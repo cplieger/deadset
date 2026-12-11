@@ -5,13 +5,13 @@
 # Runs cplieger/ci's deadset job steps here, so the measurement harness installs
 # and runs each side as ci does. Each body between a "ci-step:" marker and its
 # end marker is that step's `run:` block in testdata/deadset-ci.yaml (cplieger/ci
-# 90bcf56), changed only by the line substitutions in testdata/ci-steps.subst;
+# a51f4b0), changed only by the line substitutions in testdata/ci-steps.subst;
 # cisteps_test.go fails on any other difference.
 set -euo pipefail
 
 # The pins of deadset-ci.yaml's env block; cisteps_test.go checks them.
 DEADSET_VERSION=v2.0.0-dev.59
-DEADSET_GO_VERSION=v2.0.0-dev.66
+DEADSET_GO_VERSION=v2.0.0-dev.70
 DEADSET_TS_VERSION=8.0.0-dev.34
 export DEADSET_VERSION DEADSET_GO_VERSION DEADSET_TS_VERSION
 

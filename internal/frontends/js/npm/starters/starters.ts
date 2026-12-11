@@ -290,6 +290,12 @@ export function versionsFor(
   };
 }
 
+/** The starter test's name for one row at the versions `mode` names. */
+export function testName(starter: Starter, mode: Mode): string {
+  const versions = versionsFor(starter, mode);
+  return `${starter.row}: ${versions.generator}, ${starter.package} ${versions.framework}`;
+}
+
 const SECTIONS = ["dependencies", "devDependencies", "peerDependencies"] as const;
 
 /** The manifest fields a lockfile's root entry repeats, which `npm ci` checks it against. */
@@ -329,16 +335,27 @@ function recordPath(starter: Starter): string {
   return join(HERE, "records", `${starter.generator}.json`);
 }
 
+function recordOf(starter: Starter): Recorded | undefined {
+  const path = recordPath(starter);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as Recorded) : undefined;
+}
+
+/** Whether the row's record was made at its pins, so that a pinned run can install it. */
+export function isRecorded(starter: Starter): boolean {
+  const record = recordOf(starter);
+  const wanted = pinsOf(starter, versionsFor(starter, "pinned"));
+  return record !== undefined && describePins(record) === describePins(wanted);
+}
+
 /** The row's record, which must have been made at the pins given. */
 function readRecord(starter: Starter, wanted: Pins): Recorded {
-  const path = recordPath(starter);
+  const record = recordOf(starter);
   const again = "run the starter test with DEADSET_STARTERS=record to record it";
-  if (!existsSync(path)) {
+  if (record === undefined) {
     throw new Error(
       `row ${starter.row}: no record of the dependency tree at ${describePins(wanted)}; ${again}`,
     );
   }
-  const record = JSON.parse(readFileSync(path, "utf8")) as Recorded;
   if (describePins(record) !== describePins(wanted)) {
     throw new Error(
       `row ${starter.row}: the record was made at ${describePins(record)}, the pins are ${describePins(wanted)}; ${again}`,

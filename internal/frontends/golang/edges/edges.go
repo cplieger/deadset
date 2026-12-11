@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -86,13 +85,7 @@ type wireDocument struct {
 // configuration document wrap [ErrMalformed]; a name resolving outside dir or
 // to anything but a regular file is an error that does not.
 func Read(ctx context.Context, dir string) (*Document, error) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, fmt.Errorf("edges: open the target root %s: %w", dir, exhaust.Record(err))
-	}
-	defer func() { _ = root.Close() }()
-	body, err := filesafe.ReadBoundedInRoot(ctx, root, vocab.EdgesFileName, vocab.DocumentMaxBytes)
-	err = exhaust.Record(err)
+	body, err := exhaust.ReadBoundedInRoot(ctx, dir, vocab.EdgesFileName, vocab.DocumentMaxBytes)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return &Document{}, nil
