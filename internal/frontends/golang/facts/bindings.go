@@ -32,6 +32,7 @@ type Binding struct {
 	Symbol        inventory.SymbolID // the declaration; empty for a fallback
 	SchemaFile    string
 	Schema        string // the proto:// reference; empty for a fallback
+	Namespace     string // the boundary namespace of the schema declaration; empty for a fallback
 	GeneratedFile string
 	Role          bindingRole
 	Oneof         OneofPart
@@ -70,6 +71,16 @@ const (
 	// publishes no record: the carrier sweep follows none of its references
 	// (bindings.13).
 	Registration
+)
+
+// The proto namespaces of contract/grammar/boundary.md a binding names.
+const (
+	nsMessage = "message"
+	nsEnum    = "enum"
+	nsField   = "field"
+	nsValue   = "value"
+	nsService = "service"
+	nsRPC     = "rpc"
 )
 
 // The cells of contract/generators.json that publish records.
@@ -207,21 +218,22 @@ func bind(rs *resolve.Resolver, p *packages.Package, f *ast.File, g *Generated, 
 	return b.held, nil
 }
 
-// consumer publishes obj as standing for the schema declaration fragment of pkg.
-func (b *binder) consumer(obj types.Object, schemaFile, pkg, fragment string) {
-	b.identity(consumerRole, NotOneof, obj, schemaFile, pkg, fragment)
+// consumer publishes obj as standing for the schema declaration fragment of pkg,
+// of the boundary namespace ns.
+func (b *binder) consumer(obj types.Object, ns, schemaFile, pkg, fragment string) {
+	b.identity(consumerRole, NotOneof, obj, ns, schemaFile, pkg, fragment)
 }
 
 // identity publishes obj in role, as part of a oneof member or not, as standing
-// for the schema declaration fragment of pkg.
-func (b *binder) identity(role bindingRole, part OneofPart, obj types.Object, schemaFile, pkg, fragment string) {
+// for the schema declaration fragment of pkg, of the boundary namespace ns.
+func (b *binder) identity(role bindingRole, part OneofPart, obj types.Object, ns, schemaFile, pkg, fragment string) {
 	if obj == nil {
 		return
 	}
 	if id, ok := b.rs.Object(obj); ok {
 		b.held = append(b.held, Binding{
 			Symbol: id, SchemaFile: schemaFile, Role: role, Oneof: part,
-			Schema: protoRef(pkg, fragment), GeneratedFile: b.g.Path,
+			Schema: protoRef(pkg, fragment), Namespace: ns, GeneratedFile: b.g.Path,
 		})
 	}
 }
@@ -404,7 +416,11 @@ func (b *binder) declaration(d *fileDescriptor, obj *types.TypeName, full string
 	if d.pkg == "" {
 		fragment = full
 	}
-	b.consumer(obj, d.name, d.pkg, fragment)
+	ns := nsMessage
+	if _, isEnum := desc.(*enumDescriptor); isEnum {
+		ns = nsEnum
+	}
+	b.consumer(obj, ns, d.name, d.pkg, fragment)
 	switch desc := desc.(type) {
 	case *messageDescriptor:
 		b.message(d, obj, fragment, desc)
@@ -449,21 +465,21 @@ func (b *binder) message(d *fileDescriptor, obj *types.TypeName, fragment string
 // oneofMember publishes one oneof member of message obj as the schema member at:
 // its wrapper type, the wrapper's field with its accessors, and its case constant.
 func (b *binder) oneofMember(d *fileDescriptor, obj *types.TypeName, methods *types.MethodSet, m oneofMember, at string) {
-	b.identity(consumerRole, OneofWrapper, m.wrapper, d.name, d.pkg, at)
+	b.identity(consumerRole, OneofWrapper, m.wrapper, nsField, d.name, d.pkg, at)
 	b.field(d, obj, methods, m.field, at, oneofField)
 	if m.caseConst != nil {
-		b.identity(consumerRole, oneofCase, m.caseConst, d.name, d.pkg, at)
+		b.identity(consumerRole, oneofCase, m.caseConst, nsField, d.name, d.pkg, at)
 	}
 }
 
 // field publishes one field of message obj, the part of a oneof member it is, as
 // the schema member at, with its getter, Has and Clear methods.
 func (b *binder) field(d *fileDescriptor, obj *types.TypeName, methods *types.MethodSet, field *types.Var, at string, part OneofPart) {
-	b.identity(consumerRole, part, field, d.name, d.pkg, at)
+	b.identity(consumerRole, part, field, nsField, d.name, d.pkg, at)
 	name := strings.TrimPrefix(field.Name(), "xxx_hidden_")
 	for _, prefix := range []string{"Get", "Has", "Clear"} {
 		if sel := methods.Lookup(obj.Pkg(), prefix+name); sel != nil {
-			b.consumer(sel.Obj(), d.name, d.pkg, at)
+			b.consumer(sel.Obj(), nsField, d.name, d.pkg, at)
 		}
 	}
 }
@@ -568,7 +584,7 @@ func (b *binder) enum(d *fileDescriptor, obj *types.TypeName, fragment string, e
 			}
 		}
 		if value != "" {
-			b.consumer(c, d.name, d.pkg, fragment+"."+value)
+			b.consumer(c, nsValue, d.name, d.pkg, fragment+"."+value)
 		}
 	}
 }
@@ -598,7 +614,7 @@ func (b *binder) extensions(d *fileDescriptor, values map[string]ast.Expr) {
 			continue
 		}
 		fragment := strings.TrimPrefix(full, d.pkg+".")
-		b.consumer(b.p.TypesInfo.Defs[b.ident(name)], d.name, d.pkg, fragment)
+		b.consumer(b.p.TypesInfo.Defs[b.ident(name)], nsField, d.name, d.pkg, fragment)
 	}
 }
 
@@ -663,7 +679,7 @@ func (b *binder) services(registration []string) error {
 		if service := r.pkg + "." + r.service; !bound[service] {
 			bound[service] = true
 			for _, name := range []string{r.service + "Client", "New" + r.service + "Client", r.service + "Server", r.service + "Handler"} {
-				b.consumer(b.inFile(name), schemaFile, r.pkg, r.service)
+				b.consumer(b.inFile(name), nsService, schemaFile, r.pkg, r.service)
 			}
 		}
 	}
@@ -682,7 +698,7 @@ func (b *binder) registrations(names []string) {
 		if service := r.pkg + "." + r.service; !bound[service] {
 			bound[service] = true
 			for _, name := range names {
-				b.identity(Registration, NotOneof, b.inFile(strings.ReplaceAll(name, "<Svc>", r.service)), schemaFile, r.pkg, r.service)
+				b.identity(Registration, NotOneof, b.inFile(strings.ReplaceAll(name, "<Svc>", r.service)), nsService, schemaFile, r.pkg, r.service)
 			}
 		}
 	}
@@ -727,7 +743,7 @@ func (b *binder) rpcMethod(role bindingRole, obj types.Object, schemaFile string
 	}
 	for method := range iface.ExplicitMethods() {
 		if method.Name() == r.method {
-			b.identity(role, NotOneof, method, schemaFile, r.pkg, r.service+"."+r.method)
+			b.identity(role, NotOneof, method, nsRPC, schemaFile, r.pkg, r.service+"."+r.method)
 		}
 	}
 }

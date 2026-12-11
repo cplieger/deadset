@@ -18,6 +18,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	core "github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -33,6 +34,8 @@ const (
 	rowFilled        = "filled"
 	rowNameLiteral   = "name-literal"
 	generatedClass   = "generated-file"
+	reasonBinding    = "binding"
+	protoProtocol    = "proto"
 )
 
 // Expectation is one reading the plan expects of the Go front end: a target
@@ -110,6 +113,8 @@ type emission struct {
 	generated map[string]bool
 	digests   map[string]string
 	ids       map[inventory.SymbolID]int
+	bound     [][]facts.Binding
+	capped    []map[inventory.SymbolID]facts.Cap
 	nconfig   int
 }
 
@@ -176,6 +181,8 @@ func (e *emission) collect() error {
 		for i := range generated {
 			e.generated[generated[i].Path] = true
 		}
+		e.bound = append(e.bound, one.Facts.Bindings())
+		e.capped = append(e.capped, one.Facts.Caps())
 	}
 	m := e.f.Merged
 	for i := range m.Symbols {
@@ -197,6 +204,7 @@ func (e *emission) collect() error {
 	e.exemptions()
 	e.capsOf()
 	e.marksOf()
+	e.bindings()
 	return nil
 }
 
@@ -276,6 +284,10 @@ func edgeKey(ed *graph.Edge) string {
 		if p.Node != nil {
 			return "n" + strconv.Itoa(int(*p.Node))
 		}
+		if bd := p.Boundary; bd != nil {
+			return "b" + string(bd.Role) + "/" + strconv.Itoa(int(bd.Namespace)) + "/" + strconv.Itoa(int(bd.Name)) + "/" + strconv.Itoa(int(bd.File)) +
+				"/" + optName(bd.Scope) + "/" + optName(bd.Cap)
+		}
 		r := p.Remote
 		return "r" + strconv.Itoa(int(r.Package)) + "/" + strconv.Itoa(int(r.Reading)) + "/" + strconv.Itoa(int(r.Ref))
 	}
@@ -284,6 +296,13 @@ func edgeKey(ed *graph.Edge) string {
 		site = strconv.Itoa(int(ed.Site.Path)) + ":" + strconv.Itoa(int(ed.Site.Line)) + ":" + strconv.Itoa(int(ed.Site.Column))
 	}
 	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test)
+}
+
+func optName(n *graph.Name) string {
+	if n == nil {
+		return "-"
+	}
+	return strconv.Itoa(int(*n))
 }
 
 // siteOf is a position as a site of fo, or nil where it names no line.
@@ -728,4 +747,110 @@ func compareStr(a, b graph.Str) int {
 		return 1
 	}
 	return 0
+}
+
+// bindings writes each binding identity a configuration's generated files
+// publish (contract/grammar/boundary.md): binds from each generated
+// declaration, capped where the target is a library or the binding's row
+// states a cap, fallback from each fallback generated file, registers from
+// each registration function, and provides to each hand-written method that
+// answers a served RPC.
+func (e *emission) bindings() {
+	files := map[string]inventory.SymbolID{}
+	for i := range e.f.Merged.Symbols {
+		if s := &e.f.Merged.Symbols[i]; s.Kind == inventory.KindFile {
+			files[s.File] = s.ID
+		}
+	}
+	served := map[inventory.SymbolID][]facts.Binding{}
+	for _, list := range e.bound {
+		for _, b := range list {
+			if b.Role == facts.Served && !slices.Contains(served[b.Symbol], b) {
+				served[b.Symbol] = append(served[b.Symbol], b)
+			}
+		}
+	}
+	implementers := e.f.implementers(served, e.generated)
+	library := e.f.req.Config.Target.Kind == report.TargetKindLibrary
+	for c, list := range e.bound {
+		for i := range list {
+			e.binding(&list[i], c, files, implementers[list[i].Symbol], library)
+		}
+	}
+}
+
+// binding writes one binding identity b of configuration c.
+func (e *emission) binding(b *facts.Binding, c int, files map[string]inventory.SymbolID, implementers []inventory.SymbolID, library bool) {
+	switch b.Role {
+	case facts.Served:
+		for _, m := range implementers {
+			e.provides(b, m, c)
+		}
+	case facts.Fallback:
+		e.bindsFrom(files[b.GeneratedFile], c, func(fo *fragOut) *graph.Boundary {
+			scope := fo.names.of("all")
+			return &graph.Boundary{
+				Role: graph.RoleFallback, Scope: &scope, Protocol: fo.names.of(protoProtocol),
+				Namespace: fo.names.of("message"), Name: fo.names.of(""), File: fo.names.of(b.SchemaFile),
+			}
+		})
+	case facts.Registration:
+		e.bindsFrom(b.Symbol, c, func(fo *fragOut) *graph.Boundary { return identityOf(fo, graph.RoleRegisters, b) })
+	default:
+		e.bindsFrom(b.Symbol, c, func(fo *fragOut) *graph.Boundary {
+			bd := identityOf(fo, graph.RoleBinds, b)
+			if library || e.capped[c][b.Symbol] != 0 {
+				capped := fo.names.of(string(vocab.Possible))
+				bd.Cap = &capped
+			}
+			return bd
+		})
+	}
+}
+
+// bindsFrom writes an edge from declaration id under configuration c to the
+// boundary endpoint of its fragment.
+func (e *emission) bindsFrom(id inventory.SymbolID, c int, endpoint func(*fragOut) *graph.Boundary) {
+	from, fi := e.at(id, c)
+	if from == nil {
+		return
+	}
+	from.add(&graph.Edge{
+		From: graph.Local(from.local[fi]), To: graph.Endpoint{Boundary: endpoint(from)},
+		Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: from.names.of(reasonBinding),
+	})
+}
+
+// provides writes the edge from a served RPC's identity to the hand-written
+// method m that answers it, under configuration c.
+func (e *emission) provides(b *facts.Binding, m inventory.SymbolID, c int) {
+	to, ti := e.at(m, c)
+	if to == nil {
+		return
+	}
+	to.add(&graph.Edge{
+		From: graph.Endpoint{Boundary: identityOf(to, graph.RoleProvides, b)}, To: graph.Local(to.local[ti]),
+		Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: to.names.of(reasonBinding),
+	})
+}
+
+// identityOf is binding b's proto identity in role, named in fo.
+func identityOf(fo *fragOut, role graph.Role, b *facts.Binding) *graph.Boundary {
+	return &graph.Boundary{
+		Role: role, Protocol: fo.names.of(protoProtocol), Namespace: fo.names.of(b.Namespace),
+		Name: fo.names.of(protoName(b.Namespace, b.Schema)), File: fo.names.of(b.SchemaFile),
+	}
+}
+
+// protoName is the proto full name a proto:// reference of namespace ns
+// spells: the package and the fragment, and pkg.Svc/Method for an RPC.
+func protoName(ns, ref string) string {
+	pkg, fragment, _ := strings.Cut(strings.TrimPrefix(ref, "proto://"), "#")
+	if i := strings.LastIndexByte(fragment, '.'); ns == "rpc" && i >= 0 {
+		fragment = fragment[:i] + "/" + fragment[i+1:]
+	}
+	if pkg == "." {
+		return fragment
+	}
+	return pkg + "." + fragment
 }
