@@ -90,6 +90,7 @@ type fragOut struct {
 	edges   []graph.Edge
 	roots   []graph.Root
 	marks   []graph.Mark
+	parts   []partMark
 	unread  []graph.Unread
 	asked   []graph.Question
 	key     fragKey
@@ -666,12 +667,23 @@ func (e *emission) capsOf() {
 	}
 }
 
+// partMark is a bound record of a part code, which binds the part
+// candidates of its code on its declaration's node once their ids are known;
+// an inline one only those in its own file.
+type partMark struct {
+	mark   graph.Mark
+	node   uint32
+	inline bool
+}
+
 // marksOf writes each record that marks a declaration live as an exact mark
-// on its node in every configuration.
+// on its node in every configuration, and keeps each bound record of a part
+// code for the part mark its fragment writes.
 func (e *emission) marksOf() {
 	for ri := range e.f.Marks {
 		rec := &e.f.Marks[ri]
-		if !rec.MarksLive() {
+		part := rec.Bound != "" && rec.Code.Subject() == vocab.SubjectPart
+		if !rec.MarksLive() && !part {
 			continue
 		}
 		id := inventory.SymbolID(rec.Bound)
@@ -685,10 +697,16 @@ func (e *emission) marksOf() {
 			if site == nil {
 				continue
 			}
-			fo.marks = append(fo.marks, graph.Mark{
+			m := graph.Mark{
 				Codes: []graph.Name{fo.names.of(string(rec.Code))}, Nodes: []uint32{fo.local[at]}, Record: *site,
-				Text: fo.names.of(rec.Symbol), Mechanism: fo.names.of(string(mechanismOf(rec))), Reason: fo.names.of(cmp.Or(rec.Reason, reasonSuppressed)), Exact: true,
-			})
+				Text: fo.names.of(rec.Symbol), Mechanism: fo.names.of(string(mechanismOf(rec))), Reason: fo.names.of(cmp.Or(rec.Reason, reasonSuppressed)), Exact: !part,
+			}
+			if part {
+				m.Nodes = nil
+				fo.parts = append(fo.parts, partMark{mark: m, node: fo.local[at], inline: mechanismOf(rec) == core.Inline})
+				continue
+			}
+			fo.marks = append(fo.marks, m)
 		}
 	}
 }
@@ -767,6 +785,15 @@ func writable(s *inventory.Symbol) bool {
 func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	cfg := e.f.Configurations[fo.key.config]
 	nodes, cands := e.nodes(fo)
+	for _, pm := range fo.parts {
+		m := pm.mark
+		for _, c := range cands {
+			if c.Subject.Node == pm.node && c.Subject.Part != nil && c.Code == m.Codes[0] && (!pm.inline || uint32(c.Site.Path) == uint32(m.Record.Path)) {
+				m.Candidates = append(m.Candidates, c.ID)
+			}
+		}
+		fo.marks = append(fo.marks, m)
+	}
 	slices.SortStableFunc(fo.roots, func(a, b graph.Root) int { return cmp.Compare(a.Node, b.Node) })
 	fo.roots = dedupe(fo.roots, func(r graph.Root) string {
 		return strconv.Itoa(int(r.Node)) + string(r.Tier) + string(r.Caller) + strconv.Itoa(int(r.Reason)) + factsKey(r.Gives)

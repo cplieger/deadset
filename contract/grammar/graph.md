@@ -89,6 +89,8 @@ A candidate is published when every predicate of its condition holds over the pa
 | `callers-complete` | the node is not a library's exposed surface, and every reading that could call it is `loaded` |
 | `always` | the front end decided it inside one declaration |
 
+A declaration candidate whose node's `owner` is a dead reportable node is not published in the marked view: the member falls with its container, whose finding stands for it. The unmarked view judges it alone, so a record that binds it is not stale.
+
 Each code of [`kinds.json`](../kinds.json) has one row. A front end's candidate for a code carries that row's conjunction. A code whose subject is a `record` is never a candidate: the host decides it, from the suppression records, the configured roots and the edges file.
 
 | code | conjunction |

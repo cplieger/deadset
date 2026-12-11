@@ -132,11 +132,20 @@ func (r *Result) Findings() []Finding {
 			Path: c.str[k.sitePath].Value, Line: k.site.Line, Column: k.site.Column, Part: k.part,
 		}
 		f.Published = r.holds(k, 0, counts, complete)
-		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete)
+		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)
 		out[i] = f
 	}
 	r.confidence(out)
 	return out
+}
+
+// fallsWithOwner reports whether a declaration candidate's node has a dead
+// reportable owner in the marked view: the member falls with its container,
+// whose finding stands for it. The unmarked view judges it alone, so a
+// record that binds it is not stale.
+func (r *Result) fallsWithOwner(k *cand) bool {
+	o := r.ownerOf(k.node)
+	return k.part == nil && o >= 0 && r.c.nodes[o].flags&flagReportable != 0 && r.dead(o, tierMark)
 }
 
 // markBound is every candidate a mark withholds in the marked view: the

@@ -113,6 +113,7 @@ func (f *tf) cand(n uint32, code string, details ...string) uint32 {
 var conditionsOf = map[string][]graph.Predicate{
 	"DS1001": {{Op: graph.OpDead}},
 	"DS1002": {{Op: graph.OpDead}},
+	"DS1003": {{Op: graph.OpDead}},
 	"DS1102": {{Op: graph.OpTestOnly}},
 	"DS1103": {{Op: graph.OpTestOnly}, {Op: graph.OpDead}},
 	"DS1301": {{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseRead}}, {Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}}},

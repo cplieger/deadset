@@ -290,6 +290,22 @@ func TestAPublishedRootReachesWhatItCalls(t *testing.T) {
 	}
 }
 
+// A member of a dead type falls with it: only the type is reported.
+func TestAMemberFallsWithItsDeadOwner(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	typ := a.node(pkgA + "#ledger")
+	field := a.node(pkgA+"#ledger.total", func(n *graph.Node) { n.Owner = &typ })
+	a.cand(typ, "DS1002")
+	a.cand(field, "DS1003")
+	r := solve(t, a)
+	for _, f := range r.Findings() {
+		if f.Marked != (f.Code == "DS1002") {
+			t.Errorf("%s %s reported %v", f.Code, f.Ref.Value, f.Marked)
+		}
+	}
+}
+
 // Code the analysis does not see may read a field an exemption holds, so a
 // write-only candidate on it is not published.
 func TestAnUnseenUseHoldsAgainstNoUse(t *testing.T) {
