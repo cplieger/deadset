@@ -27,19 +27,19 @@ type GraphRecord = { readonly type: string } & Record<string, RecordValue>;
 type Fact = "reached" | "test" | "escaped" | "whole" | "passed" | "used" | "held";
 
 /** One reading the plan expects: a module file under one configuration. */
-export interface Expectation {
+interface Expectation {
   readonly Subject: string;
   readonly Configuration: string;
   readonly Consumer: boolean;
 }
 
 /** What the emitter reads beside the analysis: each file's text, below the target root. */
-export interface Sources {
+interface Sources {
   readonly readFile: (path: string) => string;
 }
 
 /** The transfer: one record per line, each the payload a frame would carry, and the plan. */
-export interface Transfer {
+interface Transfer {
   readonly lines: readonly string[];
   readonly expected: readonly Expectation[];
 }

@@ -26,5 +26,5 @@
       "report": "none"
     }
   ],
-  "witnesses": [{ "live": "ThemeVersion", "dead": "IconsDefault", "reason": { "root": "manifest-entry" } }]
+  "witnesses": [{ "live": "ThemeVersion", "dead": "IconsDefault", "reason": { "root_class": "manifest-entry" } }]
 }

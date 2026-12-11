@@ -23,7 +23,6 @@ type Core struct {
 	str         []graph.Str
 	frags       []frag
 	nodes       []node
-	spans       []span
 	caps        []capRow
 	deps        []int
 	ends        []endpoint
@@ -71,7 +70,6 @@ type frag struct {
 	language, pkg, reading int
 	firstNode, nodes       int
 	firstCand, cands       int
-	digest                 [32]byte
 }
 
 const (
@@ -81,22 +79,15 @@ const (
 )
 
 type node struct {
-	ref, kind, frag int
-	owner           int
-	spanAt, spanN   int
-	capAt, capN     int
-	depAt, depN     int
-	hazards         uint8
-	flags           uint8
+	ref, frag   int
+	owner       int
+	capAt, capN int
+	depAt, depN int
+	hazards     uint8
+	flags       uint8
 }
 
-type capRow struct{ class, row int }
-
-// span is a node's span with its path in the core's string table.
-type span struct {
-	graph.Span
-	path int
-}
+type capRow struct{ class int }
 
 // endpoint is a remote node or a boundary identity; an edge names one by a
 // negative index, and a local node by its id.
@@ -122,14 +113,11 @@ type edge struct {
 	to        int
 	reason    int
 	frag      int
-	sitePath  int
 	from      int
-	site      graph.Site
 	fires     factSet
 	gives     factSet
 	when      factSet
 	tier      uint8
-	test      bool
 	synthetic bool
 }
 
@@ -143,7 +131,6 @@ type root struct {
 type cand struct {
 	part     *graph.Span
 	node     int
-	partPath int
 	code     int
 	sitePath int
 	detailAt int
@@ -157,40 +144,33 @@ type cand struct {
 type detail struct{ key, value int }
 
 type question struct {
-	scope            graph.Scope
-	nodesAt, nodesN  int
-	reason, sitePath int
-	site             graph.Site
-	frag             int
+	scope           graph.Scope
+	nodesAt, nodesN int
+	reason          int
+	frag            int
 }
 
 type unread struct {
-	scope          graph.Scope
-	pathsAt, paths int
-	class          int
-	frag           int
+	scope graph.Scope
+	frag  int
 }
 
 type mark struct {
 	codesAt, codesN int
 	nodesAt, nodesN int
 	candsAt, candsN int
-	text, mechanism int
 	reason          int
-	recordPath      int
-	record          graph.Site
 	exact           bool
 	frag            int
 }
 
-type note struct{ code, path, text, frag int }
+type note struct{ code, frag int }
 
 type coverage struct {
 	state         graph.State
 	language      int
 	subject       int
 	configuration int
-	class         int
 }
 
 type expected struct {
@@ -212,7 +192,6 @@ func (c *Core) Fold(b *graph.Built) error {
 		language: c.intern(b.Fragment.Key.Language), pkg: c.intern(b.Fragment.Key.Package), reading: c.intern(b.Fragment.Key.Reading),
 		firstNode: len(c.nodes), nodes: len(b.Nodes),
 		firstCand: len(c.cands), cands: len(b.Candidates),
-		digest: b.Digest,
 	}
 	for _, s := range b.Fragment.Configurations {
 		f.configs = append(f.configs, c.intern(s))
@@ -253,8 +232,7 @@ func (fd *folding) nodes() {
 	for i := range fd.b.Nodes {
 		n := &fd.b.Nodes[i]
 		nd := node{
-			ref: names[n.Ref], kind: names[n.Kind], frag: fd.fi, owner: -1,
-			spanAt: len(c.spans), spanN: len(n.Spans),
+			ref: names[n.Ref], frag: fd.fi, owner: -1,
 			capAt: len(c.caps), capN: len(n.Caps),
 			depAt: len(c.deps), depN: len(n.Dependents),
 			hazards: hazardBits(n.Hazards), flags: nodeFlags(n),
@@ -262,11 +240,8 @@ func (fd *folding) nodes() {
 		if n.Owner != nil {
 			nd.owner = fd.local(*n.Owner)
 		}
-		for _, s := range n.Spans {
-			c.spans = append(c.spans, span{Span: s, path: names[s.Path]})
-		}
 		for _, k := range n.Caps {
-			c.caps = append(c.caps, capRow{class: names[k.Class], row: names[k.Row]})
+			c.caps = append(c.caps, capRow{class: names[k.Class]})
 		}
 		for _, d := range n.Dependents {
 			c.deps = append(c.deps, fd.local(d))
@@ -327,10 +302,7 @@ func (fd *folding) edges() {
 		e := &fd.b.Edges[i]
 		ed := edge{
 			from: fd.end(&e.From), to: fd.end(&e.To), reason: names[e.Reason], kind: e.Kind, use: e.Use,
-			tier: tierOf(e.Tier), when: setOf(e.When), gives: setOf(e.Gives), fires: allFacts, test: e.Test, sitePath: -1, frag: fd.fi,
-		}
-		if e.Site != nil {
-			ed.site, ed.sitePath = *e.Site, names[e.Site.Path]
+			tier: tierOf(e.Tier), when: setOf(e.When), gives: setOf(e.Gives), fires: allFacts, frag: fd.fi,
 		}
 		if ed.from >= 0 && c.nodes[ed.from].flags&flagTest == 0 {
 			ed.fires &^= 1 << factTest
@@ -347,12 +319,12 @@ func (fd *folding) candidates() {
 	for i := range fd.b.Candidates {
 		k := &fd.b.Candidates[i]
 		cd := cand{
-			node: fd.local(k.Subject.Node), code: names[k.Code], site: k.Site, sitePath: names[k.Site.Path], partPath: -1, frag: fd.fi,
+			node: fd.local(k.Subject.Node), code: names[k.Code], site: k.Site, sitePath: names[k.Site.Path], frag: fd.fi,
 			detailAt: len(c.details), detailN: len(k.Details), condAt: len(c.conds), condN: len(k.Condition),
 		}
 		if k.Subject.Part != nil {
 			p := *k.Subject.Part
-			cd.part, cd.partPath = &p, names[p.Path]
+			cd.part = &p
 		}
 		for _, d := range k.Details {
 			c.details = append(c.details, detail{key: names[d.Key], value: names[d.Value]})
@@ -367,20 +339,16 @@ func (fd *folding) holds() {
 	c, names := fd.c, fd.names
 	for i := range fd.b.Questions {
 		q := &fd.b.Questions[i]
-		qu := question{scope: q.Scope, reason: names[q.Reason], site: q.Site, sitePath: names[q.Site.Path], frag: fd.fi}
+		qu := question{scope: q.Scope, reason: names[q.Reason], frag: fd.fi}
 		qu.nodesAt, qu.nodesN = fd.ints(q.Nodes, fd.firstNode)
 		c.questions = append(c.questions, qu)
 	}
 	for i := range fd.b.Unread {
 		u := &fd.b.Unread[i]
-		un := unread{scope: u.Scope, class: names[u.Class], frag: fd.fi, pathsAt: len(c.ints), paths: len(u.Paths)}
-		for _, p := range u.Paths {
-			c.ints = append(c.ints, names[p])
-		}
-		c.unread = append(c.unread, un)
+		c.unread = append(c.unread, unread{scope: u.Scope, frag: fd.fi})
 	}
 	for _, n := range fd.b.Notes {
-		c.notes = append(c.notes, note{code: names[n.Code], path: names[n.Path], text: names[n.Text], frag: fd.fi})
+		c.notes = append(c.notes, note{code: names[n.Code], frag: fd.fi})
 	}
 }
 
@@ -388,7 +356,7 @@ func (fd *folding) marks() {
 	c, names := fd.c, fd.names
 	for i := range fd.b.Marks {
 		m := &fd.b.Marks[i]
-		mk := mark{text: names[m.Text], mechanism: names[m.Mechanism], reason: names[m.Reason], record: m.Record, recordPath: names[m.Record.Path], exact: m.Exact, frag: fd.fi}
+		mk := mark{reason: names[m.Reason], exact: m.Exact, frag: fd.fi}
 		mk.codesAt, mk.codesN = len(c.ints), len(m.Codes)
 		for _, code := range m.Codes {
 			c.ints = append(c.ints, names[code])
@@ -403,7 +371,7 @@ func (fd *folding) marks() {
 func (c *Core) Coverage(language string, entries []graph.CoverageEntry) {
 	lang := c.intern(graph.Text(language))
 	for _, e := range entries {
-		c.coverage = append(c.coverage, coverage{language: lang, subject: c.intern(e.Subject), configuration: c.intern(e.Configuration), state: e.State, class: c.intern(e.Class)})
+		c.coverage = append(c.coverage, coverage{language: lang, subject: c.intern(e.Subject), configuration: c.intern(e.Configuration), state: e.State})
 	}
 }
 

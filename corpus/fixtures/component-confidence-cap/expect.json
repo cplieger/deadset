@@ -50,7 +50,7 @@
     }
   ],
   "witnesses": [
-    { "live": "TestPublished", "dead": "Live", "reason": { "root": "test" }, "languages": ["go"] },
-    { "live": "TestPublished", "dead": "Live", "reason": { "root": "test-runner" }, "languages": ["ts"] }
+    { "live": "TestPublished", "dead": "Live", "reason": { "root_class": "test" }, "languages": ["go"] },
+    { "live": "TestPublished", "dead": "Live", "reason": { "root_class": "test-runner" }, "languages": ["ts"] }
   ]
 }

@@ -58,5 +58,5 @@
       }
     }
   ],
-  "witnesses": [{ "live": "CalledMethod", "dead": "UnusedInterface", "reason": { "root": "main" } }]
+  "witnesses": [{ "live": "CalledMethod", "dead": "UnusedInterface", "reason": { "root_class": "main" } }]
 }

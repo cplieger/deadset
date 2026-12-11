@@ -8,5 +8,5 @@
     { "symbol": "flush", "report": "none" },
     { "symbol": "spare", "report": "DS1002", "confidence": "certain", "configurations": ["linux-amd64", "windows-amd64"] }
   ],
-  "witnesses": [{ "live": "flush", "dead": "spare", "reason": { "root": "main" } }]
+  "witnesses": [{ "live": "flush", "dead": "spare", "reason": { "root_class": "main" } }]
 }

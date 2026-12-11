@@ -742,13 +742,13 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
           },
           "reason": {
-            "description": "What holds the live subject, exactly one member: root, the class of the root the explanation starts at; exemption, the exemption class of that root or of an edge the explanation follows at tier exemption, drawn from the class field of contract/exemptions.json; or boundary, the role of a boundary endpoint the explanation crosses, as contract/grammar/boundary.md names the roles.",
+            "description": "What holds the live subject, exactly one member: root_class, the class of the root the explanation starts at; exemption, the exemption class of that root or of an edge the explanation follows at tier exemption, drawn from the class field of contract/exemptions.json; or boundary, the role of a boundary endpoint the explanation crosses, as contract/grammar/boundary.md names the roles.",
             "type": "object",
             "additionalProperties": false,
             "minProperties": 1,
             "maxProperties": 1,
             "properties": {
-              "root": {
+              "root_class": {
                 "description": "The class of the root the explanation of the live subject starts at.",
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"

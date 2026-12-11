@@ -249,7 +249,8 @@ describe("the references a narrowing reads", () => {
         testFiles: [],
       },
     ]);
-    const sweep = sweepOf(matrix, policyOf({ marked, mode: { production: true } }));
+    const policy = policyOf({ marked, mode: { production: true } });
+    const sweep = sweepOf(matrix, policy);
     const { config } = resolve({
       repository: {
         text: JSON.stringify({ target: { kind: "application" } }),
@@ -261,6 +262,7 @@ describe("the references a narrowing reads", () => {
         sweepOnly(config, {
           matrix,
           sweep,
+          policy,
           opened: new Set(),
           notBuilt: [],
           unanswered: [],

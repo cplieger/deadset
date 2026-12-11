@@ -26,5 +26,5 @@
       ]
     }
   ],
-  "witnesses": [{ "live": "Watch", "dead": "Reload", "reason": { "root": "main" } }]
+  "witnesses": [{ "live": "Watch", "dead": "Reload", "reason": { "root_class": "main" } }]
 }

@@ -94,7 +94,7 @@
     }
   ],
   "witnesses": [
-    { "live": "Live", "dead": "formatBoth", "reason": { "root": "main" }, "languages": ["go"] },
-    { "live": "Live", "dead": "formatBoth", "reason": { "root": "manifest-entry" }, "languages": ["ts"] }
+    { "live": "Live", "dead": "formatBoth", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "formatBoth", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

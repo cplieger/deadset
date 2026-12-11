@@ -527,7 +527,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 			name: "witness_live_names_a_reported_row",
 			mutate: func(m fstest.MapFS) {
 				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
-					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root":"consumer"}}]}`), 1)
+					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root_class":"consumer"}}]}`), 1)
 			},
 			wantMsg: `witness live names "DeadExport", want a row reporting none`,
 		},
@@ -535,7 +535,7 @@ func TestCheckFixtureRefuses(t *testing.T) {
 			name: "witness_dead_names_a_row_reporting_none",
 			mutate: func(m fstest.MapFS) {
 				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
-					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root":"consumer"}}]}`), 1)
+					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root_class":"consumer"}}]}`), 1)
 			},
 			wantMsg: `witness dead names "UsedByConsumer", want a row reporting a dead declaration`,
 		},

@@ -140,7 +140,7 @@ func (w *Witness) AppliesTo(language string) bool {
 // class of the root its explanation starts at, the exemption class of that
 // root, or the role of a boundary endpoint the explanation crosses.
 type WitnessReason struct {
-	Root      string `json:"root,omitempty"`
+	Root      string `json:"root_class,omitempty"`
 	Exemption string `json:"exemption,omitempty"`
 	Boundary  string `json:"boundary,omitempty"`
 }

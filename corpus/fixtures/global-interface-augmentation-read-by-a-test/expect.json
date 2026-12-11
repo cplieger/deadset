@@ -34,5 +34,5 @@
       }
     }
   ],
-  "witnesses": [{ "live": "ImportMeta", "dead": "OwnGlobal", "reason": { "root": "global-augmentation" } }]
+  "witnesses": [{ "live": "ImportMeta", "dead": "OwnGlobal", "reason": { "root_class": "global-augmentation" } }]
 }

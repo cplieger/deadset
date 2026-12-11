@@ -27,5 +27,5 @@
       "liveness_relation": "reference-counting"
     }
   ],
-  "witnesses": [{ "live": "decodeA", "dead": "spare", "reason": { "root": "manifest-entry" } }]
+  "witnesses": [{ "live": "decodeA", "dead": "spare", "reason": { "root_class": "manifest-entry" } }]
 }

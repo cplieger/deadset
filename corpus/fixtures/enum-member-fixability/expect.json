@@ -134,5 +134,5 @@
       "report": "none"
     }
   ],
-  "witnesses": [{ "live": "Phase.Running", "dead": "Spare", "reason": { "root": "manifest-entry" } }]
+  "witnesses": [{ "live": "Phase.Running", "dead": "Spare", "reason": { "root_class": "manifest-entry" } }]
 }

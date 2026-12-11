@@ -288,7 +288,7 @@ func (r *Result) synthetic(reason string, fires factSet) int {
 
 // syntheticAt is synthetic at tier t.
 func (r *Result) syntheticAt(reason string, fires factSet, t uint8) int {
-	r.c.edges = append(r.c.edges, edge{reason: r.c.intern(graph.Text(reason)), kind: graph.EdgeRuntime, fires: fires, tier: t, synthetic: true, from: -1, to: -1, sitePath: -1, frag: -1})
+	r.c.edges = append(r.c.edges, edge{reason: r.c.intern(graph.Text(reason)), kind: graph.EdgeRuntime, fires: fires, tier: t, synthetic: true, from: -1, to: -1, frag: -1})
 	return len(r.c.edges) - 1
 }
 
@@ -502,11 +502,10 @@ func (r *Result) lostReadings() {
 // reading is one reconciled reading: its state and whether the plan names it
 // a declared consumer.
 type reading struct {
-	state         graph.State
-	language      int
-	subject       int
-	configuration int
-	consumer      bool
+	state    graph.State
+	language int
+	subject  int
+	consumer bool
 }
 
 // readings reconciles the plan's expected readings with the reported
@@ -528,11 +527,11 @@ func (r *Result) readings() []reading {
 		if !ok {
 			state = graph.StateFailed
 		}
-		out = append(out, reading{language: e.language, subject: e.subject, configuration: e.configuration, state: state, consumer: e.consumer})
+		out = append(out, reading{language: e.language, subject: e.subject, state: state, consumer: e.consumer})
 	}
 	for _, cv := range c.coverage {
 		if k := (key{cv.language, cv.subject, cv.configuration}); !planned[k] {
-			out = append(out, reading{language: cv.language, subject: cv.subject, configuration: cv.configuration, state: cv.state})
+			out = append(out, reading{language: cv.language, subject: cv.subject, state: cv.state})
 		}
 	}
 	return out

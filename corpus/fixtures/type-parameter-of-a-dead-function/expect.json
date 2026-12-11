@@ -22,7 +22,7 @@
     { "symbol": "pick.U", "report": "none" }
   ],
   "witnesses": [
-    { "live": "keep", "dead": "pick", "reason": { "root": "main" }, "languages": ["go"] },
-    { "live": "keep", "dead": "pick", "reason": { "root": "manifest-entry" }, "languages": ["ts"] }
+    { "live": "keep", "dead": "pick", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "keep", "dead": "pick", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

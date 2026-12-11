@@ -28,7 +28,6 @@ var (
 	factWhole   = slices.Index(facts, graph.FactWhole)
 	factUsed    = slices.Index(facts, graph.FactUsed)
 	factHeld    = slices.Index(facts, graph.FactHeld)
-	factGen     = slices.Index(facts, graph.FactGenerated)
 )
 
 func setOf(fs []graph.Fact) factSet {

@@ -42,5 +42,5 @@
       "report": "none"
     }
   ],
-  "witnesses": [{ "live": "testClock", "dead": "deadOnly", "reason": { "root": "test-runner" } }]
+  "witnesses": [{ "live": "testClock", "dead": "deadOnly", "reason": { "root_class": "test-runner" } }]
 }

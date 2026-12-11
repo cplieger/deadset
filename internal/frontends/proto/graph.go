@@ -123,8 +123,8 @@ func (r *reading) fragment(sink graph.Sink, f *schemaFile, asked []string) error
 	var marks []graph.Mark
 	for _, d := range decls {
 		id := fo.local[d]
-		nodes = append(nodes, r.node(fo, d, id, offsetOf(d)))
-		r.declares(fo, d, id)
+		nodes = append(nodes, nodeOf(fo, d, id, offsetOf(d)))
+		declares(fo, d, id)
 		r.uses(fo, d, id)
 		site := graph.Site{Path: fo.name(f.rel), Line: uint32(max(d.line, 1)), Column: uint32(max(d.column, 1))} //nolint:gosec // positions fit
 		if reason := r.rooted[d]; reason != "" {
@@ -169,9 +169,9 @@ func (r *reading) fragment(sink graph.Sink, f *schemaFile, asked []string) error
 	})
 }
 
-// node is declaration d's node, local id id, its span starting at the
+// nodeOf is declaration d's node, local id id, its span starting at the
 // line's offset start.
-func (r *reading) node(fo *fragOut, d *decl, id, start uint32) graph.Node {
+func nodeOf(fo *fragOut, d *decl, id, start uint32) graph.Node {
 	n := graph.Node{
 		ID: id, Ref: fo.name(d.ref), Kind: fo.name(d.kind), Reportable: true,
 		Spans: []graph.Span{{
@@ -191,7 +191,7 @@ func (r *reading) node(fo *fragOut, d *decl, id, start uint32) graph.Node {
 
 // declares writes the edge from d's identity to its node, and, for a
 // member, the requirement of its container.
-func (r *reading) declares(fo *fragOut, d *decl, id uint32) {
+func declares(fo *fragOut, d *decl, id uint32) {
 	file, full := fo.name(fo.f.importPath), fo.name(fullName(fo.f, d))
 	ns := fo.name(namespaceOf[d.kind])
 	fo.add(&graph.Edge{

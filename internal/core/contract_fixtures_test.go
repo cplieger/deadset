@@ -89,7 +89,7 @@ func TestTheGraphContractFixturesGiveTheirReports(t *testing.T) {
 			}
 			slices.Sort(want.Live)
 			if !slices.Equal(live, want.Live) {
-				t.Errorf("live = %v, want %v", live, want.Live)
+				t.Errorf("%s: live = %v, want %v", want.Description, live, want.Live)
 			}
 			var got []contractFinding
 			for _, f := range r.Findings() {
@@ -98,7 +98,7 @@ func TestTheGraphContractFixturesGiveTheirReports(t *testing.T) {
 				}
 			}
 			if !slices.Equal(got, want.Findings) {
-				t.Errorf("findings = %v, want %v", got, want.Findings)
+				t.Errorf("%s: findings = %v, want %v", want.Description, got, want.Findings)
 			}
 		})
 	}

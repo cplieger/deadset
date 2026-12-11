@@ -41,5 +41,5 @@
       "liveness_relation": "reference-counting"
     }
   ],
-  "witnesses": [{ "live": "Used", "dead": "Extra", "reason": { "root": "main" } }]
+  "witnesses": [{ "live": "Used", "dead": "Extra", "reason": { "root_class": "main" } }]
 }

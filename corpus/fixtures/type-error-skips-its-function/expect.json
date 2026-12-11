@@ -35,5 +35,5 @@
       "liveness_relation": "reference-counting"
     }
   ],
-  "witnesses": [{ "live": "count", "dead": "dead", "reason": { "root": "type-error" } }]
+  "witnesses": [{ "live": "count", "dead": "dead", "reason": { "root_class": "type-error" } }]
 }

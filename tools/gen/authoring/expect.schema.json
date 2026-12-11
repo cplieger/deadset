@@ -361,6 +361,11 @@
       "type": "string",
       "x-enum": "reachability-classes"
     },
+    "generated_files": {
+      "description": "The setting the runner writes into analysis.generated_files before analysing this fixture, as contract/config.schema.json declares that key. A runner leaves the key at its default, exclude, where the member is absent, so a fixture that omits it is answered with every declaration of a generated file retained by the generated-file exemption. It is the fixture's declaration rather than any expectation's, for the reason closed_world states.",
+      "type": "string",
+      "enum": ["exclude", "include"]
+    },
     "severity": {
       "description": "The severities the runner sets in the configuration's severity key before analysing this fixture, one member per code: the member name is the code of a live row in contract/kinds.json and the value is the severity the runner writes for it, as contract/config.schema.json declares that key. A runner leaves every code the member does not name at its default, so a fixture that omits it is answered under the default severities. It is what pins the rules contract/grammar/suppression.md states under a severity setting, a record dormant under allow on its code among them. It is the fixture's declaration rather than any expectation's, for the reason closed_world states. The member is optional and never empty.",
       "type": "object",
@@ -525,6 +530,60 @@
           "items": {
             "type": "string",
             "minLength": 1
+          }
+        }
+      }
+    },
+    "witnesses": {
+      "description": "The fixture's independent answers for the shared analysis core, each a subject the analysis must hold live, a dead neighbour, and the reason the live subject is held. The runner emits each language's graph of the fixture, solves it in process, and requires, for each witness applying to that language, the live subject live, the dead one holding no production fact and the core's explanation of the live one to carry the reason, so no analyzer supplies the hold it is checked against. Both names are the logical names of rows of expect: live names a row reporting none, and dead a row that names no configuration and reports a code whose subject is a declaration the finding does not hold live. A fixture whose renderings the per-front-end graph conformance holds, which analyzes an application and whose rows name such a pair, names a witness applying to each language it lists; in a library a row reporting none may be published API, which no observed caller holds. The member is optional and never empty.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "One witness.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["live", "dead", "reason"],
+        "properties": {
+          "live": {
+            "description": "The logical name of the subject the analysis must hold live.",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+          },
+          "dead": {
+            "description": "The logical name of a dead neighbour of the live subject.",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+          },
+          "reason": {
+            "description": "What holds the live subject, exactly one member: root_class, the class of the root the explanation starts at; exemption, the exemption class of that root or of an edge the explanation follows at tier exemption, drawn from the class field of contract/exemptions.json; or boundary, the role of a boundary endpoint the explanation crosses, as contract/grammar/boundary.md names the roles.",
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "maxProperties": 1,
+            "properties": {
+              "root_class": {
+                "description": "The class of the root the explanation of the live subject starts at.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+              },
+              "exemption": {
+                "description": "The exemption class that holds the live subject.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+              },
+              "boundary": {
+                "description": "The role of a boundary endpoint the explanation of the live subject crosses.",
+                "type": "string",
+                "enum": ["declares", "binds", "uses", "provides", "registers", "fallback"]
+              }
+            }
+          },
+          "languages": {
+            "description": "The languages whose renderings the witness applies to, each one the fixture lists; absent, it applies to every rendering, since one language's front end may name a root class another spells differently.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "x-enum": "languages" }
           }
         }
       }

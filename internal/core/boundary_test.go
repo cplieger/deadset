@@ -22,9 +22,8 @@ const schema = "proto/v1/service.proto"
 
 // protoFile is a proto fragment declaring a message, its field, a service
 // and an RPC, each with its DS18xx candidate.
-func protoFile() (*tf, map[string]uint32) {
+func protoFile() *tf {
 	p := newTF("proto", schema, "proto")
-	ids := map[string]uint32{}
 	for _, d := range []struct{ name, ns, code string }{
 		{"v1.Ping", "message", "DS1801"},
 		{"v1.Ping.number", "field", "DS1802"},
@@ -32,11 +31,10 @@ func protoFile() (*tf, map[string]uint32) {
 		{"v1.Svc/Call", "rpc", "DS1805"},
 	} {
 		n := p.node("proto://" + d.name)
-		ids[d.name] = n
 		p.link(p.bd(graph.RoleDeclares, d.ns, d.name, schema), graph.Local(n))
 		p.cand(n, d.code)
 	}
-	return p, ids
+	return p
 }
 
 // goGen is a Go fragment with a hand-written caller, when live is true a
@@ -72,7 +70,7 @@ func init() {
 
 func TestABindingHandCodeReachesKeepsTheDeclaration(t *testing.T) {
 	t.Parallel()
-	p, _ := protoFile()
+	p := protoFile()
 	got := publishedRefs(solve(t, p, goGen(true, "field", "v1.Ping.number", "v1/service.proto")))
 	if slices.Contains(got, "proto://v1.Ping.number") {
 		t.Errorf("a field a live binding keeps is reported: %v", got)
@@ -85,7 +83,7 @@ func TestABindingHandCodeReachesKeepsTheDeclaration(t *testing.T) {
 // An explanation that crosses a boundary names each endpoint's role.
 func TestExplainNamesTheBoundaryRolesItCrosses(t *testing.T) {
 	t.Parallel()
-	p, _ := protoFile()
+	p := protoFile()
 	r := solve(t, p, goGen(true, "field", "v1.Ping.number", "v1/service.proto"))
 	var roles []graph.Role
 	for _, s := range r.Explain(r.Nodes(graph.Text("proto://v1.Ping.number"))[0]) {
@@ -100,7 +98,7 @@ func TestExplainNamesTheBoundaryRolesItCrosses(t *testing.T) {
 
 func TestEveryBindingUnreferencedReportsTheDeclaration(t *testing.T) {
 	t.Parallel()
-	p, _ := protoFile()
+	p := protoFile()
 	got := publishedRefs(solve(t, p, goGen(false, "field", "v1.Ping.number", "v1/service.proto")))
 	if !slices.Contains(got, "proto://v1.Ping.number") {
 		t.Errorf("a field whose only binding nothing reaches is not reported: %v", got)
@@ -113,7 +111,7 @@ func TestEveryBindingUnreferencedReportsTheDeclaration(t *testing.T) {
 // binding-fallback-suffix-match: a file matches by whole segments only.
 func TestASchemaFileMatchesByWholeSegments(t *testing.T) {
 	t.Parallel()
-	p, _ := protoFile()
+	p := protoFile()
 	ts := newTF("ts", "web", "tsconfig.json")
 	gen := ts.node("ts://web/gen.ts#", func(n *graph.Node) { n.Generated, n.Reportable = true, false })
 	fb := ts.bd(graph.RoleFallback, "message", "", "1/service.proto")
@@ -129,13 +127,13 @@ func TestASchemaFileMatchesByWholeSegments(t *testing.T) {
 	}
 }
 
-func mustProto() *tf { p, _ := protoFile(); return p }
+func mustProto() *tf { return protoFile() }
 
 // binding-fallback-types-scope: a types fallback holds the messages and no
 // RPC.
 func TestATypesFallbackHoldsNoRPC(t *testing.T) {
 	t.Parallel()
-	p, _ := protoFile()
+	p := protoFile()
 	ts := newTF("ts", "web", "tsconfig.json")
 	gen := ts.node("ts://web/gen.ts#", func(n *graph.Node) { n.Generated, n.Reportable = true, false })
 	fb := ts.bd(graph.RoleFallback, "message", "", "v1/service.proto")

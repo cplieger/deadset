@@ -10,5 +10,5 @@
     { "symbol": "pad", "report": "DS1002", "confidence": "certain" },
     { "symbol": "spare", "report": "DS1002", "confidence": "certain" }
   ],
-  "witnesses": [{ "live": "keep", "dead": "pad", "reason": { "root": "main" } }]
+  "witnesses": [{ "live": "keep", "dead": "pad", "reason": { "root_class": "main" } }]
 }
