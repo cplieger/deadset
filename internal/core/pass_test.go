@@ -265,6 +265,25 @@ func TestTestOnlyReadsTheTestFact(t *testing.T) {
 	}
 }
 
+// A declaration test code reads whole holds test and whole, and is still
+// test-only; one production code also reaches is not.
+func TestTestOnlyAllowsAWholeRead(t *testing.T) {
+	t.Parallel()
+	a := newTF("ts", "src/a.ts", "tsconfig.json")
+	test := a.node("ts://p/src/a.ts#suite", inTest)
+	table := a.node("ts://p/src/a.ts#table")
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, table, func(e *graph.Edge) { e.Gives = []graph.Fact{graph.FactTest, graph.FactWhole} })
+	a.cand(table, "DS1102")
+	if p, _ := published(t, solve(t, a), "DS1102", "ts://p/src/a.ts#table"); !p {
+		t.Error("a declaration only a test reads whole is not test-only")
+	}
+	a.root(table, graph.TierCaller, graph.FactReached)
+	if p, _ := published(t, solve(t, a), "DS1102", "ts://p/src/a.ts#table"); p {
+		t.Error("a declaration production code reaches is test-only")
+	}
+}
+
 // A declaration mark withholds its subject and the subject's callees in the
 // marked view only; a part mark withholds only the candidates it binds.
 func TestAMarkWithholdsOnlyInTheMarkedView(t *testing.T) {

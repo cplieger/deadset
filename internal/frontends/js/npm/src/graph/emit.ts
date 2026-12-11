@@ -142,6 +142,21 @@ function firingsOf(reads: Edge["reads"]): readonly Firing[] {
   ];
 }
 
+/**
+ * The firings of a test file's reference: what test code reaches holds `test`, never a
+ * production fact, as the production sweep follows no test reference; a whole read keeps
+ * `whole`, so the exports a test reads whole hold `test` too, and a re-export's `passed`
+ * becomes `whole`, since `passed` hands its exports `reached`.
+ */
+function testFirings(reads: Edge["reads"]): readonly Firing[] {
+  const as = (fact: Fact): Fact =>
+    fact === "reached" ? "test" : fact === "passed" ? "whole" : fact;
+  return firingsOf(reads).map((firing) => ({
+    when: firing.when,
+    gives: [...new Set(firing.gives.map(as))],
+  }));
+}
+
 /** The firings of a whole read's step from a container to each declaration it exports. */
 const EXPORT_FIRINGS: readonly Firing[] = [
   { when: ["whole", "reached"], gives: ["whole", "reached"] },
@@ -351,7 +366,7 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
         continue;
       }
       const reference = graph.references[edge.reference];
-      for (const firing of firingsOf(edge.reads)) {
+      for (const firing of edge.test ? testFirings(edge.reads) : firingsOf(edge.reads)) {
         addEdge(
           from,
           edge.to,

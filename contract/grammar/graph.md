@@ -81,7 +81,7 @@ A candidate is published when every predicate of its condition holds over the pa
 | predicate | holds when |
 | --- | --- |
 | `dead` | the node's public ref is dead: no node carrying it holds a fact |
-| `test-only` | the node holds `test` and no production fact |
+| `test-only` | the node holds `test` and no other fact but `whole`, which says how test code reads it |
 | `no-use` | no live source has an in-edge of the node with a use the predicate lists |
 | `has-use` | some live source has an in-edge of the node with a use the predicate lists |
 | `no-outside-use` | the node is live, a live in-edge reaches it, and none comes from another package or module |

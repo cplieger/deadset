@@ -29,13 +29,14 @@ func (r *Result) fate(n int) int {
 // dead reports whether n's public ref is dead in the view.
 func (r *Result) dead(n int, limit uint8) bool { return !r.live(r.fate(n), limit) }
 
-// testOnly reports whether n holds test and no other fact in the view.
+// testOnly reports whether n holds test and no other fact in the view but
+// whole, which says how test code reads it.
 func (r *Result) testOnly(n int, limit uint8) bool {
 	if r.tier[n*nfacts+factTest] > limit {
 		return false
 	}
 	for f := range nfacts {
-		if f != factTest && r.tier[n*nfacts+f] <= limit {
+		if f != factTest && f != factWhole && r.tier[n*nfacts+f] <= limit {
 			return false
 		}
 	}
@@ -98,13 +99,29 @@ func (r *Result) Holds(n int) []Holding {
 }
 
 // Step is one link of an explanation: the seed that starts it, or the edge
-// from From that gave the fact.
+// from From that gave the fact, with the role of the boundary endpoint that
+// edge leaves or enters, if any.
 type Step struct {
 	Fact   graph.Fact
 	Tier   graph.Tier
 	Reason string
+	Role   graph.Role
 	Seed   bool
 	From   int
+}
+
+// roleOf is the role of the boundary endpoint edge e leaves or enters, or
+// the empty role for an edge between nodes or one the core links itself.
+func (r *Result) roleOf(e *edge) graph.Role {
+	if e.synthetic {
+		return ""
+	}
+	for _, x := range [2]int{e.from, e.to} {
+		if x < 0 && r.c.ends[-x-1].boundary {
+			return r.c.ends[-x-1].role
+		}
+	}
+	return ""
 }
 
 // Explain is the path that gives node n its strongest fact, from the node
@@ -132,7 +149,8 @@ func (r *Result) Explain(n int) []Step {
 		}
 		i := p - len(r.seeds)
 		src := r.sourceOf(i)
-		st.Reason, st.From = r.c.str[r.c.edges[r.csrAttr[i]].reason].Value, src
+		e := &r.c.edges[r.csrAttr[i]]
+		st.Reason, st.Role, st.From = r.c.str[e.reason].Value, r.roleOf(e), src
 		steps = append(steps, st)
 		x = r.predItem[x]
 	}

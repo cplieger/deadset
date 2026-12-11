@@ -82,6 +82,22 @@ func TestABindingHandCodeReachesKeepsTheDeclaration(t *testing.T) {
 	}
 }
 
+// An explanation that crosses a boundary names each endpoint's role.
+func TestExplainNamesTheBoundaryRolesItCrosses(t *testing.T) {
+	t.Parallel()
+	p, _ := protoFile()
+	r := solve(t, p, goGen(true, "field", "v1.Ping.number", "v1/service.proto"))
+	var roles []graph.Role
+	for _, s := range r.Explain(r.Nodes(graph.Text("proto://v1.Ping.number"))[0]) {
+		if s.Role != "" {
+			roles = append(roles, s.Role)
+		}
+	}
+	if !slices.Equal(roles, []graph.Role{graph.RoleDeclares, graph.RoleBinds}) {
+		t.Errorf("explain crosses roles %v, want declares then binds", roles)
+	}
+}
+
 func TestEveryBindingUnreferencedReportsTheDeclaration(t *testing.T) {
 	t.Parallel()
 	p, _ := protoFile()
