@@ -11,11 +11,28 @@ import (
 var uses = []graph.Use{graph.UseCall, graph.UseRead, graph.UseWrite, graph.UseType, graph.UseAssert, graph.UseDiscardResult, graph.UseOther}
 
 // useCounts is how a ref's live in-edges use it, in one view: per use, and
-// how many come from another package.
+// how many in-edges, from a live source or a dead one, come from another
+// package.
 type useCounts struct {
 	byUse   [7]int
 	outside int
 }
+
+// useIndex is the use counts of every ref a condition reads, per view, and
+// per view the nodes of those refs a live in-edge reaches themselves.
+type useIndex struct {
+	refs    map[int]*[2]useCounts
+	reached [2]map[int]bool
+}
+
+// testOfDeadCode is DS1103's code, and detailTarget and detailSupport the
+// details its candidate names each tested node and each test-support
+// declaration by.
+const (
+	testOfDeadCode = string(vocab.TestOfDeadCode)
+	detailTarget   = "target"
+	detailSupport  = "support"
+)
 
 // views is the two views a condition is read in: unmarked, then marked.
 var views = [2]uint8{tierExemption, tierMark}
@@ -42,8 +59,8 @@ func (r *Result) fired(src, i int, limit uint8) bool {
 // counts is the use counts of every ref in need, per view, from the edges
 // the front ends wrote: a synthetic link is no use. Counts are per ref, so a
 // use of any occurrence counts for all of them.
-func (r *Result) counts(need map[int]bool) map[int]*[2]useCounts {
-	out := map[int]*[2]useCounts{}
+func (r *Result) counts(need map[int]bool) *useIndex {
+	out := &useIndex{refs: map[int]*[2]useCounts{}, reached: [2]map[int]bool{{}, {}}}
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
 			r.countEntry(src, i, need, out)
@@ -54,25 +71,26 @@ func (r *Result) counts(need map[int]bool) map[int]*[2]useCounts {
 
 // countEntry adds adjacency entry i, from src, to its target ref's counts in
 // each view it fires in.
-func (r *Result) countEntry(src, i int, need map[int]bool, out map[int]*[2]useCounts) {
+func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	e := &r.c.edges[r.csrAttr[i]]
 	to := r.csrTo[i]
 	if e.synthetic || e.use == "" || to >= r.nreal || !need[r.refOf[to]] {
 		return
 	}
-	c := out[r.refOf[to]]
+	c := out.refs[r.refOf[to]]
 	if c == nil {
 		c = new([2]useCounts)
-		out[r.refOf[to]] = c
+		out.refs[r.refOf[to]] = c
 	}
 	for v, limit := range views {
-		if !r.fired(src, i, limit) {
-			continue
-		}
-		c[v].byUse[slices.Index(uses, e.use)]++
 		if src < r.nreal && r.otherPackage(src, to) {
 			c[v].outside++
 		}
+		if !r.fired(src, i, limit) {
+			continue
+		}
+		out.reached[v][to] = true
+		c[v].byUse[slices.Index(uses, e.use)]++
 	}
 }
 
@@ -135,17 +153,48 @@ func (r *Result) Findings() []Finding {
 		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)
 		out[i] = f
 	}
+	r.testsOfDeadCode(out)
 	r.confidence(out)
 	return out
 }
 
-// fallsWithOwner reports whether a declaration candidate's node has a dead
-// reportable owner in the marked view: the member falls with its container,
-// whose finding stands for it. The unmarked view judges it alone, so a
-// record that binds it is not stale.
+// testsOfDeadCode withholds, in each view that publishes a DS1103 finding,
+// the node's dead-code findings: the test of dead code stands for them.
+func (r *Result) testsOfDeadCode(out []Finding) {
+	published, marked := map[int]bool{}, map[int]bool{}
+	for i := range out {
+		if out[i].Code == testOfDeadCode {
+			published[out[i].Node] = published[out[i].Node] || out[i].Published
+			marked[out[i].Node] = marked[out[i].Node] || out[i].Marked
+		}
+	}
+	for i := range out {
+		f := &out[i]
+		if f.Code == testOfDeadCode || f.Part != nil || !r.deadCode(f.Candidate) {
+			continue
+		}
+		f.Published = f.Published && !published[f.Node]
+		f.Marked = f.Marked && !marked[f.Node]
+	}
+}
+
+// deadCode reports whether candidate i's condition is dead alone.
+func (r *Result) deadCode(i int) bool {
+	k := &r.c.cands[i]
+	return k.condN == 1 && r.c.conds[k.condAt].Op == graph.OpDead
+}
+
+// fallsWithOwner reports whether a declaration candidate's node has a
+// reportable owner that, in the marked view, is dead or, outside test code,
+// holds no production fact: the member falls with its container, whose
+// finding stands for it. The unmarked view judges it alone, so a record
+// that binds it is not stale.
 func (r *Result) fallsWithOwner(k *cand) bool {
 	o := r.ownerOf(k.node)
-	return k.part == nil && o >= 0 && r.c.nodes[o].flags&flagReportable != 0 && r.dead(o, tierMark)
+	if k.part != nil || o < 0 || r.c.nodes[o].flags&flagReportable == 0 {
+		return false
+	}
+	return r.dead(o, tierMark) || (!r.isTest(o) && !r.production(r.fate(o), tierMark))
 }
 
 // markBound is every candidate a mark withholds in the marked view: the
@@ -200,13 +249,16 @@ func (r *Result) completeLanguages() map[int]bool {
 
 // holds reports whether every predicate of candidate k's condition holds in
 // view v.
-func (r *Result) holds(k *cand, v int, counts map[int]*[2]useCounts, complete map[int]bool) bool {
-	var uc useCounts
-	if p := counts[r.refOf[k.node]]; p != nil {
+func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) bool {
+	uc := useCounts{}
+	if p := counts.refs[r.refOf[k.node]]; p != nil {
 		uc = p[v]
 	}
 	for _, p := range r.c.conds[k.condAt : k.condAt+k.condN] {
 		if !r.predicate(k, &p, views[v], &uc, complete) {
+			return false
+		}
+		if p.Op == graph.OpNoOutsideUse && !counts.reached[v][k.node] {
 			return false
 		}
 	}
@@ -219,11 +271,14 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 	c := r.c
 	switch p.Op {
 	case graph.OpDead:
-		if c.str[k.code].Value == "DS1103" {
+		if c.str[k.code].Value == testOfDeadCode {
 			return r.targetsDead(k, limit)
 		}
 		return r.dead(k.node, limit)
 	case graph.OpTestOnly:
+		if c.str[k.code].Value == testOfDeadCode {
+			return !r.production(k.node, limit)
+		}
 		return r.testOnly(k.node, limit)
 	case graph.OpNoUse, graph.OpHasUse, graph.OpNoOutsideUse, graph.OpResultsDiscarded:
 		return r.usePredicate(k, p, limit, uc)
@@ -245,9 +300,9 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 	}
 	switch p.Op {
 	case graph.OpNoUse:
-		return uc.count(p.Uses) == 0
+		return uc.count(p.Uses) == 0 && r.production(r.fate(k.node), limit)
 	case graph.OpNoOutsideUse:
-		return uc.outside == 0 && uc.count(uses) > 0 && !r.dead(k.node, limit)
+		return uc.outside == 0 && !r.dead(k.node, limit) && !r.testOnly(k.node, limit)
 	}
 	return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
 		r.detail(k, "signature-free") == "true"
@@ -268,22 +323,66 @@ func (uc *useCounts) count(us []graph.Use) int {
 	return n
 }
 
-// targetsDead reports whether every node a DS1103 candidate's test tests is
-// dead. A target ref no node carries is not known dead.
+// targetsDead reports whether every node a DS1103 candidate's test tests
+// holds no production fact and is no library's exposed surface, which
+// outside programs may call. A target ref no node carries is not known dead.
 func (r *Result) targetsDead(k *cand, limit uint8) bool {
 	c := r.c
 	found := false
 	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value != "target" {
+		if c.str[d.key].Value != detailTarget {
 			continue
 		}
 		ns := r.refIndex[d.value]
-		if len(ns) == 0 || !r.dead(ns[0], limit) {
+		if len(ns) == 0 || r.production(r.fate(ns[0]), limit) || r.exposedRef(ns[0]) {
 			return false
 		}
 		found = true
 	}
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if c.str[d.key].Value == detailSupport && r.sharedSupport(d.value, k, limit) {
+			return false
+		}
+	}
 	return found
+}
+
+// sharedSupport reports whether another test that names the test-support
+// declaration of ref also names production code holding a production fact:
+// the shared declaration then counts as a live target of every test naming
+// it.
+func (r *Result) sharedSupport(ref int, k *cand, limit uint8) bool {
+	c := r.c
+	for i := range c.cands {
+		o := &c.cands[i]
+		if o != k && c.str[o.code].Value == testOfDeadCode && r.hasDetail(o, detailSupport, ref) && r.liveTarget(o, limit) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasDetail reports whether candidate k carries the detail key with value.
+func (r *Result) hasDetail(k *cand, key string, value int) bool {
+	c := r.c
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if c.str[d.key].Value == key && d.value == value {
+			return true
+		}
+	}
+	return false
+}
+
+// liveTarget reports whether a DS1103 candidate names a target holding a
+// production fact in the view.
+func (r *Result) liveTarget(k *cand, limit uint8) bool {
+	c := r.c
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if ns := r.refIndex[d.value]; c.str[d.key].Value == detailTarget && len(ns) > 0 && r.production(r.fate(ns[0]), limit) {
+			return true
+		}
+	}
+	return false
 }
 
 // detail is the value of candidate k's detail key, or the empty string.

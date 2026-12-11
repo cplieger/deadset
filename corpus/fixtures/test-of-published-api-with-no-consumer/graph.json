@@ -80,12 +80,25 @@
         "reason": "published-api",
         "tier": "caller",
         "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/src/index.ts#unmarshal",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
       }
     ],
     "candidates": [
       {
         "ref": "ts://@example/target/src/index.test.ts#testUnmarshal",
-        "code": "DS1001"
+        "code": "DS1101"
+      },
+      {
+        "ref": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "code": "DS1103"
       },
       {
         "ref": "ts://@example/target/src/index.ts#unmarshal",

@@ -590,7 +590,7 @@ var conditions = map[string][]Predicate{
 	"DS1001": dead, "DS1002": dead, "DS1003": dead, "DS1004": dead, "DS1005": dead, "DS1006": dead,
 	"DS1101": dead, "DS1102": {{Op: OpTestOnly}}, "DS1103": {{Op: OpTestOnly}, {Op: OpDead}}, "DS1104": dead,
 	"DS1201": dead, "DS1202": dead, "DS1203": dead,
-	"DS1301": {{Op: OpNoUse, Uses: []Use{UseRead}}, {Op: OpHasUse, Uses: []Use{UseWrite}}},
+	"DS1301": {{Op: OpNoUse, Uses: []Use{UseCall, UseRead, UseType, UseAssert, UseDiscardResult, UseOther}}, {Op: OpHasUse, Uses: []Use{UseWrite}}},
 	"DS1401": always, "DS1402": always, "DS1403": unusedResults, "DS1404": always, "DS1405": always, "DS1406": always,
 	"DS1501": noOutsideUse, "DS1502": noOutsideUse, "DS1503": noOutsideUse,
 	"DS1601": dead, "DS1602": dead, "DS1701": dead, "DS1702": dead,

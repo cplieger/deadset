@@ -7,6 +7,9 @@
  */
 
 import type { RunAnalysis } from "../analysis.ts";
+import { typedModules } from "../findings/dials.ts";
+import { isSignature, marker, unreachable } from "../findings/codes.ts";
+import { evidenceRows, subjectsOf } from "../findings/subjects.ts";
 import { isPartKind } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
 import { bytewise } from "../text/compare.ts";
@@ -102,6 +105,8 @@ interface Fragment {
   readonly roots: Map<string, GraphRecord>;
   readonly marks: GraphRecord[];
   readonly held: Set<number>;
+  /** The configurations a load by a computed path in this file is compiled under. */
+  readonly computed: Set<string>;
 }
 
 /** One edge's propagation: the facts it waits on and the facts it gives. */
@@ -176,24 +181,53 @@ function useOf(use: string): string {
   }
 }
 
-/** The code a dead subject of one shape is reported under, before the sweep's own rules. */
-function deadCodeOf(graph: Graph, at: number): string {
+/** What selects a dead subject's code beside its liveness. */
+interface Shapes {
+  readonly deprecated: ReadonlySet<string>;
+  readonly brands: ReadonlySet<string>;
+  readonly marker: (id: string) => boolean;
+  /** Whether a top-level export sits in a file nothing outside the target can import. */
+  readonly unreachable: (at: number) => boolean;
+}
+
+/**
+ * The code a dead subject of one shape is reported under, as `findings/codes.ts` selects
+ * it, or none: a name any reference spells keeps an interface method, a type parameter
+ * or an enum member out of its own kind, a type parameter of no signature and a brand
+ * member are never reported, and a declaration no production reference names that
+ * carries the deprecation marker is deprecated.
+ */
+function deadCodeOf(graph: Graph, at: number, shapes: Shapes): string {
   const symbol = graph.symbols[at];
-  switch (symbol?.kind) {
+  if (symbol === undefined) {
+    return "";
+  }
+  const made = graph.made[at];
+  const referenced = (made?.production ?? 0) + (made?.test ?? 0) > 0;
+  const deprecated = (made?.production ?? 0) === 0 && shapes.deprecated.has(symbol.id);
+  switch (symbol.kind) {
     case "interface":
       return "DS1201";
     case "interface-method":
-      return "DS1202";
+      return referenced || shapes.marker(symbol.id) ? "" : "DS1202";
     case "type-parameter":
-      return "DS1006";
+      return referenced || !isSignature(graph.symbols[graph.parent[at] ?? OUTSIDE]?.kind)
+        ? ""
+        : "DS1006";
     case "enum-member":
-      return "DS1005";
+      return referenced ? "DS1003" : "DS1005";
     case "method":
     case "class-member":
     case "type-member":
-      return "DS1003";
-    default:
-      return symbol?.exported === true ? "DS1001" : "DS1002";
+      return shapes.brands.has(symbol.id) ? "" : deprecated ? "DS1104" : "DS1003";
+    default: {
+      // Only a test reference or the deprecation marker keeps an unreachable export's own code.
+      const yields = ((made?.test ?? 0) > 0 && (made?.production ?? 0) === 0) || deprecated;
+      if (deprecated) {
+        return "DS1104";
+      }
+      return !symbol.exported ? "DS1002" : shapes.unreachable(at) && !yields ? "DS1101" : "DS1001";
+    }
   }
 }
 
@@ -243,6 +277,7 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
         roots: new Map(),
         marks: [],
         held: new Set(),
+        computed: new Set(),
       };
       fragments.set(path, fragment);
     }
@@ -380,6 +415,22 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       }
     }
   });
+  // What test code names outside a test file holds test whether or not a test reaches the
+  // naming declaration: a reference from test code is a test reference.
+  graph.out.forEach((edges, from) => {
+    if (graph.test[from] !== true && graph.support[from] !== true) {
+      return;
+    }
+    for (const edge of edges) {
+      if (
+        !edge.guessed &&
+        graph.test[edge.to] !== true &&
+        graph.symbols[edge.to]?.kind !== "file"
+      ) {
+        addRoot(edge.to, "caller", ["test"], "test-reference");
+      }
+    }
+  });
   graph.exportsOf.forEach((exports, from) => {
     for (const to of exports) {
       for (const firing of EXPORT_FIRINGS) {
@@ -453,6 +504,22 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       }
     }
   }
+  // The open retention (references-ts.41) holds a data member in the marked view alone, so
+  // its own finding and those of what only it reaches are withheld as at `allow`.
+  for (const id of analysis.swept.opened) {
+    const at = graph.at(id);
+    if (at !== OUTSIDE) {
+      addRoot(at, "mark", ["reached", "used"], "open-retention");
+    }
+  }
+  // A source module a declaration file beside it types (references-ts.45) is seen only
+  // through that file, so its declarations are held in the marked view alone, as at `allow`.
+  const typed = typedModules(graph);
+  for (const [at, symbol] of graph.symbols.entries()) {
+    if (typed.has(symbol.position.path)) {
+      addRoot(at, "mark", ["reached", "used"], "declaration-file");
+    }
+  }
   for (const id of unanswered) {
     const at = graph.at(id);
     if (at !== OUTSIDE) {
@@ -497,8 +564,14 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
     if (!fragment.marks.some((one) => JSON.stringify(one) === JSON.stringify(mark))) {
       fragment.marks.push(mark);
     }
+    // A declaration mark holds what the declaration reaches in the marked view: TS's
+    // references pass reach, never the mark's `used`.
+    addRoot(at, "mark", ["reached"], "inline-suppression");
   }
 
+  for (const load of analysis.input.files.unseenLoads ?? []) {
+    fragments.get(load.position.path)?.computed.add(load.configuration);
+  }
   const lines: string[] = [];
   const send = (record: GraphRecord): void => {
     lines.push(decoder.decode(encodeRecord(record)));
@@ -506,8 +579,20 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
   const coverage: RecordValue[] = [];
   const expected: Expectation[] = [];
   const ordered = [...fragments.values()].sort((a, b) => bytewise(a.path, b.path));
+  const evidence = evidenceRows(analysis.input);
+  const input = analysis.input;
+  const subjects = subjectsOf(input);
+  const shapes: Shapes = {
+    deprecated: input.deprecated,
+    brands: subjects.brands(),
+    marker: (id) => marker(input, id),
+    unreachable: (at) => {
+      const symbol = graph.symbols[at];
+      return symbol !== undefined && unreachable(subjects, at, symbol);
+    },
+  };
   for (const fragment of ordered) {
-    sendFragment(graph, fragment, spans, send);
+    sendFragment(graph, fragment, spans, evidence, shapes, matrix.dependents, send);
     for (const configuration of fragment.configurations) {
       coverage.push({ subject: fragment.path, configuration, state: "loaded" });
       expected.push({ Subject: fragment.path, Configuration: configuration, Consumer: false });
@@ -523,6 +608,9 @@ function sendFragment(
   graph: Graph,
   fragment: Fragment,
   spans: ReadonlyMap<number, { start: number; end: number }>,
+  evidence: ReadonlyMap<string, readonly string[]>,
+  shapes: Shapes,
+  dependents: ReadonlyMap<string, readonly string[]>,
   send: (record: GraphRecord) => void,
 ): void {
   const names = fragment.names;
@@ -530,6 +618,15 @@ function sendFragment(
     const symbol = graph.symbols[at];
     const span = spans.get(at) ?? { start: 0, end: 0 };
     const owner = fragment.local.get(graph.parent[at] ?? OUTSIDE);
+    const rows = [...new Set(evidence.get(symbol?.id ?? "") ?? [])].sort(bytewise);
+    const later = [
+      ...new Set(
+        (dependents.get(symbol?.id ?? "") ?? []).flatMap((one) => {
+          const local = fragment.local.get(graph.at(one));
+          return local === undefined ? [] : [local];
+        }),
+      ),
+    ].sort((a, b) => a - b);
     return {
       type: "node",
       id,
@@ -546,7 +643,14 @@ function sendFragment(
         },
       ],
       ...(owner === undefined ? {} : { owner }),
-      reportable: graph.subject[at] === true && graph.ambient[at] !== true,
+      ...(later.length === 0 ? {} : { dependents: later }),
+      ...(rows.length === 0
+        ? {}
+        : { caps: rows.map((row) => ({ class: names.of("possible"), row: names.of(row) })) }),
+      reportable:
+        graph.subject[at] === true &&
+        graph.ambient[at] !== true &&
+        deadCodeOf(graph, at, shapes) !== "",
       generated: false,
       test: graph.test[at] === true || graph.support[at] === true,
     };
@@ -554,7 +658,13 @@ function sendFragment(
   const candidates: GraphRecord[] = [];
   for (const at of fragment.places) {
     const symbol = graph.symbols[at];
-    if (symbol === undefined || graph.subject[at] !== true || graph.ambient[at] === true) {
+    const code = deadCodeOf(graph, at, shapes);
+    if (
+      symbol === undefined ||
+      graph.subject[at] !== true ||
+      graph.ambient[at] === true ||
+      code === ""
+    ) {
       continue;
     }
     const node = fragment.local.get(at) ?? 0;
@@ -563,9 +673,39 @@ function sendFragment(
       line: symbol.position.line,
       column: symbol.position.column,
     };
-    const codes: [string, RecordValue][] = [[deadCodeOf(graph, at), [{ op: "dead" }]]];
+    const codes: [string, RecordValue][] = [[code, [{ op: "dead" }]]];
+    const details: RecordValue[] = [];
     if (graph.test[at] !== true && graph.support[at] !== true) {
       codes.push(["DS1102", [{ op: "test-only" }]]);
+    } else {
+      // A test of dead code names each production declaration it references, and each
+      // declaration of test-support code, which a live test sharing it keeps live.
+      const targets = new Set<string>();
+      const support = new Set<string>();
+      for (const edge of graph.out[at] ?? []) {
+        const to = graph.symbols[edge.to];
+        if (to === undefined || graph.ambient[edge.to] === true) {
+          continue;
+        }
+        if (
+          graph.test[edge.to] !== true &&
+          graph.support[edge.to] !== true &&
+          graph.subject[edge.to] === true
+        ) {
+          targets.add(to.ref);
+        } else if (graph.support[edge.to] === true) {
+          support.add(to.ref);
+        }
+      }
+      if (targets.size > 0) {
+        for (const ref of [...targets].sort(bytewise)) {
+          details.push({ key: names.of("target"), value: names.of(ref) });
+        }
+        for (const ref of [...support].sort(bytewise)) {
+          details.push({ key: names.of("support"), value: names.of(ref) });
+        }
+        codes.push(["DS1103", [{ op: "test-only" }, { op: "dead" }]]);
+      }
     }
     codes.sort(([a], [b]) => bytewise(a, b));
     for (const [code, condition] of codes) {
@@ -575,6 +715,7 @@ function sendFragment(
         subject: { node },
         code: names.of(code),
         site,
+        ...(code === "DS1103" ? { details } : {}),
         condition,
       });
     }
@@ -603,6 +744,13 @@ function sendFragment(
   }
   const edges = sortKeyed(fragment.edges);
   const roots = sortKeyed(fragment.roots);
+  // A load by a computed path lifts no roots cap where it is compiled (confidence.26).
+  const notes: GraphRecord[] = [...fragment.computed].sort(bytewise).map((configuration) => ({
+    type: "note",
+    code: names.of("computed-load"),
+    path: names.of(fragment.path),
+    text: names.of(configuration),
+  }));
   send({
     type: "fragment",
     key: { language: LANGUAGE, package: fragment.path, reading: fragment.reading },
@@ -626,6 +774,7 @@ function sendFragment(
     ...candidates,
     ...questions,
     ...fragment.marks,
+    ...notes,
   ]) {
     send(record);
   }
@@ -641,7 +790,7 @@ function sendFragment(
       questions: questions.length,
       unread: 0,
       marks: fragment.marks.length,
-      notes: 0,
+      notes: notes.length,
     },
   });
 }

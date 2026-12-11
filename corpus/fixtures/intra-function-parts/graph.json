@@ -223,14 +223,6 @@
         "code": "DS1201"
       },
       {
-        "ref": "go://example.com/app#stringer.str",
-        "code": "DS1102"
-      },
-      {
-        "ref": "go://example.com/app#stringer.str",
-        "code": "DS1202"
-      },
-      {
         "ref": "go://example.com/app#tally",
         "code": "DS1002"
       },

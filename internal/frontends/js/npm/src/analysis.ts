@@ -1411,6 +1411,8 @@ export interface RunAnalysis {
   readonly configured: readonly Configured[];
   /** The run's suppression records, whose declaration marks the graph transfer sends. */
   readonly suppressions: Suppressions;
+  /** What the findings were emitted from under the mark of every bound record, whose evidence the graph transfer sends. */
+  readonly input: EmitterInput;
 }
 
 /**
@@ -1467,6 +1469,7 @@ function analysisOf(reader: AnalysisReader, inputs: AnalysisInputs): RunAnalysis
     swept: inputs.marked.swept,
     configured: reader.configured,
     suppressions: inputs.suppressions,
+    input: inputs.marked,
   };
 }
 

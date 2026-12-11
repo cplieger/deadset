@@ -92,6 +92,51 @@
         ]
       },
       {
+        "ref": "ts://@example/target/env.d.ts#ImportMeta",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#ImportMeta.glob",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#OwnGlobal",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#OwnGlobal.read",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#ownGlobal",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "ts://@example/target/main.ts#",
         "reason": "manifest-entry",
         "tier": "caller",

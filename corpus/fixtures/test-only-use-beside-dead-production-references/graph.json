@@ -120,6 +120,24 @@
         ]
       },
       {
+        "ref": "ts://@example/target/clock.ts#fixedNow",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#now",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "ts://@example/target/main.ts#",
         "reason": "manifest-entry",
         "tier": "caller",
@@ -135,6 +153,10 @@
       {
         "ref": "ts://@example/target/clock.test.ts#testClock",
         "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#testClock",
+        "code": "DS1103"
       },
       {
         "ref": "ts://@example/target/clock.ts#deadOnly",

@@ -332,6 +332,9 @@ func (fd *folding) edges() {
 		if e.Site != nil {
 			ed.site, ed.sitePath = *e.Site, names[e.Site.Path]
 		}
+		if ed.from >= 0 && c.nodes[ed.from].flags&flagTest == 0 {
+			ed.fires &^= 1 << factTest
+		}
 		c.edges = append(c.edges, ed)
 	}
 	for _, r := range fd.b.Roots {

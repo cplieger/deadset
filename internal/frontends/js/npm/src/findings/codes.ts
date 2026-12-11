@@ -37,7 +37,7 @@ const MEMBERS: ReadonlySet<SymbolKind> = new Set([
 /** The containers whose type parameters `DS1006` reports: a function, a class method and a type alias. */
 const SIGNATURES: ReadonlySet<SymbolKind> = new Set(["function", "method", "type"]);
 
-function isSignature(kind: SymbolKind | undefined): boolean {
+export function isSignature(kind: SymbolKind | undefined): boolean {
   return kind !== undefined && SIGNATURES.has(kind);
 }
 
@@ -78,7 +78,7 @@ function topLevelExport(s: Subjects, at: number, symbol: InventorySymbol): boole
  * Whether an interface method has implementations and every one has an empty body, or is
  * one whose implementations the run could not read in full.
  */
-function marker(input: EmitterInput, method: string): boolean {
+export function marker(input: EmitterInput, method: string): boolean {
   if (input.implementations.unknown.has(method)) {
     return true;
   }
@@ -90,7 +90,7 @@ function marker(input: EmitterInput, method: string): boolean {
  * Whether one dead declaration is an unused export no code outside the target can import:
  * the manifest declares `exports` and no root reaches it.
  */
-function unreachable(s: Subjects, at: number, symbol: InventorySymbol): boolean {
+export function unreachable(s: Subjects, at: number, symbol: InventorySymbol): boolean {
   return (
     s.input.boundary.encapsulated &&
     topLevelExport(s, at, symbol) &&

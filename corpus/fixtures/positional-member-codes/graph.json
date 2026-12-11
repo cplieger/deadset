@@ -123,6 +123,33 @@
         ]
       },
       {
+        "ref": "go://example.com/app#probeA",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#probeB",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#retired",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "go://example.com/app#sizerSlots",
         "reason": "enum-group",
         "tier": "exemption",
@@ -172,6 +199,10 @@
       {
         "ref": "go://example.com/app#fixtureA",
         "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#fixtureA",
+        "code": "DS1103"
       },
       {
         "ref": "go://example.com/app#fixtureB",

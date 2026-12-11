@@ -29,6 +29,17 @@ func (r *Result) fate(n int) int {
 // dead reports whether n's public ref is dead in the view.
 func (r *Result) dead(n int, limit uint8) bool { return !r.live(r.fate(n), limit) }
 
+// production reports whether n holds, in the view, a fact other than test
+// and whole, which say only how test code reads it.
+func (r *Result) production(n int, limit uint8) bool {
+	for f := range nfacts {
+		if f != factTest && f != factWhole && r.tier[n*nfacts+f] <= limit {
+			return true
+		}
+	}
+	return false
+}
+
 // testOnly reports whether n holds test and no other fact in the view but
 // whole, which says how test code reads it.
 func (r *Result) testOnly(n int, limit uint8) bool {

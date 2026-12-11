@@ -517,6 +517,38 @@ function possiblyLoaded(
  * consumer set. A member an `in` expression tests by name, one a function outside the
  * analysis fills, and one {@link possiblyLoaded} names, is `possible`.
  */
+/**
+ * The evidence rows of confidence.json that lower each declaration to `possible`, by
+ * identifier: a member an `in` operand spells, one only a callee outside the analysis
+ * fills, what only a load the analysis does not see may reach, and every declaration of
+ * a package a command may run a file of whose path no word writes.
+ */
+export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly string[]> {
+  const union = input.swept.matrix.union;
+  const dead = new Set(input.swept.sweep.candidates.map((candidate) => candidate.id));
+  const rows = new Map<string, string[]>();
+  const add = (ids: Iterable<string>, row: string): void => {
+    for (const id of ids) {
+      rows.set(id, [...(rows.get(id) ?? []), row]);
+    }
+  };
+  add(testedByIn(input, union), "in-operand");
+  add(input.boundary.filledOutside ?? [], "decoded-outside");
+  add(possiblyLoaded(input, union, dead), "possibly-loaded");
+  // A file a command may run unwritten is no surer than its own finding (confidence.35),
+  // which the core does not decide, so every declaration of the package takes its class.
+  const unwritten = [...(input.files.unwrittenRuns ?? [])];
+  add(
+    union.symbols
+      .filter(({ position: { path } }) =>
+        unwritten.some((dir) => dir === "." || path === dir || path.startsWith(`${dir}/`)),
+      )
+      .map((symbol) => symbol.id),
+    "unwritten-run-path",
+  );
+  return rows;
+}
+
 function reachabilityClasses(
   input: EmitterInput,
   union: Graph,

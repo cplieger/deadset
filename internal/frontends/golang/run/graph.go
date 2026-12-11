@@ -42,6 +42,10 @@ const (
 	classUnlisted    = "unlisted-command"
 	reasonTypeError  = "type-error"
 	reasonAssertion  = "satisfaction-assertion"
+	// reasonTestReference roots what test code names outside a test file
+	// with test, whether or not a test reaches the declaration naming it, so
+	// test-support code any test code references stays live.
+	reasonTestReference = "test-reference"
 )
 
 // Expectation is one reading the plan expects of the Go front end: a target
@@ -124,6 +128,7 @@ type emission struct {
 	listings  map[string]string
 	ids       map[inventory.SymbolID]int
 	tested    map[inventory.SymbolID][]string
+	supports  map[inventory.SymbolID][]string
 	bound     [][]facts.Binding
 	capped    []map[inventory.SymbolID]facts.Cap
 	unseenBy  []unseenCode
@@ -248,10 +253,12 @@ func (e *emission) typeErrors() {
 	}
 }
 
-// typeError writes skip's question under configuration c.
+// typeError writes skip's question under configuration c, over the
+// declarations it skips and each field, interface method and type parameter
+// declared inside one.
 func (e *emission) typeError(skip *roots.TypeErrorSkip, c int) {
 	at := map[*fragOut][]uint32{}
-	for _, id := range skip.Declarations {
+	for _, id := range e.withMembers(skip.Declarations) {
 		if fo, place := e.at(id, c); fo != nil {
 			at[fo] = append(at[fo], fo.local[place])
 		}
@@ -264,29 +271,64 @@ func (e *emission) typeError(skip *roots.TypeErrorSkip, c int) {
 	}
 }
 
+// withMembers is ids and every field, interface method and type parameter
+// whose chain of single containers through such members reaches one of them.
+func (e *emission) withMembers(ids []inventory.SymbolID) []inventory.SymbolID {
+	skipped := map[inventory.SymbolID]bool{}
+	for _, id := range ids {
+		skipped[id] = true
+	}
+	out := slices.Clone(ids)
+	for i := range e.f.Merged.Symbols {
+		s := &e.f.Merged.Symbols[i]
+		for m := s; m != nil && innerMember(m.Kind) && len(m.Parents) == 1 && !skipped[s.ID]; {
+			if skipped[m.Parents[0]] {
+				out = append(out, s.ID)
+				break
+			}
+			j, ok := e.ids[m.Parents[0]]
+			if !ok {
+				break
+			}
+			m = &e.f.Merged.Symbols[j]
+		}
+	}
+	return out
+}
+
+// innerMember reports whether a kind is declared inside another declaration
+// and skipped with it.
+func innerMember(k inventory.SymbolKind) bool {
+	return k == inventory.KindField || k == inventory.KindInterfaceMethod || k == inventory.KindTypeParam
+}
+
 func compareQuestions(a, b graph.Question) int {
 	return cmp.Or(cmp.Compare(a.Site.Line, b.Site.Line), cmp.Compare(uint32(a.Site.Path), uint32(b.Site.Path)), slices.Compare(a.Nodes, b.Nodes))
 }
 
-// testedBy is, for each test the matrix roots, the refs of the production
-// declarations it references, which its DS1103 candidate names.
+// testedBy is, for each declaration of test code, the refs of the
+// production declarations it references, which its DS1103 candidate names
+// as targets, and of the test-support declarations outside test files it
+// references, which it names as support.
 func (e *emission) testedBy() {
-	tests := map[inventory.SymbolID]bool{}
-	for _, r := range e.f.Merged.Roots {
-		if r.Kind == roots.RootTest {
-			tests[r.ID] = true
-		}
-	}
-	e.tested = map[inventory.SymbolID][]string{}
+	e.tested, e.supports = map[inventory.SymbolID][]string{}, map[inventory.SymbolID][]string{}
 	for ri := range e.f.Merged.References {
 		r := &e.f.Merged.References[ri]
 		i, ok := e.ids[r.To]
-		if !ok || !tests[r.From] {
+		f, from := e.ids[r.From]
+		if !ok || !from || (!e.f.Merged.Symbols[f].InTestFile && !e.f.Merged.Symbols[f].TestSupport) {
 			continue
 		}
-		if s := &e.f.Merged.Symbols[i]; !s.InTestFile && !s.TestSupport && !slices.Contains(e.tested[r.From], refOf(s)) {
+		s := &e.f.Merged.Symbols[i]
+		switch {
+		case !s.InTestFile && !s.TestSupport && !slices.Contains(e.tested[r.From], refOf(s)):
 			e.tested[r.From] = append(e.tested[r.From], refOf(s))
+		case !s.InTestFile && s.TestSupport && !slices.Contains(e.supports[r.From], refOf(s)):
+			e.supports[r.From] = append(e.supports[r.From], refOf(s))
 		}
+	}
+	for id := range e.supports {
+		slices.Sort(e.supports[id])
 	}
 	for id := range e.tested {
 		slices.Sort(e.tested[id])
@@ -544,6 +586,9 @@ func (e *emission) reference(r *facts.Reference, c int) {
 		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: to.names.of(reasonAssertion)})
 		return
 	}
+	if fs, ts := &e.f.Merged.Symbols[e.ids[r.From]], &e.f.Merged.Symbols[e.ids[r.To]]; test && (fs.InTestFile || fs.TestSupport) && !ts.InTestFile {
+		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactTest}, Reason: to.names.of(reasonTestReference)})
+	}
 	kind, use := edgeOf(r.Kind)
 	if use == graph.UseCall && e.f.Result.Discarded[findings.SiteKey(r.Pos.Filename, r.Pos.Line, r.Pos.Column)] {
 		use = graph.UseDiscardResult
@@ -753,6 +798,9 @@ func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
 	case inventory.KindInterface:
 		return vocab.UnusedInterface
 	case inventory.KindInterfaceMethod:
+		if sh.Fixed {
+			return ""
+		}
 		return vocab.UncalledInterfaceMethod
 	case inventory.KindTypeParam:
 		if sh.TypeParameter {
@@ -899,6 +947,9 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 		for _, ref := range targets {
 			details = append(details, graph.Detail{Key: fo.names.of("target"), Value: fo.names.of(ref)})
 		}
+		for _, ref := range e.supports[s.ID] {
+			details = append(details, graph.Detail{Key: fo.names.of("support"), Value: fo.names.of(ref)})
+		}
 		cand(vocab.TestOfDeadCode, details, graph.Predicate{Op: graph.OpTestOnly}, graph.Predicate{Op: graph.OpDead})
 	}
 	if test {
@@ -906,13 +957,17 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	}
 	cand(vocab.TestOnlyUse, nil, graph.Predicate{Op: graph.OpTestOnly})
 	if writable(s) {
-		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseRead}}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
+		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: readUses}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
 	}
 	if sh.Narrowable {
 		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
 	}
 	return out
 }
+
+// readUses is every use but a write: any of them reads a variable or a
+// field, a call through one included.
+var readUses = []graph.Use{graph.UseCall, graph.UseRead, graph.UseType, graph.UseAssert, graph.UseDiscardResult, graph.UseOther}
 
 // compareCandidates orders candidates as the builder's canonical order does:
 // subject node, part range, site, then code.

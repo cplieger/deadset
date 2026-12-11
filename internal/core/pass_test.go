@@ -105,8 +105,8 @@ func TestAQuestionHoldsWithoutAUse(t *testing.T) {
 	if p, m := published(t, r, "DS1002", pkgA+"#Asked"); p || m {
 		t.Error("a held declaration is reported")
 	}
-	if p, _ := published(t, r, "DS1501", pkgB+"#Exported"); !p {
-		t.Error("a held caller counts as an outside use")
+	if p, _ := published(t, r, "DS1501", pkgB+"#Exported"); p {
+		t.Error("an export another package names is reported as unnecessarily exported")
 	}
 }
 
@@ -176,9 +176,9 @@ func TestTheConditionsReadTheLiveUses(t *testing.T) {
 	}
 }
 
-// A use from another package's live code makes DS1501 not hold; a dead
-// source's use counts nothing.
-func TestAnOutsideUseNeedsALiveSource(t *testing.T) {
+// A reference from another package makes DS1501 not hold, whether its
+// source is live or dead: either names the export from outside.
+func TestAnOutsideReferenceWithholdsDS1501(t *testing.T) {
 	t.Parallel()
 	for _, live := range []bool{true, false} {
 		a := newTF("go", "example.com/m/a", "linux-amd64")
@@ -194,7 +194,7 @@ func TestAnOutsideUseNeedsALiveSource(t *testing.T) {
 		}
 		b.remote(caller, a, pkgA+"#Exported")
 		r := solve(t, a, b)
-		if p, _ := published(t, r, "DS1501", pkgA+"#Exported"); p == live {
+		if p, _ := published(t, r, "DS1501", pkgA+"#Exported"); p {
 			t.Errorf("caller live %v: DS1501 published %v", live, p)
 		}
 	}

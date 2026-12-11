@@ -92,6 +92,51 @@
         ]
       },
       {
+        "ref": "go://example.com/target/codec#Decode",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Encode",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Format",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Live",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Parse",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "go://example.com/target/codec#TestDecode",
         "reason": "test",
         "tier": "caller",
@@ -180,12 +225,24 @@
         "code": "DS1002"
       },
       {
+        "ref": "go://example.com/target/codec#encodeAll",
+        "code": "DS1103"
+      },
+      {
         "ref": "go://example.com/target/codec#formatBoth",
         "code": "DS1002"
       },
       {
+        "ref": "go://example.com/target/codec#formatBoth",
+        "code": "DS1103"
+      },
+      {
         "ref": "go://example.com/target/codec#mustParse",
         "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/codec#mustParse",
+        "code": "DS1103"
       }
     ],
     "coverage": [

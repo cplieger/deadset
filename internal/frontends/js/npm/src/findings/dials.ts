@@ -11,6 +11,7 @@ import {
   type Severity,
 } from "../contract/contract.generated.ts";
 import type { CompletedFinding } from "../finding.ts";
+import type { Graph } from "../liveness/graph.ts";
 import { KINDS } from "../kinds.ts";
 import { positionKey } from "../position.ts";
 import type { Dials } from "../suppression/ledger.ts";
@@ -75,6 +76,23 @@ const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
   [".d.ts", ".js"],
 ];
 
+/** Each source module a declaration file written beside it types (references-ts.45). */
+export function typedModules(union: Graph): ReadonlySet<string> {
+  const files = new Set(
+    union.symbols.filter((symbol) => symbol.kind === "file").map((symbol) => symbol.position.path),
+  );
+  const typed = new Set<string>();
+  for (const path of files) {
+    for (const [declaration, source] of SIDECARS) {
+      const module = `${path.slice(0, path.length - declaration.length)}${source}`;
+      if (path.endsWith(declaration) && files.has(module)) {
+        typed.add(module);
+      }
+    }
+  }
+  return typed;
+}
+
 /**
  * Whether a finding is on a declaration of a source module the run judges beside a
  * declaration file it judges that types it, matched by the finding's file: the analysis
@@ -90,20 +108,7 @@ function typedBy(
   input: EmitterInput,
   findings: readonly CompletedFinding[],
 ): (finding: CompletedFinding) => boolean {
-  const files = new Set(
-    input.swept.matrix.union.symbols
-      .filter((symbol) => symbol.kind === "file")
-      .map((symbol) => symbol.position.path),
-  );
-  const typed = new Set<string>();
-  for (const path of files) {
-    for (const [declaration, source] of SIDECARS) {
-      const module = `${path.slice(0, path.length - declaration.length)}${source}`;
-      if (path.endsWith(declaration) && files.has(module)) {
-        typed.add(module);
-      }
-    }
-  }
+  const typed = typedModules(input.swept.matrix.union);
   if (typed.size === 0) {
     return () => false;
   }

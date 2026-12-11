@@ -137,6 +137,15 @@
           "used",
           "escaped"
         ]
+      },
+      {
+        "ref": "ts://@example/target/shims.d.ts#'virtual:theme'.default:alias",
+        "reason": "inline-suppression",
+        "tier": "mark",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
       }
     ],
     "candidates": null,

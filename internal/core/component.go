@@ -88,7 +88,7 @@ func (r *Result) addMember(comp *Component, i int, rootCycle bool, place []int, 
 		return
 	}
 	comp.Members = append(comp.Members, i)
-	owner := r.c.nodes[i].owner
+	owner := r.joinedOwner(i)
 	if rootCycle && (owner < 0 || place[owner] == outside) {
 		comp.Roots = append(comp.Roots, i)
 	}
@@ -124,6 +124,29 @@ func (r *Result) ownerOf(n int) int {
 	return r.c.nodes[n].owner
 }
 
+// joinedOwner is the owner node n is deleted with, or -1: its owner, unless
+// that is a node no finding is about, a module, that holds a fact or has a
+// member that does in the marked view. Such a module stays while its
+// declarations go one by one.
+func (r *Result) joinedOwner(n int) int {
+	o := r.ownerOf(n)
+	if o < 0 || r.c.nodes[o].flags&flagReportable != 0 {
+		return o
+	}
+	if r.keptOwner == nil {
+		r.keptOwner = make([]bool, r.nreal)
+		for i := range r.nreal {
+			if p := r.ownerOf(i); p >= 0 && (r.live(i, tierMark) || r.live(p, tierMark)) {
+				r.keptOwner[p] = true
+			}
+		}
+	}
+	if r.keptOwner[o] {
+		return -1
+	}
+	return o
+}
+
 // depsOf is node n's positional dependents.
 func (r *Result) depsOf(n int) []int {
 	if n >= r.nreal {
@@ -157,7 +180,7 @@ func (r *Result) deadSubgraph(sg subgraph) (at []int, adj [][]int, place []int) 
 	}
 	for from, i := range at {
 		r.referenceEdges(adj, place, from, i, sg)
-		if o := r.ownerOf(i); o >= 0 {
+		if o := r.joinedOwner(i); o >= 0 {
 			link(i, o)
 		}
 	}
@@ -169,13 +192,14 @@ func (r *Result) deadSubgraph(sg subgraph) (at []int, adj [][]int, place []int) 
 
 // referenceEdges adds the references node i, at position from, makes to
 // other nodes of the subgraph, and the edge back from every production
-// declaration an admitted test references.
+// declaration an admitted test references. An edge with no use, a module's
+// link to what it exports, is no reference: it joins no component.
 func (r *Result) referenceEdges(adj [][]int, place []int, from, i int, sg subgraph) {
 	unrefTest := r.isTest(i) && !sg.admitted[i]
 	for k := r.csrOff[i]; k < r.csrOff[i+1]; k++ {
 		t := r.csrTo[k]
 		to := place[t]
-		if to == outside || (unrefTest && !r.isTest(t)) {
+		if e := &r.c.edges[r.csrAttr[k]]; to == outside || (unrefTest && !r.isTest(t)) || (!e.synthetic && e.use == "") {
 			continue
 		}
 		adj[from] = append(adj[from], to)

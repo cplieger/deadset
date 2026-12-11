@@ -61,7 +61,7 @@ func (r *Result) confidence(out []Finding) {
 		if k.part != nil {
 			continue
 		}
-		if own[k.node] {
+		if own[k.node] || (f.Code == string(vocab.TestOfDeadCode) && r.testsOwn(k, own)) {
 			if f.Code != string(vocab.TestOfDeadCode) {
 				f.Class = vocab.Possible
 			}
@@ -78,8 +78,9 @@ func (r *Result) confidence(out []Finding) {
 	r.capComponents(out, shared, ceiling, ceilingOf)
 }
 
-// deletionSubgraph is every node no production fact holds in the unmarked
-// view: dead, or production code only tests use. A test node joins only as
+// deletionSubgraph is every node no production fact holds in the marked
+// view, which the published findings are read in: dead, or production code
+// only tests use. A node a mark holds is kept, and holds what depends on it. A test node joins only as
 // an admitted test of dead code (a published DS1103) or when it holds no
 // fact at all.
 func (r *Result) deletionSubgraph(out []Finding) subgraph {
@@ -94,30 +95,35 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 		if r.productionLive(i) {
 			continue
 		}
-		sg.in[i] = !r.isTest(i) || sg.admitted[i] || !r.live(i, tierExemption)
+		sg.in[i] = (!r.isTest(i) || sg.admitted[i] || !r.live(i, tierMark))
 	}
 	return sg
 }
 
-// productionLive reports whether node n holds a fact other than test in the
-// unmarked view.
-func (r *Result) productionLive(n int) bool {
-	for f := range nfacts {
-		if f != factTest && r.tier[n*nfacts+f] <= tierExemption {
-			return true
-		}
-	}
-	return false
-}
+// productionLive reports whether node n holds a fact other than test and
+// whole, which says how test code reads it, in the marked view.
+func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
 
 // ceilingSubgraph adds to sg every production node that holds facts but none
 // at tier caller: an exemption splits no ceiling component.
 func (r *Result) ceilingSubgraph(sg subgraph) subgraph {
 	in := make([]bool, r.n())
 	for i := range in {
-		in[i] = sg.in[i] || (!r.isTest(i) && r.live(i, tierExemption) && !r.live(i, tierCaller))
+		in[i] = sg.in[i] || (!r.isTest(i) && r.live(i, tierMark) && !r.live(i, tierCaller))
 	}
 	return subgraph{in: in, admitted: sg.admitted}
+}
+
+// testsOwn reports whether a DS1103 candidate's test tests a node of own:
+// a test of production code only tests use is no surer than that code.
+func (r *Result) testsOwn(k *cand, own []bool) bool {
+	c := r.c
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if c.str[d.key].Value == detailTarget && slices.ContainsFunc(r.refIndex[d.value], func(n int) bool { return own[n] }) {
+			return true
+		}
+	}
+	return false
 }
 
 // testUsed is confidence.20 and .21's set: each production node only tests

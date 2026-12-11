@@ -381,14 +381,6 @@
         "code": "DS1201"
       },
       {
-        "ref": "go://example.com/lib#Named.Name",
-        "code": "DS1102"
-      },
-      {
-        "ref": "go://example.com/lib#Named.Name",
-        "code": "DS1202"
-      },
-      {
         "ref": "go://example.com/lib#checker",
         "code": "DS1102"
       },

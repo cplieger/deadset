@@ -55,6 +55,9 @@ type Result struct {
 	exposed   []bool
 	csrTo     []int
 	csrOff    []int
+	// keptOwner marks each owner that holds a fact, or has a member that
+	// does, in the marked view; built on first use.
+	keptOwner []bool
 	nreal     int
 	reverse   bool
 }
@@ -397,9 +400,13 @@ func (r *Result) seed() {
 	c := r.c
 	held := factSet(1 << factHeld)
 	exemption := tierExemption
+	named := r.namedByProduction()
 	for i, rt := range c.roots {
 		if rt.hypothetical {
 			r.seedReach(rt, i)
+			if named[rt.node] {
+				r.addSeed(rt.node, 1<<factReached, rt.tier, rt.reason, seedRoot, i)
+			}
 		} else {
 			r.addSeed(rt.node, rt.gives, rt.tier, rt.reason, seedRoot, i)
 		}
@@ -421,6 +428,27 @@ func (r *Result) seed() {
 	r.boundary.seed(r)
 	r.userRootSeeds()
 	r.sortSeeds()
+}
+
+// namedByProduction is, per node, whether a reference from a production
+// declaration of another public ref names it, live or dead: an edge with a
+// use from a reportable node, never a module or package node's own link. Such a reference keeps a
+// library's published API: it is a candidate only once nothing in the run
+// names it, so a dead chain into the API is reported one link at a time.
+func (r *Result) namedByProduction() []bool {
+	out := make([]bool, r.n())
+	for src := range r.nreal {
+		if r.isTest(src) || r.c.nodes[src].flags&flagReportable == 0 {
+			continue
+		}
+		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
+			to, e := r.csrTo[i], &r.c.edges[r.csrAttr[i]]
+			if to < r.nreal && r.exposed[to] && !e.synthetic && e.use != "" && r.refOf[src] != r.refOf[to] {
+				out[to] = true
+			}
+		}
+	}
+	return out
 }
 
 // sortSeeds puts the seeds in the fixed order: tier, node, kind, reason.

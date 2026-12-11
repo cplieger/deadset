@@ -47,6 +47,15 @@
     ],
     "roots": [
       {
+        "ref": "go://example.com/target/catalog#",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "go://example.com/target/catalog#Live",
         "reason": "published-api",
         "tier": "caller",
@@ -59,8 +68,26 @@
         "caller": "hypothetical"
       },
       {
+        "ref": "go://example.com/target/catalog#Published",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "go://example.com/target/catalog_test#TestPublished",
         "reason": "test",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Internal",
+        "reason": "test-reference",
         "tier": "caller",
         "caller": "observed",
         "gives": [

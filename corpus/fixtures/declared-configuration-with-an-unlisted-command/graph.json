@@ -61,6 +61,15 @@
         "gives": [
           "test"
         ]
+      },
+      {
+        "ref": "go://example.com/lib#Used",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
       }
     ],
     "candidates": [
