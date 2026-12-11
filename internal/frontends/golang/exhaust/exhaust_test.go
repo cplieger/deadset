@@ -13,7 +13,8 @@ import (
 )
 
 // A refusal is one in the error chain or, as the go command reports one it met,
-// in the text alone; an error the target itself causes is none.
+// in the text alone, a line ending in an OS error; an error the target itself
+// causes is none, an import path or a directory named after one included.
 func TestIsNamesTheMachinesRefusalsAlone(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{
@@ -22,6 +23,7 @@ func TestIsNamesTheMachinesRefusalsAlone(t *testing.T) {
 		&exec.Error{Name: "go", Err: syscall.EAGAIN},
 		errors.New("err: exit status 1: stderr: go: open go.mod: " + syscall.EMFILE.Error()),
 		&fs.PathError{Op: "read", Path: "a.go", Err: syscall.EIO},
+		errors.New("go: fork/exec /go/pkg/tool/compile: " + syscall.EAGAIN.Error() + "\nexit status 1"),
 	} {
 		if !Is(err) {
 			t.Errorf("Is(%v) = false, want true", err)
@@ -32,6 +34,8 @@ func TestIsNamesTheMachinesRefusalsAlone(t *testing.T) {
 		&fs.PathError{Op: "open", Path: "a.go", Err: syscall.EACCES},
 		&fs.PathError{Op: "stat", Path: "a.go", Err: syscall.ENOENT},
 		errors.New("a.go:3:1: expected declaration"),
+		errors.New("-: main.go:3:8: invalid import path: " + syscall.EMFILE.Error()),
+		errors.New(`malformed import path "example.com/fx/` + syscall.EAGAIN.Error() + `": invalid char ' '`),
 	} {
 		if Is(err) {
 			t.Errorf("Is(%v) = true, want false", err)
@@ -89,5 +93,15 @@ func TestGlobMatchesAsFilepathGlob(t *testing.T) {
 	want, _ := filepath.Glob("*.tmpl")
 	if got, err := Glob("*.tmpl"); err != nil || !slices.Equal(got, want) {
 		t.Errorf("Glob(*.tmpl) from the directory = %v, %v, want %v", got, err, want)
+	}
+}
+
+// Glob refuses a pattern of more directories holding a pattern than
+// filepath.Glob recurses into, CVE-2022-30632, before it reads any.
+func TestGlobRefusesAPatternPastTheSeparatorLimit(t *testing.T) {
+	t.Parallel()
+	pattern := filepath.Join(slices.Repeat([]string{"*"}, pathSeparatorsLimit+1)...)
+	if _, err := Glob(pattern); !errors.Is(err, filepath.ErrBadPattern) {
+		t.Errorf("Glob(%d directories of *) = _, %v, want %v", pathSeparatorsLimit+1, err, filepath.ErrBadPattern)
 	}
 }

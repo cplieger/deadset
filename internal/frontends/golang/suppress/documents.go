@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	core "github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -70,10 +71,11 @@ func documentEntries(path string, read func([]byte) ([]core.Entry, error)) ([]co
 func readInDir(path string) ([]byte, error) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
-		return nil, err
+		return nil, exhaust.Record(err)
 	}
 	defer func() { _ = root.Close() }()
-	return filesafe.ReadBoundedInRoot(context.Background(), root, filepath.Base(path), vocab.DocumentMaxBytes)
+	body, err := filesafe.ReadBoundedInRoot(context.Background(), root, filepath.Base(path), vocab.DocumentMaxBytes)
+	return body, exhaust.Record(err)
 }
 
 // bind resolves the entries of this analyzer's scheme against the inventory, by
