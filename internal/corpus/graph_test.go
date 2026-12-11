@@ -119,8 +119,11 @@ func TestGraphConformance(t *testing.T) {
 			wants[[2]string{language, f.Name}] = want
 		}
 	}
-	for _, language := range []string{string(vocab.Go), string(vocab.Proto)} {
+	for _, language := range []string{string(vocab.Go), string(vocab.Proto), string(vocab.TS)} {
 		t.Run(language, func(t *testing.T) {
+			if _, ok := commands[language]; !ok && language == string(vocab.TS) {
+				t.Skipf("%s names no deadset-ts executable", tsVariable)
+			}
 			for _, name := range byLanguage[language] {
 				fixture := fixtures[slices.IndexFunc(fixtures, func(f corpus.Fixture) bool { return f.Name == name })]
 				t.Run(name, func(t *testing.T) {
@@ -218,13 +221,17 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 	return foldTransfer(transfer, language)
 }
 
+// foldTransfer reads a transfer file: frames, or for deadset-ts, whose host
+// writes text documents only, one frame payload per line.
 func foldTransfer(transfer, language string) (*emitted, error) {
 	data, err := os.ReadFile(transfer)
 	if err != nil {
 		return nil, err
 	}
-	payloads, err := frontend.ReadTransfer(bytes.NewReader(data))
-	if err != nil {
+	var payloads [][]byte
+	if language == string(vocab.TS) {
+		payloads = bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n"))
+	} else if payloads, err = frontend.ReadTransfer(bytes.NewReader(data)); err != nil {
 		return nil, err
 	}
 	c := core.New()

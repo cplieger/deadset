@@ -1,0 +1,164 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'.count",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'.version",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:icons'",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'.count",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:icons'",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'.default:alias",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:icons'.count",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:icons'.count",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'.icons",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:icons'.default:alias",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:icons'.default:alias",
+        "to": "ts://@example/target/shims.d.ts#'virtual:icons'.icons",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:theme'",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'.default:alias",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:theme'",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'.version",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:theme'.default:alias",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:theme'.default:alias",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'.theme",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:theme'.version",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/shims.d.ts#'virtual:theme'.version",
+        "to": "ts://@example/target/shims.d.ts#'virtual:theme'.theme",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      }
+    ],
+    "candidates": null,
+    "coverage": [
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "shims.d.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/shims.d.ts#'virtual:icons'.count",
+      "ts://@example/target/shims.d.ts#'virtual:theme'.version"
+    ],
+    "dead": [
+      "ts://@example/target/shims.d.ts#'virtual:icons'.default:alias",
+      "ts://@example/target/shims.d.ts#'virtual:theme'.default:alias"
+    ]
+  }
+}

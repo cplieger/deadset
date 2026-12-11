@@ -1,0 +1,173 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/env.d.ts#ownGlobal",
+        "to": "ts://@example/target/env.d.ts#OwnGlobal",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#",
+        "to": "ts://@example/target/env.d.ts#ImportMeta",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#",
+        "to": "ts://@example/target/sheets.test.ts#count",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#count",
+        "to": "ts://@example/target/sheets.test.ts#sheets",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#count",
+        "to": "ts://@example/target/sheets.test.ts#value",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#sheets",
+        "to": "ts://@example/target/env.d.ts#ImportMeta.glob",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#value",
+        "to": "ts://@example/target/env.d.ts#OwnGlobal",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#value",
+        "to": "ts://@example/target/env.d.ts#OwnGlobal.read",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#value",
+        "to": "ts://@example/target/env.d.ts#ownGlobal",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/env.d.ts#ImportMeta",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/sheets.test.ts#",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/sheets.test.ts#",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/sheets.test.ts#count",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/sheets.test.ts#count",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/sheets.test.ts#sheets",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/sheets.test.ts#value",
+        "code": "DS1002"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "env.d.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "sheets.test.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/env.d.ts#ImportMeta",
+      "ts://@example/target/env.d.ts#OwnGlobal",
+      "ts://@example/target/env.d.ts#ownGlobal"
+    ],
+    "dead": []
+  }
+}

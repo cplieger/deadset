@@ -1,0 +1,149 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/main.ts#out",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/main.ts#LambdaProcessor",
+        "to": "ts://@example/target/main.ts#Processor",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Processor.cookies",
+        "to": "ts://@example/target/main.ts#LambdaProcessor.cookies",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Processor.run",
+        "to": "ts://@example/target/main.ts#Processor.cookies",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#out",
+        "to": "ts://@example/target/main.ts#LambdaProcessor",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#out",
+        "to": "ts://@example/target/main.ts#Processor.run",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#out",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#LambdaProcessor",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#LambdaProcessor",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#LambdaProcessor.cookies",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#LambdaProcessor.cookies",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#LambdaProcessor.spare",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#LambdaProcessor.spare",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Processor",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Processor",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Processor.cookies",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Processor.cookies",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Processor.run",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Processor.run",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#out",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#out",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/main.ts#LambdaProcessor.cookies",
+      "ts://@example/target/main.ts#Processor.cookies"
+    ],
+    "dead": [
+      "ts://@example/target/main.ts#LambdaProcessor.spare"
+    ]
+  }
+}

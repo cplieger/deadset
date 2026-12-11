@@ -10,6 +10,7 @@ import {
 import { kindOf } from "../config.ts";
 import { analyzerProvenance, verdictOf } from "../findings-pass.ts";
 import { factsDocument } from "../facts.ts";
+import { graphTransfer } from "../graph/emit.ts";
 import { readBoundedDocument, refuseOverBound } from "../fs/document.ts";
 import { dirnamePath, joinPath, normalizePath, relativePath, resolvePath } from "../paths.ts";
 import type { Host } from "../host.ts";
@@ -45,7 +46,7 @@ import { ownVersion } from "./version.ts";
 
 /** The options `analyze` takes beside the ones every verb takes. */
 export const ANALYZE_OPTIONS: VerbOptions = {
-  plain: ["report", "facts", "baseline-write", "exit-code", "template"],
+  plain: ["report", "facts", "baseline-write", "exit-code", "template", "graph-transfer"],
   repeatable: ["format"],
 };
 
@@ -435,6 +436,18 @@ export const analyzeVerb: Verb = ({ err, host, inputs, scope, openClient, option
     readSource: (path: string) => host.readFile(joinPath(targetRoot, path)),
     template,
   };
+  // A hidden test-only option: the host's graph conformance and shadow tests read it.
+  const graphPath = option("graph-transfer");
+  if (graphPath !== undefined && graphPath !== "") {
+    const transfer = graphTransfer(analysis, { readFile: options.readSource });
+    const at = resolvePath(invoked, graphPath);
+    writeDocument(host, at, "name a path the run can write", () =>
+      transfer.lines.map((line) => `${line}\n`),
+    );
+    writeDocument(host, `${at}.plan`, "name a path the run can write", () => [
+      JSON.stringify(transfer.expected),
+    ]);
+  }
   for (const format of documents.formats) {
     const rendering = RENDERINGS.get(format);
     if (rendering !== undefined) {

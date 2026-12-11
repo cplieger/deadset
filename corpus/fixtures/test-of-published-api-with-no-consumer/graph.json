@@ -1,0 +1,117 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/src/index.test.ts#",
+        "to": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/index.test.ts#",
+        "to": "ts://@example/target/src/index.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "to": "ts://@example/target/src/index.ts#unmarshal",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/src/index.ts#",
+        "to": "ts://@example/target/src/index.ts#unmarshal",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/src/index.test.ts#",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/index.test.ts#",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/index.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/index.ts#unmarshal",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/index.ts#unmarshal",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/index.ts#unmarshal",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "src/index.test.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/index.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/src/index.test.ts#testUnmarshal",
+      "ts://@example/target/src/index.ts#unmarshal"
+    ],
+    "dead": []
+  }
+}

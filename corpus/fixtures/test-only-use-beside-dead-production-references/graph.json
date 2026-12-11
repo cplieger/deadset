@@ -1,0 +1,198 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/clock.test.ts#",
+        "to": "ts://@example/target/clock.test.ts#testClock",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/clock.test.ts#",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/clock.test.ts#testClock",
+        "to": "ts://@example/target/clock.ts#fixedNow",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/clock.test.ts#testClock",
+        "to": "ts://@example/target/clock.ts#now",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/clock.ts#",
+        "to": "ts://@example/target/clock.ts#fixedNow",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#",
+        "to": "ts://@example/target/clock.ts#now",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#",
+        "to": "ts://@example/target/clock.ts#stale",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#stale",
+        "to": "ts://@example/target/clock.ts#deadOnly",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#stale",
+        "to": "ts://@example/target/clock.ts#fixedNow",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/clock.ts#now",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/clock.test.ts#",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#testClock",
+        "reason": "test-runner",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/clock.test.ts#testClock",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#deadOnly",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#deadOnly",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#fixedNow",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#fixedNow",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#now",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#now",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#stale",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#stale",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "clock.test.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "clock.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/clock.test.ts#testClock",
+      "ts://@example/target/clock.ts#fixedNow"
+    ],
+    "dead": [
+      "ts://@example/target/clock.ts#deadOnly",
+      "ts://@example/target/clock.ts#stale"
+    ]
+  }
+}

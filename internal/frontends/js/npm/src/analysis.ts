@@ -431,6 +431,8 @@ export function productionMode(config: PartialConfig): Mode {
 export interface RunSweep {
   readonly matrix: Matrix;
   readonly sweep: Sweep;
+  /** The policy the sweep ran under, which the graph transfer restates as roots, marks and questions. */
+  readonly policy: Pick<SweepPolicy, "marked" | "exempt" | "unanswered" | "mode">;
   /**
    * The data members the open retention holds back: the findings stage withholds a
    * finding whose own subject is one as an `allow` severity would, its component with it.
@@ -907,6 +909,12 @@ function sweptOf<Extra>(
   }
   return {
     matrix: read.matrix,
+    policy: {
+      marked: input.marked,
+      exempt: read.exempt,
+      unanswered: read.unansweredHeld,
+      mode: input.mode,
+    },
     sweep: {
       ...swept,
       retained: read.matrix.union.symbols.flatMap((symbol) => byId.get(symbol.id) ?? []),
@@ -1401,6 +1409,8 @@ export interface RunAnalysis {
   readonly swept: RunSweep;
   /** What each project answered, in the run's order, which the sweep was built from. */
   readonly configured: readonly Configured[];
+  /** The run's suppression records, whose declaration marks the graph transfer sends. */
+  readonly suppressions: Suppressions;
 }
 
 /**
@@ -1456,6 +1466,7 @@ function analysisOf(reader: AnalysisReader, inputs: AnalysisInputs): RunAnalysis
     run: reader.run,
     swept: inputs.marked.swept,
     configured: reader.configured,
+    suppressions: inputs.suppressions,
   };
 }
 

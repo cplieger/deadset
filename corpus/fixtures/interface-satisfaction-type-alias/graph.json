@@ -1,0 +1,193 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/main.ts#kinds",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Square",
+        "to": "ts://@example/target/main.ts#Shape",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#kinds",
+        "to": "ts://@example/target/main.ts#Shape.area",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#kinds",
+        "to": "ts://@example/target/main.ts#Shape.kind",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#kinds",
+        "to": "ts://@example/target/main.ts#shapes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#shapes",
+        "to": "ts://@example/target/main.ts#Shape",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#shapes",
+        "to": "ts://@example/target/main.ts#Square",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.area",
+        "reason": "interface-satisfaction",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.kind",
+        "reason": "interface-satisfaction",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#kinds",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#Shape",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Shape",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Shape.area",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Shape.area",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Shape.kind",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Shape.kind",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.area",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.area",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.kind",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.kind",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.spare",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Square.spare",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#kinds",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#kinds",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#shapes",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#shapes",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/main.ts#Square.area",
+      "ts://@example/target/main.ts#Square.kind"
+    ],
+    "dead": [
+      "ts://@example/target/main.ts#Square.spare"
+    ]
+  }
+}
