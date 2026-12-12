@@ -165,7 +165,7 @@ type HoldingTier = "caller" | "exemption" | "mark" | "held";
 const HOLDING_TIERS: readonly HoldingTier[] = ["caller", "exemption", "mark", "held"];
 
 /** How a sweep holds one declaration. */
-export interface Holding {
+interface Holding {
   /** The strongest tier the mode's passes reach it at. */
   readonly tier: HoldingTier | undefined;
   /** The strongest tier the passes counting test references reach it at. */

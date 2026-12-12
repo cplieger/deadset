@@ -288,13 +288,13 @@ type Hazard string
 // The hazards.
 const (
 	HazardInitializer    Hazard = "initializer"
-	HazardPositional     Hazard = "positional"
-	HazardExternalResult Hazard = "external-result"
-	HazardSignature      Hazard = "signature"
+	hazardPositional     Hazard = "positional"
+	hazardExternalResult Hazard = "external-result"
+	hazardSignature      Hazard = "signature"
 )
 
 // allHazards lists every hazard.
-var allHazards = []Hazard{HazardInitializer, HazardPositional, HazardExternalResult, HazardSignature}
+var allHazards = []Hazard{HazardInitializer, hazardPositional, hazardExternalResult, hazardSignature}
 
 // Hazards is every hazard, in graph.md's order.
 func Hazards() []Hazard { return slices.Clone(allHazards) }
