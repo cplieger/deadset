@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -385,5 +386,42 @@ func TestExplainEndsAtTheSeed(t *testing.T) {
 	}
 	if r.Ref(steps[0].From).Value != pkgA+"#mid" || r.Ref(steps[1].From).Value != pkgA+"#main" {
 		t.Errorf("explain names %s and %s", r.Ref(steps[0].From).Value, r.Ref(steps[1].From).Value)
+	}
+}
+
+// DS1502 reads another module where DS1501 reads another package: a use from
+// another package of the same module keeps the DS1501 out and the DS1502
+// in, and a use from another module keeps both out.
+func TestNoOutsideUseReadsModulesForDS1502(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name               string
+		callerModule       string
+		want1501, want1502 bool
+	}{
+		{name: "same module", callerModule: "example.com/m", want1502: true},
+		{name: "other module", callerModule: "example.com/other"},
+		{name: "own package", callerModule: "", want1501: true},
+	} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		if c.callerModule == "" {
+			a = newTF("go", "example.com/m/b", "linux-amd64-caller")
+			a.key.Package = graph.Text("example.com/m/b")
+		}
+		b := newTF("go", "example.com/m/b", "linux-amd64")
+		a.module, b.module = cmp.Or(c.callerModule, "example.com/m"), "example.com/m"
+		caller := a.node(pkgA + "#Caller")
+		a.root(caller, graph.TierCaller, graph.FactReached)
+		exported := b.node(pkgB + "#Exported")
+		a.remote(caller, b, pkgB+"#Exported")
+		b.cand(exported, "DS1501")
+		b.cand(exported, "DS1502")
+		r := solve(t, a, b)
+		if p, _ := published(t, r, "DS1501", pkgB+"#Exported"); p != c.want1501 {
+			t.Errorf("%s: DS1501 published = %t, want %t", c.name, p, c.want1501)
+		}
+		if p, _ := published(t, r, "DS1502", pkgB+"#Exported"); p != c.want1502 {
+			t.Errorf("%s: DS1502 published = %t, want %t", c.name, p, c.want1502)
+		}
 	}
 }

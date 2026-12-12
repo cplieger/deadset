@@ -35,7 +35,7 @@ A front end numbers its fragment's nodes from 0 in the canonical order: by the f
 
 | record | meaning |
 | --- | --- |
-| `fragment` | Opens a fragment: its key (language, package instance, reading), the configurations it serves and its `inputs`. |
+| `fragment` | Opens a fragment: its key (language, package instance, reading), the configurations it serves, its `inputs`, and the `module` its package belongs to where the language has modules. |
 | `names` | A chunk of the string table, by the index of its first string. |
 | `inputs-part` | More files, settings, dependencies and lookups of the fragment's `inputs`. |
 | `node` | A declaration, file, import binding or dependency: its public ref, its symbol kind, its spans, whether it is reportable, generated or test code, its confidence caps, its edit hazards, the node whose deletion removes its text (`owner`) and its positional dependents. |
@@ -86,7 +86,7 @@ A candidate is published when every predicate of its condition holds over the pa
 | `test-only` | the node holds `test` and no other fact but `whole`, which says how test code reads it |
 | `no-use` | the node holds a fact other than `test` and `whole`, no live source has an in-edge of the node with a use the predicate lists, and the node does not hold `used` |
 | `has-use` | some live source has an in-edge of the node with a use the predicate lists |
-| `no-outside-use` | the node is live with a fact other than `test` and `whole`, a live in-edge reaches the node itself (another declaration of its public ref does not count), no in-edge from another package or module names it, from a live source or a dead one, and the node does not hold `used` |
+| `no-outside-use` | the node is live with a fact other than `test` and `whole`, a live in-edge reaches the node itself (another declaration of its public ref does not count), no in-edge from another package or module names it (for `DS1502`, from another module, two fragments of one language with one `module` being one module, and some in-edge from another package of its module does), from a live source or a dead one, and the node does not hold `used` |
 | `results-discarded` | every live `call` in-edge of the node is `discard-result`, the node has no live in-edge of use `other`, and it does not hold `used` |
 | `callers-complete` | the node is not a library's exposed surface, and every reading that could call it is `loaded` |
 | `always` | the front end decided it inside one declaration |

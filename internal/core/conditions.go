@@ -14,8 +14,9 @@ var uses = graph.Uses()
 // how many in-edges, from a live source or a dead one, come from another
 // package.
 type useCounts struct {
-	byUse   []int
-	outside int
+	byUse         []int
+	outside       int
+	outsideModule int
 }
 
 // useIndex is the use counts of every ref a condition reads, per view, and
@@ -95,6 +96,9 @@ func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	for v, limit := range views {
 		if src < r.nreal && r.otherPackage(src, to) {
 			c[v].outside++
+		}
+		if src < r.nreal && r.otherModule(src, to) {
+			c[v].outsideModule++
 		}
 		if !r.fired(src, i, limit) {
 			continue
@@ -261,6 +265,20 @@ func (r *Result) completeLanguages() map[int]bool {
 	return out
 }
 
+// otherModule reports whether a and b belong to different modules of one
+// language, or to different languages; a fragment that names no module is a
+// module of its own package.
+func (r *Result) otherModule(a, b int) bool {
+	fa, fb := &r.c.frags[r.c.nodes[a].frag], &r.c.frags[r.c.nodes[b].frag]
+	if fa.language != fb.language {
+		return true
+	}
+	if r.c.str[fa.module].Value == "" || r.c.str[fb.module].Value == "" {
+		return fa.pkg != fb.pkg
+	}
+	return fa.module != fb.module
+}
+
 // holds reports whether every predicate of candidate k's condition holds in
 // view v.
 func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) bool {
@@ -316,7 +334,16 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 	case graph.OpNoUse:
 		return uc.count(p.Uses) == 0 && r.production(r.fate(k.node), limit)
 	case graph.OpNoOutsideUse:
-		return uc.outside == 0 && !r.dead(k.node, limit) && !r.testOnly(k.node, limit)
+		outside := uc.outside
+		if r.c.str[k.code].Value == string(vocab.UnnecessaryExposure) {
+			// DS1502 is the export another package of the module uses; one
+			// only its own package uses is DS1501's.
+			if uc.outside == 0 {
+				return false
+			}
+			outside = uc.outsideModule
+		}
+		return outside == 0 && !r.dead(k.node, limit) && !r.testOnly(k.node, limit)
 	}
 	return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
 		r.detail(k, "signature-free") == "true"

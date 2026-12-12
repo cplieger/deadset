@@ -69,6 +69,7 @@ func (c *Core) lookup(s graph.Str) int {
 type frag struct {
 	configs                []int
 	language, pkg, reading int
+	module                 int
 	firstNode, nodes       int
 	firstCand, cands       int
 }
@@ -202,6 +203,7 @@ func (c *Core) Fold(b *graph.Built) error {
 	}
 	f := frag{
 		language: c.intern(b.Fragment.Key.Language), pkg: c.intern(b.Fragment.Key.Package), reading: c.intern(b.Fragment.Key.Reading),
+		module:    c.intern(b.Fragment.Module),
 		firstNode: len(c.nodes), nodes: len(b.Nodes),
 		firstCand: len(c.cands), cands: len(b.Candidates),
 	}

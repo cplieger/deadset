@@ -142,6 +142,7 @@ func (c *canon) fragment(f *Fragment) map[string]any {
 	in := &f.Inputs
 	return map[string]any{
 		keyKey:           f.Key,
+		"module":         f.Module,
 		"configurations": c.sortedStrs(f.Configurations),
 		"inputs": map[string]any{
 			"front_end":    in.FrontEnd,

@@ -372,9 +372,12 @@ func (k FragmentKey) Less(o FragmentKey) bool {
 // Fragment opens a fragment. Its own strings are inline, because the string
 // table belongs to the fragment it opens.
 type Fragment struct {
-	Key            FragmentKey `json:"key"`
-	Configurations []Str       `json:"configurations"`
-	Inputs         Inputs      `json:"inputs"`
+	Key FragmentKey `json:"key"`
+	// Module is the module the package belongs to, empty for a language
+	// with none.
+	Module         Str    `json:"module,omitzero"`
+	Configurations []Str  `json:"configurations"`
+	Inputs         Inputs `json:"inputs"`
 }
 
 // Inputs is how a fragment was produced (graph.md "Inputs").

@@ -61,6 +61,9 @@ type Expectation struct {
 // plan expects, for the core's reconciliation.
 func (f *Findings) Emit(sink graph.Sink) ([]Expectation, error) {
 	e := newEmission(f)
+	if err := e.readModules(); err != nil {
+		return nil, err
+	}
 	if err := e.collect(); err != nil {
 		return nil, err
 	}
@@ -139,7 +142,29 @@ type emission struct {
 	bound     [][]facts.Binding
 	capped    []map[inventory.SymbolID]facts.Cap
 	unseenBy  []unseenCode
+	modules   []string
 	nconfig   int
+}
+
+// readModules reads the path of every module of the target.
+func (e *emission) readModules() error {
+	modules, err := e.f.moduleFiles()
+	for i := range modules {
+		e.modules = append(e.modules, modules[i].Path)
+	}
+	return err
+}
+
+// moduleOf is the path of the module of the target that holds package pkg:
+// the longest module path pkg is or lies below, empty for none.
+func (e *emission) moduleOf(pkg string) string {
+	held := ""
+	for _, m := range e.modules {
+		if (pkg == m || strings.HasPrefix(pkg, m+"/")) && len(m) > len(held) {
+			held = m
+		}
+	}
+	return held
 }
 
 // unseenCode is the code one configuration's load does not read, by
@@ -896,6 +921,7 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 		Key:            graph.FragmentKey{Language: graph.Text(goLanguage), Package: graph.Bytes(fo.key.pkg), Reading: graph.Bytes(cfg.ID)},
 		Configurations: []graph.Str{graph.Bytes(cfg.ID)},
 		Inputs:         inputs,
+		Module:         graph.Bytes(e.moduleOf(fo.key.pkg)),
 	})
 	if err != nil {
 		return err
@@ -1010,6 +1036,9 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	}
 	if sh.Narrowable {
 		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
+	}
+	if sh.Exposable {
+		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
 	}
 	return out
 }

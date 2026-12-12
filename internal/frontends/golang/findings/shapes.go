@@ -18,6 +18,10 @@ type Shape struct {
 	// Narrowable reports one the narrowing kinds may judge: the world is
 	// closed and nothing exposes it beyond its package.
 	Narrowable bool
+	// Exposable reports one DS1502 may judge: the world is closed, a package
+	// outside the module can import it, and no consumer's reference reaches
+	// it and nothing exposes it beyond its module.
+	Exposable bool
 	// Assertion marks a satisfaction assertion DS1203 judges and nothing keeps.
 	Assertion bool
 	// AssertionUnseen marks one whose interface a program the run does not
@@ -52,15 +56,24 @@ func (in *pass) shapes() map[inventory.SymbolID]Shape {
 
 // shapeOf is one declaration's shape, the assertion fields aside.
 func (in *pass) shapeOf(symbol *inventory.Symbol) Shape {
+	judged := in.judgedNarrowing(symbol)
 	return Shape{
 		Importable:    in.importable(symbol),
 		Deprecated:    in.deprecated[symbol.ID],
 		EnumMember:    in.enumMember(symbol) && !in.referenced[symbol.ID],
 		TypeParameter: in.typeParameterSubject(symbol),
-		Narrowable: narrowableShape(symbol) && !in.narrowed.unnarrowable[symbol.ID] && in.closed(symbol) &&
-			!symbol.TestSupport && !symbol.InTestFile && in.narrowed.exposed[symbol.ID] < scopeModule,
+		Narrowable:    judged && in.narrowed.exposed[symbol.ID] < scopeModule,
+		Exposable: judged && in.importable(symbol) && in.narrowed.exposed[symbol.ID] < scopeOutside &&
+			in.narrowed.reach[symbol.ID] < scopeOutside,
 		Fixed: symbol.Kind == inventory.KindInterfaceMethod && in.interfaces != nil && in.interfaces.exempt(symbol.ID),
 	}
+}
+
+// judgedNarrowing reports a declaration either narrowing kind may judge in a
+// closed world: a narrowable shape outside test code that nothing keeps from
+// narrowing.
+func (in *pass) judgedNarrowing(symbol *inventory.Symbol) bool {
+	return narrowableShape(symbol) && !in.narrowed.unnarrowable[symbol.ID] && in.closed(symbol) && !symbol.TestSupport && !symbol.InTestFile
 }
 
 // partsOf is every finding about a part of a declaration, before the

@@ -678,6 +678,10 @@
         "inputs": {
           "description": "How it was produced.",
           "$ref": "#/$defs/inputs"
+        },
+        "module": {
+          "description": "The module the package belongs to, where its language has modules: DS1502's no-outside-use reads another module where the other codes read another package.",
+          "$ref": "#/$defs/string"
         }
       },
       "required": [

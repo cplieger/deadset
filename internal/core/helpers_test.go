@@ -23,6 +23,7 @@ type tf struct {
 	marks      []graph.Mark
 	notes      []graph.Note
 	coverage   []graph.CoverageEntry
+	module     string
 	noCoverage bool
 }
 
@@ -119,6 +120,7 @@ var conditionsOf = map[string][]graph.Predicate{
 	"DS1301": {{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseCall, graph.UseRead, graph.UseType, graph.UseAssert, graph.UseDiscardResult, graph.UseOther}}, {Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}}},
 	"DS1403": {{Op: graph.OpResultsDiscarded}, {Op: graph.OpCallersComplete}},
 	"DS1501": {{Op: graph.OpNoOutsideUse}},
+	"DS1502": {{Op: graph.OpNoOutsideUse}},
 }
 
 func (f *tf) question(nodes ...uint32) {
@@ -187,7 +189,7 @@ func send(t *testing.T, c *Core, frags ...*tf) {
 
 func sendOne(t *testing.T, b *graph.Builder, f *tf) {
 	t.Helper()
-	fb, err := b.Fragment(&graph.Fragment{Key: f.key, Configurations: f.configs})
+	fb, err := b.Fragment(&graph.Fragment{Key: f.key, Configurations: f.configs, Module: graph.Text(f.module)})
 	if err != nil {
 		t.Fatal(err)
 	}
