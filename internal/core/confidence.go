@@ -76,6 +76,15 @@ func (r *Result) confidence(out []Finding) {
 	}
 	r.capComponents(out, shared, comps, of)
 	r.capComponents(out, shared, ceiling, ceilingOf)
+	keepShared(out, shared)
+}
+
+// keepShared records on each finding the confidence its component's other
+// members read.
+func keepShared(out []Finding, shared []vocab.Class) {
+	for i := range out {
+		out[i].Shared = shared[i]
+	}
 }
 
 // deletionSubgraph is every node no production fact holds in the marked

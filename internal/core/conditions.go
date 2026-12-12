@@ -119,9 +119,12 @@ type Finding struct {
 	// Class and Confidence are a published finding's reachability class and
 	// its confidence after every cap.
 	Class, Confidence vocab.Class
-	Ref               graph.Str
-	Candidate         int
-	Node              int
+	// Shared is the confidence the other members of its component read: its
+	// Confidence before a test-only possible of its own (confidence.22).
+	Shared    vocab.Class
+	Ref       graph.Str
+	Candidate int
+	Node      int
 	// Component is the deletion component of a published declaration
 	// finding's subject, or -1; Root reports a root member of it.
 	Component int
