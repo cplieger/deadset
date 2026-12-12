@@ -258,6 +258,25 @@ func TestAnEdgesEntryHoldsEachSideFromTheOther(t *testing.T) {
 	}
 }
 
+// An explanation through an edges-file entry names its edge-side role, both
+// where the other side holds it and where the other side is absent.
+func TestExplainNamesTheEdgeSideRole(t *testing.T) {
+	t.Parallel()
+	for name, entry := range map[string]func(*Core){
+		"a live side":    func(c *Core) { c.EdgesEntry("pair", pkgA+"#Provider", pkgA+"#user") },
+		"an absent side": func(c *Core) { c.EdgesEntry("pair", pkgA+"#Gone", pkgA+"#user") },
+	} {
+		r := solveWith(t, entry, edgesRun(true, false))
+		var roles []graph.Role
+		for _, s := range r.Explain(r.Nodes(graph.Text(pkgA + "#user"))[0]) {
+			roles = append(roles, s.Role)
+		}
+		if !slices.Contains(roles, graph.RoleEdgeSide) {
+			t.Errorf("%s: explain roles %v, want edge-side", name, roles)
+		}
+	}
+}
+
 func TestAWithheldEdgesSideReadsLiveForTheOther(t *testing.T) {
 	t.Parallel()
 	g := edgesRun(false, false)

@@ -25,19 +25,18 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// The classes of a row. superset is a fail-closed superset change: the core
-// reports less, at a lower confidence, or with a deletion it vetoes, so its
-// answer is at least as safe. listed is a component-root difference of a
-// finding both sides report at one confidence: it adds no finding and
-// raises none, and the switch's report differential compares the field and
-// blocks until it is resolved. duplicate is one subject both sides report
-// dead under two codes of one fixability, the core's at no higher
-// confidence: the two rules that pick the code disagreed. Unclassified is any other difference, which
-// fails the shadow until it is fixed or explained.
+// The classes of a row.
 const (
-	superset     = "fail-closed-superset"
-	listed       = "listed-for-switch"
-	duplicate    = "explained-duplicate"
+	// superset: the core reports less, lower or without a deletion, by a
+	// named core rule, so its answer is at least as safe.
+	superset = "fail-closed-superset"
+	// listed: a component-root difference of a finding both sides report at
+	// one confidence; the switch's report differential blocks on it.
+	listed = "listed-for-switch"
+	// duplicate: one dead subject under two codes of one fixability, the
+	// core's at no higher confidence.
+	duplicate = "explained-duplicate"
+	// Unclassified is any other difference, which fails the shadow.
 	Unclassified = "unclassified"
 )
 

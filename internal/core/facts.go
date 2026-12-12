@@ -7,16 +7,13 @@ import (
 )
 
 // facts is every fact in graph.md's order; a factSet bit is its index here.
-var facts = []graph.Fact{
-	graph.FactReached, graph.FactTest, graph.FactEvaluated, graph.FactEscaped, graph.FactWhole,
-	graph.FactPassed, graph.FactUsed, graph.FactGenerated, graph.FactHeld,
-}
+var facts = graph.Facts()
 
-const nfacts = 9
+var nfacts = len(facts)
 
 type factSet uint16
 
-const allFacts factSet = 1<<nfacts - 1
+var allFacts factSet = 1<<nfacts - 1
 
 // bindingFacts are the facts a binds or uses endpoint fires on: never
 // generated or held, so only hand-written code binds a generated declaration.
@@ -40,25 +37,26 @@ func setOf(fs []graph.Fact) factSet {
 
 func (s factSet) has(f int) bool { return s&(1<<f) != 0 }
 
-// The tiers, strongest first, and none for a fact a node does not hold.
-const (
-	tierCaller uint8 = iota
-	tierExemption
-	tierMark
-	none
+// tiers is every tier, strongest first; a tier's number is its index here,
+// and none, one past the last, stands for a fact a node does not hold.
+var tiers = graph.Tiers()
+
+var (
+	tierCaller    = tierOf(graph.TierCaller)
+	tierExemption = tierOf(graph.TierExemption)
+	tierMark      = tierOf(graph.TierMark)
+	none          = tierOf("")
 )
 
-var tiers = []graph.Tier{graph.TierCaller, graph.TierExemption, graph.TierMark}
-
-// tierOf is t's place in tiers; a builder-checked tier is always one of them.
+// tierOf is t's place in tiers, or none for a tier outside them; a
+// builder-checked tier is always one of them.
 func tierOf(t graph.Tier) uint8 {
-	for i, x := range tiers {
-		if x == t {
-			return uint8(i)
-		}
+	var i uint8
+	for int(i) < len(tiers) && tiers[i] != t {
+		i++
 	}
-	return none
+	return i
 }
 
 // hazards is every hazard; a node's hazard bit is its index here.
-var hazards = []graph.Hazard{graph.HazardInitializer, graph.HazardPositional, graph.HazardExternalResult, graph.HazardSignature}
+var hazards = graph.Hazards()

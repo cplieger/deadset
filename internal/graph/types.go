@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 )
@@ -211,6 +212,9 @@ const (
 // allFacts lists every fact.
 var allFacts = []Fact{FactReached, FactTest, FactEvaluated, FactEscaped, FactWhole, FactPassed, FactUsed, FactGenerated, FactHeld}
 
+// Facts is every fact in graph.md's order, the order a reader numbers them in.
+func Facts() []Fact { return slices.Clone(allFacts) }
+
 // Tier is how strongly a fact is held, strongest first.
 type Tier string
 
@@ -223,6 +227,9 @@ const (
 
 // allTiers lists every tier, strongest first.
 var allTiers = []Tier{TierCaller, TierExemption, TierMark}
+
+// Tiers is every tier, strongest first.
+func Tiers() []Tier { return slices.Clone(allTiers) }
 
 // EdgeKind is what an edge stands for: an executed reference, a compile-time
 // requirement, or two declarations removed in one edit.
@@ -255,6 +262,9 @@ const (
 // allUses lists every use.
 var allUses = []Use{UseCall, UseRead, UseWrite, UseType, UseAssert, UseDiscardResult, UseOther}
 
+// Uses is every use, in graph.md's order.
+func Uses() []Use { return slices.Clone(allUses) }
+
 // Role is what a boundary endpoint is to its identity.
 type Role string
 
@@ -285,6 +295,9 @@ const (
 
 // allHazards lists every hazard.
 var allHazards = []Hazard{HazardInitializer, HazardPositional, HazardExternalResult, HazardSignature}
+
+// Hazards is every hazard, in graph.md's order.
+func Hazards() []Hazard { return slices.Clone(allHazards) }
 
 // Caller is whether a root's caller is seen or is a library's hypothetical one.
 type Caller string

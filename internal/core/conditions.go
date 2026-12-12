@@ -7,14 +7,14 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// uses is every use, in graph.go's order; a use count's index is its place here.
-var uses = []graph.Use{graph.UseCall, graph.UseRead, graph.UseWrite, graph.UseType, graph.UseAssert, graph.UseDiscardResult, graph.UseOther}
+// uses is every use, in graph.md's order; a use count's index is its place here.
+var uses = graph.Uses()
 
 // useCounts is how a ref's live in-edges use it, in one view: per use, and
 // how many in-edges, from a live source or a dead one, come from another
 // package.
 type useCounts struct {
-	byUse   [7]int
+	byUse   []int
 	outside int
 }
 
@@ -89,7 +89,7 @@ func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	}
 	c := out.refs[r.refOf[to]]
 	if c == nil {
-		c = new([2]useCounts)
+		c = &[2]useCounts{{byUse: make([]int, len(uses))}, {byUse: make([]int, len(uses))}}
 		out.refs[r.refOf[to]] = c
 	}
 	for v, limit := range views {
@@ -260,7 +260,7 @@ func (r *Result) completeLanguages() map[int]bool {
 // holds reports whether every predicate of candidate k's condition holds in
 // view v.
 func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) bool {
-	uc := useCounts{}
+	uc := useCounts{byUse: make([]int, len(uses))}
 	if p := counts.refs[r.refOf[k.node]]; p != nil {
 		uc = p[v]
 	}

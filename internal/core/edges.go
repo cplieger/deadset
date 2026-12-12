@@ -64,6 +64,7 @@ func (r *Result) linkEntries(pairs *[][3]int) {
 	for i, en := range c.entries {
 		id := r.node(en.id)
 		attr := r.syntheticAt(c.str[en.id].Value, allFacts, tierExemption)
+		r.c.edges[attr].role = graph.RoleEdgeSide
 		stale := false
 		for _, side := range [2][2]int{{en.provides, en.usedBy}, {en.usedBy, en.provides}} {
 			nodes := r.refIndex[side[0]]

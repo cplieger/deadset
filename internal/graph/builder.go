@@ -1,7 +1,6 @@
 package graph
 
 import (
-	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -45,7 +44,7 @@ type FragmentBuilder interface {
 	Complete(Counts) error
 }
 
-// Built is one complete fragment and its digest.
+// Built is one complete fragment.
 type Built struct {
 	Names      []Str
 	Nodes      []Node
@@ -57,7 +56,6 @@ type Built struct {
 	Marks      []Mark
 	Notes      []Note
 	Fragment   Fragment
-	Digest     [sha256.Size]byte
 }
 
 // Builder is the Sink that checks a transfer as it arrives and hands each
@@ -756,11 +754,11 @@ func (f *fragmentBuilder) Complete(want Counts) error {
 	if err := f.localIDs(); err != nil {
 		return err
 	}
-	digest, err := canonical(f.built)
-	if err != nil {
+	// The canonical encoding refuses two equal records of one type, so the
+	// counts count distinct records; nothing in this build reads its digest.
+	if _, err := canonical(f.built); err != nil {
 		return f.b.refuse("complete", "%v", err)
 	}
-	f.built.Digest = sha256.Sum256(digest)
 	f.complete = true
 	f.b.open = nil
 	f.b.keep(f.built)

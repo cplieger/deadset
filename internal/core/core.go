@@ -108,8 +108,11 @@ type endpoint struct {
 }
 
 type edge struct {
-	use       graph.Use
-	kind      graph.EdgeKind
+	use  graph.Use
+	kind graph.EdgeKind
+	// role is the boundary role of a link the core makes itself: edge-side
+	// for an edges-file entry's links, empty for every other.
+	role      graph.Role
 	to        int
 	reason    int
 	frag      int

@@ -510,14 +510,6 @@ function possiblyLoaded(
 }
 
 /**
- * The reachability class of one declaration of the run. A declaration of a library's
- * published API, a public member of a published type included, is `certain` where the
- * run loaded every consumer the scope declared and declared one, `probable` where one did
- * not load, and `possible` where it declared none, whatever the configuration says of the
- * consumer set. A member an `in` expression tests by name, one a function outside the
- * analysis fills, and one {@link possiblyLoaded} names, is `possible`.
- */
-/**
  * The evidence rows of confidence.json that lower each declaration to `possible`, by
  * identifier: a member an `in` operand spells, one only a callee outside the analysis
  * fills, what only a load the analysis does not see may reach, and every declaration of
@@ -549,6 +541,14 @@ export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly 
   return rows;
 }
 
+/**
+ * The reachability class of one declaration of the run. A declaration of a library's
+ * published API, a public member of a published type included, is `certain` where the
+ * run loaded every consumer the scope declared and declared one, `probable` where one did
+ * not load, and `possible` where it declared none, whatever the configuration says of the
+ * consumer set. A member an `in` expression tests by name, one a function outside the
+ * analysis fills, and one {@link possiblyLoaded} names, is `possible`.
+ */
 function reachabilityClasses(
   input: EmitterInput,
   union: Graph,

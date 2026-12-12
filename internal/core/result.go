@@ -121,11 +121,12 @@ type Step struct {
 	From   int
 }
 
-// roleOf is the role of the boundary endpoint edge e leaves or enters, or
-// the empty role for an edge between nodes or one the core links itself.
+// roleOf is the role of the boundary endpoint edge e leaves or enters, the
+// role the core gave a link it made itself, or the empty role for an edge
+// between nodes.
 func (r *Result) roleOf(e *edge) graph.Role {
 	if e.synthetic {
-		return ""
+		return e.role
 	}
 	for _, x := range [2]int{e.from, e.to} {
 		if x < 0 && r.c.ends[-x-1].boundary {
@@ -162,6 +163,9 @@ func (r *Result) Explain(n int) []Step {
 				st.Tier = tiers[r.c.roots[s.index].tier]
 			}
 			st.Seed, st.Reason, st.From = true, r.c.str[s.reason].Value, -1
+			if s.kind == seedEdgeSide {
+				st.Role = graph.RoleEdgeSide
+			}
 			return append(steps, st)
 		}
 		i := p - len(r.seeds)

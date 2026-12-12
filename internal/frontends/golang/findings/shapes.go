@@ -5,18 +5,28 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// Shape is what selects a declaration's codes beside its liveness: whether
-// a package outside the target can import it, whether it is deprecated, an
-// enum member no reference of any file names or a reported type parameter, and whether the narrowing kinds
-// may judge it, which needs a closed world and no exposure beyond its
-// package. Assertion marks a satisfaction assertion DS1203 judges and
-// nothing keeps, and AssertionUnseen one whose interface a program the run
-// does not hold may name. Fixed marks an interface method DS1202 never
-// judges: one a call site reaches through its interface, or one a method
-// set it belongs to fixes for implementors outside the package.
+// Shape is what selects a declaration's codes beside its liveness.
 type Shape struct {
-	Importable, Deprecated, EnumMember, TypeParameter, Narrowable bool
-	Assertion, AssertionUnseen, Fixed                             bool
+	// Importable reports a declaration a package outside the target can import.
+	Importable bool
+	// Deprecated reports a declaration its doc marks deprecated.
+	Deprecated bool
+	// EnumMember reports an enum member no reference of any file names.
+	EnumMember bool
+	// TypeParameter reports a type parameter the run reports.
+	TypeParameter bool
+	// Narrowable reports one the narrowing kinds may judge: the world is
+	// closed and nothing exposes it beyond its package.
+	Narrowable bool
+	// Assertion marks a satisfaction assertion DS1203 judges and nothing keeps.
+	Assertion bool
+	// AssertionUnseen marks one whose interface a program the run does not
+	// hold may name.
+	AssertionUnseen bool
+	// Fixed marks an interface method DS1202 never judges: one a call site
+	// reaches through its interface, or one a method set it belongs to fixes
+	// for implementors outside the package.
+	Fixed bool
 }
 
 // shapes is every declaration's shape under this run.

@@ -240,6 +240,17 @@ func reverse[T any](s []T) []T {
 	return out
 }
 
+// digestOf is a fragment's digest: the SHA-256 of its canonical encoding
+// (graph.md "Digest").
+func digestOf(t *testing.T, b *Built) [sha256.Size]byte {
+	t.Helper()
+	data, err := canonical(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sha256.Sum256(data)
+}
+
 func TestTwoDiscoveryOrdersGiveOneDigest(t *testing.T) {
 	t.Parallel()
 	f := sample(sampleNames)
@@ -251,7 +262,7 @@ func TestTwoDiscoveryOrdersGiveOneDigest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("send reversed: %v", err)
 	}
-	if first.Fragments[0].Digest != second.Fragments[0].Digest {
+	if digestOf(t, first.Fragments[0]) != digestOf(t, second.Fragments[0]) {
 		a, _ := canonical(first.Fragments[0])
 		b, _ := canonical(second.Fragments[0])
 		t.Fatalf("digests differ across discovery orders:\n%s\n%s", a, b)
@@ -278,8 +289,8 @@ func TestTheCanonicalEncodingIsPinned(t *testing.T) {
 	if !bytes.Equal(got, bytes.TrimSuffix(want, []byte("\n"))) {
 		t.Errorf("canonical encoding\n%s\nwant\n%s", got, want)
 	}
-	if hex.EncodeToString(g.Fragments[0].Digest[:]) != "1b9a0f60910915a72daa2ee1d349b09bdcb8154d18094129f9472c9f0e6958b2" {
-		t.Errorf("digest %x", g.Fragments[0].Digest)
+	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "1b9a0f60910915a72daa2ee1d349b09bdcb8154d18094129f9472c9f0e6958b2" {
+		t.Errorf("digest %x", digest)
 	}
 }
 
@@ -307,7 +318,7 @@ func TestADigestMovesWithEveryRecordAndStringForm(t *testing.T) {
 			t.Errorf("%s: send: %v", name, err)
 			continue
 		}
-		if g.Fragments[0].Digest == base.Fragments[0].Digest {
+		if digestOf(t, g.Fragments[0]) == digestOf(t, base.Fragments[0]) {
 			t.Errorf("%s leaves the digest unchanged", name)
 		}
 	}
@@ -695,15 +706,8 @@ func TestABuilderCopiesWhatItKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := kept.Fragments[0]
-	if got.Digest != want.Fragments[0].Digest {
+	if digestOf(t, got) != digestOf(t, want.Fragments[0]) {
 		t.Fatal("a buffer changed after its call reached the accepted fragment")
-	}
-	again, err := canonical(got)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sha256.Sum256(again) != got.Digest {
-		t.Error("the accepted fragment no longer matches its digest")
 	}
 }
 
