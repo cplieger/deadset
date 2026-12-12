@@ -306,30 +306,51 @@ func fileNeverImported(in *pass) ([]draft, error) {
 // live, which for a package nothing imports is an exemption: a use no reference
 // names reaches that declaration, so the file it is written in does not fall.
 func unreachedPackages(in *pass) map[string]bool {
-	imported := in.importedPackages()
-	rooted := in.rootedPackages()
-
-	files := make(map[string]bool)
 	live := make(map[string]int)
 	for i := range in.Merged.Symbols {
 		symbol := &in.Merged.Symbols[i]
-		switch {
-		case symbol.Kind == inventory.KindFile:
-			files[in.packageOf(symbol)] = true
-		case symbol.Kind == inventory.KindPackage:
-		case in.candidateOf(symbol.ID) == nil:
+		if symbol.Kind != inventory.KindFile && symbol.Kind != inventory.KindPackage && in.candidateOf(symbol.ID) == nil {
 			live[in.packageOf(symbol)]++
 		}
 	}
-
-	unreached := make(map[string]bool, len(files))
-	for pkg := range files {
-		if imported[pkg] || in.leftOutImported[pkg] || rooted[pkg] || in.mains[pkg] {
-			continue
-		}
+	unreached := in.unimportedPackages()
+	for pkg := range unreached {
 		unreached[pkg] = live[pkg] == 0
 	}
 	return unreached
+}
+
+// unimportedPackages is every package of the target holding a file, by
+// [pass.packageKey], that no import reaches, a left-out package's included,
+// no root names and that is no main package.
+func (in *pass) unimportedPackages() map[string]bool {
+	imported := in.importedPackages()
+	rooted := in.rootedPackages()
+	unimported := make(map[string]bool)
+	for i := range in.Merged.Symbols {
+		symbol := &in.Merged.Symbols[i]
+		if pkg := in.packageOf(symbol); symbol.Kind == inventory.KindFile && !imported[pkg] && !in.leftOutImported[pkg] && !rooted[pkg] && !in.mains[pkg] {
+			unimported[pkg] = true
+		}
+	}
+	return unimported
+}
+
+// unimportedFiles is every file symbol of a package [pass.unimportedPackages]
+// names: a file the graph reports as never imported when no declaration of its
+// package is live.
+func (in *pass) unimportedFiles() map[inventory.SymbolID]bool {
+	if in.Merged == nil {
+		return nil
+	}
+	unimported := in.unimportedPackages()
+	files := make(map[inventory.SymbolID]bool)
+	for i := range in.Merged.Symbols {
+		if symbol := &in.Merged.Symbols[i]; symbol.Kind == inventory.KindFile && unimported[in.packageOf(symbol)] {
+			files[symbol.ID] = true
+		}
+	}
+	return files
 }
 
 // importedPackages is every package of the target, by [pass.packageKey], an

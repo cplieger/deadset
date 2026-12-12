@@ -70,6 +70,13 @@ func (f *Findings) Emit(sink graph.Sink) ([]Expectation, error) {
 		}
 	}
 	coverage, expected := e.coverage()
+	sent, err := e.artifacts(sink)
+	if err != nil {
+		return nil, err
+	}
+	if sent {
+		coverage = append(coverage, graph.CoverageEntry{Subject: graph.Text(artifactsPackage), Configuration: graph.Bytes(e.f.Configurations[0].ID), State: graph.StateLoaded})
+	}
 	if err := sink.Coverage(0, 1, coverage); err != nil {
 		return nil, err
 	}
@@ -235,8 +242,40 @@ func (e *emission) collect() error {
 	e.unreadOf()
 	e.testedBy()
 	e.typeErrors()
+	e.packageFiles()
 	return nil
 }
+
+// packageFiles links every declaration of a package no import reaches to
+// each of the package's files: a file falls with its package only when no
+// declaration of the package is live.
+func (e *emission) packageFiles() {
+	m := e.f.Merged
+	for _, fo := range e.frags {
+		var files, decls []uint32
+		for _, i := range fo.symbols {
+			switch s := &m.Symbols[i]; {
+			case s.Kind == inventory.KindFile && e.f.Result.Unimported[s.ID]:
+				files = append(files, fo.local[i])
+			case s.Kind != inventory.KindFile && s.Kind != inventory.KindPackage:
+				decls = append(decls, fo.local[i])
+			}
+		}
+		if len(files) == 0 {
+			continue
+		}
+		reason := fo.names.of(reasonPackageFile)
+		for _, d := range decls {
+			for _, f := range files {
+				fo.add(&graph.Edge{From: graph.Local(d), To: graph.Local(f), Kind: graph.EdgeRequires, Use: graph.UseOther, Tier: graph.TierCaller, Reason: reason})
+			}
+		}
+	}
+}
+
+// reasonPackageFile is the reason of the edge from a declaration to a file of
+// its package.
+const reasonPackageFile = "package-file"
 
 // typeErrors writes a question over the declarations each type error skips,
 // in every fragment declaring them: what a type error skipped is never
@@ -943,6 +982,10 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	cand := func(code vocab.Code, details []graph.Detail, condition ...graph.Predicate) {
 		out = append(out, graph.Candidate{Subject: graph.Subject{Node: id}, Code: fo.names.of(string(code)), Site: site, Details: details, Condition: condition})
 	}
+	if s.Kind == inventory.KindFile {
+		cand(vocab.FileNeverImported, nil, graph.Predicate{Op: graph.OpDead})
+		return out
+	}
 	sh := e.f.Result.Shapes[s.ID]
 	cand(codeOf(s, sh), nil, graph.Predicate{Op: graph.OpDead})
 	if s.Blank {
@@ -1048,7 +1091,7 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	slices.Sort(n.Dependents)
 	n.Dependents = slices.Compact(n.Dependents)
 	n.Caps = slices.Compact(sortedCaps(fo.caps[i], &fo.names))
-	n.Reportable = codeOf(s, e.f.Result.Shapes[s.ID]) != "" && (!n.Generated || e.f.req.Config.Analysis.IncludeGenerated)
+	n.Reportable = (codeOf(s, e.f.Result.Shapes[s.ID]) != "" || e.f.Result.Unimported[s.ID]) && (!n.Generated || e.f.req.Config.Analysis.IncludeGenerated)
 	return n
 }
 
@@ -1322,6 +1365,94 @@ func (f *Findings) Declarations() []Declaration {
 		s := &symbols[i]
 		tier, counting := f.Liveness.Holding(s.ID)
 		out = append(out, Declaration{Ref: refOf(s), Tier: tier, Counting: counting, Component: componentRoots[s.ID]})
+	}
+	return out
+}
+
+// artifactsPackage keys the fragment of the module-file artifacts: no import
+// path is a module file's name.
+const artifactsPackage = "go.mod"
+
+// artifacts sends one fragment holding a dead node, with its candidate, per
+// file no configuration builds, unused requirement and unused directive the
+// front end found, under the first configuration, and reports whether it
+// sent one.
+func (e *emission) artifacts(sink graph.Sink) (bool, error) {
+	found := slices.Clone(e.f.Result.Artifacts)
+	if len(found) == 0 || e.nconfig == 0 {
+		return false, nil
+	}
+	slices.SortStableFunc(found, func(a, b findings.Finding) int {
+		return cmp.Or(compareStr(graph.Bytes(a.Position.Path), graph.Bytes(b.Position.Path)), cmp.Compare(a.Position.Line, b.Position.Line),
+			cmp.Compare(a.Symbol.Kind, b.Symbol.Kind), cmp.Compare(a.Symbol.Ref, b.Symbol.Ref))
+	})
+	found = slices.CompactFunc(found, func(a, b findings.Finding) bool { return a.Symbol.Ref == b.Symbol.Ref && a.Code == b.Code })
+	cfg := e.f.Configurations[0]
+	var n names
+	nodes := make([]graph.Node, 0, len(found))
+	cands := make([]graph.Candidate, 0, len(found))
+	files := []graph.FileDigest{}
+	for i := range found {
+		f := &found[i]
+		path := n.of(f.Position.Path)
+		line := uint32(max(f.Position.Line, 1))                    //nolint:gosec // positions fit
+		end := uint32(max(f.Position.EndLine, f.Position.Line, 1)) //nolint:gosec // positions fit
+		id := uint32(i)
+		// The line stands for the offset, so the nodes of one file keep the
+		// canonical order.
+		offset := line << 16
+		nodes = append(nodes, graph.Node{
+			ID: id, Ref: n.of(f.Symbol.Ref), Kind: n.of(f.Symbol.Kind), Reportable: true,
+			Spans: []graph.Span{{Path: path, Start: offset, End: offset, Line: line, EndLine: end, Column: uint32(max(f.Position.Column, 1))}}, //nolint:gosec // positions fit
+		})
+		cands = append(cands, graph.Candidate{
+			ID: id, Subject: graph.Subject{Node: id}, Code: n.of(string(f.Code)),
+			Site:      graph.Site{Path: path, Line: line, Column: uint32(max(f.Position.Column, 1))}, //nolint:gosec // positions fit
+			Condition: []graph.Predicate{{Op: graph.OpDead}},
+		})
+		if !slices.ContainsFunc(files, func(d graph.FileDigest) bool { return d.Path.Value == f.Position.Path }) {
+			files = append(files, graph.FileDigest{Path: graph.Bytes(f.Position.Path), SHA256: e.digest(f.Position.Path)})
+		}
+	}
+	marks := e.artifactMarks(&n, found)
+	fb, err := sink.Fragment(&graph.Fragment{
+		Key:            graph.FragmentKey{Language: graph.Text(goLanguage), Package: graph.Text(artifactsPackage), Reading: graph.Bytes(cfg.ID)},
+		Configurations: []graph.Str{graph.Bytes(cfg.ID)},
+		Inputs:         graph.Inputs{FrontEnd: graph.Text(frontEndName), Conventions: graph.Text("1"), Reusable: true, Files: files},
+	})
+	if err != nil {
+		return false, err
+	}
+	if err := fb.Names(0, n.table); err != nil {
+		return false, err
+	}
+	if err := each(nodes, fb.Node); err != nil {
+		return false, err
+	}
+	if err := each(cands, fb.Candidate); err != nil {
+		return false, err
+	}
+	if err := each(marks, fb.Mark); err != nil {
+		return false, err
+	}
+	return true, fb.Complete(graph.Counts{Names: 1, Nodes: count(nodes), Candidates: count(cands), Marks: count(marks)})
+}
+
+// artifactMarks is a part mark per record the run read whose code, reference
+// and path name an artifact candidate, binding that candidate.
+func (e *emission) artifactMarks(n *names, found []findings.Finding) []graph.Mark {
+	var out []graph.Mark
+	for ri := range e.f.Marks {
+		rec := &e.f.Marks[ri]
+		for i := range found {
+			if f := &found[i]; rec.Code == f.Code && rec.Symbol == f.Symbol.Ref && rec.Path == f.Position.Path {
+				out = append(out, graph.Mark{
+					Codes: []graph.Name{n.of(string(rec.Code))}, Candidates: []uint32{uint32(i)},
+					Record: graph.Site{Path: n.of(rec.Site.Path), Line: uint32(max(rec.Site.Line, 1)), Column: uint32(max(rec.Site.Column, 1))}, //nolint:gosec // positions fit
+					Text:   n.of(rec.Symbol), Mechanism: n.of(string(mechanismOf(rec))), Reason: n.of(cmp.Or(rec.Reason, reasonSuppressed)),
+				})
+			}
+		}
 	}
 	return out
 }

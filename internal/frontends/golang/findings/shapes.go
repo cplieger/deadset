@@ -77,6 +77,20 @@ func partsOf(all []Finding) []Finding {
 	return out
 }
 
+// artifactsOf is every finding of all about a file no configuration builds,
+// a requirement or a directive: the front end decides each one from the
+// module files and the loads, never from a reference.
+func artifactsOf(all []Finding) []Finding {
+	var out []Finding
+	for i := range all {
+		switch all[i].Code {
+		case vocab.FileNeverBuilt, vocab.UnusedDependency, vocab.UnusedModuleDirective:
+			out = append(out, all[i])
+		}
+	}
+	return out
+}
+
 // Owner is the declaration a part finding is about a part of, and empty on
 // any other finding.
 func (f *Finding) Owner() inventory.SymbolID { return f.decl }

@@ -426,6 +426,14 @@ type Result struct {
 	// rendered position ([SiteKey]), which the graph's call edges read.
 	Discarded map[string]bool
 
+	// Unimported is every file of a package no import, root or main reaches,
+	// which falls when no declaration of its package is live (DS1602), and
+	// Artifacts every finding about a file no configuration builds, a
+	// requirement or a directive, before the dials and the ledger, which the
+	// graph sends as dead nodes.
+	Unimported map[inventory.SymbolID]bool
+	Artifacts  []Finding
+
 	Findings    []Finding
 	Withheld    []Finding
 	Evaluations []evaluation
@@ -508,7 +516,10 @@ func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 	kept, withheld := in.reportable(findings, ledger)
 	slices.SortStableFunc(kept, compare)
 	in.annotate(kept)
-	result := Result{Withheld: withheld, Stale: in.stale(ledger, would), Shapes: in.shapes(), Parts: parts, Discarded: in.intra.discarded}
+	result := Result{
+		Withheld: withheld, Stale: in.stale(ledger, would), Shapes: in.shapes(), Parts: parts, Discarded: in.intra.discarded,
+		Unimported: in.unimportedFiles(), Artifacts: artifactsOf(findings),
+	}
 	result.Findings, result.Evaluations = in.evaluate(kept)
 	result.Withheld, _ = in.evaluate(result.Withheld)
 	result.InEffect, result.Reasons = core.Counts(in.Marks, ledger)
