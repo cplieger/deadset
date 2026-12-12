@@ -138,6 +138,8 @@ class Names {
 /** One fragment's records before they are sent. */
 interface Fragment {
   readonly path: string;
+  /** A generated file, whose findings the report gives no fixability. */
+  readonly generated: boolean;
   reading: string;
   readonly configurations: string[];
   readonly names: Names;
@@ -341,6 +343,7 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
     if (fragment === undefined) {
       fragment = {
         path,
+        generated: analysis.input.files.generated?.has(path) === true,
         reading: "",
         configurations: [],
         names: new Names(),
@@ -724,7 +727,7 @@ function sendFragment(
         graph.subject[at] === true &&
         graph.ambient[at] !== true &&
         deadCodeOf(graph, at, shapes) !== "",
-      generated: false,
+      generated: fragment.generated,
       test: graph.test[at] === true || graph.support[at] === true,
     };
   });

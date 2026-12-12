@@ -1048,7 +1048,7 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	slices.Sort(n.Dependents)
 	n.Dependents = slices.Compact(n.Dependents)
 	n.Caps = slices.Compact(sortedCaps(fo.caps[i], &fo.names))
-	n.Reportable = codeOf(s, e.f.Result.Shapes[s.ID]) != "" && !n.Generated
+	n.Reportable = codeOf(s, e.f.Result.Shapes[s.ID]) != "" && (!n.Generated || e.f.req.Config.Analysis.IncludeGenerated)
 	return n
 }
 

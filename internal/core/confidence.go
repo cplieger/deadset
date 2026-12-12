@@ -71,7 +71,7 @@ func (r *Result) confidence(out []Finding) {
 		if f.Component >= 0 {
 			cp := &comps[f.Component]
 			f.Root = slices.Contains(cp.Roots, k.node)
-			f.Deletable = cp.Deletable && !cp.Held
+			f.Deletable = cp.Deletable && !cp.Held && r.c.nodes[k.node].flags&flagGenerated == 0
 		}
 	}
 	r.capComponents(out, shared, comps, of)
@@ -95,7 +95,7 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 		if r.productionLive(i) {
 			continue
 		}
-		sg.in[i] = (!r.isTest(i) || sg.admitted[i] || !r.live(i, tierMark))
+		sg.in[i] = (!r.Test(i) || sg.admitted[i] || !r.live(i, tierMark))
 	}
 	return sg
 }
@@ -109,7 +109,7 @@ func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
 func (r *Result) ceilingSubgraph(sg subgraph) subgraph {
 	in := make([]bool, r.n())
 	for i := range in {
-		in[i] = sg.in[i] || (!r.isTest(i) && r.live(i, tierMark) && !r.live(i, tierCaller))
+		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierCaller))
 	}
 	return subgraph{in: in, admitted: sg.admitted}
 }
@@ -132,7 +132,7 @@ func (r *Result) testUsed(sg subgraph) []bool {
 	own := make([]bool, r.n())
 	var queue []int
 	for i := range r.n() {
-		if sg.in[i] && !r.isTest(i) && r.tier[i*nfacts+factTest] <= tierExemption {
+		if sg.in[i] && !r.Test(i) && r.tier[i*nfacts+factTest] <= tierExemption {
 			own[i] = true
 			queue = append(queue, i)
 		}
@@ -141,7 +141,7 @@ func (r *Result) testUsed(sg subgraph) []bool {
 		i := queue[0]
 		queue = queue[1:]
 		for _, t := range r.csrTo[r.csrOff[i]:r.csrOff[i+1]] {
-			if sg.in[t] && !r.isTest(t) && !own[t] {
+			if sg.in[t] && !r.Test(t) && !own[t] {
 				own[t] = true
 				queue = append(queue, t)
 			}

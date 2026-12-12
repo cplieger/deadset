@@ -198,3 +198,29 @@ func TestComponentsVetoDeletionOnAHazardOrALiveTogetherSide(t *testing.T) {
 		t.Errorf("a plain dead function is not deletable: %v", got)
 	}
 }
+
+// A finding about a generated declaration is never deletable, and a
+// hand-written helper only that declaration calls keeps its deletion.
+func TestComponentsLeaveAGeneratedDeclarationUndeletable(t *testing.T) {
+	t.Parallel()
+	f := newTF("go", "example.com/m/a", "linux-amd64")
+	table := f.node(pkgA+"#table", func(n *graph.Node) { n.Generated = true })
+	pad := f.node(pkgA + "#pad")
+	f.edge(table, pad)
+	f.cand(table, "DS1002")
+	f.cand(pad, "DS1002")
+	r := solve(t, f)
+	got := map[string]bool{}
+	for _, fd := range r.Findings() {
+		if !fd.Published {
+			t.Fatalf("%s is not published", fd.Ref.Value)
+		}
+		got[fd.Ref.Value] = fd.Deletable
+	}
+	if got[pkgA+"#table"] {
+		t.Errorf("a generated declaration is deletable: %v", got)
+	}
+	if !got[pkgA+"#pad"] {
+		t.Errorf("the hand-written helper is not deletable: %v", got)
+	}
+}

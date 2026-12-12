@@ -438,7 +438,7 @@ func (r *Result) seed() {
 func (r *Result) namedByProduction() []bool {
 	out := make([]bool, r.n())
 	for src := range r.nreal {
-		if r.isTest(src) || r.c.nodes[src].flags&flagReportable == 0 {
+		if r.Test(src) || r.c.nodes[src].flags&flagReportable == 0 {
 			continue
 		}
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {

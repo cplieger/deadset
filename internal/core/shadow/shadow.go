@@ -62,10 +62,12 @@ const (
 // finding is the findings of either side under one key: the lines they
 // sit on, which count them as the published report does (one per site,
 // however many configurations decide it), the lowest and highest
-// confidence, and whether any is a component root or deletable.
+// confidence, whether any is a component root or deletable, and the name
+// the report spells its subject by.
 type finding struct {
 	lines               map[int]bool
 	confidence, highest string
+	name                string
 	count               int
 	root                bool
 	deletable           bool
@@ -97,8 +99,24 @@ var gaps = map[string]map[string]string{
 		"p4-ds1403-per-result":      "DS1403",
 	},
 	string(vocab.TS): {
-		"p4-ts-emitter-codes": "DS1301 DS1401 DS1403 DS1404 DS1405 DS1406 DS1501 DS1503 DS1601 DS1602 DS1701 DS1702",
+		"p4-ts-emitter-codes": "DS1004 DS1301 DS1401 DS1403 DS1404 DS1405 DS1406 DS1501 DS1503 DS1601 DS1602 DS1701 DS1702",
 	},
+}
+
+// The stage-5 checkpoints that owe the Go and the TypeScript emission.
+const (
+	goOwner = "5.3c"
+	tsOwner = "5.3d"
+)
+
+// owners is the checkpoint that owes each ledger row's emission.
+var owners = map[string]string{
+	"p4-go-artifacts-not-nodes": goOwner,
+	"p4-ds1502-module-scope":    goOwner,
+	"p4-ds1403-per-result":      goOwner,
+	"p4-go-local-declarations":  goOwner,
+	"p4-ts-emitter-codes":       tsOwner,
+	"p4-ts-ambient-candidates":  tsOwner,
 }
 
 // gapOf is the ledger row that owes code in language's graph, or empty.
@@ -241,7 +259,8 @@ type wireFinding struct {
 		Root bool `json:"root"`
 	} `json:"component"`
 	Symbol *struct {
-		Ref string `json:"ref"`
+		Ref  string `json:"ref"`
+		Name string `json:"name"`
 	} `json:"symbol"`
 	Code       string `json:"code"`
 	Confidence string `json:"confidence"`
@@ -264,7 +283,12 @@ func Compare(target, language string, report []byte, decls []Declaration, r *cor
 	if err != nil {
 		return nil, err
 	}
-	got, componentOf := coreFindings(r, off)
+	findings := r.Findings()
+	got, componentOf := coreFindings(findings, off)
+	candidates := map[string][]core.Finding{}
+	for i := range findings {
+		candidates[findings[i].Ref.Value] = append(candidates[findings[i].Ref.Value], findings[i])
+	}
 	reportedRef := map[string]int{}
 	for k := range got {
 		reportedRef[k[1]] |= byCore
@@ -277,12 +301,8 @@ func Compare(target, language string, report []byte, decls []Declaration, r *cor
 		o, g := old[k], got[k]
 		row := Row{Target: target, Language: language, Code: k[0], Ref: k[1], Site: k[2]}
 		switch {
-		case g == nil && gapOf(language, k[0]) != "":
-			r := classed(&row, fieldReported, "yes", "no", false)
-			r.Class, r.Reason = gap, "the front end's graph does not emit "+k[0]+" yet ("+gapOf(language, k[0])+")"
-			rows = append(rows, r)
 		case g == nil:
-			rows = append(rows, classed(&row, fieldReported, "yes", "no", true))
+			rows = append(rows, lost(&row, r, candidates[k[1]], o))
 		case o == nil:
 			rows = append(rows, classed(&row, fieldReported, "no", "yes", false))
 		default:
@@ -296,9 +316,8 @@ func Compare(target, language string, report []byte, decls []Declaration, r *cor
 
 // coreFindings is the core's published findings by key, and the root refs
 // of the component each reported subject falls in.
-func coreFindings(r *core.Result, off func(code string) bool) (got map[[3]string]*finding, componentOf map[string][]string) {
+func coreFindings(findings []core.Finding, off func(code string) bool) (got map[[3]string]*finding, componentOf map[string][]string) {
 	got = map[[3]string]*finding{}
-	findings := r.Findings()
 	withheld := withheldComponents(findings, off)
 	roots := map[int][]string{}
 	for i := range findings {
@@ -412,13 +431,13 @@ func reported(report []byte) (map[[3]string]*finding, error) {
 	for i := range doc.Findings {
 		f := &doc.Findings[i]
 		if kind, ok := vocab.KindOf(vocab.Code(f.Code)); ok && kind.Subject != vocab.SubjectRecord {
-			ref := ""
+			ref, name := "", ""
 			if f.Symbol != nil {
-				ref = f.Symbol.Ref
+				ref, name = f.Symbol.Ref, f.Symbol.Name
 			}
 			k := keyOf(f.Code, ref, f.Position.Path, f.Position.Line)
 			if old[k] == nil {
-				old[k] = &finding{}
+				old[k] = &finding{name: name}
 			}
 			old[k].add(f.Position.Line, f.Confidence, f.Component != nil && f.Component.Root, f.Fixability == string(vocab.Deletable))
 		}
@@ -479,7 +498,7 @@ func classed(at *Row, field, old, got string, safer bool) Row {
 }
 
 // supersetReason names the core rule behind a row where the core reports
-// less, at a lower confidence, or without a deletion.
+// at a lower confidence, fewer times, or without a deletion.
 func supersetReason(code, field string) string {
 	kind, _ := vocab.KindOf(vocab.Code(code))
 	switch {
@@ -494,19 +513,7 @@ func supersetReason(code, field string) string {
 	case field == fieldDeletable:
 		return "the core's component is held, hazarded or linked to a live declaration"
 	}
-	switch code {
-	case "DS1601", "DS1602", "DS1701", "DS1702":
-		return "the front end sends no file or module node finding, so the core decides no artifact finding"
-	case "DS1502":
-		return "the graph names no module, so the core decides no module-scope narrowing"
-	case "DS1403":
-		return "the core judges every result of a function at once, never one result alone"
-	case "DS1501", "DS1503":
-		return "the core counts a reference from another package as an outside use whether its source is live or dead"
-	case "DS1301":
-		return "the core counts every use but a write as a read"
-	}
-	return "the core holds the subject live, or another finding stands for it: a shared public ref, a falling container, a test of dead code, or a declaration inside a function body"
+	return ""
 }
 
 // rank orders confidences, certain highest.

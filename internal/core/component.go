@@ -113,8 +113,8 @@ func beneath(comps []Component, full [][]int, at []int, held []bool, clusterOf f
 	}
 }
 
-// isTest reports whether node n is declared in test code.
-func (r *Result) isTest(n int) bool { return n < r.nreal && r.c.nodes[n].flags&flagTest != 0 }
+// Test reports whether node n is declared in test code.
+func (r *Result) Test(n int) bool { return n < r.nreal && r.c.nodes[n].flags&flagTest != 0 }
 
 // ownerOf is node n's owner, or -1.
 func (r *Result) ownerOf(n int) int {
@@ -195,15 +195,15 @@ func (r *Result) deadSubgraph(sg subgraph) (at []int, adj [][]int, place []int) 
 // declaration an admitted test references. An edge with no use, a module's
 // link to what it exports, is no reference: it joins no component.
 func (r *Result) referenceEdges(adj [][]int, place []int, from, i int, sg subgraph) {
-	unrefTest := r.isTest(i) && !sg.admitted[i]
+	unrefTest := r.Test(i) && !sg.admitted[i]
 	for k := r.csrOff[i]; k < r.csrOff[i+1]; k++ {
 		t := r.csrTo[k]
 		to := place[t]
-		if e := &r.c.edges[r.csrAttr[k]]; to == outside || (unrefTest && !r.isTest(t)) || (!e.synthetic && e.use == "") {
+		if e := &r.c.edges[r.csrAttr[k]]; to == outside || (unrefTest && !r.Test(t)) || (!e.synthetic && e.use == "") {
 			continue
 		}
 		adj[from] = append(adj[from], to)
-		if sg.admitted[i] && !r.isTest(t) && t < r.nreal && r.c.nodes[t].flags&flagReportable != 0 {
+		if sg.admitted[i] && !r.Test(t) && t < r.nreal && r.c.nodes[t].flags&flagReportable != 0 {
 			adj[to] = append(adj[to], from)
 		}
 	}

@@ -133,8 +133,9 @@ type Finding struct {
 	// one holding its subject, withholds it there.
 	Marked bool
 	Root   bool
-	// Deletable is false for a part, and for a member of a held component, of
-	// one a hazard vetoes, or of one a together edge links to a live node.
+	// Deletable is false for a part, for a generated declaration, and for a
+	// member of a held component, of one a hazard vetoes, or of one a together
+	// edge links to a live node.
 	Deletable bool
 }
 
@@ -204,7 +205,7 @@ func (r *Result) fallsWithOwner(k *cand) bool {
 	if k.part != nil || o < 0 || r.c.nodes[o].flags&flagReportable == 0 {
 		return false
 	}
-	return r.dead(o, tierMark) || (!r.isTest(o) && !r.production(r.fate(o), tierMark))
+	return r.dead(o, tierMark) || (!r.Test(o) && !r.production(r.fate(o), tierMark))
 }
 
 // markBound is every candidate a mark withholds in the marked view: the
@@ -289,7 +290,7 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 		if c.str[k.code].Value == testOfDeadCode {
 			return !r.production(k.node, limit)
 		}
-		return !r.isTest(k.node) && r.testOnly(k.node, limit)
+		return !r.Test(k.node) && r.testOnly(k.node, limit)
 	case graph.OpNoUse, graph.OpHasUse, graph.OpNoOutsideUse, graph.OpResultsDiscarded:
 		return r.usePredicate(k, p, limit, uc)
 	case graph.OpCallersComplete:
