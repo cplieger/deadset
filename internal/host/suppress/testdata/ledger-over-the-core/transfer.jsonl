@@ -1,0 +1,23 @@
+{"type":"fragment","key":{"language":"go","package":"example.com/m/a","reading":"linux/amd64"},"configurations":["linux/amd64"],"inputs":{"front_end":"hand-written","conventions":"1","files":[{"path":"a.go","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],"settings":[],"dependencies":[],"lookups":[],"rows":[],"reusable":true}}
+{"type":"names","first":0,"strings":["a.go","go://example.com/m/a#Dead","go://example.com/m/a#Live","go://example.com/m/a#Held","go://example.com/m/a#Allowed","go://example.com/m/a#Inline","function","DS1001","DS1002","main","computed-name","deadset:ignore DS1001","inline","kept","go://example.com/m/a#Unbound","reference","go://example.com/m/a#Dead2","go://example.com/m/a#Dead3"]}
+{"type":"node","id":0,"ref":1,"kind":6,"spans":[{"path":0,"start":0,"end":5,"line":1,"end_line":1,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"node","id":1,"ref":2,"kind":6,"spans":[{"path":0,"start":10,"end":15,"line":2,"end_line":2,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"node","id":2,"ref":3,"kind":6,"spans":[{"path":0,"start":20,"end":25,"line":3,"end_line":3,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"node","id":3,"ref":4,"kind":6,"spans":[{"path":0,"start":30,"end":35,"line":4,"end_line":4,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"node","id":4,"ref":5,"kind":6,"spans":[{"path":0,"start":40,"end":45,"line":5,"end_line":5,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"node","id":5,"ref":16,"kind":6,"spans":[{"path":0,"start":50,"end":55,"line":6,"end_line":6,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"node","id":6,"ref":17,"kind":6,"spans":[{"path":0,"start":60,"end":65,"line":7,"end_line":7,"column":1}],"reportable":true,"generated":false,"test":false}
+{"type":"root","node":1,"gives":["reached"],"tier":"caller","caller":"observed","reason":9}
+{"type":"candidate","id":0,"subject":{"node":0},"code":7,"site":{"path":0,"line":1,"column":6},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":1,"subject":{"node":1},"code":7,"site":{"path":0,"line":2,"column":6},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":2,"subject":{"node":2},"code":7,"site":{"path":0,"line":3,"column":6},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":3,"subject":{"node":3},"code":8,"site":{"path":0,"line":4,"column":6},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":4,"subject":{"node":4},"code":7,"site":{"path":0,"line":5,"column":6},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":5,"subject":{"node":5},"code":7,"site":{"path":0,"line":6,"column":6},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":6,"subject":{"node":6},"code":7,"site":{"path":0,"line":7,"column":6},"condition":[{"op":"dead"}]}
+{"type":"question","site":{"path":0,"line":3,"column":1},"scope":"nodes","nodes":[2],"reason":10}
+{"type":"mark","codes":[7],"nodes":[4],"record":{"path":0,"line":5,"column":1},"text":5,"mechanism":12,"reason":13,"exact":true}
+{"type":"mark","codes":[7],"record":{"path":0,"line":6,"column":1},"text":14,"mechanism":12,"reason":13,"exact":true}
+{"type":"complete","counts":{"names":1,"inputs_parts":0,"nodes":7,"edges":0,"roots":1,"candidates":7,"questions":1,"unread":0,"marks":2,"notes":0}}
+{"type":"coverage","index":0,"total":1,"entries":[{"subject":"example.com/m/a","configuration":"linux/amd64","state":"loaded"}]}
+{"type":"end"}

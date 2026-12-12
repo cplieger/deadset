@@ -76,6 +76,7 @@ func (c *Core) solve(reverse bool) (*Result, error) {
 	c.order()
 	r := &Result{c: c, nreal: len(c.nodes), reverse: reverse}
 	r.index()
+	r.resolveRecords()
 	var pairs [][3]int
 	r.refNodes(&pairs)
 	r.linkBoundaries()

@@ -838,6 +838,7 @@ const (
 	RunMissingFrontend  = "missing-frontend"
 	RunFrontendVersion  = "frontend-version"
 	RunFrontendFailed   = "frontend-failed"
+	RunBaselineConflict = "baseline-conflict"
 	RunUnresolvedEdge   = "unresolved-edge"
 	RunInterruptedRun   = "interrupted-run"
 	RunProductFault     = "product-fault"
@@ -871,6 +872,7 @@ var runClasses = []RunClass{
 	{Name: RunMissingFrontend, Products: []string{"deadset"}},
 	{Name: RunFrontendVersion, Products: []string{"deadset"}},
 	{Name: RunFrontendFailed, Products: []string{"deadset"}},
+	{Name: RunBaselineConflict, Products: []string{"deadset"}},
 	{Name: RunUnresolvedEdge, Products: []string{"deadset"}},
 	{Name: RunInterruptedRun, Products: []string{"deadset", "deadset-go"}},
 	{Name: RunProductFault, Products: []string{"deadset", "deadset-go", "deadset-ts"}},

@@ -40,6 +40,7 @@ type Core struct {
 	expected    []expected
 	entries     []edgeEntry
 	userRoots   []userRoot
+	records     []record
 	publication bool
 	solved      bool
 }
@@ -83,8 +84,10 @@ type node struct {
 	owner       int
 	capAt, capN int
 	depAt, depN int
-	hazards     uint8
-	flags       uint8
+	// pathAt, pathN are the paths of its spans in the int pool.
+	pathAt, pathN int
+	hazards       uint8
+	flags         uint8
 }
 
 type capRow struct{ class int }
@@ -163,8 +166,14 @@ type mark struct {
 	nodesAt, nodesN int
 	candsAt, candsN int
 	reason          int
-	exact           bool
-	frag            int
+	text, mechanism int
+	path            int
+	line, column    uint32
+	// record is the host's index of an ignore entry or baseline row the
+	// mark stands for, -1 for a front end's mark.
+	record int
+	frag   int
+	exact  bool
 }
 
 type note struct{ code, frag int }
@@ -238,7 +247,11 @@ func (fd *folding) nodes() {
 			ref: names[n.Ref], frag: fd.fi, owner: -1,
 			capAt: len(c.caps), capN: len(n.Caps),
 			depAt: len(c.deps), depN: len(n.Dependents),
+			pathAt: len(c.ints), pathN: len(n.Spans),
 			hazards: hazardBits(n.Hazards), flags: nodeFlags(n),
+		}
+		for _, sp := range n.Spans {
+			c.ints = append(c.ints, names[sp.Path])
 		}
 		if n.Owner != nil {
 			nd.owner = fd.local(*n.Owner)
@@ -359,7 +372,10 @@ func (fd *folding) marks() {
 	c, names := fd.c, fd.names
 	for i := range fd.b.Marks {
 		m := &fd.b.Marks[i]
-		mk := mark{reason: names[m.Reason], exact: m.Exact, frag: fd.fi}
+		mk := mark{
+			reason: names[m.Reason], exact: m.Exact, frag: fd.fi, record: -1,
+			text: names[m.Text], mechanism: names[m.Mechanism], path: names[m.Record.Path], line: m.Record.Line, column: m.Record.Column,
+		}
 		mk.codesAt, mk.codesN = len(c.ints), len(m.Codes)
 		for _, code := range m.Codes {
 			c.ints = append(c.ints, names[code])

@@ -71,6 +71,11 @@ type Dials struct {
 	// Allows reports whether the configuration sets one code's severity to
 	// allow.
 	Allows func(code vocab.Code) bool
+
+	// Held reports whether a question or a lost reading holds the declaration
+	// a record bound, nil where nothing does: a gap in the analysis, so a
+	// record on it that claims no finding is dormant.
+	Held func(bound string) bool
 }
 
 // Verdict is what a record did.
@@ -111,7 +116,7 @@ func (l *Ledger) withholding(finding *Finding) Withholding {
 // record claims every finding it names that no earlier record claimed, so a
 // later one naming only claimed findings is stale. A record is dormant when
 // something withholds every finding it claims, or when it is bound, claims none,
-// and its code's severity is allow.
+// and its code's severity is allow or a hold holds what it bound.
 func Decide(records []Record, would []Finding, dials *Dials) *Ledger {
 	ledger := &Ledger{taken: map[string]Mechanism{}, Verdicts: make([]Verdict, 0, len(records))}
 	bound := map[string][]string{}
@@ -139,7 +144,7 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		}
 	}
 	if len(claimed) == 0 {
-		if record.Bound != "" && dials.Allows(record.Code) {
+		if record.Bound != "" && (dials.Allows(record.Code) || dials.Held != nil && dials.Held(record.Bound)) {
 			return dormant
 		}
 		return stale

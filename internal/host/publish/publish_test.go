@@ -172,3 +172,23 @@ func TestWithheld(t *testing.T) {
 		t.Errorf("Withheld = %+v, want %+v", got, want)
 	}
 }
+
+// A pattern reads its own scheme's language; one with no scheme, or a
+// wildcard in it, reads every language.
+func TestRootedLanguages(t *testing.T) {
+	t.Parallel()
+	all := []vocab.Language{vocab.Go, vocab.TS, vocab.Proto}
+	for _, c := range []struct {
+		patterns []string
+		want     []vocab.Language
+	}{
+		{patterns: []string{"go://example.com/m/internal/wirespec#*"}, want: []vocab.Language{vocab.Go}},
+		{patterns: []string{"ts://web#main", "proto://a.b.C"}, want: []vocab.Language{vocab.TS, vocab.Proto}},
+		{patterns: []string{"*://x#y"}, want: all},
+		{patterns: nil},
+	} {
+		if got := publish.RootedLanguages(all, c.patterns); !slices.Equal(got, c.want) {
+			t.Errorf("RootedLanguages(%q) = %v, want %v", c.patterns, got, c.want)
+		}
+	}
+}

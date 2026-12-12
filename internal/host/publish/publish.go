@@ -78,6 +78,18 @@ func Withhold(fs []Finding, d *Dials) []suppress.Withholding {
 	return out
 }
 
+// RootedLanguages is every language of the run a roots.patterns entry reads,
+// in the order given.
+func RootedLanguages(languages []vocab.Language, patterns []string) []vocab.Language {
+	var out []vocab.Language
+	for _, l := range languages {
+		if slices.ContainsFunc(patterns, func(p string) bool { return vocab.ReadsRoot([]vocab.Language{l}, p) }) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // rooted reports whether the rooted gate withholds f.
 func rooted(f *Finding, d *Dials) bool {
 	return (f.Code == vocab.UnnecessaryExport || f.Code == vocab.UnnecessaryExposure) && slices.Contains(d.Rooted, f.Language)

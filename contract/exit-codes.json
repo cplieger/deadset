@@ -147,6 +147,12 @@
           "fix": "Name the front end, the last complete fragment and what failed, and tell the user to reinstall deadset and its worker, and to report the fault to the maintainers where a reinstalled pair fails the same way."
         },
         {
+          "class": "baseline-conflict",
+          "products": ["deadset"],
+          "meaning": "A baseline write found the baseline changed on disk since the run read it, recomputed the rows against the changed document once, and found it changed again before the replacement, so it left the document as it found it.",
+          "fix": "Name the baseline document, and tell the user to run the baseline write again once nothing else edits the document."
+        },
+        {
           "class": "unresolved-edge",
           "products": ["deadset"],
           "meaning": "A pending finding met no evaluation of its edge's other side at the merge, because no analyzer of the run evaluated that side.",

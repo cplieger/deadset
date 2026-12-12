@@ -1459,6 +1459,7 @@ export const FAILURE_CLASSES = {
   "missing-frontend": "run",
   "frontend-version": "run",
   "frontend-failed": "run",
+  "baseline-conflict": "run",
   "unresolved-edge": "run",
   "interrupted-run": "run",
   "product-fault": "run",
