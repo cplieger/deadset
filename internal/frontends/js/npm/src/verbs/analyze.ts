@@ -10,7 +10,7 @@ import {
 import { kindOf } from "../config.ts";
 import { analyzerProvenance, verdictOf } from "../findings-pass.ts";
 import { factsDocument } from "../facts.ts";
-import { graphTransfer } from "../graph/emit.ts";
+import { declarations, graphTransfer } from "../graph/emit.ts";
 import { readBoundedDocument, refuseOverBound } from "../fs/document.ts";
 import { dirnamePath, joinPath, normalizePath, relativePath, resolvePath } from "../paths.ts";
 import type { Host } from "../host.ts";
@@ -446,6 +446,9 @@ export const analyzeVerb: Verb = ({ err, host, inputs, scope, openClient, option
     );
     writeDocument(host, `${at}.plan`, "name a path the run can write", () => [
       JSON.stringify(transfer.expected),
+    ]);
+    writeDocument(host, `${at}.decl`, "name a path the run can write", () => [
+      JSON.stringify(declarations(analysis)),
     ]);
   }
   for (const format of documents.formats) {

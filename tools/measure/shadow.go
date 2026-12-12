@@ -255,7 +255,11 @@ func compareOne(t shadowTarget, report string) ([]shadow.Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	return shadow.Compare(t.Name, lang, data, r, off)
+	decls, err := shadow.Declarations(report + ".graph")
+	if err != nil {
+		return nil, err
+	}
+	return shadow.Compare(t.Name, lang, data, decls, r, off)
 }
 
 // readRows reads the rows of a TSV Write wrote, and none from a file that

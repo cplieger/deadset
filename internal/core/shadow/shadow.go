@@ -36,6 +36,9 @@ const (
 	// duplicate: one dead subject under two codes of one fixability, the
 	// core's at no higher confidence.
 	duplicate = "explained-duplicate"
+	// gap: a finding of a code the front end's graph does not emit yet, by
+	// its ledger id; it passes here and blocks the switch until emitted.
+	gap = "emitter-gap"
 	// Unclassified is any other difference, which fails the shadow.
 	Unclassified = "unclassified"
 )
@@ -50,11 +53,56 @@ type Row struct {
 // header is the TSV header Write writes.
 const header = "target\tlanguage\tcode\tref\tsite\tfield\told\tcore\tclass\treason"
 
-// finding is one finding of either side, by the key the two are matched on.
+// finding is the findings of either side under one key: the lines they
+// sit on, which count them as the published report does (one per site,
+// however many configurations decide it), the lowest and highest
+// confidence, and whether any is a component root or deletable.
 type finding struct {
-	confidence string
-	root       bool
-	deletable  bool
+	lines               map[int]bool
+	confidence, highest string
+	count               int
+	root                bool
+	deletable           bool
+}
+
+// add counts one more finding under the key, at line.
+func (f *finding) add(line int, confidence string, root, deletable bool) {
+	if f.lines == nil {
+		f.lines = map[int]bool{}
+	}
+	if len(f.lines) == 0 || rank(confidence) < rank(f.confidence) {
+		f.confidence = confidence
+	}
+	if len(f.lines) == 0 || rank(confidence) > rank(f.highest) {
+		f.highest = confidence
+	}
+	f.lines[line] = true
+	f.count = len(f.lines)
+	f.root = f.root || root
+	f.deletable = f.deletable || deletable
+}
+
+// gaps is, per language, each ledger row that owes codes its front end's
+// graph does not emit yet, and those codes.
+var gaps = map[string]map[string]string{
+	string(vocab.Go): {
+		"p4-go-artifacts-not-nodes": "DS1601 DS1602 DS1701 DS1702",
+		"p4-ds1502-module-scope":    "DS1502",
+		"p4-ds1403-per-result":      "DS1403",
+	},
+	string(vocab.TS): {
+		"p4-ts-emitter-codes": "DS1301 DS1401 DS1403 DS1404 DS1405 DS1406 DS1501 DS1503 DS1601 DS1602 DS1701 DS1702",
+	},
+}
+
+// gapOf is the ledger row that owes code in language's graph, or empty.
+func gapOf(language, code string) string {
+	for ledger, codes := range gaps[language] {
+		if slices.Contains(strings.Fields(codes), code) {
+			return ledger
+		}
+	}
+	return ""
 }
 
 // Solve folds a transfer file, frames or for TypeScript one payload per
@@ -205,47 +253,82 @@ type wireFinding struct {
 // deletable. Codes the core leaves
 // to the host, the record codes, are not compared, and a core finding of a
 // code the configuration's severity turns off is not published.
-func Compare(target, language string, report []byte, r *core.Result, off func(code string) bool) ([]Row, error) {
+func Compare(target, language string, report []byte, decls []Declaration, r *core.Result, off func(code string) bool) ([]Row, error) {
 	old, err := reported(report)
 	if err != nil {
 		return nil, err
 	}
-	got := map[[3]string]finding{}
-	findings := r.Findings()
-	withheld := withheldComponents(findings, off)
-	for i := range findings {
-		f := &findings[i]
-		if f.Marked && !off(f.Code) && !withheld[f.Component] {
-			kind, _ := vocab.KindOf(vocab.Code(f.Code))
-			got[keyOf(f.Code, f.Ref.Value, f.Path, int(f.Line))] = finding{confidence: string(f.Confidence), root: f.Root, deletable: f.Deletable && kind.Fixability == vocab.Deletable}
-		}
+	got, componentOf := coreFindings(r, off)
+	reportedRef := map[string]bool{}
+	for k := range got {
+		reportedRef[k[1]] = true
 	}
 	var rows []Row
 	for _, k := range sortedKeys(old, got) {
-		o, inOld := old[k]
-		g, inCore := got[k]
+		o, g := old[k], got[k]
 		row := Row{Target: target, Language: language, Code: k[0], Ref: k[1], Site: k[2]}
 		switch {
-		case !inCore:
+		case g == nil && gapOf(language, k[0]) != "":
+			r := classed(&row, fieldReported, "yes", "no", false)
+			r.Class, r.Reason = gap, "the front end's graph does not emit "+k[0]+" yet ("+gapOf(language, k[0])+")"
+			rows = append(rows, r)
+		case g == nil:
 			rows = append(rows, classed(&row, fieldReported, "yes", "no", true))
-		case !inOld:
+		case o == nil:
 			rows = append(rows, classed(&row, fieldReported, "no", "yes", false))
 		default:
 			rows = append(rows, fields(&row, o, g, falls(k[0]))...)
 		}
 	}
 	recoded(rows, old, got)
+	rows = append(rows, compareDeclarations(target, language, decls, r, componentOf, reportedRef)...)
 	return rows, nil
+}
+
+// coreFindings is the core's published findings by key, and the root refs
+// of the component each reported subject falls in.
+func coreFindings(r *core.Result, off func(code string) bool) (got map[[3]string]*finding, componentOf map[string][]string) {
+	got = map[[3]string]*finding{}
+	findings := r.Findings()
+	withheld := withheldComponents(findings, off)
+	roots := map[int][]string{}
+	for i := range findings {
+		f := &findings[i]
+		if f.Marked && !off(f.Code) && !withheld[f.Component] {
+			kind, _ := vocab.KindOf(vocab.Code(f.Code))
+			k := keyOf(f.Code, f.Ref.Value, f.Path, int(f.Line))
+			if got[k] == nil {
+				got[k] = &finding{}
+			}
+			got[k].add(int(f.Line), string(f.Confidence), f.Root, f.Deletable && kind.Fixability == vocab.Deletable)
+			if f.Root && f.Component >= 0 && !slices.Contains(roots[f.Component], f.Ref.Value) {
+				roots[f.Component] = append(roots[f.Component], f.Ref.Value)
+			}
+		}
+	}
+	return got, componentsOf(findings, roots)
+}
+
+// componentsOf is the sorted root refs of the component each marked
+// finding's subject falls in, where that component has a reported root.
+func componentsOf(findings []core.Finding, roots map[int][]string) map[string][]string {
+	componentOf := map[string][]string{}
+	for i := range findings {
+		if f := &findings[i]; f.Marked && f.Component >= 0 && roots[f.Component] != nil {
+			componentOf[f.Ref.Value] = slices.Sorted(slices.Values(roots[f.Component]))
+		}
+	}
+	return componentOf
 }
 
 // pairRecoded classes rows g (only the report's) and a (only the core's) as
 // duplicate when their codes share a fixability and the core's confidence is
 // no higher.
-func pairRecoded(rows []Row, g, a int, old, got map[[3]string]finding) {
+func pairRecoded(rows []Row, g, a int, old, got map[[3]string]*finding) {
 	o, c := old[[3]string{rows[g].Code, rows[g].Ref, rows[g].Site}], got[[3]string{rows[a].Code, rows[a].Ref, rows[a].Site}]
 	ko, _ := vocab.KindOf(vocab.Code(rows[g].Code))
 	kc, _ := vocab.KindOf(vocab.Code(rows[a].Code))
-	if ko.Fixability != kc.Fixability || rank(c.confidence) > rank(o.confidence) {
+	if ko.Fixability != kc.Fixability || rank(c.highest) > rank(o.confidence) {
 		return
 	}
 	reason := "the sweeps pick another code for one dead subject at no higher confidence: " + rows[g].Code + " in the report, " + rows[a].Code + " in the core"
@@ -256,7 +339,7 @@ func pairRecoded(rows []Row, g, a int, old, got map[[3]string]finding) {
 // recoded classes as duplicate each pair of reported rows on one subject
 // and site where the report holds one dead-declaration code and the core
 // another of the same fixability, at no higher a confidence.
-func recoded(rows []Row, old, got map[[3]string]finding) {
+func recoded(rows []Row, old, got map[[3]string]*finding) {
 	type at struct{ ref, site string }
 	only := map[at][]int{}
 	for i := range rows {
@@ -309,14 +392,14 @@ func withheldComponents(findings []core.Finding, off func(code string) bool) map
 }
 
 // reported is every finding of a report the core decides, by its key.
-func reported(report []byte) (map[[3]string]finding, error) {
+func reported(report []byte) (map[[3]string]*finding, error) {
 	var doc struct {
 		Findings []wireFinding `json:"findings"`
 	}
 	if err := json.Unmarshal(report, &doc); err != nil {
 		return nil, fmt.Errorf("read the report: %w", err)
 	}
-	old := map[[3]string]finding{}
+	old := map[[3]string]*finding{}
 	for i := range doc.Findings {
 		f := &doc.Findings[i]
 		if kind, ok := vocab.KindOf(vocab.Code(f.Code)); ok && kind.Subject != vocab.SubjectRecord {
@@ -324,7 +407,11 @@ func reported(report []byte) (map[[3]string]finding, error) {
 			if f.Symbol != nil {
 				ref = f.Symbol.Ref
 			}
-			old[keyOf(f.Code, ref, f.Position.Path, f.Position.Line)] = finding{confidence: f.Confidence, root: f.Component != nil && f.Component.Root, deletable: f.Fixability == string(vocab.Deletable)}
+			k := keyOf(f.Code, ref, f.Position.Path, f.Position.Line)
+			if old[k] == nil {
+				old[k] = &finding{}
+			}
+			old[k].add(f.Position.Line, f.Confidence, f.Component != nil && f.Component.Root, f.Fixability == string(vocab.Deletable))
 		}
 	}
 	return old, nil
@@ -339,10 +426,16 @@ func falls(code string) bool {
 
 // fields is a row per field two matched findings differ in; root is
 // compared only where the subject falls.
-func fields(row *Row, o, g finding, falls bool) []Row {
+func fields(row *Row, o, g *finding, falls bool) []Row {
 	var rows []Row
+	if o.count != g.count {
+		rows = append(rows, classed(row, fieldCount, strconv.Itoa(o.count), strconv.Itoa(g.count), g.count < o.count))
+	}
 	if o.confidence != g.confidence {
 		rows = append(rows, classed(row, fieldConfidence, o.confidence, g.confidence, rank(g.confidence) < rank(o.confidence)))
+	}
+	if o.highest != g.highest {
+		rows = append(rows, classed(row, fieldHighest, o.highest, g.highest, rank(g.highest) < rank(o.highest)))
 	}
 	if falls && o.root != g.root {
 		r := classed(row, "component-root", strconv.FormatBool(o.root), strconv.FormatBool(g.root), false)
@@ -358,7 +451,9 @@ func fields(row *Row, o, g finding, falls bool) []Row {
 // The fields a row names whose classing reads them.
 const (
 	fieldReported   = "reported"
+	fieldCount      = "count"
 	fieldConfidence = "confidence"
+	fieldHighest    = "highest-confidence"
 	fieldDeletable  = "deletable"
 )
 
@@ -379,7 +474,9 @@ func classed(at *Row, field, old, got string, safer bool) Row {
 func supersetReason(code, field string) string {
 	kind, _ := vocab.KindOf(vocab.Code(code))
 	switch {
-	case field == fieldConfidence:
+	case field == fieldCount:
+		return "the core reports fewer findings under one subject and site: one per occurrence the graph sends"
+	case field == fieldConfidence || field == fieldHighest:
 		return "the core gives a lower confidence: production code only tests use, an unseen caller, the component cap or the inherited ceiling"
 	case field == fieldDeletable && kind.Subject == vocab.SubjectPart:
 		return "the core gives a part finding no deletion unit"
@@ -418,7 +515,7 @@ func keyOf(code, ref, path string, line int) [3]string {
 	return [3]string{code, ref, path}
 }
 
-func sortedKeys(a, b map[[3]string]finding) [][3]string {
+func sortedKeys(a, b map[[3]string]*finding) [][3]string {
 	var keys [][3]string
 	for k := range a {
 		keys = append(keys, k)

@@ -1286,3 +1286,42 @@ func protoName(ns, ref string) string {
 	}
 	return pkg + "." + fragment
 }
+
+// Declaration is how today's sweep holds one symbol, for the shadow
+// comparison: its public ref as the graph names it, the tier the mode
+// reaches it at and the tier counting test references does (empty where
+// nothing does), and the root refs of the dead component it is a member of.
+type Declaration struct {
+	Ref       string   `json:"ref"`
+	Tier      string   `json:"tier"`
+	Counting  string   `json:"counting"`
+	Component []string `json:"component,omitempty"`
+}
+
+// Declarations is every symbol of the run as today's sweep holds it, in
+// inventory order.
+func (f *Findings) Declarations() []Declaration {
+	symbols := f.Merged.Symbols
+	byID := make(map[inventory.SymbolID]*inventory.Symbol, len(symbols))
+	for i := range symbols {
+		byID[symbols[i].ID] = &symbols[i]
+	}
+	componentRoots := map[inventory.SymbolID][]string{}
+	for _, c := range f.Liveness.Components {
+		var refs []string
+		for _, id := range c.Roots {
+			refs = append(refs, refOf(byID[id]))
+		}
+		slices.Sort(refs)
+		for _, id := range c.Members {
+			componentRoots[id] = refs
+		}
+	}
+	out := make([]Declaration, 0, len(symbols))
+	for i := range symbols {
+		s := &symbols[i]
+		tier, counting := f.Liveness.Holding(s.ID)
+		out = append(out, Declaration{Ref: refOf(s), Tier: tier, Counting: counting, Component: componentRoots[s.ID]})
+	}
+	return out
+}

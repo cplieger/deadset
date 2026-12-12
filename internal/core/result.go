@@ -92,6 +92,13 @@ func (r *Result) Live(ref graph.Str) bool {
 	return len(ns) > 0 && !r.dead(ns[0], tierExemption)
 }
 
+// Exposed reports whether a node carrying ref is exposed surface: a
+// hypothetical root, held by G3's class and not by a fact (confidence.2).
+func (r *Result) Exposed(ref graph.Str) bool {
+	ns := r.Nodes(ref)
+	return len(ns) > 0 && r.exposedRef(ns[0])
+}
+
 // Holding is one fact a node holds, at its tier.
 type Holding struct {
 	Fact graph.Fact

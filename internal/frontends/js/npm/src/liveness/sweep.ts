@@ -154,6 +154,26 @@ export interface Sweep {
   readonly carried: ReadonlyMap<string, readonly (readonly string[])[]>;
   /** The path the strongest tier reaching a live declaration follows, or none. */
   path(id: string): Path | undefined;
+  /** How the sweep holds one declaration, or none outside the run. */
+  holding(id: string): Holding | undefined;
+}
+
+/** A tier a pass holds a declaration at: `held` is the pass that follows guessed uses. */
+type HoldingTier = "caller" | "exemption" | "mark" | "held";
+
+/** The tiers in pass order. */
+const HOLDING_TIERS: readonly HoldingTier[] = ["caller", "exemption", "mark", "held"];
+
+/** How a sweep holds one declaration. */
+export interface Holding {
+  /** The strongest tier the mode's passes reach it at. */
+  readonly tier: HoldingTier | undefined;
+  /** The strongest tier the passes counting test references reach it at. */
+  readonly counting: HoldingTier | undefined;
+  /** Whether code the analysis does not see may use it. */
+  readonly used: boolean;
+  /** Whether a re-export passes it on. */
+  readonly passed: boolean;
 }
 
 /** One step a pass reached a declaration by. */
@@ -739,6 +759,25 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
     full,
   ];
   const passes: Reached[] = [];
+  const passOf = (place: number): Reached =>
+    (passes[place] ??=
+      place === tiers.length - 1 ? reached : sweeping.reachOf(tiers[place] ?? full));
+  const holding = (id: string): Holding | undefined => {
+    const at = graph.at(id);
+    if (at === OUTSIDE) {
+      return undefined;
+    }
+    const tier = HOLDING_TIERS.find((_tier, place) => passOf(place).reached[at] === true);
+    const counting =
+      tier ??
+      (policy.mode.production &&
+      (passes[tiers.length] ??= sweeping.reachOf(tiers[0] ?? full, { production: false })).reached[
+        at
+      ] === true
+        ? "caller"
+        : undefined);
+    return { tier, counting, used: reached.used[at] === true, passed: reached.passed[at] === true };
+  };
   const path = (id: string): Path | undefined => {
     const at = graph.at(id);
     if (at === OUTSIDE) {
@@ -771,6 +810,7 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
     bindings,
     carried: carriedOf(graph, policy.mode),
     path,
+    holding,
   };
 }
 

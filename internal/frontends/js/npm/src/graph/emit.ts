@@ -44,6 +44,49 @@ interface Transfer {
   readonly expected: readonly Expectation[];
 }
 
+/**
+ * How today's sweep holds one declaration, for the host's shadow comparison: its ref, the
+ * tier the mode's passes reach it at and the tier counting test references does (a guessed
+ * use's hold is `exemption`, as the core holds a question), whether code the analysis does
+ * not see uses it or a re-export passes it on, and its dead component's root refs.
+ */
+interface Declaration {
+  readonly ref: string;
+  readonly tier: string;
+  readonly counting: string;
+  readonly used: boolean;
+  readonly passed: boolean;
+  readonly component?: readonly string[];
+}
+
+/** Every declaration of the run as today's sweep holds it, in site order. */
+export function declarations(analysis: RunAnalysis): readonly Declaration[] {
+  const { matrix, sweep } = analysis.swept;
+  const symbols = matrix.union.symbols;
+  const refOf = new Map(symbols.map((symbol) => [symbol.id, symbol.ref]));
+  const roots = new Map<string, readonly string[]>();
+  for (const component of sweep.components) {
+    const refs = component.roots.map((id) => refOf.get(id) ?? "").sort(bytewise);
+    for (const id of component.members) {
+      roots.set(id, refs);
+    }
+  }
+  const spelled = (tier: string | undefined): string =>
+    tier === "held" ? "exemption" : (tier ?? "");
+  return symbols.map((symbol) => {
+    const held = sweep.holding(symbol.id);
+    const component = roots.get(symbol.id);
+    return {
+      ref: symbol.ref,
+      tier: spelled(held?.tier),
+      counting: spelled(held?.counting),
+      used: held?.used ?? false,
+      passed: held?.passed ?? false,
+      ...(component === undefined ? {} : { component }),
+    };
+  });
+}
+
 const decoder = new TextDecoder();
 
 /** Byte offsets of each line start of a text, and of each (line, UTF-16 column) within it. */

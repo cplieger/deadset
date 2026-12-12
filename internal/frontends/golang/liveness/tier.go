@@ -416,3 +416,27 @@ func (pr *provenance) consumerHop(at int) Hop {
 	r := &pr.g.refs[pr.g.consumedFirst(at, facts.Mode{})-1]
 	return Hop{Reference: r, From: r.From, To: r.To}
 }
+
+// tierNames spells each tier as the graph format does, and unreached as
+// the empty string.
+var tierNames = [tierBound]string{callerTier: "caller", exemptionTier: "exemption", markTier: "mark"}
+
+// Holding is the tier the mode's labelling reaches the symbol at, and the
+// tier the labelling counting every reference reaches it at, each empty
+// where nothing reaches it. Under a mode that counts test references the two
+// are one labelling.
+func (r *Result) Holding(id inventory.SymbolID) (mode, counting string) {
+	pr := r.paths
+	if pr == nil {
+		return "", ""
+	}
+	at := pr.g.at(id)
+	if at == outside {
+		return "", ""
+	}
+	mode = tierNames[pr.tier[at]]
+	if pr.counting == nil {
+		return mode, mode
+	}
+	return mode, tierNames[pr.counting.tier[at]]
+}

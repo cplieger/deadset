@@ -115,8 +115,8 @@ func TestShadow(t *testing.T) {
 // with the graph transfer and compares the two answers.
 func shadowOf(t *testing.T, fixture *corpus.Fixture, language string) []shadow.Row {
 	t.Helper()
-	r, report, off := answer(t, fixture, language)
-	rows, err := shadow.Compare(fixture.Name, language, report, r, off)
+	r, report, decls, off := answer(t, fixture, language)
+	rows, err := shadow.Compare(fixture.Name, language, report, decls, r, off)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,9 +124,10 @@ func shadowOf(t *testing.T, fixture *corpus.Fixture, language string) []shadow.R
 }
 
 // answer renders the fixture, asks for every finding and runs its analysis
-// with the graph transfer: the core's result over the graph, the report, and
-// the codes the fixture's severity turns off.
-func answer(t *testing.T, fixture *corpus.Fixture, language string) (*core.Result, []byte, func(string) bool) {
+// with the graph transfer: the core's result over the graph, the report, how
+// today's sweep holds each declaration, and the codes the fixture's severity
+// turns off.
+func answer(t *testing.T, fixture *corpus.Fixture, language string) (*core.Result, []byte, []shadow.Declaration, func(string) bool) {
 	t.Helper()
 	dir := t.TempDir()
 	options, err := corpus.Render(fixture, language, dir)
@@ -171,7 +172,15 @@ func answer(t *testing.T, fixture *corpus.Fixture, language string) (*core.Resul
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r, data, off
+	// The proto front end has no sweep of its own: the published report
+	// decides its declarations through the host's merge.
+	var decls []shadow.Declaration
+	if language != string(vocab.Proto) {
+		if decls, err = shadow.Declarations(transfer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return r, data, decls, off
 }
 
 // reported reports whether an analysis exit leaves a report: clean, with
