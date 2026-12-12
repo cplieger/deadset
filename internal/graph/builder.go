@@ -506,6 +506,18 @@ func edgeShape(e *Edge) string {
 	case e.Kind == EdgeRequires && e.Use != "" && !slices.Contains(allUses, e.Use):
 		return fmt.Sprintf("unknown use %q", e.Use)
 	}
+	return discardsShape(e)
+}
+
+// discardsShape is why an edge's discarded results do not fit it, or the
+// empty string.
+func discardsShape(e *Edge) string {
+	switch {
+	case len(e.Discards) > 0 && (e.Kind != EdgeRuntime || e.Use != UseCall):
+		return "only a runtime call edge names the results it discards"
+	case !slices.IsSorted(e.Discards) || len(slices.Compact(slices.Clone(e.Discards))) != len(e.Discards):
+		return "an edge's discarded results are not in increasing order"
+	}
 	return ""
 }
 
@@ -606,6 +618,9 @@ func conditionShape(code Str, c *Candidate, names []Str) string {
 		return x.Op == y.Op && slices.Equal(x.Uses, y.Uses)
 	}) {
 		return fmt.Sprintf("a %s candidate's condition is not graph.md's conjunction for it", code.Value)
+	}
+	if slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.Result != nil && p.Op != OpResultsDiscarded }) {
+		return "only results-discarded names a result"
 	}
 	if code.Value == "DS1103" && !slices.ContainsFunc(c.Details, func(d Detail) bool { return names[d.Key] == Text("target") }) {
 		return "a DS1103 candidate names no target"
@@ -899,7 +914,7 @@ func cloneEndpoint(e Endpoint) Endpoint {
 func cloneEdge(p *Edge) Edge {
 	e := *p
 	e.Site, e.From, e.To = clonePtr(e.Site), cloneEndpoint(e.From), cloneEndpoint(e.To)
-	e.When, e.Gives = slices.Clone(e.When), slices.Clone(e.Gives)
+	e.When, e.Gives, e.Discards = slices.Clone(e.When), slices.Clone(e.Gives), slices.Clone(e.Discards)
 	return e
 }
 
@@ -908,7 +923,7 @@ func cloneCandidate(p *Candidate) Candidate {
 	c.Subject.Part, c.Details = clonePtr(c.Subject.Part), slices.Clone(c.Details)
 	c.Condition = slices.Clone(c.Condition)
 	for i := range c.Condition {
-		c.Condition[i].Uses = slices.Clone(c.Condition[i].Uses)
+		c.Condition[i].Uses, c.Condition[i].Result = slices.Clone(c.Condition[i].Uses), clonePtr(c.Condition[i].Result)
 	}
 	return c
 }

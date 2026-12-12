@@ -10,10 +10,12 @@ import (
 // uses is every use, in graph.md's order; a use count's index is its place here.
 var uses = graph.Uses()
 
-// useCounts is how a ref's live in-edges use it, in one view: per use, and
-// how many in-edges, from a live source or a dead one, come from another
-// package.
+// useCounts is how a ref's live in-edges use it, in one view: per use, per
+// result index the live call in-edges that drop it while reading another,
+// and how many in-edges, from a live source or a dead one, come from
+// another package.
 type useCounts struct {
+	dropped       map[uint32]int
 	byUse         []int
 	outside       int
 	outsideModule int
@@ -105,6 +107,7 @@ func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 		}
 		out.reached[v][to] = true
 		c[v].byUse[slices.Index(uses, e.use)]++
+		c[v].drop(e.discards)
 	}
 }
 
@@ -217,32 +220,41 @@ func (r *Result) fallsWithOwner(k *cand) bool {
 
 // markBound is every candidate a mark withholds in the marked view: the
 // candidates a part mark binds, and each candidate of a code an exact mark
-// names (every code when it names none) whose subject the mark binds.
+// names (every code when it names none) whose subject the mark binds or
+// whose finding the ref of a node it binds names: a declaration a function
+// body makes is reported under its enclosing declaration's ref.
 func (r *Result) markBound() map[int]bool {
 	c := r.c
 	bound := map[int]bool{}
-	byNode := map[int][]int{}
+	byNode, named := map[int][]int{}, map[int][]int{}
 	for i := range c.cands {
 		byNode[c.cands[i].node] = append(byNode[c.cands[i].node], i)
+		if k := &c.cands[i]; k.part == nil {
+			for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+				if c.str[d.key].Value == detailRef {
+					named[d.value] = append(named[d.value], i)
+				}
+			}
+		}
 	}
 	for _, m := range c.marks {
 		for _, k := range c.ints[m.candsAt : m.candsAt+m.candsN] {
 			bound[k] = true
 		}
 		if m.exact {
-			r.bindExact(&m, byNode, bound)
+			r.bindExact(&m, byNode, named, bound)
 		}
 	}
 	return bound
 }
 
 // bindExact adds to bound each candidate of exact mark m's codes on the
-// nodes it binds.
-func (r *Result) bindExact(m *mark, byNode map[int][]int, bound map[int]bool) {
+// nodes it binds, or named, by its ref detail, by one of their refs.
+func (r *Result) bindExact(m *mark, byNode, named map[int][]int, bound map[int]bool) {
 	c := r.c
 	codes := c.ints[m.codesAt : m.codesAt+m.codesN]
 	for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
-		for _, k := range byNode[n] {
+		for _, k := range slices.Concat(byNode[n], named[c.nodes[n].ref]) {
 			if len(codes) == 0 || slices.Contains(codes, c.cands[k].code) {
 				bound[k] = true
 			}
@@ -345,14 +357,27 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 		}
 		return outside == 0 && !r.dead(k.node, limit) && !r.testOnly(k.node, limit)
 	}
-	return uc.count([]graph.Use{graph.UseCall, graph.UseOther}) == 0 && uc.count([]graph.Use{graph.UseDiscardResult}) > 0 &&
-		r.detail(k, "signature-free") == "true"
+	reads, drops := uc.count([]graph.Use{graph.UseCall, graph.UseOther}), uc.count([]graph.Use{graph.UseDiscardResult})
+	if p.Result != nil {
+		reads, drops = reads-uc.dropped[*p.Result], drops+uc.dropped[*p.Result]
+	}
+	return reads == 0 && drops > 0 && r.detail(k, "signature-free") == "true"
 }
 
 // unseenUse reports whether n's ref holds used in the view: code the
 // analysis does not see uses it, in any way and from anywhere.
 func (r *Result) unseenUse(n int, limit uint8) bool {
 	return r.tier[r.fate(n)*nfacts+factUsed] <= limit
+}
+
+// drop counts one live call in-edge dropping each result index of discards.
+func (uc *useCounts) drop(discards []uint32) {
+	for _, d := range discards {
+		if uc.dropped == nil {
+			uc.dropped = map[uint32]int{}
+		}
+		uc.dropped[d]++
+	}
 }
 
 // count is the number of live in-edges with a use in us.

@@ -107,3 +107,22 @@ func artifactsOf(all []Finding) []Finding {
 // Owner is the declaration a part finding is about a part of, and empty on
 // any other finding.
 func (f *Finding) Owner() inventory.SymbolID { return f.decl }
+
+// ResultIndex is the index of the result an unused-result finding is
+// about, and false on any other finding.
+func (f *Finding) ResultIndex() (uint32, bool) {
+	if f.result == 0 {
+		return 0, false
+	}
+	return uint32(f.result - 1), true //nolint:gosec // a signature never nears 2^31 results
+}
+
+// Local is one constant or type a function body declares, as the graph
+// sends it: a declaration of its own ([inventory.Symbol.Local]), the
+// exemption class retaining it, if any, and whether the body names it
+// outside its own specification.
+type Local struct {
+	Retained string
+	Symbol   inventory.Symbol
+	Used     bool
+}

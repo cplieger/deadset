@@ -325,6 +325,10 @@
         "code": "DS1501"
       },
       {
+        "ref": "go://example.com/lib#Checker",
+        "code": "DS1502"
+      },
+      {
         "ref": "go://example.com/lib#Checker.Check",
         "code": "DS1102"
       },

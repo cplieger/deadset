@@ -14,18 +14,9 @@ import (
 // tells the shape from the finding's ref, site and the name the report
 // spells it by.
 var shapes = map[string]map[string]func(ref, site, name string) bool{
-	string(vocab.Go): {
-		"p4-go-local-declarations": local,
-	},
 	string(vocab.TS): {
 		"p4-ts-ambient-candidates": ambient,
 	},
-}
-
-// local reports a declaration inside a function body, which the report
-// names by its enclosing declaration's ref at its own position.
-func local(ref, _, name string) bool {
-	return name != "" && lastName(name) != lastName(nameOf(ref))
 }
 
 // ambient reports a declaration of a declaration file, of a module
@@ -40,11 +31,6 @@ func ambient(ref, site, _ string) bool {
 func nameOf(ref string) string {
 	_, name, _ := strings.Cut(ref, "#")
 	return name
-}
-
-// lastName is the last dotted segment of a name.
-func lastName(name string) string {
-	return name[strings.LastIndex(name, ".")+1:]
 }
 
 // liveRules is the core rule that decides each code whose subject a

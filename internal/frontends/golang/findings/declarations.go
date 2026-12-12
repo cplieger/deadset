@@ -415,7 +415,11 @@ func (in *pass) localsOf(c int, w *walk, fn *walked, held *parts) error {
 	}
 	declared, byObject := localDeclarations(fn.info, fn.root())
 	for _, local := range declared {
-		if local.used || in.RetainedLocals[w.one.Resolve.Positions().Offset(local.name.Pos())] {
+		retained := in.RetainedLocals[w.one.Resolve.Positions().Offset(local.name.Pos())]
+		if err := in.intra.addLocal(c, w.one, symbol, local, retained); err != nil {
+			return err
+		}
+		if local.used || retained != "" {
 			continue
 		}
 		at, err := w.one.Resolve.Render(local.name.Pos())
@@ -427,6 +431,49 @@ func (in *pass) localsOf(c int, w *walk, fn *walked, held *parts) error {
 		found.blanked, found.positional = local.blanked, local.positional(byObject, fn.info)
 		held.hold(c, w.one, local.name.Pos(), fn.id, found)
 	}
+	return nil
+}
+
+// addLocal adds one local declaration of owner's body, walked under
+// configuration c, to the declarations the graph sends.
+func (g *intrafunc) addLocal(c int, one *Configured, owner *inventory.Symbol, local *localDeclaration, retained string) error {
+	positions := one.Resolve.Positions()
+	id, err := positions.ID(local.name.Pos())
+	if err != nil {
+		return err
+	}
+	if at, seen := g.localAt[id]; seen {
+		held := &g.locals[at]
+		held.Symbol.Configs, held.Used = held.Symbol.Configs.With(c), held.Used || local.used
+		return nil
+	}
+	pos, err := one.Resolve.Render(local.name.Pos())
+	if err != nil {
+		return err
+	}
+	end, err := one.Resolve.Render(local.spec.End())
+	if err != nil {
+		return err
+	}
+	dependents := make([]inventory.SymbolID, 0, len(local.dependents))
+	for _, n := range local.dependents {
+		d, err := positions.ID(n.Pos())
+		if err != nil {
+			return err
+		}
+		dependents = append(dependents, d)
+	}
+	kind := inventory.KindType
+	if local.kind == symbolKinds[inventory.KindConst] {
+		kind = inventory.KindConst
+	}
+	g.localAt[id] = len(g.locals)
+	g.locals = append(g.locals, Local{Retained: retained, Used: local.used, Symbol: inventory.Symbol{
+		ID: id, Ref: owner.Ref, Name: local.name.Name, PkgPath: owner.PkgPath, Parents: []inventory.SymbolID{owner.ID},
+		File: positions.File(local.name.Pos()), Dependents: dependents, Package: owner.Package, Pos: pos, EndLine: end.Line,
+		Line: positions.Line(local.name.Pos()), Configs: inventory.ConfigSet(0).With(c), Kind: kind, Local: true,
+		Blanked: local.blanked, InTestFile: owner.InTestFile, TestSupport: owner.TestSupport,
+	}})
 	return nil
 }
 

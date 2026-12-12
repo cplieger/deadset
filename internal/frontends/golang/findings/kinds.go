@@ -159,7 +159,8 @@ type draft struct {
 	// A declaration of the inventory reads its component's instead.
 	positional bool
 
-	local bool // [Finding]'s
+	local  bool // [Finding]'s
+	result int  // [Finding]'s
 }
 
 // Finding is one row of a report: the Contract's finding object, field for field,
@@ -223,6 +224,10 @@ type Finding struct {
 	// inventory does not hold: the enclosing declaration's reference names it, as it
 	// names a part, and reference counting inside the body decided it.
 	local bool
+
+	// result is one more than the index of the result an unused-result finding
+	// is about, and zero on any other finding.
+	result int
 }
 
 // shape is the shape of one finding's subject, a local declaration being shaped
@@ -319,8 +324,8 @@ type Input struct {
 	Arriving map[inventory.SymbolID]bool
 
 	// RetainedLocals is where each constant a function body declares that an
-	// exemption class retains is declared ([pass.localsOf]).
-	RetainedLocals map[inventory.Offset]bool
+	// exemption class retains is declared, with the class ([pass.localsOf]).
+	RetainedLocals map[inventory.Offset]string
 
 	// Generated reports whether one target-relative path is a generated file.
 	Generated func(path string) bool
@@ -422,9 +427,16 @@ type Result struct {
 	Shapes map[inventory.SymbolID]Shape
 	Parts  []Finding
 
-	// Discarded is every call that drops every result, by its callee's
-	// rendered position ([SiteKey]), which the graph's call edges read.
+	// Discarded is every call that drops every result, and Dropped the
+	// indexes of the results each call that reads its callee's others drops,
+	// by its callee's rendered position ([SiteKey]), which the graph's call
+	// edges read.
 	Discarded map[string]bool
+	Dropped   map[string][]uint32
+
+	// Locals is every constant and type a walked function body declares,
+	// which the graph sends as nodes of their own.
+	Locals []Local
 
 	// Unimported is every file of a package no import, root or main reaches,
 	// which falls when no declaration of its package is live (DS1602), and
@@ -518,6 +530,7 @@ func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 	in.annotate(kept)
 	result := Result{
 		Withheld: withheld, Stale: in.stale(ledger, would), Shapes: in.shapes(), Parts: parts, Discarded: in.intra.discarded,
+		Dropped: in.intra.dropped, Locals: in.intra.locals,
 		Unimported: in.unimportedFiles(), Artifacts: artifactsOf(findings),
 	}
 	result.Findings, result.Evaluations = in.evaluate(kept)
@@ -913,6 +926,7 @@ func (in *pass) complete(d *draft, row *vocab.Kind) Finding {
 		written:  d.written,
 		record:   d.record,
 		local:    d.local,
+		result:   d.result,
 	}
 	found.Symbol, found.Message = in.spelled(d)
 	held := false

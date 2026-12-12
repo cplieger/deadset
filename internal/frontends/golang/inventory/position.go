@@ -175,12 +175,12 @@ func rendered(at int, run []byte) int {
 	return max(at-(len(run)-(Column(run, len(run))-1)), 1)
 }
 
-// symbolID spells the identifier of the declaration written at pos: the
+// ID spells the identifier of the declaration written at pos: the
 // target-relative path of the file that writes it, the line and the UTF-16 column
 // there, joined by colons, all read before any line directive. A line directive
 // can render two declarations at one position, never write them at one, so the
 // identifier is the rendered position only where no directive moves it.
-func (p *Positions) symbolID(pos token.Pos) (SymbolID, error) {
+func (p *Positions) ID(pos token.Pos) (SymbolID, error) {
 	q := p.Fset.PositionFor(pos, false)
 	rel := p.Relative(q.Filename)
 	if rel == "" {

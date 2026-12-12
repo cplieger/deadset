@@ -489,16 +489,19 @@ func Local(id uint32) Endpoint { return Endpoint{Node: &id} }
 
 // Edge is a reference, requirement or joint deletion.
 type Edge struct {
-	Site   *Site    `json:"site,omitempty"`
-	From   Endpoint `json:"from"`
-	To     Endpoint `json:"to"`
-	Kind   EdgeKind `json:"kind"`
-	Use    Use      `json:"use,omitempty"`
-	Tier   Tier     `json:"tier"`
-	When   []Fact   `json:"when,omitempty"`
-	Gives  []Fact   `json:"gives,omitempty"`
-	Reason Name     `json:"reason"`
-	Test   bool     `json:"test"`
+	Site  *Site    `json:"site,omitempty"`
+	From  Endpoint `json:"from"`
+	To    Endpoint `json:"to"`
+	Kind  EdgeKind `json:"kind"`
+	Use   Use      `json:"use,omitempty"`
+	Tier  Tier     `json:"tier"`
+	When  []Fact   `json:"when,omitempty"`
+	Gives []Fact   `json:"gives,omitempty"`
+	// Discards is, for a call that reads some of its callee's results, the
+	// indexes of the results it drops, in increasing order.
+	Discards []uint32 `json:"discards,omitempty"`
+	Reason   Name     `json:"reason"`
+	Test     bool     `json:"test"`
 }
 
 // Root gives facts to a node with no caller in the graph.
@@ -518,8 +521,11 @@ type Detail struct {
 
 // Predicate is one conjunct of a candidate's condition.
 type Predicate struct {
-	Op   Op    `json:"op"`
-	Uses []Use `json:"uses,omitempty"`
+	// Result is the index of the one result results-discarded reads; nil
+	// reads every result.
+	Result *uint32 `json:"result,omitempty"`
+	Op     Op      `json:"op"`
+	Uses   []Use   `json:"uses,omitempty"`
 }
 
 // Subject is a node, or a part of a node: its owner node and the part's span.

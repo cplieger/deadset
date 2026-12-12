@@ -116,7 +116,10 @@ type edge struct {
 	kind graph.EdgeKind
 	// role is the boundary role of a link the core makes itself: edge-side
 	// for an edges-file entry's links, empty for every other.
-	role      graph.Role
+	role graph.Role
+	// discards is the result indexes a call that reads its callee's other
+	// results drops.
+	discards  []uint32
 	to        int
 	reason    int
 	frag      int
@@ -320,7 +323,7 @@ func (fd *folding) edges() {
 		e := &fd.b.Edges[i]
 		ed := edge{
 			from: fd.end(&e.From), to: fd.end(&e.To), reason: names[e.Reason], kind: e.Kind, use: e.Use,
-			tier: tierOf(e.Tier), when: setOf(e.When), gives: setOf(e.Gives), fires: allFacts, frag: fd.fi,
+			tier: tierOf(e.Tier), when: setOf(e.When), gives: setOf(e.Gives), fires: allFacts, frag: fd.fi, discards: e.Discards,
 		}
 		if ed.from >= 0 && c.nodes[ed.from].flags&flagTest == 0 {
 			ed.fires &^= 1 << factTest

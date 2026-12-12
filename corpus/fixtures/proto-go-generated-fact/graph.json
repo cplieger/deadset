@@ -435,6 +435,14 @@
       },
       {
         "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "gen/v1/service.pb.go:165:7",
+        "kind": "runtime",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
         "to": "go://example.com/target/gen/v1#File_v1_service_proto",
         "kind": "runtime",
         "use": "read",
@@ -536,6 +544,14 @@
         "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/internal/mocks#Pinger",
+        "to": "go://example.com/target/internal/mocks#mock.go:file",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "package-file"
       }
     ],
     "roots": [

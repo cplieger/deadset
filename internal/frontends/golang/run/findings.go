@@ -144,11 +144,11 @@ func (l *Loaded) consumers() findings.Consumers {
 }
 
 // retainedLocals is where each constant a class retains in a function body is
-// declared.
-func retainedLocals(locals []exempt.RetainedLocal) map[inventory.Offset]bool {
-	held := make(map[inventory.Offset]bool, len(locals))
+// declared, with the class.
+func retainedLocals(locals []exempt.RetainedLocal) map[inventory.Offset]string {
+	held := make(map[inventory.Offset]string, len(locals))
 	for i := range locals {
-		held[locals[i].Declared] = true
+		held[locals[i].Declared] = locals[i].Class
 	}
 	return held
 }

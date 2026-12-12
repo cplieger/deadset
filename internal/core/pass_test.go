@@ -2,6 +2,7 @@ package core
 
 import (
 	"cmp"
+	"slices"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -422,6 +423,68 @@ func TestNoOutsideUseReadsModulesForDS1502(t *testing.T) {
 		}
 		if p, _ := published(t, r, "DS1502", pkgB+"#Exported"); p != c.want1502 {
 			t.Errorf("%s: DS1502 published = %t, want %t", c.name, p, c.want1502)
+		}
+	}
+}
+
+// A DS1403 candidate about one result reads that result alone: a call that
+// reads the first result and drops the second drops only the second.
+func TestAResultCandidateReadsItsOwnIndex(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	main := a.node(pkgA + "#main")
+	fn := a.node(pkgA + "#Save")
+	a.root(main, graph.TierCaller, graph.FactReached)
+	a.edge(main, fn, use(graph.UseCall), func(e *graph.Edge) { e.Discards = []uint32{0} })
+	for i := range uint32(2) {
+		k := a.cand(fn, "DS1403", "signature-free", "true", "ref", pkgA+"#Save.result"+string(rune('0'+i)))
+		a.cands[k].Subject.Part = &graph.Span{Path: a.n("a.go"), Start: 11 + i, End: 12 + i, Line: 2, EndLine: 2, Column: 2 + i}
+		a.cands[k].Condition[0].Result = &i
+	}
+	r := solve(t, a)
+	got := map[string]bool{}
+	for _, f := range r.Findings() {
+		got[r.PartRef(f.Candidate)] = f.Published
+	}
+	if !got[pkgA+"#Save.result0"] || got[pkgA+"#Save.result1"] {
+		t.Errorf("published = %v, want the dropped result 0 alone", got)
+	}
+}
+
+// A constant a function body declares is a node of its own whose candidate
+// names the enclosing declaration's ref: the core decides it by its own
+// fate, and a declaration mark on the enclosing node withholds it.
+func TestALocalDeclarationIsReportedUnderItsEnclosingRef(t *testing.T) {
+	t.Parallel()
+	build := func(marked bool) *Result {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		main := a.node(pkgA + "#main")
+		used := a.node("a.go:2:8")
+		unused := a.node("a.go:3:8")
+		a.root(main, graph.TierCaller, graph.FactReached)
+		a.edge(main, used, use(graph.UseRead))
+		a.cand(main, "DS1002")
+		a.cand(used, "DS1002", "ref", pkgA+"#main")
+		a.cand(unused, "DS1002", "ref", pkgA+"#main")
+		if marked {
+			a.mark(true, []uint32{main}, nil, "DS1002")
+		}
+		return solve(t, a)
+	}
+	for _, marked := range []bool{false, true} {
+		r := build(marked)
+		var got []string
+		for _, f := range r.Findings() {
+			if f.Marked {
+				got = append(got, f.Ref.Value+"@"+r.PartRef(f.Candidate))
+			}
+		}
+		want := []string{"a.go:3:8@" + pkgA + "#main"}
+		if marked {
+			want = nil
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("marked %t: published %q, want %q", marked, got, want)
 		}
 	}
 }

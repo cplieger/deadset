@@ -895,6 +895,14 @@
           "description": "Where the reference is written.",
           "$ref": "#/$defs/site"
         },
+        "discards": {
+          "description": "For a call edge that reads some of its callee's results, the indexes of the results it drops, in increasing order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/count"
+          },
+          "uniqueItems": true
+        },
         "test": {
           "description": "Written in test code.",
           "type": "boolean"
@@ -1045,6 +1053,10 @@
                   "$ref": "#/$defs/use"
                 },
                 "uniqueItems": true
+              },
+              "result": {
+                "description": "The index of the one result results-discarded reads; absent, it reads every result.",
+                "$ref": "#/$defs/count"
               }
             },
             "required": [

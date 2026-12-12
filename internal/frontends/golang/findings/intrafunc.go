@@ -108,9 +108,14 @@ func unreachableCase(in *pass) ([]draft, error) {
 type intrafunc struct {
 	in *pass
 
-	// discarded is every call that drops every result, by its callee's
-	// rendered position ([SiteKey]).
+	// discarded is every call that drops every result, and dropped the
+	// indexes of the results each call reading the others drops, by its
+	// callee's rendered position ([SiteKey]).
 	discarded map[string]bool
+	dropped   map[string][]uint32
+
+	// localAt is each local declaration's place in locals by its identifier.
+	localAt map[inventory.SymbolID]int
 
 	// compiled is every file by the configurations that compiled it, named as the
 	// file set names it before any line directive ([inventory.Offset]).
@@ -143,6 +148,10 @@ type intrafunc struct {
 	// configuration calls.
 	held   map[vocab.Code]*parts
 	called map[inventory.SymbolID]bool
+
+	// locals is every constant and type a walked body declares, in the
+	// order first walked ([pass.localsOf]).
+	locals []Local
 }
 
 // newIntrafunc prepares what these kinds read.
@@ -156,6 +165,7 @@ func newIntrafunc(in *pass) *intrafunc {
 		compiled:   make(map[string]inventory.ConfigSet),
 		held:       make(map[vocab.Code]*parts),
 		called:     make(map[inventory.SymbolID]bool),
+		localAt:    make(map[inventory.SymbolID]int),
 	}
 	for _, code := range []vocab.Code{
 		vocab.UnusedParameter, vocab.UnusedReceiver, vocab.UnusedResult, vocab.UnreachableStatement,
@@ -436,19 +446,30 @@ func (g *intrafunc) read(config int, one *Configured, files []typedFile) error {
 }
 
 // discarding records the callee position of a call that drops every result,
-// which the graph's call edge from that position names as discard-result.
+// which the graph's call edge from that position names as discard-result,
+// and of one that drops some results and reads the others, with the
+// indexes it drops, which that edge names.
 func (g *intrafunc) discarding(one *Configured, site *callSite) error {
-	if !site.discardsAll() {
+	dropped := site.dropped()
+	if !site.discardsAll() && len(dropped) == 0 {
 		return nil
 	}
 	at, err := one.Resolve.Render(calleeName(site.call.Fun).Pos())
 	if err != nil {
 		return err
 	}
-	if g.discarded == nil {
-		g.discarded = map[string]bool{}
+	key := SiteKey(at.Filename, at.Line, at.Column)
+	if site.discardsAll() {
+		if g.discarded == nil {
+			g.discarded = map[string]bool{}
+		}
+		g.discarded[key] = true
+		return nil
 	}
-	g.discarded[SiteKey(at.Filename, at.Line, at.Column)] = true
+	if g.dropped == nil {
+		g.dropped = map[string][]uint32{}
+	}
+	g.dropped[key] = dropped
 	return nil
 }
 
@@ -812,8 +833,10 @@ func (g *intrafunc) resultsOf(c int, w *walk, fn *walked, held *parts) error {
 				return err
 			}
 			name, described := resultName(field, offset, index, count)
-			held.hold(c, w.one, position, fn.id, newPart(vocab.UnusedResult, symbol.Ref, resultSubject, name, site,
-				resultSubject+" "+described+" of "+namedSymbol(symbol)+" is discarded at every call site"))
+			found := newPart(vocab.UnusedResult, symbol.Ref, resultSubject, name, site,
+				resultSubject+" "+described+" of "+namedSymbol(symbol)+" is discarded at every call site")
+			found.result = index + 1
+			held.hold(c, w.one, position, fn.id, found)
 		}
 		at += names
 	}
@@ -869,6 +892,23 @@ func (s *callSite) discardsAll() bool {
 		return true
 	}
 	return false
+}
+
+// dropped is the indexes of the results a call drops while it reads the
+// others: the blank targets of an assignment whose whole right side the
+// call is and that names one target per result, some of them not blank.
+func (s *callSite) dropped() []uint32 {
+	parent, isAssign := s.parent.(*ast.AssignStmt)
+	if !isAssign || len(parent.Rhs) != 1 || parent.Rhs[0] != s.call || len(parent.Lhs) < 2 || s.discardsAll() {
+		return nil
+	}
+	var out []uint32
+	for i, lhs := range parent.Lhs {
+		if name, isName := lhs.(*ast.Ident); isName && name.Name == blankName {
+			out = append(out, uint32(i))
+		}
+	}
+	return out
 }
 
 // uses reports whether the call uses the result at one index of a signature

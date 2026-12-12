@@ -236,6 +236,7 @@ func (c *canon) edge(e *Edge) map[string]any {
 		keyKind: e.Kind, "use": e.Use, "tier": e.Tier,
 		"when": sorted(e.When), "gives": sorted(e.Gives),
 		keyReason: c.names[e.Reason], keySite: c.site(e.Site), "test": e.Test,
+		"discards": sorted(e.Discards),
 	}
 }
 
@@ -254,7 +255,7 @@ func (c *canon) candidate(k *Candidate) map[string]any {
 	condition := make([]any, len(k.Condition))
 	for i, p := range k.Condition {
 		uses := sorted(p.Uses)
-		condition[i] = map[string]any{"op": p.Op, "uses": uses}
+		condition[i] = map[string]any{"op": p.Op, "uses": uses, "result": p.Result}
 	}
 	subject := map[string]any{keyNode: k.Subject.Node}
 	if k.Subject.Part != nil {

@@ -231,7 +231,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		t.Fatalf("Setup: liveness.Merge(%s): %v", doc.Target.Path, err)
 	}
 	arriving := make(map[inventory.SymbolID]bool)
-	locals := make(map[inventory.Offset]bool)
+	locals := make(map[inventory.Offset]string)
 	for i := range per {
 		program, err := exempt.NewProgram(&exempt.Loaded{
 			Result:     per[i].Result,
@@ -259,7 +259,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 			arriving[id] = true
 		}
 		for j := range computed.Locals {
-			locals[computed.Locals[j].Declared] = true
+			locals[computed.Locals[j].Declared] = computed.Locals[j].Class
 		}
 	}
 	if len(loadedConsumers) > 0 {

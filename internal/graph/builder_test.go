@@ -289,7 +289,7 @@ func TestTheCanonicalEncodingIsPinned(t *testing.T) {
 	if !bytes.Equal(got, bytes.TrimSuffix(want, []byte("\n"))) {
 		t.Errorf("canonical encoding\n%s\nwant\n%s", got, want)
 	}
-	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "7ee29a6371cc19ccd2daebb218858a328713a05576a02e0d17a8742b3cf13a61" {
+	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "02c268e5328f614bd76f8c1d10cbd9448e3cbf92483114d6a736720257fac02c" {
 		t.Errorf("digest %x", digest)
 	}
 }

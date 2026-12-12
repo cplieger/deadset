@@ -20,7 +20,8 @@ type record struct {
 // the target-relative path it names, its reason and mechanism, and the
 // host's index of it. Solve resolves it by code, ref and path before the
 // pass is seeded: a declaration code binds every node carrying the ref with
-// a span in the path, as an exact mark; any other code binds the candidates
+// a span in the path, as an exact mark, which withholds the candidates of the
+// code the ref names too ([Result.PartRef]); any other code binds the candidates
 // of that code sited in the path whose node, or whose part, carries the ref.
 // A record that resolves to nothing is a mark that binds nothing.
 func (c *Core) Record(code, ref, path, reason, mechanism string, index int) {
@@ -30,7 +31,9 @@ func (c *Core) Record(code, ref, path, reason, mechanism string, index int) {
 	})
 }
 
-// detailRef is the detail key a part candidate names its own ref under.
+// detailRef is the detail key a candidate names the ref its finding is
+// reported under, where that is not its node's own: a part's ref, or the
+// enclosing declaration's ref of a declaration a function body makes.
 const detailRef = "ref"
 
 // resolveRecords turns each record into a mark on what it names.
@@ -138,14 +141,11 @@ func (r *Result) Held(ref string) bool {
 	return false
 }
 
-// PartRef is the ref a part candidate names its part by, empty for a
-// candidate about a node.
+// PartRef is the ref a candidate's finding is reported under where that is
+// not its node's own: a part's, or the enclosing declaration's of a
+// declaration a function body makes. It is empty for any other candidate.
 func (r *Result) PartRef(candidate int) string {
-	k := &r.c.cands[candidate]
-	if k.part == nil {
-		return ""
-	}
-	return r.detail(k, detailRef)
+	return r.detail(&r.c.cands[candidate], detailRef)
 }
 
 // Clone is an unsolved copy of the core, which a baseline write solves once

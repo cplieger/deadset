@@ -21,13 +21,9 @@ func TestEveryGapLedgerRowHasItsOwner(t *testing.T) {
 	}
 }
 
-// A local declaration is told by its name; an ambient one by its file or
-// its block.
-func TestShapesTellLocalAndAmbientDeclarations(t *testing.T) {
+// An ambient declaration is told by its file or its block.
+func TestShapesTellAmbientDeclarations(t *testing.T) {
 	t.Parallel()
-	if !local("go://example.com/target#constants", "main.go", "unused") || local("go://example.com/target#busy.Pause", "busy.go", "busy.Pause") || local("go://example.com/target#x", "x.go", "") {
-		t.Error("local misreads a Go declaration")
-	}
 	for _, c := range []struct{ ref, site string }{
 		{"ts://@example/target/views.d.mts#spare", "views.d.mts"},
 		{"ts://@example/target/main.ts#global.Window.chrome", "main.ts"},

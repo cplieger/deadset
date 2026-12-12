@@ -93,30 +93,18 @@ func (f *finding) add(line int, confidence string, root, deletable bool) {
 // gaps is, per language, each ledger row that owes codes its front end's
 // graph does not emit yet, and those codes.
 var gaps = map[string]map[string]string{
-	string(vocab.Go): {
-		"p4-go-artifacts-not-nodes": "DS1601 DS1602 DS1701 DS1702",
-		"p4-ds1502-module-scope":    "DS1502",
-		"p4-ds1403-per-result":      "DS1403",
-	},
 	string(vocab.TS): {
 		"p4-ts-emitter-codes": "DS1004 DS1301 DS1401 DS1403 DS1404 DS1405 DS1406 DS1501 DS1503 DS1601 DS1602 DS1701 DS1702",
 	},
 }
 
-// The stage-5 checkpoints that owe the Go and the TypeScript emission.
-const (
-	goOwner = "5.3c"
-	tsOwner = "5.3d"
-)
+// tsOwner is the stage-5 checkpoint that owes the TypeScript emission.
+const tsOwner = "5.3d"
 
 // owners is the checkpoint that owes each ledger row's emission.
 var owners = map[string]string{
-	"p4-go-artifacts-not-nodes": goOwner,
-	"p4-ds1502-module-scope":    goOwner,
-	"p4-ds1403-per-result":      goOwner,
-	"p4-go-local-declarations":  goOwner,
-	"p4-ts-emitter-codes":       tsOwner,
-	"p4-ts-ambient-candidates":  tsOwner,
+	"p4-ts-emitter-codes":      tsOwner,
+	"p4-ts-ambient-candidates": tsOwner,
 }
 
 // gapOf is the ledger row that owes code in language's graph, or empty.
@@ -284,6 +272,15 @@ func Compare(target, language string, report []byte, decls []Declaration, r *cor
 		return nil, err
 	}
 	findings := r.Findings()
+	for i := range findings {
+		// A declaration a function body makes is reported under its
+		// enclosing declaration's ref, as the report names it.
+		if f := &findings[i]; f.Part == nil {
+			if named := r.PartRef(f.Candidate); named != "" {
+				f.Ref = graph.Text(named)
+			}
+		}
+	}
 	got, componentOf := coreFindings(findings, off)
 	candidates := map[string][]core.Finding{}
 	for i := range findings {

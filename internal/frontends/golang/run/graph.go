@@ -14,6 +14,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
@@ -129,9 +130,12 @@ func (n *names) of(s string) graph.Name {
 	return n.at[str]
 }
 
-// emission is one run's graph as it is assembled.
+// emission is one run's graph as it is assembled. Its m is the merged
+// matrix with the constants and types function bodies declare added to its
+// declarations.
 type emission struct {
 	f         *Findings
+	m         *liveness.Merged
 	frags     map[fragKey]*fragOut
 	generated map[string]bool
 	digests   map[string]string
@@ -177,12 +181,17 @@ type unseenCode struct {
 }
 
 func newEmission(f *Findings) *emission {
-	e := &emission{
-		f: f, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{}, listings: map[string]string{},
-		ids: make(map[inventory.SymbolID]int, len(f.Merged.Symbols)), nconfig: len(f.Configurations),
+	m := *f.Merged
+	m.Symbols = slices.Clip(m.Symbols)
+	for i := range f.Result.Locals {
+		m.Symbols = append(m.Symbols, f.Result.Locals[i].Symbol)
 	}
-	for i := range f.Merged.Symbols {
-		e.ids[f.Merged.Symbols[i].ID] = i
+	e := &emission{
+		f: f, m: &m, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{}, listings: map[string]string{},
+		ids: make(map[inventory.SymbolID]int, len(m.Symbols)), nconfig: len(f.Configurations),
+	}
+	for i := range m.Symbols {
+		e.ids[m.Symbols[i].ID] = i
 	}
 	return e
 }
@@ -191,10 +200,11 @@ func newEmission(f *Findings) *emission {
 func pkgOf(s *inventory.Symbol) string { return cmp.Or(s.PkgPath, ".") }
 
 // refOf is the public ref a symbol's node carries. A blank declaration
-// shares its container's ref, so it carries its own identity instead: one
-// ref, one fate would otherwise hold the container live through it.
+// and a declaration a function body makes share their container's ref, so
+// each carries its own identity instead: one ref, one fate would otherwise
+// hold the container live through it.
 func refOf(s *inventory.Symbol) string {
-	if s.Blank {
+	if s.Blank || s.Local {
 		return string(s.ID)
 	}
 	return s.Ref
@@ -223,10 +233,10 @@ func (e *emission) frag(k fragKey) *fragOut {
 // at is the fragment and place of a symbol under configuration c, or nil.
 func (e *emission) at(id inventory.SymbolID, c int) (fo *fragOut, place int) {
 	i, ok := e.ids[id]
-	if !ok || !e.f.Merged.Symbols[i].Configs.Has(c) {
+	if !ok || !e.m.Symbols[i].Configs.Has(c) {
 		return nil, 0
 	}
-	return e.frags[fragKey{pkg: pkgOf(&e.f.Merged.Symbols[i]), config: c}], i
+	return e.frags[fragKey{pkg: pkgOf(&e.m.Symbols[i]), config: c}], i
 }
 
 func (e *emission) collect() error {
@@ -243,7 +253,7 @@ func (e *emission) collect() error {
 		e.capped = append(e.capped, one.Facts.Caps())
 		e.unseenBy = append(e.unseenBy, unseenOf(one.Result, scope.RootOf(e.f.Root)))
 	}
-	m := e.f.Merged
+	m := e.m
 	for i := range m.Symbols {
 		for _, c := range e.configs(&m.Symbols[i]) {
 			fo := e.frag(fragKey{pkg: pkgOf(&m.Symbols[i]), config: c})
@@ -268,21 +278,54 @@ func (e *emission) collect() error {
 	e.testedBy()
 	e.typeErrors()
 	e.packageFiles()
+	e.localUses()
 	return nil
+}
+
+// localUses writes, for each constant and type a function body declares
+// that the body names outside its own specification, an edge from the
+// enclosing declaration, and, for one an exemption class retains, an edge
+// at tier exemption: reference counting inside the body decides it, so one
+// only another unnamed one names is named.
+func (e *emission) localUses() {
+	for i := range e.f.Result.Locals {
+		l := &e.f.Result.Locals[i]
+		if !l.Used && l.Retained == "" {
+			continue
+		}
+		use, tier, reason := graph.UseRead, graph.TierCaller, reasonReference
+		if l.Symbol.Kind == inventory.KindType {
+			use = graph.UseType
+		}
+		if !l.Used {
+			use, tier, reason = graph.UseOther, graph.TierExemption, l.Retained
+		}
+		for _, c := range e.configs(&l.Symbol) {
+			to, ti := e.at(l.Symbol.ID, c)
+			from, fi := e.at(l.Symbol.Parents[0], c)
+			if to == nil || from != to {
+				continue
+			}
+			from.add(&graph.Edge{
+				From: graph.Local(from.local[fi]), To: graph.Local(to.local[ti]), Kind: graph.EdgeRuntime, Use: use, Tier: tier,
+				Reason: from.names.of(reason), Test: l.Symbol.InTestFile,
+			})
+		}
+	}
 }
 
 // packageFiles links every declaration of a package no import reaches to
 // each of the package's files: a file falls with its package only when no
 // declaration of the package is live.
 func (e *emission) packageFiles() {
-	m := e.f.Merged
+	m := e.m
 	for _, fo := range e.frags {
 		var files, decls []uint32
 		for _, i := range fo.symbols {
 			switch s := &m.Symbols[i]; {
 			case s.Kind == inventory.KindFile && e.f.Result.Unimported[s.ID]:
 				files = append(files, fo.local[i])
-			case s.Kind != inventory.KindFile && s.Kind != inventory.KindPackage:
+			case s.Kind != inventory.KindFile && s.Kind != inventory.KindPackage && !s.Local:
 				decls = append(decls, fo.local[i])
 			}
 		}
@@ -343,8 +386,8 @@ func (e *emission) withMembers(ids []inventory.SymbolID) []inventory.SymbolID {
 		skipped[id] = true
 	}
 	out := slices.Clone(ids)
-	for i := range e.f.Merged.Symbols {
-		s := &e.f.Merged.Symbols[i]
+	for i := range e.m.Symbols {
+		s := &e.m.Symbols[i]
 		for m := s; m != nil && innerMember(m.Kind) && len(m.Parents) == 1 && !skipped[s.ID]; {
 			if skipped[m.Parents[0]] {
 				out = append(out, s.ID)
@@ -354,7 +397,7 @@ func (e *emission) withMembers(ids []inventory.SymbolID) []inventory.SymbolID {
 			if !ok {
 				break
 			}
-			m = &e.f.Merged.Symbols[j]
+			m = &e.m.Symbols[j]
 		}
 	}
 	return out
@@ -376,14 +419,14 @@ func compareQuestions(a, b graph.Question) int {
 // references, which it names as support.
 func (e *emission) testedBy() {
 	e.tested, e.supports = map[inventory.SymbolID][]string{}, map[inventory.SymbolID][]string{}
-	for ri := range e.f.Merged.References {
-		r := &e.f.Merged.References[ri]
+	for ri := range e.m.References {
+		r := &e.m.References[ri]
 		i, ok := e.ids[r.To]
 		f, from := e.ids[r.From]
-		if !ok || !from || (!e.f.Merged.Symbols[f].InTestFile && !e.f.Merged.Symbols[f].TestSupport) {
+		if !ok || !from || (!e.m.Symbols[f].InTestFile && !e.m.Symbols[f].TestSupport) {
 			continue
 		}
-		s := &e.f.Merged.Symbols[i]
+		s := &e.m.Symbols[i]
 		switch {
 		case !s.InTestFile && !s.TestSupport && !slices.Contains(e.tested[r.From], refOf(s)):
 			e.tested[r.From] = append(e.tested[r.From], refOf(s))
@@ -431,8 +474,8 @@ func unseenOf(r *load.Result, root scope.Root) unseenCode {
 // reaches, and, for a command it cannot list, the whole target.
 func (e *emission) unreadOf() {
 	pkgAt := map[string]string{}
-	for i := range e.f.Merged.Symbols {
-		if s := &e.f.Merged.Symbols[i]; s.File != "" {
+	for i := range e.m.Symbols {
+		if s := &e.m.Symbols[i]; s.File != "" {
 			pkgAt[dirOf(s.File)] = pkgOf(s)
 		}
 	}
@@ -503,7 +546,7 @@ func compareUnread(n *names, a, b *graph.Unread) int {
 // number sorts a fragment's symbols into the canonical order and gives
 // each its local id; two symbols with one key share a node.
 func (e *emission) number(fo *fragOut) {
-	m := e.f.Merged
+	m := e.m
 	key := func(i int) (string, int, string, string) {
 		s := &m.Symbols[i]
 		if s.Pos.Line == 0 {
@@ -540,7 +583,7 @@ func (e *emission) endpoint(from, to *fragOut, i int) graph.Endpoint {
 	}
 	return graph.Endpoint{Remote: &graph.Remote{
 		Language: from.names.of(goLanguage), Package: from.names.of(to.key.pkg),
-		Reading: from.names.of(e.f.Configurations[to.key.config].ID), Ref: from.names.of(refOf(&e.f.Merged.Symbols[i])),
+		Reading: from.names.of(e.f.Configurations[to.key.config].ID), Ref: from.names.of(refOf(&e.m.Symbols[i])),
 	}}
 }
 
@@ -608,13 +651,13 @@ func siteOf(fo *fragOut, path string, line, column int) *graph.Site {
 // references writes every reference: an edge from the declaration that makes
 // it, or, for a loaded consumer's, a root on its target.
 func (e *emission) references() {
-	for ri := range e.f.Merged.References {
-		r := &e.f.Merged.References[ri]
+	for ri := range e.m.References {
+		r := &e.m.References[ri]
 		for _, c := range r.Configs.Indexes() {
 			e.reference(r, c)
 		}
 	}
-	for _, use := range e.f.Merged.Uncalled.Uses {
+	for _, use := range e.m.Uncalled.Uses {
 		for c := range e.nconfig {
 			from, fi := e.at(use.From, c)
 			to, ti := e.at(use.To, c)
@@ -650,16 +693,21 @@ func (e *emission) reference(r *facts.Reference, c int) {
 		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: to.names.of(reasonAssertion)})
 		return
 	}
-	if fs, ts := &e.f.Merged.Symbols[e.ids[r.From]], &e.f.Merged.Symbols[e.ids[r.To]]; test && (fs.InTestFile || fs.TestSupport) && !ts.InTestFile {
+	if fs, ts := &e.m.Symbols[e.ids[r.From]], &e.m.Symbols[e.ids[r.To]]; test && (fs.InTestFile || fs.TestSupport) && !ts.InTestFile {
 		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactTest}, Reason: to.names.of(reasonTestReference)})
 	}
 	kind, use := edgeOf(r.Kind)
-	if use == graph.UseCall && e.f.Result.Discarded[findings.SiteKey(r.Pos.Filename, r.Pos.Line, r.Pos.Column)] {
-		use = graph.UseDiscardResult
+	var dropped []uint32
+	if use == graph.UseCall {
+		key := findings.SiteKey(r.Pos.Filename, r.Pos.Line, r.Pos.Column)
+		if e.f.Result.Discarded[key] {
+			use = graph.UseDiscardResult
+		}
+		dropped = e.f.Result.Dropped[key]
 	}
 	from.add(&graph.Edge{
 		From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: kind, Use: use, Tier: graph.TierCaller,
-		Reason: from.names.of(reasonReference), Test: test, Site: siteOf(from, r.Pos.Filename, r.Pos.Line, r.Pos.Column),
+		Reason: from.names.of(reasonReference), Test: test, Site: siteOf(from, r.Pos.Filename, r.Pos.Line, r.Pos.Column), Discards: dropped,
 	})
 }
 
@@ -673,7 +721,7 @@ func (e *emission) rootsOf() {
 			yielded[e.f.Exemptions[i].ID] = true
 		}
 	}
-	for _, r := range e.f.Merged.Roots {
+	for _, r := range e.m.Roots {
 		if r.Kind == roots.RootBlank && (yielded[r.ID] || e.f.Result.Shapes[r.ID].Assertion) {
 			continue
 		}
@@ -719,7 +767,7 @@ func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 	case x.Class == generatedClass:
 		give = graph.FactGenerated
 	}
-	for _, c := range e.configs(&e.f.Merged.Symbols[i]) {
+	for _, c := range e.configs(&e.m.Symbols[i]) {
 		to, ti := e.at(x.ID, c)
 		if x.Confidence == vocab.Possible {
 			to.caps[ti] = append(to.caps[ti], graph.Cap{Class: to.names.of(string(vocab.Possible)), Row: to.names.of(x.Class)})
@@ -736,7 +784,7 @@ func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 			}
 			from.add(&graph.Edge{
 				From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
-				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.f.Merged.Symbols[fi].InTestFile,
+				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.m.Symbols[fi].InTestFile,
 			})
 		}
 	}
@@ -751,7 +799,7 @@ func (e *emission) capsOf() {
 		if !ok {
 			return
 		}
-		for _, c := range e.configs(&e.f.Merged.Symbols[i]) {
+		for _, c := range e.configs(&e.m.Symbols[i]) {
 			fo, at := e.at(id, c)
 			fo.caps[at] = append(fo.caps[at], graph.Cap{Class: fo.names.of(string(vocab.Possible)), Row: fo.names.of(row)})
 		}
@@ -800,9 +848,9 @@ func (e *emission) marksOf() {
 		if !ok {
 			continue
 		}
-		for _, c := range e.configs(&e.f.Merged.Symbols[i]) {
+		for _, c := range e.configs(&e.m.Symbols[i]) {
 			fo, at := e.at(id, c)
-			site := siteOf(fo, cmp.Or(rec.Site.Path, e.f.Merged.Symbols[i].Pos.Filename), max(rec.Site.Line, 1), 1)
+			site := siteOf(fo, cmp.Or(rec.Site.Path, e.m.Symbols[i].Pos.Filename), max(rec.Site.Line, 1), 1)
 			if site == nil {
 				continue
 			}
@@ -981,7 +1029,7 @@ func dedupe[T any](xs []T, key func(T) string) []T {
 func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candidate) {
 	nodes = make([]graph.Node, 0, len(fo.symbols))
 	for id, i := range fo.symbols {
-		s := &e.f.Merged.Symbols[i]
+		s := &e.m.Symbols[i]
 		n := e.node(fo, i, uint32(id))
 		nodes = append(nodes, n)
 		site := siteOf(fo, s.Pos.Filename, s.Pos.Line, s.Pos.Column)
@@ -1010,6 +1058,11 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	}
 	if s.Kind == inventory.KindFile {
 		cand(vocab.FileNeverImported, nil, graph.Predicate{Op: graph.OpDead})
+		return out
+	}
+	if s.Local {
+		details := []graph.Detail{{Key: fo.names.of("ref"), Value: fo.names.of(s.Ref)}, {Key: fo.names.of("name"), Value: fo.names.of(s.Name)}}
+		cand(vocab.UnusedUnexported, details, graph.Predicate{Op: graph.OpDead})
 		return out
 	}
 	sh := e.f.Result.Shapes[s.ID]
@@ -1087,7 +1140,11 @@ func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 		condition := []graph.Predicate{{Op: graph.OpAlways}}
 		if p.Code == vocab.UnusedResult {
 			details = append(details, graph.Detail{Key: fo.names.of("signature-free"), Value: fo.names.of("true")})
-			condition = []graph.Predicate{{Op: graph.OpResultsDiscarded}, {Op: graph.OpCallersComplete}}
+			discarded := graph.Predicate{Op: graph.OpResultsDiscarded}
+			if index, ok := p.ResultIndex(); ok {
+				discarded.Result = &index
+			}
+			condition = []graph.Predicate{discarded, {Op: graph.OpCallersComplete}}
 		}
 		span := graph.Span{Path: site.Path, Line: site.Line, EndLine: uint32(max(p.Position.EndLine, p.Position.Line)), Column: site.Column} //nolint:gosec // positions fit
 		out = append(out, graph.Candidate{
@@ -1100,7 +1157,7 @@ func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 
 // node is the node of symbol i in fo, with local id id.
 func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
-	s := &e.f.Merged.Symbols[i]
+	s := &e.m.Symbols[i]
 	n := graph.Node{ID: id, Ref: fo.names.of(refOf(s)), Kind: fo.names.of(s.Kind.String()), Generated: e.generated[s.File], Test: s.InTestFile || s.TestSupport}
 	if s.Pos.Line > 0 {
 		line := cmp.Or(s.Line, s.Pos.Line)
@@ -1111,7 +1168,7 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	}
 	n.Owner = e.owner(fo, s)
 	for _, d := range s.Dependents {
-		if j, ok := e.ids[d]; ok && pkgOf(&e.f.Merged.Symbols[j]) == fo.key.pkg {
+		if j, ok := e.ids[d]; ok && pkgOf(&e.m.Symbols[j]) == fo.key.pkg {
 			if l, ok := fo.local[j]; ok {
 				n.Dependents = append(n.Dependents, l)
 			}
@@ -1134,10 +1191,10 @@ func (e *emission) owner(fo *fragOut, s *inventory.Symbol) *uint32 {
 		if !ok {
 			continue
 		}
-		if k := e.f.Merged.Symbols[j].Kind; k == inventory.KindPackage || k == inventory.KindFile {
+		if k := e.m.Symbols[j].Kind; k == inventory.KindPackage || k == inventory.KindFile {
 			continue
 		}
-		if l, held := fo.local[j]; held && e.f.Merged.Symbols[j].Configs.Has(fo.key.config) && pkgOf(&e.f.Merged.Symbols[j]) == fo.key.pkg {
+		if l, held := fo.local[j]; held && e.m.Symbols[j].Configs.Has(fo.key.config) && pkgOf(&e.m.Symbols[j]) == fo.key.pkg {
 			return &l
 		}
 	}
@@ -1160,7 +1217,7 @@ func (e *emission) inputs(fo *fragOut, cfg *load.Configuration) graph.Inputs {
 	in := graph.Inputs{FrontEnd: graph.Text(frontEndName), Conventions: graph.Text("1"), Reusable: true}
 	var files []string
 	for _, i := range fo.symbols {
-		if f := e.f.Merged.Symbols[i].File; f != "" && !scope.Listed(files, f) {
+		if f := e.m.Symbols[i].File; f != "" && !scope.Listed(files, f) {
 			files = append(files, f)
 		}
 	}
@@ -1260,8 +1317,8 @@ func compareStr(a, b graph.Str) int {
 // answers a served RPC.
 func (e *emission) bindings() {
 	files := map[string]inventory.SymbolID{}
-	for i := range e.f.Merged.Symbols {
-		if s := &e.f.Merged.Symbols[i]; s.Kind == inventory.KindFile {
+	for i := range e.m.Symbols {
+		if s := &e.m.Symbols[i]; s.Kind == inventory.KindFile {
 			files[s.File] = s.ID
 		}
 	}

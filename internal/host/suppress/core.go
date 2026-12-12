@@ -102,8 +102,14 @@ func wouldOf(res *core.Result, f *core.Finding, withheld Withholding) Finding {
 		Code: vocab.Code(f.Code), Ref: f.Ref.Value, Path: f.Path, File: f.Path, Decl: f.Ref.Value,
 		ID: strconv.Itoa(f.Candidate), Confidence: f.Confidence, Withheld: withheld,
 	}
-	if part := res.PartRef(f.Candidate); part != "" {
-		one.Ref, one.Holder = part, f.Ref.Value
+	// A declaration a function body makes is about its enclosing declaration
+	// as a part is, and has no ref of its own.
+	switch named := res.PartRef(f.Candidate); {
+	case named == "":
+	case f.Part != nil:
+		one.Ref, one.Holder = named, f.Ref.Value
+	default:
+		one.Ref, one.Decl = named, named
 	}
 	return one
 }
