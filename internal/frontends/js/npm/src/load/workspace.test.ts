@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { FailureExit } from "../failure.ts";
 import { findWorkspace, referenceOnlyIn, type ParsedLayout } from "./workspace.ts";
 

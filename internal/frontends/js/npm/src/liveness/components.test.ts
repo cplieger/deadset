@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { contractDocument, fixture } from "../../__test-helpers__/fixtures.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
-import { componentsOf, listing, type Component } from "./components.ts";
+import { componentsOf, type Component } from "./components.ts";
 import { graphOf } from "./graph.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { matrixOf } from "./matrix.ts";
@@ -191,28 +191,12 @@ describe("the dead components of one project", () => {
 });
 
 describe("the cascade modes", () => {
-  const held = componentOf("src/types.ts#Unused");
-
   it("are the modes the configuration schema declares", () => {
     const schema = contractDocument("config.schema.json") as {
       properties: { reporters: { properties: { cascade: { enum: string[] } } } };
     };
 
     expect(schema.properties.reporters.properties.cascade.enum).toEqual(["roots", "full"]);
-  });
-
-  it("names the roots and what falls by default, and every member in full", () => {
-    if (held === undefined) {
-      throw new Error("the fixture's dead class has no component");
-    }
-
-    expect(listing(held, "roots")).toEqual({
-      roots: held.roots,
-      members: [],
-      symbolCount: 3,
-      deletableLines: 8,
-    });
-    expect(listing(held, "full").members).toEqual(held.members);
   });
 });
 

@@ -1,12 +1,4 @@
-/**
- * The findings pass over one run: the emitter table's findings with the suppressions
- * applied and the declared edges evaluated, and the stale suppressions, the totals and the
- * verdict a report carries beside them.
- */
-
-import { EXIT_CLEAN, EXIT_FINDINGS, EXIT_PENDING } from "./contract/contract.generated.ts";
 import type { AnalysisInputs } from "./analysis.ts";
-import { fails, type ResolvedConfig } from "./config.ts";
 import { evaluateEdges, type EdgeEvaluation } from "./edges.ts";
 import type { CompletedFinding, Finding } from "./finding.ts";
 import { dialsOver, reportable, withheldOf, type Withheld } from "./findings/dials.ts";
@@ -16,9 +8,7 @@ import { fileRefsOf, suppressionRef } from "./findings/self-check.ts";
 import { subjectsOf } from "./findings/subjects.ts";
 import { OUTSIDE } from "./liveness/graph.ts";
 import { positionKey } from "./position.ts";
-import { PRODUCT } from "./product.ts";
 import { declarationKey } from "./ref.ts";
-import type { Provenance } from "./suppression/baseline.ts";
 import {
   counts,
   decide,
@@ -204,28 +194,4 @@ export function findingsPass(inputs: AnalysisInputs): PassResult {
     },
     stale,
   };
-}
-
-/**
- * The exit code of a report the pass answered: pending when an evaluation holds a finding,
- * which outranks the rest because an unmerged report is not an answer; findings when a
- * suppression is stale or a finding's severity reaches the configured failing severity;
- * clean otherwise.
- */
-export function verdictOf(result: PassResult, config: ResolvedConfig): number {
-  if (result.totals.pending > 0) {
-    return EXIT_PENDING;
-  }
-  if (result.totals.staleSuppressions > 0) {
-    return EXIT_FINDINGS;
-  }
-  const failing = result.findings.some((finding) =>
-    fails(finding.severity, config.reporters.fail_on),
-  );
-  return failing ? EXIT_FINDINGS : EXIT_CLEAN;
-}
-
-/** The analyzer identity a baseline this analyzer writes names as its rows' provenance. */
-export function analyzerProvenance(version: string): Provenance {
-  return { analyzer: PRODUCT, version };
 }

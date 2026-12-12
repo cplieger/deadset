@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { componentLayer, mapperManifest, withContentMappers } from "./component-layer.ts";
 import type { Host } from "./host.ts";
 

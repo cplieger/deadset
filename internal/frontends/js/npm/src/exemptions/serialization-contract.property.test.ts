@@ -4,7 +4,7 @@ import { join } from "node:path";
 import fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
 import { readFixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";

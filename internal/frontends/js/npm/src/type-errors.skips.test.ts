@@ -1,8 +1,8 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
-import { runAnalysis, runRoots } from "./analysis.ts";
+import { runAnalysis } from "./analysis.ts";
 import { resolve } from "./resolve.ts";
 import { scopeForDir } from "./scope.ts";
 import { openEngine } from "./session.ts";
@@ -44,13 +44,6 @@ function analyzed(files: Readonly<Record<string, string>>) {
       (one) => `${one.code} ${one.symbol.ref} ${one.position.path}:${String(one.position.line)}`,
     ),
   };
-}
-
-function keptByTypeErrors(files: Readonly<Record<string, string>>): readonly string[] {
-  const { host, scope, config, provenance } = target(files);
-  return runRoots(openEngine({ collectTiming: false }), host, scope, config, provenance)
-    .roots.filter((root) => root.kind === "type-error")
-    .map((root) => root.ref);
 }
 
 describe("a type error in an own file", () => {
@@ -172,26 +165,6 @@ describe("a type error in an own file", () => {
         "DS1002 ts://./src/broken.ts#deadAbove src/broken.ts:1",
         "DS1002 ts://./src/broken.ts#deadBelow src/broken.ts:5",
         "DS1002 ts://./src/other.ts#deadInOther src/other.ts:4",
-      ]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "keeps live what the skipped unit declares and every member of a type it selects an unresolved member on",
-    () => {
-      expect(
-        keptByTypeErrors({
-          "src/main.ts": 'import { broken } from "./broken.js";\nconsole.log(broken);\n',
-          "src/parts.ts":
-            "export class Widget {\n  shown(): number {\n    return 1;\n  }\n  hidden(): number {\n    return 2;\n  }\n}\nexport class Helper {\n  run(): number {\n    return 1;\n  }\n  idle(): number {\n    return 2;\n  }\n}\n",
-          "src/broken.ts":
-            'import { Helper, Widget } from "./parts.js";\nexport function broken(widget: Widget, helper: Helper): number {\n  helper.run();\n  return widget.missing;\n}\n',
-        }),
-      ).toEqual([
-        "ts://./src/broken.ts#broken",
-        "ts://./src/parts.ts#Widget.shown",
-        "ts://./src/parts.ts#Widget.hidden",
       ]);
     },
     LOAD_TIMEOUT,

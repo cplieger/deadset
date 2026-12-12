@@ -11,7 +11,7 @@ import { CONFIG_MAX_BYTES, SETTINGS, type SettingRow } from "./contract/config.g
 import { EXEMPTION_CLASSES } from "./contract/contract.generated.ts";
 import { dotted, placeIn, pointerSegments } from "./json-document.ts";
 import { printConfig } from "./print.ts";
-import { resolve, resolvePartial } from "./resolve.ts";
+import { resolve } from "./resolve.ts";
 import { firstRefusal } from "./schema.ts";
 import { UsageError } from "./usage.ts";
 
@@ -66,11 +66,6 @@ describe("the target kind", () => {
       "target.kind is not set, it has no default and is never inferred: searched " +
         "the repository configuration (deadset.json) and the central configuration (not present)",
     );
-  });
-
-  it("is required by no question that asks none", () => {
-    expect(resolvePartial(repository({})).target.kind).toBeUndefined();
-    expect(resolvePartial({}).analysis.configurations).toEqual([]);
   });
 });
 
@@ -307,15 +302,6 @@ describe("a value the closed key list constrains", () => {
       'deadset.json: exemptions.disabled[1]: "Template Field" is not one of ' +
         EXEMPTION_CLASSES.map((row) => JSON.stringify(row.class)).join(", "),
     );
-  });
-
-  it("refuses an exemption class outside the vocabulary where no target kind is asked", () => {
-    expect(
-      refusedPlace(
-        refusal(() => resolvePartial(repository({ exemptions: { disabled: ["no-such-class"] } })))
-          .message,
-      ),
-    ).toBe("exemptions.disabled[0]");
   });
 
   it.each([
@@ -616,22 +602,4 @@ describe("the Contract's refused configuration documents", () => {
       negatives("contract/config.schema.json").filter((row) => !placeOf(row).read),
     ).not.toEqual([]);
   });
-
-  it.each(negatives("contract/config.schema.json"))(
-    "answers $file as its language reads it",
-    (row) => {
-      const inputs = repository(negativeDocument(row.file));
-      const { place, read } = placeOf(row);
-      if (!read) {
-        expect(() => resolvePartial(inputs)).not.toThrow();
-        return;
-      }
-      const at = refusedPlace(refusal(() => resolvePartial(inputs)).message);
-
-      expect(
-        at === place || at.startsWith(`${place}.`) || at.startsWith(`${place}[`),
-        `${at} is at or inside ${place}`,
-      ).toBe(true);
-    },
-  );
 });

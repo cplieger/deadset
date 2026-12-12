@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Symbol as TSSymbol } from "@typescript/native/sync";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "../src/node-host.ts";
 import { discoverProjects, isTargetConfiguration, type Discovery } from "../src/load/discover.ts";
 import type { Inventory } from "../src/inventory.ts";
 import { runDirectories } from "../src/entries/run-directories.ts";

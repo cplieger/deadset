@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "../src/node-host.ts";
 import { targetConfigFiles, writeProject } from "./projects.ts";
 import { configurationFiles } from "../src/entries/configuration-files.ts";
 import { projectNeeds } from "../src/dependencies.ts";

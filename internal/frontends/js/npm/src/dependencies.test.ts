@@ -23,7 +23,6 @@ function hostWith(files: Readonly<Record<string, string>>): Host {
     readDirectory: () => [],
     kindOf: () => "absent",
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },

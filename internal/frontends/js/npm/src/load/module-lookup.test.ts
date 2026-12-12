@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { dependencySpecifiers, installedPackage, manifestsAbove } from "./module-lookup.ts";
 
 const HOST = nodeHost();

@@ -1,9 +1,7 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { nodeHost } from "../bin/node-host.ts";
 import type { ResolvedConfig } from "../src/config.ts";
 import { resolve } from "../src/resolve.ts";
-import { run, type Writer } from "../src/run.ts";
 import type { CompletedFinding } from "../src/finding.ts";
 import { emitterInputOf, findingsOf } from "./emitter-input.ts";
 import { writeProject } from "./projects.ts";
@@ -61,59 +59,6 @@ export function isolatedFiles(files: Readonly<Record<string, string>>): Record<s
         : text,
     ]),
   );
-}
-
-/**
- * Each open retention `print-retained` prints for an application tree written from
- * `files` under the default configuration, serialization-contract on, as `<member> <site>
- * <detail>`, the tree removed afterwards. A `deadset.json` among `files` replaces the
- * default one; the integration tests of each test family read their own rule's shapes
- * through it, so the open retention the isolated tests switch off stays pinned.
- */
-export function openRetained(files: Readonly<Record<string, string>>): readonly string[] {
-  const root = writeProject({
-    "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
-    "deadset.json": JSON.stringify({ target: { kind: "application" } }),
-    ...files,
-  });
-  try {
-    let out = "";
-    const writer: Writer = {
-      write: (text) => {
-        out += text;
-      },
-    };
-    const code = run(
-      ["print-retained", `--target=${root}`],
-      writer,
-      { write: () => undefined },
-      nodeHost(),
-    );
-    if (code !== 0) {
-      throw new Error(`print-retained exited ${String(code)}`);
-    }
-    // A line is the declaration's reference and position, then each record's class, site
-    // and detail.
-    // A line is the declaration's reference and position, then each record's class, site
-    // and detail.
-    return out
-      .split("\n")
-      .map((line) => line.split("\t"))
-      .flatMap(([id = "", , ...records]) =>
-        Array.from({ length: Math.floor(records.length / 3) }, (_one, at) =>
-          records.slice(at * 3, at * 3 + 3),
-        )
-          .filter(
-            ([kind, , detail]) =>
-              kind === "serialization-contract" && detail?.startsWith("open: ") === true,
-          )
-          .map(
-            ([, site, detail]) => `${id.slice(id.indexOf("#") + 1)} ${site ?? ""} ${detail ?? ""}`,
-          ),
-      );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
 }
 
 /** One finding as the differential compares it, and as it is shown. */

@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { TSCONFIG, writeProject } from "../../__test-helpers__/projects.ts";
 import { resolve } from "../resolve.ts";
 import { scopeForDir } from "../scope.ts";

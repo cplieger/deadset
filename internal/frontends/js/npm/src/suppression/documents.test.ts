@@ -4,16 +4,8 @@ import { UsageError } from "../usage.ts";
 import type { Host } from "../host.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { joinPath } from "../paths.ts";
-import { otherRows, writeBaseline } from "./baseline.ts";
-import {
-  BASELINE_FILE,
-  baselineRows,
-  IGNORE_FILE,
-  readBaseline,
-  readIgnoreFile,
-} from "./documents.ts";
+import { BASELINE_FILE, IGNORE_FILE, readBaseline, readIgnoreFile } from "./documents.ts";
 import { hasRefShape } from "../ref.ts";
-import { whole } from "../../__test-helpers__/whole.ts";
 
 /** One case of the published suppression token corpus. */
 interface CorpusCase {
@@ -40,7 +32,6 @@ function hostWith(documents: Readonly<Record<string, string>>): Host {
     readDirectory: () => [],
     kindOf: (path) => (at(path) === undefined ? "absent" : "file"),
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0-devel",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },
@@ -377,157 +368,6 @@ describe("a refused entry or document", () => {
     expect(refusalOf('{"ignore": [}')).toBe(
       `ignore ${IGNORE_FILE}:1:13: a value is expected: ` +
         "want an object carrying the ignore array, and an optional description",
-    );
-  });
-});
-
-describe("a written baseline", () => {
-  const recorded = [{ code: ENTRY.code, symbol: ENTRY.symbol, path: ENTRY.path }];
-
-  it("is read back as one bound row per recorded finding, each carrying its provenance", () => {
-    const text = whole(writeBaseline(recorded, { analyzer: "deadset-ts", version: "1.2.3" }));
-    const held = readBaseline(hostWith({ [BASELINE_FILE]: text }), ROOT, [
-      declaration(ENTRY.symbol, ENTRY.path),
-    ]);
-
-    expect(
-      held.records.map((one) => [one.code, one.symbol, one.path, one.reason, one.bound]),
-    ).toEqual([
-      [ENTRY.code, ENTRY.symbol, ENTRY.path, "recorded by deadset-ts 1.2.3", "src/lib.ts:3:1"],
-    ]);
-    expect(held.refusals).toEqual([]);
-  });
-
-  it("is the same bytes for the same findings", () => {
-    const provenance = { analyzer: "deadset-ts", version: "1.2.3" };
-
-    expect(whole(writeBaseline(recorded, provenance))).toBe(
-      whole(writeBaseline(recorded, provenance)),
-    );
-  });
-
-  it("writes the line and paragraph separators as escapes and a lone surrogate as U+FFFD", () => {
-    const kept = [
-      {
-        code: "DS1001",
-        symbol: "go://example.com/app#Unused",
-        path: "a\u2028b\u2029c.go",
-        reason: "kept \ud800 here",
-        site: { path: BASELINE_FILE, line: 2, column: 5 },
-      },
-    ];
-    const text = whole(writeBaseline(recorded, { analyzer: "deadset-ts", version: "1.2.3" }, kept));
-
-    expect(text).toContain(String.raw`"path": "a\u2028b\u2029c.go"`);
-    expect(text).toContain(`"reason": "kept \ufffd here"`);
-    expect(text).not.toMatch(/[\u2028\u2029]/u);
-  });
-
-  it("is refused where a row could carry no reason", () => {
-    expect(() => writeBaseline(recorded, { analyzer: "deadset-ts", version: "" })).toThrow(
-      /would carry no reason/u,
-    );
-    expect(() => writeBaseline(recorded, { analyzer: "", version: "1.2.3" })).toThrow(
-      /would carry no reason/u,
-    );
-    for (const missing of ["code", "symbol"] as const) {
-      expect(() =>
-        writeBaseline([{ ...ENTRY, [missing]: "" }], { analyzer: "deadset-ts", version: "1.2.3" }),
-      ).toThrow(/would carry no reason/u);
-    }
-    expect(() =>
-      writeBaseline([{ ...recorded[0], path: "" } as (typeof recorded)[number]], {
-        analyzer: "deadset-ts",
-        version: "1.2.3",
-      }),
-    ).toThrow(/would carry no reason/u);
-  });
-
-  it("keeps the other language's rows as the document held them, before its own", () => {
-    const provenance = { analyzer: "deadset-ts", version: "1.2.3" };
-    const goRow = {
-      code: "DS1001",
-      symbol: "go://example.com/app#Catalog.ResolveAlias",
-      path: "catalog.go",
-      reason: "recorded by deadset-go 1.0.0",
-    };
-    const held = JSON.stringify({
-      baseline: [
-        { ...ENTRY, reason: "recorded by deadset-ts 1.0.0" },
-        goRow,
-        { ...goRow, symbol: "go://example.com/app#other" },
-      ],
-    });
-    const written = JSON.parse(
-      whole(writeBaseline(recorded, provenance, otherRows(baselineRows(held)))),
-    ) as { baseline: unknown[] };
-
-    expect(written.baseline).toEqual([
-      goRow,
-      { ...goRow, symbol: "go://example.com/app#other" },
-      { ...recorded[0], reason: "recorded by deadset-ts 1.2.3" },
-    ]);
-  });
-
-  it("keeps a row of the other language missing its reason or its path with exactly the members it held", () => {
-    const provenance = { analyzer: "deadset-ts", version: "1.2.3" };
-    const unreasoned = { code: "DS1002", symbol: "go://example.com/app#gone", path: "main.go" };
-    const unscoped = { code: "DS1002", symbol: "go://example.com/app#left", reason: "" };
-    const written = whole(
-      writeBaseline(
-        [],
-        provenance,
-        otherRows(baselineRows(JSON.stringify({ baseline: [unreasoned, unscoped] }))),
-      ),
-    );
-
-    expect((JSON.parse(written) as { baseline: unknown[] }).baseline).toEqual([
-      unreasoned,
-      unscoped,
-    ]);
-    expect(written).toContain(JSON.stringify(unreasoned, undefined, 2).replaceAll("\n", "\n    "));
-  });
-
-  it("orders the rows by their scheme compared bytewise, a scheme no analyzer of the run reads among them", () => {
-    const provenance = { analyzer: "deadset-ts", version: "1.2.3" };
-    const protoRow = {
-      code: "DS1802",
-      symbol: "proto://acme/v1/backup.proto#BackupRequest.dry_run",
-      path: "proto/backup.proto",
-      reason: "recorded by deadset 2.0.0",
-    };
-    const goRow = { code: "DS1001", symbol: "go://example.com/app#Unused", path: "main.go" };
-    const written = JSON.parse(
-      whole(
-        writeBaseline(
-          recorded,
-          provenance,
-          otherRows(baselineRows(JSON.stringify({ baseline: [protoRow, goRow] }))),
-        ),
-      ),
-    ) as { baseline: unknown[] };
-
-    expect(written.baseline).toEqual([
-      goRow,
-      protoRow,
-      { ...recorded[0], reason: "recorded by deadset-ts 1.2.3" },
-    ]);
-  });
-
-  it("refuses to rewrite a document holding a row no record takes, of any scheme", () => {
-    expect(() =>
-      baselineRows(`{"baseline": [{"code": "DS1", "symbol": "ts://@example/app/a.ts#A"}]}`),
-    ).toThrow(UsageError);
-    expect(() =>
-      baselineRows(`{"baseline": [{"code": "DS1001", "symbol": "proto://a#B", "note": "x"}]}`),
-    ).toThrow(UsageError);
-  });
-
-  it("refuses to rewrite a document it cannot keep the other schemes' rows of", () => {
-    expect(() => baselineRows("{")).toThrow(UsageError);
-    expect(() => baselineRows(`{"ignore": []}`)).toThrow(UsageError);
-    expect(() => baselineRows(`{"baseline": [{"symbol": "go://example.com/app#x"}]}`)).toThrow(
-      UsageError,
     );
   });
 });

@@ -195,8 +195,3 @@ export function readBaseline(
 ): Suppressions {
   return readDocument(host, targetRoot, symbols, BASELINE_SHAPE);
 }
-
-/** The rows a baseline document's text holds, as written, which a baseline write reads. */
-export function baselineRows(text: string): readonly Entry[] {
-  return entriesOf(text, BASELINE_SHAPE);
-}

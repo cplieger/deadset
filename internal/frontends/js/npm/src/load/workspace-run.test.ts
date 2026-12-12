@@ -3,10 +3,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { componentFilesOf } from "../../__test-helpers__/sweep.ts";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { runAnalysis, type RunAnalysis } from "../analysis.ts";
-import type { Host } from "../host.ts";
-import { run } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine } from "../session.ts";
 import { writtenPath } from "./workspace-programs.ts";
@@ -644,23 +642,6 @@ describe("a component file of a workspace package", () => {
     ]);
     expect(opened).toEqual({ written: 0, built: 1 });
     expect(componentFilesOf(analysis.configured.flatMap((one) => one.symbols))).toEqual([]);
-  });
-
-  it("names on standard error the configuration whose component files are not read", () => {
-    const root = twoFilesForOneSpecifier();
-    writeFileSync(join(root, "deadset.json"), JSON.stringify({ target: { kind: "application" } }));
-    const err: string[] = [];
-    const host: Host = { ...nodeHost(), workingDirectory: () => root };
-    run(
-      ["analyze", "--target=.", `--report=${join(root, "report.json")}`],
-      { write: () => undefined },
-      { write: (text) => err.push(text) },
-      host,
-    );
-
-    expect(err).toContain(
-      "deadset-ts: packages/b/tsconfig.json: its component files are not read: the imports of a are read as 2 different files, which a configuration cannot state\n",
-    );
   });
 });
 

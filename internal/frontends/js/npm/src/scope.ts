@@ -1,11 +1,10 @@
 import { SCOPE_SCHEMA } from "./contract/config.generated.ts";
-import { readBoundedDocument, refuseOverBound } from "./fs/document.ts";
+import { refuseOverBound } from "./fs/document.ts";
 import type { Host } from "./host.ts";
 import { dotted, locatedFault, placeIn, readStrict, StrictJSONError } from "./json-document.ts";
-import { dirnamePath, isAbsolutePath, joinPath, resolvePath } from "./paths.ts";
+import { isAbsolutePath, joinPath, resolvePath } from "./paths.ts";
 import { MARKERS } from "./load/discover.ts";
 import { failureExit } from "./failure.ts";
-import { message } from "./product.ts";
 import { firstRefusal } from "./schema.ts";
 import { UsageError } from "./usage.ts";
 
@@ -36,20 +35,13 @@ function refusal(file: string, place: string, reason: string): UsageError {
 }
 
 /**
- * Decodes the scope document at `file`, held to the Contract's scope schema, a relative
- * path resolved against the document's own directory. A document that cannot be read or is
- * refused is a usage error, as any document the invocation names. `workspace` is read by Go consumers
- * alone: a TypeScript project resolves the target through its own compiler configuration.
+ * Decodes the text of the scope document `label` names, held to the Contract's scope
+ * schema, a relative path resolved against `dir`. A document the schema refuses is a usage
+ * error. `workspace` is read by Go consumers alone: a TypeScript project resolves the
+ * target through its own compiler configuration.
  */
-export function readScope(host: Host, file: string): Scope {
-  const absolute = resolvePath(host.workingDirectory(), file);
-  let text: string;
-  try {
-    text = readBoundedDocument(host, absolute);
-  } catch (error: unknown) {
-    throw new UsageError(`scope: ${file}: ${message(error)}`);
-  }
-  refuseOverBound(`scope: ${file}`, text);
+export function parseScope(text: string, label: string, dir: string): Scope {
+  refuseOverBound(`scope: ${label}`, text);
   let value: unknown;
   try {
     value = readStrict(text).value;
@@ -57,17 +49,16 @@ export function readScope(host: Host, file: string): Scope {
     if (!(error instanceof StrictJSONError)) {
       throw error;
     }
-    throw refusal(file, dotted(error.place), locatedFault(text, error));
+    throw refusal(label, dotted(error.place), locatedFault(text, error));
   }
   const refused = firstRefusal(SCOPE_SCHEMA, value);
   if (refused !== undefined) {
-    throw refusal(file, dotted(placeIn(value, refused.pointer, refused.member)), refused.reason);
+    throw refusal(label, dotted(placeIn(value, refused.pointer, refused.member)), refused.reason);
   }
   const declared = value as { target: DeclaredModule; consumers?: readonly DeclaredModule[] };
-  const documentDir = dirnamePath(absolute);
   const moduleOf = (module: DeclaredModule): Module => ({
     id: module.id ?? "",
-    path: isAbsolutePath(module.path) ? module.path : joinPath(documentDir, module.path),
+    path: isAbsolutePath(module.path) ? module.path : joinPath(dir, module.path),
   });
   return { target: moduleOf(declared.target), consumers: (declared.consumers ?? []).map(moduleOf) };
 }

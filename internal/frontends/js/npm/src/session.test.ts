@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isIdentifier, type Node, type SourceFile } from "@typescript/native/ast";
 import type { Snapshot, Symbol as TSSymbol, TimingInfo } from "@typescript/native/sync";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { targetConfigFiles, writeProject } from "../__test-helpers__/projects.ts";
 import type { Host } from "./host.ts";

@@ -1,4 +1,4 @@
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "../src/node-host.ts";
 import { emitterInputOver, readEmitterRun, type RunSweep } from "../src/analysis.ts";
 import { DETECTORS } from "../src/exemptions/detectors.ts";
 import type { Detectors } from "../src/exemptions/lifecycle.ts";

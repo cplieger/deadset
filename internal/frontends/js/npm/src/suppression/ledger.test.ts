@@ -438,7 +438,6 @@ function ignoreFileHost(document: string): Host {
     readDirectory: () => [],
     kindOf: (path) => (held(path) ? "file" : "absent"),
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0-devel",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },

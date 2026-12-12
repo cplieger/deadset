@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { runAnalysis, type RunAnalysis } from "./analysis.ts";
 import type { Cascade } from "./config.ts";

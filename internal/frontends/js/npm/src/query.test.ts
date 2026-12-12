@@ -9,7 +9,7 @@ import type {
   Symbol as TSSymbol,
   Type,
 } from "@typescript/native/sync";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { targetConfigFiles, writeProject } from "../__test-helpers__/projects.ts";
 import { discoverProjects } from "./load/discover.ts";
 import {

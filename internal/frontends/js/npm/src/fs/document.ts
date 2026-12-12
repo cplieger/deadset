@@ -25,7 +25,7 @@ function unreadable(label: string, reason: string): Error {
  * Contract's bound, so a larger file is never held whole and {@link refuseOverBound}
  * refuses it. A failed read throws as the host's does.
  */
-export function readBoundedDocument(host: Host, path: string): string {
+function readBoundedDocument(host: Host, path: string): string {
   return host.readFile(path, CONFIG_MAX_BYTES + 1);
 }
 

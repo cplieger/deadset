@@ -455,26 +455,6 @@ function closest(alternatives: readonly Schema[], value: unknown): Schema | unde
 }
 
 /**
- * A validator over one set of schema documents, each named as a `$ref` names it, rooted
- * at one of them: what it refuses in a value, none for an instance.
- */
-export function schemaRefusals(
-  documents: Documents,
-  root: string,
-): (value: unknown) => readonly SchemaRefusal[] {
-  const checker = new Checker(documents);
-  const top = documents[root];
-  if (top === undefined) {
-    throw new Error(`the schema set holds no document ${root}`);
-  }
-  return (value) => {
-    const found: SchemaRefusal[] = [];
-    checker.check(root, top, value, "", found);
-    return found;
-  };
-}
-
-/**
  * The refusal of `value` a reader fixes first under one schema, none for an instance. A
  * `$ref` the schema holds names a place in the schema itself.
  */

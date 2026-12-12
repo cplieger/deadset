@@ -1,12 +1,11 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
 import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
@@ -58,13 +57,6 @@ function withoutDecorator(contracts?: unknown): string {
     exemptions: { disabled: ["decorator"] },
     ts: { lifecycle_contracts: contracts ?? own.ts.lifecycle_contracts },
   });
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
 }
 
 describe("framework-lifecycle", () => {
@@ -476,19 +468,5 @@ describe("a class the platform's custom-element registry defines", () => {
     );
 
     expect(deadNames(swept)).toEqual(["ByDecoy.connectedCallback"]);
-  });
-});
-
-describe("print-retained over a project whose classes are a framework's components", () => {
-  it("prints each lifecycle member with what makes its class a component, and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/framework-lifecycle.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "framework-lifecycle.retained.txt"));
   });
 });

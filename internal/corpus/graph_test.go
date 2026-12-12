@@ -2,6 +2,7 @@ package corpus_test
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -201,9 +202,13 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 }
 
 // emitRendered is emitGraph over a fixture rendered into dir with options,
-// the analyzer run with env added to its environment.
+// the analyzer run with env added to its environment; the TS worker takes the
+// request in place of options and env.
 func emitRendered(t *testing.T, dir string, options []string, language string, env []string) (*emitted, error) {
 	t.Helper()
+	if language == string(vocab.TS) {
+		return fold(language, "", func(b *graph.Builder) error { return runWorker(t, dir, options, b) })
+	}
 	transfer := filepath.Join(dir, "graph.frames")
 	args := append([]string{"analyze"}, options...)
 	args = append(args, "--report="+filepath.Join(dir, "report.json"), "--graph-transfer="+transfer)
@@ -212,35 +217,91 @@ func emitRendered(t *testing.T, dir string, options []string, language string, e
 		if code != vocab.ExitClean && code != vocab.ExitFindings {
 			return nil, fmt.Errorf("analyze: exit %d: %s", code, stderr)
 		}
-		return foldTransfer(transfer, language)
-	}
-	cmd := exec.CommandContext(t.Context(), commands[language], args...)
-	cmd.Dir = dir
-	cmd.Env = slices.Concat(cmd.Environ(), corpus.HostEnvironment, env)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		var exit *exec.ExitError
-		if !errors.As(err, &exit) || (exit.ExitCode() != vocab.ExitClean && exit.ExitCode() != vocab.ExitFindings) {
-			return nil, fmt.Errorf("analyze: %w: %s", err, stderr.String())
+	} else {
+		cmd := exec.CommandContext(t.Context(), commands[language], args...)
+		cmd.Dir = dir
+		cmd.Env = slices.Concat(cmd.Environ(), corpus.HostEnvironment, env)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || (exit.ExitCode() != vocab.ExitClean && exit.ExitCode() != vocab.ExitFindings) {
+				return nil, fmt.Errorf("analyze: %w: %s", err, stderr.String())
+			}
 		}
 	}
-	return foldTransfer(transfer, language)
-}
-
-// foldTransfer reads a transfer file: frames, or for deadset-ts, whose host
-// writes text documents only, one frame payload per line.
-func foldTransfer(transfer, language string) (*emitted, error) {
 	data, err := os.ReadFile(transfer)
 	if err != nil {
 		return nil, err
 	}
-	var payloads [][]byte
-	if language == string(vocab.TS) {
-		payloads = bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n"))
-	} else if payloads, err = frontend.ReadTransfer(bytes.NewReader(data)); err != nil {
+	payloads, err := frontend.ReadTransfer(bytes.NewReader(data))
+	if err != nil {
 		return nil, err
 	}
+	return fold(language, transfer+".plan", func(b *graph.Builder) error { return frontend.Feed(b, payloads) })
+}
+
+// runWorker runs the TS worker over the rendering options name, as the host
+// does: in the target root, the scope document's paths made absolute, the
+// fixture's configuration as the configuration document.
+func runWorker(t *testing.T, dir string, options []string, b *graph.Builder) error {
+	t.Helper()
+	in := &frontend.Input{Root: dir}
+	for _, o := range options {
+		name, value, _ := strings.Cut(o, "=")
+		switch name {
+		case "--target":
+			in.Root = filepath.Join(dir, value)
+		case "--config":
+			text, err := os.ReadFile(value)
+			if err != nil {
+				return err
+			}
+			in.Config = text
+		case "--scope":
+			text, err := absoluteScope(value)
+			if err != nil {
+				return err
+			}
+			in.Scope = text
+		}
+	}
+	w := &frontend.Worker{Lang: vocab.TS, Command: commands[string(vocab.TS)], Identity: cmp.Or(os.Getenv(tsBuildVariable), "unbuilt")}
+	return w.Analyze(t.Context(), in, b)
+}
+
+// absoluteScope is the scope document at file with each module path made
+// absolute against the document's directory, as the worker reads relative
+// paths from the target root.
+func absoluteScope(file string) ([]byte, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	absolute := func(m any) {
+		if module, ok := m.(map[string]any); ok {
+			if p, ok := module["path"].(string); ok && !filepath.IsAbs(p) {
+				module["path"] = filepath.Join(filepath.Dir(file), p)
+			}
+		}
+	}
+	absolute(doc["target"])
+	if consumers, ok := doc["consumers"].([]any); ok {
+		for _, c := range consumers {
+			absolute(c)
+		}
+	}
+	return json.Marshal(doc)
+}
+
+// fold sends a transfer through feed into a builder folding each fragment
+// into a core, and solves it, the core expecting each reading the plan file
+// names; a worker writes no plan, and the core expects each reading it covers.
+func fold(language, plan string, feed func(*graph.Builder) error) (*emitted, error) {
 	c := core.New()
 	var got graphWant
 	sites := map[string][]string{}
@@ -256,7 +317,7 @@ func foldTransfer(transfer, language string) (*emitted, error) {
 		}
 		return c.Fold(f)
 	})
-	if err := frontend.Feed(b, payloads); err != nil {
+	if err := feed(b); err != nil {
 		return nil, err
 	}
 	covered, err := b.Covered()
@@ -267,16 +328,25 @@ func foldTransfer(transfer, language string) (*emitted, error) {
 		got.Coverage = append(got.Coverage, graphCoverage{Subject: e.Subject.Value, Configuration: e.Configuration.Value, State: string(e.State)})
 	}
 	c.Coverage(language, covered)
-	plan, err := os.ReadFile(transfer + ".plan")
-	if err != nil {
-		return nil, err
-	}
 	var expected []struct {
 		Subject, Configuration string
 		Consumer               bool
 	}
-	if err := json.Unmarshal(plan, &expected); err != nil {
-		return nil, err
+	if plan == "" {
+		for _, e := range covered {
+			expected = append(expected, struct {
+				Subject, Configuration string
+				Consumer               bool
+			}{e.Subject.Value, e.Configuration.Value, false})
+		}
+	} else {
+		data, err := os.ReadFile(plan)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(data, &expected); err != nil {
+			return nil, err
+		}
 	}
 	for _, e := range expected {
 		c.Expect(language, e.Subject, e.Configuration, e.Consumer)

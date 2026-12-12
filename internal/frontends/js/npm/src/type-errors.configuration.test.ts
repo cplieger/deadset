@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { runAnalysis } from "./analysis.ts";
 import { resolve } from "./resolve.ts";

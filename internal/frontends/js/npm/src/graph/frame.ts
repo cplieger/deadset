@@ -10,7 +10,7 @@
 export const MAX_FRAME = 16 << 20;
 
 /** A name that is not UTF-8, held as its bytes. */
-export interface RawBytes {
+interface RawBytes {
   readonly bytes: Uint8Array;
 }
 

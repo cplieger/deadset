@@ -9,7 +9,6 @@ import {
   isRef,
   nameComponent,
   parameterRef,
-  readPathSegment,
   REF_EXPRESSIONS,
   REF_SHAPE,
   renderRef,
@@ -624,89 +623,6 @@ describe("one source-path segment's spelling", () => {
     expect(renderRef({ package: ".", path: "a\uD800/unit.ts" }, { of: "module" })).toBe(
       "ts://./a%ED%A0%80/unit.ts#",
     );
-  });
-
-  it.each(canonical.map((one) => [one.spelled, one.raw_hex ?? "", one.reason] as const))(
-    "reads %s as the bytes %s",
-    (spelled, hex) => {
-      expect(Buffer.from(readPathSegment(spelled) ?? []).toString("hex")).toBe(hex);
-    },
-  );
-
-  it.each(
-    segments.filter((one) => !one.canonical).map((one) => [one.spelled, one.reason] as const),
-  )("reads %j as the spelling of no segment: %s", (spelled) => {
-    expect(readPathSegment(spelled)).toBeUndefined();
-  });
-
-  it("reads a segment holding a lone surrogate, which no encoder writes, as the spelling of none", () => {
-    expect(readPathSegment("a\uD800")).toBeUndefined();
-  });
-
-  it("keeps a byte run as itself exactly where a strict UTF-8 decoder reads a character", () => {
-    // Every run of up to four bytes over each boundary of RFC 3629's table, with `a` kept
-    // and DEL, the C1 controls and the no-break space escaped; Node's fatal TextDecoder is
-    // the oracle.
-    const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-    const leads = [
-      0x61, 0x7f, 0x80, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xe1, 0xec, 0xed, 0xee, 0xef, 0xf0,
-      0xf1, 0xf3, 0xf4, 0xf5, 0xff,
-    ];
-    const trails = [0x61, 0x7f, 0x80, 0x8f, 0x90, 0x9f, 0xa0, 0xbf, 0xc0];
-    const escape = (byte: number) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
-    const encoded = (point: number): boolean => point >= 0x7f && point <= 0xa0;
-    const decoded = (bytes: Uint8Array): string | undefined => {
-      try {
-        return strict.decode(bytes);
-      } catch {
-        return undefined;
-      }
-    };
-    const oracle = (bytes: Uint8Array): string => {
-      let out = "";
-      for (let at = 0; at < bytes.length;) {
-        let length = 1;
-        let read: string | undefined;
-        for (; length <= 4 && at + length <= bytes.length; length += 1) {
-          read = decoded(bytes.subarray(at, at + length));
-          if (read !== undefined) {
-            break;
-          }
-        }
-        if (read === undefined) {
-          out += escape(bytes[at] ?? 0);
-          at += 1;
-        } else if (encoded(read.codePointAt(0) ?? 0)) {
-          out += Array.from(bytes.subarray(at, at + length), escape).join("");
-          at += length;
-        } else {
-          out += read;
-          at += length;
-        }
-      }
-      return out;
-    };
-    let runs: number[][] = leads.map((lead) => [lead]);
-    const differing: string[] = [];
-    for (let size = 1; size <= 4; size += 1) {
-      for (const run of runs) {
-        const bytes = Uint8Array.from(run);
-        const hex = Buffer.from(bytes).toString("hex");
-        const spelled = oracle(bytes);
-        const allEscaped = run.map(escape).join("");
-        if (Buffer.from(readPathSegment(spelled) ?? []).toString("hex") !== hex) {
-          differing.push(`${hex}: ${spelled} not read back`);
-        }
-        if ((readPathSegment(allEscaped) !== undefined) !== (allEscaped === spelled)) {
-          differing.push(`${hex}: ${allEscaped} read against the oracle's ${spelled}`);
-        }
-      }
-      if (size < 4) {
-        runs = runs.flatMap((run) => trails.map((trail) => [...run, trail]));
-      }
-    }
-
-    expect(differing).toEqual([]);
   });
 });
 

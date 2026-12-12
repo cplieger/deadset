@@ -2,29 +2,16 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { componentFilesOf } from "../__test-helpers__/sweep.ts";
-import type { Snapshot } from "@typescript/native/sync";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
-import {
-  readEmitterRun,
-  runAnalysis,
-  runBaselineWrite,
-  runProjects,
-  runRoots,
-  runSweep,
-  unansweredCounts,
-  type RunAnalysis,
-  type RunSweep,
-} from "./analysis.ts";
+import { readEmitterRun, runAnalysis, runSweep, type RunSweep } from "./analysis.ts";
 import type { Inputs } from "./config.ts";
 import { DETECTORS } from "./exemptions/detectors.ts";
 import type { Detector, Detectors } from "./exemptions/lifecycle.ts";
 import type { TSExemptionClass } from "./exemptions/classes.ts";
-import type { Host } from "./host.ts";
 import { Unanswerable } from "./query.ts";
 import { resolve } from "./resolve.ts";
 import { scopeForDir } from "./scope.ts";
-import { FailureExit } from "./failure.ts";
 import { openEngine, type Engine } from "./session.ts";
 
 /** Writes one tree for the case, removed when the case ends. */
@@ -52,21 +39,6 @@ const PRODUCTION = { production: true };
 /** A compiler configuration holding the files its include names. */
 function including(...include: readonly string[]): string {
   return TSCONFIG.replace('"**/*.ts"', include.map((one) => JSON.stringify(one)).join(", "));
-}
-
-/** An engine whose snapshot opens no project for one configuration file. */
-function hiding(configFile: string): Engine {
-  const real = openEngine({ collectTiming: false });
-  return {
-    ...real,
-    createSnapshot: (...args) => {
-      const snapshot = real.createSnapshot(...args);
-      const short: Snapshot = Object.create(snapshot) as Snapshot;
-      short.getProjects = () =>
-        snapshot.getProjects().filter((project) => project.configFileName !== configFile);
-      return short;
-    },
-  };
 }
 
 /**
@@ -112,46 +84,6 @@ function refsOf(swept: RunSweep, ids: readonly string[]): readonly string[] {
 }
 
 describe("the projects a run composes", () => {
-  it("are the ones the matrix declares, each named by its declared identifier", () => {
-    // A derived run would open the second project too, so naming one configuration shows
-    // the run reads the declared matrix.
-    const root = writeProject({
-      "tsconfig.json": TSCONFIG.replace('"**/*.ts"', '"src/**/*.ts"'),
-      "src/main.ts": "export const value = 1;\n",
-      "broken/tsconfig.json": TSCONFIG,
-      "broken/broken.ts": "export const wrong: number = 'text';\n",
-    });
-    try {
-      const { config, provenance } = resolve({
-        repository: {
-          text: JSON.stringify({
-            target: { kind: "application" },
-            analysis: { configurations: [{ id: "app", project: "tsconfig.json" }] },
-          }),
-          label: "deadset.json",
-        },
-      });
-      const host = nodeHost();
-      const scope = scopeForDir(host, root);
-      const rooted = runRoots(
-        openEngine({ collectTiming: false }),
-        host,
-        scope,
-        config,
-        provenance,
-      );
-      const swept = runSweep(openEngine({ collectTiming: false }), host, scope, config, {
-        marked: [],
-        mode: { production: true },
-      });
-
-      expect(rooted.configurations, "the root set's configurations").toEqual(["app"]);
-      expect(swept.matrix.configurations, "the sweep's configurations").toEqual(["app"]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
   it("skip the statement a type error is in and analyze every project", () => {
     const root = writeProject({
       "tsconfig.json": TSCONFIG.replace('"**/*.ts"', '"src/**/*.ts"'),
@@ -194,189 +126,6 @@ describe("the projects a run composes", () => {
     }
   });
 
-  it("name the derived configurations the compiler could not read or load among those the run dropped", () => {
-    const root = written({
-      "tsconfig.json": including("src/**/*.ts"),
-      "src/main.ts": "export const one = 1;\n",
-      "broken/tsconfig.json": '{ "compilerOptions": ',
-      "broken/broken.ts": "export const two = 2;\n",
-      "unread/tsconfig.json": including("*.ts"),
-      "unread/unread.ts": "export const three = 3;\n",
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "application" } });
-    const unread = join(root, "unread", "tsconfig.json");
-    const real = openEngine({ collectTiming: false });
-    const engine: Engine = {
-      ...real,
-      parseConfigFile: (configFile) => {
-        if (configFile === unread) {
-          throw new Error("the file is locked");
-        }
-        return real.parseConfigFile(configFile);
-      },
-    };
-
-    const run = runProjects(engine, host, scopeForDir(host, root), config);
-
-    expect(run.configurations).toEqual(["tsconfig.json"]);
-    expect(run.notBuilt).toEqual([
-      {
-        id: "unread/tsconfig.json",
-        configFile: unread,
-        error: "the file is locked",
-        failures: [
-          {
-            failureClass: "unreadable-configuration",
-            detail:
-              "unread/tsconfig.json cannot be read as a compiler configuration: the file is locked: correct the configuration, or name the configurations to analyze",
-          },
-        ],
-      },
-      {
-        id: "broken/tsconfig.json",
-        configFile: join(root, "broken", "tsconfig.json"),
-        error: "broken/tsconfig.json: TS1109: Expression expected.",
-        failures: [
-          {
-            failureClass: "unreadable-configuration",
-            detail:
-              "broken/tsconfig.json cannot be read as a compiler configuration: broken/tsconfig.json: TS1109: Expression expected.: correct the configuration, or name the configurations to analyze",
-          },
-        ],
-      },
-    ]);
-  });
-
-  it("drop a derived configuration whose extends chain is circular and build one referencing it", () => {
-    const root = written({
-      "tsconfig.json": including("*.ts"),
-      "main.ts": "export const one = 1;\n",
-      "cycle/tsconfig.json": '{ "extends": "./a.json", "include": ["*.ts"] }\n',
-      "cycle/a.json": '{ "extends": "./tsconfig.json" }\n',
-      "cycle/main.ts": "export const two = 2;\n",
-      "outer/tsconfig.json": '{ "extends": "../cycle/a.json", "include": ["*.ts"] }\n',
-      "outer/main.ts": "export const three = 3;\n",
-      "user/tsconfig.json": '{ "include": ["*.ts"], "references": [{ "path": "../cycle" }] }\n',
-      "user/main.ts": "export const four = 4;\n",
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "application" } });
-
-    const run = runProjects(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-    );
-
-    expect(run.configurations).toEqual(["tsconfig.json", "user/tsconfig.json"]);
-    expect(run.notBuilt.map((one) => one.id)).toEqual([
-      "cycle/tsconfig.json",
-      "outer/tsconfig.json",
-    ]);
-    expect(run.notBuilt.map((one) => one.error)).toEqual([
-      "TS18000: Circularity detected while resolving configuration: cycle/tsconfig.json -> cycle/a.json -> cycle/tsconfig.json",
-      "TS18000: Circularity detected while resolving configuration: cycle/a.json -> cycle/tsconfig.json -> cycle/a.json",
-    ]);
-  });
-
-  it("fail on the derived configurations the compiler cannot read when none of them could be built", () => {
-    const root = written({
-      "app/broken/tsconfig.json": '{ "compilerOptions": ',
-      "app/broken/broken.ts": "export const two = 2;\n",
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "application" } });
-
-    expect(() =>
-      runProjects(
-        openEngine({ collectTiming: false }),
-        host,
-        scopeForDir(host, join(root, "app")),
-        config,
-      ),
-    ).toThrow(
-      new FailureExit([
-        {
-          failureClass: "unreadable-configuration",
-          detail:
-            "broken/tsconfig.json cannot be read as a compiler configuration: broken/tsconfig.json: TS1109: Expression expected.: correct the configuration, or name the configurations to analyze",
-        },
-      ]),
-    );
-  });
-
-  it("drop a derived configuration the compiler opened no project for", () => {
-    const root = written({
-      "tsconfig.json": including("src/**/*.ts"),
-      "src/main.ts": "export const one = 1;\n",
-      "tools/tsconfig.json": including("*.ts"),
-      "tools/tool.ts": "export const two = 2;\n",
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "application" } });
-    const hidden = join(root, "tools", "tsconfig.json");
-
-    const run = runProjects(hiding(hidden), host, scopeForDir(host, root), config);
-
-    expect(run.configurations).toEqual(["tsconfig.json"]);
-    expect(run.notBuilt).toEqual([
-      {
-        id: "tools/tsconfig.json",
-        configFile: hidden,
-        error: "the compiler opened no project for the configuration",
-      },
-    ]);
-  });
-
-  it("fail where the compiler opened no project for a consumer's configuration", () => {
-    const root = written({
-      "target/tsconfig.json": TSCONFIG,
-      "target/main.ts": "export const one = 1;\n",
-      "consumer/tsconfig.json": TSCONFIG,
-      "consumer/main.ts": 'import { one } from "../target/main.js";\n\nconsole.log(one);\n',
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "library" } });
-    const hidden = join(root, "consumer", "tsconfig.json");
-    const scope = {
-      target: { id: "", path: join(root, "target") },
-      consumers: [{ id: "", path: join(root, "consumer") }],
-    };
-
-    expect(() => runProjects(hiding(hidden), host, scope, config)).toThrow(
-      new FailureExit([
-        {
-          failureClass: "missing-consumer",
-          detail: `the compiler opened no project for ${hidden}, for the consumer ${join(root, "consumer")}: check the consumer out at ${join(root, "consumer")} and install its dependencies`,
-        },
-      ]),
-    );
-  });
-
-  it("fail where the compiler opened no project for a declared configuration", () => {
-    const root = written({
-      "tsconfig.json": including("src/**/*.ts"),
-      "src/main.ts": "export const one = 1;\n",
-    });
-    const host = nodeHost();
-    const { config } = configured({
-      target: { kind: "application" },
-      analysis: { configurations: [{ id: "app", project: "tsconfig.json" }] },
-    });
-    const hidden = join(root, "tsconfig.json");
-
-    expect(() => runProjects(hiding(hidden), host, scopeForDir(host, root), config)).toThrow(
-      new FailureExit([
-        {
-          failureClass: "no-program",
-          detail: `the compiler opened no project for ${hidden}: correct the configuration, or name the configurations to analyze`,
-        },
-      ]),
-    );
-  });
-
   it("are read for the nested packages their files sit in, in path order", () => {
     const root = written({
       "tsconfig.json": JSON.stringify({
@@ -402,109 +151,6 @@ describe("the projects a run composes", () => {
 
     expect(run.nestedDirs).toEqual([join(root, "pkgs", "alpha"), join(root, "pkgs", "zeta")]);
     expect(run.memberDirs).toEqual([]);
-  });
-});
-
-describe("the root set of a run", () => {
-  it("orders the roots by site, then by what named them, each naming every configuration that holds it", () => {
-    const root = written({
-      "src/lib.ts": "export function shared(): number {\n  return 1;\n}\n",
-      "src/a-entry.ts": 'export { shared } from "./lib.js";\n',
-      "src/z-entry.ts": 'export { shared } from "./lib.js";\n',
-      "one/tsconfig.json": JSON.stringify({
-        compilerOptions: { strict: true, module: "NodeNext", noEmit: true },
-        files: ["../src/z-entry.ts"],
-      }),
-    });
-    const host = nodeHost();
-    const { config, provenance } = configured({
-      target: { kind: "application" },
-      ts: { entry_files: ["src/a-entry.ts", "src/z-entry.ts"] },
-      analysis: {
-        configurations: [
-          { id: "one", project: "one/tsconfig.json" },
-          { id: "two", project: "tsconfig.json" },
-        ],
-      },
-    });
-
-    const rooted = runRoots(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      provenance,
-    );
-
-    expect(
-      rooted.roots.map((one) => `${one.ref} ${one.source} ${one.configurations.join(",")}`),
-    ).toEqual([
-      "ts://./src/a-entry.ts# src/a-entry.ts two",
-      "ts://./src/a-entry.ts#shared:alias src/a-entry.ts two",
-      "ts://./src/lib.ts#shared src/a-entry.ts two",
-      "ts://./src/lib.ts#shared src/z-entry.ts one,two",
-      "ts://./src/z-entry.ts# src/z-entry.ts one,two",
-      "ts://./src/z-entry.ts#shared:alias src/z-entry.ts one,two",
-    ]);
-  });
-
-  it("lists the global augmentations among the roots", () => {
-    const root = written({
-      "src/main.ts": [
-        "export {};",
-        "declare global {",
-        "  interface Array<T> {",
-        "    first(): T | undefined;",
-        "  }",
-        "}",
-        "",
-      ].join("\n"),
-    });
-    const host: Host = { ...nodeHost(), workingDirectory: () => root };
-    const { config, provenance } = configured(APPLICATION);
-
-    const rooted = runRoots(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      provenance,
-    );
-
-    expect(
-      rooted.roots
-        .filter((one) => one.kind === "global-augmentation")
-        .map((one) => `${one.ref} ${one.kind}`),
-    ).toEqual([
-      "ts://./src/main.ts#global global-augmentation",
-      "ts://./src/main.ts#global.Array global-augmentation",
-    ]);
-  });
-
-  it("reports a root a document outside the target names and nothing holds at the conventional document", () => {
-    const root = written({ "src/main.ts": "export const one = 1;\n" });
-    const host: Host = { ...nodeHost(), workingDirectory: () => root };
-    const { config, provenance } = configured(
-      { target: { kind: "application" } },
-      {
-        central: {
-          text: JSON.stringify({ roots: { patterns: ["ts://./src/main.ts#absent"] } }),
-          label: "../central.json",
-        },
-      },
-    );
-
-    const rooted = runRoots(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      provenance,
-    );
-
-    expect(rooted.findings.map((one) => `${one.symbol.ref} ${one.position.path}`)).toEqual([
-      "ts://./src/main.ts#absent deadset.json",
-    ]);
   });
 });
 
@@ -1025,35 +671,6 @@ describe("the consumers of a run", () => {
     ).toEqual(["ts://@example/target/src/lib.ts#dead"]);
   });
 
-  it("fail on a consumer whose configuration does not load", () => {
-    const root = written({
-      "target/package.json": manifest("@example/target", { main: "./lib.ts" }),
-      "target/tsconfig.json": TSCONFIG,
-      "target/lib.ts": "export const one = 1;\n",
-      "consumer/package.json": manifest("@example/consumer"),
-      "consumer/tsconfig.json": '{ "compilerOptions": ',
-      "consumer/main.ts": 'import { one } from "../target/lib.js";\n\nconsole.log(one);\n',
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "library" } });
-    const scope = {
-      target: { id: "@example/target", path: join(root, "target") },
-      consumers: [{ id: "@example/consumer", path: join(root, "consumer") }],
-    };
-
-    let thrown: unknown;
-    try {
-      runProjects(openEngine({ collectTiming: false }), host, scope, config);
-    } catch (error: unknown) {
-      thrown = error;
-    }
-
-    expect(thrown).toBeInstanceOf(FailureExit);
-    const failure = thrown instanceof FailureExit ? thrown : undefined;
-    expect(failure?.failures.map((one) => one.failureClass)).toEqual(["missing-consumer"]);
-    expect(failure?.diagnostics).toHaveLength(4);
-  });
-
   it("hold what a consumer's unanswered reference names", () => {
     const files = {
       "target/package.json": manifest("@example/target", { main: "./lib.ts" }),
@@ -1128,38 +745,6 @@ describe("the consumers of a run", () => {
       ),
     ).toEqual([]);
   });
-
-  it("fail on a consumer whose import of a workspace member names no file", () => {
-    const root = written({
-      "package.json": manifest("@example/root", {
-        workspaces: ["target", "target/extra", "consumer"],
-      }),
-      "target/package.json": manifest("@example/target", { main: "./src/lib.ts" }),
-      "target/tsconfig.json": including("src/**/*.ts"),
-      "target/src/lib.ts": "export const one = 1;\n",
-      "target/extra/package.json": manifest("@example/extra"),
-      "target/extra/helper.ts": 'export { made } from "./generated.js";\n',
-      "consumer/package.json": manifest("@example/consumer"),
-      "consumer/tsconfig.json": including("*.ts"),
-      "consumer/main.ts":
-        'import { made } from "../target/extra/helper.js";\n\nconsole.log(made);\n',
-    });
-    const host = nodeHost();
-    const { config } = configured({ target: { kind: "library" } });
-    const scope = {
-      target: { id: "@example/target", path: join(root, "target") },
-      consumers: [{ id: "@example/consumer", path: join(root, "consumer") }],
-    };
-
-    expect(() => runProjects(openEngine({ collectTiming: false }), host, scope, config)).toThrow(
-      new FailureExit([
-        {
-          failureClass: "missing-consumer",
-          detail: `the consumer ${join(root, "consumer")} does not build, its dependencies not installed: ${join(root, "target", "extra", "helper.ts")}:1: ${join(root, "target", "extra", "helper.ts")} imports "./generated.js", which names no file of the target: run the generator or the build that writes it`,
-        },
-      ]),
-    );
-  });
 });
 
 describe("the component files of a run", () => {
@@ -1211,179 +796,6 @@ describe("the component files of a run", () => {
     ]);
     expect(analysis.run.componentWarnings).toEqual([
       { path: "src/z/Zed.vue", line: 3, reason: "it is inside an element" },
-    ]);
-  });
-});
-
-describe("a baseline write", () => {
-  /** The rows a baseline write over one tree records, each as its code and subject. */
-  const recorded = (files: Readonly<Record<string, string>>): readonly string[] => {
-    const root = written(files);
-    const host = nodeHost();
-    const { config, provenance } = configured(APPLICATION);
-    const write = runBaselineWrite(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      provenance,
-      PRODUCTION,
-      "recorded by the write",
-    );
-    return write.rows.map((row) => `${row.code} ${row.symbol} ${row.path}`);
-  };
-
-  it("drops a row a later round finds no finding for, and records it no more", () => {
-    expect(
-      recorded({
-        "src/main.ts": [
-          'import { Level, live } from "./levels.js";',
-          "",
-          "console.log(Level.Low, live());",
-          "",
-        ].join("\n"),
-        "src/levels.ts": [
-          "export enum Level {",
-          "  Low,",
-          "}",
-          "",
-          "export enum Unused {",
-          "  First,",
-          "  Second,",
-          "}",
-          "",
-          "// deadset:ignore DS1001 -- loaded by name",
-          "export function live(): number {",
-          "  return 1;",
-          "}",
-          "",
-        ].join("\n"),
-      }),
-    ).toEqual(["DS1001 ts://./src/levels.ts#Unused src/levels.ts"]);
-  });
-
-  it("keeps a row one declaration of a merged pair claims and the other does not", () => {
-    expect(
-      recorded({
-        "src/main.ts": 'import { scaled } from "./scale.js";\n\nconsole.log(scaled(1));\n',
-        "src/scale.ts": [
-          "export function scaled(value: number): number;",
-          "export function scaled(value: number, factor?: number): number {",
-          "  return 1;",
-          "}",
-          "",
-        ].join("\n"),
-      }),
-    ).toEqual([
-      "DS1401 ts://./src/scale.ts#scaled(value) src/scale.ts",
-      "DS1401 ts://./src/scale.ts#scaled(factor) src/scale.ts",
-    ]);
-  });
-});
-
-describe("the unanswered-question counts of a run", () => {
-  it("are one per configuration the checker failed in, counting its questions and its own held declarations", () => {
-    const symbol = (id: string): { id: string } => ({ id });
-    // A fake of the slice of a run the counts read: two projects, questions in one of them.
-    const analysis = {
-      run: {
-        projects: [
-          { id: "app", configFile: "/t/tsconfig.json" },
-          { id: "tools", configFile: "/t/tools/tsconfig.json" },
-        ],
-        unread: [],
-        heldScripts: [],
-        unanswered: [
-          { configFile: "/t/tsconfig.json", accessor: "typeAt", location: "a.ts:1" },
-          { configFile: "/t/tsconfig.json", accessor: "symbolAt", location: "a.ts:9" },
-        ],
-      },
-      swept: { sweep: { held: ["a#held", "a#also", "tools#held"] } },
-      configured: [
-        { configuration: "app", symbols: [symbol("a#held"), symbol("a#also"), symbol("a#free")] },
-        { configuration: "tools", symbols: [symbol("tools#held")] },
-      ],
-    } as unknown as RunAnalysis;
-
-    expect(unansweredCounts(analysis)).toEqual([
-      { configuration: "app", questions: 2, declarations: 2 },
-    ]);
-  });
-
-  it("count the held declarations of the configuration the questions were asked in", () => {
-    const symbol = (id: string): { id: string } => ({ id });
-    const analysis = {
-      run: {
-        projects: [
-          { id: "app", configFile: "/t/tsconfig.json" },
-          { id: "tools", configFile: "/t/tools/tsconfig.json" },
-        ],
-        unread: [],
-        heldScripts: [],
-        unanswered: [
-          { configFile: "/t/tools/tsconfig.json", accessor: "typeAt", location: "b.ts:1" },
-        ],
-      },
-      swept: { sweep: { held: ["a#held", "a#also", "tools#held"] } },
-      configured: [
-        { configuration: "app", symbols: [symbol("a#held"), symbol("a#also")] },
-        { configuration: "tools", symbols: [symbol("tools#held"), symbol("tools#free")] },
-      ],
-    } as unknown as RunAnalysis;
-
-    expect(unansweredCounts(analysis)).toEqual([
-      { configuration: "tools", questions: 1, declarations: 1 },
-    ]);
-  });
-
-  it("count a formed program's manifest that does not parse as one question, and an unreadable ignore file as none", () => {
-    const analysis = {
-      run: {
-        projects: [
-          { id: "package.json", configFile: "/t/jsconfig.deadset-ts.json" },
-          { id: "tools/package.json", configFile: "/t/tools/jsconfig.deadset-ts.json" },
-        ],
-        unread: [
-          {
-            kind: "manifest",
-            configFile: "/t/tools/jsconfig.deadset-ts.json",
-            manifest: "/t/tools/package.json",
-          },
-          { kind: "ignore-file", path: "/t/.gitignore", reason: "EACCES" },
-        ],
-        heldScripts: [],
-        unanswered: [],
-      },
-      swept: { sweep: { held: [] } },
-      configured: [],
-    } as unknown as RunAnalysis;
-
-    expect(unansweredCounts(analysis)).toEqual([
-      { configuration: "tools/package.json", questions: 1, declarations: 0 },
-    ]);
-  });
-
-  it("count a manifest whose scripts name files a configuration holds as one question of that configuration", () => {
-    const symbol = (id: string): { id: string } => ({ id });
-    const analysis = {
-      run: {
-        projects: [
-          { id: "app", configFile: "/t/tsconfig.json" },
-          { id: "tools", configFile: "/t/tools/tsconfig.json" },
-        ],
-        unread: [],
-        heldScripts: [{ dir: "/t", files: ["setup.ts"], configFile: "/t/tsconfig.json" }],
-        unanswered: [],
-      },
-      swept: { sweep: { held: ["a#setup"] } },
-      configured: [
-        { configuration: "app", symbols: [symbol("a#setup"), symbol("a#free")] },
-        { configuration: "tools", symbols: [symbol("tools#free")] },
-      ],
-    } as unknown as RunAnalysis;
-
-    expect(unansweredCounts(analysis)).toEqual([
-      { configuration: "app", questions: 1, declarations: 1 },
     ]);
   });
 });

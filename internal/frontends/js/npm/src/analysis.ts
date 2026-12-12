@@ -39,10 +39,9 @@ import { sourceFilesOf } from "./source-files.ts";
 import { DETECTORS, detection } from "./exemptions/detectors.ts";
 import { exemptionsOf, settle, type Detectors, type Exemption } from "./exemptions/lifecycle.ts";
 import { heldByInclusion, sourcePaths, sourceTree } from "./file-facts.ts";
-import type { Finding } from "./finding.ts";
 import { findingsPass, type PassResult } from "./findings-pass.ts";
 import type { EmitterInput } from "./findings/emitter.ts";
-import { unmatchedRootFindings, type SelfCheckFacts } from "./findings/self-check.ts";
+import { type SelfCheckFacts } from "./findings/self-check.ts";
 import type { Host } from "./host.ts";
 import { implementations, mergeImplementations } from "./findings/implementations.ts";
 import { intraFunctionFacts, projectParts, type ProjectParts } from "./intra-function-parts.ts";
@@ -59,17 +58,11 @@ import {
   resolvePath,
 } from "./paths.ts";
 import type { UnansweredQuestion } from "./query.ts";
-import { byPosition, isComponentFile, type Position } from "./position.ts";
-import type { TypeErrorSkip, UnansweredCount } from "./report.ts";
+import { isComponentFile } from "./position.ts";
+import type { TypeErrorSkip } from "./type-errors.ts";
 import { skippedUnits, type SkippedUnit } from "./type-errors.ts";
 import { references, type Reference } from "./references.ts";
-import {
-  rootSet,
-  unmatchedEverywhere,
-  type RootKind,
-  type Roots,
-  type HeldScripts,
-} from "./roots/root-set.ts";
+import { rootSet, unmatchedEverywhere, type Roots, type HeldScripts } from "./roots/root-set.ts";
 import type { Scope } from "./scope.ts";
 import { decodedMembers, type Decoded } from "./exemptions/serialization-contract.ts";
 import {
@@ -95,7 +88,6 @@ import {
 import { testSupportFiles, type TestEvidence } from "./tests/support.ts";
 import type { Engine, ProjectView } from "./session.ts";
 import { accessorsOf, storesOf } from "./stores.ts";
-import { bindRows, fixpoint, recordedRows, type Recorded } from "./suppression/baseline.ts";
 import { readBaseline, readIgnoreFile } from "./suppression/documents.ts";
 import {
   inlineDirectives,
@@ -112,38 +104,6 @@ import { globExpression } from "./text/glob.ts";
 
 /** The setting whose source decides where a finding about a configured root sits. */
 const ROOTS_SETTING = "roots.patterns";
-
-/** One root of the run, merged across the projects that hold it. */
-export interface RunRoot {
-  /** The stable reference of the declaration the root names. */
-  readonly ref: string;
-  /** Where that declaration is written. */
-  readonly position: Position;
-  readonly kind: RootKind;
-  readonly source: string;
-  /** The configurations whose project holds this root, in the run's order. */
-  readonly configurations: readonly string[];
-}
-
-/** The root set of one run, and the findings about the roots the configuration names. */
-export interface RunRoots {
-  /**
-   * The configurations the run analyzed, each by the name discovery gives its
-   * project, in discovery order: the order a declared matrix lists them in.
-   */
-  readonly configurations: readonly string[];
-  /**
-   * Every root of the run, ordered by the site of its declaration, then by kind, then
-   * by the string that named it. A root several projects hold is one entry naming each.
-   */
-  readonly roots: readonly RunRoot[];
-  /** One finding per configured root or pattern that named nothing in any project. */
-  readonly findings: readonly Finding[];
-  /** The derived configurations the run dropped. */
-  readonly notBuilt: readonly NotBuilt[];
-  /** Every question the checker could not answer, each once. */
-  readonly unanswered: readonly UnansweredQuestion[];
-}
 
 /**
  * The document that supplied one setting, below the target root, or the empty
@@ -316,107 +276,6 @@ function readProjects<Answer>(
       workflows,
     };
   });
-}
-
-/** The projects one run analyzes, and what reading them left out. */
-interface RunProjects {
-  /** Each configuration the run analyzes, by the name discovery gives its project, in discovery order. */
-  readonly configurations: readonly string[];
-  /** The derived configurations the run dropped. */
-  readonly notBuilt: readonly NotBuilt[];
-  /** Every question the checker could not answer, each once. */
-  readonly unanswered: readonly UnansweredQuestion[];
-}
-
-/**
- * The projects the run the scope and the configuration describe analyzes, each read
- * for the errors and setup failures that decide whether it is analyzed, dropped or
- * fails the run, exactly as the analysis reads them.
- */
-export function runProjects(
-  engine: Engine,
-  host: Host,
-  scope: Scope,
-  config: PartialConfig,
-): RunProjects {
-  const read = readProjects(
-    engine,
-    host,
-    scope,
-    config,
-    (_project, opened) => opened.configuration,
-  );
-  return {
-    configurations: read.result.answers,
-    notBuilt: read.classified.notBuilt,
-    unanswered: read.unanswered,
-  };
-}
-
-/**
- * The root set of the run the scope and the configuration describe.
- *
- * A configured string is a finding when it names nothing in every project, and the
- * finding sits in the document that declared the roots.
- */
-export function runRoots(
-  engine: Engine,
-  host: Host,
-  scope: Scope,
-  config: ResolvedConfig,
-  provenance: Provenance,
-): RunRoots {
-  const targetRoot = scope.target.path;
-  const read = readProjects(engine, host, scope, config, (_project, opened) => opened.read());
-  const projects = read.result.answers;
-
-  const configurations: string[] = [];
-  const merged = new Map<string, Omit<RunRoot, "configurations"> & { configurations: string[] }>();
-  for (const answer of projects) {
-    const configuration = answer.configuration;
-    configurations.push(configuration);
-    const symbols = new Map(answer.held.symbols.map((symbol) => [symbol.id, symbol]));
-    for (const root of answer.rooted.liveUnderReachability) {
-      const symbol = symbols.get(root.id);
-      if (symbol === undefined) {
-        continue;
-      }
-      const key = [root.id, root.kind, root.source].join("\u0000");
-      const held = merged.get(key);
-      if (held === undefined) {
-        merged.set(key, {
-          ref: symbol.ref,
-          position: symbol.position,
-          kind: root.kind,
-          source: root.source,
-          configurations: [configuration],
-        });
-      } else if (!held.configurations.includes(configuration)) {
-        held.configurations.push(configuration);
-      }
-    }
-  }
-
-  const ordered = [...merged.values()].sort(
-    (a, b) =>
-      byPosition(a.position, b.position) ||
-      bytewise(a.kind, b.kind) ||
-      bytewise(a.source, b.source),
-  );
-  const unmatched = unmatchedEverywhere(
-    config.roots.patterns,
-    projects.map((answer) => answer.rooted),
-  );
-  return {
-    configurations,
-    roots: ordered,
-    findings: unmatchedRootFindings(
-      unmatched,
-      documentOf(host, provenance, ROOTS_SETTING, targetRoot),
-    ),
-    notBuilt: read.classified.notBuilt,
-    unanswered: read.unanswered,
-  };
 }
 
 /** The production mode a configuration sets: a consumer's test reference is classed as `analysis.consumer_tests` says. */
@@ -1435,33 +1294,6 @@ export function runAnalysis(
   return analysisOf(reader, inputs);
 }
 
-/**
- * One count per configuration of the run in which the checker left a question unanswered:
- * the questions asked in its project, a formed program's manifest that does not parse or cannot
- * be read and a package whose command strings name files the project holds each counted as one, and the
- * declarations of its own the run holds for them.
- */
-export function unansweredCounts(analysis: RunAnalysis): readonly UnansweredCount[] {
-  const held = new Set(analysis.swept.sweep.held);
-  return analysis.run.projects.flatMap((project) => {
-    const questions =
-      analysis.run.unanswered.filter((one) => one.configFile === project.configFile).length +
-      analysis.run.unread.filter(
-        (one) => one.kind === "manifest" && one.configFile === project.configFile,
-      ).length +
-      analysis.run.heldScripts.filter(
-        (one) => one.configFile === project.configFile && one.files.length > 0,
-      ).length;
-
-    if (questions === 0) {
-      return [];
-    }
-    const symbols = analysis.configured.find((one) => one.configuration === project.id)?.symbols;
-    const declarations = new Set((symbols ?? []).map((one) => one.id).filter((id) => held.has(id)));
-    return [{ configuration: project.id, questions, declarations: declarations.size }];
-  });
-}
-
 function analysisOf(reader: AnalysisReader, inputs: AnalysisInputs): RunAnalysis {
   return {
     result: findingsPass(inputs),
@@ -1471,43 +1303,4 @@ function analysisOf(reader: AnalysisReader, inputs: AnalysisInputs): RunAnalysis
     suppressions: inputs.suppressions,
     input: inputs.marked,
   };
-}
-
-/** A baseline write: the analysis of its first round, and the rows its fixpoint holds. */
-interface BaselineWrite {
-  /** The first round, which reads no baseline. */
-  readonly first: RunAnalysis;
-  /** The rows that remain when a round records no row and removes none, in recording order. */
-  readonly rows: readonly Recorded[];
-}
-
-/**
- * The fixpoint a baseline write records. The first round reads no baseline; each later
- * round reads the rows recorded so far, and records a row for each recordable finding and
- * reports each row whose every record is stale.
- */
-export function runBaselineWrite(
-  engine: Engine,
-  host: Host,
-  scope: Scope,
-  config: ResolvedConfig,
-  provenance: Provenance,
-  mode: Mode,
-  reason: string,
-  detectors: Detectors = DETECTORS,
-): BaselineWrite {
-  const reader = readAnalysis(engine, host, scope, config, provenance, mode, detectors);
-  let first: RunAnalysis | undefined;
-  const rows = fixpoint((read) => {
-    const analysis = analysisOf(reader, reader.inputsUnder(bindRows(read, reason, reader.symbols)));
-    first ??= analysis;
-    return {
-      recorded: recordedRows(analysis.result.findings),
-      stale: analysis.result.stale.filter((record) => record.mechanism === "baseline"),
-    };
-  });
-  if (first === undefined) {
-    throw new Error("a baseline write ran no round");
-  }
-  return { first, rows };
 }

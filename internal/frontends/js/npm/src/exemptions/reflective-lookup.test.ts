@@ -1,13 +1,12 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
 import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine } from "../session.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
@@ -25,13 +24,6 @@ function sweepFixture(): RunSweep {
     marked: [],
     mode: { production: true },
   });
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
 }
 
 describe("reflective lookup", () => {
@@ -173,20 +165,6 @@ describe("a Reflect call the checker cannot resolve", () => {
           locations.every((at) => at.endsWith(reflect)),
       ),
     ).toEqual(["Server.restart main.ts:2:27 looked up by Reflect.has"]);
-  });
-});
-
-describe("print-retained over a project whose templates and keys name members", () => {
-  it("prints both low-confidence classes' records and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/reflective-lookup.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "named-members.retained.txt"));
   });
 });
 

@@ -101,7 +101,7 @@ export interface Candidate {
 }
 
 /** Where a path to a declaration starts. */
-export type Origin =
+type Origin =
   | { readonly k: "root"; readonly rooted: Rooted }
   | { readonly k: "consumed"; readonly edge: Edge }
   | { readonly k: "exemption"; readonly record: Exemption }

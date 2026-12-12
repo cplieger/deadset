@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { runAnalysis } from "./analysis.ts";
 import { resolve } from "./resolve.ts";

@@ -15,9 +15,17 @@ import type { Symbol as TSSymbol, Type } from "@typescript/native/sync";
 import { nodeKey, type Inventory } from "./inventory.ts";
 import { relativePath } from "./paths.ts";
 import { isAnswered } from "./query.ts";
-import type { TypeErrorSkip } from "./report.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
+
+/** One type error that skipped the function or statement holding it. */
+export interface TypeErrorSkip {
+  /** The file holding the error, below the target root. */
+  readonly path: string;
+  readonly line: number;
+  /** The compiler's message, on one line. */
+  readonly message: string;
+}
 
 /** The lines of one file a skip withholds every finding on. */
 export interface SkippedUnit {

@@ -373,11 +373,3 @@ export function resolve(inputs: Inputs): { config: ResolvedConfig; provenance: P
   const { config, provenance } = settle(inputs, true);
   return { config: config as ResolvedConfig, provenance };
 }
-
-/**
- * The configuration the sources resolve to, refused as {@link resolve} refuses it but
- * with no target kind required: which projects a run analyzes asks none.
- */
-export function resolvePartial(inputs: Inputs): PartialConfig {
-  return settle(inputs, false).config;
-}

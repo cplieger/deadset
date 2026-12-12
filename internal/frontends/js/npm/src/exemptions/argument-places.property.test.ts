@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isCallExpression, type CallExpression, type Node } from "@typescript/native/ast";
 import type { Checker, Type } from "@typescript/native/sync";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep } from "../analysis.ts";
 import { resolve } from "../resolve.ts";

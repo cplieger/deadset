@@ -1,0 +1,197 @@
+/**
+ * The worker the host runs for this language (contract/grammar/graph.md "Transfer"): it
+ * sends `hello` with its build identity, reads the request on standard input, analyzes
+ * the target the request names, and sends the graph as frames on standard output. A
+ * setup failure is one `failure` record and the failure exit code.
+ */
+
+import { EXIT_CLEAN, EXIT_FAILURE } from "./contract/contract.generated.ts";
+import { REPOSITORY_DOCUMENT, type Inputs } from "./config.ts";
+import { FailureExit, failureLines, productFault } from "./failure.ts";
+import { graphTransfer } from "./graph/emit.ts";
+import { decodeRecord, encodeRecord, frame, FrameReader, type RecordValue } from "./graph/frame.ts";
+import type { Host } from "./host.ts";
+import { productionMode, runAnalysis } from "./analysis.ts";
+import { joinPath } from "./paths.ts";
+import { message } from "./product.ts";
+import { resolve } from "./resolve.ts";
+import { parseScope, scopeForDir } from "./scope.ts";
+import { openEngine, type Engine, type EngineOptions } from "./session.ts";
+import { UsageError } from "./usage.ts";
+
+/** The documents one request carries, each the text the host would write to a file. */
+interface Request {
+  readonly scope: string;
+  readonly config: string;
+}
+
+/** Where the worker's frames go: each write resolves once the bytes are taken. */
+interface Output {
+  write(bytes: Uint8Array): Promise<void>;
+}
+
+/** The documents a request names, in the order the host sends them. */
+const DOCUMENTS = ["scope", "config"] as const;
+
+/** How many bytes of frames the worker gathers before it writes them. */
+const FLUSH_AT = 1 << 20;
+
+/**
+ * The request the records of `input` carry: each document's chunks numbered from 0,
+ * the scope document's before the configuration's, then `end-request` and nothing after.
+ */
+export async function readRequest(input: AsyncIterable<Uint8Array>): Promise<Request> {
+  const reader = new FrameReader();
+  const texts = new Map<string, string[]>();
+  const totals = new Map<string, number>();
+  const state = { ended: false };
+  const take = (payload: Uint8Array): void => {
+    const record = decodeRecord(payload);
+    if (state.ended) {
+      throw new SyntaxError(`a ${record.type} record after end-request`);
+    }
+    if (record.type === "end-request") {
+      state.ended = true;
+      return;
+    }
+    if (record.type !== "request") {
+      throw new SyntaxError(`a ${record.type} record in the request`);
+    }
+    const { document, text, index, total } = record;
+    const order = DOCUMENTS.indexOf(document as (typeof DOCUMENTS)[number]);
+    if (
+      order < 0 ||
+      typeof text !== "string" ||
+      typeof index !== "number" ||
+      typeof total !== "number"
+    ) {
+      throw new SyntaxError(
+        `a request record for ${JSON.stringify(document)} that names no document chunk`,
+      );
+    }
+    const name = DOCUMENTS[order] ?? "";
+    const later = DOCUMENTS.slice(order + 1).find((one) => texts.has(one));
+    const held = texts.get(name) ?? [];
+    if (
+      later !== undefined ||
+      index !== held.length ||
+      index >= total ||
+      (totals.get(name) ?? total) !== total
+    ) {
+      throw new SyntaxError(
+        `the ${name} chunk ${String(index)} of ${String(total)} is out of its numbering`,
+      );
+    }
+    texts.set(name, [...held, text]);
+    totals.set(name, total);
+  };
+  for await (const chunk of input) {
+    for (const payload of reader.push(chunk)) {
+      take(payload);
+    }
+  }
+  reader.end();
+  if (!state.ended) {
+    throw new SyntaxError("the request ends before end-request");
+  }
+  const joined = DOCUMENTS.map((name) => {
+    const held = texts.get(name);
+    if (held === undefined || held.length !== totals.get(name)) {
+      throw new SyntaxError(`the request carries no complete ${name} document`);
+    }
+    return held.join("");
+  });
+  return { scope: joined[0] ?? "", config: joined[1] ?? "" };
+}
+
+/**
+ * Every payload of the graph of the target `request` names, run in the working
+ * directory, which is the target root: the scope document's relative paths resolve
+ * against it, and an empty scope document is the target root alone.
+ */
+function analyzeRequest(
+  host: Host,
+  request: Request,
+  openClient: (options: EngineOptions) => Engine = openEngine,
+): readonly Uint8Array[] {
+  const inputs: Inputs =
+    request.config === ""
+      ? {}
+      : { repository: { text: request.config, label: REPOSITORY_DOCUMENT } };
+  const { config, provenance } = resolve(inputs);
+  const root = host.workingDirectory();
+  const scope =
+    request.scope === "" ? scopeForDir(host, root) : parseScope(request.scope, "scope", root);
+  const engine = openClient({
+    collectTiming: false,
+    components: { extensions: config.ts.component_extensions, host },
+  });
+  try {
+    const analysis = runAnalysis(engine, host, scope, config, provenance, productionMode(config));
+    const target = scope.target.path;
+    return graphTransfer(analysis, { readFile: (path) => host.readFile(joinPath(target, path)) })
+      .payloads;
+  } finally {
+    engine.close();
+  }
+}
+
+/**
+ * The failure record a thrown value is. The host validated the request's documents,
+ * so a refusal of one is this worker disagreeing with the host, a product fault.
+ */
+function failureRecord(error: unknown): { readonly type: string } & Record<string, RecordValue> {
+  const failed =
+    error instanceof FailureExit
+      ? error
+      : productFault(
+          error instanceof UsageError
+            ? `refuses the request the host validated: ${error.message}`
+            : `meets an error none of its classes names: ${message(error)}`,
+        );
+  return {
+    type: "failure",
+    class: failed.failures[0].failureClass,
+    lines: failureLines(failed.failures),
+  };
+}
+
+/**
+ * Runs the worker: `hello` naming `build`, then the graph of the request `input`
+ * carries, or one failure record. It returns the exit code.
+ */
+export async function worker(
+  input: AsyncIterable<Uint8Array>,
+  output: Output,
+  host: Host,
+  build: string,
+  openClient: (options: EngineOptions) => Engine = openEngine,
+): Promise<number> {
+  await output.write(frame(encodeRecord({ type: "hello", build })));
+  let payloads: readonly Uint8Array[];
+  try {
+    payloads = analyzeRequest(host, await readRequest(input), openClient);
+  } catch (error: unknown) {
+    await output.write(frame(encodeRecord(failureRecord(error))));
+    return EXIT_FAILURE;
+  }
+  let pending: Uint8Array[] = [];
+  let size = 0;
+  const flush = async (): Promise<void> => {
+    if (pending.length > 0) {
+      await output.write(Buffer.concat(pending));
+      pending = [];
+      size = 0;
+    }
+  };
+  for (const payload of payloads) {
+    const framed = frame(payload);
+    pending.push(framed);
+    size += framed.length;
+    if (size >= FLUSH_AT) {
+      await flush();
+    }
+  }
+  await flush();
+  return EXIT_CLEAN;
+}

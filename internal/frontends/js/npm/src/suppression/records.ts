@@ -118,7 +118,7 @@ export function isEntryPath(value: string): boolean {
 }
 
 /** The scheme of this analyzer's language, which opens every reference it binds. */
-export const OWN_SCHEME = "ts://";
+const OWN_SCHEME = "ts://";
 
 /** Whether a reason is absent, empty or whitespace only, which the grammar reads as none. */
 function blankReason(reason: string | undefined): boolean {
@@ -157,11 +157,6 @@ export function names(subject: Subject | undefined, mechanism: Mechanism): boole
   return (REMEDIES[subject ?? "declaration"].suppressions as readonly Mechanism[]).includes(
     mechanism,
   );
-}
-
-/** Whether a finding about a symbol of `kind` is one a record of `mechanism` can name. */
-export function namesKind(kind: string, mechanism: Mechanism): boolean {
-  return names(subjectOf(kind), mechanism);
 }
 
 /**

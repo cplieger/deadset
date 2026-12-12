@@ -1,10 +1,3 @@
-/**
- * The dead components of one graph. A component is a set of dead declarations one
- * deletion removes together: its root members, which are where the deletion starts,
- * and every dead declaration that falls with them, being dead only through them.
- */
-
-import type { Cascade } from "../config.ts";
 import { OUTSIDE, type Graph } from "./graph.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { PRODUCT } from "../product.ts";
@@ -56,25 +49,6 @@ export interface Component {
 export interface Positional {
   readonly dependents: readonly (readonly number[])[];
   readonly live: readonly boolean[];
-}
-
-/** What a report carries for one dead component under one cascade mode. */
-interface Listing {
-  readonly roots: readonly string[];
-  /** Every member under the full mode, and nothing under the default one. */
-  readonly members: readonly string[];
-  readonly symbolCount: number;
-  readonly deletableLines: number;
-}
-
-/** What a report carries for one component: its roots and counts, and its members in full. */
-export function listing(component: Component, cascade: Cascade): Listing {
-  return {
-    roots: component.roots,
-    members: cascade === "full" ? component.members : [],
-    symbolCount: component.members.length,
-    deletableLines: component.deletableLines,
-  };
 }
 
 /**

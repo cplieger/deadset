@@ -17,21 +17,21 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { DirectoryEntry, Host, PathKind, TemporaryDirectory } from "../src/host.ts";
-import { PRODUCT } from "../src/product.ts";
+import type { DirectoryEntry, Host, PathKind, TemporaryDirectory } from "./host.ts";
+import { PRODUCT } from "./product.ts";
 
 /** The name the manifest of this package declares. */
 const PACKAGE_NAME = `@cplieger/${PRODUCT}`;
 
-/** The version the walk found, read once per process. */
-let found: string | undefined;
+/** The identity a worker without the file prepack writes names, which no host's equals. */
+const UNBUILT = "unbuilt";
 
 /**
  * One manifest, or undefined where nothing readable is at that path: a file that
  * cannot be read or parsed is not one that declares this package, so the walk
  * passes it and the failure is the search's.
  */
-function manifestAt(path: string): { name?: unknown; version?: unknown } | undefined {
+function manifestAt(path: string): { name?: unknown } | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
@@ -42,29 +42,36 @@ function manifestAt(path: string): { name?: unknown; version?: unknown } | undef
 }
 
 /**
- * The version of the package this file is part of, from the nearest manifest at
- * or above it that declares this package: a checkout resolves this file to the
- * manifest beside it, the emitted tree resolves the emitted copy to the same
- * file two directories up, and neither depth is written down. A manifest
- * declaring something else is not this package's, so the walk continues past it
- * rather than reporting the version of whatever the command was installed into.
+ * The directory of the package this file is part of, the nearest at or above it whose
+ * manifest declares this package: a checkout resolves this file to the manifest one
+ * directory up, the emitted tree resolves the emitted copy two directories up, and
+ * neither depth is written down.
  */
-function readVersion(): string {
+function packageRoot(): string {
   const from = dirname(fileURLToPath(import.meta.url));
-  let at = from;
-  for (;;) {
-    const manifest = manifestAt(join(at, "package.json"));
-    if (manifest?.name === PACKAGE_NAME && typeof manifest.version === "string") {
-      return manifest.version;
+  for (let at = from; ; at = dirname(at)) {
+    if (manifestAt(join(at, "package.json"))?.name === PACKAGE_NAME) {
+      return at;
     }
-    const up = dirname(at);
-    if (up === at) {
-      throw new Error(
-        `no package.json declaring ${PACKAGE_NAME} with a version, from ${from} up to ${at}`,
-      );
+    if (dirname(at) === at) {
+      throw new Error(`no package.json declaring ${PACKAGE_NAME}, from ${from} up to ${at}`);
     }
-    at = up;
   }
+}
+
+/**
+ * The build identity the package's `src/build-id.json` names, which `prepack` writes;
+ * a checkout that was never packed has none and names {@link UNBUILT}.
+ */
+export function buildIdentity(): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(join(packageRoot(), "src", "build-id.json"), "utf8"));
+  } catch {
+    return UNBUILT;
+  }
+  const build = (parsed as { build?: unknown } | null)?.build;
+  return typeof build === "string" ? build : UNBUILT;
 }
 
 /** The mode every document the command writes carries. */
@@ -125,17 +132,21 @@ function temporaryDirectory(): TemporaryDirectory {
 }
 
 /**
- * The mapper beside this file, in the same form: the emitted tree runs the emitted
- * mapper and a checkout runs the source through the runtime's own type stripping.
+ * The worker entry of this package run as the mapper, in this file's form: the emitted
+ * tree runs the emitted entry and a checkout runs the source through the runtime's own
+ * type stripping.
  */
 function componentMapperCommand(): readonly string[] {
   const here = fileURLToPath(import.meta.url);
-  return [process.execPath, join(dirname(here), `component-mapper${extname(here)}`)];
+  return [
+    process.execPath,
+    join(dirname(here), "..", "bin", `${PRODUCT}${extname(here)}`),
+    "component-mapper",
+  ];
 }
 
 /**
- * The filesystem of the platform the command runs on, and the version of the
- * package it was installed from.
+ * The filesystem of the platform the worker runs on.
  *
  * It is the one module that names the platform: everything the analysis is made of
  * takes the filesystem as a parameter, so a consumer compiling the published
@@ -162,10 +173,6 @@ export function nodeHost(): Host {
       return stat.isFile() ? "file" : "other";
     },
     realPath: (path) => realpathSync(path),
-    analyzerVersion: (): string => {
-      found ??= readVersion();
-      return found;
-    },
     writeDocument: writeAtomically,
     temporaryDirectory,
     componentMapperCommand,

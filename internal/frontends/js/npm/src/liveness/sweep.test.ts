@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { matrixFor, policyOf } from "../../__test-helpers__/sweep.ts";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
 import type { Exemption } from "../exemptions/lifecycle.ts";

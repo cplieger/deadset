@@ -37,13 +37,6 @@ export interface Host {
    */
   realPath(path: string): string;
   /**
-   * The version of the package this analyzer was installed from, or a throw
-   * naming why it cannot be known. It is a method rather than a value because
-   * locating that package is a filesystem walk, and a host that cannot do it
-   * says so at the one moment the value is asked for.
-   */
-  analyzerVersion(): string;
-  /**
    * Writes one document from its pieces, in order, or a throw naming why it cannot. The
    * pieces are written as they come, so the document is never held as one string. The
    * write is atomic: a reader of the path sees the previous document or this one and

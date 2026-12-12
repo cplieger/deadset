@@ -1,13 +1,11 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
 import { emitterInputOf, findingsOf as reportedOf } from "../../__test-helpers__/emitter-input.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import type { ResolvedConfig } from "../config.ts";
 import type { CompletedFinding } from "../finding.ts";
-import { run, type Writer } from "../run.ts";
 import type { Mode } from "../tests/file-class.ts";
 
 /** The codes of the reads-and-writes kinds. */
@@ -81,13 +79,6 @@ function line(finding: CompletedFinding): string {
 /** Each finding's code and display name. */
 function named(findings: readonly CompletedFinding[]): string[] {
   return findings.map((finding) => `${finding.code} ${finding.symbol.name}`);
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
 }
 
 describe("the reads-and-writes emitter", () => {
@@ -330,20 +321,6 @@ describe.each(["enum-group-conversion", "private-member-unread"])(
     });
   },
 );
-
-describe("print-retained over a project whose enums a conversion produces", () => {
-  it("prints each member of such an enum with the conversion that holds it back, and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/findings/reads-and-writes.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "reads-and-writes.retained.txt"));
-  });
-});
 
 function applicationFindings(files: Readonly<Record<string, string>>): readonly CompletedFinding[] {
   const root = writeProject(files);

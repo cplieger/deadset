@@ -17,6 +17,10 @@ import (
 // cases skip where it is unset, since go test cannot build the npm package.
 const tsVariable = "DEADSET_TS"
 
+// tsBuildVariable names the build identity of the worker tsVariable names,
+// which its hello must equal; a checkout's worker, never packed, is unbuilt.
+const tsBuildVariable = "DEADSET_TS_BUILD"
+
 // commands are the executables that answer the corpus as a process, by
 // language: TestMain builds deadset-go from this tree.
 var commands = map[string]string{}

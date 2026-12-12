@@ -24,7 +24,7 @@ export interface Position {
  * the analysis unable to name a declaration it found. It ends the run rather than
  * being passed over, so a position that does not render is never silently dropped.
  */
-export class PositionError extends Error {
+class PositionError extends Error {
   /** The file as the program named it. */
   readonly file: string;
 

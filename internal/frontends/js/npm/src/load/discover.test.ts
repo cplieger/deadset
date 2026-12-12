@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { DiagnosticCategory, type Diagnostic } from "@typescript/native/sync";
 import type { RootedFilePath } from "@typescript/native/ast";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { targetConfigFiles } from "../../__test-helpers__/projects.ts";
 import type { BuildConfiguration } from "../config.ts";

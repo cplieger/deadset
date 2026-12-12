@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { contractDocument, fixture } from "../__test-helpers__/fixtures.ts";
 import {
   type Analyzed,

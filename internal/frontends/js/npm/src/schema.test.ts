@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstRefusal, schemaRefusals, type Schema } from "./schema.ts";
+import { firstRefusal, type Schema } from "./schema.ts";
 
 const KIND: Schema = { type: "string", enum: ["application", "library"] };
 
@@ -151,26 +151,5 @@ describe("the first refusal", () => {
       pointer: "",
       keyword: "oneOf",
     });
-  });
-});
-
-describe("a schema set's validator", () => {
-  it("resolves a $ref into another document of the set", () => {
-    const check = schemaRefusals(
-      {
-        "root.schema.json": { type: "object", properties: { kind: { $ref: "kind.schema.json" } } },
-        "kind.schema.json": KIND,
-      },
-      "root.schema.json",
-    );
-
-    expect(check({ kind: "library" })).toEqual([]);
-    expect(check({ kind: "service" })).toEqual([
-      expect.objectContaining({ pointer: "/kind", keyword: "enum" }),
-    ]);
-  });
-
-  it("refuses to build over a set lacking its root document", () => {
-    expect(() => schemaRefusals({}, "absent.schema.json")).toThrow(/absent\.schema\.json/u);
   });
 });

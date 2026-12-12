@@ -1,22 +1,14 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
 import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine } from "../session.ts";
 
 const TARGET = fixture("projects", "reads-and-writes-enum-group");
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
-}
 
 function sweepRoot(
   root: string,
@@ -197,19 +189,5 @@ describe("enum-group", () => {
       "Third.T1 4:23 converted from number",
       "Third.T2 4:23 converted from number",
     ]);
-  });
-});
-
-describe("print-retained over a project whose enums each conversion form produces", () => {
-  it("prints each member held back with its conversion, and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/enum-group.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "reads-and-writes-enum-group.retained.txt"));
   });
 });

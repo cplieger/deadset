@@ -12,7 +12,7 @@ import {
 import type { Checker, Project } from "@typescript/native/sync";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep } from "../analysis.ts";
 import { resolve } from "../resolve.ts";

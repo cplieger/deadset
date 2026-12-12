@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "../src/node-host.ts";
 import { findWorkspace, type ParsedLayout } from "../src/load/workspace.ts";
 import {
   workspaceResolver,

@@ -1,11 +1,10 @@
 import { EXEMPTION_CLASSES } from "../contract/contract.generated.ts";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { matrixFor, policyOf } from "../../__test-helpers__/sweep.ts";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { contractDocument, fixture } from "../../__test-helpers__/fixtures.ts";
-import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
 import { TS_EXEMPTION_CLASSES, type ExemptionClass, type TSExemptionClass } from "./classes.ts";
 import {
@@ -25,7 +24,6 @@ import type { Reference } from "../references.ts";
 import { Unanswerable } from "../query.ts";
 import { resolve } from "../resolve.ts";
 import type { Root } from "../roots/root-set.ts";
-import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
 import { sweep, type Sweep } from "../liveness/sweep.ts";
@@ -682,44 +680,5 @@ describe("the framework over the projects of a run", () => {
     ]);
     expect(deadNames(swept)).toEqual(["appOnlyDead", "deadEverywhere"]);
     expect(retainedNames(swept)).toEqual(["deadCaller decorator"]);
-  });
-});
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
-}
-
-describe("print-retained", () => {
-  it("prints nothing and exits 0 where no class this analyzer detects holds a declaration back", () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect({ out: out.text, err: err.text }).toEqual({ out: "", err: "" });
-  });
-
-  it("refuses a switched-off class the vocabulary does not hold and exits 2", () => {
-    const root = writeProject({
-      "deadset.json": `${JSON.stringify({
-        target: { kind: "application" },
-        exemptions: { disabled: ["no-such-class"] },
-      })}\n`,
-      "src/main.ts": "export const main: number = 1;\n",
-    });
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-    try {
-      expect(run(["print-retained", `--target=${root}`], out, err, nodeHost())).toBe(2);
-      expect(out.text).toBe("");
-      expect(err.text.split("\n")[0]).toBe(
-        `deadset-ts: ${join(root, "deadset.json")}: exemptions.disabled[0]: "no-such-class" is not one of ` +
-          EXEMPTION_CLASSES.map((row) => JSON.stringify(row.class)).join(", "),
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });
