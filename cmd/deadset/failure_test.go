@@ -195,10 +195,10 @@ func TestEveryFailurePrintsOneClassLine(t *testing.T) {
 			},
 			lines: []string{"setup failure: unreadable-document: deadset-ignore.json"},
 		},
-		{name: "analyzer-command-absent", setup: goRun, lines: []string{"run failure: missing-analyzer: analyzer deadset-go"}},
+		{name: "analyzer-command-absent", setup: goRun, lines: []string{"run failure: missing-frontend: analyzer deadset-go"}},
 		{
 			name: "two-analyzer-commands-absent", setup: withTS(both),
-			lines: []string{"run failure: missing-analyzer: analyzer deadset-go", "missing-analyzer: analyzer deadset-ts"},
+			lines: []string{"run failure: missing-frontend: analyzer deadset-go", "missing-frontend: analyzer deadset-ts"},
 		},
 		{
 			name: "run-directory-parent-absent", stubs: map[string]stub{"deadset-go": {report: goFindings, exit: 1}},

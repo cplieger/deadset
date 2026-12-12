@@ -250,7 +250,7 @@ func TestProduceRefusesAReportLeavingAHandedLanguageUnclaimed(t *testing.T) {
 }
 
 // A command that cannot be read when the source opens is refused naming the
-// entry, the run failure missing-analyzer.
+// entry, the run failure missing-frontend.
 func TestOpenRefusesACommandItCannotDigest(t *testing.T) {
 	t.Parallel()
 
@@ -267,7 +267,7 @@ func TestOpenRefusesACommandItCannotDigest(t *testing.T) {
 	planned := &plan.Source{Entry: config.Provider{Name: "deadset-go", Command: unreadable}, Languages: []vocab.Language{vocab.Go}}
 	p, err := source.Open(planned, t.TempDir())
 	_, ok := errors.AsType[*source.CommandError](err)
-	if p != nil || !ok || !errors.Is(err, fs.ErrPermission) || failure.Of(err)[0].Class != vocab.RunMissingAnalyzer {
-		t.Errorf("Open(an unreadable command) = %v, %v, want a *CommandError satisfying fs.ErrPermission of class %s", p, err, vocab.RunMissingAnalyzer)
+	if p != nil || !ok || !errors.Is(err, fs.ErrPermission) || failure.Of(err)[0].Class != vocab.RunMissingFrontend {
+		t.Errorf("Open(an unreadable command) = %v, %v, want a *CommandError satisfying fs.ErrPermission of class %s", p, err, vocab.RunMissingFrontend)
 	}
 }

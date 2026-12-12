@@ -163,6 +163,21 @@ type End struct {
 	Type string `json:"type"`
 }
 
+// Request is a chunk of one document of the request a worker reads on its
+// standard input.
+type Request struct {
+	Type     string `json:"type"`
+	Document string `json:"document"`
+	Text     string `json:"text"`
+	Index    uint32 `json:"index"`
+	Total    uint32 `json:"total"`
+}
+
+// EndRequest closes the request.
+type EndRequest struct {
+	Type string `json:"type"`
+}
+
 // records maps each record type to a new value of its Go type.
 var records = map[string]func() any{
 	"hello":       func() any { return &Hello{} },
@@ -181,6 +196,8 @@ var records = map[string]func() any{
 	"complete":    func() any { return &Complete{} },
 	"coverage":    func() any { return &Coverage{} },
 	"end":         func() any { return &End{} },
+	"request":     func() any { return &Request{} },
+	"end-request": func() any { return &EndRequest{} },
 }
 
 // recordSchemas compiles each record type's own schema, $defs/record-<type>,

@@ -112,7 +112,7 @@ func request(t *testing.T, target, document string, declared *scope.Document, re
 		Open: func(planned *plan.Source, dir string) (source.Source, error) {
 			r, ok := recorders[planned.Entry.Name]
 			if !ok {
-				return nil, failure.Wrap(vocab.RunMissingAnalyzer, &source.CommandError{Err: fs.ErrNotExist, Name: planned.Entry.Name, Index: planned.Index})
+				return nil, failure.Wrap(vocab.RunMissingFrontend, &source.CommandError{Err: fs.ErrNotExist, Name: planned.Entry.Name, Index: planned.Index})
 			}
 			r.dir = dir
 			return r, nil

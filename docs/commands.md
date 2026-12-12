@@ -102,7 +102,7 @@ The census follows the contract's [census schema](../contract/census.schema.json
 
 - A command is a name deadset looks up on `PATH`, or an absolute path. A relative path is refused.
 - A run invokes every entry that claims a language in scope, two entries for one language included. A language in scope that no entry claims ends the run with exit code 2.
-- An entry whose command finds no file, or does not start, ends the run with exit code 3 and `run failure: missing-analyzer`. deadset never downloads an analyzer.
+- An entry whose command finds no file, or does not start, ends the run with exit code 3 and `run failure: missing-frontend`. deadset never downloads an analyzer.
 - An analyzer's report must name the analyzer as its entry does and claim every language the run hands it. Any other report ends the run with exit code 3 and `run failure: product-fault`.
 - An analyzer that exits with 2 has refused its own invocation or the configuration it was given. The run exits with 2 and names that analyzer after the lines it printed. deadset does not print its own usage text then, since its command line was not at fault.
 

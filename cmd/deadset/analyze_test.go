@@ -133,7 +133,7 @@ func stubs(t *testing.T, held map[string]stub) *command {
 	return &command{open: func(planned *plan.Source, _ string) (source.Source, error) {
 		s, ok := held[planned.Entry.Name]
 		if !ok {
-			return nil, failure.Wrap(vocab.RunMissingAnalyzer, &source.CommandError{Err: fs.ErrNotExist, Name: planned.Entry.Name, Index: planned.Index})
+			return nil, failure.Wrap(vocab.RunMissingFrontend, &source.CommandError{Err: fs.ErrNotExist, Name: planned.Entry.Name, Index: planned.Index})
 		}
 		return &stubSource{t: t, stub: s, name: planned.Entry.Name, languages: planned.Languages}, nil
 	}}
@@ -297,7 +297,7 @@ func TestAnalyzeExitCodes(t *testing.T) {
 				writeFile(t, filepath.Join(target, "tsconfig.json"), []byte("{}\n"))
 				return target, runDir, nil
 			},
-			code: vocab.ExitFailure, names: []string{"run failure: missing-analyzer: ", "deadset-ts", "providers.analyzers[1]"},
+			code: vocab.ExitFailure, names: []string{"run failure: missing-frontend: ", "deadset-ts", "providers.analyzers[1]"},
 		},
 		{
 			name:  "analyzer-refusing-its-configuration",

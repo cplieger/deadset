@@ -835,7 +835,9 @@ const (
 	RunUnreportablePath = "unreportable-path"
 	RunMemoryExhausted  = "memory-exhausted"
 	RunMissingToolchain = "missing-toolchain"
-	RunMissingAnalyzer  = "missing-analyzer"
+	RunMissingFrontend  = "missing-frontend"
+	RunFrontendVersion  = "frontend-version"
+	RunFrontendFailed   = "frontend-failed"
 	RunUnresolvedEdge   = "unresolved-edge"
 	RunInterruptedRun   = "interrupted-run"
 	RunProductFault     = "product-fault"
@@ -866,7 +868,9 @@ var runClasses = []RunClass{
 	{Name: RunUnreportablePath, Products: []string{"deadset-go", "deadset-ts"}},
 	{Name: RunMemoryExhausted, Products: []string{"deadset-go"}},
 	{Name: RunMissingToolchain, Products: []string{"deadset-go"}},
-	{Name: RunMissingAnalyzer, Products: []string{"deadset"}},
+	{Name: RunMissingFrontend, Products: []string{"deadset"}},
+	{Name: RunFrontendVersion, Products: []string{"deadset"}},
+	{Name: RunFrontendFailed, Products: []string{"deadset"}},
 	{Name: RunUnresolvedEdge, Products: []string{"deadset"}},
 	{Name: RunInterruptedRun, Products: []string{"deadset", "deadset-go"}},
 	{Name: RunProductFault, Products: []string{"deadset", "deadset-go", "deadset-ts"}},

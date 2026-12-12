@@ -6,6 +6,8 @@ Every front end turns its language into fragments of one graph, and one reachabi
 
 A front end's transfer is its fragments, then its coverage, then `end`. A front end that runs in the host process writes the records to the host's builder as values; a front end that runs in a worker process sends each record as one frame, after a `hello` record naming its build identity. A worker that meets a setup failure sends one `failure` record and exits with the setup code instead.
 
+A worker reads its request first: the host writes `request` records on the worker's standard input, the scope document's chunks then the worker's configuration's, each chunk numbered from 0 within its document and naming the document's total, then `end-request`, and closes standard input. The joined texts are the documents as the host would write them to files. A worker that reads a chunk out of its numbering, a document without its chunks, or a record after `end-request` sends a `failure` record.
+
 A fragment is one package instance under one reading: a Go package as the go command resolved it, type-checked under one configuration; one JS module file within one project; one proto file. Two configurations share one fragment only when their whole reading is equal, which the fragment's `inputs` record states. A fragment is its `fragment` record, then its `names`, `inputs-part`, `node`, `edge`, `root`, `candidate`, `question`, `unread`, `mark` and `note` records, then a `complete` record whose counts equal the records received. The builder refuses, and the run fails naming the front end and the record:
 
 - a record after `complete`, or a fragment opened before the previous one is complete;

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deadset graph record",
-  "description": "One record of the graph a front end sends the host, as contract/grammar/graph.md defines it: in process the record is a value the host's builder takes, and across the worker boundary it is one length-prefixed frame. graph_version 1. A transfer is hello, then fragments, each its fragment record, its names, inputs-part, node, edge, root, candidate, question, unread, mark and note records and a complete record whose counts match, then one or more coverage records, then end; a failure record replaces the rest. An unknown type, an unknown member or a record out of that order fails the run.",
+  "description": "One record of the graph a front end sends the host, as contract/grammar/graph.md defines it: in process the record is a value the host's builder takes, and across the worker boundary it is one length-prefixed frame. graph_version 1. The host first sends the worker its request, request records then end-request. A transfer is hello, then fragments, each its fragment record, its names, inputs-part, node, edge, root, candidate, question, unread, mark and note records and a complete record whose counts match, then one or more coverage records, then end; a failure record replaces the rest. An unknown type, an unknown member or a record out of that order fails the run.",
   "oneOf": [
     {
       "$ref": "#/$defs/record-hello"
@@ -50,6 +50,12 @@
     },
     {
       "$ref": "#/$defs/record-end"
+    },
+    {
+      "$ref": "#/$defs/record-request"
+    },
+    {
+      "$ref": "#/$defs/record-end-request"
     }
   ],
   "$defs": {
@@ -1282,6 +1288,59 @@
         "type": {
           "description": "The record type.",
           "const": "end"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "record-request": {
+      "description": "A chunk of one document of the request the host writes on a worker's standard input: the scope document or the worker's configuration, each as the host would write it to a file. A document's chunks are numbered from 0, each names the total, and their texts joined are the document.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "request"
+        },
+        "document": {
+          "description": "Which document the chunk belongs to.",
+          "enum": [
+            "scope",
+            "config"
+          ]
+        },
+        "index": {
+          "description": "The chunk's number within its document, from 0.",
+          "$ref": "#/$defs/count"
+        },
+        "total": {
+          "description": "The number of chunks of the document.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "text": {
+          "description": "The chunk's text, cut between characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "document",
+        "index",
+        "total",
+        "text"
+      ]
+    },
+    "record-end-request": {
+      "description": "Closes the request; the host then closes the worker's standard input.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "end-request"
         }
       },
       "required": [

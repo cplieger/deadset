@@ -115,11 +115,11 @@ type Process struct {
 // on PATH, and the executable it names is digested, so the analysis runs, and
 // merged_from names, one file whatever PATH becomes. A command that resolves to
 // no executable, or one that cannot be read, is a [*CommandError], the run
-// failure missing-analyzer.
+// failure missing-frontend.
 func Open(planned *plan.Source, dir string) (*Process, error) {
 	command := planned.Entry.Command
 	refuse := func(err error) (*Process, error) {
-		return nil, failure.Wrap(vocab.RunMissingAnalyzer, &CommandError{Err: err, Name: planned.Entry.Name, Index: planned.Index})
+		return nil, failure.Wrap(vocab.RunMissingFrontend, &CommandError{Err: err, Name: planned.Entry.Name, Index: planned.Index})
 	}
 	if strings.ContainsRune(command, '/') || strings.ContainsRune(command, filepath.Separator) {
 		if !filepath.IsAbs(command) {
@@ -143,7 +143,7 @@ func (p *Process) Name() string { return p.name }
 // Produce runs the analyze verb with the three paths the analyzer CLI
 // contract passes and reads the report it wrote, held to [Process.check]. A
 // report path already taken is the run failure unwritten-output, and a command
-// that does not start missing-analyzer.
+// that does not start missing-frontend.
 func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	out := Outcome{Analyzer: p.name, Languages: p.languages, Digest: p.digest, Exit: -1}
 	refuse := func(err error) Outcome {
@@ -171,7 +171,7 @@ func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	out.Exit, out.Printed = exit, printed.Bytes()
 	switch {
 	case err != nil && cmd.Process == nil:
-		return classed(vocab.RunMissingAnalyzer, err)
+		return classed(vocab.RunMissingFrontend, err)
 	case err != nil:
 		return refuse(err)
 	case exit == vocab.ExitUsage:

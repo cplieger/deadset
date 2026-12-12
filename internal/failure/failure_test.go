@@ -24,8 +24,8 @@ func TestWritePrintsOneClassLine(t *testing.T) {
 			want:     "setup failure: no-program: a\nproduct-fault: b c\n",
 		},
 		{
-			failures: []failure.Failure{{Class: vocab.RunMissingAnalyzer, Detail: "a"}, {Class: vocab.SetupMissingModule, Detail: "b"}},
-			want:     "run failure: missing-analyzer: a\nmissing-module: b\n",
+			failures: []failure.Failure{{Class: vocab.RunMissingFrontend, Detail: "a"}, {Class: vocab.SetupMissingModule, Detail: "b"}},
+			want:     "run failure: missing-frontend: a\nmissing-module: b\n",
 		},
 	} {
 		var out strings.Builder
