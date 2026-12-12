@@ -53,6 +53,12 @@ type Row struct {
 // header is the TSV header Write writes.
 const header = "target\tlanguage\tcode\tref\tsite\tfield\told\tcore\tclass\treason"
 
+// Which sides report a finding about a ref.
+const (
+	byCore = 1 << iota
+	byOld
+)
+
 // finding is the findings of either side under one key: the lines they
 // sit on, which count them as the published report does (one per site,
 // however many configurations decide it), the lowest and highest
@@ -259,9 +265,12 @@ func Compare(target, language string, report []byte, decls []Declaration, r *cor
 		return nil, err
 	}
 	got, componentOf := coreFindings(r, off)
-	reportedRef := map[string]bool{}
+	reportedRef := map[string]int{}
 	for k := range got {
-		reportedRef[k[1]] = true
+		reportedRef[k[1]] |= byCore
+	}
+	for k := range old {
+		reportedRef[k[1]] |= byOld
 	}
 	var rows []Row
 	for _, k := range sortedKeys(old, got) {

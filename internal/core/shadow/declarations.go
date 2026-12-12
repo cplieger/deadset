@@ -122,7 +122,7 @@ func coreHeld(r *core.Result, ref string) *held {
 // differently: its tier, its tier counting test facts, for TypeScript its
 // used and passed levels, and, for one both sides report in a component,
 // the component's root refs.
-func compareDeclarations(target, language string, decls []Declaration, r *core.Result, coreComps map[string][]string, reported map[string]bool) []Row {
+func compareDeclarations(target, language string, decls []Declaration, r *core.Result, coreComps map[string][]string, reported map[string]int) []Row {
 	old, oldComps := oldHeld(decls)
 	rows := make([]Row, 0, len(old))
 	for _, ref := range slices.Sorted(maps.Keys(old)) {
@@ -133,7 +133,7 @@ func compareDeclarations(target, language string, decls []Declaration, r *core.R
 }
 
 // compareOne is the rows of one ref the two sides hold differently.
-func compareOne(row *Row, o, g *held, oc, gc []string, reported bool) []Row {
+func compareOne(row *Row, o, g *held, oc, gc []string, reported int) []Row {
 	if g == nil {
 		return []Row{declRow(row, fieldNode, "yes", "no", o, &held{}, reported)}
 	}
@@ -156,7 +156,7 @@ func compareOne(row *Row, o, g *held, oc, gc []string, reported bool) []Row {
 }
 
 // declRow is a declaration row, classed by declClass.
-func declRow(at *Row, field, old, got string, o, g *held, reported bool) Row {
+func declRow(at *Row, field, old, got string, o, g *held, reported int) Row {
 	row := *at
 	row.Field, row.Old, row.Core = field, old, got
 	row.Class, row.Reason = declClass(field, old, got, o, g, reported)
@@ -171,7 +171,7 @@ func declRow(at *Row, field, old, got string, o, g *held, reported bool) Row {
 // declaration the core holds weaker, about which it reports nothing, adds
 // no finding; the switch's report differential compares what it publishes.
 // Every other difference is unclassified.
-func declClass(field, old, got string, o, g *held, reported bool) (class, reason string) {
+func declClass(field, old, got string, o, g *held, reported int) (class, reason string) {
 	if field == fieldComponent {
 		return listed, "the component this declaration falls in has other roots; no finding is added and no confidence rises"
 	}
@@ -182,9 +182,11 @@ func declClass(field, old, got string, o, g *held, reported bool) (class, reason
 		return duplicate, why
 	}
 	switch {
-	case field == fieldTier && got == string(graph.TierMark) && !reported:
+	case reported == byCore|byOld:
+		return duplicate, "both sides report the declaration: today's labelling holds it at a tier its findings pass does not count, and the finding rows compare the two answers"
+	case field == fieldTier && got == string(graph.TierMark) && reported == 0:
 		return listed, "only a mark holds it in the core, so its record holds something back where today's sweep calls the record stale; the switch's report differential compares the stale records"
-	case !reported:
+	case reported&byCore == 0:
 		return listed, "the core holds the declaration weaker than today's sweep and reports no finding about it; the switch's report differential compares what it publishes"
 	}
 	return Unclassified, ""
@@ -202,12 +204,20 @@ func keepsMore(field, old, got string) bool {
 	return false
 }
 
+// holdsAsStrongly reports whether the core holds a declaration at least as
+// strongly as today's sweep, in production (a test root by its test fact)
+// and counting test facts.
+func holdsAsStrongly(o, g *held) bool {
+	production := tierRank(g.tier) <= tierRank(o.tier) || (g.test != "" && tierRank(g.test) <= tierRank(o.tier))
+	return production && tierRank(g.counting) <= tierRank(o.counting)
+}
+
 // byDesign names the rule by which the two sides hold a declaration
 // differently on purpose, or is empty.
 func byDesign(field, got string, o, g *held) string {
 	switch {
-	case (field == fieldUsed || field == fieldPassed) && o.tier == g.tier && o.counting == g.counting:
-		return "both sides hold it at one tier; the level only decides how a re-export passes on what the declaration names, which the emitter writes as the facts its edges give"
+	case (field == fieldUsed || field == fieldPassed) && holdsAsStrongly(o, g):
+		return "the core holds it at least as strongly; the level only decides how a re-export passes on what the declaration names, which the emitter writes as the facts its edges give"
 	case field == fieldTier && got == "" && g.test != "" && tierRank(g.test) <= tierRank(o.tier):
 		return "a test root: today's mode pass labels it caller because it runs, the core gives it test at that tier"
 	case g.exposed && (got == "" || got == "false"):
