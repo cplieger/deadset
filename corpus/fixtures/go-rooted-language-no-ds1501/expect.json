@@ -1,0 +1,19 @@
+{
+  "name": "go-rooted-language-no-ds1501",
+  "description": "A roots.patterns entry that the Go analysis reads makes Go a rooted language: no DS1501 or DS1502 of Go is reported, in the package the pattern names or in any other, because a configured root states a use the analysis cannot see, which no narrowing finding may contradict. An ignore entry naming one of those findings is dormant, neither in effect nor stale, since the finding exists and the configuration withholds it.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "configured_roots": {
+    "WirespecPattern": "go://example.com/app/internal/wirespec#*"
+  },
+  "suppressions_in_effect": 0,
+  "expect": [
+    { "symbol": "Encode", "report": "none" },
+    { "symbol": "Frame", "report": "none" },
+    { "symbol": "Header", "report": "none" },
+    { "symbol": "Helper", "report": "none" },
+    { "symbol": "Use", "report": "none" },
+    { "symbol": "FrameEntry", "report": "none" },
+    { "symbol": "WirespecPattern", "report": "none" }
+  ]
+}
