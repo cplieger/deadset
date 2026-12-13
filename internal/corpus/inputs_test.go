@@ -80,7 +80,9 @@ func TestInputRecord(t *testing.T) {
 			base := inputsOf(t, fixture, lang.language, inputCase{})
 			for _, c := range lang.cases {
 				t.Run(c.name, func(t *testing.T) {
-					t.Parallel()
+					if c.env == nil {
+						t.Parallel()
+					}
 					checkInputs(t, base, inputsOf(t, fixture, lang.language, c), c.changes)
 				})
 			}

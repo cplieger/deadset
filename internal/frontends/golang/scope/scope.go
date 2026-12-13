@@ -102,15 +102,22 @@ func read(ctx context.Context, path string) (Document, error) {
 	if err != nil {
 		return Document{}, namedError{fmt.Errorf("scope: read %s: %w", path, err)}
 	}
+	return Parse(body, path, filepath.Dir(path))
+}
+
+// Parse is the scope document body, its relative paths read from dir and its
+// refusals naming label: a document handed over by the host is read from the
+// target root, one read from a file from that file's directory.
+func Parse(body []byte, label, dir string) (Document, error) {
 	schema, err := scopeSchema()
 	if err != nil {
 		return Document{}, err
 	}
 	var wire wireDocument
-	if err := jsondoc.Unmarshal(schema, path, body, &wire); err != nil {
+	if err := jsondoc.Unmarshal(schema, label, body, &wire); err != nil {
 		return Document{}, namedError{fmt.Errorf("%w: %w", errRefused, err)}
 	}
-	return resolve(&wire, filepath.Dir(path))
+	return resolve(&wire, dir)
 }
 
 // ForDir is the scope of a run given no scope document and no workspace: dir is

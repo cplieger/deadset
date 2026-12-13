@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -19,6 +18,8 @@ import (
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang"
+	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -202,50 +203,37 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 }
 
 // emitRendered is emitGraph over a fixture rendered into dir with options,
-// the analyzer run with env added to its environment; the TS worker takes the
-// request in place of options and env.
+// through the front end the host runs for language: the Go and proto front
+// ends in this process, the Go one with env set in the environment, so a
+// caller passing env runs serially, and the TS worker as a child.
 func emitRendered(t *testing.T, dir string, options []string, language string, env []string) (*emitted, error) {
 	t.Helper()
-	if language == string(vocab.TS) {
-		return fold(language, "", func(b *graph.Builder) error { return runWorker(t, dir, options, b) })
-	}
-	transfer := filepath.Join(dir, "graph.frames")
-	args := append([]string{"analyze"}, options...)
-	args = append(args, "--report="+filepath.Join(dir, "report.json"), "--graph-transfer="+transfer)
-	if language == string(vocab.Proto) {
-		_, stderr, code := protocorpus.Answer(t.Context(), dir, args)
-		if code != vocab.ExitClean && code != vocab.ExitFindings {
-			return nil, fmt.Errorf("analyze: exit %d: %s", code, stderr)
-		}
-	} else {
-		cmd := exec.CommandContext(t.Context(), commands[language], args...)
-		cmd.Dir = dir
-		cmd.Env = slices.Concat(cmd.Environ(), corpus.HostEnvironment, env)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		if err := cmd.Run(); err != nil {
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || (exit.ExitCode() != vocab.ExitClean && exit.ExitCode() != vocab.ExitFindings) {
-				return nil, fmt.Errorf("analyze: %w: %s", err, stderr.String())
-			}
-		}
-	}
-	data, err := os.ReadFile(transfer)
+	in, err := inputOf(dir, options)
 	if err != nil {
 		return nil, err
 	}
-	payloads, err := frontend.ReadTransfer(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
+	var fe frontend.FrontEnd
+	switch language {
+	case string(vocab.TS):
+		fe = &frontend.Worker{Lang: vocab.TS, Command: commands[string(vocab.TS)], Identity: cmp.Or(os.Getenv(tsBuildVariable), "unbuilt")}
+	case string(vocab.Go):
+		for _, kv := range env {
+			name, value, _ := strings.Cut(kv, "=")
+			t.Setenv(name, value)
+		}
+		fe = golang.New()
+	case string(vocab.Proto):
+		fe = schema.New(protocorpus.Version)
+	default:
+		return nil, fmt.Errorf("no front end reads %s", language)
 	}
-	return fold(language, transfer+".plan", func(b *graph.Builder) error { return frontend.Feed(b, payloads) })
+	return fold(language, func(b *graph.Builder) error { return fe.Analyze(t.Context(), in, b) })
 }
 
-// runWorker runs the TS worker over the rendering options name, as the host
-// does: in the target root, the scope document's paths made absolute, the
-// fixture's configuration as the configuration document.
-func runWorker(t *testing.T, dir string, options []string, b *graph.Builder) error {
-	t.Helper()
+// inputOf is the request the host hands a front end for the rendering
+// options name: the target root, the scope document's paths made absolute,
+// and the fixture's configuration as the configuration document.
+func inputOf(dir string, options []string) (*frontend.Input, error) {
 	in := &frontend.Input{Root: dir}
 	for _, o := range options {
 		name, value, _ := strings.Cut(o, "=")
@@ -255,19 +243,18 @@ func runWorker(t *testing.T, dir string, options []string, b *graph.Builder) err
 		case "--config":
 			text, err := os.ReadFile(value)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			in.Config = text
 		case "--scope":
 			text, err := absoluteScope(value)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			in.Scope = text
 		}
 	}
-	w := &frontend.Worker{Lang: vocab.TS, Command: commands[string(vocab.TS)], Identity: cmp.Or(os.Getenv(tsBuildVariable), "unbuilt")}
-	return w.Analyze(t.Context(), in, b)
+	return in, nil
 }
 
 // absoluteScope is the scope document at file with each module path made
@@ -298,10 +285,9 @@ func absoluteScope(file string) ([]byte, error) {
 	return json.Marshal(doc)
 }
 
-// fold sends a transfer through feed into a builder folding each fragment
-// into a core, and solves it, the core expecting each reading the plan file
-// names; a worker writes no plan, and the core expects each reading it covers.
-func fold(language, plan string, feed func(*graph.Builder) error) (*emitted, error) {
+// fold sends what feed writes into a builder folding each fragment into a
+// core, and solves it, the core expecting each reading the front end covers.
+func fold(language string, feed func(*graph.Builder) error) (*emitted, error) {
 	c := core.New()
 	var got graphWant
 	sites := map[string][]string{}
@@ -328,28 +314,8 @@ func fold(language, plan string, feed func(*graph.Builder) error) (*emitted, err
 		got.Coverage = append(got.Coverage, graphCoverage{Subject: e.Subject.Value, Configuration: e.Configuration.Value, State: string(e.State)})
 	}
 	c.Coverage(language, covered)
-	var expected []struct {
-		Subject, Configuration string
-		Consumer               bool
-	}
-	if plan == "" {
-		for _, e := range covered {
-			expected = append(expected, struct {
-				Subject, Configuration string
-				Consumer               bool
-			}{e.Subject.Value, e.Configuration.Value, false})
-		}
-	} else {
-		data, err := os.ReadFile(plan)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(data, &expected); err != nil {
-			return nil, err
-		}
-	}
-	for _, e := range expected {
-		c.Expect(language, e.Subject, e.Configuration, e.Consumer)
+	for _, e := range covered {
+		c.Expect(language, e.Subject.Value, e.Configuration.Value, false)
 	}
 	r, err := c.Solve()
 	if err != nil {

@@ -1,4 +1,4 @@
-package deadsetgo
+package golang
 
 import (
 	"bytes"
