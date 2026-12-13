@@ -27,7 +27,7 @@ function parametersOnlyNamedBy(s: Subjects, member: InventorySymbol): readonly s
 }
 
 /** What one write-only finding says, the declarations its deletion takes with it included. */
-function writeOnlyMessage(s: Subjects, subject: WrittenSubject): string {
+export function writeOnlyMessage(s: Subjects, subject: WrittenSubject): string {
   const { symbol, held } = subject;
   const writes = held.writes.length === 1 ? "once" : `at ${String(held.writes.length)} positions`;
   const read = s.input.stores.readInTests.has(symbol.id)

@@ -158,6 +158,12 @@ type Coverage struct {
 	Total   uint32                `json:"total"`
 }
 
+// ReportRecord is one entry of a run section of the report.
+type ReportRecord struct {
+	graph.ReportItem
+	Type string `json:"type"`
+}
+
 // End closes a transfer.
 type End struct {
 	Type string `json:"type"`
@@ -195,6 +201,7 @@ var records = map[string]func() any{
 	"note":        func() any { return &NoteRecord{} },
 	"complete":    func() any { return &Complete{} },
 	"coverage":    func() any { return &Coverage{} },
+	"report":      func() any { return &ReportRecord{} },
 	"end":         func() any { return &End{} },
 	"request":     func() any { return &Request{} },
 	"end-request": func() any { return &EndRequest{} },

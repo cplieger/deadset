@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"unicode/utf8"
+
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // version is graph_version: it moves when a record changes, so a digest names
@@ -543,9 +545,37 @@ type Candidate struct {
 	Subject   Subject     `json:"subject"`
 	Details   []Detail    `json:"details,omitempty"`
 	Condition []Predicate `json:"condition"`
+	Finding   Spelling    `json:"finding"`
 	Site      Site        `json:"site"`
 	ID        uint32      `json:"id"`
 	Code      Name        `json:"code"`
+}
+
+// Spelling is what the report shows of a candidate's finding that only its
+// front end can spell (graph.md "Findings").
+type Spelling struct {
+	Parent   *Name `json:"parent,omitempty"`
+	Exported *bool `json:"exported,omitempty"`
+	// Referenced is, where the sentence differs from Message, the finding's
+	// sentence about a subject only dead code or tests reference, and
+	// Message the one about a subject nothing references.
+	Referenced *Name          `json:"referenced,omitempty"`
+	Kind       string         `json:"kind"`
+	Details    FindingDetails `json:"details,omitzero"`
+	Name       Name           `json:"name"`
+	EndLine    uint32         `json:"end_line"`
+	Message    Name           `json:"message"`
+}
+
+// FindingDetails is the part of a finding's details the front end states.
+type FindingDetails struct {
+	NameLiteral        *report.Position    `json:"name_literal,omitempty"`
+	NarrowerVisibility string              `json:"narrower_visibility,omitzero"`
+	ExcludedBy         string              `json:"excluded_by,omitzero"`
+	DependencyClass    string              `json:"dependency_class,omitzero"`
+	Replacement        string              `json:"replacement,omitzero"`
+	Implementations    []report.Positioned `json:"implementations,omitempty"`
+	WritePositions     []report.Position   `json:"write_positions,omitempty"`
 }
 
 // Question is an unanswered semantic question holding what it could reach.
@@ -580,6 +610,43 @@ type Note struct {
 	Code Name `json:"code"`
 	Path Name `json:"path"`
 	Text Name `json:"text"`
+}
+
+// ReportItem is one entry of a run section of the report that its front end
+// states (graph.md "Report"); exactly one member is set.
+type ReportItem struct {
+	Target        *ReportTarget                 `json:"target,omitempty"`
+	Configuration *report.Configuration         `json:"configuration,omitempty"`
+	NotBuilt      *report.ConfigurationNotBuilt `json:"configuration_not_built,omitempty"`
+	Loaded        *report.LoadedConsumer        `json:"consumer_loaded,omitempty"`
+	Unavailable   *report.UnavailableConsumer   `json:"consumer_unavailable,omitempty"`
+	ExcludedByCgo *string                       `json:"excluded_by_cgo,omitempty"`
+	TestFileRule  *report.TestFileRule          `json:"test_file_rule,omitempty"`
+	TypeErrorSkip *report.TypeErrorSkip         `json:"type_error_skip,omitempty"`
+	Note          *report.Note                  `json:"note,omitempty"`
+	Question      *report.UnansweredQuestion    `json:"unanswered_question,omitempty"`
+	Convention    *report.ConventionApplied     `json:"convention_applied,omitempty"`
+}
+
+// ReportTarget is what a front end states of the target: the name it
+// publishes itself under, and the kind of a language that takes one.
+type ReportTarget struct {
+	Kind     report.TargetKind `json:"kind,omitzero"`
+	Identity string            `json:"identity"`
+}
+
+// members is how many members of the item are set.
+func (r *ReportItem) members() int {
+	n := 0
+	for _, set := range []bool{
+		r.Target != nil, r.Configuration != nil, r.NotBuilt != nil, r.Loaded != nil, r.Unavailable != nil, r.ExcludedByCgo != nil,
+		r.TestFileRule != nil, r.TypeErrorSkip != nil, r.Note != nil, r.Question != nil, r.Convention != nil,
+	} {
+		if set {
+			n++
+		}
+	}
+	return n
 }
 
 // Counts is the number of records of each type a fragment holds; the complete

@@ -265,9 +265,20 @@ func (c *canon) candidate(k *Candidate) map[string]any {
 	if k.Subject.Part != nil {
 		subject["part"] = c.span(k.Subject.Part)
 	}
+	f := &k.Finding
+	optional := func(n *Name) any {
+		if n == nil {
+			return nil
+		}
+		return c.names[*n]
+	}
+	finding := map[string]any{
+		"kind": f.Kind, "name": c.names[f.Name], "parent": optional(f.Parent), "exported": f.Exported, "end_line": f.EndLine,
+		"message": c.names[f.Message], "referenced": optional(f.Referenced), "details": f.Details,
+	}
 	return map[string]any{
 		"id": k.ID, "subject": subject, "code": c.names[k.Code], keySite: c.site(&k.Site),
-		"details": c.sortedAny(details), "condition": c.sortedAny(condition),
+		"details": c.sortedAny(details), "condition": c.sortedAny(condition), "finding": finding,
 	}
 }
 

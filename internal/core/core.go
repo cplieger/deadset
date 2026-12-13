@@ -139,6 +139,7 @@ type root struct {
 
 type cand struct {
 	part     *graph.Span
+	spelling spelling
 	node     int
 	code     int
 	sitePath int
@@ -151,6 +152,16 @@ type cand struct {
 }
 
 type detail struct{ key, value int }
+
+// spelling is a candidate's graph.Spelling with its strings interned.
+type spelling struct {
+	exported           *bool
+	kind               string
+	details            graph.FindingDetails
+	parent, referenced int
+	name, message      int
+	endLine            uint32
+}
 
 type question struct {
 	scope           graph.Scope
@@ -337,6 +348,10 @@ func (fd *folding) candidates() {
 		cd := cand{
 			node: fd.local(k.Subject.Node), code: names[k.Code], site: k.Site, sitePath: names[k.Site.Path], frag: fd.fi,
 			detailAt: len(c.details), detailN: len(k.Details), condAt: len(c.conds), condN: len(k.Condition),
+			spelling: spelling{
+				parent: -1, referenced: -1, exported: k.Finding.Exported, details: k.Finding.Details, kind: k.Finding.Kind,
+				name: names[k.Finding.Name], message: names[k.Finding.Message], endLine: k.Finding.EndLine,
+			},
 		}
 		if k.Subject.Part != nil {
 			p := *k.Subject.Part
@@ -344,6 +359,12 @@ func (fd *folding) candidates() {
 		}
 		for _, d := range k.Details {
 			c.details = append(c.details, detail{key: names[d.Key], value: names[d.Value]})
+		}
+		if k.Finding.Parent != nil {
+			cd.spelling.parent = names[*k.Finding.Parent]
+		}
+		if k.Finding.Referenced != nil {
+			cd.spelling.referenced = names[*k.Finding.Referenced]
 		}
 		c.conds = append(c.conds, k.Condition...)
 		c.cands = append(c.cands, cd)

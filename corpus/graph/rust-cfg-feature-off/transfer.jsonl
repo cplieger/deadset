@@ -1,9 +1,9 @@
 {"type":"fragment","key":{"language":"rust","package":"crate","reading":"default-features"},"configurations":["default-features"],"inputs":{"front_end":"hand-written","conventions":"1","files":[{"path":"src/lib.rs","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],"settings":[{"key":"features","value":"default"}],"dependencies":[],"lookups":[],"rows":[],"reusable":true}}
-{"type":"names","first":0,"strings":["src/lib.rs","rust://crate#helper","rust://crate#lib_only_dead","function","DS1002","src/generated.rs","cfg-disabled"]}
+{"type":"names","first":0,"strings":["src/lib.rs","rust://crate#helper","rust://crate#lib_only_dead","function","DS1002","src/generated.rs","cfg-disabled","helper","function helper is never used","lib_only_dead","function lib_only_dead is never used"]}
 {"type":"node","id":0,"ref":1,"kind":3,"spans":[{"path":0,"start":0,"end":30,"line":1,"end_line":3,"column":1}],"reportable":true,"generated":false,"test":false}
 {"type":"node","id":1,"ref":2,"kind":3,"spans":[{"path":0,"start":32,"end":70,"line":5,"end_line":7,"column":1}],"reportable":true,"generated":false,"test":false}
-{"type":"candidate","id":0,"subject":{"node":0},"code":4,"site":{"path":0,"line":1,"column":4},"condition":[{"op":"dead"}]}
-{"type":"candidate","id":1,"subject":{"node":1},"code":4,"site":{"path":0,"line":5,"column":4},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":0,"subject":{"node":0},"code":4,"site":{"path":0,"line":1,"column":4},"condition":[{"op":"dead"}],"finding":{"kind":"function","name":7,"end_line":3,"message":8}}
+{"type":"candidate","id":1,"subject":{"node":1},"code":4,"site":{"path":0,"line":5,"column":4},"condition":[{"op":"dead"}],"finding":{"kind":"function","name":9,"end_line":7,"message":10}}
 {"type":"unread","scope":"package","paths":[5],"class":6}
 {"type":"complete","counts":{"names":1,"inputs_parts":0,"nodes":2,"edges":0,"roots":0,"candidates":2,"questions":0,"unread":1,"marks":0,"notes":0}}
 {"type":"coverage","index":0,"total":1,"entries":[{"subject":"crate","configuration":"default-features","state":"loaded"}]}

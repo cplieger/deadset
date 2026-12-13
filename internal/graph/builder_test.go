@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/report"
 )
 
 // fixture is one fragment's records, sent through a builder in the order given.
@@ -71,6 +73,7 @@ func sample(names []string) fixture {
 			{
 				ID: 0, Subject: Subject{Node: 1}, Code: idx["DS1002"], Site: Site{Path: idx["a.go"], Line: 6, Column: 6},
 				Condition: []Predicate{{Op: OpDead}},
+				Finding:   Spelling{Kind: "function", Name: idx["helper"], EndLine: 8, Message: idx["function helper is never used"]},
 			},
 		},
 		notes: []Note{
@@ -84,7 +87,7 @@ func sample(names []string) fixture {
 	}
 }
 
-var sampleNames = []string{"a.go", "go://example.com/a#main", "go://example.com/a#helper", "function", "reference", "main", "library-api", "DS1002", "n1", "n2", "first", "second", "inline"}
+var sampleNames = []string{"a.go", "go://example.com/a#main", "go://example.com/a#helper", "function", "reference", "main", "library-api", "DS1002", "n1", "n2", "first", "second", "inline", "helper", "function helper is never used"}
 
 // transfer is what a collecting builder's fold received, and its coverage.
 type transfer struct {
@@ -212,6 +215,7 @@ func reversed(f fixture) fixture {
 	out.candidates = nil
 	for _, c := range f.candidates {
 		c.Code, c.Site.Path = remap(c.Code), remap(c.Site.Path)
+		c.Finding.Name, c.Finding.Message = remap(c.Finding.Name), remap(c.Finding.Message)
 		out.candidates = append(out.candidates, c)
 	}
 	out.marks = nil
@@ -289,7 +293,7 @@ func TestTheCanonicalEncodingIsPinned(t *testing.T) {
 	if !bytes.Equal(got, bytes.TrimSuffix(want, []byte("\n"))) {
 		t.Errorf("canonical encoding\n%s\nwant\n%s", got, want)
 	}
-	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "02c268e5328f614bd76f8c1d10cbd9448e3cbf92483114d6a736720257fac02c" {
+	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "27af9f1134d286ae02d9ed0fcfcab836ccb07888f8a78f4678d8cb03ce5f6f53" {
 		t.Errorf("digest %x", digest)
 	}
 }
@@ -453,6 +457,30 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			f.edges[0].To = Endpoint{Remote: &Remote{Language: n, Package: n + 1, Reading: n + 2, Ref: 2}}
 			_, err := send(t, f, 4)
 			return err
+		},
+		"a candidate whose finding kind is no symbol kind": func(t *testing.T) error {
+			f := sample(sampleNames)
+			f.candidates[0].Finding.Kind = "widget"
+			_, err := send(t, f, 4)
+			return err
+		},
+		"a report item before the coverage": func(t *testing.T) error {
+			return newBuilder().Report(&ReportItem{Target: &ReportTarget{Identity: "example.com/a"}})
+		},
+		"a report item with two members": func(t *testing.T) error {
+			b := newBuilder()
+			if err := b.Coverage(0, 1, nil); err != nil {
+				return nil
+			}
+			cgo := "a.go"
+			return b.Report(&ReportItem{Target: &ReportTarget{Identity: "example.com/a"}, ExcludedByCgo: &cgo})
+		},
+		"a report item after end": func(t *testing.T) error {
+			b := newBuilder()
+			if b.Coverage(0, 1, nil) != nil || b.End() != nil {
+				return nil
+			}
+			return b.Report(&ReportItem{Target: &ReportTarget{Identity: "example.com/a"}})
 		},
 		"a loaded reading no complete fragment serves": func(t *testing.T) error {
 			return newBuilder().Coverage(0, 1, []CoverageEntry{{Subject: Text("p"), Configuration: Text("c"), State: StateLoaded}})
@@ -631,6 +659,30 @@ func sendPair(t *testing.T, ref string) error {
 		return err
 	}
 	return b.End()
+}
+
+// Report items follow the coverage and come back with it once End accepts.
+func TestABuilderKeepsTheReportItems(t *testing.T) {
+	t.Parallel()
+	b := newBuilder()
+	item := ReportItem{TypeErrorSkip: &report.TypeErrorSkip{Path: "a.go", Line: 3, Message: "undefined: x"}}
+	if err := b.Coverage(0, 1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Report(&item); err != nil {
+		t.Fatal(err)
+	}
+	item.TypeErrorSkip.Line = 9
+	if err := b.End(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := b.Reported()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].TypeErrorSkip.Line != 3 {
+		t.Errorf("reported %+v, want the one skip at line 3", got)
+	}
 }
 
 // A declared consumer's reading is loaded with no fragment of its own: its

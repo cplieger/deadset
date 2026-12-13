@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -76,6 +77,20 @@ func (f *Findings) Emit(sink graph.Sink) error {
 	if err := sink.Coverage(0, 1, coverage); err != nil {
 		return err
 	}
+	return f.report(sink)
+}
+
+// report sends the front end's report items, then End.
+func (f *Findings) report(sink graph.Sink) error {
+	items, err := f.reportItems()
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if err := sink.Report(&items[i]); err != nil {
+			return err
+		}
+	}
 	return sink.End()
 }
 
@@ -126,20 +141,22 @@ func (n *names) of(s string) graph.Name {
 // matrix with the constants and types function bodies declare added to its
 // declarations.
 type emission struct {
-	f         *Findings
-	m         *liveness.Merged
-	frags     map[fragKey]*fragOut
-	generated map[string]bool
-	digests   map[string]string
-	listings  map[string]string
-	ids       map[inventory.SymbolID]int
-	tested    map[inventory.SymbolID][]string
-	supports  map[inventory.SymbolID][]string
-	bound     [][]facts.Binding
-	capped    []map[inventory.SymbolID]facts.Cap
-	unseenBy  []unseenCode
-	modules   []string
-	nconfig   int
+	f *Findings
+	m *liveness.Merged
+	// localMessage is the message of each local declaration's finding.
+	localMessage map[inventory.SymbolID]string
+	frags        map[fragKey]*fragOut
+	generated    map[string]bool
+	digests      map[string]string
+	listings     map[string]string
+	ids          map[inventory.SymbolID]int
+	tested       map[inventory.SymbolID][]string
+	supports     map[inventory.SymbolID][]string
+	bound        [][]facts.Binding
+	capped       []map[inventory.SymbolID]facts.Cap
+	unseenBy     []unseenCode
+	modules      []string
+	nconfig      int
 }
 
 // readModules reads the path of every module of the target.
@@ -175,11 +192,13 @@ type unseenCode struct {
 func newEmission(f *Findings) *emission {
 	m := *f.Merged
 	m.Symbols = slices.Clip(m.Symbols)
+	local := make(map[inventory.SymbolID]string, len(f.Result.Locals))
 	for i := range f.Result.Locals {
 		m.Symbols = append(m.Symbols, f.Result.Locals[i].Symbol)
+		local[f.Result.Locals[i].Symbol.ID] = f.Result.Locals[i].Message
 	}
 	e := &emission{
-		f: f, m: &m, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{}, listings: map[string]string{},
+		f: f, m: &m, localMessage: local, frags: map[fragKey]*fragOut{}, generated: map[string]bool{}, digests: map[string]string{}, listings: map[string]string{},
 		ids: make(map[inventory.SymbolID]int, len(m.Symbols)), nconfig: len(f.Configurations),
 	}
 	for i := range m.Symbols {
@@ -887,68 +906,17 @@ func compareBool(a, b bool) int {
 	return -1
 }
 
-// codeOf is the declaration code a node's shape selects, or the empty
-// string for a node no declaration code reports. A blank declaration is
-// reported only as a satisfaction assertion nothing keeps, which roots
-// what it names instead of reaching it, so its node is dead.
-func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
-	if s.Blank {
-		if sh.Assertion {
-			return vocab.UnusedSatisfactionAssertion
-		}
-		return ""
-	}
-	switch s.Kind {
-	case inventory.KindPackage, inventory.KindFile:
-		return ""
-	case inventory.KindInterface:
-		return vocab.UnusedInterface
-	case inventory.KindInterfaceMethod:
-		return interfaceMethodCode(s, sh)
-	case inventory.KindTypeParam:
-		if sh.TypeParameter {
-			return vocab.UnusedTypeParameter
-		}
-		return ""
-	default:
-	}
-	switch {
-	case sh.EnumMember:
-		return vocab.UnusedEnumMember
-	case sh.Deprecated:
-		return vocab.DeprecatedUnused
-	case s.Kind == inventory.KindField:
-		return vocab.UnusedMember
-	case s.Exported && !sh.Importable:
-		return vocab.UnreachableExport
-	case s.Exported:
-		return vocab.UnusedExported
-	}
-	return vocab.UnusedUnexported
-}
-
-// interfaceMethodCode is DS1202 for an interface method outside a test file
-// that no call site reaches and no method set fixes, else none.
-func interfaceMethodCode(s *inventory.Symbol, sh findings.Shape) vocab.Code {
-	if sh.Fixed || s.InTestFile {
-		return ""
-	}
-	return vocab.UncalledInterfaceMethod
-}
-
-// writable reports whether a declaration is a write-only subject: a
-// package-level variable or a field.
-func writable(s *inventory.Symbol) bool {
-	return s.Kind == inventory.KindVar || s.Kind == inventory.KindField
-}
-
 // fragment sends one fragment.
 func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	cfg := e.f.Configurations[fo.key.config]
-	nodes, cands := e.nodes(fo)
+	nodes, cands, err := e.nodes(fo)
+	if err != nil {
+		return err
+	}
 	for _, pm := range fo.parts {
 		m := pm.mark
-		for _, c := range cands {
+		for i := range cands {
+			c := &cands[i]
 			if c.Subject.Node == pm.node && c.Subject.Part != nil && c.Code == m.Codes[0] && (!pm.inline || uint32(c.Site.Path) == uint32(m.Record.Path)) {
 				m.Candidates = append(m.Candidates, c.ID)
 			}
@@ -1021,7 +989,7 @@ func dedupe[T any](xs []T, key func(T) string) []T {
 
 // nodes is a fragment's nodes and candidates, in local id order. All its
 // names are taken before the table is sent.
-func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candidate) {
+func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candidate, err error) {
 	nodes = make([]graph.Node, 0, len(fo.symbols))
 	for id, i := range fo.symbols {
 		s := &e.m.Symbols[i]
@@ -1031,7 +999,11 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 		if !n.Reportable || site == nil {
 			continue
 		}
-		cands = append(cands, e.candidatesOf(fo, s, n.ID, *site, n.Test)...)
+		of, err := e.candidatesOf(fo, s, n.ID, *site, n.Test)
+		if err != nil {
+			return nil, nil, err
+		}
+		cands = append(cands, of...)
 	}
 	cands = append(cands, e.partsIn(fo)...)
 	slices.SortStableFunc(cands, func(a, b graph.Candidate) int { return compareCandidates(&fo.names, &a, &b) })
@@ -1039,31 +1011,37 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 	for i := range cands {
 		cands[i].ID = count(cands[:i])
 	}
-	return nodes, cands
+	return nodes, cands, nil
 }
 
 // candidatesOf is the candidates of declaration s, node id of fo, at site:
 // its dead code, DS1103 for a test that references production code, and for
 // production code DS1102, DS1301 for a variable or a field and DS1501 for a
 // narrowable export.
-func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, site graph.Site, test bool) []graph.Candidate {
+func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, site graph.Site, test bool) ([]graph.Candidate, error) {
 	var out []graph.Candidate
+	var failed error
 	cand := func(code vocab.Code, details []graph.Detail, condition ...graph.Predicate) {
-		out = append(out, graph.Candidate{Subject: graph.Subject{Node: id}, Code: fo.names.of(string(code)), Site: site, Details: details, Condition: condition})
+		spelling, ref, err := e.spelling(fo, s, code)
+		failed = cmp.Or(failed, err)
+		if ref != "" && ref != refOf(s) {
+			details = append(details, graph.Detail{Key: fo.names.of("ref"), Value: fo.names.of(ref)})
+		}
+		out = append(out, graph.Candidate{Subject: graph.Subject{Node: id}, Code: fo.names.of(string(code)), Site: site, Details: details, Condition: condition, Finding: spelling})
 	}
 	if s.Kind == inventory.KindFile {
 		cand(vocab.FileNeverImported, nil, graph.Predicate{Op: graph.OpDead})
-		return out
+		return out, failed
 	}
 	if s.Local {
 		details := []graph.Detail{{Key: fo.names.of("ref"), Value: fo.names.of(s.Ref)}, {Key: fo.names.of("name"), Value: fo.names.of(s.Name)}}
 		cand(vocab.UnusedUnexported, details, graph.Predicate{Op: graph.OpDead})
-		return out
+		return out, failed
 	}
 	sh := e.f.Result.Shapes[s.ID]
-	cand(codeOf(s, sh), nil, graph.Predicate{Op: graph.OpDead})
+	cand(sh.Code, nil, graph.Predicate{Op: graph.OpDead})
 	if s.Blank {
-		return out
+		return out, failed
 	}
 	if targets := e.tested[s.ID]; len(targets) > 0 {
 		details := make([]graph.Detail, 0, len(targets))
@@ -1076,10 +1054,10 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 		cand(vocab.TestOfDeadCode, details, graph.Predicate{Op: graph.OpTestOnly}, graph.Predicate{Op: graph.OpDead})
 	}
 	if test {
-		return out
+		return out, failed
 	}
 	cand(vocab.TestOnlyUse, nil, graph.Predicate{Op: graph.OpTestOnly})
-	if writable(s) {
+	if findings.Writable(s) {
 		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: readUses}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
 	}
 	if sh.Narrowable {
@@ -1088,7 +1066,7 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	if sh.Exposable {
 		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse, Module: true})
 	}
-	return out
+	return out, failed
 }
 
 // readUses is every use but a write: any of them reads a variable or a
@@ -1144,7 +1122,7 @@ func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 		span := graph.Span{Path: site.Path, Line: site.Line, EndLine: uint32(max(p.Position.EndLine, p.Position.Line)), Column: site.Column} //nolint:gosec // positions fit
 		out = append(out, graph.Candidate{
 			Subject: graph.Subject{Node: fo.local[at], Part: &span}, Code: fo.names.of(string(p.Code)), Site: *site,
-			Details: details, Condition: condition,
+			Details: details, Condition: condition, Finding: spelled(&fo.names, p),
 		})
 	}
 	return out
@@ -1172,7 +1150,7 @@ func (e *emission) node(fo *fragOut, i int, id uint32) graph.Node {
 	slices.Sort(n.Dependents)
 	n.Dependents = slices.Compact(n.Dependents)
 	n.Caps = slices.Compact(sortedCaps(fo.caps[i], &fo.names))
-	n.Reportable = (codeOf(s, e.f.Result.Shapes[s.ID]) != "" || e.f.Result.Unimported[s.ID]) && (!n.Generated || e.f.req.Config.Analysis.IncludeGenerated)
+	n.Reportable = (e.f.Result.Shapes[s.ID].Code != "" || s.Local || e.f.Result.Unimported[s.ID]) && (!n.Generated || e.f.req.Config.Analysis.IncludeGenerated)
 	return n
 }
 
@@ -1487,7 +1465,7 @@ func (e *emission) artifacts(sink graph.Sink) (bool, error) {
 		cands = append(cands, graph.Candidate{
 			ID: id, Subject: graph.Subject{Node: id}, Code: n.of(string(f.Code)),
 			Site:      graph.Site{Path: path, Line: line, Column: uint32(max(f.Position.Column, 1))}, //nolint:gosec // positions fit
-			Condition: []graph.Predicate{{Op: graph.OpDead}},
+			Condition: []graph.Predicate{{Op: graph.OpDead}}, Finding: spelled(&n, f),
 		})
 		if !slices.ContainsFunc(files, func(d graph.FileDigest) bool { return d.Path.Value == f.Position.Path }) {
 			files = append(files, graph.FileDigest{Path: graph.Bytes(f.Position.Path), SHA256: e.digest(f.Position.Path)})
@@ -1534,4 +1512,48 @@ func (e *emission) artifactMarks(n *names, found []findings.Finding) []graph.Mar
 		}
 	}
 	return out
+}
+
+// spelling is how candidate code of declaration s reads (graph.md
+// "Findings"), its strings in fo's table, and the ref its finding is
+// reported under: a local's message is its own, every other declaration's
+// the findings pass spells from the facts.
+func (e *emission) spelling(fo *fragOut, s *inventory.Symbol, code vocab.Code) (graph.Spelling, string, error) {
+	if s.Local {
+		kind := "type"
+		if s.Kind == inventory.KindConst {
+			kind = "constant"
+		}
+		return graph.Spelling{Kind: kind, Name: fo.names.of(s.Name), EndLine: uint32(max(s.EndLine, s.Pos.Line)), Message: fo.names.of(e.localMessage[s.ID])}, "", nil //nolint:gosec // positions fit
+	}
+	sp, ok := e.f.Result.Spellings[s.ID][code]
+	if !ok {
+		return graph.Spelling{}, "", fmt.Errorf("the Go front end spells no %s finding about %s", code, s.Ref)
+	}
+	out := graph.Spelling{
+		Kind: sp.Subject.Kind, Name: fo.names.of(sp.Subject.Name), EndLine: uint32(max(sp.EndLine, s.Pos.Line)), //nolint:gosec // positions fit
+		Message: fo.names.of(sp.Message), Details: findingDetails(&sp.Details),
+	}
+	if sp.Referenced != "" {
+		referenced := fo.names.of(sp.Referenced)
+		out.Referenced = &referenced
+	}
+	return out, sp.Subject.Ref, nil
+}
+
+// spelled is how a finding the findings pass wrote reads, its strings in n.
+func spelled(n *names, f *findings.Finding) graph.Spelling {
+	doc := f.Document()
+	return graph.Spelling{
+		Kind: doc.Symbol.Kind, Name: n.of(doc.Symbol.Name), EndLine: uint32(max(doc.Position.EndLine, doc.Position.Line, 1)), //nolint:gosec // positions fit
+		Message: n.of(doc.Message), Details: findingDetails(&doc.Details),
+	}
+}
+
+// findingDetails is the part of a finding's details the graph carries.
+func findingDetails(d *report.Details) graph.FindingDetails {
+	return graph.FindingDetails{
+		NameLiteral: d.NameLiteral, NarrowerVisibility: d.NarrowerVisibility, ExcludedBy: d.ExcludedBy, DependencyClass: d.DependencyClass,
+		Replacement: d.Replacement, Implementations: d.Implementations, WritePositions: d.WritePositions,
+	}
 }

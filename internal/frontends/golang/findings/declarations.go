@@ -469,7 +469,11 @@ func (g *intrafunc) addLocal(c int, one *Configured, owner *inventory.Symbol, lo
 		kind = inventory.KindConst
 	}
 	g.localAt[id] = len(g.locals)
-	g.locals = append(g.locals, Local{Retained: retained, Used: local.used, Symbol: inventory.Symbol{
+	message := local.kind + " " + local.name.Name + " of " + namedSymbol(owner) + " is never referenced in the body that declares it"
+	if local.blanked {
+		message += blankedHint
+	}
+	g.locals = append(g.locals, Local{Retained: retained, Used: local.used, Message: message, Symbol: inventory.Symbol{
 		ID: id, Ref: owner.Ref, Name: local.name.Name, PkgPath: owner.PkgPath, Parents: []inventory.SymbolID{owner.ID},
 		File: positions.File(local.name.Pos()), Dependents: dependents, Package: owner.Package, Pos: pos, EndLine: end.Line,
 		Line: positions.Line(local.name.Pos()), Configs: inventory.ConfigSet(0).With(c), Kind: kind, Local: true,

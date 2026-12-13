@@ -417,6 +417,10 @@ var Emitters = map[vocab.Code]Emitter{
 // every declared edge side this analyzer enumerated, the stale suppressions and the
 // two suppression counts, which the ledger ([pass.decide]) answers.
 type Result struct {
+	// Spellings is how each finding a declaration may be reported under
+	// reads, by declaration and code, whatever its fate.
+	Spellings map[inventory.SymbolID]map[vocab.Code]Spelling
+
 	// Members is every component's members by identifier, in the order a full
 	// listing names them, where the run lists components in full, and nil otherwise.
 	Members map[string][]report.Positioned
@@ -533,6 +537,7 @@ func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 		Dropped: in.intra.dropped, Locals: in.intra.locals,
 		Unimported: in.unimportedFiles(), Artifacts: artifactsOf(findings),
 	}
+	result.Spellings = in.spellings(result.Shapes, result.Unimported)
 	result.Findings, result.Evaluations = in.evaluate(kept)
 	result.Withheld, _ = in.evaluate(result.Withheld)
 	result.InEffect, result.Reasons = core.Counts(in.Marks, ledger)

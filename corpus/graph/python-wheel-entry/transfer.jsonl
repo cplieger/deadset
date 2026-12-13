@@ -1,13 +1,13 @@
 {"type":"fragment","key":{"language":"python","package":"pkg","reading":"py3.13"},"configurations":["py3.13"],"inputs":{"front_end":"hand-written","conventions":"1","files":[{"path":"pkg/cli.py","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],"settings":[{"key":"project.scripts.pkg","value":"pkg.cli:main"}],"dependencies":[],"lookups":[],"rows":[],"reusable":true}}
-{"type":"names","first":0,"strings":["pkg/cli.py","py://pkg.cli#main","py://pkg.cli#_helper","py://pkg.cli#_unused","function","reference","entry-point","DS1002"]}
+{"type":"names","first":0,"strings":["pkg/cli.py","py://pkg.cli#main","py://pkg.cli#_helper","py://pkg.cli#_unused","function","reference","entry-point","DS1002","_helper","function _helper is never used","_unused","function _unused is never used"]}
 {"type":"inputs-part","files":[{"path":"pyproject.toml","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],"settings":[],"dependencies":[],"lookups":[]}
 {"type":"node","id":0,"ref":1,"kind":4,"spans":[{"path":0,"start":0,"end":40,"line":1,"end_line":3,"column":1}],"reportable":true,"generated":false,"test":false}
 {"type":"node","id":1,"ref":2,"kind":4,"spans":[{"path":0,"start":42,"end":80,"line":5,"end_line":6,"column":1}],"reportable":true,"generated":false,"test":false}
 {"type":"node","id":2,"ref":3,"kind":4,"spans":[{"path":0,"start":82,"end":120,"line":8,"end_line":9,"column":1}],"reportable":true,"generated":false,"test":false}
 {"type":"edge","from":{"node":0},"to":{"node":1},"kind":"runtime","use":"call","tier":"caller","gives":["reached"],"reason":5,"site":{"path":0,"line":2,"column":12},"test":false}
 {"type":"root","node":0,"gives":["reached"],"tier":"caller","caller":"observed","reason":6}
-{"type":"candidate","id":0,"subject":{"node":1},"code":7,"site":{"path":0,"line":5,"column":5},"condition":[{"op":"dead"}]}
-{"type":"candidate","id":1,"subject":{"node":2},"code":7,"site":{"path":0,"line":8,"column":5},"condition":[{"op":"dead"}]}
+{"type":"candidate","id":0,"subject":{"node":1},"code":7,"site":{"path":0,"line":5,"column":5},"condition":[{"op":"dead"}],"finding":{"kind":"function","name":8,"end_line":6,"message":9}}
+{"type":"candidate","id":1,"subject":{"node":2},"code":7,"site":{"path":0,"line":8,"column":5},"condition":[{"op":"dead"}],"finding":{"kind":"function","name":10,"end_line":9,"message":11}}
 {"type":"complete","counts":{"names":1,"inputs_parts":1,"nodes":3,"edges":1,"roots":1,"candidates":2,"questions":0,"unread":0,"marks":0,"notes":0}}
 {"type":"coverage","index":0,"total":1,"entries":[{"subject":"pkg","configuration":"py3.13","state":"loaded"}]}
 {"type":"end"}

@@ -102,6 +102,7 @@ func (f *tf) library(n uint32) {
 func (f *tf) cand(n uint32, code string, details ...string) uint32 {
 	id := uint32(len(f.cands))
 	c := graph.Candidate{ID: id, Subject: graph.Subject{Node: n}, Code: f.n(code), Site: graph.Site{Path: f.n("a.go"), Line: n + 1, Column: 1}}
+	c.Finding = graph.Spelling{Kind: "function", Name: f.n(code), EndLine: n + 1, Message: f.n(code + " finding")}
 	c.Condition = slices.Clone(conditionsOf[code])
 	for i := 0; i+1 < len(details); i += 2 {
 		c.Details = append(c.Details, graph.Detail{Key: f.n(details[i]), Value: f.n(details[i+1])})

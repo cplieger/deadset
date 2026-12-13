@@ -33,7 +33,7 @@ var namespaceOf = map[string]string{
 }
 
 // Emit writes the reading's graph to sink: one fragment per schema file
-// that compiled, in path order, then the coverage and End.
+// that compiled, in path order, then the coverage, its notes and End.
 func (res *Result) Emit(sink graph.Sink) error {
 	r := res.reading
 	var files []*schemaFile
@@ -63,6 +63,16 @@ func (res *Result) Emit(sink graph.Sink) error {
 	}
 	if err := sink.Coverage(0, 1, entries); err != nil {
 		return err
+	}
+	return r.report(sink)
+}
+
+// report sends the reading's notes as report items, then End.
+func (r *reading) report(sink graph.Sink) error {
+	for i := range r.notes {
+		if err := sink.Report(&graph.ReportItem{Note: &r.notes[i]}); err != nil {
+			return err
+		}
 	}
 	return sink.End()
 }
@@ -121,7 +131,7 @@ func (r *reading) fragment(sink graph.Sink, f *schemaFile, asked []string) error
 			roots = append(roots, graph.Root{Node: id, Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactUsed}, Reason: fo.name(reason)})
 		}
 		code := fo.name(string(codeOf[d.kind]))
-		cands = append(cands, graph.Candidate{ID: uint32(len(cands)), Subject: graph.Subject{Node: id}, Code: code, Site: site, Condition: []graph.Predicate{{Op: graph.OpDead}}}) //nolint:gosec // one per node
+		cands = append(cands, graph.Candidate{ID: uint32(len(cands)), Subject: graph.Subject{Node: id}, Code: code, Site: site, Condition: []graph.Predicate{{Op: graph.OpDead}}, Finding: spellingOf(fo, d)}) //nolint:gosec // one per node
 		if r.marked[d] {
 			marks = append(marks, graph.Mark{Codes: []graph.Name{code}, Nodes: []uint32{id}, Record: site, Text: fo.name(d.ref), Mechanism: fo.name(mechanismInline), Reason: fo.name(reasonSuppress), Exact: true})
 		}
@@ -254,3 +264,17 @@ func each[T any](xs []T, send func(*T) error) error {
 }
 
 func count[T any](xs []T) uint32 { return uint32(len(xs)) } //nolint:gosec // a fragment never nears 2^31 records
+
+// spellingOf is how a finding about d reads, as findingOf writes it.
+func spellingOf(fo *fragOut, d *decl) graph.Spelling {
+	exported := true
+	sp := graph.Spelling{
+		Kind: d.kind, Name: fo.name(d.name), Exported: &exported, EndLine: uint32(max(d.end, d.line, 1)), //nolint:gosec // positions fit
+		Message: fo.name(messageOf[codeOf[d.kind]]),
+	}
+	if d.parent != nil {
+		parent := fo.name(d.parent.ref)
+		sp.Parent = &parent
+	}
+	return sp
+}

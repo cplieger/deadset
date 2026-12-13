@@ -128,8 +128,10 @@ type Finding struct {
 	Class, Confidence vocab.Class
 	// Shared is the confidence the other members of its component read: its
 	// Confidence before a test-only possible of its own (confidence.22).
-	Shared    vocab.Class
-	Ref       graph.Str
+	Shared vocab.Class
+	Ref    graph.Str
+	// Spelling is how the candidate's front end spells its finding.
+	Spelling  Spelling
 	Candidate int
 	Node      int
 	// Component is the deletion component of a published declaration
@@ -147,6 +149,22 @@ type Finding struct {
 	// member of a held component, of one a hazard vetoes, or of one a together
 	// edge links to a live node.
 	Deletable bool
+}
+
+// Spelling is a finding's words as its front end states them (graph.md
+// "Findings").
+type Spelling struct {
+	Exported      *bool
+	Kind          string
+	Name, Message string
+	// Referenced is the sentence about a subject only dead code or tests
+	// reference, where it differs from Message.
+	Referenced string
+	// Parent is the public ref of the declaration the subject is a member
+	// of, where the front end states one.
+	Parent  string
+	Details graph.FindingDetails
+	EndLine uint32
 }
 
 // Findings decides every candidate in both views, in candidate order.
@@ -169,6 +187,16 @@ func (r *Result) Findings() []Finding {
 		f := Finding{
 			Candidate: i, Node: k.node, Code: c.str[k.code].Value, Ref: r.Ref(k.node),
 			Path: c.str[k.sitePath].Value, Line: k.site.Line, Column: k.site.Column, Part: k.part,
+			Spelling: Spelling{
+				Exported: k.spelling.exported, Details: k.spelling.details, Kind: k.spelling.kind,
+				Name: c.str[k.spelling.name].Value, Message: c.str[k.spelling.message].Value, EndLine: k.spelling.endLine,
+			},
+		}
+		if k.spelling.parent >= 0 {
+			f.Spelling.Parent = c.str[k.spelling.parent].Value
+		}
+		if k.spelling.referenced >= 0 {
+			f.Spelling.Referenced = c.str[k.spelling.referenced].Value
 		}
 		f.Published = r.holds(k, 0, counts, complete)
 		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)

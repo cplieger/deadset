@@ -7,6 +7,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // ErrIncomplete is the error of every refused transfer: the run fails with
@@ -18,11 +21,12 @@ var ErrIncomplete = errors.New("incomplete graph")
 const maxID = 1<<31 - 1
 
 // Sink receives one front end's transfer: fragments, each closed by Complete,
-// then the coverage chunks index 0 to total-1, then End. It copies what it
+// then the coverage chunks index 0 to total-1, then its report items, then End. It copies what it
 // keeps, so a caller may reuse its buffers after each call.
 type Sink interface {
 	Fragment(*Fragment) (FragmentBuilder, error)
 	Coverage(index, total uint32, entries []CoverageEntry) error
+	Report(*ReportItem) error
 	End() error
 }
 
@@ -72,6 +76,7 @@ type Builder struct {
 	frontEnd string
 	remotes  []remoteRef
 	coverage []CoverageEntry
+	reported []ReportItem
 	chunks   uint32
 	total    uint32
 	ended    bool
@@ -179,6 +184,23 @@ func (b *Builder) coverageEntry(e *CoverageEntry) error {
 	return nil
 }
 
+// Report takes one report item, after the whole coverage: exactly one of its
+// members set.
+func (b *Builder) Report(item *ReportItem) error {
+	switch {
+	case b.err != nil:
+		return b.err
+	case b.ended:
+		return b.refuse("report", "after end")
+	case b.chunks == 0 || b.chunks != b.total:
+		return b.refuse("report", "before the coverage, %d of %d chunks", b.chunks, b.total)
+	case item.members() != 1:
+		return b.refuse("report", "%d members set, want one", item.members())
+	}
+	b.reported = append(b.reported, cloneReportItem(item))
+	return nil
+}
+
 // End closes the transfer: coverage was sent and every remote endpoint names
 // a fragment of this transfer.
 func (b *Builder) End() error {
@@ -215,6 +237,14 @@ func (b *Builder) Covered() ([]CoverageEntry, error) {
 		return nil, b.refuse("end", "missing")
 	}
 	return b.coverage, nil
+}
+
+// Reported is the transfer's report items once End accepted it.
+func (b *Builder) Reported() ([]ReportItem, error) {
+	if _, err := b.Covered(); err != nil {
+		return nil, err
+	}
+	return b.reported, nil
 }
 
 // keep records f's public refs and remote endpoints for the check at End.
@@ -662,10 +692,8 @@ func (f *fragmentBuilder) Candidate(c *Candidate) error {
 	if err := f.name("candidate", "code", c.Code); err != nil {
 		return err
 	}
-	for _, d := range c.Details {
-		if err := f.names("candidate", "detail", d.Key, d.Value); err != nil {
-			return err
-		}
+	if err := f.spelling(c.Details, &c.Finding); err != nil {
+		return err
 	}
 	if reason := conditionShape(f.built.Names[c.Code], c, f.built.Names); reason != "" {
 		return f.b.refuse("candidate", "%s", reason)
@@ -677,6 +705,31 @@ func (f *fragmentBuilder) Candidate(c *Candidate) error {
 	}
 	f.built.Candidates = append(f.built.Candidates, cloneCandidate(c))
 	f.counts.Candidates++
+	return nil
+}
+
+// spelling checks a candidate's details and finding: their names in the
+// table and the finding's kind one of kinds.json's symbol kinds.
+func (f *fragmentBuilder) spelling(details []Detail, s *Spelling) error {
+	for _, d := range details {
+		if err := f.names("candidate", "detail", d.Key, d.Value); err != nil {
+			return err
+		}
+	}
+	if err := f.names("candidate", "finding", s.Name, s.Message); err != nil {
+		return err
+	}
+	for _, n := range []*Name{s.Parent, s.Referenced} {
+		if n == nil {
+			continue
+		}
+		if err := f.name("candidate", "finding", *n); err != nil {
+			return err
+		}
+	}
+	if !slices.Contains(vocab.SymbolKinds(), s.Kind) {
+		return f.b.refuse("candidate", "finding kind %q is no symbol kind of kinds.json", s.Kind)
+	}
 	return nil
 }
 
@@ -928,9 +981,34 @@ func cloneEdge(p *Edge) Edge {
 func cloneCandidate(p *Candidate) Candidate {
 	c := *p
 	c.Subject.Part, c.Details = clonePtr(c.Subject.Part), slices.Clone(c.Details)
+	d := &c.Finding.Details
+	c.Finding.Parent, c.Finding.Referenced = clonePtr(c.Finding.Parent), clonePtr(c.Finding.Referenced)
+	c.Finding.Exported, d.NameLiteral = clonePtr(c.Finding.Exported), clonePtr(d.NameLiteral)
+	d.Implementations, d.WritePositions = slices.Clone(d.Implementations), slices.Clone(d.WritePositions)
 	c.Condition = slices.Clone(c.Condition)
 	for i := range c.Condition {
 		c.Condition[i].Uses, c.Condition[i].Result = slices.Clone(c.Condition[i].Uses), clonePtr(c.Condition[i].Result)
 	}
 	return c
+}
+
+// cloneReportItem is a copy of item sharing no memory with it.
+func cloneReportItem(item *ReportItem) ReportItem {
+	c := *item
+	c.Target, c.Loaded, c.Unavailable, c.ExcludedByCgo = clonePtr(c.Target), clonePtr(c.Loaded), clonePtr(c.Unavailable), clonePtr(c.ExcludedByCgo)
+	c.TestFileRule, c.TypeErrorSkip, c.Note, c.Question, c.Convention = clonePtr(c.TestFileRule), clonePtr(c.TypeErrorSkip), clonePtr(c.Note), clonePtr(c.Question), clonePtr(c.Convention)
+	if c.Configuration = clonePtr(c.Configuration); c.Configuration != nil {
+		c.Configuration.Platform = clonePlatform(c.Configuration.Platform)
+	}
+	if c.NotBuilt = clonePtr(c.NotBuilt); c.NotBuilt != nil {
+		c.NotBuilt.Platform = clonePlatform(c.NotBuilt.Platform)
+	}
+	return c
+}
+
+func clonePlatform(p *report.Platform) *report.Platform {
+	if p = clonePtr(p); p != nil {
+		p.Tags = slices.Clone(p.Tags)
+	}
+	return p
 }

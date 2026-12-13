@@ -12,7 +12,7 @@ import { declarationKey as dependencyKey } from "../dependencies.ts";
 import { typedModules } from "../findings/dials.ts";
 import { isSignature, marker, narrowingShapes, unreachable } from "../findings/codes.ts";
 import type { EmitterInput } from "../findings/emitter.ts";
-import { reportedParts } from "../findings/intra-function.ts";
+import { partMessage, reportedParts } from "../findings/intra-function.ts";
 import { neverBuilt } from "../findings/non-code-artifacts.ts";
 import { evidenceRows, subjectsOf, writeShaped } from "../findings/subjects.ts";
 import { positionKey } from "../position.ts";
@@ -25,6 +25,15 @@ import { bytewise } from "../text/compare.ts";
 import { namesACaller, OUTSIDE, type Edge, type Graph } from "../liveness/graph.ts";
 import { runnerCalls } from "../liveness/sweep.ts";
 import { encodeRecord, type RecordValue } from "./frame.ts";
+import {
+  declarationSpelling,
+  dependencySpelling,
+  encodeSpelling,
+  importSpelling,
+  neverBuiltSpelling,
+  writeOnlySpelling,
+  type Spelled,
+} from "./spell.ts";
 
 /** The graph's language key for this front end's fragments. */
 const LANGUAGE = "ts";
@@ -144,6 +153,8 @@ interface Spec {
   readonly site: At;
   /** The part the candidate is about, where it is about one. */
   readonly part?: At;
+  /** How its finding reads. */
+  readonly finding: Spelled;
 }
 
 /** A suppression record of a part code, which binds the candidates it names. */
@@ -382,7 +393,12 @@ function artifactNodes(
       rooted.push(at);
       reasons.set(at, "import-read");
     }
-    spec(at, { code: CODE.unusedImport, condition: dead, site: { path, line, column } });
+    spec(at, {
+      code: CODE.unusedImport,
+      condition: dead,
+      site: { path, line, column },
+      finding: importSpelling(binding.name, Math.max(endLine, line)),
+    });
   }
   const configuration = [...input.swept.matrix.configurations].sort(bytewise)[0];
   const files = neverBuilt(input);
@@ -414,6 +430,7 @@ function artifactNodes(
       code: CODE.fileNeverBuilt,
       condition: dead,
       site: { path: file.path, line: 1, column: 1 },
+      finding: neverBuiltSpelling(file.path, file.endLine, input.swept.matrix.configurations),
     });
   }
   const published = subjectsOf(input).published;
@@ -435,7 +452,12 @@ function artifactNodes(
       caps,
     );
     byRef.set(`${ref}\u0000${path}`, at);
-    spec(at, { code: CODE.unusedDependency, condition: dead, site: { path, line, column } });
+    spec(at, {
+      code: CODE.unusedDependency,
+      condition: dead,
+      site: { path, line, column },
+      finding: dependencySpelling(dependency.name, dependency.section, Math.max(endLine, line)),
+    });
     const from = (holders ?? []).map((id) => graph.at(id));
     if (ran.has(key) || (needed.has(key) && (holders === undefined || from.includes(OUTSIDE)))) {
       rooted.push(at);
@@ -461,11 +483,16 @@ function otherCandidates(
 ): void {
   const siteOf = (at: number): At | undefined => graph.symbols[at]?.position;
   for (const [at, symbol] of graph.symbols.entries()) {
-    if (symbol.kind === "file") {
+    const finding =
+      symbol.kind === "file"
+        ? declarationSpelling(input, graph, at, CODE.fileNeverImported)
+        : undefined;
+    if (finding !== undefined) {
       spec(at, {
         code: CODE.fileNeverImported,
         condition: [{ op: "dead" }],
         site: { path: symbol.position.path, line: 1, column: 1 },
+        finding,
       });
     }
   }
@@ -486,10 +513,17 @@ function otherCandidates(
       ],
       site: part.position,
       part: part.position,
+      finding: {
+        kind: part.kind,
+        name: part.kind === "statement" ? reported.declaration.name : part.name,
+        endLine: Math.max(part.position.endLine, part.position.line),
+        message: partMessage(reported),
+        ...(part.kind === "store" ? { details: { writePositions: [part.position] } } : {}),
+      },
     });
   }
-  for (const { symbol } of writeShaped(input)) {
-    const at = graph.at(symbol.id);
+  for (const written of writeShaped(input)) {
+    const at = graph.at(written.symbol.id);
     const site = siteOf(at);
     if (site !== undefined) {
       spec(at, {
@@ -499,6 +533,7 @@ function otherCandidates(
           { op: "has-use", uses: ["write"] },
         ],
         site,
+        finding: writeOnlySpelling(input, written),
       });
     }
   }
@@ -506,7 +541,12 @@ function otherCandidates(
     const at = graph.at(id);
     const site = siteOf(at);
     for (const code of site === undefined ? [] : codes) {
+      const finding = declarationSpelling(input, graph, at, code);
+      if (finding === undefined) {
+        continue;
+      }
       spec(at, {
+        finding,
         code,
         condition: [
           code === CODE.unnecessaryExport
@@ -1023,7 +1063,14 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
   };
   for (const fragment of ordered) {
     sendFragment(
-      { graph, placed, more, extraCaps, byteSpan },
+      {
+        graph,
+        placed,
+        more,
+        extraCaps,
+        byteSpan,
+        spell: (at, code) => declarationSpelling(input, graph, at, code),
+      },
       fragment,
       spans,
       evidence,
@@ -1056,6 +1103,8 @@ interface Context {
   /** The evidence rows capping a node the union holds no declaration for. */
   readonly extraCaps: ReadonlyMap<number, readonly string[]>;
   readonly byteSpan: (at: At) => { start: number; end: number };
+  /** How a finding of a code about the declaration at a position reads. */
+  readonly spell: (at: number, code: string) => Spelled | undefined;
 }
 
 /** One candidate of a fragment before its id: its node, its part and site, and its record. */
@@ -1186,6 +1235,7 @@ function sendFragment(
                 })),
               }),
           condition: one.condition,
+          finding: encodeSpelling(one.finding, (text) => names.of(text)),
         },
         // The open retention withholds every finding of a data member's own.
         opened: one.part === undefined && fragment.opened.has(at),
@@ -1236,6 +1286,10 @@ function sendFragment(
       }
     }
     for (const [one, condition] of codes) {
+      const finding = context.spell(at, one);
+      if (finding === undefined) {
+        throw new Error(`the TypeScript front end spells no ${one} finding about ${symbol.ref}`);
+      }
       pending.push({
         at,
         node,
@@ -1248,6 +1302,7 @@ function sendFragment(
           site: siteRecord(site),
           ...(one === "DS1103" ? { details } : {}),
           condition,
+          finding: encodeSpelling(finding, (text) => names.of(text)),
         },
         // The open retention (references-ts.41) withholds a data member's own findings in
         // the marked view, as at `allow`, and holds nothing, so what falls with it stays dead.

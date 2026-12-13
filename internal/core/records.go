@@ -32,8 +32,9 @@ func (c *Core) Record(code, ref, path, reason, mechanism string, index int) {
 }
 
 // detailRef is the detail key a candidate names the ref its finding is
-// reported under, where that is not its node's own: a part's ref, or the
-// enclosing declaration's ref of a declaration a function body makes.
+// reported under, where that is not its node's own: a part's ref, the
+// enclosing declaration's ref of a declaration a function body makes, or
+// the interface's ref a satisfaction assertion is reported under.
 const detailRef = "ref"
 
 // resolveRecords turns each record into a mark on what it names.
@@ -142,8 +143,9 @@ func (r *Result) Held(ref string) bool {
 }
 
 // PartRef is the ref a candidate's finding is reported under where that is
-// not its node's own: a part's, or the enclosing declaration's of a
-// declaration a function body makes. It is empty for any other candidate.
+// not its node's own: a part's, the enclosing declaration's of a
+// declaration a function body makes, or the asserted interface's of a
+// satisfaction assertion. It is empty for any other candidate.
 func (r *Result) PartRef(candidate int) string {
 	return r.detail(&r.c.cands[candidate], detailRef)
 }

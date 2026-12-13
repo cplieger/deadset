@@ -36,6 +36,8 @@ func feedOne(sink graph.Sink, fb graph.FragmentBuilder, record any) (graph.Fragm
 		return sink.Fragment(&r.Fragment)
 	case *Coverage:
 		return fb, sink.Coverage(r.Index, r.Total, r.Entries)
+	case *ReportRecord:
+		return fb, sink.Report(&r.ReportItem)
 	case *End:
 		return fb, sink.End()
 	}
@@ -119,6 +121,11 @@ func (w *Writer) Fragment(f *graph.Fragment) (graph.FragmentBuilder, error) {
 // Coverage writes one coverage chunk.
 func (w *Writer) Coverage(index, total uint32, entries []graph.CoverageEntry) error {
 	return w.write(&Coverage{Type: "coverage", Index: index, Total: total, Entries: entries})
+}
+
+// Report writes one report record.
+func (w *Writer) Report(item *graph.ReportItem) error {
+	return w.write(&ReportRecord{Type: "report", ReportItem: *item})
 }
 
 // End writes the end record.

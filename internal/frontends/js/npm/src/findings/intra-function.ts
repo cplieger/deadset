@@ -232,17 +232,26 @@ export function callersUnknown(input: EmitterInput): ReadonlySet<string> {
 }
 
 /**
+ * What a finding about one reported part says: the part and its declaration, the rename a
+ * parameter a read parameter follows asks for, and the other rules that report the kind.
+ */
+export function partMessage({ part, code, declaration, rename }: ReportedPart): string {
+  const said = PART_KINDS[part.kind].says(part.name, named(declaration));
+  const message = rename
+    ? `${said}, and a read parameter follows it, so rename it to _${part.name}`
+    : said;
+  return `${message}; ${overlapClause(KINDS.get(code)?.overlap?.ts ?? [], part)}`;
+}
+
+/**
  * The findings of the inside-functions family, each about a part of the declaration its
  * reference names, at the part's own position. Each message and the finding's details
  * name the other rules that report the kind.
  */
 export const intraFunction: Emitter = (input) =>
-  reportedParts(input).map(({ part, code, declaration, confidence, rename }): Finding => {
+  reportedParts(input).map((reported): Finding => {
+    const { part, code, declaration, confidence } = reported;
     const overlap = KINDS.get(code)?.overlap?.ts ?? [];
-    const said = PART_KINDS[part.kind].says(part.name, named(declaration));
-    const message = rename
-      ? `${said}, and a read parameter follows it, so rename it to _${part.name}`
-      : said;
     return {
       code,
       position: part.position,
@@ -254,7 +263,7 @@ export const intraFunction: Emitter = (input) =>
         name: part.kind === "statement" ? declaration.name : part.name,
         sizeLines: part.position.endLine - part.position.line + 1,
       },
-      message: `${message}; ${overlapClause(overlap, part)}`,
+      message: partMessage(reported),
       details: {
         ...(part.kind === "store" ? { writePositions: [part.position] } : {}),
         overlap,

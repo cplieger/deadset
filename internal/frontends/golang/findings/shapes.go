@@ -7,6 +7,9 @@ import (
 
 // Shape is what selects a declaration's codes beside its liveness.
 type Shape struct {
+	// Code is the declaration code the shape selects, or the empty string
+	// for a declaration no declaration code reports.
+	Code vocab.Code
 	// Importable reports a declaration a package outside the target can import.
 	Importable bool
 	// Deprecated reports a declaration its doc marks deprecated.
@@ -51,7 +54,71 @@ func (in *pass) shapes() map[inventory.SymbolID]Shape {
 			out[asserted.Var] = sh
 		}
 	}
+	for i := range in.Merged.Symbols {
+		symbol := &in.Merged.Symbols[i]
+		sh := out[symbol.ID]
+		sh.Code = declarationCode(symbol, sh)
+		out[symbol.ID] = sh
+	}
 	return out
+}
+
+// declarationCode is the declaration code shape sh selects for s. A blank
+// declaration is reported only as a satisfaction assertion nothing keeps,
+// which roots what it names instead of reaching it, so its node is dead.
+func declarationCode(s *inventory.Symbol, sh Shape) vocab.Code {
+	if s.Blank {
+		if sh.Assertion {
+			return vocab.UnusedSatisfactionAssertion
+		}
+		return ""
+	}
+	if code, decided := kindCode(s, sh); decided {
+		return code
+	}
+	switch {
+	case sh.EnumMember:
+		return vocab.UnusedEnumMember
+	case sh.Deprecated:
+		return vocab.DeprecatedUnused
+	case s.Kind == inventory.KindField:
+		return vocab.UnusedMember
+	case s.Exported && !sh.Importable:
+		return vocab.UnreachableExport
+	case s.Exported:
+		return vocab.UnusedExported
+	}
+	return vocab.UnusedUnexported
+}
+
+// kindCode is the code a declaration's kind alone selects, and whether its
+// kind decides one: a package, a file, an interface, an interface method or a
+// type parameter.
+func kindCode(s *inventory.Symbol, sh Shape) (vocab.Code, bool) {
+	switch s.Kind {
+	case inventory.KindPackage, inventory.KindFile:
+		return "", true
+	case inventory.KindInterface:
+		return vocab.UnusedInterface, true
+	case inventory.KindInterfaceMethod:
+		if sh.Fixed || s.InTestFile {
+			return "", true
+		}
+		return vocab.UncalledInterfaceMethod, true
+	case inventory.KindTypeParam:
+		if sh.TypeParameter {
+			return vocab.UnusedTypeParameter, true
+		}
+		return "", true
+	default:
+		return "", false
+	}
+}
+
+// Writable reports whether a declaration is a write-only subject: a
+// package-level variable or a field.
+func Writable(s *inventory.Symbol) bool {
+	return s.Kind == inventory.KindVar || s.Kind == inventory.KindField
 }
 
 // shapeOf is one declaration's shape, the assertion fields aside.
@@ -122,9 +189,10 @@ func (f *Finding) ResultIndex() (uint32, bool) {
 // Local is one constant or type a function body declares, as the graph
 // sends it: a declaration of its own ([inventory.Symbol.Local]), the
 // exemption class retaining it, if any, and whether the body names it
-// outside its own specification.
+// outside its own specification, and the message a finding about it says.
 type Local struct {
 	Retained string
+	Message  string
 	Symbol   inventory.Symbol
 	Used     bool
 }

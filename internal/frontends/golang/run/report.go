@@ -3,11 +3,13 @@ package run
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/report"
 )
 
@@ -167,4 +169,74 @@ func configurationsNotBuilt(unbuilt []load.Unbuilt) []report.ConfigurationNotBui
 func firstLine(message string) string {
 	line, _, _ := strings.Cut(message, "\n")
 	return line
+}
+
+// reportItems is what the Go front end states of the run's report beside its
+// graph (contract/grammar/graph.md "Report"): the target, the configurations
+// built and dropped, the consumers loaded, the files cgo excluded, the
+// test-file rules, the type-error skips and the notes.
+func (f *Findings) reportItems() ([]graph.ReportItem, error) {
+	target, err := f.target()
+	if err != nil {
+		return nil, err
+	}
+	loaded, err := f.consumersFromRoot()
+	if err != nil {
+		return nil, err
+	}
+	notes, err := f.notes()
+	if err != nil {
+		return nil, err
+	}
+	notes = append(notes, f.unreadNotes()...)
+	items := []graph.ReportItem{{Target: &graph.ReportTarget{Kind: target.Kind, Identity: target.Identity}}}
+	for _, c := range configurationsReported(f.Configurations) {
+		items = append(items, graph.ReportItem{Configuration: &c})
+	}
+	for _, c := range configurationsNotBuilt(f.Unbuilt) {
+		items = append(items, graph.ReportItem{NotBuilt: &c})
+	}
+	for i := range loaded {
+		loaded[i].Role = "consumer"
+		items = append(items, graph.ReportItem{Loaded: &loaded[i]})
+	}
+	for i := range f.loads.outlines {
+		for _, path := range f.loads.outlines[i].excludedByCgo {
+			reported := findings.ReportedPath(path)
+			items = append(items, graph.ReportItem{ExcludedByCgo: &reported})
+		}
+	}
+	for _, rule := range f.TestFileRules {
+		items = append(items, graph.ReportItem{TestFileRule: &report.TestFileRule{Rule: rule.Rule, Matched: rule.Matched}})
+	}
+	for _, skip := range f.TypeErrorSkips {
+		items = append(items, graph.ReportItem{TypeErrorSkip: &report.TypeErrorSkip{Path: findings.ReportedPath(skip.Path), Line: skip.Line, Message: skip.Message}})
+	}
+	for i := range notes {
+		notes[i].Path = findings.ReportedPath(notes[i].Path)
+		items = append(items, graph.ReportItem{Note: &notes[i]})
+	}
+	return items, nil
+}
+
+// consumersFromRoot is every consumer the load answered, at its directory
+// relative to the target root, as every path of the graph is, which climbs
+// out of it with `..` where the consumer sits beside the target.
+func (l *Loaded) consumersFromRoot() ([]report.LoadedConsumer, error) {
+	var held []string
+	if l.loads.Len() > 0 {
+		held = l.loads.outlines[0].consumers
+	}
+	named := make([]report.LoadedConsumer, len(held))
+	for i := range held {
+		if i >= len(l.Declared) {
+			return nil, fmt.Errorf("the load answered %d consumers and the scope declared %d", len(held), len(l.Declared))
+		}
+		path, err := filepath.Rel(l.Root, l.Declared[i].Path)
+		if err != nil {
+			return nil, err
+		}
+		named[i] = report.LoadedConsumer{ID: held[i], Path: filepath.ToSlash(path)}
+	}
+	return named, nil
 }

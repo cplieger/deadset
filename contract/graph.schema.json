@@ -49,6 +49,9 @@
       "$ref": "#/$defs/record-coverage"
     },
     {
+      "$ref": "#/$defs/record-report"
+    },
+    {
       "$ref": "#/$defs/record-end"
     },
     {
@@ -565,6 +568,93 @@
         "settings"
       ]
     },
+    "spelling": {
+      "description": "What the report shows of the candidate's finding that only its front end can spell (grammar/graph.md \"Findings\").",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "The subject's kind, finding.schema.json's symbol.kind.",
+          "$ref": "finding.schema.json#/properties/symbol/properties/kind"
+        },
+        "name": {
+          "description": "The subject's display name, finding.schema.json's symbol.name.",
+          "$ref": "#/$defs/name"
+        },
+        "parent": {
+          "description": "The public ref of the declaration the subject is a member of, finding.schema.json's symbol.parent, where the front end states one.",
+          "$ref": "#/$defs/name"
+        },
+        "exported": {
+          "description": "The subject's visibility, where the front end states it.",
+          "type": "boolean"
+        },
+        "end_line": {
+          "description": "The last line of the subject, which with the site's line gives its size.",
+          "$ref": "#/$defs/count"
+        },
+        "message": {
+          "description": "The finding's own sentence, finding.schema.json's message, about a subject nothing references.",
+          "$ref": "#/$defs/name"
+        },
+        "referenced": {
+          "description": "The sentence about a subject only dead code or tests reference, where it differs from message.",
+          "$ref": "#/$defs/name"
+        },
+        "details": {
+          "description": "The members of finding.schema.json's details that the front end states.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name_literal": {
+              "$ref": "finding.schema.json#/properties/details/properties/name_literal"
+            },
+            "narrower_visibility": {
+              "$ref": "finding.schema.json#/properties/details/properties/narrower_visibility"
+            },
+            "excluded_by": {
+              "$ref": "finding.schema.json#/properties/details/properties/excluded_by"
+            },
+            "dependency_class": {
+              "$ref": "finding.schema.json#/properties/details/properties/dependency_class"
+            },
+            "replacement": {
+              "$ref": "finding.schema.json#/properties/details/properties/replacement"
+            },
+            "implementations": {
+              "$ref": "finding.schema.json#/properties/details/properties/implementations"
+            },
+            "write_positions": {
+              "$ref": "finding.schema.json#/properties/details/properties/write_positions"
+            }
+          }
+        }
+      },
+      "required": [
+        "end_line",
+        "kind",
+        "message",
+        "name"
+      ]
+    },
+    "report_target": {
+      "description": "What a front end states of the target.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "The kind of the front end's language, where its row of languages.json takes one.",
+          "$ref": "report.schema.json#/properties/target/properties/kind"
+        },
+        "identity": {
+          "description": "The name the target publishes itself under.",
+          "$ref": "report.schema.json#/properties/target/properties/identity"
+        }
+      },
+      "required": [
+        "identity"
+      ]
+    },
     "record-hello": {
       "description": "The worker's first record: its build identity, which must equal the host's.",
       "type": "object",
@@ -1072,15 +1162,19 @@
             ]
           },
           "minItems": 1
+        },
+        "finding": {
+          "$ref": "#/$defs/spelling"
         }
       },
       "required": [
-        "type",
         "code",
         "condition",
+        "finding",
         "id",
         "site",
-        "subject"
+        "subject",
+        "type"
       ]
     },
     "record-question": {
@@ -1302,6 +1396,121 @@
         "entries",
         "index",
         "total"
+      ]
+    },
+    "record-report": {
+      "description": "One entry of a run section of the report that the front end states, after the coverage; exactly one member is set.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "The record type.",
+          "const": "report"
+        },
+        "target": {
+          "description": "The target as the front end names it.",
+          "$ref": "#/$defs/report_target"
+        },
+        "configuration": {
+          "description": "One configuration the front end built.",
+          "$ref": "report.schema.json#/properties/configurations/items"
+        },
+        "configuration_not_built": {
+          "description": "One configuration the front end derived and dropped.",
+          "$ref": "report.schema.json#/properties/configurations_not_built/items"
+        },
+        "consumer_loaded": {
+          "description": "One declared consumer the front end loaded.",
+          "$ref": "report.schema.json#/properties/consumers/properties/loaded/items"
+        },
+        "consumer_unavailable": {
+          "description": "One declared consumer the front end could not load.",
+          "$ref": "report.schema.json#/properties/consumers/properties/unavailable/items"
+        },
+        "excluded_by_cgo": {
+          "description": "One file excluded for importing C with cgo disabled.",
+          "$ref": "report.schema.json#/properties/excluded_by_cgo/items"
+        },
+        "test_file_rule": {
+          "description": "One test-file rule and how many files it matched.",
+          "$ref": "report.schema.json#/properties/test_file_rules/items"
+        },
+        "type_error_skip": {
+          "description": "One declaration a type error skipped.",
+          "$ref": "report.schema.json#/properties/type_error_skips/items"
+        },
+        "note": {
+          "description": "One note about the run.",
+          "$ref": "report.schema.json#/properties/notes/items"
+        },
+        "unanswered_question": {
+          "description": "The unanswered questions of one configuration.",
+          "$ref": "report.schema.json#/properties/unanswered_questions/items"
+        },
+        "convention_applied": {
+          "description": "One convention the front end applied.",
+          "$ref": "report.schema.json#/properties/conventions_applied/items"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "target"
+          ]
+        },
+        {
+          "required": [
+            "configuration"
+          ]
+        },
+        {
+          "required": [
+            "configuration_not_built"
+          ]
+        },
+        {
+          "required": [
+            "consumer_loaded"
+          ]
+        },
+        {
+          "required": [
+            "consumer_unavailable"
+          ]
+        },
+        {
+          "required": [
+            "excluded_by_cgo"
+          ]
+        },
+        {
+          "required": [
+            "test_file_rule"
+          ]
+        },
+        {
+          "required": [
+            "type_error_skip"
+          ]
+        },
+        {
+          "required": [
+            "note"
+          ]
+        },
+        {
+          "required": [
+            "unanswered_question"
+          ]
+        },
+        {
+          "required": [
+            "convention_applied"
+          ]
+        }
       ]
     },
     "record-end": {
