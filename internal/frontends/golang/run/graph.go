@@ -164,7 +164,7 @@ func (e *emission) readModules() error {
 func (e *emission) moduleOf(pkg string) string {
 	held := ""
 	for _, m := range e.modules {
-		if (pkg == m || strings.HasPrefix(pkg, m+"/")) && len(m) > len(held) {
+		if _, under := scope.UnderName(m, pkg); under && len(m) > len(held) {
 			held = m
 		}
 	}
@@ -1534,7 +1534,7 @@ func (e *emission) artifactMarks(n *names, found []findings.Finding) []graph.Mar
 	for ri := range e.f.Marks {
 		rec := &e.f.Marks[ri]
 		for i := range found {
-			if f := &found[i]; rec.Code == f.Code && rec.Symbol == f.Symbol.Ref && rec.Path == f.Position.Path {
+			if f := &found[i]; rec.Code == f.Code && rec.Symbol == f.Symbol.Ref && scope.SameName(rec.Path, f.Position.Path) {
 				out = append(out, graph.Mark{
 					Codes: []graph.Name{n.of(string(rec.Code))}, Candidates: []uint32{uint32(i)},
 					Record: graph.Site{Path: n.of(rec.Site.Path), Line: uint32(max(rec.Site.Line, 1)), Column: uint32(max(rec.Site.Column, 1))}, //nolint:gosec // positions fit
