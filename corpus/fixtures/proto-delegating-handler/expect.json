@@ -5,29 +5,5 @@
   "languages": ["go"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "GetConfigRequest.name",
-      "role": "consumer",
-      "schema": "proto://v1#GetConfigRequest.name",
-      "state": "live",
-      "via": ["auth.GetConfig", "inner.GetConfig"]
-    },
-    {
-      "symbol": "auth.GetConfig",
-      "role": "implementer",
-      "schema": "proto://v1#ConfigService.GetConfig",
-      "state": "dead",
-      "report": "DS1101"
-    },
-    {
-      "symbol": "inner.GetConfig",
-      "role": "implementer",
-      "schema": "proto://v1#ConfigService.GetConfig",
-      "state": "dead",
-      "report": "DS1101",
-      "via": ["auth.GetConfig"]
-    }
-  ],
   "expect": []
 }

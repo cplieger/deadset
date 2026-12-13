@@ -5,22 +5,9 @@
   "languages": ["proto"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "HttpRule",
-      "role": "schema",
-      "schema": "proto://google.api#HttpRule",
-      "state": "live",
-      "members": ["proto://google.api#HttpRule.get"]
-    },
-    {
-      "symbol": "Local",
-      "role": "schema",
-      "schema": "proto://google.api#Local",
-      "state": "dead",
-      "report": "DS1801",
-      "members": ["proto://google.api#Local.name"]
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "third_party/googleapis/google/api/http.proto" },
+    { "kind": "unbound-schema", "path": "third_party/xgoogle/api/local.proto" }
   ],
   "expect": []
 }

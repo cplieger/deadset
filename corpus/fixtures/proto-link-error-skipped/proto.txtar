@@ -1,8 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Good": { "file": "target/v1/good.proto", "line": 5, "ref": "proto://v1#Good" }
-  }
+  "symbols": {}
 }
 -- target/v1/bad.proto --
 syntax = "proto3";

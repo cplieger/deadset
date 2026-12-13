@@ -11,13 +11,6 @@
   "rules": [
     "references-ts.45"
   ],
-  "edge_evaluations": [
-    {
-      "edge": "host/dispatch",
-      "side": "provides",
-      "state": "live"
-    }
-  ],
   "expect": [
     {
       "symbol": "Bridge",

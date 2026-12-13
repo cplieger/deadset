@@ -16,7 +16,7 @@ import (
 // the report the run publishes, beside every row of the document the run
 // does not read, re-read under the lock.
 func (s *solved) writeBaseline() error {
-	rounds := &suppress.Rounds{Core: s.base, Withhold: s.withhold, Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Ignore: s.ignore}
+	rounds := &suppress.Rounds{Core: s.base, Withhold: s.withhold, Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Rooted: s.dials.Gated, Ignore: s.ignore}
 	rows, err := rounds.Rows()
 	if err != nil {
 		return failureOf(err)

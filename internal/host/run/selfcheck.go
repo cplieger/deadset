@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"path/filepath"
 	"strings"
 
@@ -16,16 +17,14 @@ const configurationDocument = "deadset.json"
 
 // selfChecks appends the findings about the run's own inputs the severity
 // dial does not turn off: each suppression the grammar refused, each
-// configured root pattern that matched nothing, and each edges-file entry
-// with a side proven absent.
+// configured root pattern that matched nothing, each edges-file entry with a
+// side proven absent, and each configured declaration a front end matched to
+// nothing.
 func (a *assembly) selfChecks() {
 	s := a.s
 	for i := range s.refused {
 		r := &s.refused[i]
-		ref := r.Symbol
-		if ref == "" {
-			ref = r.Path
-		}
+		ref := cmp.Or(r.Symbol, s.res.FileRef(r.Path), r.Path)
 		rule := " carries no reason"
 		if r.Reported == vocab.UnscopedIgnoreEntry {
 			rule = " names a symbol and no path"
@@ -48,6 +47,26 @@ func (a *assembly) selfChecks() {
 	}
 	for _, e := range s.res.StaleEdges() {
 		a.staleEdge(e)
+	}
+	a.unmatchedDeclarations()
+}
+
+// unmatchedDeclarations appends one DS9006 finding per configured
+// declaration a front end matched to nothing, at the document that declared
+// its key.
+func (a *assembly) unmatchedDeclarations() {
+	s := a.s
+	for _, g := range s.graphs {
+		for i := range g.reported {
+			u := g.reported[i].Unmatched
+			if u == nil {
+				continue
+			}
+			at := report.Position{Path: s.documentOf(u.Key), Line: 1, Column: 1, EndLine: 1}
+			if f := a.selfCheck(vocab.UnmatchedConfiguredDeclaration, "configured-declaration", u.Ref, at, string(u.Key)+" entry "+u.Name+" names no declaration in any project"); f != nil {
+				f.Symbol.Name = u.Name
+			}
+		}
 	}
 }
 
@@ -115,8 +134,13 @@ func (a *assembly) staleEdge(id string) {
 // rootsDocument is the document that supplied roots.patterns, relative to
 // the target root, or the conventional path where no document inside the
 // target did.
-func (s *solved) rootsDocument() string {
-	_, label, ok := strings.Cut(s.req.Resolved.Provenance(vocab.KeyRootsPatterns), ": ")
+func (s *solved) rootsDocument() string { return s.documentOf(vocab.KeyRootsPatterns) }
+
+// documentOf is the target-relative document that declared key, or the
+// repository configuration's conventional path where none below the target
+// did.
+func (s *solved) documentOf(key vocab.Key) string {
+	_, label, ok := strings.Cut(s.req.Resolved.Provenance(key), ": ")
 	if !ok || label == "" {
 		return configurationDocument
 	}

@@ -1,0 +1,1720 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingService",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceServiceName",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#protobufPackage",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Builtin",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Builtin",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#DeepPartial\u003cT\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Builtin",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cI\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cP\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "to": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cP\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cP\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion",
+        "to": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion\u003cT\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.decode",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.decode",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.decode",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.encode",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.encode",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.encode",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromJSON",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromJSON",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.toJSON",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns.toJSON",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#isSet",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#isSet",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingService",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceServiceName",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Rpc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.decode",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.encode",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Rpc.request",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.decode",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#MessageFns.encode",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Rpc.request",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "to": "ts://@example/target/src/gen/v1/service.ts#Rpc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#PingServiceServiceName",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Rpc",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#Rpc.request",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#isSet",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service.ts#protobufPackage",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#client",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#client",
+        "to": "ts://@example/target/src/gen/v1/service.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#client",
+        "to": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#client",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Builtin",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#DeepPartial\u003cT\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cI\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Exact\u003cP\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion\u003cT\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create\u003cI\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.decode",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.encode",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromJSON",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromPartial\u003cI\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.toJSON",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns\u003cT\u003e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceServiceName",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Rpc",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Rpc.request",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#isSet",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#protobufPackage",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#PingServiceClientImpl:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "code": "DS1701"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Builtin",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Builtin",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#DeepPartial",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Exact",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#KeysOfUnion",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.create",
+        "code": "DS1202"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromJSON",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.fromJSON",
+        "code": "DS1202"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.toJSON",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#MessageFns.toJSON",
+        "code": "DS1202"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingRequest.number",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingResponse.number",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+        "code": "DS1202"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingService.ping",
+        "code": "DS1202"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.getStatus",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.ping",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.rpc",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceClientImpl.service",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceServiceName",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#PingServiceServiceName",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Rpc",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#Rpc",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#createBasePingRequest",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#createBasePingResponse",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#isSet",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#isSet",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#protobufPackage",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service.ts#protobufPackage",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#PingServiceClientImpl:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#client",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#client",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": ".",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/service.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/src/gen/v1/service.ts#",
+      "ts://@example/target/src/gen/v1/service.ts#PingService.getStatus",
+      "ts://@example/target/src/gen/v1/service.ts#PingService.ping"
+    ],
+    "dead": []
+  }
+}

@@ -1,10 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Cart": { "file": "target/proto/src/shop/cart.proto", "line": 7, "ref": "proto://shop#Cart" },
-    "Cart.item": { "file": "target/proto/src/shop/cart.proto", "line": 8, "ref": "proto://shop#Cart.item" },
-    "Item": { "file": "target/proto/src/shop/item.proto", "line": 5, "ref": "proto://shop#Item" }
-  }
+  "symbols": {}
 }
 -- target/buf.work.yaml --
 version: v1

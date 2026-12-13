@@ -5,25 +5,5 @@
   "languages": ["ts"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "PingRequest.number",
-      "role": "consumer",
-      "schema": "proto://v1#PingRequest.number",
-      "state": "live"
-    },
-    {
-      "symbol": "PingRequest.text",
-      "role": "consumer",
-      "schema": "proto://v1#PingRequest.text",
-      "state": "live"
-    },
-    {
-      "symbol": "PingResponse.number",
-      "role": "consumer",
-      "schema": "proto://v1#PingResponse.number",
-      "state": "unreferenced"
-    }
-  ],
   "expect": []
 }

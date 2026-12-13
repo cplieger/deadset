@@ -1627,8 +1627,12 @@
       }
     ],
     "live": [
+      "go://example.com/target#doubled",
       "go://example.com/target#server.Ping",
-      "go://example.com/target#doubled"
+      "go://example.com/target/gen/v1#NewPingServiceClient",
+      "go://example.com/target/gen/v1#PingServiceClient",
+      "go://example.com/target/gen/v1#PingServiceClient.Ping",
+      "go://example.com/target/gen/v1#PingServiceServer"
     ],
     "dead": []
   }

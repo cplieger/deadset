@@ -1,6 +1,6 @@
 {
   "name": "test-reached-code-test-file-helpers",
-  "description": "A declaration of a test file that only a test of dead code reaches, a helper and the variable it reads, follows that test: where every target of the test is production code only tests use, at possible, each is reported at possible too, so the default level reports none of them.",
+  "description": "A declaration of a test file that a test reaches, a helper and the variable it reads, is test code a test uses, so it is not reported, whatever the test it serves is reported as.",
   "languages": [
     "go"
   ],
@@ -17,19 +17,11 @@
     },
     {
       "symbol": "base",
-      "report": "DS1002",
-      "confidence": "possible",
-      "reachability_class": "possible",
-      "symbol_kind": "variable",
-      "liveness_relation": "reachability"
+      "report": "none"
     },
     {
       "symbol": "helper",
-      "report": "DS1002",
-      "confidence": "possible",
-      "reachability_class": "possible",
-      "symbol_kind": "function",
-      "liveness_relation": "reachability"
+      "report": "none"
     },
     {
       "symbol": "TestSample",

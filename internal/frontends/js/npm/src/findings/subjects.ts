@@ -534,13 +534,15 @@ export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly 
   add(testedByIn(input, union), "in-operand");
   add(input.boundary.filledOutside ?? [], "decoded-outside");
   add(possiblyLoaded(input, union, dead), "possibly-loaded");
-  // A file a command may run unwritten is no surer than its own finding (confidence.35),
-  // which the core does not decide, so every declaration of the package takes its class.
+  // A file a command may run unwritten is possible (confidence.35); its declarations keep
+  // their class and fall to the file's confidence through their component.
   const unwritten = [...(input.files.unwrittenRuns ?? [])];
   add(
     union.symbols
-      .filter(({ position: { path } }) =>
-        unwritten.some((dir) => dir === "." || path === dir || path.startsWith(`${dir}/`)),
+      .filter(
+        ({ kind, position: { path } }) =>
+          kind === "file" &&
+          unwritten.some((dir) => dir === "." || path === dir || path.startsWith(`${dir}/`)),
       )
       .map((symbol) => symbol.id),
     "unwritten-run-path",

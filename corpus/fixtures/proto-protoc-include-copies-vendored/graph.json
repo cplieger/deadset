@@ -1,0 +1,221 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:google.protobuf.compiler.CodeGeneratorRequest",
+        "to": "proto://google.protobuf.compiler#CodeGeneratorRequest",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.protobuf.compiler.CodeGeneratorRequest.file_to_generate",
+        "to": "proto://google.protobuf.compiler#CodeGeneratorRequest.file_to_generate",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:pb.GoFeatures",
+        "to": "proto://pb#GoFeatures",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:pb.GoFeatures.legacy_unmarshal_json_enum",
+        "to": "proto://pb#GoFeatures.legacy_unmarshal_json_enum",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:pb.file.CppFileOptions",
+        "to": "proto://pb.file#CppFileOptions",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:pb.file.CppFileOptions.namespace",
+        "to": "proto://pb.file#CppFileOptions.namespace",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:pbx.Extra",
+        "to": "proto://pbx#Extra",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:pbx.Extra.name",
+        "to": "proto://pbx#Extra.name",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://google.protobuf.compiler#CodeGeneratorRequest.file_to_generate",
+        "to": "proto://google.protobuf.compiler#CodeGeneratorRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://pb#GoFeatures.legacy_unmarshal_json_enum",
+        "to": "proto://pb#GoFeatures",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://pb.file#CppFileOptions.namespace",
+        "to": "proto://pb.file#CppFileOptions",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://pbx#Extra.name",
+        "to": "proto://pbx#Extra",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://google.protobuf.compiler#CodeGeneratorRequest",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://google.protobuf.compiler#CodeGeneratorRequest.file_to_generate",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://pb#GoFeatures",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://pb#GoFeatures.legacy_unmarshal_json_enum",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://pb.file#CppFileOptions",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://pb.file#CppFileOptions.namespace",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://google.protobuf.compiler#CodeGeneratorRequest",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://google.protobuf.compiler#CodeGeneratorRequest.file_to_generate",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://pb#GoFeatures",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://pb#GoFeatures.legacy_unmarshal_json_enum",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://pb.file#CppFileOptions",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://pb.file#CppFileOptions.namespace",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://pbx#Extra",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://pbx#Extra.name",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "google/protobuf/compiler/plugin.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "google/protobuf/cpp_file_options.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "google/protobuf/extra.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "google/protobuf/go_features.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "proto://google.protobuf.compiler#CodeGeneratorRequest",
+      "proto://pb#GoFeatures",
+      "proto://pb.file#CppFileOptions",
+      "proto://pbx#Extra"
+    ],
+    "dead": []
+  }
+}

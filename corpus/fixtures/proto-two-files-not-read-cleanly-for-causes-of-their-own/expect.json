@@ -24,23 +24,5 @@
       "path": "c.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "A",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "C",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "D",
-      "role": "schema",
-      "schema": "proto://p#D",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

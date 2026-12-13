@@ -27,22 +27,5 @@
       "path": "c.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "A",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "B",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "C",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

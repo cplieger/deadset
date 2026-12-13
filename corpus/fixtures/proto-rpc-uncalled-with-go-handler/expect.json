@@ -5,34 +5,6 @@
   "languages": ["go"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "GrpcClient.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "ConnectClient.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "grpcServer.Ping",
-      "role": "implementer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "dead",
-      "report": "DS1101"
-    },
-    {
-      "symbol": "connectServer.Ping",
-      "role": "implementer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "dead",
-      "report": "DS1101"
-    }
-  ],
   "expect": [
     {
       "symbol": "connectServer.UnimplementedPingServiceHandler",

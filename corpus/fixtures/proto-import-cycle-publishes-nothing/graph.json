@@ -33,6 +33,11 @@
     "live": [
       "proto://app#Alone"
     ],
-    "dead": []
+    "dead": [],
+    "absent": [
+      "proto://app#X",
+      "proto://cyc#M",
+      "proto://cyc#N"
+    ]
   }
 }

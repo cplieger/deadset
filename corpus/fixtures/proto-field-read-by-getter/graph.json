@@ -1,0 +1,994 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#PingRequest.GetNumber",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#PingRequest.Number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#PingRequest.Text",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main.go:file",
+        "to": "go://example.com/target/gen/v1#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest",
+        "to": "binds:v1.PingRequest",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Descriptor",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Descriptor",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.GetNumber",
+        "to": "binds:v1.PingRequest.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.GetNumber",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.GetNumber",
+        "to": "go://example.com/target/gen/v1#PingRequest.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.GetText",
+        "to": "binds:v1.PingRequest.text",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.GetText",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.GetText",
+        "to": "go://example.com/target/gen/v1#PingRequest.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Number",
+        "to": "binds:v1.PingRequest.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoMessage",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingRequest.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingRequest.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingRequest.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingRequest.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingRequest.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#PingRequest.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#PingRequest.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#PingRequest.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#PingRequest.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#PingRequest.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.String",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingRequest.Text",
+        "to": "binds:v1.PingRequest.text",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse",
+        "to": "binds:v1.PingResponse",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Descriptor",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Descriptor",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.GetNumber",
+        "to": "binds:v1.PingResponse.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.GetNumber",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.GetNumber",
+        "to": "go://example.com/target/gen/v1#PingResponse.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Number",
+        "to": "binds:v1.PingResponse.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoMessage",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingResponse.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingResponse.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingResponse.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#PingResponse.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "to": "go://example.com/target/gen/v1#PingResponse.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "to": "go://example.com/target/gen/v1#PingResponse.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "to": "go://example.com/target/gen/v1#PingResponse.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "to": "go://example.com/target/gen/v1#PingResponse.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#PingResponse.String",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_goTypes",
+        "to": "go://example.com/target/gen/v1#PingRequest",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_goTypes",
+        "to": "go://example.com/target/gen/v1#PingResponse",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "gen/v1/service.pb.go:165:7",
+        "kind": "runtime",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#File_v1_service_proto",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#File_v1_service_proto",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_depIdxs",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_depIdxs",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_goTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_goTypes",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDesc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDesc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescData",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescData",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescOnce",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#init",
+        "to": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "gen/v1/service.pb.go:19:2",
+        "reason": "blank",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "gen/v1/service.pb.go:19:2",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "gen/v1/service.pb.go:21:2",
+        "reason": "blank",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "gen/v1/service.pb.go:21:2",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#File_v1_service_proto",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.Descriptor",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.GetNumber",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.GetText",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.Number",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.Number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.ProtoMessage",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.ProtoReflect",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.Reset",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.String",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.Text",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.Text",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.sizeCache",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.state",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.state",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingRequest.unknownFields",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.Descriptor",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.GetNumber",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.Number",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.Number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.ProtoMessage",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.ProtoReflect",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.Reset",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.String",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.sizeCache",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.state",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.state",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#PingResponse.unknownFields",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_depIdxs",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_goTypes",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_init",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_msgTypes",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_rawDesc",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescData",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescGZIP",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_service_proto_rawDescOnce",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#init",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#init",
+        "reason": "init",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/gen/v1",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/target/gen/v1#PingRequest.GetNumber",
+      "go://example.com/target/gen/v1#PingRequest.GetText",
+      "go://example.com/target/gen/v1#PingRequest.Number",
+      "go://example.com/target/gen/v1#PingRequest.Text"
+    ],
+    "dead": []
+  }
+}

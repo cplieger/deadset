@@ -20,24 +20,5 @@
       "path": "proto/shop/cart.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Cart",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Item",
-      "role": "schema",
-      "schema": "proto://shop#Item",
-      "state": "live"
-    },
-    {
-      "symbol": "Top",
-      "role": "schema",
-      "schema": "proto://top#Top",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

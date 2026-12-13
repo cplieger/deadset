@@ -23,6 +23,9 @@ type Rounds struct {
 	// allow.
 	Allows func(code vocab.Code) bool
 
+	// Rooted is the rooted gate as [Dials] reads it.
+	Rooted func(code vocab.Code, bound string) bool
+
 	// Ignore is the ignore file's records, read as on every run.
 	Ignore []Record
 }
@@ -50,12 +53,12 @@ func (rs *Rounds) round(read []Recorded) (recorded, stale []Recorded, err error)
 	found := res.Findings()
 	withheld := rs.Withhold(res, found)
 	for i := range found {
-		if f := &found[i]; f.Marked && withheld[i] == "" && names(vocab.Code(f.Code).Subject(), Baseline) {
+		if f := &found[i]; f.Marked && !f.Folded && withheld[i] == "" && names(vocab.Code(f.Code).Subject(), Baseline) {
 			recorded = append(recorded, Recorded{Code: vocab.Code(f.Code), Symbol: cmp.Or(res.PartRef(f.Candidate), f.Ref.Value), Path: f.Path})
 		}
 	}
 	records, would := FromCore(res, found, withheld, external)
-	ledger := Decide(records, would, &Dials{Allows: rs.Allows, Held: res.Held})
+	ledger := Decide(records, would, &Dials{Allows: rs.Allows, Held: res.Held, Rooted: rs.Rooted})
 	gone := StaleRecords(records, ledger)
 	for i := range gone {
 		if gone[i].Mechanism == Baseline {

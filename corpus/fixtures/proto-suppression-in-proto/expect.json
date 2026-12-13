@@ -5,20 +5,8 @@
   "languages": ["proto"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "Ping.number",
-      "role": "schema",
-      "schema": "proto://v1#Ping.number",
-      "state": "live"
-    },
-    {
-      "symbol": "Ping.spare",
-      "role": "schema",
-      "schema": "proto://v1#Ping.spare",
-      "state": "dead",
-      "report": "DS1802"
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "v1/ping.proto" }
   ],
   "expect": []
 }

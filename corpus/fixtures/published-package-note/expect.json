@@ -20,7 +20,7 @@
     {
       "symbol": "ClientFile",
       "report": "DS1602",
-      "confidence": "certain",
+      "confidence": "possible",
       "reachability_class": "certain",
       "symbol_kind": "file"
     },

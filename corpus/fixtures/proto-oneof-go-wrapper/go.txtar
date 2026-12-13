@@ -3,14 +3,7 @@ module, so the rendering loads with no network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "Outcome.ok": { "file": "target/gen/v1/outcome.pb.go", "line": 258, "ref": "go://example.com/target/gen/v1#Outcome_Ok" },
-    "Outcome.error": { "file": "target/gen/v1/outcome.pb.go", "line": 262, "ref": "go://example.com/target/gen/v1#Outcome_Error" },
-    "Outcome.pendingCase": { "file": "target/gen/v1/outcome.pb.go", "line": 193, "ref": "go://example.com/target/gen/v1#Outcome_Pending_case" },
-    "Outcome.skipped": { "file": "target/gen/v1/outcome.pb.go", "line": 270, "ref": "go://example.com/target/gen/v1#Outcome_Skipped" },
-    "Probe.a": { "file": "target/gen/v1/outcome.pb.go", "line": 444, "ref": "go://example.com/target/gen/v1#Probe_A" },
-    "Probe.b": { "file": "target/gen/v1/outcome.pb.go", "line": 448, "ref": "go://example.com/target/gen/v1#Probe_B" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

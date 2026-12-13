@@ -96,6 +96,7 @@ export function sweepOnly(config: ResolvedConfig, swept: RunSweep): EmitterInput
       free: new Set(),
       freeButValued: new Set(),
       discardedEverywhere: new Set(),
+      calls: new Map(),
     },
   };
 }

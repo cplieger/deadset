@@ -10,24 +10,5 @@
   ],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "PingService.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live"
-    },
-    {
-      "symbol": "ServiceFile",
-      "role": "fallback",
-      "state": "live",
-      "scope": "types"
-    },
-    {
-      "symbol": "PingRequest",
-      "role": "consumer",
-      "absent": true
-    }
-  ],
   "expect": []
 }

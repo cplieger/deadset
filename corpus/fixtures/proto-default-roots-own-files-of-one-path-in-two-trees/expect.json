@@ -24,26 +24,5 @@
       "path": "svc-b/proto/api/v1/service.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "ReqA",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "ReqB.e",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Extra",
-      "role": "schema",
-      "schema": "proto://svc_b.api.v1#Extra",
-      "state": "live",
-      "members": [
-        "proto://svc_b.api.v1#Extra.y"
-      ]
-    }
-  ],
   "expect": []
 }

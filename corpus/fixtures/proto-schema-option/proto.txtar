@@ -1,13 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "label": { "file": "target/v1/options.proto", "line": 8, "ref": "proto://v1#label" },
-    "unused_label": {
-      "file": "target/v1/options.proto",
-      "line": 9,
-      "ref": "proto://v1#unused_label"
-    }
-  }
+  "symbols": {}
 }
 -- target/v1/options.proto --
 syntax = "proto3";

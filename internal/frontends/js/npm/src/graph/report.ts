@@ -6,6 +6,7 @@
 
 import type { RunAnalysis } from "../analysis.ts";
 import { GENERATORS } from "../contract/contract.generated.ts";
+import { displayName } from "../inventory.ts";
 import type { kindOf } from "../config.ts";
 import { dirnamePath, normalizePath, relativePath } from "../paths.ts";
 import { bytewise } from "../text/compare.ts";
@@ -196,6 +197,10 @@ export function reportRecords(analysis: RunAnalysis, target: StatedTarget): Repo
         version: one.version,
         manifest: one.manifest,
       },
+    })),
+    ...analysis.input.selfCheck.unmatchedDeclarations.map((one) => ({
+      type: "report",
+      unmatched_declaration: { ref: one.ref, name: displayName(one.ref), key: one.key },
     })),
   ];
 }

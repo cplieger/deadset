@@ -15,42 +15,5 @@
       "path": "svc-b/proto/google/api/http.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "RouteA",
-      "role": "schema",
-      "schema": "proto://svc_a.api.v1#Route",
-      "state": "live",
-      "members": ["proto://svc_a.api.v1#Route.rule"]
-    },
-    {
-      "symbol": "RouteA.rule",
-      "role": "schema",
-      "schema": "proto://svc_a.api.v1#Route.rule",
-      "state": "live",
-      "uses": ["proto://google.api#HttpRule"]
-    },
-    {
-      "symbol": "RouteB",
-      "role": "schema",
-      "schema": "proto://svc_b.api.v1#Route",
-      "state": "live",
-      "members": ["proto://svc_b.api.v1#Route.rule"]
-    },
-    {
-      "symbol": "RouteB.rule",
-      "role": "schema",
-      "schema": "proto://svc_b.api.v1#Route.rule",
-      "state": "live",
-      "uses": ["proto://google.api#HttpRule"]
-    },
-    {
-      "symbol": "HttpRule",
-      "role": "schema",
-      "schema": "proto://google.api#HttpRule",
-      "state": "live",
-      "members": ["proto://google.api#HttpRule.get"]
-    }
-  ],
   "expect": []
 }

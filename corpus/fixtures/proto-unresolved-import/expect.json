@@ -23,22 +23,5 @@
       "path": "v1/wrap.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Wrapper.inner",
-      "role": "schema",
-      "schema": "proto://v1#Wrapper.inner",
-      "state": "live"
-    },
-    {
-      "symbol": "Alone",
-      "role": "schema",
-      "schema": "proto://v1#Alone",
-      "state": "live",
-      "members": [
-        "proto://v1#Alone.count"
-      ]
-    }
-  ],
   "expect": []
 }

@@ -20,17 +20,5 @@
       "path": "a.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "A",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Alone",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

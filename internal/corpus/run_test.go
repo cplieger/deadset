@@ -82,59 +82,6 @@ func TestConfiguredDeclarationRefSpellsEachEntryShape(t *testing.T) {
 	}
 }
 
-func TestEdgeDifferencesHoldTheReportToTheEntries(t *testing.T) {
-	manifest := &Manifest{Symbols: map[string]ManifestPosition{"Handler": {File: "target/a.ts", Line: new(4)}}}
-	finding := &wireFinding{Code: "DS1001", Position: at("a.ts", 4)}
-	sides := map[string]string{
-		"wire/one provides":   "ts://./a.ts#Handler",
-		"wire/two used_by":    "ts://./a%20b.ts#Headers.'content type'",
-		"wire/three provides": "ts://./a.ts#Gone",
-	}
-	expect := &Expectation{EdgeEvaluations: []Evaluation{
-		{Edge: "wire/one", Side: "provides", State: "dead", Symbol: "Handler", Report: "DS1001"},
-		{Edge: "wire/two", Side: "used_by", State: "live"},
-	}}
-	agreeing := &wireReport{EdgeEvaluations: []wireEvaluation{
-		{Edge: "wire/one", Side: "provides", Symbol: "ts://./a.ts#Handler", State: "dead", Finding: finding},
-		{Edge: "wire/two", Side: "used_by", Symbol: "ts://./a%20b.ts#Headers.'content type'", State: "live"},
-	}}
-	if got := edgeDifferences(expect, manifest, sides, agreeing); got != "" {
-		t.Errorf("edgeDifferences(agreeing) = %q, want none", got)
-	}
-	expect.EdgeEvaluations[0].Report = "DS1002"
-	expect.EdgeEvaluations = append(expect.EdgeEvaluations, Evaluation{Edge: "wire/three", Side: "provides", State: "absent"})
-	differing := &wireReport{EdgeEvaluations: []wireEvaluation{
-		{Edge: "wire/one", Side: "provides", Symbol: "ts://./a.ts#Handler", State: "dead", Finding: finding},
-		{Edge: "wire/two", Side: "used_by", Symbol: "ts://./a%20b.ts#Headers.'content type'", State: "absent"},
-		{Edge: "wire/four", Side: "used_by", Symbol: "ts://./a.ts#Four", State: "live"},
-	}}
-	want := "wire/one provides want DS1002 at target/a.ts:4, got DS1001 at target/a.ts:4; " +
-		"wire/two used_by state want live got absent; " +
-		"want exactly one evaluation of wire/three provides, got 0; " +
-		"evaluation of wire/four used_by, which no entry names"
-	if got := edgeDifferences(expect, manifest, sides, differing); got != want {
-		t.Errorf("edgeDifferences(differing) =\n%q\nwant\n%q", got, want)
-	}
-	if got := edgeDifferences(&Expectation{}, manifest, sides, agreeing); !strings.Contains(got, "which no entry names") {
-		t.Errorf("edgeDifferences(no entries) = %q, want every record named", got)
-	}
-}
-
-// TestEdgeDifferencesHoldTheSymbolToTheDocumentsBytes pins that a record's
-// symbol is the side's reference as the edges document spells it, byte for
-// byte, so a side read back decoded, re-encoded or normalized fails.
-func TestEdgeDifferencesHoldTheSymbolToTheDocumentsBytes(t *testing.T) {
-	sides := map[string]string{"wire/one provides": "ts://./src/a%23b.ts#X"}
-	expect := &Expectation{EdgeEvaluations: []Evaluation{{Edge: "wire/one", Side: "provides", State: "live"}}}
-	for _, symbol := range []string{"ts://./src/a#b.ts#X", "ts://./src/a%23B.ts#X", "ts://./src/a%2523b.ts#X", ""} {
-		report := &wireReport{EdgeEvaluations: []wireEvaluation{{Edge: "wire/one", Side: "provides", Symbol: symbol, State: "live"}}}
-		want := "wire/one provides symbol want ts://./src/a%23b.ts#X got " + symbol
-		if got := edgeDifferences(expect, &Manifest{}, sides, report); got != want {
-			t.Errorf("edgeDifferences(symbol %q) = %q, want %q", symbol, got, want)
-		}
-	}
-}
-
 // TestAnswerOfHoldsAFindingToTheRefTheManifestPins pins that a row whose
 // manifest entry spells a ref is answered by a finding carrying exactly that
 // reference, and a row whose entry spells none by its position alone.
@@ -243,24 +190,6 @@ func TestConfiguredDeclarationsAreEntriesOfTheirKey(t *testing.T) {
 	}
 	if validateDocument("contract/config.schema.json", data) == nil {
 		t.Error("the configuration of an entry carrying two shapes meets the schema, want it refused")
-	}
-}
-
-func TestRetainedListingReadsEachDeclarationsSiteAndClasses(t *testing.T) {
-	out := "go://example.com/app#Sink.Write\tapp.go:13:16\tinterface-satisfaction\tapp.go:26:23\tsatisfies io.Writer\n" +
-		"ts://app/src/a.ts#A.b\tsrc/a.ts:4:3\ttemplate-field\tt.html:1:1\tnamed by {{b}}\tdecorator\tsrc/a.ts:3:1\tdecorated by @x\n"
-	got, err := retainedListing([]byte(out))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"interface-satisfaction"}; !slices.Equal(got[lineSite{File: "target/app.go", Line: 13}], want) {
-		t.Errorf("retainedListing = %v, want %v at target/app.go:13", got, want)
-	}
-	if want := []string{"decorator", "template-field"}; !slices.Equal(got[lineSite{File: "target/src/a.ts", Line: 4}], want) {
-		t.Errorf("retainedListing = %v, want %v at target/src/a.ts:4", got, want)
-	}
-	if _, err := retainedListing([]byte("go://example.com/app#Sink.Write\tinterface-satisfaction\tapp.go:26:23\tsatisfies io.Writer\n")); err == nil {
-		t.Error("retainedListing(a line without the declaration's position) = nil, want it refused")
 	}
 }
 
@@ -700,26 +629,18 @@ func TestEveryCaseStubIsADocumentTheStubProgramReads(t *testing.T) {
 	}
 }
 
-// readerFixture is a one-language proto fixture whose facts entries the
-// published reader examples answer.
+// readerFixture is a one-language proto fixture whose note the published
+// reader example answers.
 func readerFixture() *Fixture {
-	manifest := `{"symbols": {
-		"PingRequest": {"file": "target/proto/v1/service.proto", "line": 5, "ref": "proto://v1#PingRequest"},
-		"PingRequest.trace_hint": {"file": "target/proto/v1/service.proto", "line": 12, "ref": "proto://v1#PingRequest.trace_hint"}}}`
+	manifest := `{"symbols": {"PingRequest": {"file": "target/proto/v1/service.proto", "line": 5}}}`
 	fixture := &Fixture{Name: "reader", Renderings: map[string]*Rendering{"proto": {Language: "proto", Files: map[string][]byte{
 		ManifestFile:                    []byte(manifest),
 		"target/proto/v1/service.proto": []byte(strings.Repeat("// line\n", 14)),
 	}}}}
 	fixture.Expect = Expectation{
 		Name: "reader", Languages: []string{"proto"},
-		Notes: []Note{{Kind: "unresolved-import", Path: "proto/v1/service.proto"}},
-		Facts: []FactRow{
-			{
-				Symbol: "PingRequest", Role: "schema", Schema: "proto://v1#PingRequest", State: "live",
-				Members: []string{"proto://v1#PingRequest.trace_hint", "proto://v1#PingRequest.number"},
-			},
-			{Symbol: "PingRequest.trace_hint", Role: "schema", Schema: "proto://v1#PingRequest.trace_hint", State: "dead", Report: "DS1802"},
-		},
+		Notes:  []Note{{Kind: "unresolved-import", Path: "proto/v1/service.proto"}},
+		Expect: []Row{{Symbol: "PingRequest", Report: reportNone, RetainedBy: []string{"generated-file"}}},
 	}
 	if err := json.Unmarshal(fixture.Renderings["proto"].Files[ManifestFile], &fixture.Renderings["proto"].Manifest); err != nil {
 		panic(err)
@@ -727,67 +648,35 @@ func readerFixture() *Fixture {
 	return fixture
 }
 
-// TestRunAnswersAnInProcessProductAndHandsEveryProductFacts holds the runner to
-// both forms of a product: an in-process one answers a fixture through the
-// files a process writes, and a fixture naming facts entries hands each form
-// --facts and answers the entries from the document written there.
-func TestRunAnswersAnInProcessProductAndHandsEveryProductFacts(t *testing.T) {
+// TestRunAnswersThroughTheHost holds the runner to the host's answer: the
+// invocation names the rendered target, the fixture's configuration and its
+// language, the report and the retained classes answer the rows, and a run
+// that ends without a report fails the fixture with what it printed.
+func TestRunAnswersThroughTheHost(t *testing.T) {
 	reportDoc, err := contracttest.Examples().ReadFile("examples/reports/proto-reader.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	factsDoc, err := contracttest.Examples().ReadFile("examples/facts/proto-reader.json")
-	if err != nil {
-		t.Fatal(err)
+	var asked []*Invocation
+	answered := &Answered{Report: reportDoc, Retained: map[lineSite][]string{{File: "target/proto/v1/service.proto", Line: 5}: {"generated-file"}}}
+	host := func(_ context.Context, in *Invocation) *Answered {
+		asked = append(asked, in)
+		return answered
 	}
-	var asked []string
-	withoutFacts := reportDoc
-	inProcess := func(_ context.Context, _ string, args []string) ([]byte, string, int) {
-		asked = append(asked, args...)
-		written := withoutFacts
-		if slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "--facts=") }) {
-			written = reportDoc
-		}
-		for _, arg := range args {
-			if name, ok := strings.CutPrefix(arg, "--report="); ok {
-				_ = os.WriteFile(name, written, 0o600)
-			}
-			if name, ok := strings.CutPrefix(arg, "--facts="); ok {
-				_ = os.WriteFile(name, factsDoc, 0o600)
-			}
-		}
-		return nil, "", 0
-	}
-	r := &runner{analyzer: Analyzer{Language: "proto", InProcess: inProcess}, rows: map[string]bool{}}
+	r := &runner{analyzer: Analyzer{Language: "proto", Host: host}, rows: map[string]bool{}}
 	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Pass {
-		t.Errorf("answerFixture(an in-process reader) = %+v, want a pass", got)
+		t.Errorf("answerFixture(a host answering the fixture) = %+v, want a pass", got)
 	}
-	if !slices.ContainsFunc(asked, func(arg string) bool { return strings.HasPrefix(arg, "--facts=") }) {
-		t.Errorf("the in-process analysis was invoked with %q, want --facts", asked)
+	if len(asked) != 1 || asked[0].Language != "proto" || filepath.Base(asked[0].Config) != "deadset.json" || filepath.Base(asked[0].Target) != TargetDir || asked[0].Scope != "" {
+		t.Errorf("the host was asked %+v, want one proto invocation over the rendered target and its configuration", asked)
 	}
-	withoutFacts = append(slices.Clone(reportDoc), ' ')
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Fail || !strings.Contains(got.Message, "differs from the one written without it") {
-		t.Errorf("answerFixture(a report --facts changes) = %+v, want a failure naming the difference", got)
+	answered = &Answered{Report: reportDoc, Retained: map[lineSite][]string{}}
+	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Fail {
+		t.Errorf("answerFixture(a host retaining nothing) = %+v, want the retained row failed", got)
 	}
-
-	dir := t.TempDir()
-	reportPath, factsPath := filepath.Join(dir, "report.json"), filepath.Join(dir, "facts.json")
-	if err := os.WriteFile(reportPath, reportDoc, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(factsPath, factsDoc, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	script := `for a; do case $a in --report=*) cp "$R" "${a#--report=}";; --facts=*) cp "$F" "${a#--facts=}";; esac; done`
-	process := Analyzer{Language: "proto", Env: []string{"R=" + reportPath, "F=" + factsPath}, Command: []string{"/bin/sh", "-c", script, "sh"}}
-	r.analyzer = process
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Pass {
-		t.Errorf("answerFixture(a process handed --facts) = %+v, want a pass", got)
-	}
-	differing := readerFixture()
-	differing.Expect.Facts[1].Report = "DS1801"
-	if got := r.answerFixture(t.Context(), differing); got.Result != Fail || !strings.Contains(got.Message, "finding want DS1801") {
-		t.Errorf("answerFixture(a facts entry the document answers otherwise) = %+v, want a failure naming the finding", got)
+	answered = &Answered{Stderr: "setup failure: no-program: nothing here\n", Code: 3}
+	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Fail || !strings.Contains(got.Message, "exited 3: setup failure: no-program") {
+		t.Errorf("answerFixture(a run ending without a report) = %+v, want a failure naming its exit and stderr", got)
 	}
 }
 

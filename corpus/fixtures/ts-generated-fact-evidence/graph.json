@@ -1,0 +1,453 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/.nuxt/routes.ts#",
+        "to": "ts://@example/target/.nuxt/routes.ts#routeName",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/.nuxt/routes.ts#routeName",
+        "to": "ts://@example/target/.nuxt/routes.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/.nuxt/routes.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/.nuxt/routes.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/.nuxt/routes.ts#routeName",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/header.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/header.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/header.ts#header",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/notice.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/notice.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/notice.ts#notice",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/tagged.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/tagged.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/src/tagged.ts#tagged",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/vendor/format.min.js#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/vendor/format.min.js#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/pages/index.ts#",
+        "to": "ts://@example/target/vendor/format.min.js#formatted",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/header.ts#",
+        "to": "ts://@example/target/src/header.ts#header",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/header.ts#header",
+        "to": "ts://@example/target/src/header.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/notice.ts#",
+        "to": "ts://@example/target/src/notice.ts#notice",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/notice.ts#notice",
+        "to": "ts://@example/target/src/notice.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/tagged.ts#",
+        "to": "ts://@example/target/src/tagged.ts#tagged",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/tagged.ts#tagged",
+        "to": "ts://@example/target/src/tagged.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/vendor/format.min.js#",
+        "to": "ts://@example/target/vendor/format.min.js#formatted",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/vendor/format.min.js#formatted",
+        "to": "ts://@example/target/vendor/format.min.js#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/.nuxt/routes.ts#routeName",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/package.json#nuxt:dev-dependency",
+        "reason": "command-run",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#",
+        "reason": "convention",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#formatted:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#header:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#notice:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#routeName:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#tagged:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/header.ts#header",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/notice.ts#notice",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/tagged.ts#tagged",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/vendor/format.min.js#formatted",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/.nuxt/routes.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/.nuxt/routes.ts#routeName",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/.nuxt/routes.ts#routeName",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/package.json#nuxt:dev-dependency",
+        "code": "DS1701"
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#formatted:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#header:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#notice:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#routeName:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/pages/index.ts#tagged:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/header.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/header.ts#header",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/header.ts#header",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/notice.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/notice.ts#notice",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/notice.ts#notice",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/tagged.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/tagged.ts#tagged",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/tagged.ts#tagged",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/vendor/format.min.js#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/vendor/format.min.js#formatted",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/vendor/format.min.js#formatted",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": ".",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": ".nuxt/routes.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "pages/index.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/header.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/notice.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/tagged.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "vendor/format.min.js",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

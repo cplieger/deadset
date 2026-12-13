@@ -1,12 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "A.r": {
-      "file": "target/a.proto",
-      "line": 8,
-      "ref": "proto://app#A.r"
-    }
-  }
+  "symbols": {}
 }
 -- target/a.proto --
 syntax = "proto3";

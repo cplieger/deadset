@@ -202,7 +202,8 @@ func (b *boundaries) seed(r *Result) {
 	covered := r.fallbackCovered()
 	for n, i := range b.declared {
 		if !b.bound[n] && !covered[n] {
-			r.addSeed(n, 1<<factUsed, tierExemption, unbound, seedBoundary, i)
+			// No analyzed language binds it: a gap, so a record on it is dormant.
+			r.addSeed(n, 1<<factUsed|1<<factHeld, tierExemption, unbound, seedBoundary, i)
 		}
 	}
 	r.fallbackSeeds(covered, fallback)
@@ -278,20 +279,21 @@ func (r *Result) boundCaps(n int) []vocab.Class {
 // declarations no binds endpoint and no fallback covers, unbound-boundary
 // holding it, and whose own caps leave it at the publication minimum: one a
 // language left out may generate code for is possible and names no file
-// below that minimum. Sorted, each once.
+// below that minimum. A declaration a question or a lost reading holds is
+// live whatever binds it, so it names no file. Sorted, each once.
 func (r *Result) UnboundSchemaFiles() []string {
 	b := r.boundary
 	if b == nil {
 		return nil
 	}
-	covered := r.fallbackCovered()
+	covered, asked := r.fallbackCovered(), r.askedNodes()
 	files := map[string]bool{}
 	for n := range b.declared {
 		if b.bound[n] || covered[n] {
 			continue
 		}
 		for _, to := range b.declTo[n] {
-			if rank(r.ownClass(to)) < rank(r.c.minimum) {
+			if asked[to] || rank(r.ownClass(to)) < rank(r.c.minimum) {
 				continue
 			}
 			for _, s := range r.Spans(to) {
@@ -301,6 +303,17 @@ func (r *Result) UnboundSchemaFiles() []string {
 	}
 	out := slices.Collect(maps.Keys(files))
 	slices.Sort(out)
+	return out
+}
+
+// askedNodes is every node a question or a lost reading holds.
+func (r *Result) askedNodes() map[int]bool {
+	out := map[int]bool{}
+	for _, sd := range r.seeds {
+		if sd.kind == seedQuestion || sd.kind == seedLostReading {
+			out[sd.node] = true
+		}
+	}
 	return out
 }
 

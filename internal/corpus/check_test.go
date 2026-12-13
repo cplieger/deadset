@@ -98,17 +98,6 @@ func TestResolveExpectationsBinds(t *testing.T) {
 			want:     map[string]lineSite{"PlainDead": {File: "target/main.ts", Line: 12}},
 		},
 		{
-			name: "a_facts_entry_of_another_language_needs_no_manifest_name",
-			expect: Expectation{Languages: []string{"go", "ts"}, Facts: []FactRow{
-				{Symbol: "GoClient", Role: "consumer", Schema: "proto://v1#Svc.Ping", Languages: []string{"go"}},
-				{Symbol: "TsClient", Role: "consumer", Schema: "proto://v1#Svc.Ping", Languages: []string{"ts"}},
-			}},
-			manifest: Manifest{Symbols: map[string]ManifestPosition{
-				"GoClient": {File: "target/client.go", Line: line(4), Ref: "go://example.com/fixture#Client.Ping"},
-			}},
-			want: map[string]lineSite{"GoClient": {File: "target/client.go", Line: 4}},
-		},
-		{
 			name: "a_name_literal_two_rows_share",
 			expect: Expectation{Expect: []Row{
 				{Symbol: "Spelled", Report: "DS1002", Confidence: "possible", Details: &Details{NameLiteral: "SpelledLiteral"}},
@@ -307,14 +296,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 			wantSymbol: "SpelledLiteral",
 		},
 		{
-			name:       "a_facts_entry_whose_subject_has_no_ref",
-			expect:     Expectation{Facts: []FactRow{{Symbol: "Ping", Role: "schema", Schema: "proto://v1#Ping"}}},
-			manifest:   Manifest{Symbols: map[string]ManifestPosition{"Ping": {File: "target/v1/ping.proto", Line: line(3)}}},
-			wantErr:    errNoRef,
-			wantSymbol: "Ping",
-		},
-		{
-			name:   "a_ref_no_facts_entry_names_on_a_row_reporting_none",
+			name:   "a_ref_on_a_row_reporting_none",
 			expect: Expectation{Expect: []Row{{Symbol: "DeadExport", Report: "none"}}},
 			manifest: Manifest{Symbols: map[string]ManifestPosition{
 				"DeadExport": {File: "target/dead.go", Line: line(5), Ref: "go://example.com/fixture#DeadExport"},
@@ -1013,63 +995,6 @@ func TestCorpusComponentCountsPinNoValueAnotherRenderingCannotCarry(t *testing.T
 			}
 			if !strings.Contains(got[0].Error(), tc.wantMsg) {
 				t.Errorf("checkComponentLanguageScope(planted %s) = %q, want it to name %s", tc.name, got[0], tc.wantMsg)
-			}
-		})
-	}
-}
-
-// TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage holds the
-// edge_evaluations member to the edges document of its rendering, and plants one
-// departure per rule into a copy of the fixture that names the member.
-func TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage(t *testing.T) {
-	const fixture = "part-finding-never-pending"
-	doc0, err := ReadDocument(contract.Corpus())
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	read, err := loadFixture(contract.Corpus(), doc0, fixture)
-	if err != nil {
-		t.Fatalf("Setup: loadFixture(%s): %v", fixture, err)
-	}
-	files := read.Renderings["go"].Files
-	load := func() Expectation {
-		held, err := loadFixture(contract.Corpus(), doc0, fixture)
-		if err != nil {
-			t.Fatalf("Setup: loadFixture(%s): %v", fixture, err)
-		}
-		return held.Expect
-	}
-	doc := load()
-	if got := checkEdgeEvaluations(&doc, "go", files); len(got) != 0 {
-		t.Fatalf("checkEdgeEvaluations(%s) = %v, want none", fixture, got)
-	}
-	withoutDocument := maps.Clone(files)
-	delete(withoutDocument, edgesDocumentPath)
-	tests := []struct {
-		plant func(*Expectation)
-		files map[string][]byte
-		name  string
-	}{
-		{name: "a_side_left_out", plant: func(d *Expectation) { d.EdgeEvaluations = d.EdgeEvaluations[1:] }},
-		{name: "a_side_named_twice", plant: func(d *Expectation) {
-			d.EdgeEvaluations = append(d.EdgeEvaluations, d.EdgeEvaluations[0])
-		}},
-		{name: "the_other_languages_side", plant: func(d *Expectation) { d.EdgeEvaluations[0].Side = "used_by" }},
-		{name: "an_undeclared_edge", plant: func(d *Expectation) { d.EdgeEvaluations[0].Edge = "wire/undeclared" }},
-		{name: "two_languages", plant: func(d *Expectation) { d.Languages = []string{"go", "ts"} }},
-		{name: "no_edges_document", plant: func(*Expectation) {}, files: withoutDocument},
-		{name: "no_member_beside_the_document", plant: func(d *Expectation) { d.EdgeEvaluations = nil }},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			planted := load()
-			tc.plant(&planted)
-			held := files
-			if tc.files != nil {
-				held = tc.files
-			}
-			if got := checkEdgeEvaluations(&planted, "go", held); len(got) == 0 {
-				t.Errorf("checkEdgeEvaluations(%s with %s) = none, want the departure named", fixture, tc.name)
 			}
 		})
 	}

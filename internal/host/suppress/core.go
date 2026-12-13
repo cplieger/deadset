@@ -1,6 +1,8 @@
 package suppress
 
 import (
+	"cmp"
+	"fmt"
 	"strconv"
 
 	"github.com/cplieger/deadset/v2/internal/core"
@@ -51,24 +53,63 @@ func FromCore(res *core.Result, found []core.Finding, withheld []Withholding, ex
 	seen := map[string]bool{}
 	marks := res.Marks()
 	for i := range marks {
-		each := marked(&marks[i], external)
-		for j := range each {
-			for _, bound := range boundOrNone(marks[i].Bound) {
-				r := each[j]
-				r.Bound = bound
-				if key := r.suppression() + "\x00" + r.Bound; !seen[key] {
-					seen[key] = true
-					records = append(records, r)
-				}
-			}
+		if !reasonless(&marks[i]) {
+			records = boundRecords(records, &marks[i], external, seen)
 		}
 	}
 	for i := range found {
-		if found[i].Published {
+		if found[i].Published && !found[i].Folded {
 			would = append(would, wouldOf(res, &found[i], withheld[i]))
 		}
 	}
 	return records, would
+}
+
+// boundRecords appends to records one record per declaration mark m bound,
+// each record m stands for, skipping one seen already.
+func boundRecords(records []Record, m *core.Mark, external []Record, seen map[string]bool) []Record {
+	each := marked(m, external)
+	for j := range each {
+		for _, bound := range boundOrNone(m.Bound) {
+			r := each[j]
+			r.Bound = bound
+			if key := r.suppression() + "\x00" + r.Bound; !seen[key] {
+				seen[key] = true
+				records = append(records, r)
+			}
+		}
+	}
+	return records
+}
+
+// reasonless reports a front end's directive that lacks its reason: the
+// grammar refuses it, so it binds nothing and is no record.
+func reasonless(m *core.Mark) bool { return m.Record < 0 && m.Reason == "" }
+
+// ReasonlessDirectives is one refusal per code and site of each front end's
+// directive that lacks its reason, in mark order.
+func ReasonlessDirectives(res *core.Result) []Refusal {
+	var out []Refusal
+	seen := map[string]bool{}
+	marks := res.Marks()
+	for i := range marks {
+		m := &marks[i]
+		if !reasonless(m) {
+			continue
+		}
+		for _, code := range m.Codes {
+			key := fmt.Sprint(code, m.Path, m.Line, m.Column)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, Refusal{
+				Reported: vocab.SuppressionWithoutReason, Code: vocab.Code(code), Path: m.Path, Mechanism: Mechanism(m.Mechanism),
+				Site: Site{Path: m.Path, File: m.Path, Line: int(m.Line), Column: int(m.Column)},
+			})
+		}
+	}
+	return out
 }
 
 // marked is the records one mark stands for: the external record it was
@@ -80,7 +121,7 @@ func marked(m *core.Mark, external []Record) []Record {
 	each := make([]Record, 0, len(m.Codes))
 	for _, code := range m.Codes {
 		each = append(each, Record{
-			Code: vocab.Code(code), Symbol: m.Text, Reason: m.Reason, Mechanism: Mechanism(m.Mechanism),
+			Code: vocab.Code(code), Symbol: m.Text, Path: m.Path, Reason: m.Reason, Mechanism: Mechanism(m.Mechanism),
 			Site: Site{Path: m.Path, File: m.Path, Line: int(m.Line), Column: int(m.Column)},
 		})
 	}
@@ -117,15 +158,12 @@ func wouldOf(res *core.Result, f *core.Finding, withheld Withholding) Finding {
 // StaleSuppressions is one stale suppression per site whose every record the
 // ledger found stale, in reading order, naming every stale code of the site
 // and the reference it names, then [Beside] over would.
-func StaleSuppressions(records []Record, ledger *Ledger, would []Finding) []report.StaleSuppression {
+func StaleSuppressions(records []Record, ledger *Ledger, would []Finding, fileRef func(path string) string) []report.StaleSuppression {
 	sites := StaleSites(StaleRecords(records, ledger))
 	out := make([]report.StaleSuppression, 0, len(sites))
 	for _, site := range sites {
 		first := &site[0]
-		ref := first.Symbol
-		if ref == "" {
-			ref = first.Path
-		}
+		ref := cmp.Or(first.Symbol, fileRef(first.Path), first.Path)
 		out = append(out, report.StaleSuppression{
 			Code:      vocab.StaleSuppression,
 			Mechanism: string(first.Mechanism),

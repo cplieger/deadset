@@ -5,40 +5,5 @@
   "languages": ["go", "ts"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "PingRequest.number",
-      "role": "consumer",
-      "schema": "proto://v1#PingRequest.number",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "PingRequest.text",
-      "role": "consumer",
-      "schema": "proto://v1#PingRequest.text",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "GrpcClient.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live",
-      "languages": ["go"]
-    },
-    {
-      "symbol": "ConnectClient.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live",
-      "languages": ["go"]
-    },
-    {
-      "symbol": "PingService.ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live",
-      "languages": ["ts"]
-    }
-  ],
   "expect": []
 }

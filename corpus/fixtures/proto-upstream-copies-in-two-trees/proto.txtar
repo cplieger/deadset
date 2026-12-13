@@ -1,32 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "RouteA": {
-      "file": "target/svc-a/proto/api/v1/service.proto",
-      "line": 7,
-      "ref": "proto://svc_a.api.v1#Route"
-    },
-    "RouteA.rule": {
-      "file": "target/svc-a/proto/api/v1/service.proto",
-      "line": 8,
-      "ref": "proto://svc_a.api.v1#Route.rule"
-    },
-    "RouteB": {
-      "file": "target/svc-b/proto/api/v1/service.proto",
-      "line": 7,
-      "ref": "proto://svc_b.api.v1#Route"
-    },
-    "RouteB.rule": {
-      "file": "target/svc-b/proto/api/v1/service.proto",
-      "line": 8,
-      "ref": "proto://svc_b.api.v1#Route.rule"
-    },
-    "HttpRule": {
-      "file": "target/svc-a/proto/google/api/http.proto",
-      "line": 5,
-      "ref": "proto://google.api#HttpRule"
-    }
-  }
+  "symbols": {}
 }
 -- target/svc-a/proto/api/v1/service.proto --
 syntax = "proto3";

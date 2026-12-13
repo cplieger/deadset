@@ -19,24 +19,5 @@
       "path": "google/protobuf/timestamp.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Event.at",
-      "role": "schema",
-      "schema": "proto://api.v1#Event.at",
-      "state": "live",
-      "uses": ["proto://google.protobuf#Timestamp"]
-    },
-    {
-      "symbol": "Timestamp",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Duration",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

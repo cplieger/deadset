@@ -1884,7 +1884,9 @@
       }
     ],
     "live": [
-      "go://example.com/target#call"
+      "go://example.com/target#call",
+      "go://example.com/target/gen/v1#PingServiceClient.Ping",
+      "go://example.com/target/gen/v1/v1connect#PingServiceClient.Ping"
     ],
     "dead": []
   }

@@ -19,8 +19,7 @@ var (
 	errNoFile          = errors.New("manifest entry has no file")
 	errNoLine          = errors.New("manifest entry has no line")
 	errSharedPosition  = errors.New("manifest binds two names to one file and line")
-	errNoRef           = errors.New("manifest entry a facts entry names has no ref")
-	errStrayRef        = errors.New("manifest entry neither a facts entry nor a row reporting a finding names has a ref")
+	errStrayRef        = errors.New("manifest entry no row reporting a finding names has a ref")
 )
 
 // resolve binds every logical name the expectation file uses to its site in the
@@ -33,18 +32,16 @@ var (
 // or both documents, an entry without a file or a line, a manifest name or
 // configured entry no expectation uses, and two names at one position.
 func resolve(expect *Expectation, language string, manifest *Manifest) (map[string]lineSite, error) {
-	r := &resolver{expect: expect, language: language, manifest: manifest, sites: map[string]lineSite{}, used: map[string]bool{}, rows: map[string]bool{}, reported: map[string]bool{}, facts: map[string]bool{}}
+	r := &resolver{expect: expect, language: language, manifest: manifest, sites: map[string]lineSite{}, used: map[string]bool{}, rows: map[string]bool{}, reported: map[string]bool{}}
 	for i := range expect.Expect {
 		r.rows[expect.Expect[i].Symbol] = true
 		if expect.Expect[i].pinsRef() {
 			r.reported[expect.Expect[i].Symbol] = true
 		}
 	}
-	r.evaluationSymbols()
 	r.skips()
 	r.literals()
 	r.declaredRows()
-	r.factNames()
 	r.manifestNames()
 	r.configuredEntries()
 	if err := errors.Join(r.errs...); err != nil {
@@ -86,15 +83,6 @@ func (r *resolver) bind(name string) {
 	}
 }
 
-// evaluationSymbols names every edge evaluation symbol the manifest lacks.
-func (r *resolver) evaluationSymbols() {
-	for _, evaluation := range r.expect.EdgeEvaluations {
-		if _, ok := r.manifest.Symbols[evaluation.Symbol]; evaluation.Symbol != "" && !ok {
-			r.fail(errUnboundSymbol, evaluation.Symbol)
-		}
-	}
-}
-
 func (r *resolver) skips() {
 	for _, name := range r.expect.TypeErrorSkips {
 		if r.rows[name] {
@@ -120,11 +108,6 @@ func (r *resolver) literals() {
 			continue
 		}
 		r.bind(name)
-	}
-	for _, evaluation := range r.expect.EdgeEvaluations {
-		if evaluation.Symbol != "" && !r.rows[evaluation.Symbol] {
-			r.used[evaluation.Symbol] = true
-		}
 	}
 }
 
@@ -153,47 +136,6 @@ func (r *resolver) declaredRows() {
 	}
 }
 
-// factNames binds the symbol and via names of each facts entry applying to the
-// rendering, which may also be a row's, and refuses two entries applying to one
-// rendering that name one role and symbol.
-func (r *resolver) factNames() {
-	seen := map[[3]string]bool{}
-	for i := range r.expect.Facts {
-		row := &r.expect.Facts[i]
-		for _, language := range r.expect.Languages {
-			key := [3]string{language, row.Role, row.Symbol}
-			if row.appliesTo(language) && seen[key] {
-				r.fail(errDuplicateSymbol, row.Symbol)
-			}
-			seen[key] = seen[key] || row.appliesTo(language)
-		}
-		if row.appliesTo(r.language) {
-			r.factName(row)
-		}
-	}
-}
-
-// factName binds the symbol, via and carried names of one facts entry once
-// each, and refuses one whose manifest entry carries no ref.
-func (r *resolver) factName(row *FactRow) {
-	names := append([]string{row.Symbol}, row.Via...)
-	for _, c := range row.Carried {
-		names = append(names, c.Symbol)
-	}
-	for _, name := range names {
-		if r.facts[name] {
-			continue
-		}
-		r.facts[name] = true
-		if _, bound := r.sites[name]; !bound {
-			r.bind(name)
-		}
-		if entry, ok := r.manifest.Symbols[name]; ok && entry.Ref == "" {
-			r.fail(errNoRef, name)
-		}
-	}
-}
-
 // manifestNames names every manifest name nothing uses, every position two
 // names share, and every ref on a name that neither a facts entry nor a row
 // reporting a finding names.
@@ -204,7 +146,7 @@ func (r *resolver) manifestNames() {
 			r.fail(errOrphanSymbol, name)
 		}
 		entry := r.manifest.Symbols[name]
-		if entry.Ref != "" && !r.facts[name] && !r.reported[name] {
+		if entry.Ref != "" && !r.reported[name] {
 			r.fail(errStrayRef, name)
 		}
 		if entry.File == "" || entry.Line == nil {

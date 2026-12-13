@@ -1,0 +1,41 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:shop.Item",
+        "to": "proto://shop#Item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      }
+    ],
+    "roots": null,
+    "candidates": [
+      {
+        "ref": "proto://shop#Item",
+        "code": "DS1801"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "shop/item.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://shop#Item"
+    ],
+    "dead": [],
+    "absent": [
+      "proto://shop#Cart"
+    ]
+  }
+}

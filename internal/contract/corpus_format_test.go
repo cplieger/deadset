@@ -1196,41 +1196,6 @@ func TestExpectSchemaComponentBindsToAReportedFinding(t *testing.T) {
 	}
 }
 
-// TestExpectSchemaEdgeEvaluationsCarryAPendingFindingOnlyForADeadSide pins the shape of
-// one evaluation: a dead side names the declaration and the code of its pending
-// finding, and a live or absent side names neither.
-func TestExpectSchemaEdgeEvaluationsCarryAPendingFindingOnlyForADeadSide(t *testing.T) {
-	cases := []struct {
-		name    string
-		value   string
-		refused bool
-	}{
-		{name: "a_dead_side", value: `{"edge":"wire/a","side":"provides","state":"dead","symbol":"A","report":"DS1002"}`},
-		{name: "a_live_side", value: `{"edge":"wire/a","side":"provides","state":"live"}`},
-		{name: "a_dead_side_without_its_finding", value: `{"edge":"wire/a","side":"provides","state":"dead","symbol":"A"}`, refused: true},
-		{name: "an_absent_side_with_a_finding", value: `{"edge":"wire/a","side":"provides","state":"absent","report":"DS1002"}`, refused: true},
-		{name: "a_side_outside_the_two", value: `{"edge":"wire/a","side":"consumes","state":"live"}`, refused: true},
-		{name: "an_undeclared_member", value: `{"edge":"wire/a","side":"provides","state":"live","line":1}`, refused: true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			document := `{"name":"planted","description":"One planted fixture.","languages":["go"],` +
-				`"target_kind":"application","edge_evaluations":[` + tc.value + `],` +
-				`"expect":[{"symbol":"A","report":"none"}]}`
-			problems, err := validationProblems(expectSchemaPath, []byte(document))
-			if err != nil {
-				t.Fatalf("Setup: validationProblems(%q, %s): %v", expectSchemaPath, tc.name, err)
-			}
-			named := slices.ContainsFunc(problems, func(p validationProblem) bool {
-				return strings.HasPrefix(p.InstanceLocation, "/edge_evaluations/0")
-			})
-			if named != tc.refused {
-				t.Errorf("validationProblems(%q, %s) = %v, want a violation at /edge_evaluations/0 %t", expectSchemaPath, tc.name, problems, tc.refused)
-			}
-		})
-	}
-}
-
 func TestExpectSchemaFixabilityBindsToAReportedFinding(t *testing.T) {
 	cases := []struct {
 		name string

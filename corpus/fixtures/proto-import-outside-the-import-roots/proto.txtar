@@ -1,9 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Order.tag": { "file": "target/api/shop/v1/order.proto", "line": 8, "ref": "proto://shop.v1#Order.tag" },
-    "Tag": { "file": "target/stray.proto", "line": 5, "ref": "proto://stray#Tag" }
-  }
+  "symbols": {}
 }
 -- target/api/shop/v1/order.proto --
 syntax = "proto3";

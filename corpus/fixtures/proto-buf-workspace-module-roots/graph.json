@@ -1,0 +1,79 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:shop.Cart",
+        "to": "proto://shop#Cart",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:shop.Cart.item",
+        "to": "proto://shop#Cart.item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:shop.Item",
+        "to": "proto://shop#Item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://shop#Cart.item",
+        "to": "proto://shop#Cart",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://shop#Cart.item",
+        "to": "proto://shop#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "type"
+      }
+    ],
+    "roots": null,
+    "candidates": [
+      {
+        "ref": "proto://shop#Cart",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://shop#Cart.item",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://shop#Item",
+        "code": "DS1801"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "proto/src/shop/cart.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "proto/src/shop/item.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "proto://shop#Cart",
+      "proto://shop#Cart.item",
+      "proto://shop#Item"
+    ],
+    "dead": []
+  }
+}

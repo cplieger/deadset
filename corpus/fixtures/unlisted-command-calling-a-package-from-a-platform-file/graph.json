@@ -137,13 +137,6 @@
         "paths": [
           "lib"
         ]
-      },
-      {
-        "scope": "target",
-        "class": "unlisted-command",
-        "paths": [
-          "cmd/app"
-        ]
       }
     ],
     "live": [],

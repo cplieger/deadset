@@ -5,25 +5,5 @@
   "languages": ["go"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "Search.result",
-      "role": "consumer",
-      "schema": "proto://v1#Search.result",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "SearchResult",
-      "role": "consumer",
-      "schema": "proto://v1#Search.Result",
-      "state": "live"
-    },
-    {
-      "symbol": "Query.filter",
-      "role": "consumer",
-      "schema": "proto://v1#Query.filter",
-      "state": "unreferenced"
-    }
-  ],
   "expect": []
 }

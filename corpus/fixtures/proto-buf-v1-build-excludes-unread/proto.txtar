@@ -1,9 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Order": { "file": "target/proto/shop/v1/order.proto", "line": 5, "ref": "proto://shop.v1#Order" },
-    "Probe": { "file": "target/proto/conformance/probe.proto", "line": 5, "ref": "proto://conformance#Probe" }
-  }
+  "symbols": {}
 }
 -- target/proto/buf.yaml --
 version: v1

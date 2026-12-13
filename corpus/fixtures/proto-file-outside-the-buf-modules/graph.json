@@ -1,0 +1,59 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:shop.v1.Order",
+        "to": "proto://shop.v1#Order",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:tools.v1.Tool",
+        "to": "proto://tools.v1#Tool",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      }
+    ],
+    "roots": null,
+    "candidates": [
+      {
+        "ref": "proto://shop.v1#Order",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://tools.v1#Tool",
+        "code": "DS1801"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "proto/shop/v1/order.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "tools/v1/tool.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://shop.v1#Order",
+      "proto://tools.v1#Tool"
+    ],
+    "dead": [],
+    "absent": [
+      "proto://legacy.v1#Legacy"
+    ]
+  }
+}

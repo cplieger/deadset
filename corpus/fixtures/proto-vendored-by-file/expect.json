@@ -5,22 +5,9 @@
   "languages": ["proto"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "FieldRules",
-      "role": "schema",
-      "schema": "proto://validate#FieldRules",
-      "state": "live",
-      "members": ["proto://validate#FieldRules.const"]
-    },
-    {
-      "symbol": "Rule",
-      "role": "schema",
-      "schema": "proto://validate#Rule",
-      "state": "dead",
-      "report": "DS1801",
-      "members": ["proto://validate#Rule.name"]
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "v1/rules.proto" },
+    { "kind": "unbound-schema", "path": "validate/validate.proto" }
   ],
   "expect": []
 }

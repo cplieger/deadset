@@ -1,17 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Date": {
-      "file": "target/proto/x/google/type/date.proto",
-      "line": 5,
-      "ref": "proto://google.type#Date"
-    },
-    "Other": {
-      "file": "target/x/google/type/date.proto",
-      "line": 5,
-      "ref": "proto://google.type#Other"
-    }
-  }
+  "symbols": {}
 }
 -- target/proto/x/google/type/date.proto --
 syntax = "proto3";

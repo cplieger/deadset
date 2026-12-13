@@ -292,7 +292,7 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 			"contract/facts.schema.json":   {"/properties/language/enum"},
 			"contract/finding.schema.json": {"/properties/language/enum"},
 			"contract/report.schema.json":  {"/properties/analyzer/properties/languages/items/enum"},
-			"corpus/expect.schema.json":    {"/properties/facts/items/properties/languages/items/enum", "/properties/languages/items/enum", "/properties/target_kind/oneOf/1/required", "/properties/witnesses/items/properties/languages/items/enum"},
+			"corpus/expect.schema.json":    {"/properties/languages/items/enum", "/properties/target_kind/oneOf/1/required", "/properties/witnesses/items/properties/languages/items/enum"},
 		}
 		languages := []string{"py", "go", "ts", "proto"}
 		// A provider entry claims a process language and a target kind is taken by an

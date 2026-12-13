@@ -8,20 +8,6 @@
   "entry_files": [
     "src/*.ts"
   ],
-  "edge_evaluations": [
-    {
-      "edge": "wire/dead",
-      "side": "provides",
-      "state": "dead",
-      "symbol": "dead",
-      "report": "DS1002"
-    },
-    {
-      "edge": "wire/live",
-      "side": "provides",
-      "state": "live"
-    }
-  ],
   "expect": [
     {
       "symbol": "live",

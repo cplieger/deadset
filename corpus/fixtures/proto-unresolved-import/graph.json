@@ -1,0 +1,101 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:v1.Alone",
+        "to": "proto://v1#Alone",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.Alone.count",
+        "to": "proto://v1#Alone.count",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.Wrapper",
+        "to": "proto://v1#Wrapper",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:v1.Wrapper.inner",
+        "to": "proto://v1#Wrapper.inner",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://v1#Alone.count",
+        "to": "proto://v1#Alone",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://v1#Wrapper.inner",
+        "to": "proto://v1#Wrapper",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://v1#Wrapper.inner",
+        "reason": "unresolved-type",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://v1#Alone",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://v1#Alone.count",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://v1#Wrapper",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://v1#Wrapper.inner",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "v1/wrap.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://v1#Alone",
+      "proto://v1#Wrapper.inner"
+    ],
+    "dead": []
+  }
+}

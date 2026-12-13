@@ -1,6 +1,6 @@
 {
   "name": "satisfaction-assertion-published-interface",
-  "description": "In a library, an assertion whose interface is published API and whose concrete type is published API too is not reported, because it states to every importer a promise of the published API, while the interface itself, which only its own package names, stays a certain candidate for unexporting under the complete consumer set. An assertion on an unexported interface and on an exported interface of an internal tree is certain, an assertion whose interface a loaded consumer names as a type is a use and is not reported, under a consumer set declared complete, and the method of the unexported interface that no call site invokes through it is reported, because an unexported interface restricts no implementor outside its package.",
+  "description": "In a library, an assertion whose interface is published API and whose concrete type is published API too is not reported, because it states to every importer a promise of the published API, while the interface itself, which only its own package names, stays a certain candidate for unexporting under the complete consumer set. An assertion on an unexported interface and on an exported interface of an internal tree is certain, and the internal interface such an assertion of another package names is no candidate for unexporting, because that reference is a use from outside its package whether the assertion is live or dead, an assertion whose interface a loaded consumer names as a type is a use and is not reported, under a consumer set declared complete, and the method of the unexported interface that no call site invokes through it is reported, because an unexported interface restricts no implementor outside its package.",
   "languages": [
     "go"
   ],
@@ -61,13 +61,7 @@
     },
     {
       "symbol": "InternalInterface",
-      "report": "DS1501",
-      "confidence": "certain",
-      "reachability_class": "certain",
-      "symbol_kind": "interface",
-      "details": {
-        "narrower_visibility": "file"
-      }
+      "report": "none"
     },
     {
       "symbol": "InternalInterfaceMethod",

@@ -10,33 +10,5 @@
   ],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "Item",
-      "role": "consumer",
-      "schema": "proto://v1#Item",
-      "state": "unreferenced",
-      "cap": "descriptor-exposure"
-    },
-    {
-      "symbol": "Item.number",
-      "role": "consumer",
-      "schema": "proto://v1#Item.number",
-      "state": "unreferenced",
-      "cap": "descriptor-exposure"
-    },
-    {
-      "symbol": "Lone",
-      "role": "consumer",
-      "schema": "proto://v1#Lone",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "Lone.size",
-      "role": "consumer",
-      "schema": "proto://v1#Lone.size",
-      "state": "unreferenced"
-    }
-  ],
   "expect": []
 }

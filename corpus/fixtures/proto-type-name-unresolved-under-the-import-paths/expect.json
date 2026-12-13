@@ -23,33 +23,5 @@
       "path": "proto/v1/rpc.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "PingRequest",
-      "role": "schema",
-      "schema": "proto://v1#PingRequest",
-      "state": "live"
-    },
-    {
-      "symbol": "PingResponse",
-      "role": "schema",
-      "schema": "proto://v1#PingResponse",
-      "state": "live",
-      "members": [
-        "proto://v1#PingResponse.number"
-      ]
-    },
-    {
-      "symbol": "PingResponse.number",
-      "role": "schema",
-      "schema": "proto://v1#PingResponse.number",
-      "state": "live"
-    },
-    {
-      "symbol": "PingService",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

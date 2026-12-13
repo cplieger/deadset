@@ -997,7 +997,9 @@
         "state": "loaded"
       }
     ],
-    "live": [],
+    "live": [
+      "go://example.com/target/gen/v1#PingRequest"
+    ],
     "dead": []
   }
 }

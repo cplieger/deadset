@@ -4,14 +4,7 @@ stub dependency module, so the rendering loads with no network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "Alpha": { "file": "target/gen/v1/a.pb.go", "line": 23, "ref": "go://example.com/target/gen/v1#Alpha" },
-    "Alpha.value": { "file": "target/gen/v1/a.pb.go", "line": 25, "ref": "go://example.com/target/gen/v1#Alpha.Value" },
-    "Beta": { "file": "target/gen/v1/b.pb.go", "line": 24, "ref": "go://example.com/target/gen/v1#Beta" },
-    "Beta.value": { "file": "target/gen/v1/b.pb.go", "line": 26, "ref": "go://example.com/target/gen/v1#Beta.Value" },
-    "Gamma": { "file": "target/gen/v1/c.pb.go", "line": 24, "ref": "go://example.com/target/gen/v1#Gamma" },
-    "Gamma.value": { "file": "target/gen/v1/c.pb.go", "line": 26, "ref": "go://example.com/target/gen/v1#Gamma.Value" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

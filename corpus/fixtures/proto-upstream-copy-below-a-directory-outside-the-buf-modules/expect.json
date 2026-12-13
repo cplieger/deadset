@@ -21,25 +21,5 @@
       "path": "third_party/google/api/http.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "A.h",
-      "role": "schema",
-      "schema": "proto://api.v1#A.h",
-      "state": "live",
-      "uses": [
-        "proto://google.api#Http"
-      ]
-    },
-    {
-      "symbol": "Http",
-      "role": "schema",
-      "schema": "proto://google.api#Http",
-      "state": "live",
-      "members": [
-        "proto://google.api#Http.x"
-      ]
-    }
-  ],
   "expect": []
 }

@@ -1,13 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "HttpRule": {
-      "file": "target/third_party/googleapis/google/api/http.proto",
-      "line": 5,
-      "ref": "proto://google.api#HttpRule"
-    },
-    "Local": { "file": "target/third_party/xgoogle/api/local.proto", "line": 5, "ref": "proto://google.api#Local" }
-  }
+  "symbols": {}
 }
 -- target/third_party/googleapis/google/api/http.proto --
 syntax = "proto3";

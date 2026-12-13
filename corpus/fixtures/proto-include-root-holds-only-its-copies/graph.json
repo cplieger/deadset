@@ -1,0 +1,98 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:google.api.HttpRule",
+        "to": "proto://google.api#HttpRule",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.api.HttpRule.get",
+        "to": "proto://google.api#HttpRule.get",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:shop.Item",
+        "to": "proto://shop#Item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://google.api#HttpRule.get",
+        "to": "proto://google.api#HttpRule",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://google.api#HttpRule",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://google.api#HttpRule.get",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://google.api#HttpRule",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://google.api#HttpRule.get",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://shop#Item",
+        "code": "DS1801"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "proto/google/api/http.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "proto/shop/item.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://google.api#HttpRule",
+      "proto://shop#Item"
+    ],
+    "dead": [],
+    "absent": [
+      "proto://shop#Cart.item"
+    ]
+  }
+}

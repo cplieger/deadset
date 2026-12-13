@@ -1,22 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Cart": {
-      "file": "target/proto/shop/cart.proto",
-      "line": 7,
-      "ref": "proto://shop#Cart"
-    },
-    "Item": {
-      "file": "target/proto/shop/item.proto",
-      "line": 5,
-      "ref": "proto://shop#Item"
-    },
-    "Top": {
-      "file": "target/proto/top.proto",
-      "line": 5,
-      "ref": "proto://top#Top"
-    }
-  }
+  "symbols": {}
 }
 -- target/proto/google/api/http.proto --
 syntax = "proto3";

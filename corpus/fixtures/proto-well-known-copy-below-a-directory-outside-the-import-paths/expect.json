@@ -24,21 +24,5 @@
       "path": "third_party/google/protobuf/timestamp.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "A.at",
-      "role": "schema",
-      "schema": "proto://api.v1#A.at",
-      "state": "live",
-      "uses": [
-        "proto://google.protobuf#Timestamp"
-      ]
-    },
-    {
-      "symbol": "Timestamp",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

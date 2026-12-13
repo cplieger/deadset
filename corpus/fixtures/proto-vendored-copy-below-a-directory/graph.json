@@ -1,0 +1,109 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:google.api.HttpRule",
+        "to": "proto://google.api#HttpRule",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.api.HttpRule.get",
+        "to": "proto://google.api#HttpRule.get",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.api.Local",
+        "to": "proto://google.api#Local",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.api.Local.name",
+        "to": "proto://google.api#Local.name",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://google.api#HttpRule.get",
+        "to": "proto://google.api#HttpRule",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      },
+      {
+        "from": "proto://google.api#Local.name",
+        "to": "proto://google.api#Local",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://google.api#HttpRule",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://google.api#HttpRule.get",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://google.api#HttpRule",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://google.api#HttpRule.get",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://google.api#Local",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://google.api#Local.name",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "third_party/googleapis/google/api/http.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "third_party/xgoogle/api/local.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "proto://google.api#HttpRule",
+      "proto://google.api#Local"
+    ],
+    "dead": []
+  }
+}

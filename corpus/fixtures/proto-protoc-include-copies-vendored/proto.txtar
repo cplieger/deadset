@@ -1,19 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "CodeGeneratorRequest": {
-      "file": "target/google/protobuf/compiler/plugin.proto",
-      "line": 5,
-      "ref": "proto://google.protobuf.compiler#CodeGeneratorRequest"
-    },
-    "CppFileOptions": {
-      "file": "target/google/protobuf/cpp_file_options.proto",
-      "line": 5,
-      "ref": "proto://pb.file#CppFileOptions"
-    },
-    "Extra": { "file": "target/google/protobuf/extra.proto", "line": 5, "ref": "proto://pbx#Extra" },
-    "GoFeatures": { "file": "target/google/protobuf/go_features.proto", "line": 5, "ref": "proto://pb#GoFeatures" }
-  }
+  "symbols": {}
 }
 -- target/google/protobuf/compiler/plugin.proto --
 syntax = "proto2";

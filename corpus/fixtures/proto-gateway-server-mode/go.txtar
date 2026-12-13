@@ -3,10 +3,7 @@ module, so the rendering loads with no network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "GrpcClient.Ping": { "file": "target/gen/v1/service_grpc.pb.go", "line": 29, "ref": "go://example.com/target/gen/v1#PingServiceClient.Ping" },
-    "server.Ping": { "file": "target/main.go", "line": 16, "ref": "go://example.com/target#server.Ping" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

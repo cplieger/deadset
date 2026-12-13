@@ -84,6 +84,7 @@ func (in *pass) spell(id inventory.SymbolID, code vocab.Code) (Spelling, bool) {
 	if !ok {
 		return Spelling{}, false
 	}
+	d.Details.NameLiteral = in.nameLiteral(id, code)
 	subject, message := in.spelled(&d)
 	if referenced != "" {
 		_, referenced = in.spelled(&draft{Code: code, Symbol: d.Symbol, Message: referenced, id: id})

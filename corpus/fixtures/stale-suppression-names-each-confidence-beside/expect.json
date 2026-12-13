@@ -1,6 +1,6 @@
 {
   "name": "stale-suppression-names-each-confidence-beside",
-  "description": "A stale directive's message names each other code its declaration reports with that finding's own confidence and what withholds it, the minimum confidence, the severity dial, a type error, or the inline directive, ignore entry or baseline row that matches it, so the record's own certain is never read as theirs. The finding nothing withholds is reported, and the withheld ones are not.",
+  "description": "A stale directive's message names each other code its declaration reports with that finding's own confidence and what withholds it, the minimum confidence, the severity dial, or the inline directive, ignore entry or baseline row that matches it, so the record's own certain is never read as theirs. The finding nothing withholds is reported, and the withheld ones are not. A directive on a declaration a type error holds is dormant, since the analysis cannot judge what that declaration reports.",
   "languages": [
     "go"
   ],
@@ -72,18 +72,7 @@
     },
     {
       "symbol": "BrokenDirective",
-      "report": "DS9003",
-      "confidence": "certain",
-      "details": {
-        "mechanism": "inline"
-      },
-      "beside": [
-        {
-          "code": "DS1003",
-          "confidence": "certain",
-          "withheld": "a type error"
-        }
-      ]
+      "report": "none"
     },
     {
       "symbol": "BrokenField",

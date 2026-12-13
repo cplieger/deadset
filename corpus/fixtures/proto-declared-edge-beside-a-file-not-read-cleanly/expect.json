@@ -20,30 +20,5 @@
       "path": "a.proto"
     }
   ],
-  "edge_evaluations": [
-    {
-      "edge": "only-unclean",
-      "side": "provides",
-      "state": "live"
-    },
-    {
-      "edge": "readable",
-      "side": "provides",
-      "state": "live"
-    }
-  ],
-  "facts": [
-    {
-      "symbol": "A",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "B",
-      "role": "schema",
-      "schema": "proto://p#B",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

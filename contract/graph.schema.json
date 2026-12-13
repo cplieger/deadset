@@ -637,6 +637,33 @@
         "name"
       ]
     },
+    "report_unmatched_declaration": {
+      "description": "A configured declaration that named nothing the front end read: the entry as a finding's subject reference spells it, the name a finding shows for it, and the dotted key holding it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "The entry as a finding's subject reference spells it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "The entry's name as a finding about it shows it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "description": "The dotted path of the configuration key holding the entry.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "ref",
+        "name",
+        "key"
+      ]
+    },
     "report_target": {
       "description": "What a front end states of the target.",
       "type": "object",
@@ -1450,6 +1477,10 @@
         "convention_applied": {
           "description": "One convention the front end applied.",
           "$ref": "report.schema.json#/properties/conventions_applied/items"
+        },
+        "unmatched_declaration": {
+          "description": "One configured declaration that named no declaration the front end read, which the host reports under DS9006.",
+          "$ref": "#/$defs/report_unmatched_declaration"
         }
       },
       "required": [
@@ -1509,6 +1540,11 @@
         {
           "required": [
             "convention_applied"
+          ]
+        },
+        {
+          "required": [
+            "unmatched_declaration"
           ]
         }
       ]

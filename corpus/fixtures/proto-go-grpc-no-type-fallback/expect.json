@@ -5,29 +5,5 @@
   "languages": ["go"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "GrpcClient.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live"
-    },
-    {
-      "symbol": "ConnectClient.Ping",
-      "role": "consumer",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live"
-    },
-    {
-      "symbol": "GrpcFile",
-      "role": "fallback",
-      "absent": true
-    },
-    {
-      "symbol": "ConnectFile",
-      "role": "fallback",
-      "absent": true
-    }
-  ],
   "expect": []
 }

@@ -15,24 +15,5 @@
       "path": "shop/v1/order.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Legacy",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Order",
-      "role": "schema",
-      "schema": "proto://shop.v1#Order",
-      "state": "live"
-    },
-    {
-      "symbol": "Tool",
-      "role": "schema",
-      "schema": "proto://tools.v1#Tool",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

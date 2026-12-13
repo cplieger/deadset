@@ -1,22 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Event.at": {
-      "file": "target/api/v1/event.proto",
-      "line": 8,
-      "ref": "proto://api.v1#Event.at"
-    },
-    "Duration": {
-      "file": "target/google/protobuf/duration.proto",
-      "line": 5,
-      "ref": "proto://google.protobuf#Duration"
-    },
-    "Timestamp": {
-      "file": "target/google/protobuf/timestamp.proto",
-      "line": 5,
-      "ref": "proto://google.protobuf#Timestamp"
-    }
-  }
+  "symbols": {}
 }
 -- target/api/v1/event.proto --
 syntax = "proto3";

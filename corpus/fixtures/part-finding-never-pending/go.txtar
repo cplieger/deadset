@@ -8,7 +8,8 @@ does not declare.
   "symbols": {
     "Called": { "file": "target/wire.go", "line": 7 },
     "Uncalled": { "file": "target/wire.go", "line": 12 },
-    "Uncalled.chunk": { "file": "target/wire.go", "line": 13 }
+    "Uncalled.chunk": { "file": "target/wire.go", "line": 13 },
+    "MissingEdge": { "file": "target/deadset-edges.json", "line": 1 }
   }
 }
 -- target/go.mod --

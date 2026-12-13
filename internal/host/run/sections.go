@@ -128,50 +128,17 @@ func firstPerID[T any](entries []T, id func(*T) string) []T {
 	return kept
 }
 
-// rebase prefixes every path of r, each relative to the target root, with
-// prefix, the target root relative to the directory the report's paths are
-// relative to.
+// rebase prefixes the path of each loaded consumer, relative to the target
+// root as a front end states it, with prefix, the target root relative to the
+// directory the scope document's paths are read from, as the report names a
+// consumer; every other path of r stays relative to the target root.
 func rebase(r *report.Report, prefix string) {
 	if prefix == "." || prefix == "" {
 		return
 	}
-	at := func(p *string) {
-		if *p != "" {
+	for i := range r.Consumers.Loaded {
+		if p := &r.Consumers.Loaded[i].Path; *p != "" {
 			*p = path.Join(prefix, *p)
 		}
-	}
-	for i := range r.Findings {
-		rebaseFinding(&r.Findings[i], at)
-	}
-	for i := range r.Components {
-		for j := range r.Components[i].Members {
-			at(&r.Components[i].Members[j].Position.Path)
-		}
-	}
-	for i := range r.StaleSuppressions {
-		at(&r.StaleSuppressions[i].Position.Path)
-	}
-	for i := range r.Consumers.Loaded {
-		at(&r.Consumers.Loaded[i].Path)
-	}
-	for i := range r.TypeErrorSkips {
-		at(&r.TypeErrorSkips[i].Path)
-	}
-	for i := range r.Notes {
-		at(&r.Notes[i].Path)
-	}
-}
-
-// rebaseFinding is rebase over one finding's positions.
-func rebaseFinding(f *report.Finding, at func(*string)) {
-	at(&f.Position.Path)
-	for j := range f.Details.Implementations {
-		at(&f.Details.Implementations[j].Position.Path)
-	}
-	for j := range f.Details.WritePositions {
-		at(&f.Details.WritePositions[j].Path)
-	}
-	if f.Details.NameLiteral != nil {
-		at(&f.Details.NameLiteral.Path)
 	}
 }

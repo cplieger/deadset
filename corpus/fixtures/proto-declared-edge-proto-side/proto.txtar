@@ -1,8 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Ping.number": { "file": "target/v1/ping.proto", "line": 6, "ref": "proto://v1#Ping.number" }
-  }
+  "symbols": {}
 }
 -- target/deadset-edges.json --
 {

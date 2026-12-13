@@ -21,7 +21,8 @@ type record struct {
 // host's index of it. Solve resolves it by code, ref and path before the
 // pass is seeded: a declaration code binds every declaration node carrying
 // the ref with a span in the path, as an exact mark, which withholds the candidates of the
-// code the ref names too ([Result.PartRef]); any other code binds the candidates
+// code the ref names too ([Result.PartRef]), and every candidate of the code sited in the
+// path whose ref detail is the ref; any other code binds the candidates
 // of that code sited in the path whose node, or whose part, carries the ref.
 // A record that resolves to nothing is a mark that binds nothing.
 func (c *Core) Record(code, ref, path, reason, mechanism string, index int) {
@@ -51,6 +52,11 @@ func (r *Result) resolveRecords() {
 			m.nodesAt = len(c.ints)
 			c.ints = append(c.ints, r.recordNodes(&rec)...)
 			m.nodesN = len(c.ints) - m.nodesAt
+			// A finding reported under another declaration's ref, a satisfaction
+			// assertion's under its interface's, is named by that ref and its site.
+			m.candsAt = len(c.ints)
+			c.ints = append(c.ints, r.recordNamed(&rec)...)
+			m.candsN = len(c.ints) - m.candsAt
 		} else {
 			m.candsAt = len(c.ints)
 			c.ints = append(c.ints, r.recordCands(&rec)...)
@@ -85,6 +91,20 @@ func (r *Result) recordCands(rec *record) []int {
 	for i := range c.cands {
 		k := &c.cands[i]
 		if k.code == rec.code && k.sitePath == rec.path && (c.nodes[k.node].ref == rec.ref || r.hasDetail(k, detailRef, rec.ref)) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// recordNamed is every candidate of rec's code sited in its path whose ref
+// detail, not its node, carries its ref.
+func (r *Result) recordNamed(rec *record) []int {
+	c := r.c
+	var out []int
+	for i := range c.cands {
+		k := &c.cands[i]
+		if k.code == rec.code && k.sitePath == rec.path && c.nodes[k.node].ref != rec.ref && r.hasDetail(k, detailRef, rec.ref) {
 			out = append(out, i)
 		}
 	}

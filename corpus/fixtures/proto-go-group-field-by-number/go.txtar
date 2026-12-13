@@ -4,11 +4,7 @@ runtime is a stub dependency module, so the rendering loads with no network acce
 
 -- fixture.json --
 {
-  "symbols": {
-    "Search.result": { "file": "target/gen/v1/search.pb.go", "line": 26, "ref": "go://example.com/target/gen/v1#Search.Result" },
-    "SearchResult": { "file": "target/gen/v1/search.pb.go", "line": 68, "ref": "go://example.com/target/gen/v1#Search_Result" },
-    "Query.filter": { "file": "target/gen/v1/query.pb.go", "line": 70, "ref": "go://example.com/target/gen/v1#Query.Filter" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

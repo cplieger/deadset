@@ -3,6 +3,8 @@ package core
 import (
 	"cmp"
 	"slices"
+
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // outside is the subgraph position of a node left out of it.
@@ -80,11 +82,12 @@ func (r *Result) componentsOf(sg subgraph) (comps []Component, of []int) {
 }
 
 // addMember adds node i to comp: a root when its cycle is a root cycle and
-// its owner is not in the subgraph. A synthetic node joins the component and
-// is no member.
+// its owner is not in the subgraph. A synthetic node and a dependency join
+// the component and are no member: a dependency's finding names the
+// component of the dead code holding it (finding.schema.json component).
 func (r *Result) addMember(comp *Component, i int, rootCycle bool, place []int, held bool) {
 	comp.Held = comp.Held || held
-	if i >= r.nreal {
+	if i >= r.nreal || r.dependency(i) {
 		return
 	}
 	comp.Members = append(comp.Members, i)
@@ -111,6 +114,12 @@ func beneath(comps []Component, full [][]int, at []int, held []bool, clusterOf f
 			}
 		}
 	}
+}
+
+// dependency reports whether node n is a dependency a manifest declares.
+func (r *Result) dependency(n int) bool {
+	subject, _ := vocab.SubjectOf(r.c.str[r.c.nodes[n].kind].Value)
+	return subject == vocab.SubjectDependency
 }
 
 // Test reports whether node n is declared in test code.

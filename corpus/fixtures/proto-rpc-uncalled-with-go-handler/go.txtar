@@ -4,10 +4,6 @@ module, so the rendering loads with no network access.
 -- fixture.json --
 {
   "symbols": {
-    "GrpcClient.Ping": { "file": "target/gen/v1/service_grpc.pb.go", "line": 29, "ref": "go://example.com/target/gen/v1#PingServiceClient.Ping" },
-    "ConnectClient.Ping": { "file": "target/gen/v1/v1connect/service.connect.go", "line": 42, "ref": "go://example.com/target/gen/v1/v1connect#PingServiceClient.Ping" },
-    "grpcServer.Ping": { "file": "target/main.go", "line": 18, "ref": "go://example.com/target#grpcServer.Ping" },
-    "connectServer.Ping": { "file": "target/main.go", "line": 26, "ref": "go://example.com/target#connectServer.Ping" },
     "connectServer.UnimplementedPingServiceHandler": { "file": "target/main.go", "line": 23 }
   }
 }

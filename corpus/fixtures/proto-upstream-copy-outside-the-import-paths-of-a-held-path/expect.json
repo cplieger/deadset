@@ -24,21 +24,5 @@
       "path": "x/google/type/date.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Date",
-      "role": "schema",
-      "schema": "proto://google.type#Date",
-      "state": "live",
-      "members": [
-        "proto://google.type#Date.year"
-      ]
-    },
-    {
-      "symbol": "Other",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

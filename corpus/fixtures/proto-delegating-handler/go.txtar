@@ -3,11 +3,7 @@ module, so the rendering loads with no network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "GetConfigRequest.name": { "file": "target/gen/v1/config.pb.go", "line": 26, "ref": "go://example.com/target/gen/v1#GetConfigRequest.Name" },
-    "auth.GetConfig": { "file": "target/main.go", "line": 24, "ref": "go://example.com/target#auth.GetConfig" },
-    "inner.GetConfig": { "file": "target/main.go", "line": 15, "ref": "go://example.com/target#inner.GetConfig" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

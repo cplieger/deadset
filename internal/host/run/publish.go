@@ -22,13 +22,13 @@ const componentPrefix = Product + "/c-"
 // the front ends' run sections, then reads its verdict and caps it.
 func (s *solved) publish() (*report.Report, []vocab.Subject, error) {
 	records, would := suppress.FromCore(s.res, s.found, s.withheld, s.external)
-	ledger := suppress.Decide(records, would, &suppress.Dials{Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Held: s.res.Held})
+	ledger := suppress.Decide(records, would, &suppress.Dials{Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Held: s.res.Held, Rooted: s.dials.Gated})
 	inEffect, reasons := suppress.Counts(records, ledger)
 	byRecord := s.withheldByRecords()
 	comps := s.res.Components(s.found)
 	a := &assembly{s: s, comps: comps, ids: map[int]string{}}
 	for i := range s.found {
-		if f := &s.found[i]; f.Marked && s.withheld[i] == "" && !byRecord(i) {
+		if f := &s.found[i]; f.Marked && !f.Folded && s.withheld[i] == "" && !byRecord(i) {
 			a.findings = append(a.findings, a.finding(f))
 		}
 	}
@@ -36,7 +36,7 @@ func (s *solved) publish() (*report.Report, []vocab.Subject, error) {
 	in := s.sections()
 	in.Notes = append(in.Notes, unboundNotes(s.res)...)
 	in.Findings = a.findings
-	in.StaleSuppressions = suppress.StaleSuppressions(records, ledger, would)
+	in.StaleSuppressions = suppress.StaleSuppressions(records, ledger, would, s.res.FileRef)
 	in.SuppressionsInEffect, in.ReasonsRecorded = inEffect, reasons
 	in.Withheld = publish.Total(publish.Withheld(s.pub, s.withheld, byRecord))
 	if s.req.Resolved.Config.Reporters.CascadeFull {
@@ -138,6 +138,11 @@ func (a *assembly) finding(f *core.Finding) report.Finding {
 	}
 	if f.Referenced && sp.Referenced != "" {
 		out.Message = sp.Referenced
+	}
+	// An implementation finding names its implementations, none among them:
+	// the graph does not carry an empty list (finding.schema.json details).
+	if out.Details.Implementations == nil && (code == vocab.UnusedInterface || code == vocab.UncalledInterfaceMethod || code == vocab.UnusedSatisfactionAssertion) {
+		out.Details.Implementations = []report.Positioned{}
 	}
 	if relation := relationOf(&out, f); relation != "" {
 		out.LivenessRelation = relation

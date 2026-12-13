@@ -1,0 +1,86 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:shop.v1.Order",
+        "to": "proto://shop.v1#Order",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:shop.v1.Order.tag",
+        "to": "proto://shop.v1#Order.tag",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:stray.Tag",
+        "to": "proto://stray#Tag",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://shop.v1#Order.tag",
+        "to": "proto://shop.v1#Order",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://shop.v1#Order.tag",
+        "reason": "unresolved-type",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://shop.v1#Order",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://shop.v1#Order.tag",
+        "code": "DS1802"
+      },
+      {
+        "ref": "proto://stray#Tag",
+        "code": "DS1801"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "api/shop/v1/order.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      },
+      {
+        "subject": "stray.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://shop.v1#Order.tag",
+      "proto://stray#Tag"
+    ],
+    "dead": []
+  }
+}

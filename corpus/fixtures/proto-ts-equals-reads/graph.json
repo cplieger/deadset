@@ -1,0 +1,612 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.number",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.text",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse.number",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#first",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#second",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#first",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#first",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#first",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#first",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#second",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#second",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#second",
+        "to": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#second",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.number",
+        "reason": "serialization-contract",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.text",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.text",
+        "reason": "serialization-contract",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse.number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#PingRequestSchema:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#create:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#equals:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "code": "DS1701"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.number",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.number",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.text",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.text",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingRequestSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse.number",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse.number",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingResponseSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#PingService",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/service_pb.ts#file_v1_service",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#PingRequestSchema:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#create:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#equals:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#first",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#first",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#second",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#second",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": ".",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/service_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.number",
+      "ts://@example/target/src/gen/v1/service_pb.ts#PingRequest.text",
+      "ts://@example/target/src/gen/v1/service_pb.ts#PingResponse.number"
+    ],
+    "dead": []
+  }
+}

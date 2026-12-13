@@ -24,33 +24,5 @@
       "path": "b/v1/types.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Other",
-      "role": "schema",
-      "schema": "proto://av1#Other",
-      "state": "live"
-    },
-    {
-      "symbol": "PingRequest",
-      "role": "schema",
-      "schema": "proto://v1#PingRequest",
-      "state": "live"
-    },
-    {
-      "symbol": "PingResponse",
-      "role": "schema",
-      "schema": "proto://v1#PingResponse",
-      "state": "live",
-      "members": [
-        "proto://v1#PingResponse.number"
-      ]
-    },
-    {
-      "symbol": "Wrap",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

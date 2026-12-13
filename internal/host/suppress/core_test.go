@@ -102,7 +102,7 @@ func TestTheLedgerReadsTheCoresViews(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("verdicts =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	stale := suppress.StaleSuppressions(records, ledger, would)
+	stale := suppress.StaleSuppressions(records, ledger, would, func(string) string { return "" })
 	if len(stale) != 3 || stale[1].Message != "ignore entry for DS1001 on "+pkgA+"Live matches no current finding" {
 		t.Errorf("StaleSuppressions = %+v, want three, the second on Live", stale)
 	}

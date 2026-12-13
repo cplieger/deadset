@@ -15,7 +15,7 @@ import type { EmitterInput } from "../findings/emitter.ts";
 import { partMessage, reportedParts } from "../findings/intra-function.ts";
 import { neverBuilt } from "../findings/non-code-artifacts.ts";
 import { evidenceRows, subjectsOf, writeShaped } from "../findings/subjects.ts";
-import { positionKey } from "../position.ts";
+import { positionKey, type Position } from "../position.ts";
 import { renderRef } from "../ref.ts";
 import { entersByExports, PUBLISHING, type RootKind } from "../roots/root-set.ts";
 import { insideSkipped } from "../type-errors.ts";
@@ -1000,6 +1000,26 @@ export function graphTransfer(
       }
     }
   }
+  // A directive that binds nothing, or lacks its reason, is a mark binding nothing in its
+  // file's fragment (graph.md "mark"): the host reads the first stale and refuses the second.
+  const loose = (code: string, symbol: string, site: Position, reason: string): void => {
+    const fragment = openFragment(fragments.has(site.path) ? site.path : ARTIFACTS);
+    const names = fragment.names;
+    fragment.marks.push({
+      type: "mark",
+      codes: [names.of(code)],
+      record: { path: names.of(site.path), line: site.line, column: site.column },
+      text: names.of(symbol),
+      mechanism: names.of("inline"),
+      reason: names.of(reason),
+      exact: true,
+    });
+  };
+  for (const refusal of analysis.suppressions.refusals) {
+    if (refusal.mechanism === "inline") {
+      loose(refusal.code, refusal.symbol, refusal.site, "");
+    }
+  }
   // The host hands the core the ignore entries and baseline rows itself: the front end
   // marks its inline directives, and roots what every record binds as the references
   // pass does.
@@ -1009,6 +1029,8 @@ export function graphTransfer(
       const at = record.bound === "" ? OUTSIDE : graph.at(record.bound);
       if (inline && at !== OUTSIDE) {
         fileOf(at)?.partMarks.push({ at, record });
+      } else if (inline) {
+        loose(record.code, record.symbol, record.site, record.reason);
       }
       continue;
     }
@@ -1019,6 +1041,9 @@ export function graphTransfer(
     const fragment = fileOf(at);
     const node = fragment?.local.get(at);
     if (fragment === undefined || node === undefined) {
+      if (inline && record.bound === "") {
+        loose(record.code, record.symbol, record.site, record.reason);
+      }
       continue;
     }
     // A file or a dependency is no declaration: a record naming one binds its candidate.
@@ -1342,7 +1367,7 @@ function sendFragment(
         record: siteRecord({ ...symbol.position, path: fragment.path }),
         text: names.of(symbol.ref),
         mechanism: names.of("open-retention"),
-        reason: names.of("open-retention"),
+        reason: names.of("serialization-contract"),
         exact: false,
       });
     }
@@ -1366,18 +1391,20 @@ function sendFragment(
         ? [id]
         : [];
     });
-    if (ids.length > 0) {
-      opened.push({
-        type: "mark",
-        codes: [names.of(record.code)],
-        candidates: ids,
-        record: siteRecord(record.site),
-        text: names.of(record.symbol),
-        mechanism: names.of(record.mechanism),
-        reason: names.of(record.reason),
-        exact: false,
-      });
-    }
+    // The mark names the declaration it is written on even where it binds no part, so a
+    // stale one is read beside that declaration's findings.
+    const node = fragment.local.get(at);
+    opened.push({
+      type: "mark",
+      codes: [names.of(record.code)],
+      ...(node === undefined ? {} : { nodes: [node] }),
+      candidates: ids,
+      record: siteRecord(record.site),
+      text: names.of(record.symbol),
+      mechanism: names.of(record.mechanism),
+      reason: names.of(record.reason),
+      exact: false,
+    });
   }
   const held = [...fragment.held].flatMap((at) => {
     const node = fragment.local.get(at);

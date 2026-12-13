@@ -83,23 +83,37 @@ func (r *Result) fire(src, f, i int) (give factSet, t uint8, ok bool) {
 	t = max(e.tier, r.tier[src*nfacts+f])
 	give = e.gives
 	if e.when != 0 {
-		for w := range nfacts {
-			if !e.when.has(w) {
-				continue
-			}
-			tw := r.tier[src*nfacts+w]
-			if tw == none {
-				return 0, none, false
-			}
-			t = max(t, tw)
+		if t = r.whenTier(src, e.when, t); t == none {
+			return 0, none, false
 		}
 		if give == 0 {
 			give = e.when
 		}
 	} else if give == 0 {
 		give = 1 << f
+		// Code the analysis does not see uses the source, not what the
+		// source references: that is reached as production code reaches it.
+		if f == factUsed && !e.synthetic {
+			give = 1 << factReached
+		}
 	}
 	return give, t, true
+}
+
+// whenTier is tier t weakened by the tier at which source src holds each
+// fact of when, or none where it lacks one.
+func (r *Result) whenTier(src int, when factSet, t uint8) uint8 {
+	for w := range nfacts {
+		if !when.has(w) {
+			continue
+		}
+		tw := r.tier[src*nfacts+w]
+		if tw == none {
+			return none
+		}
+		t = max(t, tw)
+	}
+	return t
 }
 
 // predecessors records, for each held (node, fact), the seed or adjacency

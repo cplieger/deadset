@@ -8,6 +8,7 @@ package publish
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/report"
@@ -88,6 +89,13 @@ func RootedLanguages(languages []vocab.Language, patterns []string) []vocab.Lang
 		}
 	}
 	return out
+}
+
+// Gated reports whether the rooted gate withholds every finding of code
+// about the declaration ref names, whatever the core decided of it.
+func (d *Dials) Gated(code vocab.Code, ref string) bool {
+	language, _, _ := strings.Cut(ref, "://")
+	return rooted(&Finding{Code: code, Language: vocab.Language(language)}, d)
 }
 
 // rooted reports whether the rooted gate withholds f.

@@ -6,26 +6,9 @@
   "target_kind": "application",
   "min_confidence": "possible",
   "notes": [
-    {
-      "kind": "generation-config-unread",
-      "path": "b/buf.gen.yaml"
-    }
-  ],
-  "facts": [
-    {
-      "symbol": "A",
-      "role": "schema",
-      "schema": "proto://a.v1#A",
-      "state": "dead",
-      "report": "DS1801"
-    },
-    {
-      "symbol": "B",
-      "role": "schema",
-      "schema": "proto://b.v1#B",
-      "state": "dead",
-      "report": "DS1801"
-    }
+    { "kind": "unbound-schema", "path": "a/v1/a.proto" },
+    { "kind": "generation-config-unread", "path": "b/buf.gen.yaml" },
+    { "kind": "unbound-schema", "path": "b/v1/b.proto" }
   ],
   "expect": []
 }

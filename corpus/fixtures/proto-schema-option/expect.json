@@ -5,20 +5,8 @@
   "languages": ["proto"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "label",
-      "role": "schema",
-      "schema": "proto://v1#label",
-      "state": "live"
-    },
-    {
-      "symbol": "unused_label",
-      "role": "schema",
-      "schema": "proto://v1#unused_label",
-      "state": "dead",
-      "report": "DS1802"
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "v1/options.proto" }
   ],
   "expect": []
 }

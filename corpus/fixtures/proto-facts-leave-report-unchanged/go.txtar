@@ -5,9 +5,7 @@ with no network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "Unbound": { "file": "target/gen/v1/service_grpc.pb.go", "line": 20, "ref": "go://example.com/target/gen/v1#PingServiceClient.Ping" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

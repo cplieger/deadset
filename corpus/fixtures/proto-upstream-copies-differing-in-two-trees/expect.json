@@ -25,31 +25,5 @@
       "path": "svc-b/proto/google/api/http.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Unuseda",
-      "role": "schema",
-      "schema": "proto://svc_a.api.v1#Unuseda",
-      "state": "live",
-      "members": [
-        "proto://svc_a.api.v1#Unuseda.x"
-      ]
-    },
-    {
-      "symbol": "ReqB.r",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Unusedb",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "HttpRule",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

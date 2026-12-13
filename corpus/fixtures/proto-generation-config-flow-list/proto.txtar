@@ -1,9 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "A": { "file": "target/a/v1/a.proto", "line": 5, "ref": "proto://a.v1#A" },
-    "B": { "file": "target/b/v1/b.proto", "line": 5, "ref": "proto://b.v1#B" }
-  }
+  "symbols": {}
 }
 -- target/a/buf.gen.yaml --
 version: v2

@@ -1,0 +1,80 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:google.type.Date",
+        "to": "proto://google.type#Date",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:google.type.Date.year",
+        "to": "proto://google.type#Date.year",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://google.type#Date.year",
+        "to": "proto://google.type#Date",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "proto://google.type#Date",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "proto://google.type#Date.year",
+        "reason": "schema-vendored",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "proto://google.type#Date",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://google.type#Date.year",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "proto/x/google/type/date.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://google.type#Date"
+    ],
+    "dead": [],
+    "absent": [
+      "proto://google.type#Other"
+    ]
+  }
+}

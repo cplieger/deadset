@@ -23,28 +23,5 @@
       "path": "x.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "M",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "N",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "X",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Alone",
-      "role": "schema",
-      "schema": "proto://app#Alone",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

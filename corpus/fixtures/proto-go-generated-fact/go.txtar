@@ -5,9 +5,7 @@ network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "PingRequest": { "file": "target/gen/v1/service.pb.go", "line": 24, "ref": "go://example.com/target/gen/v1#PingRequest" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

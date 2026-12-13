@@ -30,16 +30,45 @@ func (r *Result) Language(n int) string {
 }
 
 // Configurations is every configuration a fragment holding a node that
-// carries node n's ref was read in, each once, sorted.
+// carries node n's ref at node n's site was read in, each once, sorted: a
+// declaration another platform's file declares under the same ref is
+// another declaration.
 func (r *Result) Configurations(n int) []string {
 	var out []string
 	for _, m := range r.refIndex[r.refOf[n]] {
+		if !r.sameSite(n, m) {
+			continue
+		}
 		for _, cfg := range r.c.frags[r.c.nodes[m].frag].configs {
 			out = append(out, r.c.str[cfg].Value)
 		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// FileRef is the ref of the file node whose span is path, or empty: what a
+// record that names no symbol is about.
+func (r *Result) FileRef(path string) string {
+	c := r.c
+	for n := range r.nreal {
+		nd := &c.nodes[n]
+		if nd.spanN > 0 && c.str[nd.kind].Value == "file" && c.str[c.spans[nd.spanAt].path].Value == path {
+			return r.Ref(n).Value
+		}
+	}
+	return ""
+}
+
+// sameSite reports whether nodes n and m start at one place, or either has
+// no span.
+func (r *Result) sameSite(n, m int) bool {
+	a, b := &r.c.nodes[n], &r.c.nodes[m]
+	if a.spanN == 0 || b.spanN == 0 {
+		return true
+	}
+	x, y := r.c.spans[a.spanAt], r.c.spans[b.spanAt]
+	return x.path == y.path && x.line == y.line
 }
 
 // Components is the deletion components found's published findings name,

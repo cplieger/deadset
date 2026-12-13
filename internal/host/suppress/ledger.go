@@ -76,6 +76,10 @@ type Dials struct {
 	// a record bound, nil where nothing does: a gap in the analysis, so a
 	// record on it that claims no finding is dormant.
 	Held func(bound string) bool
+
+	// Rooted reports whether the rooted gate withholds every finding of code
+	// about the declaration a record bound, nil where no gate applies.
+	Rooted func(code vocab.Code, bound string) bool
 }
 
 // Verdict is what a record did.
@@ -144,7 +148,7 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		}
 	}
 	if len(claimed) == 0 {
-		if record.Bound != "" && (dials.Allows(record.Code) || dials.Held != nil && dials.Held(record.Bound)) {
+		if record.Bound != "" && (dials.Allows(record.Code) || dials.Held != nil && dials.Held(record.Bound) || dials.Rooted != nil && dials.Rooted(record.Code, record.Bound)) {
 			return dormant
 		}
 		return stale

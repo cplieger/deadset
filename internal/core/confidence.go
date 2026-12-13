@@ -2,6 +2,7 @@ package core
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -68,16 +69,24 @@ func (r *Result) confidence(out []Finding) {
 			}
 			f.Confidence = vocab.Possible
 		}
-		f.Component = of[k.node]
-		if f.Component >= 0 {
-			cp := &comps[f.Component]
-			f.Root = slices.Contains(cp.Roots, k.node)
-			f.Deletable = cp.Deletable && !cp.Held && r.c.nodes[k.node].flags&flagGenerated == 0
-		}
+		r.place(f, k.node, comps, of)
 	}
 	r.capComponents(out, shared, comps, of)
 	r.capComponents(out, shared, ceiling, ceilingOf)
 	keepShared(out, shared)
+}
+
+// place names the component finding f's node n falls in, whether n is one
+// of its roots and whether the deletion is safe. A component holding only
+// dependencies, which no dead code holds, is none: the finding's own.
+func (r *Result) place(f *Finding, n int, comps []Component, of []int) {
+	if of[n] < 0 || len(comps[of[n]].Members) == 0 {
+		return
+	}
+	f.Component = of[n]
+	cp := &comps[f.Component]
+	f.Root = slices.Contains(cp.Roots, n)
+	f.Deletable = cp.Deletable && !cp.Held && r.c.nodes[n].flags&flagGenerated == 0
 }
 
 // keepShared records on each finding the confidence its component's other
@@ -137,12 +146,17 @@ func (r *Result) testsOwn(k *cand, own []bool) bool {
 }
 
 // testUsed is confidence.20 and .21's set: each production node only tests
-// use, and each node of the subgraph one reaches.
+// use in a unit, a Go package or a TypeScript file, that no production
+// declaration of reaches and none of whose declarations is exposed to
+// outside programs, and each node of the subgraph a declaration of the set
+// reaches. A file's own node and its import bindings are no declaration of
+// it, and what a file holds is not reached through it.
 func (r *Result) testUsed(sg subgraph) []bool {
+	reached := r.reachedUnits()
 	own := make([]bool, r.n())
 	var queue []int
 	for i := range r.n() {
-		if sg.in[i] && !r.Test(i) && r.tier[i*nfacts+factTest] <= tierExemption {
+		if sg.in[i] && !r.Test(i) && r.tier[i*nfacts+factTest] <= tierExemption && !reached[unitOf(r.Ref(i).Value)] {
 			own[i] = true
 			queue = append(queue, i)
 		}
@@ -150,6 +164,9 @@ func (r *Result) testUsed(sg subgraph) []bool {
 	for len(queue) > 0 {
 		i := queue[0]
 		queue = queue[1:]
+		if i >= r.nreal || !r.declaration(i) {
+			continue
+		}
 		for _, t := range r.csrTo[r.csrOff[i]:r.csrOff[i+1]] {
 			if sg.in[t] && !r.Test(t) && !own[t] {
 				own[t] = true
@@ -158,6 +175,64 @@ func (r *Result) testUsed(sg subgraph) []bool {
 		}
 	}
 	return own
+}
+
+// reachedUnits is every unit a production declaration of reaches or
+// exposes to outside programs, by the unit's ref prefix.
+func (r *Result) reachedUnits() map[string]bool {
+	reached := map[string]bool{}
+	for i := range r.nreal {
+		if !r.Test(i) && r.declaration(i) && (r.reachesUnit(i) || r.exposed[i]) {
+			reached[unitOf(r.Ref(i).Value)] = true
+		}
+	}
+	return reached
+}
+
+// augmentation is the roots.md class of a global interface merged into one
+// outside code declares: the outside declaration it stands for calls
+// nothing of the file.
+const augmentation = "global-augmentation"
+
+// reachesUnit reports whether node n holds a production fact in the
+// unmarked view that a seed other than a global augmentation's starts.
+func (r *Result) reachesUnit(n int) bool {
+	for f := range nfacts {
+		if f == factTest || f == factWhole || r.tier[n*nfacts+f] > tierExemption {
+			continue
+		}
+		if r.seedOf(n*nfacts+f) != augmentation {
+			return true
+		}
+	}
+	return false
+}
+
+// seedOf is the reason of the seed fact item x's predecessor chain starts
+// at.
+func (r *Result) seedOf(x int) string {
+	for range len(r.tier) {
+		p := r.pred[x]
+		if p < len(r.seeds) {
+			return r.c.str[r.seeds[p].reason].Value
+		}
+		x = r.predItem[x]
+	}
+	return ""
+}
+
+// declaration reports whether node n is a declaration: its kind is one
+// the vocabulary names a declaration, or one it does not name.
+func (r *Result) declaration(n int) bool {
+	subject, known := vocab.SubjectOf(r.c.str[r.c.nodes[n].kind].Value)
+	return !known || subject == vocab.SubjectDeclaration
+}
+
+// unitOf is the unit a ref's declaration belongs to: its package for Go, its
+// file for TypeScript, which is the ref before its fragment.
+func unitOf(ref string) string {
+	unit, _, _ := strings.Cut(ref, "#")
+	return unit
 }
 
 // exposure is G3's class of each language's exposed surface: certain when
@@ -241,31 +316,52 @@ func maxClass(code string) vocab.Class {
 	return vocab.Possible
 }
 
-// referenced is, per node, whether a front-end edge with a use points at
-// it: a requirement a container or a file states is no reference.
+// referenced is, per node, whether the reachability relation decides it: a
+// front-end edge with a use points at it from production code, or from test
+// code where it is test code no test reaches (finding.schema.json's
+// relation; a requirement a container or a file states is no reference).
 func (r *Result) referenced() []bool {
 	out := make([]bool, r.n())
-	for i, t := range r.csrTo {
-		if e := &r.c.edges[r.csrAttr[i]]; !e.synthetic && e.use != "" {
-			out[t] = true
+	for from := range r.csrOff[:len(r.csrOff)-1] {
+		for k := r.csrOff[from]; k < r.csrOff[from+1]; k++ {
+			t := r.csrTo[k]
+			if e := &r.c.edges[r.csrAttr[k]]; !e.synthetic && e.use != "" && (!r.Test(from) || r.Test(t) && r.tier[t*nfacts+factTest] > tierMark) {
+				out[t] = true
+			}
 		}
 	}
 	return out
 }
 
-// capRoots is confidence.25: a dead declaration some dead code references, in
+// capRoots is confidence.25: a dead declaration, or one only tests use, some dead code references, in
 // a language whose roots the analysis cannot see, is probable at most unless
-// its roots are complete and no computed load is compiled with it.
+// its roots are complete and no computed load is compiled with it. A
+// dependency is found dead through its holders, so one of them some dead
+// code references caps it.
 func (r *Result) capRoots(k *cand, conf vocab.Class, hasIn []bool) vocab.Class {
 	c := r.c
 	complete, capped := c.rootsCap[c.frags[c.nodes[k.node].frag].language]
-	if !capped || k.part != nil || !hasIn[k.node] || !r.condHas(k, graph.OpDead) {
+	if !capped || k.part != nil || !r.condHas(k, graph.OpDead) && !r.condHas(k, graph.OpTestOnly) {
+		return conf
+	}
+	if r.dependency(k.node) && !r.heldByReferenced(k.node, hasIn) || !r.dependency(k.node) && !hasIn[k.node] {
 		return conf
 	}
 	if complete && !r.computedLoad(c.nodes[k.node].frag) {
 		return conf
 	}
 	return lower(conf, vocab.Probable)
+}
+
+// heldByReferenced reports whether a node with an edge into node n, one of
+// its holders, is one some code references.
+func (r *Result) heldByReferenced(n int, hasIn []bool) bool {
+	for from := range r.nreal {
+		if hasIn[from] && slices.Contains(r.csrTo[r.csrOff[from]:r.csrOff[from+1]], n) {
+			return true
+		}
+	}
+	return false
 }
 
 // condHas reports whether candidate k's condition names op.

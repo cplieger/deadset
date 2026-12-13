@@ -5,12 +5,7 @@ network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "GrpcClient.Ping": { "file": "target/gen/v1/service_grpc.pb.go", "line": 29, "ref": "go://example.com/target/gen/v1#PingServiceClient.Ping" },
-    "ConnectClient.Ping": { "file": "target/gen/v1/v1connect/service.connect.go", "line": 42, "ref": "go://example.com/target/gen/v1/v1connect#PingServiceClient.Ping" },
-    "GrpcFile": { "file": "target/gen/v1/service_grpc.pb.go", "line": 1, "ref": "go://example.com/target/gen/v1#service_grpc.pb.go:file" },
-    "ConnectFile": { "file": "target/gen/v1/v1connect/service.connect.go", "line": 1, "ref": "go://example.com/target/gen/v1/v1connect#service.connect.go:file" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

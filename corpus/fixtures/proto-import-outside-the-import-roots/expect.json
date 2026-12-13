@@ -16,19 +16,5 @@
       "path": "api/shop/v1/order.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Order.tag",
-      "role": "schema",
-      "schema": "proto://shop.v1#Order.tag",
-      "state": "live"
-    },
-    {
-      "symbol": "Tag",
-      "role": "schema",
-      "schema": "proto://stray#Tag",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

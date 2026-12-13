@@ -5,30 +5,9 @@
   "languages": ["proto"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "Cart",
-      "role": "schema",
-      "schema": "proto://shop#Cart",
-      "state": "dead",
-      "report": "DS1801",
-      "members": ["proto://shop#Cart.item"]
-    },
-    {
-      "symbol": "Cart.item",
-      "role": "schema",
-      "schema": "proto://shop#Cart.item",
-      "state": "dead",
-      "report": "DS1802",
-      "uses": ["proto://shop#Item"]
-    },
-    {
-      "symbol": "Item",
-      "role": "schema",
-      "schema": "proto://shop#Item",
-      "state": "dead",
-      "report": "DS1801"
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "proto/src/shop/cart.proto" },
+    { "kind": "unbound-schema", "path": "proto/src/shop/item.proto" }
   ],
   "expect": []
 }

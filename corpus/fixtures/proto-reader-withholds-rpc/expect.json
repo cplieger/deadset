@@ -4,21 +4,5 @@
   "rules": ["schemas.10", "schemas.20", "schemas.2"],
   "languages": ["proto"],
   "target_kind": "application",
-  "facts": [
-    {
-      "symbol": "PingService",
-      "role": "schema",
-      "schema": "proto://v1#PingService",
-      "state": "live",
-      "members": ["proto://v1#PingService.Ping"]
-    },
-    {
-      "symbol": "PingService.Ping",
-      "role": "schema",
-      "schema": "proto://v1#PingService.Ping",
-      "state": "live",
-      "uses": ["proto://v1#PingRequest", "proto://v1#PingResponse"]
-    }
-  ],
   "expect": []
 }

@@ -32,8 +32,6 @@ var pathMembers = []pathMember{
 	{schema: reportSchemaPath, at: "/properties/conventions_applied/items/properties/manifest/pattern"},
 	{schema: "corpus/expect.schema.json", at: "/properties/notes/items/properties/path/pattern", dot: true},
 	{schema: "corpus/expect.schema.json", at: "/properties/conventions_applied/items/properties/manifest/pattern"},
-	{schema: "corpus/expect.schema.json", at: "/properties/generated/items/properties/path/pattern"},
-	{schema: "corpus/expect.schema.json", at: "/properties/generated/items/properties/schema_files/items/pattern"},
 	{schema: "corpus/fixture.schema.json", at: "/properties/symbols/additionalProperties/properties/file/pattern"},
 }
 

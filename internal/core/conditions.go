@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -15,8 +16,12 @@ var uses = graph.Uses()
 // and how many in-edges, from a live source or a dead one, come from
 // another package.
 type useCounts struct {
-	dropped       map[uint32]int
-	byUse         []int
+	dropped map[uint32]int
+	byUse   []int
+	// written is byUse less the uses test code makes of production code,
+	// which DS1301's no-use and has-use read: write-only is about what
+	// production code does (finding.schema.json).
+	written       []int
 	outside       int
 	outsideModule int
 }
@@ -92,7 +97,7 @@ func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	}
 	c := out.refs[r.refOf[to]]
 	if c == nil {
-		c = &[2]useCounts{{byUse: make([]int, len(uses))}, {byUse: make([]int, len(uses))}}
+		c = &[2]useCounts{{byUse: make([]int, len(uses)), written: make([]int, len(uses))}, {byUse: make([]int, len(uses)), written: make([]int, len(uses))}}
 		out.refs[r.refOf[to]] = c
 	}
 	for v, limit := range views {
@@ -107,6 +112,9 @@ func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 		}
 		out.reached[v][to] = true
 		c[v].byUse[slices.Index(uses, e.use)]++
+		if src >= r.nreal || !r.Test(src) || r.Test(to) {
+			c[v].written[slices.Index(uses, e.use)]++
+		}
 		c[v].drop(e.discards)
 	}
 }
@@ -154,6 +162,9 @@ type Finding struct {
 	// member of a held component, of one a hazard vetoes, or of one a together
 	// edge links to a live node.
 	Deletable bool
+	// Folded reports a candidate another finding stands for: the same code
+	// about the same subject at the same site, read in another configuration.
+	Folded bool
 }
 
 // Spelling is a finding's words as its front end states them (graph.md
@@ -175,34 +186,13 @@ type Spelling struct {
 // Findings decides every candidate in both views, in candidate order.
 func (r *Result) Findings() []Finding {
 	c := r.c
-	need := map[int]bool{}
-	for i := range c.cands {
-		for _, p := range c.conds[c.cands[i].condAt : c.cands[i].condAt+c.cands[i].condN] {
-			if p.Op != graph.OpDead && p.Op != graph.OpTestOnly && p.Op != graph.OpAlways {
-				need[r.refOf[c.cands[i].node]] = true
-			}
-		}
-	}
-	counts := r.counts(need)
+	counts := r.counts(r.counted())
 	complete := r.completeLanguages()
 	bound := r.markBound()
 	out := make([]Finding, len(c.cands))
 	for i := range c.cands {
 		k := &c.cands[i]
-		f := Finding{
-			Candidate: i, Node: k.node, Code: c.str[k.code].Value, Ref: r.Ref(k.node),
-			Path: c.str[k.sitePath].Value, Line: k.site.Line, Column: k.site.Column, Part: k.part,
-			Spelling: Spelling{
-				Exported: k.spelling.exported, Details: k.spelling.details, Kind: k.spelling.kind,
-				Name: c.str[k.spelling.name].Value, Message: c.str[k.spelling.message].Value, EndLine: k.spelling.endLine,
-			},
-		}
-		if k.spelling.parent >= 0 {
-			f.Spelling.Parent = c.str[k.spelling.parent].Value
-		}
-		if k.spelling.referenced >= 0 {
-			f.Spelling.Referenced = c.str[k.spelling.referenced].Value
-		}
+		f := r.finding(i)
 		f.Published = r.holds(k, 0, counts, complete)
 		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)
 		out[i] = f
@@ -214,8 +204,78 @@ func (r *Result) Findings() []Finding {
 		out[i].TestOnly = r.testOnly(r.fate(n), tierMark)
 	}
 	r.testsOfDeadCode(out)
+	heads := r.fold(out)
 	r.confidence(out)
+	for i, h := range heads {
+		if h != i {
+			out[h].Class, out[h].Confidence = lower(out[h].Class, out[i].Class), lower(out[h].Confidence, out[i].Confidence)
+			out[h].Shared = lower(out[h].Shared, out[i].Shared)
+		}
+	}
 	return out
+}
+
+// counted is every ref a candidate's use predicate reads the counts of.
+func (r *Result) counted() map[int]bool {
+	c := r.c
+	need := map[int]bool{}
+	for i := range c.cands {
+		for _, p := range c.conds[c.cands[i].condAt : c.cands[i].condAt+c.cands[i].condN] {
+			if p.Op != graph.OpDead && p.Op != graph.OpTestOnly && p.Op != graph.OpAlways {
+				need[r.refOf[c.cands[i].node]] = true
+			}
+		}
+	}
+	return need
+}
+
+// finding is candidate i's finding before either view decides it: its
+// subject, site and spelling.
+func (r *Result) finding(i int) Finding {
+	c := r.c
+	k := &c.cands[i]
+	f := Finding{
+		Candidate: i, Node: k.node, Code: c.str[k.code].Value, Ref: r.Ref(k.node),
+		Path: c.str[k.sitePath].Value, Line: k.site.Line, Column: k.site.Column, Part: k.part,
+		Spelling: Spelling{
+			Exported: k.spelling.exported, Details: k.spelling.details, Kind: k.spelling.kind,
+			Name: c.str[k.spelling.name].Value, Message: c.str[k.spelling.message].Value, EndLine: k.spelling.endLine,
+		},
+	}
+	if k.spelling.parent >= 0 {
+		f.Spelling.Parent = c.str[k.spelling.parent].Value
+	}
+	if k.spelling.referenced >= 0 {
+		f.Spelling.Referenced = c.str[k.spelling.referenced].Value
+	}
+	return f
+}
+
+// fold makes the first of the candidates of one code about one subject at
+// one site, the occurrences of a declaration several configurations read,
+// stand for the others: each view publishes it only where it publishes
+// every occurrence, at the lowest confidence any of them reads. It returns
+// each candidate's head.
+func (r *Result) fold(out []Finding) []int {
+	type site struct {
+		code, ref, path string
+		line, column    uint32
+	}
+	first := map[site]int{}
+	heads := make([]int, len(out))
+	for i := range out {
+		f := &out[i]
+		key := site{f.Code, cmp.Or(r.PartRef(f.Candidate), f.Ref.Value), f.Path, f.Line, f.Column}
+		h, ok := first[key]
+		if !ok {
+			first[key], heads[i] = i, i
+			continue
+		}
+		heads[i], f.Folded = h, true
+		out[h].Published = out[h].Published && f.Published
+		out[h].Marked = out[h].Marked && f.Marked
+	}
+	return heads
 }
 
 // testsOfDeadCode withholds, in each view that publishes a DS1103 finding,
@@ -348,7 +408,7 @@ func (r *Result) pairedSide(n int) bool {
 // holds reports whether every predicate of candidate k's condition holds in
 // view v.
 func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) bool {
-	uc := useCounts{byUse: make([]int, len(uses))}
+	uc := useCounts{byUse: make([]int, len(uses)), written: make([]int, len(uses))}
 	if p := counts.refs[r.refOf[k.node]]; p != nil {
 		uc = p[v]
 	}
@@ -396,14 +456,14 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 // has-use holds of a subject that holds used.
 func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useCounts) bool {
 	if p.Op == graph.OpHasUse {
-		return uc.count(p.Uses) > 0
+		return uc.writes(p.Uses) > 0
 	}
 	if r.unseenUse(k.node, limit) {
 		return false
 	}
 	switch p.Op {
 	case graph.OpNoUse:
-		return uc.count(p.Uses) == 0 && r.production(r.fate(k.node), limit)
+		return uc.writes(p.Uses) == 0 && r.production(r.fate(k.node), limit)
 	case graph.OpNoOutsideUse:
 		outside := uc.outside
 		if p.Module {
@@ -446,6 +506,15 @@ func (uc *useCounts) count(us []graph.Use) int {
 	var n int
 	for _, u := range us {
 		n += uc.byUse[slices.Index(uses, u)]
+	}
+	return n
+}
+
+// writes is count over the uses DS1301 reads.
+func (uc *useCounts) writes(us []graph.Use) int {
+	var n int
+	for _, u := range us {
+		n += uc.written[slices.Index(uses, u)]
 	}
 	return n
 }

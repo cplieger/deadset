@@ -1,11 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "Draft": { "file": "target/api/draft/v1/draft.proto", "line": 5, "ref": "proto://draft.v1#Draft" },
-    "Order": { "file": "target/proto/shop/v1/order.proto", "line": 5, "ref": "proto://shop.v1#Order" },
-    "Scratch": { "file": "target/proto/shop/scratch/scratch.proto", "line": 5, "ref": "proto://shop.scratch#Scratch" },
-    "User": { "file": "target/api/public/v1/user.proto", "line": 5, "ref": "proto://public.v1#User" }
-  }
+  "symbols": {}
 }
 -- target/api/draft/v1/draft.proto --
 syntax = "proto3";

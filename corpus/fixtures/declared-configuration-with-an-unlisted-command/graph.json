@@ -149,15 +149,6 @@
         "state": "loaded"
       }
     ],
-    "unread": [
-      {
-        "scope": "target",
-        "class": "unlisted-command",
-        "paths": [
-          "app"
-        ]
-      }
-    ],
     "live": [],
     "dead": []
   }

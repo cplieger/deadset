@@ -1,0 +1,2091 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Envelope.Item",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Item.Number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Other.Number",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main.go:file",
+        "to": "go://example.com/target/gen/v1#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope",
+        "to": "binds:v1.Envelope",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Descriptor",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Descriptor",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetItem",
+        "to": "binds:v1.Envelope.item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetItem",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetItem",
+        "to": "go://example.com/target/gen/v1#Envelope.Item",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetItem",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetLabel",
+        "to": "binds:v1.Envelope.label",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetLabel",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.GetLabel",
+        "to": "go://example.com/target/gen/v1#Envelope.Label",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Item",
+        "to": "binds:v1.Envelope.item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Item",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Label",
+        "to": "binds:v1.Envelope.label",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoMessage",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Envelope.Item",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Envelope.Label",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Envelope.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Envelope.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Envelope.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#Envelope.Item",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#Envelope.Label",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#Envelope.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#Envelope.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#Envelope.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.Reset",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Envelope.String",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item",
+        "to": "binds:v1.Item",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Descriptor",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Descriptor",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.GetNumber",
+        "to": "binds:v1.Item.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.GetNumber",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.GetNumber",
+        "to": "go://example.com/target/gen/v1#Item.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.GetText",
+        "to": "binds:v1.Item.text",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.GetText",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.GetText",
+        "to": "go://example.com/target/gen/v1#Item.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Number",
+        "to": "binds:v1.Item.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoMessage",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Item.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Item.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Item.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Item.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Item.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#Item.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#Item.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#Item.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#Item.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#Item.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Reset",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.String",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Item.Text",
+        "to": "binds:v1.Item.text",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other",
+        "to": "binds:v1.Other",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Descriptor",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Descriptor",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.GetNumber",
+        "to": "binds:v1.Other.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.GetNumber",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.GetNumber",
+        "to": "go://example.com/target/gen/v1#Other.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Number",
+        "to": "binds:v1.Other.number",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "binding"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoMessage",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Other.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Other.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Other.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#Other.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Reset",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Reset",
+        "to": "go://example.com/target/gen/v1#Other.Number",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Reset",
+        "to": "go://example.com/target/gen/v1#Other.sizeCache",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Reset",
+        "to": "go://example.com/target/gen/v1#Other.state",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Reset",
+        "to": "go://example.com/target/gen/v1#Other.unknownFields",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.Reset",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#Other.String",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_goTypes",
+        "to": "go://example.com/target/gen/v1#Envelope",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_goTypes",
+        "to": "go://example.com/target/gen/v1#Item",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_goTypes",
+        "to": "go://example.com/target/gen/v1#Other",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "gen/v1/envelope.pb.go:218:7",
+        "kind": "runtime",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#File_v1_envelope_proto",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#File_v1_envelope_proto",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_depIdxs",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_depIdxs",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_goTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_goTypes",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDesc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDesc",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescData",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescData",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescOnce",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/gen/v1#init",
+        "to": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "gen/v1/envelope.pb.go:19:2",
+        "reason": "blank",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "gen/v1/envelope.pb.go:19:2",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "gen/v1/envelope.pb.go:21:2",
+        "reason": "blank",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "gen/v1/envelope.pb.go:21:2",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.Descriptor",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.GetItem",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.GetLabel",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.Item",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.Item",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.Label",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.Label",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.ProtoMessage",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.ProtoReflect",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.Reset",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.String",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.sizeCache",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.state",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.state",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Envelope.unknownFields",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#File_v1_envelope_proto",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.Descriptor",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.GetNumber",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.GetText",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.Number",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.Number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.ProtoMessage",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.ProtoReflect",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.Reset",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.String",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.Text",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.Text",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.sizeCache",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.state",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.state",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Item.unknownFields",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.Descriptor",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.GetNumber",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.Number",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.Number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.ProtoMessage",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.ProtoReflect",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.Reset",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.String",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.sizeCache",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.state",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.state",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#Other.unknownFields",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_depIdxs",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_goTypes",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_init",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_msgTypes",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDesc",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescData",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescGZIP",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#file_v1_envelope_proto_rawDescOnce",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#init",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/gen/v1#init",
+        "reason": "init",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/gen/v1",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/target/gen/v1#Envelope.Item",
+      "go://example.com/target/gen/v1#Envelope.Label",
+      "go://example.com/target/gen/v1#Item.Number",
+      "go://example.com/target/gen/v1#Item.Text",
+      "go://example.com/target/gen/v1#Other.Number"
+    ],
+    "dead": []
+  },
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.label",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.number",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.text",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other.number",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#bytes",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#bytes",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#bytes",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#bytes",
+        "to": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#bytes",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+        "reason": "serialization-contract",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.label",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.label",
+        "reason": "serialization-contract",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.number",
+        "reason": "serialization-contract",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.text",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.text",
+        "reason": "serialization-contract",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other.number",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#EnvelopeSchema:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#OtherSchema:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#create:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#toBinary:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "code": "DS1701"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.label",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.label",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#EnvelopeSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.number",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.number",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.text",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.text",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#ItemSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other.number",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#Other.number",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#OtherSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/envelope_pb.ts#file_v1_envelope",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#EnvelopeSchema:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#OtherSchema:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#bytes",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#bytes",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#create:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#toBinary:import",
+        "code": "DS1004"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": ".",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/envelope_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.item",
+      "ts://@example/target/src/gen/v1/envelope_pb.ts#Envelope.label",
+      "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.number",
+      "ts://@example/target/src/gen/v1/envelope_pb.ts#Item.text",
+      "ts://@example/target/src/gen/v1/envelope_pb.ts#Other.number"
+    ],
+    "dead": []
+  }
+}

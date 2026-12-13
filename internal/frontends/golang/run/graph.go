@@ -41,7 +41,6 @@ const (
 	protoProtocol    = "proto"
 	classObscured    = "obscured"
 	classLeftOut     = "left-out"
-	classUnlisted    = "unlisted-command"
 	reasonTypeError  = "type-error"
 	reasonAssertion  = "satisfaction-assertion"
 	// reasonTestReference roots what test code names outside a test file
@@ -181,12 +180,13 @@ func (e *emission) moduleOf(pkg string) string {
 }
 
 // unseenCode is the code one configuration's load does not read, by
-// target-relative directory: directories it sees only part of, the packages
-// of the target a package it leaves out reaches, and the commands it cannot
-// list.
+// target-relative directory: directories it sees only part of and the
+// packages of the target a package it leaves out reaches. A command it cannot
+// list writes no unread record: the class of each declaration that command
+// may name is possible already ([findings.Unseen]), and the rest keep theirs.
 type unseenCode struct {
-	obscured, unlisted []string
-	reached            []load.PackageID
+	obscured []string
+	reached  []load.PackageID
 }
 
 func newEmission(f *Findings) *emission {
@@ -464,11 +464,6 @@ func unseenOf(r *load.Result, root scope.Root) unseenCode {
 			u.obscured = append(u.obscured, rel)
 		}
 	}
-	for _, dir := range r.Unlisted {
-		if rel, inside := root.Place(dir); inside {
-			u.unlisted = append(u.unlisted, rel)
-		}
-	}
 	for i := range r.LeftOut {
 		for _, id := range r.LeftOut[i].Reaches {
 			if rel, inside := root.Place(id.Dir); inside {
@@ -481,8 +476,8 @@ func unseenOf(r *load.Result, root scope.Root) unseenCode {
 
 // unreadOf writes an unread record wherever a configuration's load leaves
 // code unread that may name the target's declarations: a package whose
-// directory it sees only part of, a package of the target a left-out package
-// reaches, and, for a command it cannot list, the whole target.
+// directory it sees only part of and a package of the target a left-out
+// package reaches.
 func (e *emission) unreadOf() {
 	pkgAt := map[string]string{}
 	for i := range e.m.Symbols {
@@ -510,9 +505,6 @@ func (e *emission) unreadIn(c int, u *unseenCode, pkgAt map[string]string) {
 	for _, id := range u.reached {
 		e.addUnread(fragKey{pkg: cmp.Or(id.Path, pkgAt[id.Dir]), config: c}, graph.ScopePackage, classLeftOut, []string{cmp.Or(id.Dir, ".")})
 	}
-	if k, ok := e.firstOf(c); ok && len(u.unlisted) > 0 {
-		e.addUnread(k, graph.ScopeTarget, classUnlisted, slices.Sorted(slices.Values(u.unlisted)))
-	}
 }
 
 // addUnread adds an unread record to fragment k, where the run emits it.
@@ -534,17 +526,6 @@ func dirOf(file string) string {
 		return dir
 	}
 	return "."
-}
-
-// firstOf is the first package fragment of configuration c in emission
-// order.
-func (e *emission) firstOf(c int) (fragKey, bool) {
-	for _, k := range e.order() {
-		if !k.consumer && k.config == c {
-			return k, true
-		}
-	}
-	return fragKey{}, false
 }
 
 func compareUnread(n *names, a, b *graph.Unread) int {
@@ -829,10 +810,11 @@ func (e *emission) capsOf() {
 			add(id, rowUnseen)
 		}
 	}
-	for _, list := range [][]findingsRow{rowsOf(e.f.Result.Findings), rowsOf(e.f.Result.Withheld)} {
-		for _, r := range list {
-			if r.nameLiteral {
-				add(r.id, rowNameLiteral)
+	for id, of := range e.f.Result.Spellings {
+		for i := range of {
+			if of[i].Details.NameLiteral != nil {
+				add(id, rowNameLiteral)
+				break
 			}
 		}
 	}
@@ -925,6 +907,7 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	}
 	for _, pm := range fo.parts {
 		m := pm.mark
+		m.Nodes = []uint32{pm.node}
 		for i := range cands {
 			c := &cands[i]
 			if c.Subject.Node == pm.node && c.Subject.Part != nil && c.Code == m.Codes[0] && (!pm.inline || uint32(c.Site.Path) == uint32(m.Record.Path)) {
@@ -1265,20 +1248,6 @@ func (e *emission) coverage() []graph.CoverageEntry {
 	return entries
 }
 
-// findingsRow is what the evidence caps read of one finding.
-type findingsRow struct {
-	id          inventory.SymbolID
-	nameLiteral bool
-}
-
-func rowsOf(fs []findings.Finding) []findingsRow {
-	out := make([]findingsRow, 0, len(fs))
-	for i := range fs {
-		out = append(out, findingsRow{id: fs[i].Declaration(), nameLiteral: fs[i].Details.NameLiteral != nil})
-	}
-	return out
-}
-
 // compareStr orders strings as graph.Str.Less does.
 func compareStr(a, b graph.Str) int {
 	switch {
@@ -1446,7 +1415,7 @@ const artifactsPackage = "go.mod"
 // sent one.
 func (e *emission) artifacts(sink graph.Sink) (bool, error) {
 	found := slices.Clone(e.f.Result.Artifacts)
-	if len(found) == 0 || e.nconfig == 0 {
+	if e.nconfig == 0 || len(found) == 0 && !e.loose() {
 		return false, nil
 	}
 	slices.SortStableFunc(found, func(a, b findings.Finding) int {
@@ -1481,7 +1450,8 @@ func (e *emission) artifacts(sink graph.Sink) (bool, error) {
 			files = append(files, graph.FileDigest{Path: graph.Bytes(f.Position.Path), SHA256: e.digest(f.Position.Path)})
 		}
 	}
-	marks := e.artifactMarks(&n, found)
+	marks, bound := e.artifactMarks(&n, found)
+	marks = append(marks, e.looseMarks(&n, bound)...)
 	fb, err := sink.Fragment(&graph.Fragment{
 		Key:            graph.FragmentKey{Language: graph.Text(goLanguage), Package: graph.Text(artifactsPackage), Reading: graph.Bytes(cfg.ID)},
 		Configurations: []graph.Str{graph.Bytes(cfg.ID)},
@@ -1506,9 +1476,10 @@ func (e *emission) artifacts(sink graph.Sink) (bool, error) {
 }
 
 // artifactMarks is a part mark per inline directive whose code, reference
-// and path name an artifact candidate, binding that candidate.
-func (e *emission) artifactMarks(n *names, found []findings.Finding) []graph.Mark {
-	var out []graph.Mark
+// and path name an artifact candidate, binding that candidate, and the
+// places in the marks of the directives it bound.
+func (e *emission) artifactMarks(n *names, found []findings.Finding) (out []graph.Mark, bound map[int]bool) {
+	bound = map[int]bool{}
 	for ri := range e.f.Marks {
 		rec := &e.f.Marks[ri]
 		if mechanismOf(rec) != core.Inline {
@@ -1516,12 +1487,48 @@ func (e *emission) artifactMarks(n *names, found []findings.Finding) []graph.Mar
 		}
 		for i := range found {
 			if f := &found[i]; rec.Code == f.Code && rec.Symbol == f.Symbol.Ref && scope.SameName(rec.Path, f.Position.Path) {
+				bound[ri] = true
 				out = append(out, graph.Mark{
-					Codes: []graph.Name{n.of(string(rec.Code))}, Candidates: []uint32{uint32(i)},
+					Codes: []graph.Name{n.of(string(rec.Code))}, Nodes: []uint32{uint32(i)}, Candidates: []uint32{uint32(i)},
 					Record: graph.Site{Path: n.of(rec.Site.Path), Line: uint32(max(rec.Site.Line, 1)), Column: uint32(max(rec.Site.Column, 1))}, //nolint:gosec // positions fit
 					Text:   n.of(rec.Symbol), Mechanism: n.of(string(mechanismOf(rec))), Reason: n.of(cmp.Or(rec.Reason, reasonSuppressed)),
 				})
 			}
+		}
+	}
+	return out, bound
+}
+
+// loose reports an inline directive that binds nothing or lacks its reason,
+// which the artifacts fragment carries.
+func (e *emission) loose() bool {
+	return slices.ContainsFunc(e.f.Marks, func(rec core.Record) bool { return mechanismOf(&rec) == core.Inline && rec.Bound == "" }) ||
+		slices.ContainsFunc(e.f.refusals, func(r core.Refusal) bool { return r.Mechanism == core.Inline })
+}
+
+// looseMarks is a mark binding nothing per inline directive that binds no
+// declaration and no artifact, and one with no reason per code of a
+// directive that lacks its reason (graph.md "mark"): the host reads the
+// first stale and refuses the second.
+func (e *emission) looseMarks(n *names, bound map[int]bool) []graph.Mark {
+	var out []graph.Mark
+	site := func(s core.Site) graph.Site {
+		return graph.Site{Path: n.of(s.Path), Line: uint32(max(s.Line, 1)), Column: uint32(max(s.Column, 1))} //nolint:gosec // positions fit
+	}
+	for ri := range e.f.Marks {
+		if rec := &e.f.Marks[ri]; mechanismOf(rec) == core.Inline && rec.Bound == "" && !bound[ri] {
+			out = append(out, graph.Mark{
+				Codes: []graph.Name{n.of(string(rec.Code))}, Record: site(rec.Site), Text: n.of(rec.Symbol),
+				Mechanism: n.of(string(core.Inline)), Reason: n.of(cmp.Or(rec.Reason, reasonSuppressed)),
+			})
+		}
+	}
+	for i := range e.f.refusals {
+		if r := &e.f.refusals[i]; r.Mechanism == core.Inline {
+			out = append(out, graph.Mark{
+				Codes: []graph.Name{n.of(string(r.Code))}, Record: site(r.Site), Text: n.of(r.Symbol),
+				Mechanism: n.of(string(core.Inline)), Reason: n.of(""),
+			})
 		}
 	}
 	return out

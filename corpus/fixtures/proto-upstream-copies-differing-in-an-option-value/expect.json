@@ -25,18 +25,5 @@
       "path": "svc-b/proto/google/api/field_behavior.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "ReqA.name",
-      "role": "schema",
-      "schema": "proto://svc_a.api.v1#Req.name",
-      "state": "live"
-    },
-    {
-      "symbol": "ReqB",
-      "role": "schema",
-      "absent": true
-    }
-  ],
   "expect": []
 }

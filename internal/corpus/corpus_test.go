@@ -1,15 +1,16 @@
 package corpus_test
 
 import (
-	"fmt"
+	"cmp"
 	"os"
-	"os/exec"
-	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/corpus"
-	"github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang"
+	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -22,34 +23,36 @@ const tsVariable = "DEADSET_TS"
 const tsBuildVariable = "DEADSET_TS_BUILD"
 
 // commands are the executables that answer the corpus as a process, by
-// language: TestMain builds deadset-go from this tree.
+// language: the JavaScript worker tsVariable names.
 var commands = map[string]string{}
 
-// TestMain builds deadset-go for the corpus tests.
+// TestMain sets the platform every fixture names as the host's, which the
+// Go front end reads in this process, and reads the worker tsVariable names.
 func TestMain(m *testing.M) {
-	os.Exit(run(m))
-}
-
-// run is TestMain's body, written so that the removal of the binary runs
-// before the exit.
-func run(m *testing.M) int {
-	dir, err := os.MkdirTemp("", "deadset-corpus")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "create the binary directory: %v\n", err)
-		return 1
+	for _, kv := range corpus.HostEnvironment {
+		name, value, _ := strings.Cut(kv, "=")
+		_ = os.Setenv(name, value)
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	binary := filepath.Join(dir, "deadset-go")
-	build := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", binary, "../../cmd/deadset-go")
-	if out, err := build.CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "build deadset-go: %v\n%s", err, out)
-		return 1
-	}
-	commands[string(vocab.Go)] = binary
 	if ts := os.Getenv(tsVariable); ts != "" {
 		commands[string(vocab.TS)] = ts
 	}
-	return m.Run()
+	os.Exit(m.Run())
+}
+
+// hostRegistry is the front end of every language the host runs: Go and
+// proto in this process, and the worker tsVariable names, without which a
+// TypeScript fixture is skipped.
+func hostRegistry(t *testing.T) *frontend.Registry {
+	t.Helper()
+	fronts := []frontend.FrontEnd{golang.New(), schema.New(corpus.HostVersion)}
+	if ts, ok := commands[string(vocab.TS)]; ok {
+		fronts = append(fronts, &frontend.Worker{Lang: vocab.TS, Command: ts, Identity: cmp.Or(os.Getenv(tsBuildVariable), "unbuilt")})
+	}
+	registry, err := frontend.NewRegistry(fronts...)
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return registry
 }
 
 // TestCorpus answers every fixture in every language its expectation file
@@ -74,16 +77,10 @@ func TestCorpus(t *testing.T) {
 
 func answerFixture(t *testing.T, fixture, language string) {
 	t.Helper()
-	analyzer := corpus.Analyzer{Language: language}
-	if language == string(vocab.Proto) {
-		analyzer.InProcess = protocorpus.Answer
-	} else {
-		command, ok := commands[language]
-		if !ok {
-			t.Skipf("%s is not set", tsVariable)
-		}
-		analyzer.Command = []string{command}
+	if _, ok := commands[language]; !ok && language == string(vocab.TS) {
+		t.Skipf("%s is not set", tsVariable)
 	}
+	analyzer := corpus.Analyzer{Language: language, Host: corpus.InProcess(hostRegistry(t))}
 	options := corpus.Options{Fixtures: []string{fixture}, Scratch: t.TempDir()}
 	results, err := corpus.Run(t.Context(), contract.Corpus(), &analyzer, options)
 	if err != nil {

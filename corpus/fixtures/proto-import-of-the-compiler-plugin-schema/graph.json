@@ -1,0 +1,52 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:app.A",
+        "to": "proto://app#A",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "declares:app.A.r",
+        "to": "proto://app#A.r",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      },
+      {
+        "from": "proto://app#A.r",
+        "to": "proto://app#A",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "member"
+      }
+    ],
+    "roots": null,
+    "candidates": [
+      {
+        "ref": "proto://app#A",
+        "code": "DS1801"
+      },
+      {
+        "ref": "proto://app#A.r",
+        "code": "DS1802"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "a.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "proto://app#A.r"
+    ],
+    "dead": []
+  }
+}

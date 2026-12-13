@@ -1,27 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "PingRequest": {
-      "file": "target/proto/v1/service.proto",
-      "line": 5,
-      "ref": "proto://v1#PingRequest"
-    },
-    "PingResponse": {
-      "file": "target/proto/v1/service.proto",
-      "line": 6,
-      "ref": "proto://v1#PingResponse"
-    },
-    "PingResponse.number": {
-      "file": "target/proto/v1/service.proto",
-      "line": 7,
-      "ref": "proto://v1#PingResponse.number"
-    },
-    "PingService": {
-      "file": "target/proto/v1/rpc.proto",
-      "line": 5,
-      "ref": "proto://v1#PingService"
-    }
-  }
+  "symbols": {}
 }
 -- target/proto/v1/rpc.proto --
 syntax = "proto3";

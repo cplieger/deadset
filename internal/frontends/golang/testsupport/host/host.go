@@ -143,7 +143,7 @@ func (h *Host) Run(ctx context.Context, dir string, args []string) (stdout []byt
 	}
 }
 
-// Invoke is Run as corpus.Analyzer.InProcess asks for it: a host that did not
+// Invoke is Run as a test calling the host inline asks for it: a host that did not
 // answer is the line naming why on stderr, with exit code -1, which no run exits
 // with.
 func (h *Host) Invoke(ctx context.Context, dir string, args []string) (stdout []byte, stderr string, code int) {

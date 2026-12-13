@@ -1,17 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "A.h": {
-      "file": "target/proto/api/v1/a.proto",
-      "line": 8,
-      "ref": "proto://api.v1#A.h"
-    },
-    "Http": {
-      "file": "target/proto/google/api/http.proto",
-      "line": 5,
-      "ref": "proto://google.api#Http"
-    }
-  }
+  "symbols": {}
 }
 -- target/buf.yaml --
 version: v2

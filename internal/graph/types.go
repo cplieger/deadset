@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // version is graph_version: it moves when a record changes, so a digest names
@@ -626,6 +627,16 @@ type ReportItem struct {
 	Note          *report.Note                  `json:"note,omitempty"`
 	Question      *report.UnansweredQuestion    `json:"unanswered_question,omitempty"`
 	Convention    *report.ConventionApplied     `json:"convention_applied,omitempty"`
+	Unmatched     *UnmatchedDeclaration         `json:"unmatched_declaration,omitempty"`
+}
+
+// UnmatchedDeclaration is a configured declaration that named no declaration
+// the front end read: the host reports it under DS9006, at the document that
+// declared its key.
+type UnmatchedDeclaration struct {
+	Ref  string    `json:"ref"`
+	Name string    `json:"name"`
+	Key  vocab.Key `json:"key"`
 }
 
 // ReportTarget is what a front end states of the target: the name it
@@ -640,7 +651,7 @@ func (r *ReportItem) members() int {
 	n := 0
 	for _, set := range []bool{
 		r.Target != nil, r.Configuration != nil, r.NotBuilt != nil, r.Loaded != nil, r.Unavailable != nil, r.ExcludedByCgo != nil,
-		r.TestFileRule != nil, r.TypeErrorSkip != nil, r.Note != nil, r.Question != nil, r.Convention != nil,
+		r.TestFileRule != nil, r.TypeErrorSkip != nil, r.Note != nil, r.Question != nil, r.Convention != nil, r.Unmatched != nil,
 	} {
 		if set {
 			n++

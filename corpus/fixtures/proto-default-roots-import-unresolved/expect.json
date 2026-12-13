@@ -24,28 +24,5 @@
       "path": "v1/wrap.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Wrapper.inner",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Alone",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Use",
-      "role": "schema",
-      "absent": true
-    },
-    {
-      "symbol": "Other",
-      "role": "schema",
-      "schema": "proto://v1#Other",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

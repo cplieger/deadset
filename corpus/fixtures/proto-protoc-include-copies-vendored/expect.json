@@ -5,36 +5,11 @@
   "languages": ["proto"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "CodeGeneratorRequest",
-      "role": "schema",
-      "schema": "proto://google.protobuf.compiler#CodeGeneratorRequest",
-      "state": "live",
-      "members": ["proto://google.protobuf.compiler#CodeGeneratorRequest.file_to_generate"]
-    },
-    {
-      "symbol": "CppFileOptions",
-      "role": "schema",
-      "schema": "proto://pb.file#CppFileOptions",
-      "state": "live",
-      "members": ["proto://pb.file#CppFileOptions.namespace"]
-    },
-    {
-      "symbol": "Extra",
-      "role": "schema",
-      "schema": "proto://pbx#Extra",
-      "state": "dead",
-      "report": "DS1801",
-      "members": ["proto://pbx#Extra.name"]
-    },
-    {
-      "symbol": "GoFeatures",
-      "role": "schema",
-      "schema": "proto://pb#GoFeatures",
-      "state": "live",
-      "members": ["proto://pb#GoFeatures.legacy_unmarshal_json_enum"]
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "google/protobuf/compiler/plugin.proto" },
+    { "kind": "unbound-schema", "path": "google/protobuf/cpp_file_options.proto" },
+    { "kind": "unbound-schema", "path": "google/protobuf/extra.proto" },
+    { "kind": "unbound-schema", "path": "google/protobuf/go_features.proto" }
   ],
   "expect": []
 }

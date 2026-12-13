@@ -3,13 +3,7 @@ module, so the rendering loads with no network access.
 
 -- fixture.json --
 {
-  "symbols": {
-    "Item.number": { "file": "target/gen/v1/envelope.pb.go", "line": 26, "ref": "go://example.com/target/gen/v1#Item.Number" },
-    "Item.text": { "file": "target/gen/v1/envelope.pb.go", "line": 27, "ref": "go://example.com/target/gen/v1#Item.Text" },
-    "Envelope.item": { "file": "target/gen/v1/envelope.pb.go", "line": 78, "ref": "go://example.com/target/gen/v1#Envelope.Item" },
-    "Envelope.label": { "file": "target/gen/v1/envelope.pb.go", "line": 79, "ref": "go://example.com/target/gen/v1#Envelope.Label" },
-    "Other.number": { "file": "target/gen/v1/envelope.pb.go", "line": 130, "ref": "go://example.com/target/gen/v1#Other.Number" }
-  }
+  "symbols": {}
 }
 -- target/go.mod --
 module example.com/target

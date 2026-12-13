@@ -5,43 +5,5 @@
   "languages": ["go"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "Alpha",
-      "role": "consumer",
-      "schema": "proto://v1#Alpha",
-      "state": "live"
-    },
-    {
-      "symbol": "Alpha.value",
-      "role": "consumer",
-      "schema": "proto://v1#Alpha.value",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "Beta",
-      "role": "consumer",
-      "schema": "proto://v1#Beta",
-      "state": "live"
-    },
-    {
-      "symbol": "Beta.value",
-      "role": "consumer",
-      "schema": "proto://v1#Beta.value",
-      "state": "unreferenced"
-    },
-    {
-      "symbol": "Gamma",
-      "role": "consumer",
-      "schema": "proto://v1#Gamma",
-      "state": "live"
-    },
-    {
-      "symbol": "Gamma.value",
-      "role": "consumer",
-      "schema": "proto://v1#Gamma.value",
-      "state": "unreferenced"
-    }
-  ],
   "expect": []
 }

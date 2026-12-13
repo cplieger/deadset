@@ -1,0 +1,2124 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand.count",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased.count",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported.count",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported.count",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured.count",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported.count",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#Imported.count",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#Templated.count",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported.count",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#f:alias",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#load",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#",
+        "to": "ts://@example/target/src/main.ts#registry",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#f:alias",
+        "to": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#f:alias",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#file_v1_g",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#load",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "dependency-use"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#registry",
+        "to": "ts://@example/target/src/main.ts#file_v1_g",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#Imported.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#Templated.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported.count",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#createFileRegistry:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#d:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#f:alias",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#file_v1_c:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#g:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#j:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#k:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/package.json#@bufbuild/protobuf:dependency",
+        "code": "DS1701"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#ShorthandSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/c_pb.ts#file_v1_c",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#Aliased.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#AliasedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/d_pb.ts#file_v1_d",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExported.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#StarExportedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/e_pb.ts#file_v1_e",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExportedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/f_pb.ts#file_v1_f",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#Destructured.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#DestructuredSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/g_pb.ts#file_v1_g",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExportedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/h_pb.ts#file_v1_h",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#Imported.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#Imported.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#ImportedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/i_pb.ts#file_v1_i",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#Templated.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#Templated.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#TemplatedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/j_pb.ts#file_v1_j",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported.count",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#Reexported.count",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#ReexportedSchema",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/gen/v1/k_pb.ts#file_v1_k",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#createFileRegistry:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#d:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#f:alias",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#f:alias",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#file_v1_c:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#file_v1_g",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#file_v1_g",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#g:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#j:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#k:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#load",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#load",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#registry",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#registry",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": ".",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/c_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/d_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/e_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/f_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/g_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/h_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/i_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/j_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/gen/v1/k_pb.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "src/main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand",
+      "ts://@example/target/src/gen/v1/c_pb.ts#Shorthand.count",
+      "ts://@example/target/src/gen/v1/d_pb.ts#Aliased",
+      "ts://@example/target/src/gen/v1/d_pb.ts#Aliased.count",
+      "ts://@example/target/src/gen/v1/e_pb.ts#StarExported",
+      "ts://@example/target/src/gen/v1/e_pb.ts#StarExported.count",
+      "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported",
+      "ts://@example/target/src/gen/v1/f_pb.ts#NamespaceExported.count",
+      "ts://@example/target/src/gen/v1/g_pb.ts#Destructured",
+      "ts://@example/target/src/gen/v1/g_pb.ts#Destructured.count",
+      "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported",
+      "ts://@example/target/src/gen/v1/h_pb.ts#TypeOnlyExported.count",
+      "ts://@example/target/src/gen/v1/i_pb.ts#Imported",
+      "ts://@example/target/src/gen/v1/i_pb.ts#Imported.count",
+      "ts://@example/target/src/gen/v1/j_pb.ts#Templated",
+      "ts://@example/target/src/gen/v1/j_pb.ts#Templated.count",
+      "ts://@example/target/src/gen/v1/k_pb.ts#Reexported",
+      "ts://@example/target/src/gen/v1/k_pb.ts#Reexported.count"
+    ],
+    "dead": []
+  }
+}

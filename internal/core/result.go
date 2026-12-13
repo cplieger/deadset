@@ -184,3 +184,32 @@ func (r *Result) Explain(n int) []Step {
 	}
 	return steps
 }
+
+// Retainers is the reason of every seed of node n, of every adjacency entry
+// into n that fired in the unmarked view, and of every mark binding one of
+// n's candidates, sorted and unique: what holds n back, by the exemption,
+// convention or reference row that wrote each.
+func (r *Result) Retainers(n int) []string {
+	var out []string
+	for i := range r.seeds {
+		if s := &r.seeds[i]; s.node == n {
+			out = append(out, r.c.str[s.reason].Value)
+		}
+	}
+	for k, to := range r.csrTo {
+		if to == n {
+			if src := r.sourceOf(k); r.fired(src, k, tierExemption) {
+				out = append(out, r.c.str[r.c.edges[r.csrAttr[k]].reason].Value)
+			}
+		}
+	}
+	for i := range r.c.marks {
+		m := &r.c.marks[i]
+		if slices.ContainsFunc(r.c.ints[m.candsAt:m.candsAt+m.candsN], func(k int) bool { return r.c.cands[k].node == n }) ||
+			slices.Contains(r.c.ints[m.nodesAt:m.nodesAt+m.nodesN], n) {
+			out = append(out, r.c.str[m.reason].Value)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}

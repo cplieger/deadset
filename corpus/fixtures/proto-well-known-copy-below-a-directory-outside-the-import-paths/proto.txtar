@@ -1,17 +1,6 @@
 -- fixture.json --
 {
-  "symbols": {
-    "A.at": {
-      "file": "target/proto/api/v1/a.proto",
-      "line": 8,
-      "ref": "proto://api.v1#A.at"
-    },
-    "Timestamp": {
-      "file": "target/third_party/google/protobuf/timestamp.proto",
-      "line": 133,
-      "ref": "proto://google.protobuf#Timestamp"
-    }
-  }
+  "symbols": {}
 }
 -- target/proto/api/v1/a.proto --
 syntax = "proto3";

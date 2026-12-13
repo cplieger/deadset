@@ -10,17 +10,8 @@
   ],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "A.r",
-      "role": "schema",
-      "schema": "proto://app#A.r",
-      "state": "dead",
-      "report": "DS1802",
-      "uses": [
-        "proto://google.protobuf.compiler#CodeGeneratorRequest"
-      ]
-    }
+  "notes": [
+    { "kind": "unbound-schema", "path": "a.proto" }
   ],
   "expect": []
 }

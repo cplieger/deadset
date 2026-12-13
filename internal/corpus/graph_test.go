@@ -20,13 +20,12 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang"
 	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
-	"github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // graphUpdate, set, rewrites each fixture's graph.json entry from what its
-// front end emits, keeping its live and dead lists; the diff is then reviewed.
+// front end emits, keeping its live, dead and absent lists; the diff is then reviewed.
 const graphUpdate = "DEADSET_GRAPH_UPDATE"
 
 // graphWant is one language's expected graph, by public ref and reason: every
@@ -42,6 +41,9 @@ type graphWant struct {
 	Unread     []graphUnread    `json:"unread,omitempty"`
 	Live       []string         `json:"live"`
 	Dead       []string         `json:"dead"`
+	// Absent is the refs no node carries: declarations the front end does
+	// not read.
+	Absent []string `json:"absent,omitempty"`
 }
 
 type graphEdge struct {
@@ -167,14 +169,23 @@ func checkGraph(t *testing.T, fixture *corpus.Fixture, language string, want gra
 	same("coverage", sortedJSON(want.Coverage), sortedJSON(got.got.Coverage))
 	same("questions", sortedJSON(want.Questions), sortedJSON(got.got.Questions))
 	same("unread", sortedJSON(want.Unread), sortedJSON(got.got.Unread))
-	for _, ref := range want.Live {
-		if len(got.result.Nodes(graph.Bytes(ref))) == 0 || !got.result.Live(graph.Bytes(ref)) {
-			t.Errorf("%s: want live", ref)
+	decided := func(ref string, live bool) {
+		switch {
+		case len(got.result.Nodes(graph.Bytes(ref))) == 0:
+			t.Errorf("%s: want a node, got none", ref)
+		case got.result.Live(graph.Bytes(ref)) != live:
+			t.Errorf("%s: want live %t, got %t", ref, live, !live)
 		}
 	}
+	for _, ref := range want.Live {
+		decided(ref, true)
+	}
 	for _, ref := range want.Dead {
-		if len(got.result.Nodes(graph.Bytes(ref))) == 0 || got.result.Live(graph.Bytes(ref)) {
-			t.Errorf("%s: want dead", ref)
+		decided(ref, false)
+	}
+	for _, ref := range want.Absent {
+		if len(got.result.Nodes(graph.Bytes(ref))) != 0 {
+			t.Errorf("%s: want no node", ref)
 		}
 	}
 }
@@ -236,7 +247,7 @@ func emitRendered(t *testing.T, dir string, options []string, language string, e
 		}
 		fe = golang.New()
 	case string(vocab.Proto):
-		fe = schema.New(protocorpus.Version)
+		fe = schema.New(corpus.HostVersion)
 	default:
 		return nil, fmt.Errorf("no front end reads %s", language)
 	}
@@ -406,7 +417,7 @@ func writeGraphWant(t *testing.T, fixture, language string, want graphWant, got 
 	if err := json.Unmarshal(raw, &per); err != nil {
 		t.Fatal(err)
 	}
-	entry := graphWant{Live: want.Live, Dead: want.Dead}
+	entry := graphWant{Live: want.Live, Dead: want.Dead, Absent: want.Absent}
 	entry.Edges = distinct(got.Edges)
 	entry.Roots = distinct(got.Roots)
 	entry.Candidates = distinct(got.Candidates)

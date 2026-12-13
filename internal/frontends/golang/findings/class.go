@@ -112,7 +112,9 @@ func (in *pass) leftOutReaches(symbol *inventory.Symbol) bool {
 
 // Unseen is every production declaration of the inventory whose reachability class
 // is possible, which programs outside the analysis may call: the sweep counts each
-// as a live target of a test that references it. It reads no sweep.
+// as a live target of a test that references it. A file or a package is no
+// declaration: its finding's class is certain, as [pass.classify] gives it. It
+// reads no sweep.
 func Unseen(in *Input) (map[inventory.SymbolID]bool, error) {
 	a, err := classesOf(in)
 	if err != nil {
@@ -121,6 +123,9 @@ func Unseen(in *Input) (map[inventory.SymbolID]bool, error) {
 	unseen := make(map[inventory.SymbolID]bool)
 	for i := range in.Merged.Symbols {
 		symbol := &in.Merged.Symbols[i]
+		if symbol.Kind == inventory.KindFile || symbol.Kind == inventory.KindPackage {
+			continue
+		}
 		if !symbol.InTestFile && !symbol.TestSupport && a.classOf(symbol.ID) == vocab.Possible {
 			unseen[symbol.ID] = true
 		}

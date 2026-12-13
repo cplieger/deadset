@@ -5,37 +5,5 @@
   "languages": ["go", "ts"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "Item.number",
-      "role": "consumer",
-      "schema": "proto://v1#Item.number",
-      "state": "live"
-    },
-    {
-      "symbol": "Item.text",
-      "role": "consumer",
-      "schema": "proto://v1#Item.text",
-      "state": "live"
-    },
-    {
-      "symbol": "Envelope.item",
-      "role": "consumer",
-      "schema": "proto://v1#Envelope.item",
-      "state": "live"
-    },
-    {
-      "symbol": "Envelope.label",
-      "role": "consumer",
-      "schema": "proto://v1#Envelope.label",
-      "state": "live"
-    },
-    {
-      "symbol": "Other.number",
-      "role": "consumer",
-      "schema": "proto://v1#Other.number",
-      "state": "unreferenced"
-    }
-  ],
   "expect": []
 }

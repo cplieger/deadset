@@ -1,0 +1,14 @@
+{
+  "proto": {
+    "edges": null,
+    "roots": null,
+    "candidates": null,
+    "coverage": null,
+    "live": [],
+    "dead": [],
+    "absent": [
+      "proto://p#A",
+      "proto://p#Alone"
+    ]
+  }
+}

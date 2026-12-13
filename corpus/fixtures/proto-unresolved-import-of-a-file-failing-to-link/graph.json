@@ -1,0 +1,41 @@
+{
+  "proto": {
+    "edges": [
+      {
+        "from": "declares:p.Alone",
+        "to": "proto://p#Alone",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "schema"
+      }
+    ],
+    "roots": null,
+    "candidates": [
+      {
+        "ref": "proto://p#Alone",
+        "code": "DS1801"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "b.proto",
+        "configuration": "proto",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "target",
+        "reason": "unclean-file"
+      }
+    ],
+    "live": [
+      "proto://p#Alone"
+    ],
+    "dead": [],
+    "absent": [
+      "proto://p#A"
+    ]
+  }
+}

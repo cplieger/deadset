@@ -92,6 +92,7 @@ func newSolve(ctx context.Context, req *Request, planned *plan.Plan, graphs []*s
 	s.res = res
 	s.found = res.Findings()
 	s.withheld = s.withhold(res, s.found)
+	s.refused = append(s.refused, suppress.ReasonlessDirectives(res)...)
 	return s, nil
 }
 
@@ -131,7 +132,7 @@ func (s *solved) withhold(res *core.Result, found []core.Finding) []suppress.Wit
 	}
 	out := publish.Withhold(pub, &s.dials)
 	for i := range found {
-		if !found[i].Published {
+		if !found[i].Published || found[i].Folded {
 			out[i] = ""
 		}
 	}

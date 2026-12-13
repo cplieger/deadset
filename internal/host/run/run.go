@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/documents"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/plan"
@@ -46,6 +47,10 @@ type Request struct {
 // Result is a finished run: its report, and what the run left out.
 type Result struct {
 	Report *report.Report
+
+	// Core is the solved core the report was decided over, which explain
+	// and the corpus runner read.
+	Core *core.Result
 
 	// Failing is the subject of every finding that fails the run, those the
 	// maximum finding count left out of Report included, in kinds.json's
@@ -99,7 +104,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 			return nil, err
 		}
 	}
-	return &Result{Report: r, Failing: failing, Omitted: omitted}, nil
+	return &Result{Report: r, Failing: failing, Omitted: omitted, Core: s.res}, nil
 }
 
 // Plan is the plan [Analyze] makes over resolved and declared before it runs

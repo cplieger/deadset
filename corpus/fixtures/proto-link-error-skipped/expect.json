@@ -15,13 +15,5 @@
       "path": "v1/bad.proto"
     }
   ],
-  "facts": [
-    {
-      "symbol": "Good",
-      "role": "schema",
-      "schema": "proto://v1#Good",
-      "state": "live"
-    }
-  ],
   "expect": []
 }

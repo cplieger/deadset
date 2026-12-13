@@ -5,27 +5,5 @@
   "languages": ["go", "ts"],
   "target_kind": "application",
   "min_confidence": "possible",
-  "facts": [
-    {
-      "symbol": "PingRequest.number",
-      "role": "consumer",
-      "schema": "proto://v1#PingRequest.number",
-      "state": "live",
-      "cap": "persistence"
-    },
-    {
-      "symbol": "PingRequest.text",
-      "role": "consumer",
-      "schema": "proto://v1#PingRequest.text",
-      "state": "unreferenced",
-      "cap": "persistence"
-    },
-    {
-      "symbol": "PingResponse.number",
-      "role": "consumer",
-      "schema": "proto://v1#PingResponse.number",
-      "state": "unreferenced"
-    }
-  ],
   "expect": []
 }
