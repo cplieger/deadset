@@ -32,17 +32,9 @@ var namespaceOf = map[string]string{
 	kindMessage: "message", kindEnum: "enum", kindField: "field", kindValue: "value", kindService: "service", kindRPC: "rpc",
 }
 
-// Expectation is one reading the plan expects of the proto front end: one
-// schema file the target compiles.
-type Expectation struct {
-	Subject, Configuration string
-	Consumer               bool
-}
-
 // Emit writes the reading's graph to sink: one fragment per schema file
-// that compiled, in path order, then the coverage and End. It returns the
-// readings the plan expects, for the core's reconciliation.
-func (res *Result) Emit(sink graph.Sink) ([]Expectation, error) {
+// that compiled, in path order, then the coverage and End.
+func (res *Result) Emit(sink graph.Sink) error {
 	r := res.reading
 	var files []*schemaFile
 	for _, f := range r.files {
@@ -59,22 +51,20 @@ func (res *Result) Emit(sink graph.Sink) ([]Expectation, error) {
 		}
 	})
 	entries := make([]graph.CoverageEntry, 0, len(files))
-	expected := make([]Expectation, 0, len(files))
 	for i, f := range files {
 		var asked []string
 		if i == 0 {
 			asked = unclean
 		}
 		if err := r.fragment(sink, f, asked); err != nil {
-			return nil, err
+			return err
 		}
 		entries = append(entries, graph.CoverageEntry{Subject: graph.Bytes(f.rel), Configuration: graph.Bytes(graphReading), State: graph.StateLoaded})
-		expected = append(expected, Expectation{Subject: f.rel, Configuration: graphReading})
 	}
 	if err := sink.Coverage(0, 1, entries); err != nil {
-		return nil, err
+		return err
 	}
-	return expected, sink.End()
+	return sink.End()
 }
 
 // fragOut is one schema file's fragment as it is assembled.

@@ -83,6 +83,7 @@ type graphCoverage struct {
 	Subject       string `json:"subject"`
 	Configuration string `json:"configuration"`
 	State         string `json:"state"`
+	Consumer      bool   `json:"consumer,omitempty"`
 }
 
 // TestGraphConformance runs each fixture carrying a graph.json entry for a
@@ -199,19 +200,31 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 	if err != nil {
 		return nil, err
 	}
-	return emitRendered(t, dir, options, language, nil)
+	return emitRendered(t, dir, options, language, nil, languagesOf(fixture))
+}
+
+// languagesOf is every language the fixture renders, which the host's plan
+// would analyze.
+func languagesOf(fixture *corpus.Fixture) []vocab.Language {
+	out := make([]vocab.Language, 0, len(fixture.Expect.Languages))
+	for _, l := range fixture.Expect.Languages {
+		out = append(out, vocab.Language(l))
+	}
+	return out
 }
 
 // emitRendered is emitGraph over a fixture rendered into dir with options,
 // through the front end the host runs for language: the Go and proto front
 // ends in this process, the Go one with env set in the environment, so a
-// caller passing env runs serially, and the TS worker as a child.
-func emitRendered(t *testing.T, dir string, options []string, language string, env []string) (*emitted, error) {
+// caller passing env runs serially, and the TS worker as a child; languages
+// is every language the run analyzes.
+func emitRendered(t *testing.T, dir string, options []string, language string, env []string, languages []vocab.Language) (*emitted, error) {
 	t.Helper()
 	in, err := inputOf(dir, options)
 	if err != nil {
 		return nil, err
 	}
+	in.Languages = languages
 	var fe frontend.FrontEnd
 	switch language {
 	case string(vocab.TS):
@@ -286,7 +299,7 @@ func absoluteScope(file string) ([]byte, error) {
 }
 
 // fold sends what feed writes into a builder folding each fragment into a
-// core, and solves it, the core expecting each reading the front end covers.
+// core, gives it the front end's coverage, and solves it.
 func fold(language string, feed func(*graph.Builder) error) (*emitted, error) {
 	c := core.New()
 	var got graphWant
@@ -311,12 +324,9 @@ func fold(language string, feed func(*graph.Builder) error) (*emitted, error) {
 		return nil, err
 	}
 	for _, e := range covered {
-		got.Coverage = append(got.Coverage, graphCoverage{Subject: e.Subject.Value, Configuration: e.Configuration.Value, State: string(e.State)})
+		got.Coverage = append(got.Coverage, graphCoverage{Subject: e.Subject.Value, Configuration: e.Configuration.Value, State: string(e.State), Consumer: e.Consumer})
 	}
 	c.Coverage(language, covered)
-	for _, e := range covered {
-		c.Expect(language, e.Subject.Value, e.Configuration.Value, false)
-	}
 	r, err := c.Solve()
 	if err != nil {
 		return nil, err

@@ -117,7 +117,8 @@
       {
         "subject": "example.com/consumer",
         "configuration": "linux-amd64",
-        "state": "loaded"
+        "state": "loaded",
+        "consumer": true
       },
       {
         "subject": "example.com/target",
@@ -126,6 +127,196 @@
       }
     ],
     "live": [],
+    "dead": []
+  },
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/options.ts#",
+        "to": "ts://@example/target/options.ts#Options",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/options.ts#",
+        "to": "ts://@example/target/options.ts#defaults",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/options.ts#Options",
+        "to": "ts://@example/target/options.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/options.ts#Options.label",
+        "to": "ts://@example/target/options.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/options.ts#Options.note",
+        "to": "ts://@example/target/options.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/options.ts#defaults",
+        "to": "ts://@example/target/options.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/options.ts#defaults",
+        "to": "ts://@example/target/options.ts#Options",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/options.ts#defaults",
+        "to": "ts://@example/target/options.ts#Options.note",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/options.ts#",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/options.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.label",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.label",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.note",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#defaults",
+        "reason": "consumer",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "whole"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/options.ts#defaults",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/options.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.label",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.label",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.note",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.note",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#Options.note",
+        "code": "DS1301"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#defaults",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/options.ts#defaults",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "@example/consumer",
+        "configuration": ".",
+        "state": "loaded",
+        "consumer": true
+      },
+      {
+        "subject": "options.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/options.ts#Options.label",
+      "ts://@example/target/options.ts#Options.note"
+    ],
     "dead": []
   }
 }

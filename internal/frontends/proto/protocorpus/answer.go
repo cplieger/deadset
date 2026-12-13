@@ -5,7 +5,6 @@ package protocorpus
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -103,20 +102,11 @@ func write(path string, encode func(io.Writer) error) error {
 	return os.WriteFile(path, b.Bytes(), 0o600)
 }
 
-// writeGraph writes the reading's graph transfer to path as frames, and the
-// readings the plan expects to path.plan, one JSON array.
+// writeGraph writes the reading's graph transfer to path as frames.
 func writeGraph(path string, result *schema.Result) error {
 	var frames bytes.Buffer
-	expected, err := result.Emit(frontend.NewWriter(&frames))
-	if err != nil {
+	if err := result.Emit(frontend.NewWriter(&frames)); err != nil {
 		return err
 	}
-	plan, err := json.Marshal(expected)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, frames.Bytes(), 0o600); err != nil {
-		return err
-	}
-	return os.WriteFile(path+".plan", plan, 0o600)
+	return os.WriteFile(path, frames.Bytes(), 0o600)
 }

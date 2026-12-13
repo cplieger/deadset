@@ -160,7 +160,7 @@ func (c *Core) Clone() *Core {
 	out.ends, out.edges, out.roots, out.cands = slices.Clone(c.ends), slices.Clone(c.edges), slices.Clone(c.roots), slices.Clone(c.cands)
 	out.details, out.conds, out.questions, out.unread = slices.Clone(c.details), slices.Clone(c.conds), slices.Clone(c.questions), slices.Clone(c.unread)
 	out.marks, out.notes, out.ints, out.coverage = slices.Clone(c.marks), slices.Clone(c.notes), slices.Clone(c.ints), slices.Clone(c.coverage)
-	out.expected, out.entries, out.userRoots, out.records = slices.Clone(c.expected), slices.Clone(c.entries), slices.Clone(c.userRoots), slices.Clone(c.records)
+	out.entries, out.userRoots, out.records = slices.Clone(c.entries), slices.Clone(c.userRoots), slices.Clone(c.records)
 	return &out
 }
 

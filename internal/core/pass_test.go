@@ -202,34 +202,30 @@ func TestAnOutsideReferenceWithholdsDS1501(t *testing.T) {
 	}
 }
 
-// A reading the plan expects and no front end reports, and a failed one,
-// hold their language's whole target; a declared consumer's does not.
+// A failed or missing target reading holds its language's whole target; a
+// declared consumer's does not.
 func TestALostReadingHoldsItsTarget(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name     string
-		failed   bool
+		state    graph.State
 		consumer bool
 		held     bool
 	}{
-		{"unreported", false, false, true},
-		{"failed", true, false, true},
-		{"consumer", false, true, false},
+		{"missing", graph.StateMissing, false, true},
+		{"failed", graph.StateFailed, false, true},
+		{"consumer", graph.StateFailed, true, false},
 	} {
 		a := newTF("go", "example.com/m/a", "linux-amd64")
 		dead := a.node(pkgA + "#dead")
 		a.cand(dead, "DS1002")
-		if c.failed {
-			a.coverage = []graph.CoverageEntry{
-				{Subject: graph.Text("example.com/m/a"), Configuration: graph.Text("linux-amd64"), State: graph.StateLoaded},
-				{Subject: graph.Text("example.com/m/b"), Configuration: graph.Text("linux-amd64"), State: graph.StateFailed, Class: graph.Text("type-check")},
-			}
+		lost := graph.CoverageEntry{Subject: graph.Text("example.com/m/b"), Configuration: graph.Text("linux-amd64"), State: c.state, Consumer: c.consumer}
+		if c.state == graph.StateFailed {
+			lost.Class = graph.Text("type-check")
 		}
+		a.coverage = []graph.CoverageEntry{{Subject: graph.Text("example.com/m/a"), Configuration: graph.Text("linux-amd64"), State: graph.StateLoaded}, lost}
 		core := New()
 		send(t, core, a)
-		if !c.failed {
-			core.Expect("go", "example.com/m/b", "linux-amd64", c.consumer)
-		}
 		r, err := core.Solve()
 		if err != nil {
 			t.Fatal(err)

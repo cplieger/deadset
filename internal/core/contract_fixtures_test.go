@@ -65,9 +65,6 @@ func TestTheGraphContractFixturesGiveTheirReports(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, e := range covered {
-				c.Expect(entry.Name(), e.Subject.Value, e.Configuration.Value, false)
-			}
 			c.Coverage(entry.Name(), covered)
 			r, err := c.Solve()
 			if err != nil {

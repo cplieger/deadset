@@ -175,7 +175,7 @@ func answer(t *testing.T, fixture *corpus.Fixture, language string) (*core.Resul
 	config := filepath.Join(dir, "deadset.json")
 	var r *core.Result
 	if language == string(vocab.TS) {
-		r, err = shadow.SolveFed(language, func(b *graph.Builder) error { return runWorker(t, dir, options, b) }, transfer+".plan", target, config)
+		r, err = shadow.SolveFed(language, func(b *graph.Builder) error { return runWorker(t, dir, options, b) }, target, config)
 	} else {
 		r, err = shadow.Solve(language, transfer, target, config)
 	}

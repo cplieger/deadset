@@ -88,8 +88,7 @@ func (f *finding) add(line int, confidence string, root, deletable bool) {
 }
 
 // Solve folds a transfer file, frames or for TypeScript one payload per
-// line, with its plan file beside it, into a core and solves it as SolveFed
-// does.
+// line, into a core and solves it as SolveFed does.
 func Solve(language, transfer, target, config string) (*core.Result, error) {
 	data, err := os.ReadFile(transfer)
 	if err != nil {
@@ -101,15 +100,14 @@ func Solve(language, transfer, target, config string) (*core.Result, error) {
 	} else if payloads, err = frontend.ReadTransfer(bytes.NewReader(data)); err != nil {
 		return nil, err
 	}
-	return SolveFed(language, func(b *graph.Builder) error { return frontend.Feed(b, payloads) }, transfer+".plan", target, config)
+	return SolveFed(language, func(b *graph.Builder) error { return frontend.Feed(b, payloads) }, target, config)
 }
 
-// SolveFed folds what feed sends a builder into a core, expects each
-// reading the plan file names, or each reading the transfer covers where
-// plan is empty, gives it the edges document of the target directory and,
+// SolveFed folds what feed sends a builder into a core with the coverage it
+// states, gives it the edges document of the target directory and,
 // for TypeScript, the roots cap the configuration file's ts.roots_complete
 // sets, as the host does, and solves it.
-func SolveFed(language string, feed func(*graph.Builder) error, plan, target, config string) (*core.Result, error) {
+func SolveFed(language string, feed func(*graph.Builder) error, target, config string) (*core.Result, error) {
 	c := core.New()
 	b := graph.NewBuilder(language, c.Fold)
 	if fed := feed(b); fed != nil {
@@ -120,26 +118,6 @@ func SolveFed(language string, feed func(*graph.Builder) error, plan, target, co
 		return nil, err
 	}
 	c.Coverage(language, covered)
-	var expected []struct {
-		Subject, Configuration string
-		Consumer               bool
-	}
-	if plan == "" {
-		for _, e := range covered {
-			c.Expect(language, e.Subject.Value, e.Configuration.Value, false)
-		}
-	} else {
-		data, err := os.ReadFile(plan)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(data, &expected); err != nil {
-			return nil, err
-		}
-	}
-	for _, e := range expected {
-		c.Expect(language, e.Subject, e.Configuration, e.Consumer)
-	}
 	if err := edgesOf(c, target); err != nil {
 		return nil, err
 	}

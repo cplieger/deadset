@@ -49,42 +49,34 @@ const (
 	reasonTestReference = "test-reference"
 )
 
-// Expectation is one reading the plan expects of the Go front end: a target
-// package or a declared consumer under one configuration.
-type Expectation struct {
-	Subject, Configuration string
-	Consumer               bool
-}
-
 // Emit writes the run's graph to sink beside the report: one fragment per
 // package under each configuration that compiles it, one empty fragment per
-// loaded consumer, then the coverage and End. It returns the readings the
-// plan expects, for the core's reconciliation.
-func (f *Findings) Emit(sink graph.Sink) ([]Expectation, error) {
+// loaded consumer, then the coverage and End.
+func (f *Findings) Emit(sink graph.Sink) error {
 	e := newEmission(f)
 	if err := e.readModules(); err != nil {
-		return nil, err
+		return err
 	}
 	if err := e.collect(); err != nil {
-		return nil, err
+		return err
 	}
 	for _, k := range e.order() {
 		if err := e.fragment(sink, e.frags[k]); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	coverage, expected := e.coverage()
+	coverage := e.coverage()
 	sent, err := e.artifacts(sink)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if sent {
 		coverage = append(coverage, graph.CoverageEntry{Subject: graph.Text(artifactsPackage), Configuration: graph.Bytes(e.f.Configurations[0].ID), State: graph.StateLoaded})
 	}
 	if err := sink.Coverage(0, 1, coverage); err != nil {
-		return nil, err
+		return err
 	}
-	return expected, sink.End()
+	return sink.End()
 }
 
 // fragKey is one fragment: a package, or a loaded consumer, under one
@@ -1272,19 +1264,17 @@ func (e *emission) listing(dir string) string {
 	return e.listings[dir]
 }
 
-// coverage is one loaded entry per fragment, and the readings the plan
-// expects. A declared consumer that does not load ends the run before any
+// coverage is one loaded entry per fragment, a loaded consumer's marked
+// consumer. A declared consumer that does not load ends the run before any
 // graph, as the missing-consumer setup failure.
-func (e *emission) coverage() ([]graph.CoverageEntry, []Expectation) {
+func (e *emission) coverage() []graph.CoverageEntry {
 	keys := e.order()
 	entries := make([]graph.CoverageEntry, 0, len(keys))
-	expected := make([]Expectation, 0, len(keys))
 	for _, k := range keys {
 		id := e.f.Configurations[k.config].ID
-		entries = append(entries, graph.CoverageEntry{Subject: graph.Bytes(k.pkg), Configuration: graph.Bytes(id), State: graph.StateLoaded})
-		expected = append(expected, Expectation{Subject: k.pkg, Configuration: id, Consumer: k.consumer})
+		entries = append(entries, graph.CoverageEntry{Subject: graph.Bytes(k.pkg), Configuration: graph.Bytes(id), State: graph.StateLoaded, Consumer: k.consumer})
 	}
-	return entries, expected
+	return entries
 }
 
 // findingsRow is what the evidence caps read of one finding.

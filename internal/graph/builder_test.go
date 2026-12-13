@@ -633,6 +633,19 @@ func sendPair(t *testing.T, ref string) error {
 	return b.End()
 }
 
+// A declared consumer's reading is loaded with no fragment of its own: its
+// uses may arrive as roots of target nodes.
+func TestAConsumerReadingNeedsNoFragment(t *testing.T) {
+	t.Parallel()
+	b := newBuilder()
+	if err := b.Coverage(0, 1, []CoverageEntry{{Subject: Text("consumer"), Configuration: Text("."), State: StateLoaded, Consumer: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.End(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestARemoteEndpointResolvesToANodeOfAnotherFragment(t *testing.T) {
 	t.Parallel()
 	if err := sendPair(t, "go://example.com/b#kept"); err != nil {

@@ -1035,6 +1035,13 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       coverage.push({ subject: fragment.path, configuration, state: "loaded" });
     }
   }
+  // A consumer's uses arrive as roots of target nodes, so its reading is the whole
+  // consumer, with no fragment of its own (graph.md, coverage).
+  const { declared, loaded } = input.boundary.consumers;
+  for (const id of [...new Set(declared)].sort(bytewise)) {
+    const state = loaded.includes(id) ? "loaded" : "missing";
+    coverage.push({ subject: id, configuration: ".", state, consumer: true });
+  }
   send({ type: "coverage", index: 0, total: 1, entries: coverage });
   send({ type: "end" });
   return { payloads };

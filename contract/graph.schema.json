@@ -458,7 +458,7 @@
       ]
     },
     "coverage_entry": {
-      "description": "The state of one expected reading.",
+      "description": "The state of one reading the front end was asked for.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -489,6 +489,10 @@
           "items": {
             "$ref": "#/$defs/string"
           }
+        },
+        "consumer": {
+          "description": "The reading is of a declared consumer, not of a target package.",
+          "type": "boolean"
         }
       },
       "required": [

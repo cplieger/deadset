@@ -20,7 +20,7 @@ A fragment is one package instance under one reading: a Go package as the go com
 - two equal records of one type in a fragment, so the counts count distinct records;
 - a candidate whose code has no row in Conditions, whose row is `host`, or whose condition is not that row's conjunction;
 - a remote endpoint naming a fragment the transfer does not hold, or a ref no node of that fragment carries, checked at `end`;
-- a coverage chunk out of its numbering, a reading with two entries, or a `loaded` reading that no complete fragment serves (its package under one of its configurations);
+- a coverage chunk out of its numbering, a reading with two entries, or a `loaded` target reading that no complete fragment serves (its package under one of its configurations); a declared consumer's uses may arrive as roots of target nodes, so its reading needs no fragment;
 - `end` before every coverage chunk arrived, or any record after `end`.
 
 ## Strings
@@ -47,7 +47,7 @@ A front end numbers its fragment's nodes from 0 in the canonical order: by the f
 | `mark` | An inline suppression directive: its text and position, the codes it names, its reason, and the nodes or candidates it binds. A declaration mark roots the nodes it binds at tier `mark`; a part mark withholds only the candidates it binds. |
 | `note` | A note about the run. |
 | `complete` | Closes the fragment with the count of each record type. |
-| `coverage` | After every fragment, the state of each reading the host expected: `loaded`, `empty`, `missing` or `failed` with its class. The chunks are numbered from 0 and each names the total. An expected reading with no state counts as `failed`. |
+| `coverage` | After every fragment, the state of each reading the front end was asked for, each target package and each declared consumer under each configuration: `loaded`, `empty`, `missing` or `failed` with its class, and `consumer` on a declared consumer's reading. The chunks are numbered from 0 and each names the total. A failed or missing target reading holds its language's whole target; a declared consumer's reading only sets the class of the exposed surface ([`analysis/confidence.md`](analysis/confidence.md)). |
 | `end` | Closes the transfer. |
 
 ## Facts

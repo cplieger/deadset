@@ -9,20 +9,15 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/run"
 )
 
-// writeGraph writes the run's graph transfer to path as frames, the
-// readings the plan expects to path.plan and how today's sweep holds each
-// declaration to path.decl, each one JSON array.
+// writeGraph writes the run's graph transfer to path as frames, and how
+// today's sweep holds each declaration to path.decl, one JSON array.
 func writeGraph(path string, found *run.Findings) (err error) {
 	out, err := os.Create(path)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, out.Close()) }()
-	expected, err := found.Emit(frontend.NewWriter(out))
-	if err != nil {
-		return err
-	}
-	if err := writeJSON(path+".plan", expected); err != nil {
+	if err := found.Emit(frontend.NewWriter(out)); err != nil {
 		return err
 	}
 	return writeJSON(path+".decl", found.Declarations())

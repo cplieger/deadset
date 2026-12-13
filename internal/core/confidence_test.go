@@ -25,7 +25,7 @@ func (f *tf) capNode(n uint32, class string) {
 	f.nodes[n].Caps = append(f.nodes[n].Caps, graph.Cap{Class: f.n(class), Row: f.n("name-literal")})
 }
 
-// solveWith folds the fragments, lets plan add expectations, then solves.
+// solveWith folds the fragments, lets plan add the host's records, then solves.
 func solveWith(t *testing.T, plan func(*Core), frags ...*tf) *Result {
 	t.Helper()
 	c := New()
@@ -51,25 +51,25 @@ func TestTheExposedSurfaceTakesItsConsumersClass(t *testing.T) {
 		case graph.StateLoaded:
 			u := newTF("go", "example.com/user", "linux-amd64")
 			u.node("go://example.com/user#main")
+			u.coverage = []graph.CoverageEntry{{Subject: u.key.Package, Configuration: u.configs[0], State: consumer, Consumer: true}}
 			return []*tf{f, u}
 		case graph.StateMissing:
 			f.coverage = []graph.CoverageEntry{
 				{Subject: f.key.Package, Configuration: f.configs[0], State: graph.StateLoaded},
-				{Subject: graph.Text("example.com/user"), Configuration: f.configs[0], State: consumer},
+				{Subject: graph.Text("example.com/user"), Configuration: f.configs[0], State: consumer, Consumer: true},
 			}
 		default:
 		}
 		return []*tf{f}
 	}
-	expect := func(c *Core) { c.Expect("go", "example.com/user", "linux-amd64", true) }
 	for _, tc := range []struct {
 		name  string
 		r     *Result
 		class vocab.Class
 	}{
 		{"no consumer", solve(t, build("")...), vocab.Possible},
-		{"consumer loaded", solveWith(t, expect, build(graph.StateLoaded)...), vocab.Certain},
-		{"consumer missing", solveWith(t, expect, build(graph.StateMissing)...), vocab.Probable},
+		{"consumer loaded", solve(t, build(graph.StateLoaded)...), vocab.Certain},
+		{"consumer missing", solve(t, build(graph.StateMissing)...), vocab.Probable},
 	} {
 		if got := confidences(tc.r)["API"]; got != tc.class {
 			t.Errorf("%s: the exposed declaration is %q, want %q", tc.name, got, tc.class)

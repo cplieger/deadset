@@ -449,7 +449,8 @@
       {
         "subject": "example.com/consumer",
         "configuration": "linux-amd64",
-        "state": "loaded"
+        "state": "loaded",
+        "consumer": true
       },
       {
         "subject": "example.com/lib",

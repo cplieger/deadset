@@ -37,7 +37,6 @@ type Core struct {
 	notes       []note
 	ints        []int
 	coverage    []coverage
-	expected    []expected
 	entries     []edgeEntry
 	userRoots   []userRoot
 	records     []record
@@ -187,11 +186,7 @@ type coverage struct {
 	language      int
 	subject       int
 	configuration int
-}
-
-type expected struct {
-	language, subject, configuration int
-	consumer                         bool
+	consumer      bool
 }
 
 // Fold takes one complete fragment; it is graph.NewBuilder's fold. The core
@@ -395,13 +390,6 @@ func (fd *folding) marks() {
 func (c *Core) Coverage(language string, entries []graph.CoverageEntry) {
 	lang := c.intern(graph.Text(language))
 	for _, e := range entries {
-		c.coverage = append(c.coverage, coverage{language: lang, subject: c.intern(e.Subject), configuration: c.intern(e.Configuration), state: e.State})
+		c.coverage = append(c.coverage, coverage{language: lang, subject: c.intern(e.Subject), configuration: c.intern(e.Configuration), state: e.State, consumer: e.Consumer})
 	}
-}
-
-// Expect is one reading the plan expects of language's front end: a target
-// package, or a declared consumer, under one configuration. A reading the
-// plan expects and no coverage entry states counts as failed.
-func (c *Core) Expect(language, subject, configuration string, consumer bool) {
-	c.expected = append(c.expected, expected{language: c.intern(graph.Text(language)), subject: c.intern(graph.Text(subject)), configuration: c.intern(graph.Text(configuration)), consumer: consumer})
 }

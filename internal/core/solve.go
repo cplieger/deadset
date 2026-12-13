@@ -481,9 +481,8 @@ func (r *Result) questionNodes(q *question) []int {
 }
 
 // lostReadings holds the whole target of each language with a target reading
-// that failed or is missing, the plan's expected readings with no state
-// included: the core cannot bound what such a reading could call, so it holds
-// everything a reading of that language could reach.
+// that failed or is missing: the core cannot bound what such a reading could
+// call, so it holds everything a reading of that language could reach.
 func (r *Result) lostReadings() {
 	c := r.c
 	r.lost = map[int]bool{}
@@ -500,8 +499,7 @@ func (r *Result) lostReadings() {
 	}
 }
 
-// reading is one reconciled reading: its state and whether the plan names it
-// a declared consumer.
+// reading is one reading's state and whether it is a declared consumer's.
 type reading struct {
 	state    graph.State
 	language int
@@ -509,31 +507,11 @@ type reading struct {
 	consumer bool
 }
 
-// readings reconciles the plan's expected readings with the reported
-// coverage: an expected reading with no reported state is failed, and a
-// reported one the plan did not expect keeps its state as a target reading.
+// readings is every reading the front ends' coverage states.
 func (r *Result) readings() []reading {
-	c := r.c
-	type key struct{ language, subject, configuration int }
-	reported := map[key]graph.State{}
-	for _, cv := range c.coverage {
-		reported[key{cv.language, cv.subject, cv.configuration}] = cv.state
-	}
-	var out []reading
-	planned := map[key]bool{}
-	for _, e := range c.expected {
-		k := key{e.language, e.subject, e.configuration}
-		planned[k] = true
-		state, ok := reported[k]
-		if !ok {
-			state = graph.StateFailed
-		}
-		out = append(out, reading{language: e.language, subject: e.subject, state: state, consumer: e.consumer})
-	}
-	for _, cv := range c.coverage {
-		if k := (key{cv.language, cv.subject, cv.configuration}); !planned[k] {
-			out = append(out, reading{language: cv.language, subject: cv.subject, state: cv.state})
-		}
+	out := make([]reading, 0, len(r.c.coverage))
+	for _, cv := range r.c.coverage {
+		out = append(out, reading{language: cv.language, subject: cv.subject, state: cv.state, consumer: cv.consumer})
 	}
 	return out
 }

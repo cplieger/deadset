@@ -25,6 +25,10 @@ type Input struct {
 	// Scope is the scope document the front end reads, and Config its
 	// configuration, each encoded as the host would write it to a file.
 	Scope, Config []byte
+
+	// Languages is every language the run analyzes, which decides whether
+	// generated code for a language is read.
+	Languages []vocab.Language
 }
 
 // Registry is every front end the host runs, at most one per language.

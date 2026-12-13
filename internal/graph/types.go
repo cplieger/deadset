@@ -597,12 +597,13 @@ type Counts struct {
 	Notes       uint32 `json:"notes"`
 }
 
-// CoverageEntry is the state of one expected reading: a target package or a
-// declared consumer under one configuration.
+// CoverageEntry is the state of one reading the front end was asked for: a
+// target package, or a declared consumer, under one configuration.
 type CoverageEntry struct {
 	Subject       Str   `json:"subject"`
 	Configuration Str   `json:"configuration"`
 	State         State `json:"state"`
 	Class         Str   `json:"class,omitzero"`
 	Paths         []Str `json:"paths,omitempty"`
+	Consumer      bool  `json:"consumer,omitzero"`
 }

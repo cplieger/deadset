@@ -51,8 +51,7 @@ func (*FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.Sink
 	if err != nil {
 		return err
 	}
-	_, err = found.Emit(out)
-	return err
+	return found.Emit(out)
 }
 
 // request is the run the Input asks for: the scope document read from the

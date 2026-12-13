@@ -132,7 +132,8 @@ func (b *Builder) Fragment(f *Fragment) (FragmentBuilder, error) {
 
 // Coverage takes chunk index of the total chunks of the coverage table, after
 // every fragment. Each reading has one entry, and a loaded reading names a
-// package and configuration a complete fragment of the transfer serves.
+// package and configuration a complete fragment of the transfer serves, a
+// declared consumer's excepted: its uses may arrive as roots of target nodes.
 func (b *Builder) Coverage(index, total uint32, entries []CoverageEntry) error {
 	switch {
 	case b.err != nil:
@@ -171,7 +172,7 @@ func (b *Builder) coverageEntry(e *CoverageEntry) error {
 	if b.covered[key] {
 		return b.refuse("coverage", "reading %q %q has two entries", e.Subject.Value, e.Configuration.Value)
 	}
-	if e.State == StateLoaded && !b.served[key] {
+	if e.State == StateLoaded && !e.Consumer && !b.served[key] {
 		return b.refuse("coverage", "reading %q %q is loaded, and no complete fragment serves it", e.Subject.Value, e.Configuration.Value)
 	}
 	b.covered[key] = true
