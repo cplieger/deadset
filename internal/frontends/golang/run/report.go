@@ -3,7 +3,6 @@ package run
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
@@ -11,6 +10,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/report"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Self is what the analyzer states about itself in every document it writes.
@@ -189,6 +189,11 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 		return nil, err
 	}
 	notes = append(notes, f.unreadNotes()...)
+	unsupported, err := f.unsupportedNotes()
+	if err != nil {
+		return nil, err
+	}
+	notes = append(notes, unsupported...)
 	items := []graph.ReportItem{{Target: &graph.ReportTarget{Kind: target.Kind, Identity: target.Identity}}}
 	for _, c := range configurationsReported(f.Configurations) {
 		items = append(items, graph.ReportItem{Configuration: &c})
@@ -219,6 +224,36 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 	return items, nil
 }
 
+// bindingUnsupportedMessage is merge.md's text of a binding-unsupported note.
+const bindingUnsupportedMessage = "the generator of this file is outside every supported version or option set, so no declaration of it binds"
+
+// unsupportedNotes is one binding-unsupported note per generated file any
+// configuration compiles whose generator row's cell is unsupported, once per
+// path. The host keeps them only where a schema language is analyzed.
+func (l *Loaded) unsupportedNotes() ([]report.Note, error) {
+	unsupported := map[string]bool{}
+	rows := vocab.GeneratorRows()
+	for i := range rows {
+		unsupported[rows[i].ID] = rows[i].Cell == "unsupported"
+	}
+	var out []report.Note
+	seen := map[string]bool{}
+	for i := range l.loads.Len() {
+		one, err := l.loads.At(i)
+		if err != nil {
+			return nil, err
+		}
+		generated := one.Facts.Generated()
+		for j := range generated {
+			if g := &generated[j]; unsupported[g.Generator] && !seen[g.Path] {
+				seen[g.Path] = true
+				out = append(out, report.Note{Kind: report.NoteKindBindingUnsupported, Path: g.Path, Message: bindingUnsupportedMessage})
+			}
+		}
+	}
+	return out, nil
+}
+
 // consumersFromRoot is every consumer the load answered, at its directory
 // relative to the target root, as every path of the graph is, which climbs
 // out of it with `..` where the consumer sits beside the target.
@@ -228,15 +263,12 @@ func (l *Loaded) consumersFromRoot() ([]report.LoadedConsumer, error) {
 		held = l.loads.outlines[0].consumers
 	}
 	named := make([]report.LoadedConsumer, len(held))
+	root := scope.RootOf(l.Root)
 	for i := range held {
 		if i >= len(l.Declared) {
 			return nil, fmt.Errorf("the load answered %d consumers and the scope declared %d", len(held), len(l.Declared))
 		}
-		path, err := filepath.Rel(l.Root, l.Declared[i].Path)
-		if err != nil {
-			return nil, err
-		}
-		named[i] = report.LoadedConsumer{ID: held[i], Path: filepath.ToSlash(path)}
+		named[i] = report.LoadedConsumer{ID: held[i], Path: root.Rel(l.Declared[i].Path)}
 	}
 	return named, nil
 }

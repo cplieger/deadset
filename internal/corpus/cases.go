@@ -3,6 +3,7 @@ package corpus
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -32,11 +33,11 @@ type Case struct {
 	Description   string              `json:"description"`
 	Pending       string              `json:"pending"`
 	Interrupt     string              `json:"interrupt"`
-	ReportFile    string              `json:"report_file"`
 	Products      []string            `json:"products"`
 	Argv          []string            `json:"argv"`
 	Stubs         []string            `json:"stubs"`
 	Expect        CaseOutcome         `json:"expect"`
+	Worker        bool                `json:"worker"`
 }
 
 // CaseOutcome is what a case's run must end with; a member it omits is not
@@ -63,8 +64,9 @@ type CaseResult struct {
 
 // RunCases runs every command-line vector of the vectors tree that names the
 // product through the product's command line, each in a fresh copy of its tree. A
-// case listing stubs needs the go command, which builds the stub program once.
-func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer Analyzer) ([]CaseResult, error) {
+// case listing stubs needs the go command, which builds the stub program once,
+// and a case that starts the worker is skipped where the analyzer has none.
+func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer *Analyzer) ([]CaseResult, error) {
 	entries, err := fs.ReadDir(vectors, casesDir)
 	if err != nil {
 		return nil, err
@@ -81,6 +83,10 @@ func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer Analy
 			return nil, err
 		}
 		if !slices.Contains(c.Products, product) {
+			continue
+		}
+		if c.Worker && !analyzer.Worker {
+			results = append(results, CaseResult{Case: entry.Name(), Result: Skipped, Message: "the case starts the JavaScript worker, and none is installed"})
 			continue
 		}
 		message, err := runCase(ctx, vectors, entry.Name(), c, product, analyzer, stubs)
@@ -114,7 +120,7 @@ func readCase(vectors fs.FS, name string) (*Case, error) {
 
 // runCase runs one case as many times as it repeats and returns the first way a
 // run departs from the outcome, or "".
-func runCase(ctx context.Context, vectors fs.FS, name string, c *Case, product string, analyzer Analyzer, stubs *stubBuild) (string, error) {
+func runCase(ctx context.Context, vectors fs.FS, name string, c *Case, product string, analyzer *Analyzer, stubs *stubBuild) (string, error) {
 	argv := c.Argv
 	if own, ok := c.ArgvByProduct[product]; ok {
 		argv = own
@@ -128,7 +134,7 @@ func runCase(ctx context.Context, vectors fs.FS, name string, c *Case, product s
 	return "", nil
 }
 
-func runOnce(ctx context.Context, vectors fs.FS, name string, c *Case, argv []string, analyzer Analyzer, stubs *stubBuild) (string, error) {
+func runOnce(ctx context.Context, vectors fs.FS, name string, c *Case, argv []string, analyzer *Analyzer, stubs *stubBuild) (string, error) {
 	dir, err := os.MkdirTemp("", "deadset-case-")
 	if err != nil {
 		return "", err
@@ -149,22 +155,23 @@ func runOnce(ctx context.Context, vectors fs.FS, name string, c *Case, argv []st
 	}
 	replace := strings.NewReplacer("@TARGET@", target, "@OUT@", out)
 	args := make([]string, len(argv))
-	report := replace.Replace(c.ReportFile)
+	report := ""
 	for i, arg := range argv {
 		args[i] = replace.Replace(arg)
 		if file, ok := strings.CutPrefix(args[i], "--report="); ok {
 			report = file
 		}
 	}
-	analyzer.Env = slices.Clone(analyzer.Env)
+	own := *analyzer
+	own.Env = slices.Clone(analyzer.Env)
 	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
-		analyzer.Env = append(analyzer.Env, name+"="+replace.Replace(c.Env[name]))
+		own.Env = append(own.Env, name+"="+replace.Replace(c.Env[name]))
 	}
-	stdout, stderr, code, err := invoke(ctx, analyzer, target, replace.Replace(c.Interrupt), args...)
+	stdout, stderr, code, err := invoke(ctx, &own, target, replace.Replace(c.Interrupt), args...)
 	if err != nil {
 		return "", err
 	}
-	held := outcomeDifference(&c.Expect, code, string(stdout), stderr, report)
+	held := outcomeDifference(&c.Expect, code, stdout, stderr, report)
 	if c.Expect.StdoutJSON != nil {
 		held = append(held, documentDifference(stdout, c.Expect.StdoutJSON, replace)...)
 	}
@@ -209,8 +216,9 @@ func copyTree(vectors fs.FS, root, dir string, c *Case, program string) error {
 	})
 }
 
-// outcomeDifference is every way one run departs from the outcome.
-func outcomeDifference(want *CaseOutcome, code int, stdout, stderr, report string) []string {
+// outcomeDifference is every way one run departs from the outcome. The
+// report is the file report names, or standard output where it names none.
+func outcomeDifference(want *CaseOutcome, code int, stdout []byte, stderr, report string) []string {
 	var held []string
 	if code != want.Exit {
 		held = append(held, fmt.Sprintf("exit %d, want %d (stderr %q)", code, want.Exit, strings.TrimSpace(stderr)))
@@ -224,12 +232,20 @@ func outcomeDifference(want *CaseOutcome, code int, stdout, stderr, report strin
 		}
 	}
 	for _, text := range want.StdoutContains {
-		if !strings.Contains(stdout, text) {
-			held = append(held, fmt.Sprintf("stdout %q holds no %q", strings.TrimSpace(stdout), text))
+		if !strings.Contains(string(stdout), text) {
+			held = append(held, fmt.Sprintf("stdout %q holds no %q", strings.TrimSpace(string(stdout)), text))
 		}
 	}
-	if report != "" {
-		held = append(held, reportDifference(want, report)...)
+	switch {
+	case report != "":
+		data, err := os.ReadFile(report)
+		held = append(held, reportDifference(want, data, err)...)
+	case want.Report != "" || want.FindingPaths != nil || want.FindingSymbols != nil:
+		var err error
+		if len(stdout) == 0 {
+			err = errors.New("standard output is empty")
+		}
+		held = append(held, reportDifference(want, stdout, err)...)
 	}
 	return held
 }
@@ -293,11 +309,10 @@ func contentDifference(file string, texts []string) []string {
 	return held
 }
 
-// reportDifference holds the report file the invocation names to the outcome:
-// present and a report schema instance or absent, and its findings' paths and
-// symbol names in order.
-func reportDifference(want *CaseOutcome, report string) []string {
-	data, err := os.ReadFile(report)
+// reportDifference holds the report the run wrote, data or the error reading
+// it, to the outcome: present and a report schema instance or absent, and its
+// findings' paths and symbol names in order.
+func reportDifference(want *CaseOutcome, data []byte, err error) []string {
 	switch {
 	case want.Report == reportAbsent && err == nil:
 		return []string{"a report was written, want none"}

@@ -1,4 +1,7 @@
 {
   "name": "@example/web",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@example/gen": "1.0.0"
+  }
 }

@@ -73,9 +73,6 @@ prepare_sides() {
         rm -rf "$out/head"
         mkdir -p "$out/head/bin"
         (cd "$repo" && go build -o "$out/head/bin/deadset" ./cmd/deadset)
-        if [ -d "$repo/cmd/deadset-go" ]; then
-          (cd "$repo" && go build -o "$out/head/bin/deadset-go" ./cmd/deadset-go)
-        fi
         pack_js "$repo/internal/frontends/js/npm" "$out/head"
         { echo "candidate $candidate" && "$here/ci-steps.sh" identity --unpublished "$out/head"; } >"$out/head/identity"
         ;;
@@ -141,6 +138,17 @@ nested_of() {
 side_dir() {
   case "$1" in
     trio | head | prev) printf '%s\n' "$out/$1" ;;
+    *) die "unknown side $1" ;;
+  esac
+}
+
+# How a side is invoked: the trio writes a run directory, the head the report
+# on stdout, and prev as its pair manifest records.
+side_form() {
+  case "$1" in
+    trio) echo run-dir ;;
+    head) echo stdout ;;
+    prev) jq -r .invocation "$here/pairs/$prev_tag.json" ;;
     *) die "unknown side $1" ;;
   esac
 }
@@ -212,7 +220,7 @@ run_repo_leg() {
   for s in "${side_list[@]}"; do
     rm -rf "${dir:?}/$s".*
     "$measure" exec --dir "$dir" --side "$s" -- \
-      "$here/ci-steps.sh" analyze --side "$(side_dir "$s")" --root "$root" --target "$target" --leg "$leg" --out "$dir/$s.d" \
+      "$here/ci-steps.sh" analyze --side "$(side_dir "$s")" --form "$(side_form "$s")" --root "$root" --target "$target" --leg "$leg" --out "$dir/$s.d" \
       >"$dir/$s.log" 2>&1 || true
     flatten "$dir" "$s"
     effective=default
@@ -252,14 +260,30 @@ run_corpus_one() {
   done <"$fixture_dir/options"
   run="$(mktemp -d)"
   rc=0
-  (cd "$fixture_dir" \
-    && PATH="$(side_dir "$s")/bin:$(side_dir "$s")/js/bin:$go_dir:$node_dir:/usr/bin:/bin" GOOS=linux GOARCH=amd64 \
-      "$measure" exec --dir "$dir" --side "$s" -- \
-      deadset analyze "${opts[@]}" "--languages=$language" "--run-dir=$run/run" --formats=text,sarif --exit-code=on \
-      >"$dir/$s.text" 2>"$dir/$s.log") || rc=$?
+  if [ "$(side_form "$s")" = stdout ]; then
+    # The report on stdout, then the command ci runs, whose text, SARIF and
+    # exit are the side's.
+    (cd "$fixture_dir" \
+      && PATH="$(side_dir "$s")/bin:$(side_dir "$s")/js/bin:$go_dir:$node_dir:/usr/bin:/bin" GOOS=linux GOARCH=amd64 \
+        deadset analyze "${opts[@]}" "--languages=$language" --formats=json --exit-code=on \
+        >"$run/report.json" 2>"$dir/$s.json.log") || true
+    (cd "$fixture_dir" \
+      && PATH="$(side_dir "$s")/bin:$(side_dir "$s")/js/bin:$go_dir:$node_dir:/usr/bin:/bin" GOOS=linux GOARCH=amd64 \
+        "$measure" exec --dir "$dir" --side "$s" -- \
+        deadset analyze "${opts[@]}" "--languages=$language" --formats=text,sarif "--sarif=$run/report.sarif" --exit-code=on \
+        >"$dir/$s.text" 2>"$dir/$s.log") || rc=$?
+    [ -s "$run/report.json" ] && cp "$run/report.json" "$dir/$s.json"
+    [ -f "$run/report.sarif" ] && cp "$run/report.sarif" "$dir/$s.sarif"
+  else
+    (cd "$fixture_dir" \
+      && PATH="$(side_dir "$s")/bin:$(side_dir "$s")/js/bin:$go_dir:$node_dir:/usr/bin:/bin" GOOS=linux GOARCH=amd64 \
+        "$measure" exec --dir "$dir" --side "$s" -- \
+        deadset analyze "${opts[@]}" "--languages=$language" "--run-dir=$run/run" --formats=text,sarif --exit-code=on \
+        >"$dir/$s.text" 2>"$dir/$s.log") || rc=$?
+    [ -f "$run/run/report.json" ] && cp "$run/run/report.json" "$dir/$s.json"
+    [ -f "$run/run/report.json.sarif" ] && cp "$run/run/report.json.sarif" "$dir/$s.sarif"
+  fi
   [ -f "$dir/$s.exit" ] || echo "$rc" >"$dir/$s.exit"
-  [ -f "$run/run/report.json" ] && cp "$run/run/report.json" "$dir/$s.json"
-  [ -f "$run/run/report.json.sarif" ] && cp "$run/run/report.json.sarif" "$dir/$s.sarif"
   # Each analyzer's own report is what the corpus runner answers a fixture
   # with, and the only report a run refused after the analyzers ran leaves.
   for f in "$run"/run/report.deadset-*.json; do
@@ -274,8 +298,8 @@ run_corpus_one() {
   rm -rf "$run"
   identity "$dir" "$s" "$digest" "$central" none "$leg $(jq -c '[.analysis.min_confidence, .reporters.max_findings]' "$central")"
 }
-export -f run_corpus_one side_dir identity die
-export out candidate measure go_dir node_dir
+export -f run_corpus_one side_dir side_form identity die
+export out candidate measure go_dir node_dir here prev_tag
 
 run_corpus() {
   local fixture language digest leg s

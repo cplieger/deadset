@@ -1,5 +1,5 @@
 {
-  "description": "A tree whose only JavaScript files sit in a directory the TypeScript row of languages.json skips, or carry a name one of its skipped_files patterns matches, puts no language in scope, because its analyzer forms no program from such files: the run holds no program and ends with exit code 3 and the setup failure no-program, whether deadset or the TypeScript analyzer alone runs it.",
+  "description": "A tree whose only JavaScript files sit in a directory the TypeScript row of languages.json skips, or carry a name one of its skipped_files patterns matches, puts no language in scope, because its front end forms no program from such files: the run holds no program and ends with exit code 3 and the setup failure no-program, whether deadset or the TypeScript front end alone runs it.",
   "products": [
     "deadset",
     "deadset-ts"

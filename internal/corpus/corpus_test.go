@@ -85,7 +85,7 @@ func answerFixture(t *testing.T, fixture, language string) {
 		analyzer.Command = []string{command}
 	}
 	options := corpus.Options{Fixtures: []string{fixture}, Scratch: t.TempDir()}
-	results, err := corpus.Run(t.Context(), contract.Corpus(), analyzer, options)
+	results, err := corpus.Run(t.Context(), contract.Corpus(), &analyzer, options)
 	if err != nil {
 		t.Fatalf("corpus.Run = %v", err)
 	}

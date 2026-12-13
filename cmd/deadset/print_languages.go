@@ -10,8 +10,8 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/host/run"
 	"github.com/cplieger/deadset/v2/internal/plan"
-	"github.com/cplieger/deadset/v2/internal/run"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 

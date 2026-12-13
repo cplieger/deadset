@@ -37,12 +37,14 @@ type seed struct {
 // Result is a solved run: every node's facts with their tiers and
 // predecessors, read by the candidates, components and confidence.
 type Result struct {
-	c         *Core
-	lost      map[int]bool
-	byKey     map[[3]int]int
-	refIndex  map[int][]int
-	boundary  *boundaries
-	stale     []int
+	c        *Core
+	lost     map[int]bool
+	byKey    map[[3]int]int
+	refIndex map[int][]int
+	boundary *boundaries
+	stale    []int
+	// paired is each node an edges-file entry names as a side.
+	paired    map[int]bool
 	unmatched []int
 	predItem  []int
 	tier      []uint8
@@ -92,7 +94,7 @@ func (c *Core) solve(reverse bool) (*Result, error) {
 // index builds the fragment key, ref and exposed-surface indexes.
 func (r *Result) index() {
 	c := r.c
-	r.byKey, r.refIndex = map[[3]int]int{}, map[int][]int{}
+	r.byKey, r.refIndex, r.paired = map[[3]int]int{}, map[int][]int{}, map[int]bool{}
 	for i, f := range c.frags {
 		r.byKey[[3]int{f.language, f.pkg, f.reading}] = i
 	}

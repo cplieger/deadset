@@ -1,3 +1,12 @@
+// Command target reads a field of a generated message.
 package main
 
-func main() {}
+import (
+	"fmt"
+
+	v1 "example.com/target/gen/v1"
+)
+
+func main() {
+	fmt.Println((&v1.PingRequest{Number: 1}).GetNumber())
+}

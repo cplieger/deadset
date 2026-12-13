@@ -288,6 +288,8 @@ install_analyzer() {
     install:deadset-go) install_pinned github.com/cplieger/deadset-go/v2/cmd/deadset-go "$DEADSET_GO_VERSION" ;;
     install:deadset-ts) npm install --global --ignore-scripts --no-audit --no-fund "$TRIO_TS_TARBALL" ;;
     check:*) command -v "$1" >/dev/null || die "the side has no $1 on PATH" ;;
+    check-host:deadset-go) ;;
+    check-host:deadset-ts) command -v "$1" >/dev/null || die "the side has no $1 on PATH" ;;
     *) die "unknown analyzer $1" ;;
   esac
 }
@@ -391,11 +393,15 @@ cmd_identity() {
 }
 
 parse_common() {
-  side="" root="." target="." leg="defaults" out=""
+  side="" form="run-dir" root="." target="." leg="defaults" out=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --side)
         side=$2
+        shift 2
+        ;;
+      --form)
+        form=$2
         shift 2
         ;;
       --root)
@@ -441,9 +447,30 @@ cmd_central() {
   cat "$out_work/central.json"
 }
 
+# The dead code step of a side that writes the report on stdout: the report
+# alone, then the command ci runs after the switch, whose text, SARIF and exit
+# are the side's, laid out as step_dead_code lays out its run directory.
+step_dead_code_stdout() (
+  set -euo pipefail
+  mkdir -p "$WORK/run"
+  deadset analyze --target=. --central="$WORK/central.json" --formats=json \
+    --exit-code="$EXIT_CODE" >"$WORK/run/report.json" 2>"$WORK/json.err" || true
+  [ -s "$WORK/run/report.json" ] || rm -f "$WORK/run/report.json"
+  rc=0
+  deadset analyze --target=. --central="$WORK/central.json" --formats=text,sarif \
+    --sarif="$WORK/run/report.json.sarif" --exit-code="$EXIT_CODE" || rc=$?
+  printf '%s\n' "$rc" >"$WORK/analyze.exit"
+  [ "$rc" -eq 0 ]
+)
+
 cmd_analyze() {
-  local side_dir rc
+  local side_dir rc install=check step=step_dead_code
   parse_common "$@"
+  case "$form" in
+    run-dir) ;;
+    stdout) install=check-host step=step_dead_code_stdout ;;
+    *) die "unknown form $form" ;;
+  esac
   case "$side" in
     "") die "analyze needs --side" ;;
     trio) side_dir=$TRIO_DIR ;;
@@ -465,9 +492,9 @@ cmd_analyze() {
     if [ -n "$out" ]; then echo no-program >"$out/exit"; fi
     return 0
   fi
-  (cd "$root/$target" && INSTALL_MODE=check GO="$out_go" TS="$out_ts" GO_DIRS="$out_go_dirs" NPM_DIRS="$out_npm_dirs" step_install_deps) >&2
+  (cd "$root/$target" && INSTALL_MODE="$install" GO="$out_go" TS="$out_ts" GO_DIRS="$out_go_dirs" NPM_DIRS="$out_npm_dirs" step_install_deps) >&2
   rc=0
-  (cd "$root/$target" && TARGET="$target" EXIT_CODE=on WORK="$out_work" NPM_DIRS="$out_npm_dirs" step_dead_code) >"$out_work/text" || rc=$?
+  (cd "$root/$target" && TARGET="$target" EXIT_CODE=on WORK="$out_work" NPM_DIRS="$out_npm_dirs" "$step") >"$out_work/text" || rc=$?
   if [ -n "$out" ]; then
     (cd "$root/$target" && deadset print-config --target=. --central="$out_work/central.json") >"$out/print-config.json" || true
     cp "$out_work/text" "$out/text"
@@ -486,7 +513,7 @@ usage() {
 usage: ci-steps.sh install-trio DIR
        ci-steps.sh identity [--unpublished] DIR
        ci-steps.sh central [--root R] [--target T] [--leg defaults|possible|cap1]
-       ci-steps.sh analyze --side trio|DIR [--root R] [--target T] [--leg L] [--out O]
+       ci-steps.sh analyze --side trio|DIR [--form run-dir|stdout] [--root R] [--target T] [--leg L] [--out O]
 EOF
   exit 2
 }

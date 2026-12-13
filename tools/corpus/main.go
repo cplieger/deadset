@@ -88,7 +88,7 @@ func runCorpus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		return 2
 	}
 	options := corpus.Options{Fixtures: fixtures, Jobs: *jobs}
-	results, err := corpus.Run(ctx, contract.Corpus(), corpus.Analyzer{Command: set.Args(), Language: *language}, options)
+	results, err := corpus.Run(ctx, contract.Corpus(), &corpus.Analyzer{Command: set.Args(), Language: *language}, options)
 	if err != nil {
 		fmt.Fprintln(stderr, "deadset-corpus:", err)
 		return 3
@@ -137,7 +137,7 @@ func cases(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		set.Usage()
 		return 2
 	}
-	results, err := corpus.RunCases(ctx, contract.Vectors(), *product, corpus.Analyzer{Command: set.Args()})
+	results, err := corpus.RunCases(ctx, contract.Vectors(), *product, &corpus.Analyzer{Command: set.Args()})
 	if err != nil {
 		fmt.Fprintln(stderr, "deadset-corpus:", err)
 		return 3

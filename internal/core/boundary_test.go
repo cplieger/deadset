@@ -258,6 +258,31 @@ func TestAnEdgesEntryHoldsEachSideFromTheOther(t *testing.T) {
 	}
 }
 
+// An edges-file side is used from outside its package by the other side, so
+// a live export only its own package also uses is not unnecessarily exposed.
+func TestAnEdgesSideIsNoUnnecessaryExport(t *testing.T) {
+	t.Parallel()
+	g := newTF("go", "example.com/m/a", "linux-amd64")
+	exported := g.node(pkgA + "#Exported")
+	main := g.node(pkgA + "#main")
+	g.root(main, graph.TierCaller, graph.FactReached)
+	g.edge(main, exported)
+	g.cand(exported, "DS1501")
+	if p, _ := published(t, solve(t, g), "DS1501", pkgA+"#Exported"); !p {
+		t.Fatal("Setup: an export only its own package uses is not reported")
+	}
+	g = newTF("go", "example.com/m/a", "linux-amd64")
+	exported = g.node(pkgA + "#Exported")
+	main = g.node(pkgA + "#main")
+	g.root(main, graph.TierCaller, graph.FactReached)
+	g.edge(main, exported)
+	g.cand(exported, "DS1501")
+	r := solveWith(t, func(c *Core) { c.EdgesEntry("pair", pkgA+"#Exported", "ts://@example/web/src/a.ts#Exported") }, g)
+	if p, _ := published(t, r, "DS1501", pkgA+"#Exported"); p {
+		t.Error("an edges-file side is reported as unnecessarily exported")
+	}
+}
+
 // An explanation through an edges-file entry names its edge-side role, both
 // where the other side holds it and where the other side is absent.
 func TestExplainNamesTheEdgeSideRole(t *testing.T) {

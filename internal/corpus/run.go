@@ -45,6 +45,10 @@ type Analyzer struct {
 	Language  string
 	Env       []string
 	Command   []string
+	// Worker reports that the product's JavaScript worker is installed where
+	// the run finds it; a command-line case that starts the worker is skipped
+	// without one.
+	Worker bool
 }
 
 // Options narrow and shape one run.
@@ -80,7 +84,7 @@ func fixtureError(format string, args ...any) error {
 // language through the analyzer's command line, in two phases, and returns the
 // results. An error means the run itself could not proceed; a fixture the runner
 // could not complete is a failed row.
-func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*Results, error) {
+func Run(ctx context.Context, fsys fs.FS, analyzer *Analyzer, options Options) (*Results, error) {
 	doc, err := ReadDocument(fsys)
 	if err != nil {
 		return nil, err
@@ -89,7 +93,7 @@ func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*
 	if err != nil {
 		return nil, err
 	}
-	r := &runner{analyzer: analyzer, options: options, rows: map[string]bool{}}
+	r := &runner{analyzer: *analyzer, options: options, rows: map[string]bool{}}
 	for _, kind := range doc.SubjectShapes.Row {
 		r.rows[kind] = true
 	}
@@ -143,7 +147,7 @@ func selectFixtures(fsys fs.FS, doc *Document, language string, named []string) 
 // its standard error and its exit code; err is a failure to run it at all. A
 // non-empty interrupt is a path: once a file is there, the run is sent an
 // interrupt.
-func invoke(ctx context.Context, analyzer Analyzer, dir, interrupt string, args ...string) (stdout []byte, stderr string, code int, err error) {
+func invoke(ctx context.Context, analyzer *Analyzer, dir, interrupt string, args ...string) (stdout []byte, stderr string, code int, err error) {
 	if analyzer.InProcess != nil {
 		running, cancel := context.WithCancel(ctx)
 		defer cancel()
@@ -590,7 +594,7 @@ func (r *runner) analyze(ctx context.Context, at *scratch, phase string, withRet
 	if !withRetained {
 		return held, nil
 	}
-	out, stderr, code, err := invoke(ctx, r.analyzer, at.dir, "", append([]string{"print-retained"}, at.options()...)...)
+	out, stderr, code, err := invoke(ctx, &r.analyzer, at.dir, "", append([]string{"print-retained"}, at.options()...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -615,7 +619,7 @@ func (r *runner) report(ctx context.Context, at *scratch, phase string, into *an
 	if asked {
 		args = append(args, "--facts="+factsName)
 	}
-	_, stderr, code, err := invoke(ctx, r.analyzer, at.dir, "", args...)
+	_, stderr, code, err := invoke(ctx, &r.analyzer, at.dir, "", args...)
 	if err != nil {
 		return err
 	}
@@ -649,7 +653,7 @@ func (r *runner) report(ctx context.Context, at *scratch, phase string, into *an
 // its report and exit code to those the run with it gave.
 func (r *runner) sameWithoutFacts(ctx context.Context, at *scratch, written []byte, code int) error {
 	name := filepath.Join(at.dir, "without-facts.report.json")
-	_, _, plainCode, err := invoke(ctx, r.analyzer, at.dir, "", append([]string{verbAnalyze}, append(at.options(), "--report="+name)...)...)
+	_, _, plainCode, err := invoke(ctx, &r.analyzer, at.dir, "", append([]string{verbAnalyze}, append(at.options(), "--report="+name)...)...)
 	if err != nil {
 		return err
 	}
@@ -707,7 +711,7 @@ func positionSite(position string) (lineSite, error) {
 // setupFixture answers a fixture whose run must end with a setup failure.
 func (r *runner) setupFixture(ctx context.Context, at *scratch, name string, want *SetupFailure) (FixtureResult, error) {
 	report := filepath.Join(at.dir, "first.report.json")
-	_, stderr, code, err := invoke(ctx, r.analyzer, at.dir, "", append([]string{verbAnalyze}, append(at.options(), "--report="+report)...)...)
+	_, stderr, code, err := invoke(ctx, &r.analyzer, at.dir, "", append([]string{verbAnalyze}, append(at.options(), "--report="+report)...)...)
 	if err != nil {
 		return FixtureResult{}, err
 	}

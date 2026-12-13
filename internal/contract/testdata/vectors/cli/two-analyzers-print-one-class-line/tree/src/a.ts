@@ -1,2 +1,3 @@
-import "./gen/one";
-import "./gen/two";
+import { one } from "@example/gen";
+
+export const a = one;

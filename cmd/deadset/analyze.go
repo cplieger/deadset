@@ -1,25 +1,31 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
+	"github.com/cplieger/deadset/v2/internal/frontends/js"
+	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/host/render"
+	"github.com/cplieger/deadset/v2/internal/host/run"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/run"
 	"github.com/cplieger/deadset/v2/internal/scope"
-	"github.com/cplieger/deadset/v2/internal/source"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -27,17 +33,18 @@ import (
 const (
 	scopeOption    = "scope"
 	templateOption = "template"
+	sarifOption    = "sarif"
 )
 
 // analyzeFlags is what one analyze command line asked for.
 type analyzeFlags struct {
 	*command
-	set                                          *flag.FlagSet
-	target, scopePath, central, runDir, template string
-	exitCode                                     onOff
+	set                                         *flag.FlagSet
+	target, scopePath, central, template, sarif string
+	exitCode, baselineWrite                     onOff
 }
 
-// onOff is the value of --exit-code.
+// onOff is the value of a switch option.
 type onOff bool
 
 func (o *onOff) String() string {
@@ -56,23 +63,24 @@ func (o *onOff) Set(value string) error {
 	return fmt.Errorf("%q is not a value: the values are on and off", value)
 }
 
-// bindAnalyze binds the analyze verb, which analyzes the target with every
-// analyzer the provider list holds for a language in scope, merges their
-// reports and returns the verdict of the merged report.
+// bindAnalyze binds the analyze verb, which analyzes the target with the
+// front end of every language in scope and returns the verdict of the
+// report.
 func (c *command) bindAnalyze(set *flag.FlagSet) runner {
 	a := &analyzeFlags{command: c, set: set, exitCode: true}
 	set.StringVar(&a.target, "target", ".", "")
 	set.StringVar(&a.scopePath, scopeOption, "", "")
 	set.StringVar(&a.central, "central", "", "")
-	set.StringVar(&a.runDir, "run-dir", "", "")
 	set.StringVar(&a.template, templateOption, "", "")
+	set.StringVar(&a.sarif, sarifOption, "", "")
+	set.Var(&a.baselineWrite, "baseline-write", "")
 	set.Var(&a.exitCode, "exit-code", "")
 	return a.analyze
 }
 
-// analyze reads what the command line names, runs the analysis, prints what
-// every analyzer printed, the renderings and the verdict, and returns the
-// verdict's exit code.
+// analyze reads what the command line names, runs the analysis under the
+// memory governor, writes the renderings, then names on stderr what the run
+// left out, the summary and the verdict, and returns the verdict's exit code.
 func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 	resolved, root, err := resolveConfiguration(ctx, a.set, a.target, a.central)
 	if err != nil {
@@ -83,29 +91,134 @@ func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (i
 	if err != nil {
 		return 0, err
 	}
+	if sarifErr := a.checkSARIF(reporters.Formats); sarifErr != nil {
+		return 0, sarifErr
+	}
 	declared, err := readScope(ctx, a.scopePath, root)
 	if err != nil {
 		return 0, err
 	}
-	opts := &render.Options{Template: template, BySize: reporters.BySize}
-	result, err := run.Analyze(ctx, &run.Request{
-		Resolved: resolved,
-		Scope:    declared,
-		Root:     root,
-		RunDir:   a.runDir,
-		Render:   opts,
-		Version:  version(),
-		Started:  func(dir string) { fmt.Fprintf(stderr, "%s: the run directory is %s\n", run.Product, dir) },
-		Print:    func(outcomes []source.Outcome) error { return printOutcomes(stderr, outcomes) },
-		Open:     a.open,
+	open := a.frontEnds
+	if open == nil {
+		open = defaultFrontEnds
+	}
+	registry, err := open(stderr)
+	if err != nil {
+		return 0, err
+	}
+	governed, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	stop := memory.Start(governed, cancel, memory.Platform())
+	result, err := run.Analyze(governed, &run.Request{
+		Resolved: resolved, Scope: declared, FrontEnds: registry, Root: root, Version: version(),
+		BaselineWrite: bool(a.baselineWrite),
 	})
+	stop()
+	if result != nil {
+		printOmitted(stderr, result.Omitted)
+	}
 	if err != nil {
 		return 0, routed(err)
 	}
-	if err := printResult(stdout, result, opts, reporters); err != nil {
+	opts := &render.Options{Template: template, BySize: reporters.BySize}
+	if err := a.write(stdout, root, result.Report, opts, reporters.Formats); err != nil {
 		return 0, failure.Wrap(vocab.RunUnwrittenOutput, err)
 	}
-	return a.verdict(stderr, result.Merged, reporters.FailOn), nil
+	if err := printSummary(stderr, result, reporters.FailOn); err != nil {
+		return 0, failure.Wrap(vocab.RunUnwrittenOutput, err)
+	}
+	return a.verdict(stderr, result.Report, reporters.FailOn), nil
+}
+
+// defaultFrontEnds is the front end of every language: Go and proto in this
+// process, and the JavaScript worker, which must be the build of this host;
+// what a worker prints goes to stderr.
+func defaultFrontEnds(stderr io.Writer) (*frontend.Registry, error) {
+	identity := "devel+unknown"
+	if info, ok := debug.ReadBuildInfo(); ok {
+		identity = buildIdentity(info)
+	}
+	worker := js.New(identity)
+	worker.Printed = stderr
+	return frontend.NewRegistry(golang.New(), schema.New(version()), worker)
+}
+
+// checkSARIF refuses a sarif format with no path to write it to, and a path
+// for a format the run does not render.
+func (a *analyzeFlags) checkSARIF(formats []vocab.Format) error {
+	asked := slices.Contains(formats, vocab.FormatSARIF)
+	switch {
+	case asked && a.sarif == "":
+		return &usageError{err: errors.New("the sarif format is written to the path this option names, and none was named"), option: sarifOption}
+	case !asked && a.sarif != "":
+		return &usageError{err: errors.New("the path names where the sarif format is written, and the formats do not name sarif"), option: sarifOption}
+	}
+	return nil
+}
+
+// write writes every rendering the formats name, in their order: the SARIF
+// one to the path --sarif names, each other one on stdout. The SARIF
+// rendering hashes the source lines its results name, read below the target
+// root.
+func (a *analyzeFlags) write(stdout io.Writer, root string, r *report.Report, opts *render.Options, formats []vocab.Format) error {
+	tree, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tree.Close() }()
+	opts.Read = func(path string) ([]byte, error) { return tree.ReadFile(filepath.FromSlash(path)) }
+	var out bytes.Buffer
+	for _, format := range formats {
+		if format != vocab.FormatSARIF {
+			if renderErr := render.Render(&out, format, r, opts); renderErr != nil {
+				return renderErr
+			}
+			continue
+		}
+		var document bytes.Buffer
+		if renderErr := render.Render(&document, format, r, opts); renderErr != nil {
+			return renderErr
+		}
+		if writeErr := os.WriteFile(a.sarif, document.Bytes(), 0o600); writeErr != nil {
+			return fmt.Errorf("--%s: %w", sarifOption, writeErr)
+		}
+	}
+	_, err = stdout.Write(out.Bytes())
+	return err
+}
+
+// printOmitted names each language the run left out because its front end
+// found no program of it, and the consumers it left out with it.
+func printOmitted(stderr io.Writer, omitted []run.Omission) {
+	for i := range omitted {
+		o := &omitted[i]
+		fmt.Fprintf(stderr, "%s: the %s front end found no program (%s), so the run leaves %q out of scope%s\n",
+			run.Product, o.Language, o.Failure, string(o.Language), with(o.Dropped))
+	}
+}
+
+func with(dropped []string) string {
+	switch len(dropped) {
+	case 0:
+		return ""
+	case 1:
+		return ", and with it the consumer " + dropped[0]
+	}
+	return ", and with it the consumers " + strings.Join(dropped, ", ")
+}
+
+// printSummary writes the summary, then the remediation when a finding
+// fails the run.
+func printSummary(stderr io.Writer, result *run.Result, failOn vocab.Severity) error {
+	var out strings.Builder
+	if err := render.Summary(&out, result.Report); err != nil {
+		return err
+	}
+	if render.Failing(&result.Report.Totals.BySeverity, failOn) {
+		out.WriteString(remediation(result.Failing))
+	}
+	_, err := io.WriteString(stderr, out.String())
+	return err
 }
 
 // routed is err, a refusal of the scope document's option where it holds a
@@ -169,112 +282,6 @@ func sameDirectory(a, b string) bool {
 	return err == nil && os.SameFile(first, second)
 }
 
-// printOutcomes writes what every analyzer printed, as source.Run left it, in
-// analyzer name order, each setup failure followed by the line telling how to
-// analyze the target without that analyzer, and each omitted analyzer by its
-// [omission] line. It returns every failed write
-// of an analyzer that refused nothing itself; an analyzer's own refusal
-// stands for a failed write of its output.
-func printOutcomes(stderr io.Writer, outcomes []source.Outcome) error {
-	var failures []error
-	for _, o := range source.ByName(outcomes) {
-		shown := o.Printed
-		switch {
-		case o.SetupFailed():
-			shown = append(slices.Clip(shown), workaround(outcomes, o)...)
-		case o.Omitted:
-			shown = append(slices.Clip(shown), omission(o)...)
-		}
-		if len(shown) == 0 {
-			continue
-		}
-		if _, err := stderr.Write(shown); err != nil && o.Err == nil {
-			failures = append(failures, fmt.Errorf("analyzer %s, exit %d: copy what it printed: %w", o.Analyzer, o.Exit, err))
-		}
-	}
-	if len(failures) > 0 {
-		return failure.Wrap(vocab.RunUnwrittenOutput, errors.Join(failures...))
-	}
-	return nil
-}
-
-// workaround is the line telling how to analyze the target without the
-// failed analyzer: the configuration that hands the run only the languages of
-// the analyzers that left a report and that the failed one was not handed,
-// where there are any, or those analyzers run alone. With no such analyzer it
-// is empty.
-func workaround(outcomes []source.Outcome, failed *source.Outcome) string {
-	var languages, names []string
-	for i := range outcomes {
-		if outcomes[i].Err == nil && !outcomes[i].Omitted {
-			for _, language := range outcomes[i].Languages {
-				if !slices.Contains(failed.Languages, language) {
-					languages = append(languages, strconv.Quote(string(language)))
-				}
-			}
-			names = append(names, outcomes[i].Analyzer)
-		}
-	}
-	if len(names) == 0 {
-		return ""
-	}
-	slices.Sort(names)
-	alone := strings.Join(names, " and ")
-	if len(languages) == 0 {
-		return fmt.Sprintf("%s: to analyze the target without %s, run %s alone\n", run.Product, failed.Analyzer, alone)
-	}
-	return fmt.Sprintf("%s: to analyze the target without %s, set analysis.languages: [%s] or run %s alone\n",
-		run.Product, failed.Analyzer, strings.Join(slices.Compact(slices.Sorted(slices.Values(languages))), ", "), alone)
-}
-
-// omission is the line naming the languages the run left out because their
-// analyzer found no program of them, and the consumers it left out with them,
-// or, where another analyzer the run kept covers each, saying the run goes on
-// without that analyzer.
-func omission(o *source.Outcome) string {
-	if len(o.LeftOut) == 0 {
-		return fmt.Sprintf("%s: %s found no program, so the run goes on without it\n", run.Product, o.Analyzer)
-	}
-	return fmt.Sprintf("%s: %s found no program, so the run leaves %s out of scope%s\n", run.Product, o.Analyzer, plan.Quoted(o.LeftOut), with(o.Dropped))
-}
-
-func with(dropped []string) string {
-	switch len(dropped) {
-	case 0:
-		return ""
-	case 1:
-		return ", and with it the consumer " + dropped[0]
-	}
-	return ", and with it the consumers " + strings.Join(dropped, ", ")
-}
-
-// printResult writes to stdout every rendering the formats name that is a
-// stream, in their order, then the summary, a line naming each rendering
-// written beside the merged report, and the remediation when a finding fails
-// the run.
-func printResult(stdout io.Writer, result *run.Result, opts *render.Options, reporters *config.Reporters) error {
-	var out strings.Builder
-	r := result.Merged
-	for _, format := range reporters.Formats {
-		if run.Streamed(format) {
-			if err := render.Render(&out, format, r, opts); err != nil {
-				return err
-			}
-		}
-	}
-	if err := render.Summary(&out, r); err != nil {
-		return err
-	}
-	for _, w := range result.Written {
-		fmt.Fprintf(&out, "%s %s\n", w.Format, w.Path)
-	}
-	if render.Failing(&r.Totals.BySeverity, reporters.FailOn) {
-		out.WriteString(remediation(result.Failing))
-	}
-	_, err := io.WriteString(stdout, out.String())
-	return err
-}
-
 // remediation is what a run that a finding failed prints after its summary:
 // a line per subject of a failing finding, in the order given, offering the
 // subject's remedy and each suppression that can name it.
@@ -315,9 +322,6 @@ func list(items []string) string {
 // whatever the exit code says, and returns the code the exit-code table gives
 // it, or the clean code where the exit code is configured off.
 func (a *analyzeFlags) verdict(stderr io.Writer, r *report.Report, failOn vocab.Severity) int {
-	if n := r.Totals.Pending; n > 0 {
-		fmt.Fprintf(stderr, "%s: %s\n", run.Product, counted(n, "pending finding", "pending findings"))
-	}
 	if n := r.Totals.StaleSuppressions; n > 0 {
 		fmt.Fprintf(stderr, "%s: %s\n", run.Product, counted(n, "stale suppression", "stale suppressions"))
 	}

@@ -895,11 +895,11 @@ var options = []Option{
 	{Name: "central", Value: OptionValuePath, Setting: "", Summary: "The central configuration, resolved below the repository configuration."},
 	{Name: "report", Value: OptionValuePath, Setting: "", Summary: "The path the JSON report is written to."},
 	{Name: "facts", Value: OptionValuePath, Setting: "", Summary: "The path the facts document is written to, after the report; absent, the analyzer writes none and the report is the one it writes with it."},
-	{Name: "run-dir", Value: OptionValuePath, Setting: "", Summary: "The directory the orchestrator writes each analyzer's configuration, scope and report into; a fresh directory where absent."},
 	{Name: "format", Value: OptionValueName, Setting: "", Summary: "One rendering written beside the report, named by its format."},
 	{Name: "formats", Value: OptionValueList, Setting: "reporters.formats", Summary: "The renderings the run writes, comma-separated."},
 	{Name: "template", Value: OptionValuePath, Setting: "", Summary: "The template the template format renders, read and parsed before any analysis."},
-	{Name: "baseline-write", Value: OptionValuePath, Setting: "", Summary: "The baseline the run writes from its own findings."},
+	{Name: "sarif", Value: OptionValuePath, Setting: "", Summary: "The path the SARIF rendering is written to, which the sarif format needs."},
+	{Name: "baseline-write", Value: OptionValueSwitch, Setting: "", Summary: "on writes the baseline document at the target root from the run's own findings; off, the default, writes none."},
 	{Name: "exit-code", Value: OptionValueSwitch, Setting: "", Summary: "on, the default, puts the verdict in the exit code; off exits 0 after any complete run."},
 	{Name: "languages", Value: OptionValueList, Setting: "analysis.languages", Summary: "The languages to analyze, comma-separated, in place of detection."},
 	{Name: "min-confidence", Value: OptionValueName, Setting: "analysis.min_confidence", Summary: "The minimum confidence a reported finding carries."},
@@ -914,7 +914,7 @@ var options = []Option{
 }
 
 var orchestratorVerbs = []Verb{
-	{Name: "analyze", Summary: "Analyze every language in scope and write the merged report.", ExitCodes: []int{0, 1, 2, 3, 4}, Options: []string{"target", "scope", "central", "run-dir", "template", "exit-code", "languages", "min-confidence", "formats", "fail-on"}},
+	{Name: "analyze", Summary: "Analyze every language in scope and write the report on standard output.", ExitCodes: []int{0, 1, 2, 3}, Options: []string{"target", "scope", "central", "template", "sarif", "baseline-write", "exit-code", "languages", "min-confidence", "formats", "sort", "cascade", "max-findings", "fail-on"}},
 	{Name: "print-config", Summary: "Print the resolved configuration with the provenance of every setting.", ExitCodes: []int{0, 2, 3}, Options: []string{"target", "central", "languages", "min-confidence", "formats", "fail-on"}},
 	{Name: "print-languages", Summary: "Print the languages a run puts in scope, the analyzers it runs and the languages it leaves out, as one JSON object, an instance of contract/census.schema.json.", ExitCodes: []int{0, 2, 3}, Options: []string{"target", "scope", "central", "languages"}},
 	{Name: "version", Summary: "Print the product's version and the Contract version it implements.", ExitCodes: []int{0, 2, 3}, Options: []string{}},

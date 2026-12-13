@@ -3,17 +3,16 @@
   "products": [
     "deadset"
   ],
-  "report_file": "@OUT@/run/report.json",
   "argv": [
     "analyze",
     "--target=@TARGET@",
-    "--run-dir=@OUT@/run"
+    "--formats=json"
   ],
   "expect": {
     "exit": 3,
     "report": "absent",
     "stderr_contains": [
-      "\nsetup failure: no-program: the target ",
+      "setup failure: no-program: the target ",
       " holds no .proto file outside the directories named "
     ]
   }

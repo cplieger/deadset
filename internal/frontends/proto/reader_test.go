@@ -13,7 +13,6 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
-	"github.com/cplieger/deadset/v2/internal/merge"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -1343,12 +1342,12 @@ func TestUnreadFileLeavesRootsUnjudged(t *testing.T) {
 
 // TestUnreadFileLeavesEdgesUnjudged holds a declared edge's proto side that
 // names no published declaration to live where a schema file of the target
-// is not read cleanly, since that file may declare it, so the merge reports
-// no DS9005 for it; a side naming a published declaration reads as that
-// record, and with every file read cleanly a side naming none is absent.
+// is not read cleanly, since that file may declare it; a side naming a
+// published declaration reads as that record, and with every file read
+// cleanly a side naming none is absent.
 func TestUnreadFileLeavesEdgesUnjudged(t *testing.T) {
 	const edges = `{"edges": {"only-unclean": {"provides": "proto://p#A"}, "readable": {"provides": "proto://p#B"}, "none": {"provides": "proto://p#Gone"}}}`
-	check := func(t *testing.T, r *Result, want map[string]report.State, stale []string) {
+	check := func(t *testing.T, r *Result, want map[string]report.State) {
 		t.Helper()
 		got := map[string]report.State{}
 		for _, e := range r.Report.EdgeEvaluations {
@@ -1357,28 +1356,11 @@ func TestUnreadFileLeavesEdgesUnjudged(t *testing.T) {
 		if !maps.Equal(got, want) {
 			t.Errorf("evaluations = %v, want %v", got, want)
 		}
-		merged, err := merge.Merge([]merge.Input{{Report: r.Report, Facts: r.Facts, Digest: "sha256:" + strings.Repeat("ab", 32)}},
-			&merge.Caller{
-				SchemaVersion: r.Report.SchemaVersion, ContractVersion: r.Report.ContractVersion,
-				Name: "deadset", Version: "0.0.0-test", MinConfidence: vocab.Possible,
-			})
-		if err != nil {
-			t.Fatalf("Merge = %v", err)
-		}
-		var edges []string
-		for _, f := range merged.Findings {
-			if f.Code == vocab.StaleCrossLanguageEdge {
-				edges = append(edges, f.Symbol.Name)
-			}
-		}
-		if !slices.Equal(edges, stale) {
-			t.Errorf("DS9005 for %q, want %q", edges, stale)
-		}
 	}
 	for i, tree := range uncleanTrees {
 		t.Run(tree.name, func(t *testing.T) {
 			r := readUnclean(t, i, map[string]string{"deadset-edges.json": edges}, Settings{})
-			check(t, r, map[string]report.State{"only-unclean": report.StateLive, "readable": report.StateLive, "none": report.StateLive}, nil)
+			check(t, r, map[string]report.State{"only-unclean": report.StateLive, "readable": report.StateLive, "none": report.StateLive})
 		})
 	}
 	t.Run("every file read cleanly", func(t *testing.T) {
@@ -1387,7 +1369,7 @@ func TestUnreadFileLeavesEdgesUnjudged(t *testing.T) {
 			"b.proto":            "syntax = \"proto3\";\npackage p;\nmessage B {}\n",
 			"deadset-edges.json": edges,
 		}, Settings{Roots: []string{"proto://p#A", "proto://p#B"}})
-		check(t, r, map[string]report.State{"only-unclean": report.StateLive, "readable": report.StateLive, "none": report.StateAbsent}, []string{"none"})
+		check(t, r, map[string]report.State{"only-unclean": report.StateLive, "readable": report.StateLive, "none": report.StateAbsent})
 	})
 }
 

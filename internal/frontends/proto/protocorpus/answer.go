@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 
 	"github.com/cplieger/deadset/v2/internal/facts"
+	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
@@ -60,9 +61,9 @@ func analyze(ctx context.Context, dir string, args []string, stderr io.Writer) i
 		return vocab.ExitUsage
 	}
 	result, err := schema.Read(ctx, &schema.Input{Target: filepath.Join(dir, *target), Root: *target, Version: Version, Settings: settings})
-	var setup *schema.SetupError
+	setup, isSetup := errors.AsType[*failure.Error](err)
 	switch {
-	case errors.As(err, &setup):
+	case isSetup:
 		fmt.Fprintf(stderr, "%s%s\n", vocab.SetupFailurePrefix, setup.Error())
 		return vocab.ExitFailure
 	case errors.Is(err, suppress.ErrMalformed):

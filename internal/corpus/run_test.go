@@ -334,7 +334,7 @@ func TestRunCasesHoldsEachRunToItsOutcome(t *testing.T) {
 		"vectors/cli/other/case.json":         {Data: []byte(`{"description": "d", "products": ["q"], "argv": ["x"], "expect": {"exit": 0}}`)},
 	}
 	refusing := Analyzer{Command: []string{"/bin/sh", "-c", `grep -q "$PWD" deadset.json || exit 9; echo "cannot read ${2#--central=}" >&2; exit 2`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", refusing)
+	got, err := RunCases(t.Context(), vectors, "p", &refusing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,15 +343,14 @@ func TestRunCasesHoldsEachRunToItsOutcome(t *testing.T) {
 		t.Errorf("RunCases = %+v, want %+v", got, want)
 	}
 	silent := Analyzer{Command: []string{"/bin/sh", "-c", "exit 0", "sh"}}
-	if got, err := RunCases(t.Context(), vectors, "p", silent); err != nil || got[0].Result != Fail || !strings.Contains(got[0].Message, "exit 0, want 2") {
+	if got, err := RunCases(t.Context(), vectors, "p", &silent); err != nil || got[0].Result != Fail || !strings.Contains(got[0].Message, "exit 0, want 2") {
 		t.Errorf("RunCases(an analyzer exiting 0) = %+v, %v, want the case failed on its exit", got, err)
 	}
 }
 
 func TestRunCasesHoldsTheOutputAndTheFilesTheRunWrites(t *testing.T) {
 	vectors := fstest.MapFS{
-		"vectors/cli/written/case.json": {Data: []byte(`{"description": "d", "products": ["p"], "argv": ["x", "--run-dir=@OUT@"],
-			"report_file": "@OUT@/report.json",
+		"vectors/cli/written/case.json": {Data: []byte(`{"description": "d", "products": ["p"], "argv": ["x", "--report=@OUT@/report.json", "--sarif=@OUT@/report.sarif"],
 			"expect": {"exit": 0, "report": "absent", "stdout_contains": ["a.proto:6:3: "], "files_contain": {"@OUT@/report.sarif": ["\"uri\": \"a.proto\""]}}}`)},
 		"vectors/cli/written/tree/a": {Data: []byte("a\n")},
 	}
@@ -359,16 +358,16 @@ func TestRunCasesHoldsTheOutputAndTheFilesTheRunWrites(t *testing.T) {
 		name, script string
 		want         []string
 	}{
-		{name: "every member held", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${2#--run-dir=}/report.sarif"`},
-		{name: "the line absent", script: `echo '"uri": "a.proto"' > "${2#--run-dir=}/report.sarif"`, want: []string{`stdout "" holds no "a.proto:6:3: "`}},
+		{name: "every member held", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${3#--sarif=}"`},
+		{name: "the line absent", script: `echo '"uri": "a.proto"' > "${3#--sarif=}"`, want: []string{`stdout "" holds no "a.proto:6:3: "`}},
 		{name: "the file absent", script: `echo 'a.proto:6:3: deny DS1802'`, want: []string{"no report.sarif"}},
 		{
-			name: "the report written", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${2#--run-dir=}/report.sarif"; echo '{}' > "${2#--run-dir=}/report.json"`,
+			name: "the report written", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${3#--sarif=}"; echo '{}' > "${2#--report=}"`,
 			want: []string{"a report was written, want none"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := RunCases(t.Context(), vectors, "p", Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
+			got, err := RunCases(t.Context(), vectors, "p", &Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
 			if err != nil || len(got) != 1 {
 				t.Fatalf("RunCases = %+v, %v, want one result", got, err)
 			}
@@ -403,7 +402,7 @@ func TestRunCasesHoldsTheStandardOutputToTheExpectedDocument(t *testing.T) {
 		{name: "no document", script: `echo 'go'`, want: "is not one JSON document"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := RunCases(t.Context(), vectors, "p", Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
+			got, err := RunCases(t.Context(), vectors, "p", &Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
 			if err != nil || len(got) != 1 {
 				t.Fatalf("RunCases = %+v, %v, want one result", got, err)
 			}
@@ -421,7 +420,7 @@ func TestRunCasesGivesTheRunTheCaseEnvironment(t *testing.T) {
 		"vectors/cli/env/tree/a": {Data: []byte("a\n")},
 	}
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$CASE_DIR" = "$PWD" ] && echo "run failure: product-fault: f" >&2 && exit 3; exit 9`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", reading)
+	got, err := RunCases(t.Context(), vectors, "p", &reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a case setting CASE_DIR to @TARGET@) = %+v, %v, want the run to see the target directory", got, err)
 	}
@@ -444,7 +443,7 @@ func TestRunCasesGivesTheRunItsDirectoryAsTheCaseSpellsIt(t *testing.T) {
 		"vectors/cli/spelled/tree/a": {Data: []byte("a\n")},
 	}
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$PWD" = "$CASE_DIR" ] || { echo "PWD $PWD" >&2; exit 9; }`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", reading)
+	got, err := RunCases(t.Context(), vectors, "p", &reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a target below a link) = %+v, %v, want the run's PWD to be @TARGET@", got, err)
 	}
@@ -509,7 +508,7 @@ func TestRunCasesGivesTheRunTheCorpusHostWhateverTheCallersPlatform(t *testing.T
 		"vectors/cli/host/tree/a":    {Data: []byte("a\n")},
 	}
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$GOOS-$GOARCH" = linux-amd64 ] || exit 9`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", reading)
+	got, err := RunCases(t.Context(), vectors, "p", &reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a caller on darwin-arm64) = %+v, %v, want the run to see GOOS=linux GOARCH=amd64", got, err)
 	}
@@ -522,7 +521,7 @@ func TestHostEnvironmentFollowsTheCallersAndPrecedesTheAnalyzersEnv(t *testing.T
 	t.Setenv("GOOS", "darwin")
 	t.Setenv("GOARCH", "arm64")
 	reading := Analyzer{Env: []string{"GOARCH=386"}, Command: []string{"/bin/sh", "-c", `[ "$GOOS-$GOARCH" = linux-386 ] || exit 9`, "sh"}}
-	_, _, code, err := invoke(t.Context(), reading, t.TempDir(), "")
+	_, _, code, err := invoke(t.Context(), &reading, t.TempDir(), "")
 	if err != nil || code != 0 {
 		t.Errorf("invoke(a caller on darwin-arm64, Env GOARCH=386) = exit %d, %v, want the run to see GOOS=linux GOARCH=386", code, err)
 	}
@@ -544,7 +543,7 @@ func TestRunCasesHoldsARunEndingWithTheFailureCodeToOneClassLine(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ending := Analyzer{Command: []string{"/bin/sh", "-c", `printf '` + tc.stderr + `\n' >&2; exit 3`, "sh"}}
-			got, err := RunCases(t.Context(), vectors, "p", ending)
+			got, err := RunCases(t.Context(), vectors, "p", &ending)
 			if err != nil || len(got) != 1 || got[0].Result != tc.want {
 				t.Errorf("RunCases(an exit 3 printing %q) = %+v, %v, want %s", tc.stderr, got, err, tc.want)
 			}
@@ -572,7 +571,7 @@ func TestRunCasesRunsTheTreeStubsAndInterruptsAtTheMarker(t *testing.T) {
 		"vectors/cli/stub/tree/bin/stub": {Data: []byte(`{"arms": [{"touch": "@TARGET@/started"}]}`)},
 	}
 	waiting := Analyzer{Command: []string{"/bin/sh", "-c", `trap 'exit 4' INT; ./bin/stub || exit 9; while :; do sleep 0.05; done`, "sh"}}
-	got, err := RunCases(ctx, vectors, "p", waiting)
+	got, err := RunCases(ctx, vectors, "p", &waiting)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a stub writing the interrupt marker) = %+v, %v, want the run interrupted at the marker", got, err)
 	}
@@ -612,7 +611,7 @@ func TestRunCasesStartsAStubAsItsDocumentAnswers(t *testing.T) {
 			vectors["vectors/cli/"+name+"/tree/"+file] = &fstest.MapFile{Data: []byte(data)}
 		}
 	}
-	got, err := RunCases(ctx, vectors, "p", Analyzer{Command: []string{filepath.Join(".", "bin", "tool")}})
+	got, err := RunCases(ctx, vectors, "p", &Analyzer{Command: []string{filepath.Join(".", "bin", "tool")}})
 	if err != nil || len(got) != len(cases) {
 		t.Fatalf("RunCases(the stub as the product) = %+v, %v, want one result per case", got, err)
 	}

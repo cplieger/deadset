@@ -101,7 +101,7 @@ func corpusAnalyzer() corpus.Analyzer {
 func TestConformanceCorpus(t *testing.T) {
 	t.Parallel()
 	results, err := corpus.Run(t.Context(), contract.Corpus(),
-		corpusAnalyzer(),
+		new(corpusAnalyzer()),
 		corpus.Options{Jobs: corpusJobs, Scratch: sandbox.Dir(t)})
 	if err != nil {
 		t.Fatalf("corpus.Run = %v, want the results", err)
@@ -154,7 +154,7 @@ func TestTheCorpusRunAnswersThroughTheBuiltCommandWhereProcessIsSet(t *testing.T
 // through the built command; a pending case reports what it awaits.
 func TestCommandLineVectors(t *testing.T) {
 	t.Parallel()
-	results, err := corpus.RunCases(t.Context(), contract.Vectors(), product, corpus.Analyzer{Command: []string{binary}})
+	results, err := corpus.RunCases(t.Context(), contract.Vectors(), product, &corpus.Analyzer{Command: []string{binary}})
 	if err != nil {
 		t.Fatalf("corpus.RunCases = %v", err)
 	}

@@ -1,5 +1,5 @@
 {
-  "description": "The reader reads every configured root string with no language prefix and every proto:// one. An unprefixed root string matching no symbol is reported by the Go analyzer and by the reader, so the merged report carries both findings; a proto:// root holds the schema field it names live, so the reader holds no finding for it, the Go analyzer's finding for it is dropped and the field is not promoted.",
+  "description": "The reader reads every configured root string with no language prefix and every proto:// one. An unprefixed root string matching no symbol is reported by the Go front end and by the reader, so the merged report carries both findings; a proto:// root holds the schema field it names live, so the reader holds no finding for it, the Go front end's finding for it is dropped and the field is not promoted.",
   "products": [
     "deadset"
   ],
@@ -7,24 +7,18 @@
     "go.mod.txt": "go.mod",
     "main.go.txt": "main.go"
   },
-  "stubs": [
-    "bin/analyzer"
-  ],
-  "report_file": "@OUT@/run/report.json",
   "argv": [
     "analyze",
     "--target=@TARGET@",
-    "--run-dir=@OUT@/run"
+    "--formats=json"
   ],
   "expect": {
     "exit": 1,
     "report": "valid",
     "finding_paths": [
-      "deadset.json",
       "deadset.json"
     ],
     "finding_symbols": [
-      "*NoSuchSymbol*",
       "*NoSuchSymbol*"
     ]
   }

@@ -403,11 +403,6 @@ export const REPORT_SCHEMAS = {
         },
         else: { properties: { configurations: { minItems: 1 }, target: { required: ["kind"] } } },
       },
-      {
-        if: { required: ["merged_from"], properties: { merged_from: { maxItems: 0 } } },
-        then: { properties: { analyzer: { properties: { languages: { maxItems: 0 } } } } },
-        else: { properties: { analyzer: { properties: { languages: { minItems: 1 } } } } },
-      },
     ],
     properties: {
       schema_version: { type: "string", enum: ["10.0.0"] },

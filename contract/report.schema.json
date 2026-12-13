@@ -51,38 +51,6 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "required": ["merged_from"],
-        "properties": {
-          "merged_from": {
-            "maxItems": 0
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "analyzer": {
-            "properties": {
-              "languages": {
-                "maxItems": 0
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "analyzer": {
-            "properties": {
-              "languages": {
-                "minItems": 1
-              }
-            }
-          }
-        }
-      }
     }
   ],
   "properties": {
@@ -113,7 +81,7 @@
           "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
         },
         "languages": {
-          "description": "The languages the product analyzed in this run, drawn from the languages languages.json lists. An analyzer names the languages it claims, at least one; a merge names the union of the languages its input reports named, and the report of a run that merged none, whose merged_from is empty, names none.",
+          "description": "The languages the product analyzed in this run, drawn from the languages languages.json lists. An analyzer names the languages it claims, at least one; the host names every language a front end read, and none for a run that left every language in scope out and so analyzed nothing.",
           "type": "array",
           "uniqueItems": true,
           "items": {

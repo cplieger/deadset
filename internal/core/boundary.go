@@ -1,6 +1,8 @@
 package core
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -270,4 +272,45 @@ func (r *Result) boundCaps(n int) []vocab.Class {
 		out = append(out, vocab.Class(r.c.str[cp].Value))
 	}
 	return out
+}
+
+// UnboundSchemaFiles is the path of every schema file one of whose
+// declarations no binds endpoint and no fallback covers, unbound-boundary
+// holding it, and whose own caps leave it at the publication minimum: one a
+// language left out may generate code for is possible and names no file
+// below that minimum. Sorted, each once.
+func (r *Result) UnboundSchemaFiles() []string {
+	b := r.boundary
+	if b == nil {
+		return nil
+	}
+	covered := r.fallbackCovered()
+	files := map[string]bool{}
+	for n := range b.declared {
+		if b.bound[n] || covered[n] {
+			continue
+		}
+		for _, to := range b.declTo[n] {
+			if rank(r.ownClass(to)) < rank(r.c.minimum) {
+				continue
+			}
+			for _, s := range r.Spans(to) {
+				files[s.Path] = true
+			}
+		}
+	}
+	out := slices.Collect(maps.Keys(files))
+	slices.Sort(out)
+	return out
+}
+
+// ownClass is the lowest class node n's own caps state.
+func (r *Result) ownClass(n int) vocab.Class {
+	c := r.c
+	class := vocab.Certain
+	nd := &c.nodes[n]
+	for _, cp := range c.caps[nd.capAt : nd.capAt+nd.capN] {
+		class = lower(class, vocab.Class(c.str[cp.class].Value))
+	}
+	return class
 }

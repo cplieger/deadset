@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -18,31 +19,10 @@ func (s *solved) sections() *report.Input {
 		Analyzer: report.Analyzer{Name: Product, Version: s.req.Version, Languages: s.languages()},
 		Target:   s.target(),
 	}
+	keepUnsupported := slices.Contains(s.languages(), vocab.Proto)
 	for _, g := range s.graphs {
 		for i := range g.reported {
-			item := &g.reported[i]
-			switch {
-			case item.Configuration != nil:
-				in.Configurations = append(in.Configurations, *item.Configuration)
-			case item.NotBuilt != nil:
-				in.ConfigurationsNotBuilt = append(in.ConfigurationsNotBuilt, *item.NotBuilt)
-			case item.Loaded != nil:
-				in.Loaded = append(in.Loaded, *item.Loaded)
-			case item.Unavailable != nil:
-				in.Unavailable = append(in.Unavailable, *item.Unavailable)
-			case item.ExcludedByCgo != nil:
-				in.ExcludedByCgo = append(in.ExcludedByCgo, *item.ExcludedByCgo)
-			case item.TestFileRule != nil:
-				in.TestFileRules = append(in.TestFileRules, *item.TestFileRule)
-			case item.TypeErrorSkip != nil:
-				in.TypeErrorSkips = append(in.TypeErrorSkips, *item.TypeErrorSkip)
-			case item.Note != nil:
-				in.Notes = append(in.Notes, *item.Note)
-			case item.Question != nil:
-				in.UnansweredQuestions = append(in.UnansweredQuestions, *item.Question)
-			case item.Convention != nil:
-				in.ConventionsApplied = append(in.ConventionsApplied, *item.Convention)
-			}
+			add(in, &g.reported[i], keepUnsupported)
 		}
 	}
 	in.Configurations = firstPerID(in.Configurations, func(c *report.Configuration) string { return c.ID })
@@ -52,9 +32,40 @@ func (s *solved) sections() *report.Input {
 	return in
 }
 
+// add files one run-section entry a front end stated under its section; a
+// binding-unsupported note only where keepUnsupported, a schema language
+// analyzed.
+func add(in *report.Input, item *graph.ReportItem, keepUnsupported bool) {
+	switch {
+	case item.Configuration != nil:
+		in.Configurations = append(in.Configurations, *item.Configuration)
+	case item.NotBuilt != nil:
+		in.ConfigurationsNotBuilt = append(in.ConfigurationsNotBuilt, *item.NotBuilt)
+	case item.Loaded != nil:
+		in.Loaded = append(in.Loaded, *item.Loaded)
+	case item.Unavailable != nil:
+		in.Unavailable = append(in.Unavailable, *item.Unavailable)
+	case item.ExcludedByCgo != nil:
+		in.ExcludedByCgo = append(in.ExcludedByCgo, *item.ExcludedByCgo)
+	case item.TestFileRule != nil:
+		in.TestFileRules = append(in.TestFileRules, *item.TestFileRule)
+	case item.TypeErrorSkip != nil:
+		in.TypeErrorSkips = append(in.TypeErrorSkips, *item.TypeErrorSkip)
+	case item.Note != nil && item.Note.Kind == report.NoteKindBindingUnsupported && !keepUnsupported:
+		// merge.md: no binding fact is read where no schema language is.
+	case item.Note != nil:
+		in.Notes = append(in.Notes, *item.Note)
+	case item.Question != nil:
+		in.UnansweredQuestions = append(in.UnansweredQuestions, *item.Question)
+	case item.Convention != nil:
+		in.ConventionsApplied = append(in.ConventionsApplied, *item.Convention)
+	}
+}
+
 // target is the report's target: its root relative to the directory the
-// plan names, the identity the first front end states, and the kind every
-// language whose row takes one is given, mixed where they differ.
+// plan names, the identity the first front end states, else the plan's, else
+// ".", and the kind every language whose row takes one is given, mixed where
+// they differ.
 func (s *solved) target() report.Target {
 	t := report.Target{Root: s.prefix(), Identity: s.planned.Scope.Target.ID}
 	claimed := map[vocab.Language]report.TargetKind{}
@@ -79,6 +90,11 @@ func (s *solved) target() report.Target {
 		t.Kind = kinds[0]
 	default:
 		t.Kind, t.LanguageKinds = report.TargetKindMixed, claimed
+	}
+	if t.Identity == "" {
+		// languages.json names "." a target no identity source names: one
+		// the run loads in no language, or in a schema language alone.
+		t.Identity = "."
 	}
 	return t
 }

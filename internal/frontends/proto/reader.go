@@ -47,18 +47,9 @@ type Result struct {
 	reading *reading
 }
 
-// SetupError is a reading that ends with the failure code, of one
-// setup-failure class.
-type SetupError struct {
-	Class  string
-	Detail string
-}
-
-func (e *SetupError) Error() string { return e.Class + ": " + e.Detail }
-
 // Read reads every schema file of the target. A target holding no schema file
 // and a directory proto.import_paths names that does not exist are each a
-// [*SetupError], a malformed suppression a [*suppress.MalformedError], and any
+// setup failure of the host's failure vocabulary, a malformed suppression a [*suppress.MalformedError], and any
 // other error a failure to read the tree.
 func Read(ctx context.Context, in *Input) (*Result, error) {
 	root, openErr := os.OpenRoot(in.Target)

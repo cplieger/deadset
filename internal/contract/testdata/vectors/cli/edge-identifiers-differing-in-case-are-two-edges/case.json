@@ -7,15 +7,11 @@
     "go.mod.txt": "go.mod",
     "main.go.txt": "main.go"
   },
-  "stubs": [
-    "bin/analyzer"
-  ],
-  "report_file": "@OUT@/run/report.json",
   "argv": [
     "analyze",
     "--target=@TARGET@",
-    "--run-dir=@OUT@/run",
-    "--exit-code=off"
+    "--exit-code=off",
+    "--formats=json"
   ],
   "expect": {
     "exit": 0,

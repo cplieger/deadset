@@ -70,6 +70,7 @@ func (r *Result) linkEntries(pairs *[][3]int) {
 			nodes := r.refIndex[side[0]]
 			for _, n := range nodes {
 				*pairs = append(*pairs, [3]int{n, id, attr}, [3]int{id, n, attr})
+				r.paired[n] = true
 			}
 			if len(nodes) > 0 {
 				continue

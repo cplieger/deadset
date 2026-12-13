@@ -5,6 +5,7 @@
  */
 
 import type { RunAnalysis } from "../analysis.ts";
+import { GENERATORS } from "../contract/contract.generated.ts";
 import type { kindOf } from "../config.ts";
 import { dirnamePath, normalizePath, relativePath } from "../paths.ts";
 import { bytewise } from "../text/compare.ts";
@@ -102,6 +103,19 @@ function notes(analysis: RunAnalysis, root: string): ReportRecord[] {
       path: relativePath(root, dir) ?? ".",
       message: lines.join("; "),
     });
+  }
+  const unsupported = new Set<string>(
+    GENERATORS.filter((row) => row.cell === "unsupported").map((row) => row.id),
+  );
+  for (const [path, fact] of [...run.generated].sort(([a], [b]) => bytewise(a, b))) {
+    if (fact.generator !== undefined && unsupported.has(fact.generator.row)) {
+      out.push({
+        kind: "binding-unsupported",
+        path,
+        message:
+          "the generator of this file is outside every supported version or option set, so no declaration of it binds",
+      });
+    }
   }
   const unique = new Map(out.map((one) => [JSON.stringify(one), one] as const));
   return [...unique.values()].map((note) => ({ type: "report", note }));

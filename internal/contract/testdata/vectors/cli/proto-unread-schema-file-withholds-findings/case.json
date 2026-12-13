@@ -7,26 +7,20 @@
     "go.mod.txt": "go.mod",
     "main.go.txt": "main.go"
   },
-  "stubs": [
-    "bin/analyzer"
-  ],
-  "report_file": "@OUT@/run/report.json",
   "argv": [
     "analyze",
     "--target=@TARGET@",
-    "--run-dir=@OUT@/run"
+    "--formats=json"
   ],
   "expect": {
     "exit": 0,
     "report": "valid",
     "finding_paths": [],
     "finding_symbols": [],
-    "files_contain": {
-      "@OUT@/run/report.json": [
-        "\"kind\": \"schema-findings-withheld\"",
-        "\"kind\": \"unresolved-import\"",
-        "\"path\": \"proto/v1/rpc.proto\""
-      ]
-    }
+    "stdout_contains": [
+      "\"kind\": \"schema-findings-withheld\"",
+      "\"kind\": \"unresolved-import\"",
+      "\"path\": \"proto/v1/rpc.proto\""
+    ]
   }
 }

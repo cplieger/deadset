@@ -215,6 +215,8 @@ func analyzeFlags(ctx context.Context, dir string, args []string, stderr io.Writ
 	if err := flags.parse(args); err != nil {
 		return invocation{}, nil, vocab.ExitUsage
 	}
+	// cli.json's --baseline-write is the host's switch; this one names a path.
+	asked.baselineWrite = under(dir, asked.baselineWrite)
 	if flags.set.NArg() != 0 {
 		fmt.Fprintf(stderr, "deadset-go: analyze takes no argument, got %q\n", flags.set.Arg(0))
 		flags.set.Usage()

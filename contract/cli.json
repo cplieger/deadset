@@ -38,12 +38,6 @@
       "summary": "The path the facts document is written to, after the report; absent, the analyzer writes none and the report is the one it writes with it."
     },
     {
-      "option": "run-dir",
-      "value": "path",
-      "repeatable": false,
-      "summary": "The directory the orchestrator writes each analyzer's configuration, scope and report into; a fresh directory where absent."
-    },
-    {
       "option": "format",
       "value": "name",
       "repeatable": true,
@@ -63,10 +57,16 @@
       "summary": "The template the template format renders, read and parsed before any analysis."
     },
     {
-      "option": "baseline-write",
+      "option": "sarif",
       "value": "path",
       "repeatable": false,
-      "summary": "The baseline the run writes from its own findings."
+      "summary": "The path the SARIF rendering is written to, which the sarif format needs."
+    },
+    {
+      "option": "baseline-write",
+      "value": "switch",
+      "repeatable": false,
+      "summary": "on writes the baseline document at the target root from the run's own findings; off, the default, writes none."
     },
     {
       "option": "exit-code",
@@ -226,11 +226,11 @@
       "verbs": [
         {
           "verb": "analyze",
-          "summary": "Analyze every language in scope and write the merged report.",
+          "summary": "Analyze every language in scope and write the report on standard output.",
           "arguments": [],
-          "options": ["target", "scope", "central", "run-dir", "template", "exit-code", "languages", "min-confidence", "formats", "fail-on"],
+          "options": ["target", "scope", "central", "template", "sarif", "baseline-write", "exit-code", "languages", "min-confidence", "formats", "sort", "cascade", "max-findings", "fail-on"],
           "stdout": "renderings",
-          "exit_codes": [0, 1, 2, 3, 4]
+          "exit_codes": [0, 1, 2, 3]
         },
         {
           "verb": "print-config",

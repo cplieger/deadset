@@ -70,8 +70,8 @@ func (r *Result) apiReach(src int, e *edge) bool {
 }
 
 // counts is the use counts of every ref in need, per view, from the edges
-// the front ends wrote: a synthetic link is no use. Counts are per ref, so a
-// use of any occurrence counts for all of them.
+// the front ends wrote: a synthetic link is no use. Counts are per ref, so
+// a use of any occurrence counts for all of them.
 func (r *Result) counts(need map[int]bool) *useIndex {
 	out := &useIndex{refs: map[int]*[2]useCounts{}, reached: [2]map[int]bool{{}, {}}}
 	for src := range r.n() {
@@ -330,6 +330,21 @@ func (r *Result) otherModule(a, b int) bool {
 	return fa.module != fb.module
 }
 
+// useOps is every predicate over a subject's uses.
+var useOps = []graph.Op{graph.OpNoUse, graph.OpHasUse, graph.OpNoOutsideUse, graph.OpResultsDiscarded}
+
+// pairedSide reports whether n or a container of it is an edges-file side.
+// The other language uses the pair and its members by names the core cannot
+// match across languages, so no use predicate holds of them.
+func (r *Result) pairedSide(n int) bool {
+	for at := n; at >= 0; at = r.ownerOf(at) {
+		if r.paired[at] {
+			return true
+		}
+	}
+	return false
+}
+
 // holds reports whether every predicate of candidate k's condition holds in
 // view v.
 func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) bool {
@@ -337,7 +352,11 @@ func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) 
 	if p := counts.refs[r.refOf[k.node]]; p != nil {
 		uc = p[v]
 	}
+	paired := r.pairedSide(k.node)
 	for _, p := range r.c.conds[k.condAt : k.condAt+k.condN] {
+		if paired && p.Op != graph.OpHasUse && slices.Contains(useOps, p.Op) {
+			return false
+		}
 		if !r.predicate(k, &p, views[v], &uc, complete) {
 			return false
 		}

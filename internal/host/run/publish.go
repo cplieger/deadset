@@ -34,6 +34,7 @@ func (s *solved) publish() (*report.Report, []vocab.Subject, error) {
 	}
 	a.selfChecks()
 	in := s.sections()
+	in.Notes = append(in.Notes, unboundNotes(s.res)...)
 	in.Findings = a.findings
 	in.StaleSuppressions = suppress.StaleSuppressions(records, ledger, would)
 	in.SuppressionsInEffect, in.ReasonsRecorded = inEffect, reasons
@@ -249,4 +250,18 @@ func listed(items []string) []string {
 		return []string{}
 	}
 	return items
+}
+
+// unboundSchemaMessage is merge.md's text of an unbound-schema note.
+const unboundSchemaMessage = "no analyzed language binds a declaration of this schema file; proto.plugins names the generators that do"
+
+// unboundNotes is one unbound-schema note per schema file no analyzed
+// language binds a declaration of.
+func unboundNotes(res *core.Result) []report.Note {
+	files := res.UnboundSchemaFiles()
+	out := make([]report.Note, 0, len(files))
+	for _, path := range files {
+		out = append(out, report.Note{Kind: report.NoteKindUnboundSchema, Path: path, Key: string(vocab.KeyProtoPlugins), Message: unboundSchemaMessage})
+	}
+	return out
 }

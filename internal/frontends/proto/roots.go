@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/proto/proto"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -252,12 +253,12 @@ func (c copiesOnly) Open(name string) (fs.File, error) {
 
 // noProgram is schemas.1's target that holds no schema file, naming the files
 // the proto row reads a program from.
-func (r *reading) noProgram() *SetupError {
+func (r *reading) noProgram() *failure.Error {
 	row, _ := vocab.LanguageRowOf(vocab.Proto)
-	return &SetupError{Class: vocab.SetupNoProgram, Detail: fmt.Sprintf(
+	return failure.New(vocab.SetupNoProgram, fmt.Sprintf(
 		"the target %s holds no %s file outside the directories named %s and those its buf.yaml modules leave out; run from the directory that holds the schema files, or name the languages to analyze in %s",
 		r.in.Target, strings.Join(row.Extensions, " or "), strings.Join(row.SkippedDirectories, ", "), vocab.KeyAnalysisLanguages,
-	)}
+	))
 }
 
 // discover walks the target for its schema files and buf files, skipping the
@@ -318,9 +319,9 @@ func (r *reading) importRoots() ([]importRoot, error) {
 		for _, p := range r.in.Settings.ImportPaths {
 			info, err := fs.Stat(r.tree, path.Clean(p))
 			if err != nil || !info.IsDir() {
-				return nil, &SetupError{Class: vocab.SetupMissingImportPath, Detail: fmt.Sprintf(
+				return nil, failure.New(vocab.SetupMissingImportPath, fmt.Sprintf(
 					"proto.import_paths names %s, which is no directory of the target; name a directory that holds schema files", p,
-				)}
+				))
 			}
 			dirs = append(dirs, path.Clean(p))
 		}
