@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { resolve } from "../resolve.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -18,13 +17,10 @@ function findings(files: Readonly<Record<string, string>>): string[] {
     ...files,
   });
   roots.push(root);
-  const { config } = resolve({
-    repository: {
-      text: '{ "target": { "kind": "application" }, "analysis": { "min_confidence": "possible" } }',
-      label: "deadset.json",
-    },
-  });
-  return findingsOf(emitterInputOf(root, config)).map(
+  return hostFindings(root, {
+    document:
+      '{ "target": { "kind": "application" }, "analysis": { "min_confidence": "possible" } }',
+  }).map(
     ({ code, symbol, position, confidence }) =>
       `${code} ${symbol.name} ${String(position.line)} ${confidence}`,
   );

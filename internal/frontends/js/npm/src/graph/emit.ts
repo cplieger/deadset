@@ -789,6 +789,13 @@ export function graphTransfer(
       reason: fragment.names.of(reason),
     };
     fragment.roots.set(JSON.stringify(record), record);
+    // The core passes test on no edge from production code, so a declaration a test
+    // root holds roots its file under test too: deleting the file breaks that test.
+    const symbol = graph.symbols[at];
+    const file = symbol === undefined ? undefined : fileAt.get(symbol.position.path);
+    if (gives.includes("test") && file !== undefined && file !== at) {
+      addRoot(file, tier, ["test"], reason);
+    }
   };
 
   // A guessed reference is held by the question its own answer left, not followed.

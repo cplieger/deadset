@@ -1,12 +1,9 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openFiltered } from "../__test-helpers__/isolated.ts";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { analyzeProject, analyzeRoot, type Analyzed } from "../__test-helpers__/projects.ts";
 import { positionKey } from "./position.ts";
-import { resolve } from "./resolve.ts";
 
 /** The fixture holding one instance of every destructuring form, resolved once for every case. */
 const TARGET = fixture("projects", "destructuring");
@@ -379,13 +376,7 @@ describe("the members a binding pattern reads", () => {
 
 describe("the unused members of a destructured tree", () => {
   it("are the members no pattern, access or rest copy reads", () => {
-    const config = resolve({
-      repository: {
-        text: readFileSync(join(TARGET, "deadset.json"), "utf8"),
-        label: "deadset.json",
-      },
-    }).config;
-    const findings = findingsOf(emitterInputOf(TARGET, config));
+    const findings = hostFindings(TARGET);
 
     expect(
       findings

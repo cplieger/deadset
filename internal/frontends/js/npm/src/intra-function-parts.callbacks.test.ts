@@ -1,9 +1,8 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { LOAD_TIMEOUT } from "../__test-helpers__/intra-function-parts.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
 
 const CALLEES = [
   "export function apply(fn: (a: number, b: number, c: number) => number): number {",
@@ -30,17 +29,13 @@ function parameters(main: readonly string[]): string[] {
     "src/main.ts": `${main.join("\n")}\n`,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["src/main.ts"] },
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config))
+    return hostFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["src/main.ts"] },
+      }),
+    })
       .filter((finding) => finding.code === "DS1401")
       .map(
         (finding) =>

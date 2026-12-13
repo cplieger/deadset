@@ -5,7 +5,7 @@ import fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../node-host.ts";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { readFixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep } from "../analysis.ts";
@@ -1703,15 +1703,26 @@ function oracleViolations(
         label: "deadset.json",
       },
     });
-    const dead = findingsOf(emitterInputOf(root, config, { serialization: true })).map(
-      (finding) => finding.symbol.name,
-    );
+    const dead = hostFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: [file] },
+      }),
+      serialization: true,
+    }).map((finding) => finding.symbol.name);
     const opened = by.open === true ? openNames(root, config) : new Map<string, string>();
     // With the class off, the members the open retention alone keeps are reported.
     // Each held by its full display name, so two classes' members of one name stay apart.
     const isolatedDead =
       by.open === true
-        ? findingsOf(emitterInputOf(root, config)).map((finding) => finding.symbol.name)
+        ? hostFindings(root, {
+            document: JSON.stringify({
+              target: { kind: "application" },
+              analysis: { min_confidence: "possible" },
+              ts: { entry_files: [file] },
+            }),
+          }).map((finding) => finding.symbol.name)
         : [];
     writeFileSync(join(root, "capture.mjs"), `${CAPTURE}\n`);
     // The program runs as TypeScript compiles it, so a form type stripping cannot run, JSX,
@@ -1963,9 +1974,14 @@ function counterexample(
       );
     // What the run reports, read from its completed findings, so the findings stage's own
     // withholding is what these cases test.
-    const dead = findingsOf(emitterInputOf(root, config, { serialization: true })).map(
-      (finding) => finding.symbol.name,
-    );
+    const dead = hostFindings(root, {
+      document: JSON.stringify({
+        target: { kind },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      }),
+      serialization: true,
+    }).map((finding) => finding.symbol.name);
     writeFileSync(join(root, "capture.mjs"), `${CAPTURE}\n`);
     writeFileSync(
       join(root, "main.mjs"),

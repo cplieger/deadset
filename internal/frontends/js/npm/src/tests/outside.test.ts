@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { resolve } from "../resolve.ts";
 
 const DECLARED_MATRIX = JSON.stringify({
   target: { kind: "application" },
@@ -31,15 +30,14 @@ function findingsBeside(files: Readonly<Record<string, string>>): string[] {
     ...files,
   });
   roots.push(root);
-  const { config } = resolve({ repository: { text: DECLARED_MATRIX, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config)).map(
+  return hostFindings(root, { document: DECLARED_MATRIX }).map(
     (finding) => `${finding.code} ${finding.symbol.name}`,
   );
 }
 
 const HOOKS = "export function forTests(): number {\n  return 1;\n}\n";
 
-const UNREFERENCED = ["DS1001 forTests", "DS1602 src/hooks.ts"];
+const UNREFERENCED = ["DS1602 src/hooks.ts", "DS1001 forTests"];
 
 /** What a test's reference leaves of HOOKS, which carries no test evidence and so is production code. */
 const TEST_ONLY = ["DS1102 forTests"];
@@ -119,7 +117,7 @@ describe("a test file no configuration of the run holds", () => {
           "function hidden(): number {\n  return 0;\n}\n\nexport function forTests(): number {\n  return hidden();\n}\n",
         "src/main.test.ts": 'import { hidden } from "./hooks.js";\n\nconsole.log(hidden());\n',
       }),
-    ).toEqual(["DS1002 hidden", ...UNREFERENCED]);
+    ).toEqual(["DS1602 src/hooks.ts", "DS1002 hidden", "DS1001 forTests"]);
   });
 
   it("references an export whose name is a string through an import of that name", () => {

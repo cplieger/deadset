@@ -1,7 +1,6 @@
 import { rmSync } from "node:fs";
-import { emitterInputOf, findingsOf } from "./emitter-input.ts";
+import { hostFindings } from "./host.ts";
 import { writeProject } from "./projects.ts";
-import { resolve } from "../src/resolve.ts";
 import type { Serialization } from "./isolated.ts";
 
 /** The compiler configuration of a tree whose source reads the DOM and worker libraries. */
@@ -31,17 +30,12 @@ export function treeFindings(
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
+    const document = JSON.stringify({
+      target: { kind: "application" },
+      analysis: { min_confidence: "possible" },
+      ts: { entry_files: ["main.ts"] },
     });
-    return findingsOf(emitterInputOf(root, config, by)).map(
+    return hostFindings(root, { ...by, document }).map(
       (finding) => `${finding.code} ${finding.symbol.name}`,
     );
   } finally {

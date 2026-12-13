@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { resolve } from "../resolve.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -38,12 +37,11 @@ function loaderFindings(importing: string): string[] {
     target: { kind: "application" },
     analysis: { min_confidence: "possible" },
   });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config))
+  return hostFindings(root, { document: repository })
     .filter((finding) => finding.position.path === "support/loader.ts")
     .map(
       (finding) =>
-        `${finding.code} ${finding.symbol.name} ${finding.reachabilityClass} ${finding.confidence}`,
+        `${finding.code} ${finding.symbol.name} ${finding.reachability_class} ${finding.confidence}`,
     )
     .sort();
 }

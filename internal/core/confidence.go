@@ -150,7 +150,8 @@ func (r *Result) testsOwn(k *cand, own []bool) bool {
 // declaration of reaches and none of whose declarations is exposed to
 // outside programs, and each node of the subgraph a declaration of the set
 // reaches. A file's own node and its import bindings are no declaration of
-// it, and what a file holds is not reached through it.
+// it, and what a file holds is not reached through it; what its top-level
+// code references, an edge with a use, is.
 func (r *Result) testUsed(sg subgraph) []bool {
 	reached := r.reachedUnits()
 	own := make([]bool, r.n())
@@ -164,10 +165,7 @@ func (r *Result) testUsed(sg subgraph) []bool {
 	for len(queue) > 0 {
 		i := queue[0]
 		queue = queue[1:]
-		if i >= r.nreal || !r.declaration(i) {
-			continue
-		}
-		for _, t := range r.csrTo[r.csrOff[i]:r.csrOff[i+1]] {
+		for _, t := range r.testUsedNext(i) {
 			if sg.in[t] && !r.Test(t) && !own[t] {
 				own[t] = true
 				queue = append(queue, t)
@@ -175,6 +173,24 @@ func (r *Result) testUsed(sg subgraph) []bool {
 		}
 	}
 	return own
+}
+
+// testUsedNext is each node testUsed's set passes on to from node i: every
+// successor of a declaration, and what a file's top-level code references.
+func (r *Result) testUsedNext(i int) []int {
+	if i >= r.nreal {
+		return nil
+	}
+	if r.declaration(i) {
+		return r.csrTo[r.csrOff[i]:r.csrOff[i+1]]
+	}
+	var out []int
+	for k := r.csrOff[i]; k < r.csrOff[i+1]; k++ {
+		if e := &r.c.edges[r.csrAttr[k]]; !e.synthetic && e.use != "" {
+			out = append(out, r.csrTo[k])
+		}
+	}
+	return out
 }
 
 // reachedUnits is every unit a production declaration of reaches or

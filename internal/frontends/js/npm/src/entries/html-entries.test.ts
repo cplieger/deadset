@@ -1,12 +1,11 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { nodeHost } from "../node-host.ts";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { targetConfigFiles, writeProject } from "../../__test-helpers__/projects.ts";
 import { discoverProjects } from "../load/discover.ts";
 import { htmlEntries } from "./html-entries.ts";
 import { relativePath } from "../paths.ts";
-import { resolve } from "../resolve.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
 import { runSession } from "../../__test-helpers__/session.ts";
@@ -60,8 +59,7 @@ function neverImported(): string[] {
   const root = writeProject(PROJECT);
   roots.push(root);
   const repository = JSON.stringify({ target: { kind: "application" } });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config))
+  return hostFindings(root, { document: repository })
     .filter((finding) => finding.code === "DS1602")
     .map((finding) => finding.position.path)
     .sort();
@@ -111,10 +109,9 @@ describe("a page that loads a configuration's compiled output", () => {
     });
     roots.push(root);
     const repository = JSON.stringify({ target: { kind: "application" } });
-    const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
 
     expect(
-      findingsOf(emitterInputOf(root, config))
+      hostFindings(root, { document: repository })
         .filter((finding) => finding.code === "DS1602")
         .map((finding) => finding.position.path),
     ).toEqual(["web/orphan.ts"]);

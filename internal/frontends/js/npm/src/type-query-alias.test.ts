@@ -1,22 +1,14 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { isIdentifier, isVariableDeclaration } from "@typescript/native/ast";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
-import { resolve } from "./resolve.ts";
 import { openEngine } from "./session.ts";
 import { typeQueryAliases } from "./type-query-alias.ts";
 
 const TARGET = fixture("projects", "type-query-alias");
 
-const CONFIG = ((): ReturnType<typeof resolve> => {
-  const document = join(TARGET, "deadset.json");
-  return resolve({ repository: { text: readFileSync(document, "utf8"), label: document } });
-})();
-
 /** Every finding of the fixture's production sweep, as `code path:line name`. */
-const FINDINGS = findingsOf(emitterInputOf(TARGET, CONFIG.config)).map(
+const FINDINGS = hostFindings(TARGET).map(
   (finding) =>
     `${finding.code} ${finding.position.path}:${String(finding.position.line)} ${finding.symbol.name}`,
 );

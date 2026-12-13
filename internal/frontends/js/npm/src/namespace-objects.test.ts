@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
 
 /** A module exporting `used` and `spare`, under one file name. */
 function module(name: string): Readonly<Record<string, string>> {
@@ -126,8 +125,7 @@ function reported(project: Readonly<Record<string, string>> = PROJECT): string[]
   const root = writeProject(project);
   roots.push(root);
   const repository = JSON.stringify({ target: { kind: "application" } });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config))
+  return hostFindings(root, { document: repository })
     .map((finding) => `${finding.code} ${finding.symbol.name}`)
     .sort();
 }
@@ -339,22 +337,24 @@ describe("a module namespace object in a project of its own", () => {
       ['import("./ignored.js");', 'void import("./ignored.js");'],
     ],
     ["side", "a bare import", ['import "./side.js";']],
-    [
-      "typed",
-      "a type query of a type-only namespace import",
-      [
-        'import type * as typed from "./typed.js";',
-        "type Typed = typeof typed;",
-        "const shape: Typed | undefined = undefined;",
-        "hold(shape);",
-      ],
-    ],
   ])("references no export of %s, through %s", (name, _, lines) => {
     expect(
       reported(beside(name, lines)).filter(
         (line) => line.startsWith("DS1001 ") && line.includes(` ${name}`),
       ),
     ).toEqual([`DS1001 ${name}Spare`, `DS1001 ${name}Used`]);
+  });
+
+  it("holds every export of typed through a type query of a type-only namespace import, a whole read", () => {
+    const lines = [
+      'import type * as typed from "./typed.js";',
+      "type Typed = typeof typed;",
+      "const shape: Typed | undefined = undefined;",
+      "hold(shape);",
+    ];
+    expect(reported(beside("typed", lines)).filter((line) => line.startsWith("DS1001 "))).toEqual(
+      [],
+    );
   });
 
   it("references no export of a module, nor the file, through another call of its specifier", () => {

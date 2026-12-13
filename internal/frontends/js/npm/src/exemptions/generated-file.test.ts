@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { generatedMark, generatorOf } from "./generated-file.ts";
 import { openEngine } from "../session.ts";
@@ -80,16 +81,12 @@ describe("an export a generated file references only inside itself", () => {
       "main.ts": 'import { outer } from "./schema_pb.js";\n\nconsole.log(outer);\n',
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { generated_files: generatedFiles },
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config))
+    return hostFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { generated_files: generatedFiles },
+      }),
+    })
       .filter((finding) => finding.code === "DS1503")
       .map(({ symbol, generated }) => `${symbol.name} generated=${String(generated)}`);
   }
@@ -222,18 +219,12 @@ describe("a file whose leading comments mark it generated", () => {
       "main.ts": "console.log(1);\n",
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({ target: { kind: "application" } }),
-        label: "deadset.json",
-      },
-    });
 
     expect(
-      findingsOf(emitterInputOf(root, config)).map(
+      hostFindings(root, { document: JSON.stringify({ target: { kind: "application" } }) }).map(
         (finding) => `${finding.code} ${finding.symbol.name}`,
       ),
-    ).toEqual(["DS1001 helper", "DS1602 util.ts", "DS1602 wire.ts"]);
+    ).toEqual(["DS1602 util.ts", "DS1001 helper", "DS1602 wire.ts"]);
   });
 });
 

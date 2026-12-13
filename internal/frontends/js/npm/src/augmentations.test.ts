@@ -2,14 +2,13 @@ import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { treeFindings } from "../__test-helpers__/tree-findings.ts";
 import { augmentationReferences } from "./augmentations.ts";
 import type { Inventory, InventorySymbol, SymbolKind } from "./inventory.ts";
 import type { Reference } from "./references.ts";
-import { resolve } from "./resolve.ts";
 
 /**
  * Every finding of the fixture's production sweep, as `code path:line name`, analysed in a
@@ -21,10 +20,7 @@ const FINDINGS = ((): string[] => {
     cpSync(fixture("projects", "global-augmentation"), root, { recursive: true });
     renameSync(join(root, "installed"), join(root, "node_modules"));
     const document = join(root, "deadset.json");
-    const { config } = resolve({
-      repository: { text: readFileSync(document, "utf8"), label: document },
-    });
-    return findingsOf(emitterInputOf(root, config)).map(
+    return hostFindings(root, { document: readFileSync(document, "utf8") }).map(
       (finding) =>
         `${finding.code} ${finding.position.path}:${String(finding.position.line)} ${finding.symbol.name}`,
     );
@@ -56,10 +52,9 @@ describe("a declare global block that augments a library interface", () => {
 });
 
 describe("a declare global block no use reaches", () => {
-  it("is reported with the interface it declares", () => {
+  it("is reported for the interface it declares, which falls with it", () => {
     expect(FINDINGS.filter((line) => line.includes(" src/probe.ts:"))).toEqual([
       "DS1002 src/probe.ts:1 global",
-      "DS1201 src/probe.ts:2 global.Probe",
     ]);
   });
 });
@@ -91,10 +86,11 @@ describe("a module augmentation of a library's interface", () => {
     });
     try {
       const document = join(root, "deadset.json");
-      const { config } = resolve({
-        repository: { text: readFileSync(document, "utf8"), label: document },
-      });
-      expect(findingsOf(emitterInputOf(root, config)).map((finding) => finding.code)).toEqual([]);
+      expect(
+        hostFindings(root, { document: readFileSync(document, "utf8") }).map(
+          (finding) => finding.code,
+        ),
+      ).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -126,11 +122,8 @@ describe("a module augmentation of a library's interface", () => {
     });
     try {
       const document = join(root, "deadset.json");
-      const { config } = resolve({
-        repository: { text: readFileSync(document, "utf8"), label: document },
-      });
       expect(
-        findingsOf(emitterInputOf(root, config)).map(
+        hostFindings(root, { document: readFileSync(document, "utf8") }).map(
           (finding) => `${finding.code} ${finding.symbol.name}`,
         ),
       ).toEqual(["DS1003 lib.ProvidedContext.unusedKey"]);
@@ -153,10 +146,11 @@ describe("an augmentation of a dependency's interface whose member a string key 
         'import type { Project } from "@example/runner";\n\ndeclare module "@example/runner" {\n  export interface ProvidedContext {\n    fixtureUrl: string;\n  }\n}\n\nexport function setup(project: Project): void {\n  project.provide("fixtureUrl", "x");\n}\n',
     });
     try {
-      const { config } = resolve({
-        repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-      });
-      expect(findingsOf(emitterInputOf(root, config)).map((finding) => finding.code)).toEqual([]);
+      expect(
+        hostFindings(root, { document: '{ "target": { "kind": "application" } }' }).map(
+          (finding) => finding.code,
+        ),
+      ).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -172,10 +166,7 @@ function findingsIn(files: Readonly<Record<string, string>>): string[] {
   });
   try {
     const document = join(root, "deadset.json");
-    const { config } = resolve({
-      repository: { text: readFileSync(document, "utf8"), label: document },
-    });
-    return findingsOf(emitterInputOf(root, config)).map(
+    return hostFindings(root, { document: readFileSync(document, "utf8") }).map(
       (finding) => `${finding.code} ${finding.symbol.name}`,
     );
   } finally {
@@ -208,7 +199,7 @@ describe("an interface a file that is no module declares", () => {
     ).toEqual([]);
   });
 
-  it("in a declaration file that merges into no outside interface stays used only by the test that reads it", () => {
+  it("in a declaration file that merges into no outside interface stays used only by the test that reads it, which keeps its file", () => {
     expect(
       findingsIn({
         "deadset.json":
@@ -219,7 +210,7 @@ describe("an interface a file that is no module declares", () => {
         "read.test.ts":
           "const value = ownGlobal.read();\n\nexport function check(): string {\n  return value;\n}\n",
       }),
-    ).toEqual(["DS1102 ownGlobal", "DS1201 OwnGlobal", "DS1602 env.d.ts"]);
+    ).toEqual(["DS1201 OwnGlobal", "DS1102 ownGlobal"]);
   });
 });
 
@@ -282,11 +273,8 @@ describe("a module augmentation in test-support code", () => {
     });
     try {
       const document = join(root, "deadset.json");
-      const { config } = resolve({
-        repository: { text: readFileSync(document, "utf8"), label: document },
-      });
       expect(
-        findingsOf(emitterInputOf(root, config)).map(
+        hostFindings(root, { document: readFileSync(document, "utf8") }).map(
           (finding) => `${finding.code} ${finding.symbol.name} ${finding.confidence}`,
         ),
       ).toEqual([]);

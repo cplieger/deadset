@@ -1,9 +1,8 @@
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import type { ResolvedConfig } from "../src/config.ts";
+import type { Finding } from "../src/contract/report.generated.ts";
 import { resolve } from "../src/resolve.ts";
-import type { CompletedFinding } from "../src/finding.ts";
-import { emitterInputOf, findingsOf } from "./emitter-input.ts";
+import { hostFindings } from "./host.ts";
 import { writeProject } from "./projects.ts";
 
 /**
@@ -72,14 +71,14 @@ interface Keyed {
  * and the identity of each root of its component, kind, reference and place, so a finding
  * moved between components reads as changed whether or not it is a root.
  */
-function keyed(finding: CompletedFinding, roots: ReadonlyMap<string, readonly string[]>): Keyed {
+function keyed(finding: Finding, roots: ReadonlyMap<string, readonly string[]>): Keyed {
   const { position, symbol } = finding;
   return {
     key: JSON.stringify([
       finding.code,
       symbol.kind,
       symbol.ref,
-      symbol.holder ?? "",
+      symbol.parent ?? "",
       symbol.name,
       position.path,
       position.line,
@@ -120,13 +119,7 @@ export function openFiltered(files: Readonly<Record<string, string>>): Filtered 
   });
   try {
     const sweep = (by: Serialization): readonly Keyed[] => {
-      const path = join(root, "deadset.json");
-      const { config } = resolve({ repository: { text: readFileSync(path, "utf8"), label: path } });
-      const at = {
-        ...config,
-        analysis: { ...config.analysis, min_confidence: "possible" as const },
-      };
-      const found = findingsOf(emitterInputOf(root, at, by));
+      const found = hostFindings(root, by);
       const roots = new Map<string, string[]>();
       for (const one of found.filter((finding) => finding.component.root)) {
         const { position, symbol } = one;

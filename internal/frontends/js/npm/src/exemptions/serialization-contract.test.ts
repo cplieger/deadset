@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../node-host.ts";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings as isolatedTreeFindings } from "../../__test-helpers__/tree-findings.ts";
@@ -293,12 +294,9 @@ describe("serialization-contract over checked values and ambient callees", () =>
 
   it("reports nothing where the program serializes, every data member held back", () => {
     const document = join(CHECKED, "deadset.json");
-    const { config } = resolve({
-      repository: { text: readFileSync(document, "utf8"), label: document },
-    });
 
     expect(
-      findingsOf(emitterInputOf(CHECKED, config, { serialization: true })).map(
+      hostFindings(CHECKED, { document: readFileSync(document, "utf8"), serialization: true }).map(
         (finding) =>
           `${finding.code} ${finding.position.path}:${String(finding.position.line)} ${finding.symbol.name}`,
       ),
