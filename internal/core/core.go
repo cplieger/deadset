@@ -25,6 +25,7 @@ type Core struct {
 	nodes       []node
 	caps        []capRow
 	deps        []int
+	spans       []span
 	ends        []endpoint
 	edges       []edge
 	roots       []root
@@ -81,16 +82,23 @@ const (
 
 type node struct {
 	ref, frag   int
+	kind        int
 	owner       int
 	capAt, capN int
 	depAt, depN int
-	// pathAt, pathN are the paths of its spans in the int pool.
-	pathAt, pathN int
+	// spanAt, spanN are its spans in the span table.
+	spanAt, spanN int
 	hazards       uint8
 	flags         uint8
 }
 
 type capRow struct{ class int }
+
+// span is one source range of a node, its path interned.
+type span struct {
+	path                  int
+	line, endLine, column uint32
+}
 
 // endpoint is a remote node or a boundary identity; an edge names one by a
 // negative index, and a local node by its id.
@@ -255,14 +263,14 @@ func (fd *folding) nodes() {
 	for i := range fd.b.Nodes {
 		n := &fd.b.Nodes[i]
 		nd := node{
-			ref: names[n.Ref], frag: fd.fi, owner: -1,
+			ref: names[n.Ref], frag: fd.fi, owner: -1, kind: names[n.Kind],
 			capAt: len(c.caps), capN: len(n.Caps),
 			depAt: len(c.deps), depN: len(n.Dependents),
-			pathAt: len(c.ints), pathN: len(n.Spans),
+			spanAt: len(c.spans), spanN: len(n.Spans),
 			hazards: hazardBits(n.Hazards), flags: nodeFlags(n),
 		}
 		for _, sp := range n.Spans {
-			c.ints = append(c.ints, names[sp.Path])
+			c.spans = append(c.spans, span{path: names[sp.Path], line: sp.Line, endLine: sp.EndLine, column: sp.Column})
 		}
 		if n.Owner != nil {
 			nd.owner = fd.local(*n.Owner)

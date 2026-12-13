@@ -54,3 +54,15 @@ func (r *Registry) For(language vocab.Language) (FrontEnd, bool) {
 	fe, ok := r.byLanguage[language]
 	return fe, ok
 }
+
+// RefusedError is an input a front end refuses before it reads anything: a
+// configuration, matrix or document it cannot use, which the run ends with
+// the usage code for.
+type RefusedError struct {
+	Err      error
+	Language vocab.Language
+}
+
+func (e *RefusedError) Error() string { return e.Err.Error() }
+
+func (e *RefusedError) Unwrap() error { return e.Err }

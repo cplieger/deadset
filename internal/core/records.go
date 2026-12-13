@@ -19,8 +19,8 @@ type record struct {
 // Record is one ignore entry or baseline row: its code, the public ref and
 // the target-relative path it names, its reason and mechanism, and the
 // host's index of it. Solve resolves it by code, ref and path before the
-// pass is seeded: a declaration code binds every node carrying the ref with
-// a span in the path, as an exact mark, which withholds the candidates of the
+// pass is seeded: a declaration code binds every declaration node carrying
+// the ref with a span in the path, as an exact mark, which withholds the candidates of the
 // code the ref names too ([Result.PartRef]); any other code binds the candidates
 // of that code sited in the path whose node, or whose part, carries the ref.
 // A record that resolves to nothing is a mark that binds nothing.
@@ -60,13 +60,17 @@ func (r *Result) resolveRecords() {
 	}
 }
 
-// recordNodes is every node carrying rec's ref with a span in its path.
+// recordNodes is every declaration node carrying rec's ref with a span in
+// its path: a declaration code names no file, dependency or directive.
 func (r *Result) recordNodes(rec *record) []int {
 	c := r.c
 	var out []int
 	for _, n := range r.refIndex[rec.ref] {
 		nd := &c.nodes[n]
-		if slices.Contains(c.ints[nd.pathAt:nd.pathAt+nd.pathN], rec.path) {
+		if subject, known := vocab.SubjectOf(c.str[nd.kind].Value); known && subject != vocab.SubjectDeclaration {
+			continue
+		}
+		if slices.ContainsFunc(c.spans[nd.spanAt:nd.spanAt+nd.spanN], func(s span) bool { return s.path == rec.path }) {
 			out = append(out, n)
 		}
 	}
@@ -158,7 +162,7 @@ func (c *Core) Clone() *Core {
 	}
 	out := *c
 	out.strs, out.rootsCap = maps.Clone(c.strs), maps.Clone(c.rootsCap)
-	out.str, out.frags, out.nodes, out.caps, out.deps = slices.Clone(c.str), cloneFrags(c.frags), slices.Clone(c.nodes), slices.Clone(c.caps), slices.Clone(c.deps)
+	out.str, out.frags, out.nodes, out.caps, out.deps, out.spans = slices.Clone(c.str), cloneFrags(c.frags), slices.Clone(c.nodes), slices.Clone(c.caps), slices.Clone(c.deps), slices.Clone(c.spans)
 	out.ends, out.edges, out.roots, out.cands = slices.Clone(c.ends), slices.Clone(c.edges), slices.Clone(c.roots), slices.Clone(c.cands)
 	out.details, out.conds, out.questions, out.unread = slices.Clone(c.details), slices.Clone(c.conds), slices.Clone(c.questions), slices.Clone(c.unread)
 	out.marks, out.notes, out.ints, out.coverage = slices.Clone(c.marks), slices.Clone(c.notes), slices.Clone(c.ints), slices.Clone(c.coverage)

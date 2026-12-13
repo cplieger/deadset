@@ -162,7 +162,7 @@ interface Spec {
 interface PartMark {
   readonly at: number;
   readonly record: SuppressionRecord;
-  /** The refs whose parts an entry or a row names; a directive names every part of its code. */
+  /** The refs whose candidates a directive naming a file or a dependency binds; one on a declaration binds every part of its code. */
   readonly refs?: ReadonlySet<string>;
 }
 
@@ -1000,12 +1000,15 @@ export function graphTransfer(
       }
     }
   }
+  // The host hands the core the ignore entries and baseline rows itself: the front end
+  // marks its inline directives, and roots what every record binds as the references
+  // pass does.
   for (const record of analysis.suppressions.records) {
+    const inline = record.mechanism === "inline";
     if (isPartKind(record.code)) {
       const at = record.bound === "" ? OUTSIDE : graph.at(record.bound);
-      const refs = record.mechanism === "inline" ? undefined : new Set([record.symbol]);
-      if (at !== OUTSIDE) {
-        fileOf(at)?.partMarks.push({ at, record, ...(refs === undefined ? {} : { refs }) });
+      if (inline && at !== OUTSIDE) {
+        fileOf(at)?.partMarks.push({ at, record });
       }
       continue;
     }
@@ -1020,7 +1023,9 @@ export function graphTransfer(
     }
     // A file or a dependency is no declaration: a record naming one binds its candidate.
     if (fragment.path === ARTIFACTS) {
-      fragment.partMarks.push({ at, record, refs: new Set([record.symbol]) });
+      if (inline) {
+        fragment.partMarks.push({ at, record, refs: new Set([record.symbol]) });
+      }
       continue;
     }
     const names = fragment.names;
@@ -1038,7 +1043,7 @@ export function graphTransfer(
       reason: names.of(record.reason),
       exact: true,
     };
-    if (!fragment.marks.some((one) => JSON.stringify(one) === JSON.stringify(mark))) {
+    if (inline && !fragment.marks.some((one) => JSON.stringify(one) === JSON.stringify(mark))) {
       fragment.marks.push(mark);
     }
     // A declaration mark holds what the declaration reaches in the marked view: TS's

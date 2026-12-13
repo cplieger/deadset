@@ -207,3 +207,21 @@ func (r *Result) withheldDead(fs []Finding) func([]int) bool {
 		return held[r.refOf[nodes[0]]] == 1
 	}
 }
+
+// Absent reports whether ref is proven absent: no node carries it, and its
+// language read the package it names completely.
+func (r *Result) Absent(ref string) bool {
+	i := r.c.lookup(graph.Text(ref))
+	return (i < 0 || len(r.refIndex[i]) == 0) && r.readCompletely(ref)
+}
+
+// EdgeSides is the public refs of the edges-file entry id's provides and
+// used_by sides, empty for an id the run was not handed.
+func (r *Result) EdgeSides(id string) (provides, usedBy string) {
+	for _, en := range r.c.entries {
+		if r.c.str[en.id].Value == id {
+			return r.c.str[en.provides].Value, r.c.str[en.usedBy].Value
+		}
+	}
+	return "", ""
+}

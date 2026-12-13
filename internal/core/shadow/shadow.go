@@ -22,6 +22,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/documents"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/graph"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -121,6 +122,9 @@ func SolveFed(language string, feed func(*graph.Builder) error, target, config s
 	if err := edgesOf(c, target); err != nil {
 		return nil, err
 	}
+	if err := recordsOf(c, language, target); err != nil {
+		return nil, err
+	}
 	if language == string(vocab.TS) {
 		complete, err := rootsComplete(config)
 		if err != nil {
@@ -174,6 +178,40 @@ func edgesOf(c *core.Core, target string) error {
 	for _, id := range slices.Sorted(maps.Keys(doc.Edges)) {
 		c.EdgesEntry(id, doc.Edges[id].Provides, doc.Edges[id].UsedBy)
 	}
+	return nil
+}
+
+// recordsOf hands the core the ignore entries and baseline rows of the
+// target that name a symbol of language, as the host does.
+func recordsOf(c *core.Core, language, target string) error {
+	inScope := func(symbol, _ string) bool { return strings.HasPrefix(symbol, language+"://") }
+	var external []suppress.Record
+	for _, held := range []struct {
+		read      func([]byte) ([]suppress.Entry, error)
+		name      string
+		mechanism suppress.Mechanism
+	}{
+		{name: suppress.IgnoreFileName, read: suppress.ReadIgnore, mechanism: suppress.Ignore},
+		{name: suppress.BaselineFileName, read: suppress.ReadBaseline, mechanism: suppress.Baseline},
+	} {
+		data, err := documents.Read(context.Background(), target, held.name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		entries, err := held.read(data)
+		if err != nil {
+			return err
+		}
+		records, _, err := suppress.External(entries, held.mechanism, inScope)
+		if err != nil {
+			return err
+		}
+		external = append(external, records...)
+	}
+	suppress.Seed(c, external)
 	return nil
 }
 

@@ -145,6 +145,11 @@ type Finding struct {
 	// one holding its subject, withholds it there.
 	Marked bool
 	Root   bool
+	// Referenced reports an edge from another node that uses the subject:
+	// only dead code or tests reach it, where Published holds.
+	Referenced bool
+	// TestOnly reports a subject only test code uses in the marked view.
+	TestOnly bool
 	// Deletable is false for a part, for a generated declaration, and for a
 	// member of a held component, of one a hazard vetoes, or of one a together
 	// edge links to a live node.
@@ -201,6 +206,12 @@ func (r *Result) Findings() []Finding {
 		f.Published = r.holds(k, 0, counts, complete)
 		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)
 		out[i] = f
+	}
+	referenced := r.referenced()
+	for i := range out {
+		n := out[i].Node
+		out[i].Referenced = referenced[n]
+		out[i].TestOnly = r.testOnly(r.fate(n), tierMark)
 	}
 	r.testsOfDeadCode(out)
 	r.confidence(out)

@@ -846,14 +846,15 @@ type partMark struct {
 	inline bool
 }
 
-// marksOf writes each record that marks a declaration live as an exact mark
-// on its node in every configuration, and keeps each bound record of a part
-// code for the part mark its fragment writes.
+// marksOf writes each inline directive that marks a declaration live as an
+// exact mark on its node in every configuration, and keeps each bound
+// directive of a part code for the part mark its fragment writes. The host
+// hands the core the ignore entries and baseline rows itself.
 func (e *emission) marksOf() {
 	for ri := range e.f.Marks {
 		rec := &e.f.Marks[ri]
-		part := rec.Bound != "" && rec.Code.Subject() == vocab.SubjectPart
-		if !rec.MarksLive() && !part {
+		part, marks := marking(rec)
+		if !marks {
 			continue
 		}
 		id := inventory.SymbolID(rec.Bound)
@@ -882,6 +883,14 @@ func (e *emission) marksOf() {
 }
 
 func mechanismOf(rec *core.Record) core.Mechanism { return cmp.Or(rec.Mechanism, core.Inline) }
+
+// marking reports whether rec is an inline directive the graph writes as a
+// mark, and whether that mark is a part mark: a bound directive of a part
+// code.
+func marking(rec *core.Record) (part, marks bool) {
+	part = rec.Bound != "" && rec.Code.Subject() == vocab.SubjectPart
+	return part, mechanismOf(rec) == core.Inline && (rec.MarksLive() || part)
+}
 
 // order is every fragment key, consumers last, then by package and
 // configuration.
@@ -1495,12 +1504,15 @@ func (e *emission) artifacts(sink graph.Sink) (bool, error) {
 	return true, fb.Complete(graph.Counts{Names: 1, Nodes: count(nodes), Candidates: count(cands), Marks: count(marks)})
 }
 
-// artifactMarks is a part mark per record the run read whose code, reference
+// artifactMarks is a part mark per inline directive whose code, reference
 // and path name an artifact candidate, binding that candidate.
 func (e *emission) artifactMarks(n *names, found []findings.Finding) []graph.Mark {
 	var out []graph.Mark
 	for ri := range e.f.Marks {
 		rec := &e.f.Marks[ri]
+		if mechanismOf(rec) != core.Inline {
+			continue
+		}
 		for i := range found {
 			if f := &found[i]; rec.Code == f.Code && rec.Symbol == f.Symbol.Ref && scope.SameName(rec.Path, f.Position.Path) {
 				out = append(out, graph.Mark{

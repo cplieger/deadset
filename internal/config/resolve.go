@@ -219,7 +219,7 @@ func searched(kind string, document Document) string {
 // readConfig reads the settings the orchestrator reads out of the resolved values.
 func readConfig(values map[vocab.Key]json.RawMessage) (config, error) {
 	var c config
-	var sort string
+	var sort, cascade string
 	var maxFindings int64
 	providers, providersErr := readProviders(values[vocab.KeyProvidersAnalyzers])
 	c.Providers = providers
@@ -231,8 +231,12 @@ func readConfig(values map[vocab.Key]json.RawMessage) (config, error) {
 		json.Unmarshal(values[vocab.KeyReportersSort], &sort),
 		json.Unmarshal(values[vocab.KeyReportersMaxFindings], &maxFindings),
 		json.Unmarshal(values[vocab.KeyReportersFailOn], &c.Reporters.FailOn),
+		json.Unmarshal(values[vocab.KeyReportersCascade], &cascade),
+		json.Unmarshal(values[vocab.KeyRootsPatterns], &c.RootPatterns),
+		json.Unmarshal(values[vocab.KeyTSRootsComplete], &c.TSRootsComplete),
 	)
 	c.Reporters.BySize = sort == sortBySize
+	c.Reporters.CascadeFull = cascade == cascadeFull
 	// The schema's maximum fits int64 but not a 32-bit int, where a cap above
 	// math.MaxInt can never bind a findings list.
 	c.Reporters.MaxFindings = int(min(maxFindings, int64(math.MaxInt)))

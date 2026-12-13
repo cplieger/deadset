@@ -78,6 +78,12 @@ func New(class, detail string) *Error {
 	return &Error{Failures: []Failure{{Class: class, Detail: detail}}}
 }
 
+// Carried is failures as one error whose cause is err: what a front end in
+// this process classed in its own terms.
+func Carried(failures []Failure, err error) *Error {
+	return &Error{Failures: slices.Clone(failures), err: err}
+}
+
 // Wrap is err as a failure of class, followed by the class's fix.
 func Wrap(class string, err error) *Error {
 	e := New(class, err.Error()+"; "+fixes[class])

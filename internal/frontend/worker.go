@@ -36,6 +36,10 @@ var passedEnv = []string{"PATH", "HOME", "NODE_OPTIONS", "TMPDIR", "LANG"}
 // request on its standard input and decodes the frames of its standard
 // output into the sink.
 type Worker struct {
+	// Printed takes what a worker that succeeded printed on standard error,
+	// each line opened by its name; nil drops it.
+	Printed io.Writer
+
 	// Lang is the language the worker reads.
 	Lang vocab.Language
 
@@ -116,21 +120,44 @@ func (w *Worker) Analyze(ctx context.Context, in *Input, out graph.Sink) error {
 	}
 	waitErr := cmd.Wait()
 	writeErr := <-written
+	if err := w.ended(ctx, name, t, cmd.ProcessState, stderr.bytes(), readErr, waitErr, writeErr); err != nil {
+		return err
+	}
+	return w.copyPrinted(name, stderr.bytes())
+}
+
+// ended is how a worker's run ended: nil for a transfer through its end
+// record and exit code 0, else the first failure in this order: a cancelled
+// run, another build, an unreadable transfer, a relayed failure, a non-zero
+// exit, a transfer cut short, an unwritten request.
+func (w *Worker) ended(ctx context.Context, name string, t *transfer, state *os.ProcessState, printed []byte, readErr, waitErr, writeErr error) error {
 	switch {
 	case ctx.Err() != nil:
 		return failure.Wrap(vocab.RunInterruptedRun, fmt.Errorf("front end %s: %w", name, context.Cause(ctx)))
 	case t.version != nil:
 		return t.version
 	case readErr != nil:
-		return w.failed(name, t.last, stderr.bytes(), readErr)
+		return w.failed(name, t.last, printed, readErr)
 	case t.relayed != nil:
-		return t.relay(name, cmd.ProcessState, stderr.bytes())
+		return t.relay(name, state, printed)
 	case waitErr != nil:
-		return w.failed(name, t.last, stderr.bytes(), exitOf(cmd.ProcessState, waitErr))
+		return w.failed(name, t.last, printed, exitOf(state, waitErr))
 	case !t.ended:
-		return w.failed(name, t.last, stderr.bytes(), errors.New("its output closed before the end record"))
+		return w.failed(name, t.last, printed, errors.New("its output closed before the end record"))
 	case writeErr != nil:
-		return w.failed(name, t.last, stderr.bytes(), fmt.Errorf("write the request: %w", writeErr))
+		return w.failed(name, t.last, printed, fmt.Errorf("write the request: %w", writeErr))
+	}
+	return nil
+}
+
+// copyPrinted writes what a worker that succeeded printed to Printed, each
+// line opened by its name.
+func (w *Worker) copyPrinted(name string, printed []byte) error {
+	if w.Printed == nil || len(printed) == 0 {
+		return nil
+	}
+	if _, err := w.Printed.Write(failure.Quoted(name, printed)); err != nil {
+		return failure.Wrap(vocab.RunUnwrittenOutput, fmt.Errorf("front end %s: copy what it printed: %w", name, err))
 	}
 	return nil
 }
