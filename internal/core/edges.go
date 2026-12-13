@@ -120,7 +120,7 @@ func (r *Result) userRootSeeds() {
 	for i, u := range c.userRoots {
 		matched := false
 		for _, ref := range refs {
-			if !MatchRef(u.pattern, c.str[ref].Value) {
+			if !vocab.MatchRef(u.pattern, c.str[ref].Value) {
 				continue
 			}
 			matched = true
@@ -132,43 +132,6 @@ func (r *Result) userRootSeeds() {
 			r.unmatched = append(r.unmatched, i)
 		}
 	}
-}
-
-// MatchRef reports whether a configured root names the public ref: an entry
-// with no wildcard names only the ref it spells; `*` matches any run of
-// characters and `?` exactly one code point (contract/config.schema.json
-// analysis.roots.patterns).
-func MatchRef(pattern, ref string) bool {
-	if !strings.ContainsAny(pattern, "*?") {
-		return pattern == ref
-	}
-	return matchGlob([]rune(pattern), []rune(ref))
-}
-
-// matchGlob matches ref against a pattern of * and ?. A star keeps the
-// position it last stood at, so the shortest run it can stand for is tried
-// first.
-func matchGlob(pattern, ref []rune) bool {
-	next, star, resume := 0, -1, 0
-	for at := 0; at < len(ref); {
-		switch {
-		case next < len(pattern) && (pattern[next] == '?' || pattern[next] == ref[at]):
-			next++
-			at++
-		case next < len(pattern) && pattern[next] == '*':
-			star, resume = next, at
-			next++
-		case star >= 0:
-			resume++
-			next, at = star+1, resume
-		default:
-			return false
-		}
-	}
-	for next < len(pattern) && pattern[next] == '*' {
-		next++
-	}
-	return next == len(pattern)
 }
 
 // eligibility runs the rounds after the dials: a dead edges-file side,

@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/conventions"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
@@ -471,7 +470,7 @@ func (d *rootDetection) configured(symbols []inventory.Symbol, patterns []string
 		for i := range symbols {
 			// A blank declaration carries its container's reference rather than
 			// one of its own, so no configured string names it.
-			if symbols[i].Blank || !core.MatchRef(pattern, symbols[i].Ref) {
+			if symbols[i].Blank || !vocab.MatchRef(pattern, symbols[i].Ref) {
 				continue
 			}
 			d.add(symbols[i].ID, kind, pattern)
