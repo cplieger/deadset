@@ -65,6 +65,7 @@ func flagValue(name, text string) json.RawMessage {
 		if json.Valid([]byte(text)) {
 			return json.RawMessage(text)
 		}
+	default:
 	}
 	encoded, _ := json.Marshal(value) // a string or a list of strings always encodes
 	return encoded

@@ -600,8 +600,9 @@ func edgeOf(k facts.RefKind) (graph.EdgeKind, graph.Use) {
 		return graph.EdgeRuntime, graph.UseOther
 	case facts.RefAssert:
 		return graph.EdgeRuntime, graph.UseAssert
+	default:
+		return graph.EdgeRuntime, graph.UseRead
 	}
-	return graph.EdgeRuntime, graph.UseRead
 }
 
 // add appends an edge to fo once.
@@ -735,6 +736,7 @@ func (e *emission) rootsOf() {
 			root.Caller, root.Gives = graph.CallerHypothetical, nil
 		case roots.RootTest:
 			root.Gives = []graph.Fact{graph.FactTest}
+		default:
 		}
 		fo.roots = append(fo.roots, root)
 	}
@@ -916,6 +918,7 @@ func codeOf(s *inventory.Symbol, sh findings.Shape) vocab.Code {
 			return vocab.UnusedTypeParameter
 		}
 		return ""
+	default:
 	}
 	switch {
 	case sh.EnumMember:

@@ -328,8 +328,9 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 		return r.usePredicate(k, p, limit, uc)
 	case graph.OpCallersComplete:
 		return !r.exposedRef(k.node) && complete[c.frags[c.nodes[k.node].frag].language]
+	default:
+		return true
 	}
-	return true
 }
 
 // usePredicate reports whether a predicate over the subject's uses holds.
@@ -357,12 +358,13 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 		}
 		// Test code that tests reach is live in the run counting test references.
 		return outside == 0 && !r.dead(k.node, limit) && (r.Test(k.node) || !r.testOnly(k.node, limit))
+	default:
+		reads, drops := uc.count([]graph.Use{graph.UseCall, graph.UseOther}), uc.count([]graph.Use{graph.UseDiscardResult})
+		if p.Result != nil {
+			reads, drops = reads-uc.dropped[*p.Result], drops+uc.dropped[*p.Result]
+		}
+		return reads == 0 && drops > 0 && r.detail(k, "signature-free") == "true"
 	}
-	reads, drops := uc.count([]graph.Use{graph.UseCall, graph.UseOther}), uc.count([]graph.Use{graph.UseDiscardResult})
-	if p.Result != nil {
-		reads, drops = reads-uc.dropped[*p.Result], drops+uc.dropped[*p.Result]
-	}
-	return reads == 0 && drops > 0 && r.detail(k, "signature-free") == "true"
 }
 
 // unseenUse reports whether n's ref holds used in the view: code the

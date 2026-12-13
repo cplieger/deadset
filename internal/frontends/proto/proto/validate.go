@@ -249,8 +249,9 @@ func (fl *Field) packable() bool {
 	switch fl.Type {
 	case 0, fieldString, fieldBytes, fieldMessage, fieldGroup:
 		return false
+	default:
+		return true
 	}
-	return true
 }
 
 // hasPresence is FieldDescriptor::has_presence.

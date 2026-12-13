@@ -633,6 +633,7 @@ func TestAnalyzeMeetsAFileTheToolchainWouldBlockOn(t *testing.T) {
 						first = "link " + first
 					}
 					hidden = append(hidden, note.Path+" "+first)
+				default:
 				}
 				if strings.Contains(note.Message, dir) {
 					t.Errorf("analyze over a tree holding %s wrote the note %q, want every path in it relative to the target root", tc.name, note.Message)

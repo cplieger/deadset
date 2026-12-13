@@ -155,6 +155,7 @@ func TestRootsLeavesTheInitAndBlankDeclarationsOfAnUnlinkedApplicationPackageUnr
 				inits = append(inits, string(r.ID))
 			case roots.RootBlank:
 				blanks++
+			default:
 			}
 		}
 		slices.Sort(inits)

@@ -313,6 +313,7 @@ func checkOneDeclarationPerSourceSite(t failureSink, one *loadedModule) {
 			files[owner]++
 		case inventory.KindPackage:
 			packageSymbols[owner]++
+		default:
 		}
 	}
 	for _, p := range one.generated {

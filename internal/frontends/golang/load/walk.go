@@ -137,6 +137,7 @@ func (top *Topology) record(path string, kind Kind) {
 		if top.Holds(path) && !top.recorded(top.LeftOut, path) {
 			top.LeftOut = append(top.LeftOut, path)
 		}
+	default:
 	}
 }
 

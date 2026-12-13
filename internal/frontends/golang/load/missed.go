@@ -354,8 +354,9 @@ func (w *treeWalk) kindOfEntry(path string, entry fs.DirEntry) (fs.FileMode, rea
 		return 0, reachLink
 	case directory, Unread:
 		return fs.ModeDir, reachLink
+	default:
+		return fs.ModeIrregular, reachLink
 	}
-	return fs.ModeIrregular, reachLink
 }
 
 // spellingOf is the spelling of the path rel below the walk's directory: below

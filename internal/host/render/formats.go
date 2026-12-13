@@ -53,8 +53,9 @@ func Render(w io.Writer, format vocab.Format, r *report.Report, opts *Options) e
 			return fmt.Errorf("%w: the template rendering renders a template", errOptions)
 		}
 		return opts.Template.Render(w, shown)
+	default:
+		return fmt.Errorf("render: %q is not a format", format)
 	}
-	return fmt.Errorf("render: %q is not a format", format)
 }
 
 // Verdict is the exit code the Contract's table gives a report whose totals

@@ -265,6 +265,7 @@ func (r *reading) withhold() {
 				case vocab.Possible:
 					r.withheld.Possible++
 				}
+			default:
 			}
 		}
 	}

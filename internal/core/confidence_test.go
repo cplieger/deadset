@@ -57,6 +57,7 @@ func TestTheExposedSurfaceTakesItsConsumersClass(t *testing.T) {
 				{Subject: f.key.Package, Configuration: f.configs[0], State: graph.StateLoaded},
 				{Subject: graph.Text("example.com/user"), Configuration: f.configs[0], State: consumer},
 			}
+		default:
 		}
 		return []*tf{f}
 	}

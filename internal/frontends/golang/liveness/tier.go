@@ -110,8 +110,9 @@ func (s *sweep) addsAt(t tier, heldEdges bool) bool {
 		return heldEdges || anyOf(s.exempt)
 	case markTier:
 		return anyOf(s.marked)
+	default:
+		return true
 	}
-	return true
 }
 
 // anyOf reports whether a flag is set.

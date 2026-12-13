@@ -369,6 +369,7 @@ func Compute(in *Program, detectors map[vocab.Exemption]Detector) (Computed, err
 				evidence = append(evidence, *e)
 			case recordFilled:
 				filled = append(filled, *e)
+			default:
 			}
 		}
 	}

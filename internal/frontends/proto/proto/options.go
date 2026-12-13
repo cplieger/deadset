@@ -439,8 +439,9 @@ func intRange(t fieldType) (lo int64, hi uint64, kind string) {
 		return math.MinInt64, math.MaxInt64, typeInt64
 	case fieldUint32, fieldFixed32:
 		return 0, math.MaxUint32, typeUint32
+	default:
+		return 0, math.MaxUint64, typeUint64
 	}
-	return 0, math.MaxUint64, typeUint64
 }
 
 // value is SetOptionValue: the option's value as field's type reads it.

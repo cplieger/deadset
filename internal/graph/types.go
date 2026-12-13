@@ -113,8 +113,9 @@ func (s Str) MarshalJSON() ([]byte, error) {
 		return json.Marshal(map[string]string{"utf16": base64.StdEncoding.EncodeToString([]byte(s.Value))})
 	case FormBytes:
 		return json.Marshal(map[string]string{"bytes": base64.StdEncoding.EncodeToString([]byte(s.Value))})
+	default:
+		return json.Marshal(s.Value)
 	}
-	return json.Marshal(s.Value)
 }
 
 // UnmarshalJSON reads the three forms and refuses a JSON string that is not

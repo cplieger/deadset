@@ -59,6 +59,7 @@ func Inline(count int, at func(config int) (*Configuration, error)) ([]core.Reco
 			refusals = append(refusals, d.refusals()...)
 		case core.Malformed:
 			return nil, nil, core.MalformedDirective(d.text, d.site())
+		default:
 		}
 	}
 	return records, refusals, nil

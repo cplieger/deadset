@@ -530,8 +530,9 @@ func fixedWidth(t fieldType) int {
 		return 8
 	case fieldFloat, fieldFixed32, fieldSfixed32:
 		return 4
+	default:
+		return 0
 	}
-	return 0
 }
 
 // scalarText writes a decoded scalar in optionValue's canonical text.
@@ -555,6 +556,7 @@ func scalarText(t fieldType, f wireField) string {
 		return strconv.FormatBool(f.num != 0)
 	case fieldString, fieldBytes:
 		return string(f.data)
+	default:
+		return strconv.FormatUint(f.num, 10)
 	}
-	return strconv.FormatUint(f.num, 10)
 }

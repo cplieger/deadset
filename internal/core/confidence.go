@@ -15,8 +15,9 @@ func rank(c vocab.Class) int {
 		return 2
 	case vocab.Probable:
 		return 1
+	default:
+		return 0
 	}
-	return 0
 }
 
 // lower is the less certain of c and other.

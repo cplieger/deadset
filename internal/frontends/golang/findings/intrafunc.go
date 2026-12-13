@@ -186,6 +186,7 @@ func newIntrafunc(in *pass) *intrafunc {
 				g.foreign[root.ID] = true
 			case roots.RootProgram:
 				g.programmed[root.ID] = true
+			default:
 			}
 		}
 		for i := range in.Merged.References {

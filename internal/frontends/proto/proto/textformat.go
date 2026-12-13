@@ -219,6 +219,7 @@ func extensionOf(s *symbol, m *Message) *Field {
 				}
 			}
 		}
+	default:
 	}
 	return nil
 }
@@ -405,6 +406,7 @@ func (p *textParser) fieldValue(m *MessageValue, f *Field) bool {
 			return false
 		}
 		s = v
+	default:
 	}
 	fv := m.slot(f)
 	fv.Values = append(fv.Values, &optionValue{Scalar: s})

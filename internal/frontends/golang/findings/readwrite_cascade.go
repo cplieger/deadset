@@ -301,6 +301,7 @@ func fallsWithAnnotation(in *pass, symbol *inventory.Symbol) bool {
 	switch symbol.Kind {
 	case inventory.KindPackage, inventory.KindFile, inventory.KindField, inventory.KindTypeParam, inventory.KindMethod, inventory.KindInterfaceMethod:
 		return false
+	default:
+		return in.classOf(symbol.ID) == vocab.Certain
 	}
-	return in.classOf(symbol.ID) == vocab.Certain
 }

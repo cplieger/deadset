@@ -1063,9 +1063,10 @@ func (p *parser) parseDefaultValue(typ fieldType, value *string) bool {
 		}
 		*value = cEscape(*value)
 		return true
+	default:
+		p.recordError("Messages can't have default values.")
+		return false
 	}
-	p.recordError("Messages can't have default values.")
-	return false
 }
 
 func (p *parser) parseIntegerDefault(value *string, limit uint64, signed bool) bool {
@@ -1277,9 +1278,10 @@ func (p *parser) parseOptionValue(u *uninterpretedOption, loc *rec) bool {
 		}
 		u.Aggregate = &s
 		return true
+	default:
+		p.recordError("Expected option value.")
+		return false
 	}
-	p.recordError("Expected option value.")
-	return false
 }
 
 func (p *parser) parseNumericOptionValue(u *uninterpretedOption, valueLoc *rec, negative bool) bool {

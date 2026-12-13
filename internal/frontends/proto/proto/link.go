@@ -268,8 +268,9 @@ func (s *symbol) fullName() string {
 		return s.msg.FullName
 	case symEnum:
 		return s.enum.FullName
+	default:
+		return s.field.FullName
 	}
-	return s.field.FullName
 }
 
 // builder is DescriptorBuilder for one file: its errors, the symbols it

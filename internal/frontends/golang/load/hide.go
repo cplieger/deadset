@@ -250,6 +250,7 @@ func (s *hideScan) entry(n *dirNode, name string, typ fs.FileMode) error {
 		return s.visit(path, id)
 	case leftOut:
 		s.leftOut(n, name, path)
+	default:
 	}
 	return nil
 }

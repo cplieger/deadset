@@ -85,6 +85,7 @@ func partsOf(all []Finding) []Finding {
 		case vocab.UnusedParameter, vocab.UnusedReceiver, vocab.UnusedResult, vocab.DeadStore,
 			vocab.UnreachableStatement, vocab.UnreachableCase:
 			out = append(out, all[i])
+		default:
 		}
 	}
 	return out
@@ -99,6 +100,7 @@ func artifactsOf(all []Finding) []Finding {
 		switch all[i].Code {
 		case vocab.FileNeverBuilt, vocab.UnusedDependency, vocab.UnusedModuleDirective:
 			out = append(out, all[i])
+		default:
 		}
 	}
 	return out

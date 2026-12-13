@@ -139,6 +139,7 @@ func rootedPackages(symbols []inventory.Symbol, roots []Root) map[load.PackageID
 		switch root.Kind {
 		case RootInit, RootBlank, RootTest:
 			continue
+		default:
 		}
 		if key, held := pkgOf[root.ID]; held {
 			rooted[key] = true

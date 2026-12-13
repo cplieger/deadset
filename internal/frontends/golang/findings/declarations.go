@@ -218,6 +218,7 @@ func (in *pass) unusedMessage(candidate *liveness.Candidate, code vocab.Code) st
 		return word + " is referenced only from test files and never from production code"
 	case vocab.DeprecatedUnused:
 		return "deprecated " + word + " has no production reference"
+	default:
 	}
 
 	visibility := "unexported "

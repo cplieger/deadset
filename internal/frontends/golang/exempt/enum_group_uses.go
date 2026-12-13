@@ -846,8 +846,9 @@ func comparison(op token.Token) bool {
 	switch op {
 	case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
 		return true
+	default:
+		return false
 	}
-	return false
 }
 
 // operatorDetail is the clause of a value an operator computes or consumes.
