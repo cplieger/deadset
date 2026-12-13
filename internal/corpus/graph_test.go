@@ -327,6 +327,20 @@ func fold(language string, feed func(*graph.Builder) error) (*emitted, error) {
 		got.Coverage = append(got.Coverage, graphCoverage{Subject: e.Subject.Value, Configuration: e.Configuration.Value, State: string(e.State), Consumer: e.Consumer})
 	}
 	c.Coverage(language, covered)
+	reported, err := b.Reported()
+	if err != nil {
+		return nil, err
+	}
+	targets := 0
+	for i := range reported {
+		if reported[i].Target != nil {
+			targets++
+		}
+	}
+	// A code front end states its target once; the schema front end has none.
+	if targets > 1 || (language != string(vocab.Proto) && targets == 0) {
+		return nil, fmt.Errorf("the %s front end stated its target %d times", language, targets)
+	}
 	r, err := c.Solve()
 	if err != nil {
 		return nil, err

@@ -25,6 +25,7 @@ import { bytewise } from "../text/compare.ts";
 import { namesACaller, OUTSIDE, type Edge, type Graph } from "../liveness/graph.ts";
 import { runnerCalls } from "../liveness/sweep.ts";
 import { encodeRecord, type RecordValue } from "./frame.ts";
+import { reportRecords, type StatedTarget } from "./report.ts";
 import {
   declarationSpelling,
   dependencySpelling,
@@ -589,9 +590,13 @@ function sortKeyed<T>(records: Map<string, T>): T[] {
 
 /**
  * The run's graph transfer. `sources` reads each module file's text, which the spans'
- * byte offsets are taken from.
+ * byte offsets are taken from; `target` is what the report names the target by.
  */
-export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer {
+export function graphTransfer(
+  analysis: RunAnalysis,
+  sources: Sources,
+  target: StatedTarget,
+): Transfer {
   const { matrix, policy } = analysis.swept;
   const graph = matrix.union;
   const input = analysis.input;
@@ -1090,6 +1095,9 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
     coverage.push({ subject: id, configuration: ".", state, consumer: true });
   }
   send({ type: "coverage", index: 0, total: 1, entries: coverage });
+  for (const record of reportRecords(analysis, target)) {
+    send(record);
+  }
   send({ type: "end" });
   return { payloads };
 }

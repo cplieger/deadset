@@ -6,13 +6,14 @@
  */
 
 import { EXIT_CLEAN, EXIT_FAILURE } from "./contract/contract.generated.ts";
-import { REPOSITORY_DOCUMENT, type Inputs } from "./config.ts";
+import { kindOf, REPOSITORY_DOCUMENT, type Inputs } from "./config.ts";
 import { FailureExit, failureLines, productFault } from "./failure.ts";
 import { graphTransfer } from "./graph/emit.ts";
 import { decodeRecord, encodeRecord, frame, FrameReader, type RecordValue } from "./graph/frame.ts";
 import type { Host } from "./host.ts";
 import { productionMode, runAnalysis } from "./analysis.ts";
-import { joinPath } from "./paths.ts";
+import { moduleIdentity } from "./load/discover.ts";
+import { joinPath, resolvePath } from "./paths.ts";
 import { message } from "./product.ts";
 import { resolve } from "./resolve.ts";
 import { parseScope, scopeForDir } from "./scope.ts";
@@ -129,8 +130,15 @@ function analyzeRequest(
   try {
     const analysis = runAnalysis(engine, host, scope, config, provenance, productionMode(config));
     const target = scope.target.path;
-    return graphTransfer(analysis, { readFile: (path) => host.readFile(joinPath(target, path)) })
-      .payloads;
+    return graphTransfer(
+      analysis,
+      { readFile: (path) => host.readFile(joinPath(target, path)) },
+      {
+        kind: kindOf(config.target.kind),
+        identity: moduleIdentity(host, scope.target),
+        root: resolvePath(root, target),
+      },
+    ).payloads;
   } finally {
     engine.close();
   }
