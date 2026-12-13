@@ -2685,6 +2685,11 @@ export interface IntraFunctionFacts {
    * discards the call's value, with at least one such call.
    */
   readonly discardedEverywhere: ReadonlySet<string>;
+  /**
+   * What each call of the loaded program does with its callee's results, by the position
+   * of the reference naming the callee: reads them, or drops every one.
+   */
+  readonly calls: ReadonlyMap<string, "call" | "discard-result">;
 }
 
 /**
@@ -2784,6 +2789,15 @@ export function intraFunctionFacts(
       .filter(([id, all]) => all && !valued.has(id) && !sequenced.has(id))
       .map(([id]) => id),
   );
+  const callUses = new Map<string, "call" | "discard-result">();
+  for (const reference of references) {
+    const at = positionKey(reference.position);
+    const call = reference.consumer === undefined ? calls.get(at) : undefined;
+    if (call !== undefined && reference.use !== "decorator" && reference.use !== "evaluation") {
+      const drops = call === "discarded" || (call === "awaited" && !sequenced.has(reference.to));
+      callUses.set(at, drops ? "discard-result" : "call");
+    }
+  }
   return {
     parts,
     imports: [...imports.values()],
@@ -2791,5 +2805,6 @@ export function intraFunctionFacts(
     free,
     freeButValued,
     discardedEverywhere,
+    calls: callUses,
   };
 }

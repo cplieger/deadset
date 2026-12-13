@@ -13,17 +13,52 @@
         "from": "ts://@example/target/main.ts#",
         "to": "ts://@example/target/main.ts#require",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#calledOnlyByDead",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#deadCaller",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/main.ts#deadCaller",
         "to": "ts://@example/target/main.ts#calledOnlyByDead",
         "kind": "runtime",
-        "use": "read",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#name",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#registry",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#require",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/main.ts#require",
@@ -48,6 +83,10 @@
       }
     ],
     "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
       {
         "ref": "ts://@example/target/main.ts#calledOnlyByDead",
         "code": "DS1002"

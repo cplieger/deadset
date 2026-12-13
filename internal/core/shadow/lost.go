@@ -2,36 +2,10 @@ package shadow
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/graph"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
-
-// shapes is, per language, each ledger row that owes a candidate for a
-// declaration shape its front end's graph sends none for, and the test that
-// tells the shape from the finding's ref, site and the name the report
-// spells it by.
-var shapes = map[string]map[string]func(ref, site, name string) bool{
-	string(vocab.TS): {
-		"p4-ts-ambient-candidates": ambient,
-	},
-}
-
-// ambient reports a declaration of a declaration file, of a module
-// declaration or of a global augmentation.
-func ambient(ref, site, _ string) bool {
-	name := nameOf(ref)
-	return strings.HasSuffix(site, ".d.ts") || strings.HasSuffix(site, ".d.mts") || strings.HasSuffix(site, ".d.cts") ||
-		strings.HasPrefix(name, "global.") || strings.HasPrefix(name, "'")
-}
-
-// nameOf is the part of a ref after its number sign.
-func nameOf(ref string) string {
-	_, name, _ := strings.Cut(ref, "#")
-	return name
-}
 
 // liveRules is the core rule that decides each code whose subject a
 // finding holds live, where the core reports fewer.
@@ -41,19 +15,13 @@ var liveRules = map[string]string{
 	"DS1301": "the core counts every use but a write as a read",
 }
 
-// lost classes a finding only the report holds. A code the front end's
-// graph does not emit yet is an emitter gap by its ledger row, and a code
-// whose subject the finding holds live is a superset by the rule deciding
-// it. A dead-declaration finding is a superset only where a check over how
-// the core holds the nodes at its site names the rule, and an emitter gap
-// where the graph sends no candidate there in a shape a ledger row owes.
-// Anything else is unclassified.
+// lost classes a finding only the report holds. A code whose subject the
+// finding holds live is a superset by the rule deciding it. A
+// dead-declaration finding is a superset only where a check over how the
+// core holds the nodes at its site names the rule. Anything else is
+// unclassified.
 func lost(at *Row, r *core.Result, candidates []core.Finding, o *finding) Row {
 	row := classed(at, fieldReported, "yes", "no", false)
-	if ledger := gapOf(row.Language, row.Code); ledger != "" {
-		row.Class, row.Reason = gap, "the front end's graph does not emit "+row.Code+" yet ("+ledger+", owned by "+owners[ledger]+")"
-		return row
-	}
 	if !falls(row.Code) {
 		if why := liveRules[row.Code]; why != "" {
 			row.Class, row.Reason = superset, why
@@ -62,11 +30,6 @@ func lost(at *Row, r *core.Result, candidates []core.Finding, o *finding) Row {
 	}
 	site := atSite(candidates, o)
 	if len(site) == 0 {
-		for ledger, is := range shapes[row.Language] {
-			if is(row.Ref, row.Site, o.name) {
-				row.Class, row.Reason = gap, "the front end's graph sends no candidate at the finding's site, a shape it does not emit yet ("+ledger+", owned by "+owners[ledger]+")"
-			}
-		}
 		return row
 	}
 	if why := heldBy(r, site, r.Nodes(graph.Text(row.Ref))); why != "" {

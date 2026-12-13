@@ -1057,6 +1057,10 @@
               "result": {
                 "description": "The index of the one result results-discarded reads; absent, it reads every result.",
                 "$ref": "#/$defs/count"
+              },
+              "module": {
+                "description": "Whether no-outside-use reads module scope.",
+                "type": "boolean"
               }
             },
             "required": [

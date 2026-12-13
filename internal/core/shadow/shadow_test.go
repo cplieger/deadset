@@ -1,6 +1,7 @@
 package shadow_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,18 +17,28 @@ import (
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/core/shadow"
 	"github.com/cplieger/deadset/v2/internal/corpus"
+	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus"
+	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // outVariable, set, names the file the corpus's rows are written to as TSV.
 const outVariable = "DEADSET_SHADOW_OUT"
 
-// tsVariable names the deadset-ts executable; without it the TypeScript
+// tsVariable names the deadset-ts worker; without it the TypeScript
 // renderings are skipped.
 const tsVariable = "DEADSET_TS"
 
+// tsOldVariable names a deadset-ts executable of the command line the
+// worker replaced, which writes the published report the TypeScript
+// renderings are compared with.
+const tsOldVariable = "DEADSET_TS_OLD"
+
 var commands = map[string]string{}
+
+// worker is the deadset-ts worker the TypeScript graph is read from.
+var worker string
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -47,8 +58,9 @@ func run(m *testing.M) int {
 		return 1
 	}
 	commands[string(vocab.Go)] = binary
-	if ts := os.Getenv(tsVariable); ts != "" {
-		commands[string(vocab.TS)] = ts
+	if ts, old := os.Getenv(tsVariable), os.Getenv(tsOldVariable); ts != "" && old != "" {
+		commands[string(vocab.TS)] = old
+		worker = ts
 	}
 	return m.Run()
 }
@@ -67,7 +79,7 @@ func TestShadow(t *testing.T) {
 	for _, language := range []string{string(vocab.Go), string(vocab.Proto), string(vocab.TS)} {
 		t.Run(language, func(t *testing.T) {
 			if _, ok := commands[language]; !ok && language == string(vocab.TS) {
-				t.Skipf("%s names no deadset-ts executable", tsVariable)
+				t.Skipf("%s and %s name no deadset-ts executables", tsVariable, tsOldVariable)
 			}
 			for i := range fixtures {
 				fixture := &fixtures[i]
@@ -160,7 +172,13 @@ func answer(t *testing.T, fixture *corpus.Fixture, language string) (*core.Resul
 			target = filepath.Join(dir, v)
 		}
 	}
-	r, err := shadow.Solve(language, transfer, target, filepath.Join(dir, "deadset.json"))
+	config := filepath.Join(dir, "deadset.json")
+	var r *core.Result
+	if language == string(vocab.TS) {
+		r, err = shadow.SolveFed(language, func(b *graph.Builder) error { return runWorker(t, dir, options, b) }, transfer+".plan", target, config)
+	} else {
+		r, err = shadow.Solve(language, transfer, target, config)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,6 +199,63 @@ func answer(t *testing.T, fixture *corpus.Fixture, language string) (*core.Resul
 		}
 	}
 	return r, data, decls, off
+}
+
+// runWorker runs the TS worker over the rendering options name, as the host
+// does: in the target root, the scope document's paths made absolute, the
+// fixture's configuration as the configuration document.
+func runWorker(t *testing.T, dir string, options []string, b *graph.Builder) error {
+	t.Helper()
+	in := &frontend.Input{Root: dir}
+	for _, o := range options {
+		name, value, _ := strings.Cut(o, "=")
+		switch name {
+		case "--target":
+			in.Root = filepath.Join(dir, value)
+		case "--config":
+			text, err := os.ReadFile(value)
+			if err != nil {
+				return err
+			}
+			in.Config = text
+		case "--scope":
+			text, err := absoluteScope(value)
+			if err != nil {
+				return err
+			}
+			in.Scope = text
+		}
+	}
+	w := &frontend.Worker{Lang: vocab.TS, Command: worker, Identity: cmp.Or(os.Getenv("DEADSET_TS_BUILD"), "unbuilt")}
+	return w.Analyze(t.Context(), in, b)
+}
+
+// absoluteScope is the scope document at file with each module path made
+// absolute against the document's directory, as the worker reads relative
+// paths from the target root.
+func absoluteScope(file string) ([]byte, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	absolute := func(m any) {
+		if module, ok := m.(map[string]any); ok {
+			if p, ok := module["path"].(string); ok && !filepath.IsAbs(p) {
+				module["path"] = filepath.Join(filepath.Dir(file), p)
+			}
+		}
+	}
+	absolute(doc["target"])
+	if consumers, ok := doc["consumers"].([]any); ok {
+		for _, c := range consumers {
+			absolute(c)
+		}
+	}
+	return json.Marshal(doc)
 }
 
 // reported reports whether an analysis exit leaves a report: clean, with

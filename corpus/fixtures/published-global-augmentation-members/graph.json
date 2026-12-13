@@ -10,6 +10,21 @@
       },
       {
         "from": "ts://@example/target/index.ts#area",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/index.ts#area",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/index.ts#area",
         "to": "ts://@example/target/shape.ts#Shape",
         "kind": "runtime",
         "use": "read",
@@ -25,11 +40,88 @@
         "reason": "reference"
       },
       {
+        "from": "ts://@example/target/index.ts#global",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/index.ts#global.Window",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/internal.ts#global",
+        "to": "ts://@example/target/internal.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/internal.ts#global.Window",
+        "to": "ts://@example/target/internal.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/internal.ts#global.Window.unpublished",
+        "to": "ts://@example/target/internal.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
         "from": "ts://@example/target/shape.ts#",
         "to": "ts://@example/target/shape.ts#Shape",
         "kind": "requires",
         "tier": "caller",
         "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#Shape",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#Shape.side",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#global",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#global.Window",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#global.Window.fromImport",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       }
     ],
     "roots": [
@@ -42,6 +134,15 @@
           "reached",
           "used",
           "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#Shape:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
         ]
       },
       {
@@ -167,12 +268,76 @@
     ],
     "candidates": [
       {
+        "ref": "ts://@example/target/index.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#Shape:import",
+        "code": "DS1004"
+      },
+      {
         "ref": "ts://@example/target/index.ts#area",
         "code": "DS1001"
       },
       {
         "ref": "ts://@example/target/index.ts#area",
         "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window.unpublished",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window.unpublished",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#",
+        "code": "DS1602"
       },
       {
         "ref": "ts://@example/target/shape.ts#Shape",
@@ -188,6 +353,30 @@
       },
       {
         "ref": "ts://@example/target/shape.ts#Shape.side",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window.fromImport",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window.fromImport",
         "code": "DS1102"
       }
     ],

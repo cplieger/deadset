@@ -347,15 +347,16 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 		return uc.count(p.Uses) == 0 && r.production(r.fate(k.node), limit)
 	case graph.OpNoOutsideUse:
 		outside := uc.outside
-		if r.c.str[k.code].Value == string(vocab.UnnecessaryExposure) {
-			// DS1502 is the export another package of the module uses; one
-			// only its own package uses is DS1501's.
+		if p.Module {
+			// At module scope another package of the module uses the node;
+			// one only its own package uses is package scope's.
 			if uc.outside == 0 {
 				return false
 			}
 			outside = uc.outsideModule
 		}
-		return outside == 0 && !r.dead(k.node, limit) && !r.testOnly(k.node, limit)
+		// Test code that tests reach is live in the run counting test references.
+		return outside == 0 && !r.dead(k.node, limit) && (r.Test(k.node) || !r.testOnly(k.node, limit))
 	}
 	reads, drops := uc.count([]graph.Use{graph.UseCall, graph.UseOther}), uc.count([]graph.Use{graph.UseDiscardResult})
 	if p.Result != nil {

@@ -7,10 +7,19 @@
  */
 
 import type { RunAnalysis } from "../analysis.ts";
+import { CODE } from "../contract/contract.generated.ts";
+import { declarationKey as dependencyKey } from "../dependencies.ts";
 import { typedModules } from "../findings/dials.ts";
-import { isSignature, marker, unreachable } from "../findings/codes.ts";
-import { evidenceRows, subjectsOf } from "../findings/subjects.ts";
-import { isPartKind } from "../suppression/records.ts";
+import { isSignature, marker, narrowingShapes, unreachable } from "../findings/codes.ts";
+import type { EmitterInput } from "../findings/emitter.ts";
+import { reportedParts } from "../findings/intra-function.ts";
+import { neverBuilt } from "../findings/non-code-artifacts.ts";
+import { evidenceRows, subjectsOf, writeShaped } from "../findings/subjects.ts";
+import { positionKey } from "../position.ts";
+import { renderRef } from "../ref.ts";
+import { entersByExports, PUBLISHING, type RootKind } from "../roots/root-set.ts";
+import { insideSkipped } from "../type-errors.ts";
+import { isPartKind, type SuppressionRecord } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
 import { bytewise } from "../text/compare.ts";
 import { namesACaller, OUTSIDE, type Edge, type Graph } from "../liveness/graph.ts";
@@ -24,7 +33,7 @@ const LANGUAGE = "ts";
 type GraphRecord = { readonly type: string } & Record<string, RecordValue>;
 
 /** The facts an edge or a root names, as graph.md spells them. */
-type Fact = "reached" | "test" | "escaped" | "whole" | "passed" | "used" | "held";
+type Fact = "reached" | "test" | "evaluated" | "escaped" | "whole" | "passed" | "used" | "held";
 
 /** What the emitter reads beside the analysis: each file's text, below the target root. */
 interface Sources {
@@ -101,7 +110,55 @@ interface Fragment {
   readonly computed: Set<string>;
   /** The data members the open retention holds back, by union position. */
   readonly opened: Set<number>;
+  readonly partMarks: PartMark[];
 }
+
+/**
+ * Where a node sits and what it is: a declaration of the union, or a node the union holds
+ * no declaration for, an import binding, a file no project builds or a dependency.
+ */
+interface Placed {
+  /** The fragment it is sent in, by its package. */
+  readonly fragment: string;
+  readonly ref: string;
+  readonly kind: string;
+  readonly path: string;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine: number;
+}
+
+/** A position in a file, a site's or a part's. */
+interface At {
+  readonly path: string;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine?: number;
+}
+
+/** One candidate beside a declaration's dead-code ones, before its strings are named. */
+interface Spec {
+  readonly code: string;
+  readonly condition: RecordValue;
+  readonly details?: readonly (readonly [string, string])[];
+  readonly site: At;
+  /** The part the candidate is about, where it is about one. */
+  readonly part?: At;
+}
+
+/** A suppression record of a part code, which binds the candidates it names. */
+interface PartMark {
+  readonly at: number;
+  readonly record: SuppressionRecord;
+  /** The refs whose parts an entry or a row names; a directive names every part of its code. */
+  readonly refs?: ReadonlySet<string>;
+}
+
+/** The package of the fragment holding the nodes of no module file: the target root, which no module file is. */
+const ARTIFACTS = ".";
+
+/** Every use but a write, any of which reads a variable or a member. */
+const READ_USES = ["call", "read", "type", "assert", "discard-result", "other"];
 
 /** One edge's propagation: the facts it waits on and the facts it gives. */
 interface Firing {
@@ -269,6 +326,223 @@ function runnerRoots(graph: Graph): readonly { readonly at: number; readonly kin
   });
 }
 
+/** The nodes {@link artifactNodes} adds, and what holds them. */
+interface Artifacts {
+  /** The nodes a directive binds by its position's key: the import bindings. */
+  readonly byKey: ReadonlyMap<string, number>;
+  /** The nodes an entry or a row binds by its ref and path. */
+  readonly byRef: ReadonlyMap<string, number>;
+  /** The nodes the front end holds live, each with its reason. */
+  readonly rooted: readonly number[];
+  readonly reasons: ReadonlyMap<number, string>;
+  /** The declarations or files each a dependency's use is held by, which require it. */
+  readonly required: readonly (readonly [number, number])[];
+}
+
+/**
+ * Adds the nodes the union holds no declaration for, each with its candidate: each import
+ * binding, live where its file reads it, and in the fragment of the target root each source
+ * file no project of a complete matrix builds and each declared dependency. A dependency a
+ * command runs, or one needed where no declaration of the run holds the need, is held
+ * live; the declarations and files holding its every other use require it.
+ */
+function artifactNodes(
+  input: EmitterInput,
+  graph: Graph,
+  fragments: ReadonlyMap<string, Fragment>,
+  open: (path: string) => Fragment,
+  add: (one: Placed, caps?: readonly string[]) => number,
+  spec: (at: number, one: Spec) => void,
+): Artifacts {
+  const byKey = new Map<string, number>();
+  const byRef = new Map<string, number>();
+  const rooted: number[] = [];
+  const reasons = new Map<number, string>();
+  const required: [number, number][] = [];
+  const dead: RecordValue = [{ op: "dead" }];
+  const generated =
+    input.config.analysis.generated_files === "include" ? undefined : input.files.generated;
+  for (const binding of input.intraFunction.imports) {
+    const { path, line, column, endLine } = binding.position;
+    if (!fragments.has(path) || generated?.has(path) === true) {
+      continue;
+    }
+    const at = add({
+      fragment: path,
+      ref: binding.ref,
+      kind: "import",
+      path,
+      line,
+      column,
+      endLine,
+    });
+    byKey.set(positionKey(binding.position), at);
+    byRef.set(`${binding.ref}\u0000${path}`, at);
+    if (binding.used) {
+      rooted.push(at);
+      reasons.set(at, "import-read");
+    }
+    spec(at, { code: CODE.unusedImport, condition: dead, site: { path, line, column } });
+  }
+  const configuration = [...input.swept.matrix.configurations].sort(bytewise)[0];
+  const files = neverBuilt(input);
+  const { declared, ran, needed, heldBy, unbuilt } = input.dependencies;
+  if (configuration === undefined || (files.length === 0 && declared.length === 0)) {
+    return { byKey, byRef, rooted, reasons, required };
+  }
+  const artifacts = open(ARTIFACTS);
+  artifacts.configurations.push(configuration);
+  const unwritten = [...(input.files.unwrittenRuns ?? [])];
+  for (const file of files) {
+    const below = unwritten.some(
+      (dir) => dir === "." || file.path === dir || file.path.startsWith(`${dir}/`),
+    );
+    const at = add(
+      {
+        fragment: ARTIFACTS,
+        ref: file.ref,
+        kind: "file",
+        path: file.path,
+        line: 1,
+        column: 1,
+        endLine: file.endLine,
+      },
+      below ? ["unwritten-run-path"] : [],
+    );
+    byRef.set(`${file.ref}\u0000${file.path}`, at);
+    spec(at, {
+      code: CODE.fileNeverBuilt,
+      condition: dead,
+      site: { path: file.path, line: 1, column: 1 },
+    });
+  }
+  const published = subjectsOf(input).published;
+  for (const dependency of declared) {
+    const key = dependencyKey(dependency);
+    const holders = heldBy.get(key);
+    const ref = renderRef(dependency.manifest, {
+      of: "dependency",
+      name: dependency.name,
+      section: dependency.section,
+    });
+    const { path, line, column, endLine } = dependency.position;
+    const caps = [
+      ...(unbuilt.has(path) ? ["configurations-not-built"] : []),
+      ...(holders?.some((id) => published.has(id)) === true ? ["published-holder"] : []),
+    ];
+    const at = add(
+      { fragment: ARTIFACTS, ref, kind: "dependency", path, line, column, endLine },
+      caps,
+    );
+    byRef.set(`${ref}\u0000${path}`, at);
+    spec(at, { code: CODE.unusedDependency, condition: dead, site: { path, line, column } });
+    const from = (holders ?? []).map((id) => graph.at(id));
+    if (ran.has(key) || (needed.has(key) && (holders === undefined || from.includes(OUTSIDE)))) {
+      rooted.push(at);
+      reasons.set(at, ran.has(key) ? "command-run" : "dependency-needed");
+      continue;
+    }
+    for (const holder of from) {
+      required.push([holder, at]);
+    }
+  }
+  return { byKey, byRef, rooted, reasons, required };
+}
+
+/**
+ * Adds the candidates a declaration has beside its dead-code ones: a file's never-imported
+ * one, each part the inside-functions family reports, the write-only kind's for each
+ * declaration of its shape, and the narrowing kinds' for each export of theirs.
+ */
+function otherCandidates(
+  input: EmitterInput,
+  graph: Graph,
+  spec: (at: number, one: Spec) => void,
+): void {
+  const siteOf = (at: number): At | undefined => graph.symbols[at]?.position;
+  for (const [at, symbol] of graph.symbols.entries()) {
+    if (symbol.kind === "file") {
+      spec(at, {
+        code: CODE.fileNeverImported,
+        condition: [{ op: "dead" }],
+        site: { path: symbol.position.path, line: 1, column: 1 },
+      });
+    }
+  }
+  for (const reported of reportedParts(input)) {
+    const at = graph.at(reported.declaration.id);
+    const { part } = reported;
+    const result = part.kind === "result";
+    spec(at, {
+      code: reported.code,
+      condition: result
+        ? [{ op: "results-discarded" }, { op: "callers-complete" }]
+        : [{ op: "always" }],
+      details: [
+        ["ref", reported.ref],
+        ["name", part.kind === "statement" ? reported.declaration.name : part.name],
+        ...(reported.confidence === undefined ? [] : [["class", reported.confidence] as const]),
+        ...(result ? [["signature-free", "true"] as const] : []),
+      ],
+      site: part.position,
+      part: part.position,
+    });
+  }
+  for (const { symbol } of writeShaped(input)) {
+    const at = graph.at(symbol.id);
+    const site = siteOf(at);
+    if (site !== undefined) {
+      spec(at, {
+        code: CODE.writeOnlySymbol,
+        condition: [
+          { op: "no-use", uses: READ_USES },
+          { op: "has-use", uses: ["write"] },
+        ],
+        site,
+      });
+    }
+  }
+  for (const [id, codes] of narrowingShapes(input)) {
+    const at = graph.at(id);
+    const site = siteOf(at);
+    for (const code of site === undefined ? [] : codes) {
+      spec(at, {
+        code,
+        condition: [
+          code === CODE.unnecessaryExport
+            ? { op: "no-outside-use", module: true }
+            : { op: "no-outside-use" },
+        ],
+        site: site ?? { path: "", line: 1, column: 1 },
+      });
+    }
+  }
+}
+
+/**
+ * The npm package a ref's module belongs to, as its ref spells it: a scoped name's two
+ * segments, another name's one, or a single dot. A package is the scope of the narrowing
+ * kind that reads beyond one file (DS1501).
+ */
+function moduleOf(ref: string | undefined): string {
+  const segments =
+    (ref ?? "")
+      .replace(/^ts:\/\//u, "")
+      .split("#")[0]
+      ?.split("/") ?? [];
+  const first = segments[0] ?? "";
+  return first.startsWith("@") ? `${first}/${segments[1] ?? ""}` : first;
+}
+
+/**
+ * Whether a root kind holds its declaration without code the analysis does not see naming
+ * it: one that runs its file, and the reach of an entry file's exported types, which the
+ * code loading the entry may name only through that export.
+ */
+function runOnly(kind: RootKind): boolean {
+  return !entersByExports(kind) && !PUBLISHING.has(kind) && kind !== "test-reach";
+}
+
 function sortKeyed<T>(records: Map<string, T>): T[] {
   return [...records.entries()].sort(([a], [b]) => bytewise(a, b)).map(([, record]) => record);
 }
@@ -280,17 +554,50 @@ function sortKeyed<T>(records: Map<string, T>): T[] {
 export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer {
   const { matrix, policy } = analysis.swept;
   const graph = matrix.union;
+  const input = analysis.input;
+  const extras: Placed[] = [];
+  const extraCaps = new Map<number, string[]>();
+  const placed = (at: number): Placed | undefined => {
+    const symbol = graph.symbols[at];
+    if (symbol === undefined) {
+      return extras[at - graph.symbols.length];
+    }
+    const { path, line, column } = symbol.position;
+    return {
+      fragment: path,
+      ref: symbol.ref,
+      kind: symbol.kind,
+      path,
+      line,
+      column,
+      endLine: symbol.endLine,
+    };
+  };
+  const addExtra = (one: Placed, caps: readonly string[] = []): number => {
+    extras.push(one);
+    const at = graph.symbols.length + extras.length - 1;
+    if (caps.length > 0) {
+      extraCaps.set(at, [...caps]);
+    }
+    return at;
+  };
+  const more = new Map<number, Spec[]>();
+  // What a type error skipped is never reported (program.30), nor a binding a live component
+  // file's markup reads.
+  const markup = new Set(analysis.swept.sweep.bindings.map((id) => graph.at(id)));
+  const addSpec = (at: number, spec: Spec): void => {
+    if (!markup.has(at) && !insideSkipped(analysis.swept.skipped, spec.part ?? spec.site)) {
+      more.set(at, [...(more.get(at) ?? []), spec]);
+    }
+  };
   const fragments = new Map<string, Fragment>();
-  const fileOf = (at: number): Fragment | undefined =>
-    fragments.get(graph.symbols[at]?.position.path ?? "");
-
-  for (const [at, symbol] of graph.symbols.entries()) {
-    const path = symbol.position.path;
+  const fileOf = (at: number): Fragment | undefined => fragments.get(placed(at)?.fragment ?? "");
+  const openFragment = (path: string): Fragment => {
     let fragment = fragments.get(path);
     if (fragment === undefined) {
       fragment = {
         path,
-        generated: analysis.input.files.generated?.has(path) === true,
+        generated: input.files.generated?.has(path) === true,
         reading: "",
         configurations: [],
         names: new Names(),
@@ -302,9 +609,15 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
         held: new Set(),
         computed: new Set(),
         opened: new Set(),
+        partMarks: [],
       };
       fragments.set(path, fragment);
     }
+    return fragment;
+  };
+
+  for (const [at, symbol] of graph.symbols.entries()) {
+    const fragment = openFragment(symbol.position.path);
     fragment.places.push(at);
     for (const configuration of matrix.heldIn[at] ?? []) {
       if (!fragment.configurations.includes(configuration)) {
@@ -312,36 +625,51 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       }
     }
   }
+  const writtenAt = new Set(writeShaped(input).map(({ symbol }) => graph.at(symbol.id)));
+  const fileAt = new Map(
+    graph.symbols.flatMap((symbol, at) =>
+      symbol.kind === "file" ? [[symbol.position.path, at] as const] : [],
+    ),
+  );
+  const artifacts = artifactNodes(input, graph, fragments, openFragment, addExtra, addSpec);
+  otherCandidates(input, graph, addSpec);
+  for (const [at, one] of extras.entries()) {
+    const fragment = fragments.get(one.fragment);
+    fragment?.places.push(graph.symbols.length + at);
+  }
   const offsets = new Map<string, Offsets>();
-  const spanOf = (at: number): { start: number; end: number } => {
-    const symbol = graph.symbols[at];
-    if (symbol === undefined) {
-      return { start: 0, end: 0 };
-    }
-    const path = symbol.position.path;
+  const offsetsOf = (path: string): Offsets => {
     let table = offsets.get(path);
     if (table === undefined) {
       table = new Offsets(sources.readFile(path));
       offsets.set(path, table);
     }
-    const start = table.at(symbol.position.line, symbol.position.column);
-    return { start, end: Math.max(start, table.end(symbol.endLine)) };
+    return table;
+  };
+  const byteSpan = (at: At): { start: number; end: number } => {
+    const table = offsetsOf(at.path);
+    const start = table.at(at.line, at.column);
+    return { start, end: Math.max(start, table.end(at.endLine ?? at.line)) };
   };
   const spans = new Map<number, { start: number; end: number }>();
   for (const fragment of fragments.values()) {
     fragment.configurations.sort(bytewise);
     fragment.reading = fragment.configurations.join(",");
     for (const at of fragment.places) {
-      spans.set(at, spanOf(at));
+      const one = placed(at);
+      spans.set(at, one === undefined ? { start: 0, end: 0 } : byteSpan(one));
     }
     fragment.places.sort((a, b) => {
       const x = spans.get(a) ?? { start: 0, end: 0 };
       const y = spans.get(b) ?? { start: 0, end: 0 };
+      const pa = placed(a);
+      const pb = placed(b);
       return (
+        bytewise(pa?.path ?? "", pb?.path ?? "") ||
         x.start - y.start ||
         x.end - y.end ||
-        bytewise(graph.symbols[a]?.kind ?? "", graph.symbols[b]?.kind ?? "") ||
-        bytewise(graph.symbols[a]?.ref ?? "", graph.symbols[b]?.ref ?? "")
+        bytewise(pa?.kind ?? "", pb?.kind ?? "") ||
+        bytewise(pa?.ref ?? "", pb?.ref ?? "")
       );
     });
     fragment.places.forEach((at, id) => fragment.local.set(at, id));
@@ -359,7 +687,7 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
         language: names.of(LANGUAGE),
         package: names.of(to?.path ?? ""),
         reading: names.of(to?.reading ?? ""),
-        ref: names.of(graph.symbols[at]?.ref ?? ""),
+        ref: names.of(placed(at)?.ref ?? ""),
       },
     };
   };
@@ -426,11 +754,19 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       }
       const reference = graph.references[edge.reference];
       for (const firing of edge.test ? testFirings(edge.reads) : firingsOf(edge.reads)) {
+        const use = useOf(reference?.use ?? "read");
+        // In a production run a read test code makes is no read of a written declaration.
+        if (edge.test && use !== "write" && writtenAt.has(edge.to)) {
+          addEdge(from, edge.to, "requires", undefined, firing, edge.test, "test-reference");
+          continue;
+        }
         addEdge(
           from,
           edge.to,
           "runtime",
-          useOf(reference?.use ?? "read"),
+          use === "read" && reference !== undefined
+            ? (input.intraFunction.calls.get(positionKey(reference.position)) ?? use)
+            : use,
           firing,
           edge.test,
           "reference",
@@ -463,11 +799,71 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
       }
     }
   });
+  // A file holding a declaration production code keeps live is kept (DS1602), and so is
+  // what its top level needs: the file is evaluated, a fact no reference passes on.
+  for (const [at, symbol] of graph.symbols.entries()) {
+    const file = symbol.kind === "file" ? undefined : fileAt.get(symbol.position.path);
+    for (const fact of file === undefined ? [] : (["reached", "used", "held"] as const)) {
+      addEdge(
+        at,
+        file ?? OUTSIDE,
+        "requires",
+        undefined,
+        { when: [fact], gives: ["evaluated"] },
+        false,
+        "file-declaration",
+      );
+    }
+  }
+  // A reference from another file keeps the file of the declaration it names (DS1602):
+  // test code's in the run that counts test references, deleting the file breaking the
+  // test. Its use makes a file only dead code references one confidence.25 caps.
+  graph.out.forEach((edges, from) => {
+    const source = graph.symbols[from];
+    const test = graph.test[from] === true || graph.support[from] === true;
+    for (const edge of edges) {
+      const to = graph.symbols[edge.to];
+      const file = to === undefined ? undefined : fileAt.get(to.position.path);
+      if (
+        edge.guessed ||
+        source === undefined ||
+        to === undefined ||
+        file === undefined ||
+        file === edge.to ||
+        to.position.path === source.position.path ||
+        (test && graph.test[file] === true)
+      ) {
+        continue;
+      }
+      const firings: readonly Firing[] = test
+        ? [{ when: ["test"], gives: ["test"] }]
+        : (["reached", "used", "held"] as const).map((fact) => ({
+            when: [fact],
+            gives: ["evaluated"],
+          }));
+      for (const firing of firings) {
+        addEdge(from, file, "requires", "other", firing, test, "file-reference");
+      }
+    }
+  });
+  for (const at of artifacts.rooted) {
+    addRoot(at, "caller", ["reached"], artifacts.reasons.get(at) ?? "");
+  }
+  for (const [from, to] of artifacts.required) {
+    addEdge(from, to, "requires", "other", { when: [], gives: [] }, false, "dependency-use");
+  }
+  // A root that runs a file reads no name it exports, so the declarations it holds are
+  // reached, never used by code the analysis does not see.
   for (const rooted of graph.rooted) {
+    const runs = runOnly(rooted.kind) && graph.symbols[rooted.at]?.kind !== "file";
     addRoot(
       rooted.at,
       "caller",
-      namesACaller(rooted.kind) ? ["reached", "used", "escaped"] : [],
+      namesACaller(rooted.kind)
+        ? runs
+          ? ["reached", "escaped"]
+          : ["reached", "used", "escaped"]
+        : [],
       rooted.kind,
     );
   }
@@ -560,13 +956,26 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
     }
   }
   for (const record of analysis.suppressions.records) {
-    if (isPartKind(record.code) || record.bound === "") {
+    if (isPartKind(record.code)) {
+      const at = record.bound === "" ? OUTSIDE : graph.at(record.bound);
+      const refs = record.mechanism === "inline" ? undefined : new Set([record.symbol]);
+      if (at !== OUTSIDE) {
+        fileOf(at)?.partMarks.push({ at, record, ...(refs === undefined ? {} : { refs }) });
+      }
       continue;
     }
-    const at = graph.at(record.bound);
+    const at =
+      record.bound === ""
+        ? (artifacts.byRef.get(`${record.symbol}\u0000${record.path}`) ?? OUTSIDE)
+        : (artifacts.byKey.get(record.bound) ?? graph.at(record.bound));
     const fragment = fileOf(at);
     const node = fragment?.local.get(at);
     if (fragment === undefined || node === undefined) {
+      continue;
+    }
+    // A file or a dependency is no declaration: a record naming one binds its candidate.
+    if (fragment.path === ARTIFACTS) {
+      fragment.partMarks.push({ at, record, refs: new Set([record.symbol]) });
       continue;
     }
     const names = fragment.names;
@@ -602,7 +1011,6 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
   const coverage: RecordValue[] = [];
   const ordered = [...fragments.values()].sort((a, b) => bytewise(a.path, b.path));
   const evidence = evidenceRows(analysis.input);
-  const input = analysis.input;
   const subjects = subjectsOf(input);
   const shapes: Shapes = {
     deprecated: input.deprecated,
@@ -614,7 +1022,15 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
     },
   };
   for (const fragment of ordered) {
-    sendFragment(graph, fragment, spans, evidence, shapes, matrix.dependents, send);
+    sendFragment(
+      { graph, placed, more, extraCaps, byteSpan },
+      fragment,
+      spans,
+      evidence,
+      shapes,
+      matrix.dependents,
+      send,
+    );
     for (const configuration of fragment.configurations) {
       coverage.push({ subject: fragment.path, configuration, state: "loaded" });
     }
@@ -624,9 +1040,46 @@ export function graphTransfer(analysis: RunAnalysis, sources: Sources): Transfer
   return { payloads };
 }
 
+/** What {@link sendFragment} reads of the whole transfer beside the fragment. */
+interface Context {
+  readonly graph: Graph;
+  readonly placed: (at: number) => Placed | undefined;
+  /** The candidates of each node beside a declaration's dead-code ones. */
+  readonly more: ReadonlyMap<number, readonly Spec[]>;
+  /** The evidence rows capping a node the union holds no declaration for. */
+  readonly extraCaps: ReadonlyMap<number, readonly string[]>;
+  readonly byteSpan: (at: At) => { start: number; end: number };
+}
+
+/** One candidate of a fragment before its id: its node, its part and site, and its record. */
+interface Pending {
+  readonly at: number;
+  readonly node: number;
+  readonly code: string;
+  readonly site: At;
+  readonly part?: { readonly start: number; readonly end: number };
+  readonly record: GraphRecord;
+  /** Whether the open retention withholds it. */
+  readonly opened: boolean;
+}
+
+/** Orders a fragment's candidates as graph.md's canonical order does. */
+function comparePending(a: Pending, b: Pending): number {
+  return (
+    a.node - b.node ||
+    Number(a.part !== undefined) - Number(b.part !== undefined) ||
+    (a.part?.start ?? 0) - (b.part?.start ?? 0) ||
+    (a.part?.end ?? 0) - (b.part?.end ?? 0) ||
+    bytewise(a.site.path, b.site.path) ||
+    a.site.line - b.site.line ||
+    a.site.column - b.site.column ||
+    bytewise(a.code, b.code)
+  );
+}
+
 /** Sends one fragment's records in graph.md's order. */
 function sendFragment(
-  graph: Graph,
+  context: Context,
   fragment: Fragment,
   spans: ReadonlyMap<number, { start: number; end: number }>,
   evidence: ReadonlyMap<string, readonly string[]>,
@@ -634,16 +1087,20 @@ function sendFragment(
   dependents: ReadonlyMap<string, readonly string[]>,
   send: (record: GraphRecord) => void,
 ): void {
+  const { graph, placed } = context;
   const names = fragment.names;
   const nodes: GraphRecord[] = fragment.places.map((at, id) => {
     const symbol = graph.symbols[at];
+    const one = placed(at);
     const span = spans.get(at) ?? { start: 0, end: 0 };
     const owner = fragment.local.get(graph.parent[at] ?? OUTSIDE);
-    const rows = [...new Set(evidence.get(symbol?.id ?? "") ?? [])].sort(bytewise);
+    const rows = [
+      ...new Set([...(evidence.get(symbol?.id ?? "") ?? []), ...(context.extraCaps.get(at) ?? [])]),
+    ].sort(bytewise);
     const later = [
       ...new Set(
-        (dependents.get(symbol?.id ?? "") ?? []).flatMap((one) => {
-          const local = fragment.local.get(graph.at(one));
+        (dependents.get(symbol?.id ?? "") ?? []).flatMap((dependent) => {
+          const local = fragment.local.get(graph.at(dependent));
           return local === undefined ? [] : [local];
         }),
       ),
@@ -651,16 +1108,16 @@ function sendFragment(
     return {
       type: "node",
       id,
-      ref: names.of(symbol?.ref ?? ""),
-      kind: names.of(symbol?.kind ?? ""),
+      ref: names.of(one?.ref ?? ""),
+      kind: names.of(one?.kind ?? ""),
       spans: [
         {
-          path: names.of(fragment.path),
+          path: names.of(one?.path ?? fragment.path),
           start: span.start,
           end: span.end,
-          line: symbol?.position.line ?? 1,
-          end_line: Math.max(symbol?.endLine ?? 1, symbol?.position.line ?? 1),
-          column: symbol?.position.column ?? 1,
+          line: one?.line ?? 1,
+          end_line: Math.max(one?.endLine ?? 1, one?.line ?? 1),
+          column: one?.column ?? 1,
         },
       ],
       ...(owner === undefined ? {} : { owner }),
@@ -669,29 +1126,71 @@ function sendFragment(
         ? {}
         : { caps: rows.map((row) => ({ class: names.of("possible"), row: names.of(row) })) }),
       reportable:
-        graph.subject[at] === true &&
-        graph.ambient[at] !== true &&
-        deadCodeOf(graph, at, shapes) !== "",
+        symbol === undefined ||
+        (graph.subject[at] === true && deadCodeOf(graph, at, shapes) !== ""),
       generated: fragment.generated,
       test: graph.test[at] === true || graph.support[at] === true,
     };
   });
-  const candidates: GraphRecord[] = [];
-  const opened: GraphRecord[] = [];
+  const pending: Pending[] = [];
+  const siteRecord = (at: At): RecordValue => ({
+    path: names.of(at.path),
+    line: at.line,
+    column: at.column,
+  });
   for (const at of fragment.places) {
+    const node = fragment.local.get(at) ?? 0;
+    for (const one of context.more.get(at) ?? []) {
+      const part =
+        one.part === undefined
+          ? undefined
+          : { ...context.byteSpan(one.part), line: one.part.line, column: one.part.column };
+      pending.push({
+        at,
+        node,
+        code: one.code,
+        site: one.site,
+        ...(part === undefined ? {} : { part }),
+        record: {
+          type: "candidate",
+          subject: {
+            node,
+            ...(part === undefined || one.part === undefined
+              ? {}
+              : {
+                  part: {
+                    path: names.of(one.part.path),
+                    start: part.start,
+                    end: part.end,
+                    line: one.part.line,
+                    end_line: Math.max(one.part.endLine ?? one.part.line, one.part.line),
+                    column: one.part.column,
+                  },
+                }),
+          },
+          code: names.of(one.code),
+          site: siteRecord(one.site),
+          ...(one.details === undefined || one.details.length === 0
+            ? {}
+            : {
+                details: one.details.map(([key, value]) => ({
+                  key: names.of(key),
+                  value: names.of(value),
+                })),
+              }),
+          condition: one.condition,
+        },
+        // The open retention withholds every finding of a data member's own.
+        opened: one.part === undefined && fragment.opened.has(at),
+      });
+    }
     const symbol = graph.symbols[at];
     const code = deadCodeOf(graph, at, shapes);
-    if (
-      symbol === undefined ||
-      graph.subject[at] !== true ||
-      graph.ambient[at] === true ||
-      code === ""
-    ) {
+    if (symbol === undefined || graph.subject[at] !== true || code === "") {
       continue;
     }
-    const node = fragment.local.get(at) ?? 0;
     const site = {
-      path: names.of(fragment.path),
+      path: fragment.path,
       line: symbol.position.line,
       column: symbol.position.column,
     };
@@ -729,30 +1228,78 @@ function sendFragment(
         codes.push(["DS1103", [{ op: "test-only" }, { op: "dead" }]]);
       }
     }
-    codes.sort(([a], [b]) => bytewise(a, b));
-    const first = candidates.length;
-    for (const [code, condition] of codes) {
-      candidates.push({
-        type: "candidate",
-        id: candidates.length,
-        subject: { node },
-        code: names.of(code),
+    for (const [one, condition] of codes) {
+      pending.push({
+        at,
+        node,
+        code: one,
         site,
-        ...(code === "DS1103" ? { details } : {}),
-        condition,
+        record: {
+          type: "candidate",
+          subject: { node },
+          code: names.of(one),
+          site: siteRecord(site),
+          ...(one === "DS1103" ? { details } : {}),
+          condition,
+        },
+        // The open retention (references-ts.41) withholds a data member's own findings in
+        // the marked view, as at `allow`, and holds nothing, so what falls with it stays dead.
+        opened: fragment.opened.has(at),
       });
     }
-    // The open retention (references-ts.41) withholds a data member's own findings in the
-    // marked view, as at `allow`, and holds nothing, so what falls with it stays dead.
-    if (fragment.opened.has(at)) {
+  }
+  pending.sort(comparePending);
+  const candidates: GraphRecord[] = pending.map((one, id) => ({ ...one.record, id }));
+  const opened: GraphRecord[] = [];
+  const openedAt = new Map<number, number[]>();
+  pending.forEach((one, id) => {
+    if (one.opened) {
+      openedAt.set(one.at, [...(openedAt.get(one.at) ?? []), id]);
+    }
+  });
+  for (const [at, ids] of openedAt) {
+    const symbol = graph.symbols[at];
+    if (symbol !== undefined) {
       opened.push({
         type: "mark",
         codes: [],
-        candidates: candidates.slice(first).map((_one, i) => first + i),
-        record: site,
+        candidates: ids,
+        record: siteRecord({ ...symbol.position, path: fragment.path }),
         text: names.of(symbol.ref),
         mechanism: names.of("open-retention"),
         reason: names.of("open-retention"),
+        exact: false,
+      });
+    }
+  }
+  // A part directive binds every part of its code its declaration holds; an entry or a
+  // row, the parts its ref names.
+  for (const { at, record, refs } of fragment.partMarks) {
+    const ids = pending.flatMap((one, id) => {
+      const ref = (one.record["details"] as { key: number; value: number }[] | undefined)?.find(
+        (detail) => names.table[detail.key] === "ref",
+      );
+      const named =
+        refs === undefined ||
+        refs.has(names.table[ref?.value ?? -1] ?? "") ||
+        refs.has(placed(at)?.ref ?? "");
+      return one.at === at &&
+        (one.part !== undefined || fragment.path === ARTIFACTS) &&
+        one.code === record.code &&
+        named &&
+        (refs === undefined || record.path === one.site.path)
+        ? [id]
+        : [];
+    });
+    if (ids.length > 0) {
+      opened.push({
+        type: "mark",
+        codes: [names.of(record.code)],
+        candidates: ids,
+        record: siteRecord(record.site),
+        text: names.of(record.symbol),
+        mechanism: names.of(record.mechanism),
+        reason: names.of(record.reason),
         exact: false,
       });
     }
@@ -788,9 +1335,13 @@ function sendFragment(
     path: names.of(fragment.path),
     text: names.of(configuration),
   }));
+  const module = moduleOf(
+    fragment.places.map((at) => placed(at)?.ref ?? "").find((ref) => ref !== ""),
+  );
   send({
     type: "fragment",
     key: { language: LANGUAGE, package: fragment.path, reading: fragment.reading },
+    ...(module === "" || fragment.path === ARTIFACTS ? {} : { module }),
     configurations: [...fragment.configurations],
     inputs: {
       front_end: "deadset-ts",

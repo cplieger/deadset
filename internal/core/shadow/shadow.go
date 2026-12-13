@@ -36,9 +36,6 @@ const (
 	// duplicate: one dead subject under two codes of one fixability, the
 	// core's at no higher confidence.
 	duplicate = "explained-duplicate"
-	// gap: a finding of a code the front end's graph does not emit yet, by
-	// its ledger id; it passes here and blocks the switch until emitted.
-	gap = "emitter-gap"
 	// Unclassified is any other difference, which fails the shadow.
 	Unclassified = "unclassified"
 )
@@ -90,38 +87,9 @@ func (f *finding) add(line int, confidence string, root, deletable bool) {
 	f.deletable = f.deletable || deletable
 }
 
-// gaps is, per language, each ledger row that owes codes its front end's
-// graph does not emit yet, and those codes.
-var gaps = map[string]map[string]string{
-	string(vocab.TS): {
-		"p4-ts-emitter-codes": "DS1004 DS1301 DS1401 DS1403 DS1404 DS1405 DS1406 DS1501 DS1503 DS1601 DS1602 DS1701 DS1702",
-	},
-}
-
-// tsOwner is the stage-5 checkpoint that owes the TypeScript emission.
-const tsOwner = "5.3d"
-
-// owners is the checkpoint that owes each ledger row's emission.
-var owners = map[string]string{
-	"p4-ts-emitter-codes":      tsOwner,
-	"p4-ts-ambient-candidates": tsOwner,
-}
-
-// gapOf is the ledger row that owes code in language's graph, or empty.
-func gapOf(language, code string) string {
-	for ledger, codes := range gaps[language] {
-		if slices.Contains(strings.Fields(codes), code) {
-			return ledger
-		}
-	}
-	return ""
-}
-
 // Solve folds a transfer file, frames or for TypeScript one payload per
-// line, with its plan file beside it, into a core, gives it the edges
-// document of the target directory and, for TypeScript, the roots cap the
-// configuration file's ts.roots_complete sets, as the host does, and solves
-// it.
+// line, with its plan file beside it, into a core and solves it as SolveFed
+// does.
 func Solve(language, transfer, target, config string) (*core.Result, error) {
 	data, err := os.ReadFile(transfer)
 	if err != nil {
@@ -133,9 +101,18 @@ func Solve(language, transfer, target, config string) (*core.Result, error) {
 	} else if payloads, err = frontend.ReadTransfer(bytes.NewReader(data)); err != nil {
 		return nil, err
 	}
+	return SolveFed(language, func(b *graph.Builder) error { return frontend.Feed(b, payloads) }, transfer+".plan", target, config)
+}
+
+// SolveFed folds what feed sends a builder into a core, expects each
+// reading the plan file names, or each reading the transfer covers where
+// plan is empty, gives it the edges document of the target directory and,
+// for TypeScript, the roots cap the configuration file's ts.roots_complete
+// sets, as the host does, and solves it.
+func SolveFed(language string, feed func(*graph.Builder) error, plan, target, config string) (*core.Result, error) {
 	c := core.New()
 	b := graph.NewBuilder(language, c.Fold)
-	if fed := frontend.Feed(b, payloads); fed != nil {
+	if fed := feed(b); fed != nil {
 		return nil, fed
 	}
 	covered, err := b.Covered()
@@ -143,16 +120,22 @@ func Solve(language, transfer, target, config string) (*core.Result, error) {
 		return nil, err
 	}
 	c.Coverage(language, covered)
-	plan, err := os.ReadFile(transfer + ".plan")
-	if err != nil {
-		return nil, err
-	}
 	var expected []struct {
 		Subject, Configuration string
 		Consumer               bool
 	}
-	if err := json.Unmarshal(plan, &expected); err != nil {
-		return nil, err
+	if plan == "" {
+		for _, e := range covered {
+			c.Expect(language, e.Subject.Value, e.Configuration.Value, false)
+		}
+	} else {
+		data, err := os.ReadFile(plan)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(data, &expected); err != nil {
+			return nil, err
+		}
 	}
 	for _, e := range expected {
 		c.Expect(language, e.Subject, e.Configuration, e.Consumer)

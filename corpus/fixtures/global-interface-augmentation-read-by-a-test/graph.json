@@ -2,6 +2,41 @@
   "ts": {
     "edges": [
       {
+        "from": "ts://@example/target/env.d.ts#ImportMeta",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/env.d.ts#ImportMeta.glob",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/env.d.ts#OwnGlobal",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/env.d.ts#OwnGlobal.read",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/env.d.ts#ownGlobal",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
         "from": "ts://@example/target/env.d.ts#ownGlobal",
         "to": "ts://@example/target/env.d.ts#OwnGlobal",
         "kind": "runtime",
@@ -11,9 +46,18 @@
       },
       {
         "from": "ts://@example/target/sheets.test.ts#",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#",
         "to": "ts://@example/target/env.d.ts#ImportMeta",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
       },
@@ -23,6 +67,13 @@
         "kind": "requires",
         "tier": "caller",
         "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#count",
+        "to": "ts://@example/target/sheets.test.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/sheets.test.ts#count",
@@ -44,18 +95,43 @@
       },
       {
         "from": "ts://@example/target/sheets.test.ts#sheets",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#sheets",
         "to": "ts://@example/target/env.d.ts#ImportMeta.glob",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#sheets",
+        "to": "ts://@example/target/sheets.test.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#value",
+        "to": "ts://@example/target/env.d.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference",
         "test": true
       },
       {
         "from": "ts://@example/target/sheets.test.ts#value",
         "to": "ts://@example/target/env.d.ts#OwnGlobal.read",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -68,6 +144,13 @@
         "tier": "caller",
         "reason": "reference",
         "test": true
+      },
+      {
+        "from": "ts://@example/target/sheets.test.ts#value",
+        "to": "ts://@example/target/sheets.test.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       }
     ],
     "roots": [
@@ -151,6 +234,42 @@
       }
     ],
     "candidates": [
+      {
+        "ref": "ts://@example/target/env.d.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#ImportMeta",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#ImportMeta",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#OwnGlobal",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#OwnGlobal",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#ownGlobal",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/env.d.ts#ownGlobal",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/sheets.test.ts#",
+        "code": "DS1602"
+      },
       {
         "ref": "ts://@example/target/sheets.test.ts#count",
         "code": "DS1001"

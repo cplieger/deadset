@@ -1091,7 +1091,7 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
 	}
 	if sh.Exposable {
-		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
+		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse, Module: true})
 	}
 	return out
 }

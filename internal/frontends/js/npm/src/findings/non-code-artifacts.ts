@@ -46,7 +46,19 @@ function fileFinding(
  * by nothing. Under a derived matrix nothing is reported, because a project the
  * derivation did not find is no evidence that nothing builds the file.
  */
-function fileNeverBuilt({ config, swept, files }: EmitterInput): readonly Finding[] {
+function fileNeverBuilt(input: EmitterInput): readonly Finding[] {
+  const configurations = input.swept.matrix.configurations.join(", ");
+  return neverBuilt(input).map((file) =>
+    fileFinding(
+      CODE.fileNeverBuilt,
+      file,
+      (name) => `no project of the build matrix includes file ${name} (${configurations})`,
+    ),
+  );
+}
+
+/** The source files below the target root no project of a complete matrix includes. */
+export function neverBuilt({ config, swept, files }: EmitterInput): readonly TreeFile[] {
   if (!completeMatrix(config)) {
     return [];
   }
@@ -55,17 +67,11 @@ function fileNeverBuilt({ config, swept, files }: EmitterInput): readonly Findin
       .filter((symbol) => symbol.kind === FILE_SUBJECT)
       .map((symbol) => symbol.position.path),
   );
-  const configurations = swept.matrix.configurations.join(", ");
-  return files.tree
-    .filter((file) => !built.has(file.path))
-    .map((file) =>
-      fileFinding(
-        CODE.fileNeverBuilt,
-        file,
-        (name) => `no project of the build matrix includes file ${name} (${configurations})`,
-      ),
-    );
+  return files.tree.filter((file) => !built.has(file.path));
 }
+
+/** One source file of the tree. */
+type TreeFile = EmitterInput["files"]["tree"][number];
 
 /**
  * Every file of the run that no reference from live code reaches and no root or edge

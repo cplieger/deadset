@@ -14,7 +14,7 @@ import { entersByExports, type RootKind } from "../roots/root-set.ts";
 import { exposedTypes, exposes } from "../exposure.ts";
 import { declarationKey } from "../ref.ts";
 import type { EmitterInput } from "./emitter.ts";
-import { publishes, subjectsOf, type Subjects } from "./subjects.ts";
+import { publishes, subjectsOf, writeShaped, type Subjects } from "./subjects.ts";
 
 /** The codes a table gives one run's declarations, by declaration id. */
 interface Codes {
@@ -285,6 +285,59 @@ function narrowingCode(
     default:
       return undefined;
   }
+}
+
+/**
+ * The narrowing codes each declaration has the shape of, by declaration id, before any
+ * reference is judged: an export of a file, no re-export and none of the write-only
+ * kind's shape, that a reference names and nothing enters by name. It may be a redundant
+ * export keyword where no manifest export reaches its file or the world is closed, and an
+ * unnecessary export where the world is closed, a root publishes it and no outside
+ * program's type exposes it. A declaration of a generated file is narrowed only where
+ * generated files are included, and each where the reach of its references names it.
+ */
+export function narrowingShapes(input: EmitterInput): ReadonlyMap<string, readonly string[]> {
+  const s = subjectsOf(input);
+  const facts = s.visibility();
+  const world = worldOf(s);
+  const writes = new Set(
+    writeShaped(input).map(({ symbol }) => declarationKey(symbol.ref, symbol.position.path)),
+  );
+  const generated =
+    input.config.analysis.generated_files === "include" ? undefined : input.files.generated;
+  const out = new Map<string, readonly string[]>();
+  s.union.symbols.forEach((symbol, at) => {
+    const file = facts.fileOf[at] ?? OUTSIDE;
+    if (
+      generated?.has(symbol.position.path) === true ||
+      !topLevelExport(s, at, symbol) ||
+      writes.has(declarationKey(symbol.ref, symbol.position.path)) ||
+      symbol.kind === "export-alias" ||
+      entersByName(facts.rootedBy[at]) ||
+      fileEntersByName(facts.rootedBy[file], symbol) ||
+      (facts.named[at] ?? 0) === 0
+    ) {
+      return;
+    }
+    // The reach the run's references give is the front end's reading of where it may be
+    // named, test code included; the core still decides each use it reads.
+    const reach = facts.reach[at];
+    const codes = [
+      ...(reach !== "file" || (facts.published[file] === true && !world.closed)
+        ? []
+        : [CODE.redundantExportKeyword]),
+      ...(reach === "package" &&
+      world.closed &&
+      publishes(facts.rootedBy[at]) &&
+      !exposes(world.exposed, symbol)
+        ? [CODE.unnecessaryExport]
+        : []),
+    ];
+    if (codes.length > 0) {
+      out.set(symbol.id, codes);
+    }
+  });
+  return out;
 }
 
 const BUILT = new WeakMap<EmitterInput, Codes>();

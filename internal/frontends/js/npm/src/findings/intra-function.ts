@@ -1,5 +1,6 @@
 import { CODE, type Confidence } from "../contract/contract.generated.ts";
 import type { Finding } from "../finding.ts";
+import type { InventorySymbol } from "../inventory.ts";
 import { KINDS } from "../kinds.ts";
 import { parameterRef } from "../ref.ts";
 import type { PartFact, PartKind } from "../intra-function-parts.ts";
@@ -117,7 +118,7 @@ function reported(
   input: EmitterInput,
   part: PartFact,
   rooted: ReadonlySet<string>,
-  callersUnknown: ReadonlySet<string>,
+  unknown: ReadonlySet<string>,
 ): boolean {
   const { free, freeButValued, discardedEverywhere } = input.intraFunction;
   switch (part.kind) {
@@ -127,21 +128,33 @@ function reported(
       return (
         free.has(part.declaration) &&
         discardedEverywhere.has(part.declaration) &&
-        !callersUnknown.has(part.declaration)
+        !unknown.has(part.declaration)
       );
     default:
       return true;
   }
 }
 
+/** One part the inside-functions family reports, with what its finding needs. */
+export interface ReportedPart {
+  readonly part: PartFact;
+  readonly code: string;
+  readonly declaration: InventorySymbol;
+  /** The part's own ref, which a parameter has, else its declaration's. */
+  readonly ref: string;
+  /** The finding's class where the part's own rule lowers it. */
+  readonly confidence?: Confidence;
+  /** A parameter the finding asks to rename rather than delete. */
+  readonly rename: boolean;
+}
+
 /**
- * The findings of the inside-functions family, `DS1401` to `DS1406`, each about a part of
- * the declaration its reference names, at the part's own position, whatever the sweep
+ * Every part the inside-functions family reports, `DS1401` to `DS1406`, whatever the sweep
  * decided about a production declaration. A part of test code is reported only where the
  * run that counts test references reaches its declaration and that is no test of dead
- * code. Each message and the finding's details name the other rules that report the kind.
+ * code.
  */
-export const intraFunction: Emitter = (input) => {
+export function reportedParts(input: EmitterInput): readonly ReportedPart[] {
   const union = input.swept.matrix.union;
   const byId = new Map(union.symbols.map((symbol) => [symbol.id, symbol]));
   const reached = reachedWithTheTests(union, [
@@ -156,25 +169,11 @@ export const intraFunction: Emitter = (input) => {
     const testCode = union.test[at] === true || union.support[at] === true;
     return !testCode || (reached[at] === true && !testsOfDeadCode.has(id));
   };
-  const rooted: ReadonlySet<string> = new Set(
-    union.rooted.flatMap((root) => {
-      const symbol = union.symbols[root.at];
-      return symbol === undefined ? [] : [symbol.id];
-    }),
-  );
-  const unknown = new Set(rooted);
-  const { declared, loaded } = input.boundary.consumers;
-  const closed = input.config.consumers.complete && declared.every((id) => loaded.includes(id));
-  if (!closed) {
-    for (const id of input.intraFunction.published) {
-      unknown.add(id);
-    }
-  }
-  const found: Finding[] = [];
+  const rooted = rootedIds(input);
+  const unknown = callersUnknown(input);
+  const out: ReportedPart[] = [];
   for (const part of input.intraFunction.parts) {
     const declaration = byId.get(part.declaration);
-    const { code, says } = PART_KINDS[part.kind];
-    const overlap = KINDS.get(code)?.overlap?.ts ?? [];
     if (
       declaration === undefined ||
       !judged(declaration.id) ||
@@ -191,12 +190,60 @@ export const intraFunction: Emitter = (input) => {
             rooted,
           )
         : undefined;
-    const said = says(part.name, named(declaration));
-    const message =
-      verdict?.fix === "rename"
-        ? `${said}, and a read parameter follows it, so rename it to _${part.name}`
-        : said;
-    found.push({
+    out.push({
+      part,
+      code: PART_KINDS[part.kind].code,
+      declaration,
+      ref: part.kind === "parameter" ? parameterRef(declaration.ref, part.name) : declaration.ref,
+      ...(verdict?.fix === "delete" && verdict.confidence !== "certain"
+        ? { confidence: verdict.confidence }
+        : {}),
+      rename: verdict?.fix === "rename",
+    });
+  }
+  return out;
+}
+
+/** The declarations a root names. */
+function rootedIds(input: EmitterInput): ReadonlySet<string> {
+  const union = input.swept.matrix.union;
+  return new Set(
+    union.rooted.flatMap((root) => {
+      const symbol = union.symbols[root.at];
+      return symbol === undefined ? [] : [symbol.id];
+    }),
+  );
+}
+
+/**
+ * The declarations whose callers the run may not see: each a root names, and each an
+ * outside importer can name where the run's consumers are not all declared and loaded.
+ */
+export function callersUnknown(input: EmitterInput): ReadonlySet<string> {
+  const unknown = new Set(rootedIds(input));
+  const { declared, loaded } = input.boundary.consumers;
+  const closed = input.config.consumers.complete && declared.every((id) => loaded.includes(id));
+  if (!closed) {
+    for (const id of input.intraFunction.published) {
+      unknown.add(id);
+    }
+  }
+  return unknown;
+}
+
+/**
+ * The findings of the inside-functions family, each about a part of the declaration its
+ * reference names, at the part's own position. Each message and the finding's details
+ * name the other rules that report the kind.
+ */
+export const intraFunction: Emitter = (input) =>
+  reportedParts(input).map(({ part, code, declaration, confidence, rename }): Finding => {
+    const overlap = KINDS.get(code)?.overlap?.ts ?? [];
+    const said = PART_KINDS[part.kind].says(part.name, named(declaration));
+    const message = rename
+      ? `${said}, and a read parameter follows it, so rename it to _${part.name}`
+      : said;
+    return {
       code,
       position: part.position,
       symbol: {
@@ -212,10 +259,6 @@ export const intraFunction: Emitter = (input) => {
         ...(part.kind === "store" ? { writePositions: [part.position] } : {}),
         overlap,
       },
-      ...(verdict?.fix === "delete" && verdict.confidence !== "certain"
-        ? { reachabilityClass: verdict.confidence }
-        : {}),
-    });
-  }
-  return found;
-};
+      ...(confidence === undefined ? {} : { reachabilityClass: confidence }),
+    };
+  });

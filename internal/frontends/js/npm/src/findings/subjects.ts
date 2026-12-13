@@ -254,42 +254,8 @@ function writtenOf(
   candidates: ReadonlyMap<string, Candidate>,
   classOf: (id: string) => Confidence,
 ): Written {
-  const { stores } = input;
   const { matrix, sweep } = input.swept;
-  const uses = new Map<string, Uses>();
-  for (const reference of stores.references) {
-    let held = uses.get(reference.to);
-    if (held === undefined) {
-      held = { writes: [], reads: 0, alone: new Set() };
-      uses.set(reference.to, held);
-    }
-    // A consumer's store is written at a position no report of the target can name, so
-    // it counts as a use that keeps the declaration from this kind.
-    if (reference.use !== "write" || reference.consumer !== undefined) {
-      held.reads += 1;
-      continue;
-    }
-    for (const name of reference.alone ?? []) {
-      held.alone.add(name);
-    }
-    const at = reference.position;
-    const key = positionKey(at);
-    if (!held.writes.some((written) => positionKey(written) === key)) {
-      held.writes.push({ path: at.path, line: at.line, column: at.column, endLine: at.line });
-    }
-  }
-
-  const subjects = matrix.union.symbols.flatMap((symbol): WrittenSubject[] => {
-    const held = uses.get(symbol.id);
-    return held === undefined ||
-      held.writes.length === 0 ||
-      held.reads > 0 ||
-      !writable(input, symbol) ||
-      stores.exempt.has(symbol.id) ||
-      candidates.has(symbol.id)
-      ? []
-      : [{ symbol, held }];
-  });
+  const subjects = writeShaped(input).filter(({ symbol }) => !candidates.has(symbol.id));
   const ids = new Set(subjects.map((subject) => subject.symbol.id));
   const named = new Map<string, string[]>();
   const falls = new Set<string>();
@@ -316,6 +282,47 @@ function writtenOf(
     subjects.map(({ symbol }) => declarationKey(symbol.ref, symbol.position.path)),
   );
   return { subjects, keys, named, falls };
+}
+
+/**
+ * Every declaration of the write-only kind's shape, with its uses: one the run's stores
+ * write and never read, of a kind the kind judges and no exemption holds, whether or not
+ * anything references it.
+ */
+export function writeShaped(input: EmitterInput): readonly WrittenSubject[] {
+  const { stores } = input;
+  const uses = new Map<string, Uses>();
+  for (const reference of stores.references) {
+    let held = uses.get(reference.to);
+    if (held === undefined) {
+      held = { writes: [], reads: 0, alone: new Set() };
+      uses.set(reference.to, held);
+    }
+    // A consumer's store is written at a position no report of the target can name, so
+    // it counts as a use that keeps the declaration from this kind.
+    if (reference.use !== "write" || reference.consumer !== undefined) {
+      held.reads += 1;
+      continue;
+    }
+    for (const name of reference.alone ?? []) {
+      held.alone.add(name);
+    }
+    const at = reference.position;
+    const key = positionKey(at);
+    if (!held.writes.some((written) => positionKey(written) === key)) {
+      held.writes.push({ path: at.path, line: at.line, column: at.column, endLine: at.line });
+    }
+  }
+  return input.swept.matrix.union.symbols.flatMap((symbol): WrittenSubject[] => {
+    const held = uses.get(symbol.id);
+    return held === undefined ||
+      held.writes.length === 0 ||
+      held.reads > 0 ||
+      !writable(input, symbol) ||
+      stores.exempt.has(symbol.id)
+      ? []
+      : [{ symbol, held }];
+  });
 }
 
 /** Per type parameter, the declarations whose references name it. */

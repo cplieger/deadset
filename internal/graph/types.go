@@ -526,6 +526,9 @@ type Predicate struct {
 	Result *uint32 `json:"result,omitempty"`
 	Op     Op      `json:"op"`
 	Uses   []Use   `json:"uses,omitempty"`
+	// Module makes no-outside-use read module scope: no use from another
+	// module, and some use from another package of the node's module.
+	Module bool `json:"module,omitempty"`
 }
 
 // Subject is a node, or a part of a node: its owner node and the part's span.

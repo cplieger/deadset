@@ -110,7 +110,7 @@
         "from": "ts://@example/target/src/main.ts#",
         "to": "ts://@example/target/src/main.ts#Record.save",
         "kind": "runtime",
-        "use": "read",
+        "use": "discard-result",
         "tier": "caller",
         "reason": "reference"
       },
@@ -123,12 +123,131 @@
         "reason": "reference"
       },
       {
+        "from": "ts://@example/target/src/main.ts#ByApply",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByApply.connectedCallback",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByBind",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByBind.connectedCallback",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByCall",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByCall.connectedCallback",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByLeft",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByLeft.connectedCallback",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByRight",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByRight.connectedCallback",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByWrapper",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#ByWrapper.connectedCallback",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#Record",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#Record.key",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#Record.latest",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#Record.save",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
         "from": "ts://@example/target/src/main.ts#Record.save",
         "to": "ts://@example/target/src/main.ts#Record.latest",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#install",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       }
     ],
     "roots": [
@@ -282,6 +401,10 @@
       }
     ],
     "candidates": [
+      {
+        "ref": "ts://@example/target/src/main.ts#",
+        "code": "DS1602"
+      },
       {
         "ref": "ts://@example/target/src/main.ts#ByApply",
         "code": "DS1001"

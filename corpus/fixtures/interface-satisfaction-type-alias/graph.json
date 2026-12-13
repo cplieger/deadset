@@ -9,6 +9,34 @@
         "reason": "exports"
       },
       {
+        "from": "ts://@example/target/main.ts#Shape",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Shape.area",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Shape.kind",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Square",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
         "from": "ts://@example/target/main.ts#Square",
         "to": "ts://@example/target/main.ts#Shape",
         "kind": "runtime",
@@ -17,10 +45,38 @@
         "reason": "reference"
       },
       {
+        "from": "ts://@example/target/main.ts#Square.area",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Square.kind",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Square.spare",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#kinds",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
         "from": "ts://@example/target/main.ts#kinds",
         "to": "ts://@example/target/main.ts#Shape.area",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
       },
@@ -39,6 +95,13 @@
         "use": "read",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#shapes",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/main.ts#shapes",
@@ -102,6 +165,10 @@
       }
     ],
     "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
       {
         "ref": "ts://@example/target/main.ts#Shape",
         "code": "DS1002"

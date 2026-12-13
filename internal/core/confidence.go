@@ -183,10 +183,14 @@ func (r *Result) exposure() map[int]vocab.Class {
 // ref holds or a binds endpoint sets on it, and to possible inside an unread
 // scope.
 func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
+	c := r.c
 	if k.part != nil {
+		// A part's own rule may lower it (graph.md's detail class).
+		if class := vocab.Class(r.detail(k, "class")); rank(class) < rank(vocab.Certain) && class != "" {
+			return class
+		}
 		return vocab.Certain
 	}
-	c := r.c
 	class := vocab.Certain
 	if r.exposedRef(k.node) {
 		class = vocab.Possible
@@ -236,11 +240,12 @@ func maxClass(code string) vocab.Class {
 	return vocab.Possible
 }
 
-// referenced is, per node, whether a front-end edge points at it.
+// referenced is, per node, whether a front-end edge with a use points at
+// it: a requirement a container or a file states is no reference.
 func (r *Result) referenced() []bool {
 	out := make([]bool, r.n())
 	for i, t := range r.csrTo {
-		if !r.c.edges[r.csrAttr[i]].synthetic {
+		if e := &r.c.edges[r.csrAttr[i]]; !e.synthetic && e.use != "" {
 			out[t] = true
 		}
 	}

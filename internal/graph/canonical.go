@@ -255,7 +255,11 @@ func (c *canon) candidate(k *Candidate) map[string]any {
 	condition := make([]any, len(k.Condition))
 	for i, p := range k.Condition {
 		uses := sorted(p.Uses)
-		condition[i] = map[string]any{"op": p.Op, "uses": uses, "result": p.Result}
+		predicate := map[string]any{"op": p.Op, "uses": uses, "result": p.Result}
+		if p.Module {
+			predicate["module"] = true
+		}
+		condition[i] = predicate
 	}
 	subject := map[string]any{keyNode: k.Subject.Node}
 	if k.Subject.Part != nil {

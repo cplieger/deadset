@@ -19,6 +19,22 @@
       },
       {
         "from": "ts://@example/target/clock.test.ts#testClock",
+        "to": "ts://@example/target/clock.test.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/clock.test.ts#testClock",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/clock.test.ts#testClock",
         "to": "ts://@example/target/clock.ts#fixedNow",
         "kind": "runtime",
         "use": "read",
@@ -30,7 +46,7 @@
         "from": "ts://@example/target/clock.test.ts#testClock",
         "to": "ts://@example/target/clock.ts#now",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -57,6 +73,34 @@
         "reason": "exports"
       },
       {
+        "from": "ts://@example/target/clock.ts#deadOnly",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#fixedNow",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#now",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/clock.ts#stale",
+        "to": "ts://@example/target/clock.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
         "from": "ts://@example/target/clock.ts#stale",
         "to": "ts://@example/target/clock.ts#deadOnly",
         "kind": "runtime",
@@ -75,6 +119,14 @@
       {
         "from": "ts://@example/target/main.ts#",
         "to": "ts://@example/target/clock.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/clock.ts#",
         "kind": "runtime",
         "use": "other",
         "tier": "caller",
@@ -84,7 +136,7 @@
         "from": "ts://@example/target/main.ts#",
         "to": "ts://@example/target/clock.ts#now",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
       }
@@ -108,6 +160,24 @@
         "caller": "observed",
         "gives": [
           "test"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#fixedNow:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#now:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
         ]
       },
       {
@@ -147,9 +217,30 @@
           "used",
           "escaped"
         ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#now:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
       }
     ],
     "candidates": [
+      {
+        "ref": "ts://@example/target/clock.test.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#fixedNow:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/clock.test.ts#now:import",
+        "code": "DS1004"
+      },
       {
         "ref": "ts://@example/target/clock.test.ts#testClock",
         "code": "DS1001"
@@ -157,6 +248,10 @@
       {
         "ref": "ts://@example/target/clock.test.ts#testClock",
         "code": "DS1103"
+      },
+      {
+        "ref": "ts://@example/target/clock.ts#",
+        "code": "DS1602"
       },
       {
         "ref": "ts://@example/target/clock.ts#deadOnly",
@@ -189,6 +284,14 @@
       {
         "ref": "ts://@example/target/clock.ts#stale",
         "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#now:import",
+        "code": "DS1004"
       }
     ],
     "coverage": [

@@ -622,6 +622,12 @@ func conditionShape(code Str, c *Candidate, names []Str) string {
 	if slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.Result != nil && p.Op != OpResultsDiscarded }) {
 		return "only results-discarded names a result"
 	}
+	if slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.Module && p.Op != OpNoOutsideUse }) {
+		return "only no-outside-use reads module scope"
+	}
+	if code.Value == "DS1502" && !slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.Module }) {
+		return "a DS1502 candidate reads module scope"
+	}
 	if code.Value == "DS1103" && !slices.ContainsFunc(c.Details, func(d Detail) bool { return names[d.Key] == Text("target") }) {
 		return "a DS1103 candidate names no target"
 	}

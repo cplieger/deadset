@@ -19,9 +19,25 @@
       },
       {
         "from": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "to": "ts://@example/target/src/index.test.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/src/index.test.ts#testUnmarshal",
+        "to": "ts://@example/target/src/index.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference",
+        "test": true
+      },
+      {
+        "from": "ts://@example/target/src/index.test.ts#testUnmarshal",
         "to": "ts://@example/target/src/index.ts#unmarshal",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference",
         "test": true
@@ -32,6 +48,13 @@
         "kind": "requires",
         "tier": "caller",
         "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/src/index.ts#unmarshal",
+        "to": "ts://@example/target/src/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       }
     ],
     "roots": [
@@ -65,6 +88,15 @@
         ]
       },
       {
+        "ref": "ts://@example/target/src/index.test.ts#unmarshal:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
         "ref": "ts://@example/target/src/index.ts#",
         "reason": "manifest-entry",
         "tier": "caller",
@@ -93,12 +125,24 @@
     ],
     "candidates": [
       {
+        "ref": "ts://@example/target/src/index.test.ts#",
+        "code": "DS1602"
+      },
+      {
         "ref": "ts://@example/target/src/index.test.ts#testUnmarshal",
         "code": "DS1101"
       },
       {
         "ref": "ts://@example/target/src/index.test.ts#testUnmarshal",
         "code": "DS1103"
+      },
+      {
+        "ref": "ts://@example/target/src/index.test.ts#unmarshal:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/src/index.ts#",
+        "code": "DS1602"
       },
       {
         "ref": "ts://@example/target/src/index.ts#unmarshal",

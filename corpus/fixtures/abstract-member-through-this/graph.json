@@ -10,11 +10,46 @@
       },
       {
         "from": "ts://@example/target/main.ts#LambdaProcessor",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#LambdaProcessor",
         "to": "ts://@example/target/main.ts#Processor",
         "kind": "runtime",
         "use": "read",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#LambdaProcessor.cookies",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#LambdaProcessor.spare",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Processor",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Processor.cookies",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/main.ts#Processor.cookies",
@@ -26,11 +61,25 @@
       },
       {
         "from": "ts://@example/target/main.ts#Processor.run",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Processor.run",
         "to": "ts://@example/target/main.ts#Processor.cookies",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#out",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/main.ts#out",
@@ -44,7 +93,7 @@
         "from": "ts://@example/target/main.ts#out",
         "to": "ts://@example/target/main.ts#Processor.run",
         "kind": "runtime",
-        "use": "read",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
       }
@@ -74,6 +123,10 @@
       }
     ],
     "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
       {
         "ref": "ts://@example/target/main.ts#LambdaProcessor",
         "code": "DS1002"
