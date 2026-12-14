@@ -155,6 +155,15 @@
     ],
     "roots": [
       {
+        "ref": "ts://@example/target/env.d.ts#",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "ts://@example/target/env.d.ts#ImportMeta",
         "reason": "global-augmentation",
         "tier": "caller",

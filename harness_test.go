@@ -75,7 +75,7 @@ func TestHarness(t *testing.T) {
 	if command == "" {
 		t.Skipf("the harness runs the JavaScript worker: set %s to its command and %s to its build identity", workerVariable, workerBuildVariable)
 	}
-	registry, err := frontend.NewRegistry(golang.New(), schema.New("0.0.0-test"),
+	registry, err := frontend.NewRegistry(golang.New(), schema.New(),
 		&frontend.Worker{Lang: vocab.TS, Command: command, Identity: os.Getenv(workerBuildVariable)})
 	if err != nil {
 		t.Fatalf("Setup: %v", err)

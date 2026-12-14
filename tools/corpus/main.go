@@ -94,7 +94,7 @@ func runCorpus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		set.Usage()
 		return 2
 	}
-	fronts := []frontend.FrontEnd{golang.New(), schema.New(corpus.HostVersion)}
+	fronts := []frontend.FrontEnd{golang.New(), schema.New()}
 	if *worker != "" {
 		fronts = append(fronts, &frontend.Worker{Lang: vocab.TS, Command: *worker, Identity: *build})
 	}

@@ -108,6 +108,15 @@
         ]
       },
       {
+        "ref": "ts://@example/target/src/index.ts#",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "ts://@example/target/src/index.ts#unmarshal",
         "reason": "published-api",
         "tier": "caller",

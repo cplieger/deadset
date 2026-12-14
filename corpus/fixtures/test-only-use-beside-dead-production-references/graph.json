@@ -190,6 +190,15 @@
         ]
       },
       {
+        "ref": "ts://@example/target/clock.ts#",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
         "ref": "ts://@example/target/clock.ts#fixedNow",
         "reason": "test-reference",
         "tier": "caller",

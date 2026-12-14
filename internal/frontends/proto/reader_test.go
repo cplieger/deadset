@@ -3,7 +3,6 @@ package schema
 import (
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,8 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/facts"
-	"github.com/cplieger/deadset/v2/internal/host/suppress"
+	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -32,149 +30,123 @@ func writeTree(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// readTreeOrError reads files as a target, with min_confidence possible
-// unless settings names one.
+// readTreeOrError reads files as a target.
 func readTreeOrError(t *testing.T, files map[string]string, settings Settings) (*Result, error) {
 	t.Helper()
-	if settings.MinConfidence == "" {
-		settings.MinConfidence = vocab.Possible
-	}
-	return Read(t.Context(), &Input{
-		Target: writeTree(t, files), Version: "1.0.0", Settings: settings, Analyzed: []vocab.Language{vocab.Go, vocab.TS},
-	})
+	return Read(t.Context(), &Input{Target: writeTree(t, files), Settings: settings, Analyzed: []vocab.Language{vocab.Go, vocab.TS}})
 }
 
+// readTree reads files as a target and holds its graph to the builder's
+// checks.
 func readTree(t *testing.T, files map[string]string, settings Settings) *Result {
 	t.Helper()
 	result, err := readTreeOrError(t, files, settings)
 	if err != nil {
 		t.Fatalf("Read = %v", err)
 	}
-	if err := report.Encode(io.Discard, result.Report); err != nil {
-		t.Errorf("the report is invalid: %v", err)
-	}
+	emitted(t, result)
 	return result
 }
 
-func record(t *testing.T, r *Result, ref string) facts.Binding {
+// emitted is every fragment result's graph sends, through the builder.
+func emitted(t *testing.T, r *Result) []*graph.Built {
 	t.Helper()
-	for _, b := range r.Facts.Bindings {
-		if b.Symbol == ref {
-			return b
+	var out []*graph.Built
+	b := graph.NewBuilder(Name, func(f *graph.Built) error { out = append(out, f); return nil })
+	if err := r.Emit(b); err != nil {
+		t.Fatalf("Emit = %v", err)
+	}
+	return out
+}
+
+// The states a declaration's node takes in the reading's graph.
+type state string
+
+const (
+	stateLive state = "live"
+	stateDead state = "dead"
+)
+
+// binding is one declaration as the reading's graph states it: its schema
+// file, live where a rule of the reader roots it or a question over the
+// target holds it, what it uses, and the class its finding takes.
+type binding struct {
+	Symbol, SchemaFile string
+	State              state
+	Uses               []string
+	Finding            struct{ Confidence vocab.Class }
+}
+
+func bindingOf(r *Result, d *decl) binding {
+	b := binding{Symbol: d.ref, SchemaFile: d.file.importPath, State: stateDead, Uses: d.uses}
+	if r.reading.rooted[d] != "" || len(r.reading.unclean) > 0 {
+		b.State = stateLive
+	}
+	b.Finding.Confidence = d.class
+	return b
+}
+
+// bindings is every declaration of the reading.
+func bindings(r *Result) []binding {
+	out := make([]binding, 0, len(r.reading.decls))
+	for _, d := range r.reading.decls {
+		out = append(out, bindingOf(r, d))
+	}
+	return out
+}
+
+func record(t *testing.T, r *Result, ref string) binding {
+	t.Helper()
+	for _, d := range r.reading.decls {
+		if d.ref == ref {
+			return bindingOf(r, d)
 		}
 	}
 	t.Fatalf("no record of %s", ref)
-	return facts.Binding{}
+	return binding{}
 }
 
-// TestSuppressionFindings holds a directive bound to nothing to DS9003 and
-// one with no reason to DS9001, each at its own site.
-func TestSuppressionFindings(t *testing.T) {
-	r := readTree(t, map[string]string{"v1/a.proto": "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\nmessage A {\n  int32 n = 1; // deadset:ignore DS1802\n}\n"}, Settings{})
-	codes := map[vocab.Code]int{}
-	for _, f := range r.Report.Findings {
-		codes[f.Code] = f.Position.Line
-	}
-	for _, s := range r.Report.StaleSuppressions {
-		codes[s.Code] = s.Position.Line
-	}
-	if codes[vocab.StaleSuppression] != 4 || codes[vocab.SuppressionWithoutReason] != 7 {
-		t.Errorf("suppression findings by code and line = %v, want DS9003 at 4 and DS9001 at 7", codes)
-	}
-	if got := record(t, r, "proto://v1#A.n"); got.State != facts.StateDead {
-		t.Errorf("A.n = %s, want dead: a directive with no reason binds nothing", got.State)
-	}
-}
-
-// TestSuppressionUnderAnotherCode holds a directive naming a code its
-// declaration does not report to suppression.md "Staleness": its mark keeps
-// the declaration live, and its stale finding names the code the declaration
-// reports at that finding's confidence, possible for a file no generation
-// configuration covers. A directive of a code about no declaration marks
-// nothing.
-func TestSuppressionUnderAnotherCode(t *testing.T) {
-	r := readTree(t, map[string]string{"v1/a.proto": "syntax = \"proto3\";\npackage v1;\n\nmessage A {\n  // deadset:ignore DS1801 -- wanted\n  int32 n = 1;\n  // deadset:ignore DS1601 -- wanted\n  int32 m = 2;\n}\n"}, Settings{})
-	if len(r.Report.StaleSuppressions) != 2 {
-		t.Fatalf("stale suppressions = %+v, want the two directives", r.Report.StaleSuppressions)
-	}
-	for i, want := range []string{
-		"inline directive for DS1801 matches no current finding, and its declaration reports DS1802 at possible",
-		"inline directive for DS1601 matches no current finding, and its declaration reports DS1802 at possible",
-	} {
-		if got := r.Report.StaleSuppressions[i].Message; got != want {
-			t.Errorf("stale suppression %d = %q, want %q", i, got, want)
+// marks is every mark the reading's graph writes, spelled as code, record
+// line, text, reason, the refs it binds and whether it is exact.
+func marks(t *testing.T, r *Result) []string {
+	t.Helper()
+	var out []string
+	for _, f := range emitted(t, r) {
+		str := func(n graph.Name) string { return f.Names[n].Value }
+		for _, m := range f.Marks {
+			var bound []string
+			for _, n := range m.Nodes {
+				bound = append(bound, str(f.Nodes[n].Ref))
+			}
+			out = append(out, fmt.Sprintf("%s %s:%d %q %q %v %t", str(m.Codes[0]), str(m.Record.Path), m.Record.Line, str(m.Text), str(m.Reason), bound, m.Exact))
 		}
 	}
-	if got := record(t, r, "proto://v1#A.n"); got.State != facts.StateLive {
-		t.Errorf("A.n = %s, want live: a record of a declaration kind marks its declaration", got.State)
-	}
-	if got := record(t, r, "proto://v1#A.m"); got.State != facts.StateDead {
-		t.Errorf("A.m = %s, want dead: a record of a file kind marks nothing", got.State)
-	}
+	return out
 }
 
-// TestStaleSuppressionNamesWhatWithholdsTheOtherCode holds the message of a
-// stale directive bound to a declaration that reports another code to
-// suppression.md "Staleness": each such code at its finding's confidence and,
-// where something keeps that finding out of the report, the first of the
-// severity dial, analysis.min_confidence and the record that matched it. The
-// tree's generation configuration runs a plugin the run analyzes, so a field
-// is probable unless a row says otherwise.
-func TestStaleSuppressionNamesWhatWithholdsTheOtherCode(t *testing.T) {
-	const (
-		schema = "syntax = \"proto3\";\npackage v1;\n\nmessage A {\n  // deadset:ignore DS1801 -- wanted\n  int32 n = 1;\n}\n"
-		gen    = "version: v2\nplugins:\n  - local: protoc-gen-go\n    out: gen\n"
-		stale  = "inline directive for DS1801 matches no current finding, and its declaration reports "
-	)
-	allow := map[string]vocab.Severity{"DS1802": vocab.Allow}
-	cases := []struct {
-		name     string
-		files    map[string]string
-		settings Settings
-		ungen    bool // the tree holds no generation configuration
-		want     string
-	}{
-		{name: "nothing withholds it", settings: Settings{}, want: "DS1802 at probable"},
-		{name: "no generation configuration", ungen: true, want: "DS1802 at possible"},
-		{name: "a closed schema set", settings: Settings{Closed: true}, want: "DS1802 at certain"},
-		{name: "severity allow", settings: Settings{Severity: allow}, want: "DS1802 at probable, withheld by severity allow"},
-		{name: "below the minimum", settings: Settings{MinConfidence: vocab.Certain}, want: "DS1802 at probable, withheld by analysis.min_confidence"},
-		{name: "severity allow below the minimum", settings: Settings{Severity: allow, MinConfidence: vocab.Certain}, want: "DS1802 at probable, withheld by severity allow"},
-		{
-			name:  "an ignore entry",
-			files: map[string]string{"deadset-ignore.json": `{"ignore": [{"code": "DS1802", "symbol": "proto://v1#A.n", "path": "v1/a.proto", "reason": "kept"}]}`},
-			want:  "DS1802 at probable, withheld by an ignore entry",
-		},
-		{
-			name:  "a baseline row",
-			files: map[string]string{"deadset-baseline.json": `{"baseline": [{"code": "DS1802", "symbol": "proto://v1#A.n", "path": "v1/a.proto", "reason": "kept"}]}`},
-			want:  "DS1802 at probable, withheld by a baseline row",
-		},
+// TestDirectivesAreMarks holds each inline directive to its mark: one bound
+// to its declaration, exact where its code reports a declaration and naming
+// it otherwise; one binding nothing where no declaration is on the line it
+// names; and one with no reason, binding nothing, where it carries none.
+func TestDirectivesAreMarks(t *testing.T) {
+	r := readTree(t, map[string]string{"v1/a.proto": "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\nmessage A {\n" +
+		"  int32 n = 1; // deadset:ignore DS1802\n  // deadset:ignore DS1801 -- wanted\n  int32 m = 2;\n  // deadset:ignore DS1601 -- wanted\n  int32 k = 3;\n}\n"}, Settings{})
+	want := []string{
+		`DS1802 v1/a.proto:4 "" "bound to nothing" [] false`,
+		`DS1802 v1/a.proto:7 "" "" [] false`,
+		`DS1801 v1/a.proto:8 "proto://v1#A.m" "wanted" [proto://v1#A.m] true`,
+		`DS1601 v1/a.proto:10 "proto://v1#A.k" "wanted" [proto://v1#A.k] false`,
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			files := map[string]string{"v1/a.proto": schema, "buf.gen.yaml": gen}
-			maps.Copy(files, c.files)
-			if c.ungen {
-				delete(files, "buf.gen.yaml")
-			}
-			r := readTree(t, files, c.settings)
-			var got []string
-			for _, s := range r.Report.StaleSuppressions {
-				got = append(got, s.Message)
-			}
-			if want := []string{stale + c.want}; !slices.Equal(got, want) {
-				t.Errorf("stale suppression messages = %q, want %q", got, want)
-			}
-		})
+	if got := marks(t, r); !slices.Equal(got, want) {
+		t.Errorf("marks = %q, want %q", got, want)
 	}
 }
 
 // TestASchemaFileReferenceSpellsItsImportPathByTheFileOperandSet holds the
-// reference of a schema file a suppression finding names to symbol-ref.md's
-// Path segments: each segment of the import path keeps the file operand set's
-// bytes and encodes every other byte, while the position keeps the path as
-// it is.
+// reference of each schema file's node, which names a directive that binds
+// no declaration, to symbol-ref.md's Path segments: each segment of the
+// import path keeps the file operand set's bytes and encodes every other
+// byte, while its span keeps the path as it is.
 func TestASchemaFileReferenceSpellsItsImportPathByTheFileOperandSet(t *testing.T) {
 	cases := []struct{ path, want string }{
 		{path: "v1/plain.proto", want: "proto://v1#v1/plain.proto:file"},
@@ -187,52 +159,20 @@ func TestASchemaFileReferenceSpellsItsImportPathByTheFileOperandSet(t *testing.T
 	}
 	files := map[string]string{}
 	for i, c := range cases {
-		files[c.path] = fmt.Sprintf("syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\n// deadset:ignore DS1801\n\nmessage M%d {}\n", i)
+		files[c.path] = fmt.Sprintf("syntax = \"proto3\";\npackage v1;\n\nmessage M%d {}\n", i)
 	}
-	r := readTree(t, files, Settings{})
-	stale, reasonless := map[string]string{}, map[string]string{}
-	for _, s := range r.Report.StaleSuppressions {
-		stale[s.Position.Path] = s.Symbol
-	}
-	for _, f := range r.Report.Findings {
-		if f.Code == vocab.SuppressionWithoutReason {
-			reasonless[f.Position.Path] = f.Symbol.Ref + " " + f.Symbol.Name
+	got := map[string]string{}
+	for _, f := range emitted(t, readTree(t, files, Settings{})) {
+		for _, n := range f.Nodes {
+			if f.Names[n.Kind].Value == kindFile {
+				got[f.Names[n.Spans[0].Path].Value] = f.Names[n.Ref].Value
+			}
 		}
 	}
 	for _, c := range cases {
-		if got := stale[c.path]; got != c.want {
-			t.Errorf("stale suppression in %q names %q, want %q", c.path, got, c.want)
+		if got[c.path] != c.want {
+			t.Errorf("the file node of %q is %q, want %q", c.path, got[c.path], c.want)
 		}
-		if got, want := reasonless[c.path], c.want+" "+c.want; got != want {
-			t.Errorf("DS9001 in %q names ref and name %q, want %q", c.path, got, want)
-		}
-	}
-}
-
-// TestAnEntryNamesASchemaFileByItsEncodedSpelling holds the ignore file to
-// symbol-ref.md's Path segments: an entry naming a schema file by the encoded
-// spelling is read and reported stale under that spelling, and one naming it
-// by the raw path is malformed.
-func TestAnEntryNamesASchemaFileByItsEncodedSpelling(t *testing.T) {
-	const (
-		schema  = "syntax = \"proto3\";\npackage v1;\nmessage A {}\n"
-		encoded = "proto://v1#my%20protos/a%20b.proto:file"
-	)
-	entry := func(symbol string) string {
-		return `{"ignore": [{"code": "DS1802", "symbol": "` + symbol + `", "path": "my protos/a b.proto", "reason": "kept"}]}`
-	}
-	r := readTree(t, map[string]string{"my protos/a b.proto": schema, "deadset-ignore.json": entry(encoded)}, Settings{})
-	var got []string
-	for _, s := range r.Report.StaleSuppressions {
-		got = append(got, s.Entry.Symbol+" "+s.Symbol)
-	}
-	if want := []string{encoded + " " + encoded}; !slices.Equal(got, want) {
-		t.Errorf("stale suppressions = %q, want %q", got, want)
-	}
-
-	raw := entry("proto://v1#my protos/a b.proto:file")
-	if _, err := readTreeOrError(t, map[string]string{"my protos/a b.proto": schema, "deadset-ignore.json": raw}, Settings{}); !errors.Is(err, suppress.ErrMalformed) {
-		t.Errorf("Read(an entry naming the raw import path) = %v, want suppress.ErrMalformed", err)
 	}
 }
 
@@ -247,8 +187,8 @@ func TestBufModuleRootsNameTheSchemaFile(t *testing.T) {
 	if got := record(t, r, "proto://v1#A.b"); got.SchemaFile != "v1/a.proto" || len(got.Uses) != 1 || got.Uses[0] != "proto://v1#B" {
 		t.Errorf("A.b = %+v, want schema_file v1/a.proto using proto://v1#B", got)
 	}
-	if len(r.Report.Notes) != 0 {
-		t.Errorf("notes = %+v, want none: the module root resolves the import", r.Report.Notes)
+	if len(r.reading.notes) != 0 {
+		t.Errorf("notes = %+v, want none: the module root resolves the import", r.reading.notes)
 	}
 }
 
@@ -343,7 +283,7 @@ func TestBufModuleFileSets(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := readTree(t, tc.files, Settings{})
 			refs := map[string]bool{}
-			for _, b := range r.Facts.Bindings {
+			for _, b := range bindings(r) {
 				refs[b.Symbol] = true
 			}
 			for _, ref := range tc.published {
@@ -360,7 +300,7 @@ func TestBufModuleFileSets(t *testing.T) {
 				return
 			}
 			notes := map[string]string{}
-			for _, n := range r.Report.Notes {
+			for _, n := range r.reading.notes {
 				notes[n.Path] = string(n.Kind)
 			}
 			if !maps.Equal(notes, tc.notes) {
@@ -382,8 +322,8 @@ func TestClassRules(t *testing.T) {
 	if got := record(t, r, "proto://v1#Req.n").Finding.Confidence; got != vocab.Possible {
 		t.Errorf("Req.n = %s, want possible: the gateway serves its service", got)
 	}
-	if got := record(t, r, "proto://v1#Other").Finding.Confidence; got != vocab.Probable || len(r.Report.Notes) != 0 {
-		t.Errorf("Other = %s, notes %+v; want probable and no note: no service reaches it", got, r.Report.Notes)
+	if got := record(t, r, "proto://v1#Other").Finding.Confidence; got != vocab.Probable || len(r.reading.notes) != 0 {
+		t.Errorf("Other = %s, notes %+v; want probable and no note: no service reaches it", got, r.reading.notes)
 	}
 	closed := readTree(t, files, Settings{Closed: true})
 	if got := record(t, closed, "proto://v1#Other").Finding.Confidence; got != vocab.Certain {
@@ -501,7 +441,7 @@ func TestUnreadBufYAMLLeavesGenerationUnknown(t *testing.T) {
 		t.Errorf("A.n = %s, want possible: the module's buf.yaml is not read", got)
 	}
 	var notes []string
-	for _, n := range r.Report.Notes {
+	for _, n := range r.reading.notes {
 		notes = append(notes, string(n.Kind)+" "+n.Path)
 	}
 	if len(notes) != 1 || notes[0] != string(report.NoteKindGenerationConfigUnread)+" buf.yaml" {
@@ -525,7 +465,7 @@ func TestUnknownBufWorkVersionIsUnread(t *testing.T) {
 		t.Errorf("A.n = %s at %s, want possible at proto/v1/a.proto: the work file is not read", got.Finding.Confidence, got.SchemaFile)
 	}
 	var notes []string
-	for _, n := range r.Report.Notes {
+	for _, n := range r.reading.notes {
 		notes = append(notes, string(n.Kind)+" "+n.Path)
 	}
 	if len(notes) != 1 || notes[0] != string(report.NoteKindGenerationConfigUnread)+" buf.work.yaml" {
@@ -550,17 +490,17 @@ func TestShadowedSchemaFilePublishesNothing(t *testing.T) {
 		"v1/y.proto":   "syntax = \"proto3\";\npackage v9;\nmessage Z {}\n",
 	}, Settings{ImportPaths: []string{"a", "a/b", "c", "."}})
 	seen := map[string]int{}
-	for _, b := range r.Facts.Bindings {
+	for _, b := range bindings(r) {
 		seen[b.Symbol]++
 	}
 	if len(seen) != 3 || seen["proto://v1#B"] != 1 || seen["proto://v1#B.n"] != 1 || seen["proto://v1#Y"] != 1 {
 		t.Errorf("records = %v, want B, B.n and Y once each", seen)
 	}
-	if got := record(t, r, "proto://v1#B"); got.SchemaFile != "b/x.proto" || got.State != facts.StateLive {
+	if got := record(t, r, "proto://v1#B"); got.SchemaFile != "b/x.proto" || got.State != stateLive {
 		t.Errorf("B at %s %s, want live at b/x.proto", got.SchemaFile, got.State)
 	}
 	var notes []string
-	for _, n := range r.Report.Notes {
+	for _, n := range r.reading.notes {
 		notes = append(notes, string(n.Kind)+" "+n.Path)
 	}
 	want := []string{"schema-findings-withheld .", "schema-unparsed c/x.proto", "schema-unparsed v1/y.proto"}
@@ -575,31 +515,31 @@ type rootsCase struct {
 	name        string
 	files       map[string]string
 	settings    Settings
-	notes       map[string]string      // note kind by path, every note of the report
-	messages    map[string]string      // the end of the note's message by path
-	schemaFiles map[string]string      // schema_file by record
-	states      map[string]facts.State // state by record
-	uses        map[string]string      // the one declaration a record uses
-	absent      []string               // records the reading publishes none of
+	notes       map[string]string // note kind by path, every note of the report
+	messages    map[string]string // the end of the note's message by path
+	schemaFiles map[string]string // schema_file by record
+	states      map[string]state  // state by record
+	uses        map[string]string // the one declaration a record uses
+	absent      []string          // records the reading publishes none of
 }
 
 func (tc rootsCase) check(t *testing.T) {
 	t.Helper()
 	r := readTree(t, tc.files, tc.settings)
 	notes := map[string]string{}
-	for _, n := range r.Report.Notes {
+	for _, n := range r.reading.notes {
 		notes[n.Path] = string(n.Kind)
 	}
 	if !maps.Equal(notes, tc.notes) {
 		t.Errorf("notes by path = %v, want %v", notes, tc.notes)
 	}
-	for _, n := range r.Report.Notes {
+	for _, n := range r.reading.notes {
 		if want, ok := tc.messages[n.Path]; ok && !strings.HasSuffix(n.Message, want) {
 			t.Errorf("%s note %q, want it to end %q", n.Path, n.Message, want)
 		}
 	}
 	published := map[string]int{}
-	for _, b := range r.Facts.Bindings {
+	for _, b := range bindings(r) {
 		published[b.Symbol]++
 	}
 	for ref, file := range tc.schemaFiles {
@@ -657,7 +597,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 			notes:       map[string]string{"third_party/google/protobuf/timestamp.proto": string(report.NoteKindSchemaUnparsed), ".": string(report.NoteKindSchemaFindingsWithheld)},
 			messages:    map[string]string{"third_party/google/protobuf/timestamp.proto": "the import path google/protobuf/timestamp.proto of the schema file names google/protobuf/timestamp.proto" + embedded},
 			schemaFiles: map[string]string{"proto://v1#A": "v1/a.proto"},
-			states:      map[string]facts.State{"proto://v1#A.at": facts.StateLive},
+			states:      map[string]state{"proto://v1#A.at": stateLive},
 			uses:        map[string]string{"proto://v1#A.at": "proto://google.protobuf#Timestamp"},
 			absent:      []string{"proto://google.protobuf#Timestamp"},
 		}
@@ -671,7 +611,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 		return rootsCase{
 			name: name, files: files, settings: settings, notes: notes, messages: messages,
 			schemaFiles: map[string]string{"proto://v1#A": "v1/a.proto"},
-			states:      map[string]facts.State{"proto://v1#A.at": facts.StateLive},
+			states:      map[string]state{"proto://v1#A.at": stateLive},
 			uses:        map[string]string{"proto://v1#A.at": "proto://google.protobuf#Timestamp"},
 			absent:      []string{"proto://google.protobuf#Duration"},
 		}
@@ -681,14 +621,14 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 			name:        "an import of a file outside proto.import_paths",
 			files:       map[string]string{"api/v1/a.proto": importer, "stray.proto": stray},
 			settings:    importPaths,
-			states:      map[string]facts.State{"proto://v1#A.b": facts.StateLive},
+			states:      map[string]state{"proto://v1#A.b": stateLive},
 			notes:       map[string]string{"api/v1/a.proto": string(report.NoteKindUnresolvedImport), ".": string(report.NoteKindSchemaFindingsWithheld)},
 			schemaFiles: map[string]string{"proto://v1#A": "v1/a.proto", "proto://stray#B": "stray.proto"},
 		},
 		{
 			name:        "an import of a file outside the buf module",
 			files:       map[string]string{"buf.yaml": v2Module, "api/v1/a.proto": importer, "stray.proto": stray},
-			states:      map[string]facts.State{"proto://v1#A.b": facts.StateLive},
+			states:      map[string]state{"proto://v1#A.b": stateLive},
 			notes:       map[string]string{"api/v1/a.proto": string(report.NoteKindUnresolvedImport), ".": string(report.NoteKindSchemaFindingsWithheld)},
 			schemaFiles: map[string]string{"proto://v1#A": "v1/a.proto", "proto://stray#B": "stray.proto"},
 		},
@@ -737,7 +677,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 			notes:       map[string]string{"third_party/google/api/http.proto": string(report.NoteKindSchemaUnparsed), ".": string(report.NoteKindSchemaFindingsWithheld)},
 			messages:    map[string]string{"third_party/google/api/http.proto": "names api/google/api/http.proto under an import root, so the compiler reads that file and none of this file's declarations is published"},
 			schemaFiles: map[string]string{"proto://google.api#Http": "google/api/http.proto", "proto://v1#A": "v1/a.proto"},
-			states:      map[string]facts.State{"proto://google.api#Http": facts.StateLive, "proto://v1#A.h": facts.StateLive},
+			states:      map[string]state{"proto://google.api#Http": stateLive, "proto://v1#A.h": stateLive},
 			uses:        map[string]string{"proto://v1#A.h": "proto://google.api#Http"},
 		},
 		{
@@ -789,7 +729,7 @@ func TestEachSchemaFileLinksOnce(t *testing.T) {
 			files:       map[string]string{importer: event, copied: timestamp},
 			notes:       map[string]string{},
 			schemaFiles: map[string]string{ts: "google/protobuf/timestamp.proto", "proto://v1#Event": importer},
-			states:      map[string]facts.State{ts: facts.StateLive, "proto://v1#Event.at": facts.StateDead},
+			states:      map[string]state{ts: stateLive, "proto://v1#Event.at": stateDead},
 			uses:        map[string]string{"proto://v1#Event.at": ts},
 		}
 	}
@@ -813,10 +753,10 @@ func TestEachSchemaFileLinksOnce(t *testing.T) {
 				"proto://svc_a.api.v1#Req": "svc-a/proto/api/v1/service.proto", "proto://svc_b.api.v1#Req": "svc-b/proto/api/v1/service.proto",
 				"proto://google.api#HttpRule": "google/api/http.proto",
 			},
-			states: map[string]facts.State{
-				"proto://svc_a.api.v1#Req": facts.StateLive, "proto://svc_b.api.v1#Req": facts.StateLive,
-				"proto://svc_a.api.v1#Req.rule": facts.StateLive, "proto://svc_b.api.v1#Req.rule": facts.StateLive,
-				"proto://google.api#HttpRule": facts.StateLive,
+			states: map[string]state{
+				"proto://svc_a.api.v1#Req": stateLive, "proto://svc_b.api.v1#Req": stateLive,
+				"proto://svc_a.api.v1#Req.rule": stateLive, "proto://svc_b.api.v1#Req.rule": stateLive,
+				"proto://google.api#HttpRule": stateLive,
 			},
 			uses: map[string]string{"proto://svc_a.api.v1#Req.rule": "proto://google.api#HttpRule", "proto://svc_b.api.v1#Req.rule": "proto://google.api#HttpRule"},
 		},
@@ -829,7 +769,7 @@ func TestEachSchemaFileLinksOnce(t *testing.T) {
 			},
 			notes:       map[string]string{},
 			schemaFiles: map[string]string{"proto://google.protobuf#FieldOptions": "google/protobuf/descriptor.proto"},
-			states:      map[string]facts.State{"proto://google.protobuf#FieldOptions": facts.StateLive, "proto://opts#secret": facts.StateLive},
+			states:      map[string]state{"proto://google.protobuf#FieldOptions": stateLive, "proto://opts#secret": stateLive},
 		},
 		copyCase("an upstream copy below a directory sorted after its importer", "api/v1/event.proto", "third_party/google/protobuf/timestamp.proto"),
 		copyCase("an upstream copy below a directory sorted before its importer", "api/v1/event.proto", "3rdparty/google/protobuf/timestamp.proto"),
@@ -890,7 +830,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 			notes:       map[string]string{"proto/shop/cart.proto": unresolved, ".": withheld},
 			messages:    map[string]string{"proto/shop/cart.proto": notFound("shop/item.proto") + remedy},
 			schemaFiles: map[string]string{"proto://shop#Item": "proto/shop/item.proto", "proto://google.api#HttpRule": "google/api/http.proto"},
-			states:      map[string]facts.State{"proto://shop#Item": facts.StateLive, "proto://google.api#HttpRule": facts.StateLive},
+			states:      map[string]state{"proto://shop#Item": stateLive, "proto://google.api#HttpRule": stateLive},
 			absent:      []string{"proto://shop#Cart", "proto://shop#Cart.item"},
 		}
 	}
@@ -907,7 +847,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 			files:    map[string]string{"shop/cart.proto": cart("item.proto"), "shop/item.proto": item},
 			notes:    map[string]string{"shop/cart.proto": unresolved, ".": withheld},
 			messages: map[string]string{"shop/cart.proto": notFound("item.proto") + remedy},
-			states:   map[string]facts.State{"proto://shop#Item": facts.StateLive},
+			states:   map[string]state{"proto://shop#Item": stateLive},
 			absent:   []string{"proto://shop#Cart", "proto://shop#Cart.item"},
 		},
 		{
@@ -915,7 +855,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 			files:    map[string]string{"shop/order.proto": cart("item.proto"), "shop/item.proto": item},
 			notes:    map[string]string{"shop/order.proto": unresolved, ".": withheld},
 			messages: map[string]string{"shop/order.proto": notFound("item.proto") + remedy},
-			states:   map[string]facts.State{"proto://shop#Item": facts.StateLive},
+			states:   map[string]state{"proto://shop#Item": stateLive},
 			absent:   []string{"proto://shop#Cart", "proto://shop#Cart.item"},
 		},
 		{
@@ -923,7 +863,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 			files:    map[string]string{"api/cart.proto": cart("v1/item.proto"), "api/v1/item.proto": item},
 			notes:    map[string]string{"api/cart.proto": unresolved, ".": withheld},
 			messages: map[string]string{"api/cart.proto": notFound("v1/item.proto") + remedy},
-			states:   map[string]facts.State{"proto://shop#Item": facts.StateLive},
+			states:   map[string]state{"proto://shop#Item": stateLive},
 			absent:   []string{"proto://shop#Cart"},
 		},
 		{
@@ -953,7 +893,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 				"svc-a/proto/api/v1/service.proto": notFound("api/v1/common.proto") + remedy,
 				"svc-b/proto/api/v1/service.proto": notFound("api/v1/common.proto") + remedy,
 			},
-			states: map[string]facts.State{"proto://svc_a.api.v1#Common": facts.StateLive, "proto://svc_b.api.v1#Extra": facts.StateLive},
+			states: map[string]state{"proto://svc_a.api.v1#Common": stateLive, "proto://svc_b.api.v1#Extra": stateLive},
 			absent: []string{"proto://svc_a.api.v1#Req", "proto://svc_b.api.v1#Req", "proto://svc_b.api.v1#Req.e", "proto://svc_b.api.v1#Req.c"},
 		},
 		{
@@ -969,7 +909,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 				"svc-b/proto/google/api/http.proto": "names svc-a/proto/google/api/http.proto under an earlier import root, so the compiler reads that file and none of this file's declarations is published",
 				"svc-b/proto/api/v1/service.proto":  `4:15: "google.api.HttpRule" is not defined.`,
 			},
-			states: map[string]facts.State{"proto://svc_a.api.v1#Req.h": facts.StateLive, "proto://svc_a.api.v1#Unuseda": facts.StateLive},
+			states: map[string]state{"proto://svc_a.api.v1#Req.h": stateLive, "proto://svc_a.api.v1#Unuseda": stateLive},
 			absent: []string{"proto://svc_b.api.v1#Req", "proto://svc_b.api.v1#Req.r", "proto://svc_b.api.v1#Unusedb", "proto://google.api#HttpRule"},
 		},
 		{
@@ -984,7 +924,7 @@ func TestDefaultRootsAreTheTargetRoot(t *testing.T) {
 			messages: map[string]string{
 				"svc-b/proto/api/v1/service.proto": `4:62: Enum type "google.api.FieldBehavior" has no value named "IDENTIFIER" for option "google.api.field_behavior".`,
 			},
-			states: map[string]facts.State{"proto://svc_a.api.v1#Req.name": facts.StateLive},
+			states: map[string]state{"proto://svc_a.api.v1#Req.name": stateLive},
 			absent: []string{"proto://svc_b.api.v1#Req", "proto://svc_b.api.v1#Req.name"},
 		},
 		{
@@ -1081,7 +1021,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 		}
 		return src + body + "service Pinger { rpc Ping(PingRequest) returns (PingResponse); }\n"
 	}
-	ping := map[string]facts.State{"proto://v1#PingRequest": facts.StateLive, "proto://v1#PingResponse": facts.StateLive, "proto://v1#PingResponse.number": facts.StateLive}
+	ping := map[string]state{"proto://v1#PingRequest": stateLive, "proto://v1#PingResponse": stateLive, "proto://v1#PingResponse.number": stateLive}
 	importPaths := Settings{ImportPaths: []string{dot}}
 	const (
 		pingImport  = "proto/v1/rpc.proto (the import v1/service.proto names no file of the import roots)."
@@ -1111,7 +1051,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 				"proto/v1/rpc.proto": "the import v1/service.proto names no file of the import roots searched (.), so the declarations it would supply types to are held live; name its root in proto.import_paths",
 				dot:                  withheldOne + pingImport + remedyOwn,
 			},
-			states: map[string]facts.State{"proto://v1#PingResponse": facts.StateLive, "proto://v1#PingResponse.number": facts.StateLive, "proto://v1#Pinger": facts.StateLive},
+			states: map[string]state{"proto://v1#PingResponse": stateLive, "proto://v1#PingResponse.number": stateLive, "proto://v1#Pinger": stateLive},
 		},
 		{
 			name:     "a type name no scope resolves under proto.import_paths",
@@ -1135,7 +1075,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 			files:    map[string]string{"proto/v1/service.proto": service, "proto/v1/rpc.proto": rpc("", "v1/service.proto")},
 			settings: Settings{ImportPaths: []string{"proto"}},
 			notes:    map[string]string{},
-			states:   map[string]facts.State{"proto://v1#PingResponse": facts.StateDead, "proto://v1#PingResponse.number": facts.StateDead, "proto://v1#Pinger": facts.StateDead},
+			states:   map[string]state{"proto://v1#PingResponse": stateDead, "proto://v1#PingResponse.number": stateDead, "proto://v1#Pinger": stateDead},
 		},
 		{
 			name:     "an own schema file shadowed by another root's file of its import path",
@@ -1145,7 +1085,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 			messages: map[string]string{
 				dot: withheldOne + "b/v1/types.proto (shadowed by a/v1/types.proto under an earlier import root)." + remedyOwn,
 			},
-			states: map[string]facts.State{"proto://v1#PingRequest": facts.StateLive, "proto://v1#PingResponse": facts.StateLive, "proto://av1#Other": facts.StateLive},
+			states: map[string]state{"proto://v1#PingRequest": stateLive, "proto://v1#PingResponse": stateLive, "proto://av1#Other": stateLive},
 			absent: []string{"proto://v1#Wrap"},
 		},
 		{
@@ -1184,7 +1124,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 				"a.proto": `the schema file does not compile, so none of its declarations is published: 4:36: Field number 1 has already been used in "p.A" by field "x". Next available field number is 2.`,
 				dot:       withheldOne + "a.proto (it does not compile)." + remedyOwn,
 			},
-			states: map[string]facts.State{"proto://p#Alone": facts.StateLive},
+			states: map[string]state{"proto://p#Alone": stateLive},
 			absent: []string{"proto://p#A"},
 		},
 		{
@@ -1198,7 +1138,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 				"a.proto": "the import missing.proto names no file of the import roots searched (.), so the declarations it would supply types to are held live; name its root in proto.import_paths",
 				dot:       withheldOne + "a.proto (the import missing.proto names no file of the import roots)." + remedyOwn,
 			},
-			states: map[string]facts.State{"proto://p#A.b": facts.StateLive, "proto://p#Alone": facts.StateLive},
+			states: map[string]state{"proto://p#A.b": stateLive, "proto://p#Alone": stateLive},
 		},
 		{
 			name: "two missing imports under proto.import_paths",
@@ -1211,7 +1151,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 				"a.proto": "the imports m1.proto, m2.proto name no file of the import roots searched (.), so the declarations they would supply types to are held live; name their roots in proto.import_paths",
 				dot:       withheldOne + "a.proto (the imports m1.proto, m2.proto name no file of the import roots)." + remedyOwn,
 			},
-			states: map[string]facts.State{"proto://p#A.b": facts.StateLive},
+			states: map[string]state{"proto://p#A.b": stateLive},
 		},
 		{
 			name: "two files not read cleanly, one through the other",
@@ -1226,7 +1166,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 					"a.proto (the import missing.proto names no file of the import roots), b.proto (it does not compile). " +
 					"Set proto.import_paths, or add a buf.yaml, to say where imports resolve from; the note on each names why.",
 			},
-			states: map[string]facts.State{"proto://p#C": facts.StateLive},
+			states: map[string]state{"proto://p#C": stateLive},
 			absent: []string{"proto://p#A", "proto://p#B"},
 		},
 		{
@@ -1243,7 +1183,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 					"a.proto (the import missing.proto names no file of the import roots), c.proto (it does not compile). " +
 					"Set proto.import_paths, or add a buf.yaml, to say where imports resolve from; the note on each names why.",
 			},
-			states: map[string]facts.State{"proto://p#D": facts.StateLive},
+			states: map[string]state{"proto://p#D": stateLive},
 			absent: []string{"proto://p#A", "proto://p#C"},
 		},
 		{
@@ -1301,144 +1241,22 @@ func readUnclean(t *testing.T, tree int, extra map[string]string, settings Setti
 	return readTree(t, files, settings)
 }
 
-// TestUnreadFileLeavesItsSuppressionsUnjudged holds an ignore entry naming a
-// declaration of a schema file not read cleanly to no stale suppression,
-// since whether its finding would stand is unknown, and one naming no
-// declaration of a file read cleanly to DS9003.
-func TestUnreadFileLeavesItsSuppressionsUnjudged(t *testing.T) {
-	for i, tree := range uncleanTrees {
-		t.Run(tree.name, func(t *testing.T) {
-			r := readUnclean(t, i, map[string]string{
-				"deadset-ignore.json": `{"description": "d", "ignore": [` +
-					`{"code": "DS1801", "symbol": "proto://p#A", "path": "a.proto", "reason": "Read by a plugin."},` +
-					`{"code": "DS1801", "symbol": "proto://p#Gone", "path": "b.proto", "reason": "Deleted since."}]}`,
-			}, Settings{})
-			var stale []string
-			for _, s := range r.Report.StaleSuppressions {
-				stale = append(stale, s.Entry.Symbol)
-			}
-			if !slices.Equal(stale, []string{"proto://p#Gone"}) {
-				t.Errorf("stale suppressions = %q, want proto://p#Gone alone", stale)
-			}
-		})
-	}
-}
-
-// TestUnreadFileLeavesRootsUnjudged holds a roots.patterns entry to no
-// DS9004 where a schema file of the target is not read cleanly, since that
-// file may declare what the entry matches.
-func TestUnreadFileLeavesRootsUnjudged(t *testing.T) {
-	for i, tree := range uncleanTrees {
-		t.Run(tree.name, func(t *testing.T) {
-			r := readUnclean(t, i, nil, Settings{Roots: []string{"proto://p#A", "proto://p#Gone"}})
-			for _, f := range r.Report.Findings {
-				if f.Code == vocab.UnmatchedRoot {
-					t.Errorf("DS9004 for %s, want none: a.proto may declare it", f.Symbol.Ref)
-				}
-			}
-		})
-	}
-}
-
-// TestUnreadFileLeavesEdgesUnjudged holds a declared edge's proto side that
-// names no published declaration to live where a schema file of the target
-// is not read cleanly, since that file may declare it; a side naming a
-// published declaration reads as that record, and with every file read
-// cleanly a side naming none is absent.
-func TestUnreadFileLeavesEdgesUnjudged(t *testing.T) {
-	const edges = `{"edges": {"only-unclean": {"provides": "proto://p#A"}, "readable": {"provides": "proto://p#B"}, "none": {"provides": "proto://p#Gone"}}}`
-	check := func(t *testing.T, r *Result, want map[string]report.State) {
-		t.Helper()
-		got := map[string]report.State{}
-		for _, e := range r.Report.EdgeEvaluations {
-			got[e.Edge] = e.State
-		}
-		if !maps.Equal(got, want) {
-			t.Errorf("evaluations = %v, want %v", got, want)
-		}
-	}
-	for i, tree := range uncleanTrees {
-		t.Run(tree.name, func(t *testing.T) {
-			r := readUnclean(t, i, map[string]string{"deadset-edges.json": edges}, Settings{})
-			check(t, r, map[string]report.State{"only-unclean": report.StateLive, "readable": report.StateLive, "none": report.StateLive})
-		})
-	}
-	t.Run("every file read cleanly", func(t *testing.T) {
-		r := readTree(t, map[string]string{
-			"a.proto":            "syntax = \"proto3\";\npackage p;\nmessage A {}\n",
-			"b.proto":            "syntax = \"proto3\";\npackage p;\nmessage B {}\n",
-			"deadset-edges.json": edges,
-		}, Settings{Roots: []string{"proto://p#A", "proto://p#B"}})
-		check(t, r, map[string]report.State{"only-unclean": report.StateLive, "readable": report.StateLive, "none": report.StateAbsent})
-	})
-}
-
-// TestAnEdgeSideIsEvaluatedUnderTheBytesItIsWritten holds each proto side's
-// evaluation to the reference the edges document writes, byte for byte: a
-// declaration's side is dead with its finding, a schema file's encoded
-// reference names no declaration and is absent, and a side of another
-// scheme, a quoted member holding a space included, is not this reader's.
-func TestAnEdgeSideIsEvaluatedUnderTheBytesItIsWritten(t *testing.T) {
-	const (
-		declared = "proto://v1#A"
-		file     = "proto://v1#my%20protos/a%20b.proto:file"
-	)
-	r := readTree(t, map[string]string{
-		"my protos/a b.proto": "syntax = \"proto3\";\npackage v1;\nmessage A {}\n",
-		"deadset-edges.json": `{"edges": {"wire/a": {"provides": "` + declared + `", "used_by": "ts://./src/h.ts#Headers.'content type'"}, ` +
-			`"wire/file": {"provides": "` + file + `", "used_by": "go://example.com/app/c%2B%2B#Run"}}}`,
-	}, Settings{})
-	var got []string
-	for _, e := range r.Report.EdgeEvaluations {
-		got = append(got, e.Edge+" "+string(e.Side)+" "+e.Symbol+" "+string(e.State))
-	}
-	want := []string{"wire/a provides " + declared + " dead", "wire/file provides " + file + " absent"}
-	if !slices.Equal(got, want) {
-		t.Errorf("evaluations = %q, want %q", got, want)
-	}
-}
-
-// TestRootsPatterns holds a matched entry to a live record, an entry the
-// reader reads that matches nothing to DS9004, and an entry of another
-// language to nothing.
-func TestRootsPatterns(t *testing.T) {
-	r := readTree(t, map[string]string{"v1/a.proto": "syntax = \"proto3\";\npackage v1;\nmessage A { int32 n = 1; }\nmessage B {}\n"},
-		Settings{Roots: []string{"proto://v1#A", "proto://v1#Missing", "*#NoSuchSymbol*", "go://example.com/app#Missing", "proto://v1#B*"}})
-	if got := record(t, r, "proto://v1#A"); got.State != facts.StateLive {
-		t.Errorf("A = %s, want live: an exact root names it", got.State)
-	}
-	if got := record(t, r, "proto://v1#A.n"); got.State != facts.StateDead {
-		t.Errorf("A.n = %s, want dead: the exact root names A alone", got.State)
-	}
-	if got := record(t, r, "proto://v1#B"); got.State != facts.StateLive {
-		t.Errorf("B = %s, want live: a pattern names it", got.State)
-	}
-	var unmatched []string
-	for _, f := range r.Report.Findings {
-		if f.Code == vocab.UnmatchedRoot {
-			unmatched = append(unmatched, f.Symbol.Ref)
-		}
-	}
-	if len(unmatched) != 2 || unmatched[0] != "*#NoSuchSymbol*" || unmatched[1] != "proto://v1#Missing" {
-		t.Errorf("DS9004 = %q, want *#NoSuchSymbol* and proto://v1#Missing", unmatched)
-	}
-}
-
+// TestEveryCodeTheReaderEmitsAppliesToProto holds every code a candidate or a
+// mark of the reading's graph names to a kind that lists proto.
 func TestEveryCodeTheReaderEmitsAppliesToProto(t *testing.T) {
 	r := readTree(t, map[string]string{
-		"v1/a.proto":          "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\nmessage A {\n  int32 n = 1; // deadset:ignore DS1802\n}\n",
-		"deadset-ignore.json": `{"ignore": [{"code": "DS1801", "symbol": "proto://v1#A", "reason": "kept"}]}`,
-	}, Settings{Roots: []string{"proto://v1#Missing"}})
+		"v1/a.proto": "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\nmessage A {\n  int32 n = 1; // deadset:ignore DS1802\n}\n" +
+			"enum E { E_UNSPECIFIED = 0; E_ONE = 1; }\nservice S { rpc Do(A) returns (A); }\n",
+	}, Settings{})
 	var codes []vocab.Code
-	for i := range r.Report.Findings {
-		codes = append(codes, r.Report.Findings[i].Code)
-	}
-	for i := range r.Report.StaleSuppressions {
-		codes = append(codes, r.Report.StaleSuppressions[i].Code)
-	}
-	for i := range r.Facts.Bindings {
-		if f := r.Facts.Bindings[i].Finding; f != nil {
-			codes = append(codes, f.Code)
+	for _, f := range emitted(t, r) {
+		for _, k := range f.Candidates {
+			codes = append(codes, vocab.Code(f.Names[k.Code].Value))
+		}
+		for _, m := range f.Marks {
+			for _, c := range m.Codes {
+				codes = append(codes, vocab.Code(f.Names[c].Value))
+			}
 		}
 	}
 	for _, code := range codes {
@@ -1446,31 +1264,9 @@ func TestEveryCodeTheReaderEmitsAppliesToProto(t *testing.T) {
 			t.Errorf("the reader emits %s, whose kind does not list proto", code)
 		}
 	}
-	for _, want := range []vocab.Code{vocab.SuppressionWithoutReason, vocab.UnscopedIgnoreEntry, vocab.StaleSuppression, vocab.UnmatchedRoot} {
+	for _, want := range []vocab.Code{codeType, codeField, codeValue, codeService, codeRPC} {
 		if !slices.Contains(codes, want) {
 			t.Errorf("codes = %v, want %s among them", codes, want)
 		}
-	}
-}
-
-func TestUnmatchedRootIsInTheDeclaringDocument(t *testing.T) {
-	target := t.TempDir()
-	cases := []struct{ name, source, want string }{
-		{name: "central inside", source: "central: " + filepath.Join(target, "sub", "other.json"), want: "sub/other.json"},
-		{name: "repository", source: "repository: " + filepath.Join(target, "deadset.json"), want: "deadset.json"},
-		{name: "central outside", source: "central: " + filepath.Join(filepath.Dir(target), "other.json"), want: "deadset.json"},
-		{name: "default", source: "default", want: "deadset.json"},
-		{name: "none", source: "", want: "deadset.json"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := rootsDocument(target, c.source); got != c.want {
-				t.Errorf("rootsDocument(%q) = %q, want %q", c.source, got, c.want)
-			}
-		})
-	}
-	settings, err := ParseSettings([]byte(`{"provenance": {"roots.patterns": "central: /c/other.json"}}`))
-	if err != nil || settings.RootsSource != "central: /c/other.json" {
-		t.Errorf("ParseSettings = %+v, %v; want RootsSource from the provenance of roots.patterns", settings.RootsSource, err)
 	}
 }

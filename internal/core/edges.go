@@ -129,10 +129,40 @@ func (r *Result) userRootSeeds() {
 				r.addSeed(n, 1<<factUsed, tierCaller, reason, seedUserRoot, i)
 			}
 		}
-		if !matched {
+		if !matched && !r.patternAsked(u.pattern) {
 			r.unmatched = append(r.unmatched, i)
 		}
 	}
+}
+
+// patternAsked reports whether a language a root pattern reads has its
+// whole target held by a question or a lost reading: the front end left part
+// of that target unread, which may declare what the pattern names.
+func (r *Result) patternAsked(pattern string) bool {
+	c := r.c
+	for i := range c.frags {
+		l := c.frags[i].language
+		if vocab.ReadsRoot([]vocab.Language{vocab.Language(c.str[l].Value)}, pattern) && r.targetUnread(l) {
+			return true
+		}
+	}
+	return false
+}
+
+// targetUnread reports whether a question over the run, or over the target
+// of language l, or a lost reading of l holds every node of l's target.
+func (r *Result) targetUnread(l int) bool {
+	c := r.c
+	if r.lost[l] {
+		return true
+	}
+	for i := range c.questions {
+		q := &c.questions[i]
+		if q.scope == graph.ScopeRun || q.scope == graph.ScopeTarget && c.frags[q.frag].language == l {
+			return true
+		}
+	}
+	return false
 }
 
 // eligibility runs the rounds after the dials: a dead edges-file side,

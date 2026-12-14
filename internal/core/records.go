@@ -190,6 +190,20 @@ func (r *Result) Held(code, ref string) bool {
 	return false
 }
 
+// Unread reports whether a question over its language's target or the run
+// is asked at a file of path: the front end could not read that file, so a
+// record naming a declaration there that the graph lacks is dormant.
+func (r *Result) Unread(path string) bool {
+	c := r.c
+	for i := range c.questions {
+		q := &c.questions[i]
+		if (q.scope == graph.ScopeTarget || q.scope == graph.ScopeRun) && q.path >= 0 && c.str[q.path].Value == path {
+			return true
+		}
+	}
+	return false
+}
+
 // PartRef is the ref a candidate's finding is reported under where that is
 // not its node's own: a part's, the enclosing declaration's of a
 // declaration a function body makes, or the asserted interface's of a

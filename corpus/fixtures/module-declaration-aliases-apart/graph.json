@@ -221,6 +221,15 @@
         ]
       },
       {
+        "ref": "ts://@example/target/shims.d.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
+        ]
+      },
+      {
         "ref": "ts://@example/target/shims.d.ts#'virtual:theme'.default:alias",
         "reason": "inline-suppression",
         "tier": "mark",

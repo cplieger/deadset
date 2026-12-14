@@ -10,13 +10,10 @@ import (
 )
 
 // FrontEnd is the Protocol Buffers front end as the host runs it, in process.
-type FrontEnd struct {
-	version string
-}
+type FrontEnd struct{}
 
-// New is the Protocol Buffers front end of deadset at version, which the
-// reading's report and facts document name.
-func New(version string) *FrontEnd { return &FrontEnd{version: version} }
+// New is the Protocol Buffers front end.
+func New() *FrontEnd { return &FrontEnd{} }
 
 // Language is proto.
 func (*FrontEnd) Language() vocab.Language { return vocab.Proto }
@@ -26,7 +23,7 @@ func (*FrontEnd) Language() vocab.Language { return vocab.Proto }
 // to out, ending with the coverage and End; a plugin's output is read for
 // the languages the run analyzes. A reading [Read] refuses fails with its
 // error.
-func (fe *FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.Sink) error {
+func (*FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.Sink) error {
 	document := in.Config
 	if len(document) == 0 {
 		document = []byte("{}")
@@ -39,7 +36,7 @@ func (fe *FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.S
 	if err != nil {
 		return err
 	}
-	result, err := Read(ctx, &Input{Target: root, Root: ".", Version: fe.version, Settings: settings, Analyzed: in.Languages})
+	result, err := Read(ctx, &Input{Target: root, Settings: settings, Analyzed: in.Languages})
 	if err != nil {
 		return err
 	}

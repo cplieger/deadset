@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 // TypeScript fixture is skipped.
 func hostRegistry(t *testing.T) *frontend.Registry {
 	t.Helper()
-	fronts := []frontend.FrontEnd{golang.New(), schema.New(corpus.HostVersion)}
+	fronts := []frontend.FrontEnd{golang.New(), schema.New()}
 	if ts, ok := commands[string(vocab.TS)]; ok {
 		fronts = append(fronts, &frontend.Worker{Lang: vocab.TS, Command: ts, Identity: cmp.Or(os.Getenv(tsBuildVariable), "unbuilt")})
 	}

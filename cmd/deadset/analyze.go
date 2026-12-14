@@ -140,7 +140,7 @@ func defaultFrontEnds(stderr io.Writer) (*frontend.Registry, error) {
 	}
 	worker := js.New(identity)
 	worker.Printed = stderr
-	return frontend.NewRegistry(golang.New(), schema.New(version()), worker)
+	return frontend.NewRegistry(golang.New(), schema.New(), worker)
 }
 
 // checkSARIF refuses a sarif format with no path to write it to, and a path

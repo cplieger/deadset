@@ -58,7 +58,7 @@ func (rs *Rounds) round(read []Recorded) (recorded, stale []Recorded, err error)
 		}
 	}
 	records, would := FromCore(res, found, withheld, external)
-	ledger := Decide(records, would, &Dials{Allows: rs.Allows, Held: res.Held, Rooted: rs.Rooted})
+	ledger := Decide(records, would, &Dials{Allows: rs.Allows, Held: res.Held, Rooted: rs.Rooted, Unread: res.Unread})
 	gone := StaleRecords(records, ledger)
 	for i := range gone {
 		if gone[i].Mechanism == Baseline {

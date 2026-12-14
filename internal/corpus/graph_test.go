@@ -247,7 +247,7 @@ func emitRendered(t *testing.T, dir string, options []string, language string, e
 		}
 		fe = golang.New()
 	case string(vocab.Proto):
-		fe = schema.New(corpus.HostVersion)
+		fe = schema.New()
 	default:
 		return nil, fmt.Errorf("no front end reads %s", language)
 	}

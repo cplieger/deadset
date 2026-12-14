@@ -176,6 +176,8 @@ type question struct {
 	nodesAt, nodesN int
 	reason          int
 	frag            int
+	// path is the string of the file the question is asked at.
+	path int
 }
 
 type unread struct {
@@ -387,7 +389,7 @@ func (fd *folding) holds() {
 	c, names := fd.c, fd.names
 	for i := range fd.b.Questions {
 		q := &fd.b.Questions[i]
-		qu := question{scope: q.Scope, reason: names[q.Reason], frag: fd.fi}
+		qu := question{scope: q.Scope, reason: names[q.Reason], frag: fd.fi, path: names[q.Site.Path]}
 		qu.nodesAt, qu.nodesN = fd.ints(q.Nodes, fd.firstNode)
 		c.questions = append(c.questions, qu)
 	}

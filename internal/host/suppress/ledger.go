@@ -81,6 +81,11 @@ type Dials struct {
 	// Rooted reports whether the rooted gate withholds every finding of code
 	// about the declaration a record bound, nil where no gate applies.
 	Rooted func(code vocab.Code, bound string) bool
+
+	// Unread reports whether the front end could not read the file of path,
+	// nil where it read every file: a record bound to nothing there may name
+	// a declaration of that file, so it is dormant.
+	Unread func(path string) bool
 }
 
 // Verdict is what a record did.
@@ -149,10 +154,7 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		}
 	}
 	if len(claimed) == 0 {
-		if record.Bound != "" && (dials.Allows(record.Code) || dials.Held != nil && dials.Held(string(record.Code), record.Bound) || dials.Rooted != nil && dials.Rooted(record.Code, record.Bound)) {
-			return dormant
-		}
-		return stale
+		return dials.unclaimed(record)
 	}
 	withheld := true
 	for _, found := range claimed {
@@ -163,6 +165,23 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		return dormant
 	}
 	return effective
+}
+
+// unclaimed is the verdict of a record that claims no finding: dormant where
+// it is bound and its code's severity is allow, a hold holds what it bound or
+// the rooted gate withholds it, or where it is bound to nothing at a file the
+// front end could not read; stale otherwise.
+func (dials *Dials) unclaimed(record *Record) Verdict {
+	if record.Bound == "" {
+		if dials.Unread != nil && dials.Unread(record.Path) {
+			return dormant
+		}
+		return stale
+	}
+	if dials.Allows(record.Code) || dials.Held != nil && dials.Held(string(record.Code), record.Bound) || dials.Rooted != nil && dials.Rooted(record.Code, record.Bound) {
+		return dormant
+	}
+	return stale
 }
 
 // pairs reports whether a record names a finding under a code its mechanism

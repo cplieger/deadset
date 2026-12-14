@@ -2,14 +2,11 @@ package schema
 
 import (
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/frontends/proto/proto"
-	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -31,11 +28,10 @@ var upstream = []struct {
 	{"protoc-gen-openapiv2/options/*.proto", "grpc.gateway.protoc_gen_openapiv2.options", false},
 }
 
-// exempt holds the roots, the records schemas.6 to schemas.8 keep live, and
+// exempt holds the records schemas.6 to schemas.8 keep live, and
 // the enum values schemas.19 never reports.
 func (r *reading) exempt() {
 	s := &r.in.Settings
-	r.roots()
 	if !s.disabled(vocab.SchemaVendored) {
 		for _, f := range r.files {
 			if f.unit != nil && r.vendored(f) {
@@ -120,91 +116,6 @@ func copyPath(p string, pkg func() string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// roots is schemas.24: every declaration an entry of roots.patterns the
-// reader's report reads matches is a root, and an entry that matches none is
-// an unmatched root unless a schema file of the target is not read cleanly.
-func (r *reading) roots() {
-	for _, entry := range r.in.Settings.Roots {
-		if !readsRoot(entry) {
-			continue
-		}
-		pattern, matched := globPattern(entry), false
-		for _, d := range r.decls {
-			if pattern.MatchString(d.ref) {
-				d.hold("root")
-				matched = true
-			}
-		}
-		if !matched && len(r.unclean) == 0 {
-			r.checks = append(r.checks, unmatchedRoot(entry, rootsDocument(r.in.Target, r.in.Settings.RootsSource)))
-		}
-	}
-}
-
-// readsRoot is merge.md's rule for which configured strings a report of the
-// proto language reads: one whose text before its first :// is proto or holds
-// a wildcard, and one with no such text.
-func readsRoot(entry string) bool {
-	prefix, _, found := strings.Cut(entry, "://")
-	return !found || strings.ContainsAny(prefix, "*?") || prefix == string(vocab.Proto)
-}
-
-// rootsDocument is the target-relative path of the document source, a
-// provenance value, names, as deadset-go positions DS9004; the repository
-// configuration where it names none inside target, since a finding has no
-// spelling for a file outside it.
-func rootsDocument(target, source string) string {
-	_, label, named := strings.Cut(source, ": ")
-	root, rootErr := filepath.Abs(target)
-	document, documentErr := filepath.Abs(label)
-	if !named || rootErr != nil || documentErr != nil {
-		return config.RepositoryFile
-	}
-	relative, err := filepath.Rel(root, document)
-	if err != nil || !filepath.IsLocal(relative) {
-		return config.RepositoryFile
-	}
-	return filepath.ToSlash(relative)
-}
-
-// unmatchedRoot is the DS9004 finding of an entry, at the first position of
-// document, its component numbered by mint.
-func unmatchedRoot(entry, document string) report.Finding {
-	kind, _ := vocab.KindOf(vocab.UnmatchedRoot)
-	message := "configured root matches no symbol of the inventory"
-	if strings.ContainsAny(entry, "*?") {
-		message = "configured root pattern matches no symbol of the inventory"
-	}
-	return report.Finding{
-		Code: vocab.UnmatchedRoot, Kind: kind.Name, Language: vocab.Proto,
-		Position:          report.Position{Path: document, Line: 1, Column: 1, EndLine: 1},
-		Symbol:            report.Symbol{Ref: entry, Kind: "root", Name: entry, SizeLines: 1},
-		ReachabilityClass: kind.MaxClass, Confidence: kind.MaxClass,
-		Component:  report.Component{Root: true, SymbolCount: 1},
-		RetainedBy: []string{}, Configurations: []string{}, ConsumersLoaded: []string{},
-		Fixability: kind.Fixability, Severity: kind.DefaultSeverity, Message: message,
-	}
-}
-
-// globPattern is a pattern of roots.patterns' syntax: * any run of characters,
-// ? one code point, every other character itself.
-func globPattern(p string) *regexp.Regexp {
-	var b strings.Builder
-	b.WriteString("^")
-	for _, c := range p {
-		switch c {
-		case '*':
-			b.WriteString("(?s:.*)")
-		case '?':
-			b.WriteString("(?s:.)")
-		default:
-			b.WriteString(regexp.QuoteMeta(string(c)))
-		}
-	}
-	b.WriteString("$")
-	return regexp.MustCompile(b.String())
 }
 
 // keepReached is schemas.6: an extension an option names is live with every
@@ -302,4 +213,23 @@ func enumOptions(e *proto.Enum, out []*proto.Options) []*proto.Options {
 		out = append(out, v.Options)
 	}
 	return out
+}
+
+// globPattern is a pattern of proto.vendored_paths' syntax: * any run of
+// characters, ? one code point, every other character itself.
+func globPattern(p string) *regexp.Regexp {
+	var b strings.Builder
+	b.WriteString("^")
+	for _, c := range p {
+		switch c {
+		case '*':
+			b.WriteString("(?s:.*)")
+		case '?':
+			b.WriteString("(?s:.)")
+		default:
+			b.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	b.WriteString("$")
+	return regexp.MustCompile(b.String())
 }

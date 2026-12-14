@@ -127,6 +127,15 @@
     "roots": [
       {
         "ref": "ts://@example/target/index.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#",
         "reason": "manifest-entry",
         "tier": "caller",
         "caller": "observed",
@@ -192,6 +201,15 @@
         "caller": "hypothetical"
       },
       {
+        "ref": "ts://@example/target/internal.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
+        ]
+      },
+      {
         "ref": "ts://@example/target/internal.ts#global",
         "reason": "global-augmentation",
         "tier": "caller",
@@ -211,6 +229,15 @@
           "reached",
           "used",
           "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
         ]
       },
       {

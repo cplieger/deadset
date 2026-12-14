@@ -22,7 +22,7 @@ const componentPrefix = Product + "/c-"
 // the front ends' run sections, then reads its verdict and caps it.
 func (s *solved) publish() (*report.Report, []vocab.Subject, error) {
 	records, would := suppress.FromCore(s.res, s.found, s.withheld, s.external)
-	ledger := suppress.Decide(records, would, &suppress.Dials{Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Held: s.res.Held, Rooted: s.dials.Gated})
+	ledger := suppress.Decide(records, would, &suppress.Dials{Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Held: s.res.Held, Rooted: s.dials.Gated, Unread: s.res.Unread})
 	inEffect, reasons := suppress.Counts(records, ledger)
 	byRecord := s.withheldByRecords()
 	comps := s.res.Components(s.found)

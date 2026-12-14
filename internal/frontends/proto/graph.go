@@ -22,7 +22,6 @@ const (
 	reasonMember    = "member"
 	reasonTypeUse   = "type"
 	reasonUnclean   = "unclean-file"
-	reasonSuppress  = "inline-suppression"
 	rowSchemaReach  = "schema-reach"
 	mechanismInline = "inline"
 )
@@ -114,15 +113,15 @@ func (r *reading) fragment(sink graph.Sink, f *schemaFile, asked []string) error
 	slices.SortFunc(decls, func(a, b *decl) int {
 		return cmp.Or(cmp.Compare(offsetOf(a), offsetOf(b)), strings.Compare(a.kind, b.kind), strings.Compare(a.ref, b.ref))
 	})
-	for i, d := range decls {
-		fo.local[d] = uint32(i)
-	}
-	nodes := make([]graph.Node, 0, len(decls))
+	file := localIDs(fo, decls, offsetOf)
+	nodes := make([]graph.Node, 0, len(decls)+1)
 	var roots []graph.Root
 	cands := make([]graph.Candidate, 0, len(decls))
-	var marks []graph.Mark
 	for _, d := range decls {
 		id := fo.local[d]
+		if id > file && len(nodes) == int(file) {
+			nodes = append(nodes, fileNode(fo, file, len(starts)))
+		}
 		nodes = append(nodes, nodeOf(fo, d, id, offsetOf(d)))
 		declares(fo, d, id)
 		r.uses(fo, d, id)
@@ -132,9 +131,10 @@ func (r *reading) fragment(sink graph.Sink, f *schemaFile, asked []string) error
 		}
 		code := fo.name(string(codeOf[d.kind]))
 		cands = append(cands, graph.Candidate{ID: uint32(len(cands)), Subject: graph.Subject{Node: id}, Code: code, Site: site, Condition: []graph.Predicate{{Op: graph.OpDead}}, Finding: spellingOf(fo, d)}) //nolint:gosec // one per node
-		if r.marked[d] {
-			marks = append(marks, graph.Mark{Codes: []graph.Name{code}, Nodes: []uint32{id}, Record: site, Text: fo.name(d.ref), Mechanism: fo.name(mechanismInline), Reason: fo.name(reasonSuppress), Exact: true})
-		}
+	}
+	marks := r.fileMarks(fo)
+	if len(nodes) == len(decls) {
+		nodes = append(nodes, fileNode(fo, file, len(starts)))
 	}
 	questions := make([]graph.Question, 0, len(asked))
 	for _, rel := range asked {
@@ -187,6 +187,43 @@ func nodeOf(fo *fragOut, d *decl, id, start uint32) graph.Node {
 		n.Caps = []graph.Cap{{Class: fo.name(string(d.class)), Row: fo.name(rowSchemaReach)}}
 	}
 	return n
+}
+
+// localIDs numbers decls, sorted, in fo and is the file node's id: the
+// file's node starts at offset 0 and ends past every declaration that does,
+// so it follows those in the canonical order.
+func localIDs(fo *fragOut, decls []*decl, offsetOf func(*decl) uint32) uint32 {
+	file := uint32(0)
+	for i, d := range decls {
+		fo.local[d] = uint32(i)
+		if offsetOf(d) == 0 {
+			file++
+		} else {
+			fo.local[d]++
+		}
+	}
+	return file
+}
+
+// fileMarks is the mark of every directive written in fo's file.
+func (r *reading) fileMarks(fo *fragOut) []graph.Mark {
+	var out []graph.Mark
+	for i := range r.marks {
+		if m := &r.marks[i]; m.rec.Path == fo.f.rel {
+			out = append(out, markOf(fo, m))
+		}
+	}
+	return out
+}
+
+// fileNode is schema file fo.f's node, local id id, which no edge reaches
+// and no candidate reports: the host names a directive that binds no
+// declaration by its file's ref.
+func fileNode(fo *fragOut, id uint32, lines int) graph.Node {
+	return graph.Node{
+		ID: id, Ref: fo.name(fileRef(fo.f)), Kind: fo.name(kindFile),
+		Spans: []graph.Span{{Path: fo.name(fo.f.rel), End: uint32(len(fo.f.src)), Line: 1, EndLine: uint32(lines), Column: 1}}, //nolint:gosec // a schema file never nears 4 GiB
+	}
 }
 
 // declares writes the edge from d's identity to its node, and, for a
@@ -277,4 +314,20 @@ func spellingOf(fo *fragOut, d *decl) graph.Spelling {
 		sp.Parent = &parent
 	}
 	return sp
+}
+
+// markOf is directive m's mark: an exact mark on the declaration it binds
+// where its code reports a declaration, one naming the declaration where
+// its code reports another subject, else one binding nothing, its reason
+// empty where the directive carries none.
+func markOf(fo *fragOut, m *directiveMark) graph.Mark {
+	site := graph.Site{Path: fo.name(m.rec.Site.Path), Line: uint32(max(m.rec.Site.Line, 1)), Column: uint32(max(m.rec.Site.Column, 1))} //nolint:gosec // positions fit
+	mark := graph.Mark{
+		Codes: []graph.Name{fo.name(string(m.rec.Code))}, Record: site, Text: fo.name(m.rec.Symbol),
+		Mechanism: fo.name(mechanismInline), Reason: fo.name(m.rec.Reason),
+	}
+	if m.d != nil {
+		mark.Nodes, mark.Exact = []uint32{fo.local[m.d]}, m.rec.MarksLive()
+	}
+	return mark
 }

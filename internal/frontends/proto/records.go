@@ -1,12 +1,10 @@
 package schema
 
 import (
-	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/proto/proto"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -20,6 +18,7 @@ const (
 	kindValue   = "enum-member"
 	kindService = "service"
 	kindRPC     = "rpc"
+	kindFile    = "file"
 )
 
 // The FileDescriptorProto and DescriptorProto field numbers a declaration's
@@ -58,12 +57,11 @@ var messageOf = map[vocab.Code]string{
 
 // decl is one declaration of a schema file of the target and its record.
 type decl struct {
-	file    *schemaFile
-	parent  *decl
-	field   *proto.Field
-	enum    *proto.Enum
-	value   *proto.EnumValue
-	finding *report.Finding
+	file   *schemaFile
+	parent *decl
+	field  *proto.Field
+	enum   *proto.Enum
+	value  *proto.EnumValue
 	// held names what publishes the record live, empty while it is dead.
 	held              string
 	ref, name, kind   string
@@ -89,10 +87,10 @@ type reading struct {
 	byFull map[string]*decl
 	byRef  map[string]*decl
 	// rooted is the reason each declaration the reader's own rules hold is
-	// held, and marked each one only a suppression record holds, which the
-	// graph writes as roots and marks.
+	// held, which the graph writes as roots, and marks each inline
+	// directive, which it writes as marks.
 	rooted map[*decl]string
-	marked map[*decl]bool
+	marks  []directiveMark
 	// unclean is why each schema file not read cleanly is so, by its
 	// target-relative path: the target's schema files less the clean ones.
 	unclean  map[string]uncleanFile
@@ -103,11 +101,6 @@ type reading struct {
 	genFiles []string
 	decls    []*decl
 	notes    []report.Note
-	checks   []report.Finding
-	stale    []report.StaleSuppression
-	inEffect int
-	reasons  int
-	withheld report.Withheld
 }
 
 // declare publishes one record per declaration of every file that compiled,
@@ -346,75 +339,3 @@ func utf16Column(src []byte, line, column int) int {
 }
 
 func cat(p []int32, xs ...int32) []int32 { return append(slices.Clone(p), xs...) }
-
-// result mints each dead record's finding, schemas.19, and writes the facts
-// and the report.
-func (r *reading) result(evaluations []report.EdgeEvaluation) (*Result, error) {
-	doc := &facts.Document{Analyzer: facts.Analyzer{Name: Name, Version: r.in.Version}, Language: vocab.Proto, Evaluated: true}
-	for _, d := range r.decls {
-		b := facts.Binding{Role: facts.RoleSchema, Symbol: d.ref, Schema: d.ref, SchemaFile: d.file.importPath, State: facts.StateLive, Uses: d.uses, Members: d.members}
-		if d.held == "" {
-			b.State, b.Finding = facts.StateDead, d.finding
-		}
-		doc.Bindings = append(doc.Bindings, b)
-	}
-	built, err := facts.Build(doc)
-	if err != nil {
-		return nil, fmt.Errorf("schema: the facts document: %w", err)
-	}
-	slices.SortStableFunc(r.notes, func(a, b report.Note) int { return strings.Compare(a.Path, b.Path) })
-	rep, err := report.Build(&report.Input{
-		Target:   report.Target{Root: orDot(r.in.Root), Identity: orDot(r.in.Identity)},
-		Analyzer: report.Analyzer{Name: Name, Version: r.in.Version, Languages: []vocab.Language{vocab.Proto}},
-		Findings: r.checks, StaleSuppressions: r.stale, EdgeEvaluations: evaluations, Notes: r.notes,
-		SuppressionsInEffect: r.inEffect, ReasonsRecorded: r.reasons, Withheld: r.withheld,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("schema: the report: %w", err)
-	}
-	return &Result{Report: rep, Facts: built, reading: r}, nil
-}
-
-func orDot(s string) string {
-	if s == "" {
-		return "."
-	}
-	return s
-}
-
-// mint gives every record still dead its pending finding, its component
-// numbered in record order.
-func (r *reading) mint() {
-	n := 0
-	for _, d := range r.decls {
-		if d.held != "" {
-			continue
-		}
-		n++
-		d.finding = r.findingOf(d, n)
-	}
-	for i := range r.checks {
-		n++
-		r.checks[i].Component.ID = fmt.Sprintf("%s/c-%d", Name, n)
-	}
-}
-
-func (r *reading) findingOf(d *decl, n int) *report.Finding {
-	code := codeOf[d.kind]
-	kind, _ := vocab.KindOf(code)
-	exported := true
-	size := max(d.end-d.line+1, 1)
-	f := &report.Finding{
-		Code: code, Kind: kind.Name, Language: vocab.Proto,
-		Position:          report.Position{Path: d.file.rel, Line: max(d.line, 1), Column: max(d.column, 1), EndLine: max(d.end, d.line, 1)},
-		Symbol:            report.Symbol{Ref: d.ref, Kind: d.kind, Name: d.name, Exported: &exported, SizeLines: size},
-		ReachabilityClass: d.class, Confidence: d.class, LivenessRelation: report.RelationReferenceCounting,
-		Component:  report.Component{ID: fmt.Sprintf("%s/c-%d", Name, n), Root: true, SymbolCount: 1, DeletableLines: size},
-		RetainedBy: []string{}, Configurations: []string{}, ConsumersLoaded: []string{},
-		Fixability: kind.Fixability, Severity: r.in.Settings.severity(code), Message: messageOf[code],
-	}
-	if d.parent != nil {
-		f.Symbol.Parent = d.parent.ref
-	}
-	return f
-}
