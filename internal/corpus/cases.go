@@ -27,17 +27,16 @@ const (
 // Case is one command-line vector: an invocation of a product over a small tree
 // and the outcome it must have.
 type Case struct {
-	ArgvByProduct map[string][]string `json:"argv_by_product"`
-	Rename        map[string]string   `json:"rename"`
-	Env           map[string]string   `json:"env"`
-	Description   string              `json:"description"`
-	Pending       string              `json:"pending"`
-	Interrupt     string              `json:"interrupt"`
-	Products      []string            `json:"products"`
-	Argv          []string            `json:"argv"`
-	Stubs         []string            `json:"stubs"`
-	Expect        CaseOutcome         `json:"expect"`
-	Worker        bool                `json:"worker"`
+	Rename      map[string]string `json:"rename"`
+	Env         map[string]string `json:"env"`
+	Description string            `json:"description"`
+	Pending     string            `json:"pending"`
+	Interrupt   string            `json:"interrupt"`
+	Products    []string          `json:"products"`
+	Argv        []string          `json:"argv"`
+	Stubs       []string          `json:"stubs"`
+	Expect      CaseOutcome       `json:"expect"`
+	Worker      bool              `json:"worker"`
 }
 
 // CaseOutcome is what a case's run must end with; a member it omits is not
@@ -89,7 +88,7 @@ func RunCases(ctx context.Context, vectors fs.FS, product string, analyzer *Anal
 			results = append(results, CaseResult{Case: entry.Name(), Result: Skipped, Message: "the case starts the JavaScript worker, and none is installed"})
 			continue
 		}
-		message, err := runCase(ctx, vectors, entry.Name(), c, product, analyzer, stubs)
+		message, err := runCase(ctx, vectors, entry.Name(), c, analyzer, stubs)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
@@ -120,11 +119,8 @@ func readCase(vectors fs.FS, name string) (*Case, error) {
 
 // runCase runs one case as many times as it repeats and returns the first way a
 // run departs from the outcome, or "".
-func runCase(ctx context.Context, vectors fs.FS, name string, c *Case, product string, analyzer *Analyzer, stubs *stubBuild) (string, error) {
+func runCase(ctx context.Context, vectors fs.FS, name string, c *Case, analyzer *Analyzer, stubs *stubBuild) (string, error) {
 	argv := c.Argv
-	if own, ok := c.ArgvByProduct[product]; ok {
-		argv = own
-	}
 	for range max(c.Expect.Repeat, 1) {
 		message, err := runOnce(ctx, vectors, name, c, argv, analyzer, stubs)
 		if err != nil || message != "" {

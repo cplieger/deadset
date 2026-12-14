@@ -178,7 +178,7 @@ func (c *configContext) valueList(name string) ([]string, error) {
 	if held, ok := c.schemaValueList(name); ok {
 		return held, nil
 	}
-	return nil, fmt.Errorf("x-enum %q names no value list: languages, severities, reachability-classes, fixabilities, symbol-kinds, target-kinds, exemption-classes, severity-keys, facts-versions, schema-versions, generator-rows, proto-plugins, schema-languages, process-languages or in-process-analyzers", name)
+	return nil, fmt.Errorf("x-enum %q names no value list: languages, severities, reachability-classes, fixabilities, symbol-kinds, target-kinds, exemption-classes, severity-keys, schema-versions, generator-rows, proto-plugins, schema-languages, process-languages or in-process-analyzers", name)
 }
 
 // severityKeys is every key the severity object admits, ascending: the code of
@@ -374,12 +374,10 @@ func keptByOrchestrator(node *value, role string) (bool, error) {
 	return true, nil
 }
 
-// schemaValueList is the value lists of the facts document and the schema
+// schemaValueList is the value lists of the report schema and the schema
 // languages, and false for a name that is none of them.
 func (c *configContext) schemaValueList(name string) ([]string, bool) {
 	switch name {
-	case "facts-versions":
-		return c.contract.FactsVersions, true
 	case "schema-versions":
 		return c.contract.SchemaVersions, true
 	case "generator-rows":

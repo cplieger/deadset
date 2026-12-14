@@ -1,27 +1,11 @@
 #1 The go test skips this repository allows, as "<package> <test>" lines that
 #2 `go test -json ./...` skips, checked with comm -23 against this sorted file.
-#3 no test files: contract, internal/contract/contracttest, internal/corpus/stub, golang/gotypes, golang/hostwire, golang/resolve, golang/testsupport/deadline, proto/protocorpus, tools/gen
-#4 an unreadable-entry case where a mode of 0 leaves the entry readable to root (cmd/deadset-go, golang/load, golang/matrix)
-#5 cmd/deadset-go TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant: the volume keeps the case of a name
-#6 cmd/deadset-go TestPublishedBaselineVectors: the vector is a round of another language's analyzer
-#7 internal/corpus TestCorpus/dead-store-overwritten-on-every-branch, member-held-only-by-a-possible-class: the fixture is pending
-#8 TestRegenerateProtoFixtures, TestRegenerateProtocOracle: regenerators that run only where their tools are set
-#9 internal/corpus TestCorpus/<fixture>/ts skips where DEADSET_TS is unset; this list holds a run with it set to the tree's deadset-ts
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_directory_the_load_reads_and_the_user_cannot_list
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open_in_a_package
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open_in_a_package_no_exemption_keeps
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/a_testdata_directory_the_user_cannot_list
-github.com/cplieger/deadset/v2/cmd/deadset-go TestAnalyzeSortsEveryEntryKindOfTheTree/the_directory_of_the_only_go_file
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/backslash-in-a-file-name
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/component-file-rows
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/existing-document-not-a-baseline
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/line-separator-written-by-typescript
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/one-document-written-by-typescript
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/third-scheme-rows-kept
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/typescript-parameters
-github.com/cplieger/deadset/v2/cmd/deadset-go TestPublishedBaselineVectors/typescript-rows
+#3 no test files: contract, internal/contract/contracttest, internal/corpus/stub, golang/gotypes, golang/resolve, golang/testsupport/deadline, tools/gen
+#4 an unreadable-entry case where a mode of 0 leaves the entry readable to root (golang, golang/load, golang/matrix)
+#5 golang TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant: the volume keeps the case of a name
+#6 internal/corpus TestCorpus/dead-store-overwritten-on-every-branch, member-held-only-by-a-possible-class: the fixture is pending
+#7 TestRegenerateProtoFixtures, TestRegenerateProtocOracle: regenerators that run only where their tools are set
+#8 this list holds a run with DEADSET_TS and DEADSET_TS_BUILD naming the tree's worker, which TestHarness and the ts corpus legs run
 github.com/cplieger/deadset/v2/contract 
 github.com/cplieger/deadset/v2/internal/contract/contracttest 
 github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten-on-every-branch/go
@@ -29,8 +13,14 @@ github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten
 github.com/cplieger/deadset/v2/internal/corpus TestCorpus/member-held-only-by-a-possible-class/go
 github.com/cplieger/deadset/v2/internal/corpus TestRegenerateProtoFixtures
 github.com/cplieger/deadset/v2/internal/corpus/stub 
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_directory_the_load_reads_and_the_user_cannot_list
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open_in_a_package
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open_in_a_package_no_exemption_keeps
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_testdata_directory_the_user_cannot_list
+github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/the_directory_of_the_only_go_file
 github.com/cplieger/deadset/v2/internal/frontends/golang/gotypes 
-github.com/cplieger/deadset/v2/internal/frontends/golang/hostwire 
 github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/a_directory_the_user_cannot_list
 github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/a_go_file_the_user_cannot_open
 github.com/cplieger/deadset/v2/internal/frontends/golang/load TestDiscoverSortsEveryEntryKindBeforeOpeningIt/a_module_holding_no_go_file_beside_a_directory_the_user_cannot_list
@@ -40,5 +30,4 @@ github.com/cplieger/deadset/v2/internal/frontends/golang/matrix TestDeriveReadsO
 github.com/cplieger/deadset/v2/internal/frontends/golang/resolve 
 github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline 
 github.com/cplieger/deadset/v2/internal/frontends/proto/proto TestRegenerateProtocOracle
-github.com/cplieger/deadset/v2/internal/frontends/proto/protocorpus 
 github.com/cplieger/deadset/v2/tools/gen 

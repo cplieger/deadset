@@ -27,7 +27,50 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 3 && os.Args[1] == "fake-worker" {
 		os.Exit(fakeWorker(os.Args[2]))
 	}
-	os.Exit(m.Run())
+	dir, err := os.MkdirTemp("", "deadset-workers-")
+	if err == nil {
+		err = writeLaunchers(dir)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Setup:", err)
+		os.Exit(2)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+// launchers is the path of the script starting this test binary as the fake
+// worker in each mode, and "unstartable" one naming no interpreter. TestMain
+// writes them all before any test starts a process: a script written while a
+// parallel test forks can be held open in that child and fail its exec with
+// "text file busy".
+var launchers = map[string]string{}
+
+func writeLaunchers(dir string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	modes := []string{
+		"ok", "exit1", "after-end", "other-build", "truncated", "oversize", "unknown", "counts",
+		"no-hello", "chunks", "early", "killed", "stderr", "failure", "failure-exit0", "hang", "stubborn", "env",
+	}
+	scripts := map[string]string{"unstartable": "#!/nonexistent/interpreter\n"}
+	for _, mode := range modes {
+		scripts[mode] = fmt.Sprintf("#!/bin/sh\nexec '%s' fake-worker %s\n", self, mode)
+	}
+	for name, script := range scripts {
+		path := filepath.Join(dir, name, "deadset-ts")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
+			return err
+		}
+		launchers[name] = path
+	}
+	return nil
 }
 
 // fakeWorker acts out one way a worker behaves and returns its exit code.
@@ -164,18 +207,13 @@ func sendTransfer(w *Writer, counts graph.Counts) {
 	_ = w.End()
 }
 
-// launcher writes an executable script that starts this test binary as the
-// fake worker in mode, and returns its path.
+// launcher is the path of the script that starts this test binary as the
+// fake worker in mode.
 func launcher(t *testing.T, mode string) string {
 	t.Helper()
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	path := filepath.Join(t.TempDir(), "deadset-ts")
-	script := fmt.Sprintf("#!/bin/sh\nexec '%s' fake-worker %s\n", self, mode)
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
-		t.Fatalf("Setup: %v", err)
+	path, ok := launchers[mode]
+	if !ok {
+		t.Fatalf("Setup: no launcher for mode %q", mode)
 	}
 	return path
 }
@@ -226,10 +264,7 @@ func TestAWorkerGetsOnlyThePassedEnvironment(t *testing.T) {
 
 func TestAWorkerThatCannotStartIsAMissingFrontEnd(t *testing.T) {
 	t.Parallel()
-	bad := filepath.Join(t.TempDir(), "deadset-ts")
-	if err := os.WriteFile(bad, []byte("#!/nonexistent/interpreter\n"), 0o700); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
+	bad := launcher(t, "unstartable")
 	for name, command := range map[string]string{"absent": filepath.Join(t.TempDir(), "deadset-ts"), "unstartable": bad} {
 		_, err := analyze(t.Context(), worker(command), nil)
 		if classOf(err) != vocab.RunMissingFrontend || !strings.Contains(err.Error(), "install the matching worker") {

@@ -3,7 +3,6 @@
 export const CONTRACT_VERSION = "8.1.0";
 export const SCHEMA_VERSIONS = ["10.0.0"] as const;
 export const SCHEMA_VERSION = "10.0.0";
-export const FACTS_VERSION = "1.0.0";
 export const CODE_PREFIX = "DS";
 export const FAMILY_KEY_LENGTH = 4;
 

@@ -153,7 +153,7 @@ func writtenBaseline(c *baselineCase) ([]byte, error) {
 	}
 	var rows []suppress.Recorded
 	for i := range r.Findings {
-		if found := &r.Findings[i]; suppress.Recordable(found) {
+		if found := &r.Findings[i]; recordable(found) {
 			row := suppress.Recorded{Code: found.Code, Symbol: found.Symbol.Ref, Path: found.Position.Path}
 			if !slices.Contains(rows, row) {
 				rows = append(rows, row)
@@ -166,8 +166,17 @@ func writtenBaseline(c *baselineCase) ([]byte, error) {
 	}
 	var written bytes.Buffer
 	provenance := suppress.Provenance{Analyzer: r.Analyzer.Name, Version: r.Analyzer.Version}
-	err = suppress.WriteBaseline(&written, rows, provenance, suppress.OtherRows(entries, string(r.Analyzer.Languages[0])+"://"))
+	err = suppress.WriteBaseline(&written, rows, provenance, suppress.OutOfScope(entries, func(symbol, _ string) bool {
+		return strings.HasPrefix(symbol, string(r.Analyzer.Languages[0])+"://")
+	}))
 	return written.Bytes(), err
+}
+
+// recordable reports whether a round records a row for a reported finding: one
+// whose subject a baseline row can name, as kinds.json's remedies state.
+func recordable(found *report.Finding) bool {
+	subject, _ := vocab.SubjectOf(found.Symbol.Kind)
+	return subject.Names("baseline")
 }
 
 // baselineReproductionProblems computes one case's outcome and compares it with its own.

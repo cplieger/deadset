@@ -73,7 +73,7 @@ func TestInputRecord(t *testing.T) {
 		}},
 	} {
 		t.Run(lang.language, func(t *testing.T) {
-			if _, ok := commands[lang.language]; !ok {
+			if _, ok := commands[lang.language]; !ok && lang.language == string(vocab.TS) {
 				t.Skipf("%s names no deadset-ts executable", tsVariable)
 			}
 			fixture := &fixtures[slices.IndexFunc(fixtures, func(f corpus.Fixture) bool { return f.Name == lang.fixture })]

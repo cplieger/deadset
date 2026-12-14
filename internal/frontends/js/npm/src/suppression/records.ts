@@ -6,7 +6,7 @@
  * what it does.
  */
 
-import { CODE, KIND_ROWS, type Subject } from "../contract/contract.generated.ts";
+import { CODE, KIND_ROWS, REMEDIES, type Subject } from "../contract/contract.generated.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { positionKey, type Position } from "../position.ts";
 import { declarationKey, isRef } from "../ref.ts";
@@ -124,6 +124,16 @@ const SUBJECT_OF_CODE: ReadonlyMap<string, Subject> = new Map(
  */
 export function isPartKind(code: string): boolean {
   return SUBJECT_OF_CODE.get(code) === "part";
+}
+
+/**
+ * Whether a record of `mechanism` can name a finding under `code`, as kinds.json's remedies
+ * give the code's subject; a code no live kind carries is read as a declaration's.
+ */
+export function nameable(code: string, mechanism: string): boolean {
+  const suppressions: readonly string[] =
+    REMEDIES[SUBJECT_OF_CODE.get(code) ?? "declaration"].suppressions;
+  return suppressions.includes(mechanism);
 }
 
 /** The reference of the declaration a parameter's reference names it under, or `ref` itself. */

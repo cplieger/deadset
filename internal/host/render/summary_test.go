@@ -2,7 +2,9 @@ package render_test
 
 import (
 	"encoding/json"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,13 +15,13 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// vector decodes one merged report of the published merge vectors, named by
+// vector decodes one merged report of testdata/reports, named by
 // its case.
 func vector(t *testing.T, name string) *report.Report {
 	t.Helper()
 
-	file := path.Join("vectors/merge", name, "expected.json")
-	data, err := contract.Vectors().ReadFile(file)
+	file := path.Join(name, "expected.json")
+	data, err := os.ReadFile(filepath.Join("testdata", "reports", file))
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", file, err)
 	}

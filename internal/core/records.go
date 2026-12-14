@@ -24,7 +24,8 @@ type record struct {
 // code the ref names too ([Result.PartRef]), and every candidate of the code sited in the
 // path whose ref detail is the ref; any other code binds the candidates
 // of that code sited in the path whose node, or whose part, carries the ref.
-// A record that resolves to nothing is a mark that binds nothing.
+// A record that resolves to nothing, or whose mechanism kinds.json's remedies
+// give the code's subject no suppression by, is a mark that binds nothing.
 func (c *Core) Record(code, ref, path, reason, mechanism string, index int) {
 	c.records = append(c.records, record{
 		code: c.intern(graph.Text(code)), ref: c.intern(graph.Text(ref)), path: c.intern(graph.Text(path)),
@@ -47,7 +48,11 @@ func (r *Result) resolveRecords() {
 			record: rec.index, frag: -1, codesAt: len(c.ints), codesN: 1, written: -1,
 		}
 		c.ints = append(c.ints, rec.code)
-		if vocab.Code(c.str[rec.code].Value).Subject() == vocab.SubjectDeclaration {
+		subject := vocab.Code(c.str[rec.code].Value).Subject()
+		switch {
+		case !subject.Names(c.str[rec.mechanism].Value):
+			// The mark binds nothing: the record is stale unless dormant.
+		case subject == vocab.SubjectDeclaration:
 			m.exact = true
 			m.nodesAt = len(c.ints)
 			c.ints = append(c.ints, r.recordNodes(&rec)...)
@@ -57,7 +62,7 @@ func (r *Result) resolveRecords() {
 			m.candsAt = len(c.ints)
 			c.ints = append(c.ints, r.recordNamed(&rec)...)
 			m.candsN = len(c.ints) - m.candsAt
-		} else {
+		default:
 			m.candsAt = len(c.ints)
 			c.ints = append(c.ints, r.recordCands(&rec)...)
 			m.candsN = len(c.ints) - m.candsAt

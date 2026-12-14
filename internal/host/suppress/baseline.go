@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -33,14 +32,6 @@ type Recorded struct {
 type Provenance struct {
 	Analyzer string
 	Version  string
-}
-
-// Recordable reports whether a round records a row for a reported finding: one
-// whose subject a baseline row can name, as kinds.json's remedies state, since
-// any other row would be stale on the first read back.
-func Recordable(found *report.Finding) bool {
-	subject, _ := vocab.SubjectOf(found.Symbol.Kind)
-	return names(subject, Baseline)
 }
 
 // Fixpoint runs the rounds of a baseline write: the first reads no row, each
@@ -75,18 +66,6 @@ func Fixpoint(round func(read []Recorded) (recorded, stale []Recorded, err error
 		}
 		rows = kept
 	}
-}
-
-// OtherRows is every entry of a baseline not of scheme, the scheme of the rows a
-// write records, in document order, which the write keeps member for member.
-func OtherRows(entries []Entry, scheme string) []Entry {
-	var kept []Entry
-	for i := range entries {
-		if !ofScheme(entries[i].Symbol, scheme) {
-			kept = append(kept, entries[i])
-		}
-	}
-	return kept
 }
 
 // WriteBaseline writes the baseline document: one row per recorded finding, in

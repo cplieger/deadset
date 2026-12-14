@@ -194,7 +194,7 @@ func StaleSuppressions(records []Record, ledger *Ledger, would []Finding, fileRe
 			Entry:     report.SuppressionEntry{Code: first.Code, Symbol: first.Symbol, Path: first.Path, Reason: first.Reason},
 			Position:  report.SuppressionPosition{Path: first.Site.Path, Line: first.Site.Line, Column: first.Site.Column},
 			Symbol:    ref,
-			Message:   first.Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " on " + ref + " matches no current finding" + Beside(site, would, ledger),
+			Message:   StaleMessage(site, ref, would, ledger),
 		})
 	}
 	return out

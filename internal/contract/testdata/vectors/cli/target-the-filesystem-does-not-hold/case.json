@@ -1,22 +1,14 @@
 {
-  "description": "A target the invocation names that does not exist ends the run with the usage code 2, the target named, before any configuration is read or any analysis runs.",
-  "products": [
-    "deadset-go"
-  ],
+  "description": "A target the filesystem does not hold holds no program: the run ends with exit code 3 and the setup failure no-program naming the path, before any report is written.",
+  "products": ["deadset"],
   "rename": {
     "go.mod.txt": "go.mod",
     "main.go.txt": "main.go"
   },
-  "argv": [
-    "analyze",
-    "--target=@TARGET@/absent",
-    "--report=@OUT@/report.json"
-  ],
+  "argv": ["analyze", "--target=@TARGET@/absent", "--formats=json"],
   "expect": {
-    "exit": 2,
-    "stderr_contains": [
-      "absent"
-    ],
+    "exit": 3,
+    "stderr_contains": ["setup failure: no-program: ", "absent"],
     "report": "absent"
   }
 }

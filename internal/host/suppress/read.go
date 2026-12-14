@@ -8,7 +8,6 @@ import (
 	"io"
 	"regexp"
 	"strconv"
-	"strings"
 	"sync"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -89,9 +88,6 @@ type entryForms struct{ code, path *regexp.Regexp }
 // finding.schema.json#/$defs/reference carries too; a record of another scheme
 // is checked for nothing more, because only its own analyzer reads its form.
 var shapeOf = regexp.MustCompile(referenceShape)
-
-// ofScheme reports whether symbol opens with the scheme, "go://" for one.
-func ofScheme(symbol, own string) bool { return strings.HasPrefix(symbol, own) }
 
 // ReadIgnore reads the ignore file's entries in document order, each at the
 // brace that opens it. An absent document is nil data and holds none.

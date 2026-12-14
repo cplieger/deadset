@@ -266,7 +266,7 @@ The same key orders `stale_suppressions` and `declared_gaps`. Each component is 
 - [`report.schema.json`](../report.schema.json): the envelope, the edge-evaluation record, the field each record type supplies to the key, and the position of a document-level finding.
 - [`finding.schema.json`](../finding.schema.json): the finding object the page orders, its `details` branches, and the shape of the emitted `DS9005` finding.
 - [`kinds.json`](../kinds.json): the `DS9005` row and its severity.
-- [`facts.schema.json`](../facts.schema.json): the facts document and the binding record the binding pass reads.
+- [`boundary.md`](boundary.md): the boundary edges the binding records are written as.
 - [`exit-codes.json`](../exit-codes.json): the meaning of each code step 7 returns.
 - `symbol-ref.md`: the grammar of the references the key compares bytewise.
 - `vectors/merge/`: one directory per case, each with its input reports, its caller's facts, its byte-exact expected report and its expected exit code.

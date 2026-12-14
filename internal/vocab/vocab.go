@@ -57,6 +57,17 @@ func (s Subject) Remedy() (Remedy, bool) {
 	return Remedy{}, false
 }
 
+// Names reports whether a suppression record of the mechanism (inline, ignore
+// or baseline) can name a finding about the subject, as its remedy row states;
+// a subject with no row is a declaration's.
+func (s Subject) Names(mechanism string) bool {
+	r, ok := s.Remedy()
+	if !ok {
+		r, _ = SubjectDeclaration.Remedy()
+	}
+	return slices.Contains(r.Suppressions, mechanism)
+}
+
 // Class is a reachability class, ordered from the most to the least certain.
 type Class string
 
@@ -106,17 +117,6 @@ type Kind struct {
 // AppliesTo reports whether the kind applies to one language.
 func (k *Kind) AppliesTo(language Language) bool {
 	return slices.Contains(k.Languages, language)
-}
-
-// Detail returns how the kind carries one member of a finding's details, and
-// false when it declares none.
-func (k *Kind) Detail(member string) (Presence, bool) {
-	for _, d := range k.Details {
-		if d.Member == member {
-			return d.Presence, true
-		}
-	}
-	return Presence{}, false
 }
 
 func (k *Kind) clone() Kind {

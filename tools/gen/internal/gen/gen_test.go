@@ -289,7 +289,6 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 				"/properties/languages/items/properties/language/enum",
 				"/properties/left_out/items/properties/language/enum",
 			},
-			"contract/facts.schema.json":   {"/properties/language/enum"},
 			"contract/finding.schema.json": {"/properties/language/enum"},
 			"contract/report.schema.json":  {"/properties/analyzer/properties/languages/items/enum"},
 			"corpus/expect.schema.json":    {"/properties/languages/items/enum", "/properties/target_kind/oneOf/1/required", "/properties/witnesses/items/properties/languages/items/enum"},

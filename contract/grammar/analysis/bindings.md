@@ -4,7 +4,7 @@ Rules `bindings.1` to `bindings.20` of [the analysis](../analysis.md). A rule is
 
 ## The facts document
 
-**bindings.1** An analyzer asked with `--facts=<path>` writes one facts document, an instance of [`facts.schema.json`](../../facts.schema.json) whose `language` is its own, to the path, after its report and through the same atomic write. Asked without it, it writes none. The report it writes is the same byte for byte with and without the option, and the option changes neither its exit code nor any note it writes, so implementer records, the registration cut, `cap` and every generated file a row does not support exist in the facts document alone.
+**bindings.1** A front end writes what these rules call the facts document into its graph ([`graph.md`](../graph.md)): each `generated` entry as a fact of its file's node, and each binding record as a boundary edge of [`boundary.md`](../boundary.md), a consumer record as `binds`, an implementer record as `provides`, a fallback record as `fallback` and a registration as `registers`. No front end writes a facts document of its own, and these records change no finding's words, so implementer records, the registration cut, `cap` and every generated file a row does not support are graph records alone.
 
 **bindings.2** The document's `generated` lists every file the analysis recognises as generated, one entry per file, by the one decision the `generated-file` class of [`exemptions.json`](../../exemptions.json) reads, so a file is generated in the facts exactly when that exemption holds its declarations. The entry's `evidence` names what decided it, its `line` is the 1-based line of the comment line that marks the file, the first line a do-not-edit notice of more than one line is on included, or 1 for a convention row and for a minified file, and its `detail` is that line's text, the convention row's name, or for a minified file the `skipped_files` pattern of the language's row of [`languages.json`](../../languages.json) its name matches, else `long lines`, as `program.35` reads a minified file.
 
@@ -44,6 +44,6 @@ Rules `bindings.1` to `bindings.20` of [the analysis](../analysis.md). A rule is
 
 **bindings.18** A finding a facts document carries is never one its paired report reports: its component id is minted under the analyzer's name from the report's component sequence onward, so no id the report names is reused, and its `symbol.ref` names a symbol the report holds no finding for, as the `interface-satisfaction` exemption already retains every implementer in the report.
 
-**bindings.19** Records are written in the order and with the uniqueness [`facts.schema.json`](../../facts.schema.json) states, and a reference in a `via` names a record of the same document and never the record's own `symbol`.
+**bindings.19** A binding record is written once per role, symbol, schema file and generated file, in the canonical order of [`graph.md`](../graph.md), and a reference in a `via` names a record of the same front end's graph and never the record's own `symbol`.
 
 **bindings.20** A file whose row's cell is `unsupported` is a `generated` entry like any other and publishes no record. The merge, not the analyzer, writes the `binding-unsupported` note it makes, so the analyzer's report stays the same.

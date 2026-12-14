@@ -63,6 +63,30 @@ func TestRecordsResolveByCodeRefAndPath(t *testing.T) {
 	}
 }
 
+// An ignore entry naming a code whose subject kinds.json's remedies give no
+// suppression, a file's DS1602, binds nothing: the finding stays published in
+// both views.
+func TestARecordOfAnUnnameableCodeBindsNothing(t *testing.T) {
+	t.Parallel()
+	f := newTF("go", "example.com/m/a", "linux/amd64")
+	file := f.node(pkgA+"#File", func(n *graph.Node) { n.Kind = f.n("file") })
+	f.cand(file, "DS1602")
+
+	c := New()
+	send(t, c, f)
+	c.Record("DS1602", pkgA+"#File", "a.go", "kept for a tool", "ignore", 0)
+	r, err := c.Solve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if un, marked := published(t, r, "DS1602", pkgA+"#File"); !un || !marked {
+		t.Errorf("DS1602 published = %t, marked = %t, want both views to publish it", un, marked)
+	}
+	if marks := r.Marks(); len(marks) != 1 || marks[0].Bound != nil || len(marks[0].Withholds) != 0 {
+		t.Errorf("Marks = %+v, want one record binding nothing", marks)
+	}
+}
+
 // A question's hold is a gap: Held reports it for the ref it holds and a
 // code one of its candidates carries, which a record of that code could match.
 func TestHeldNamesWhatAQuestionHolds(t *testing.T) {

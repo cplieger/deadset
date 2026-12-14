@@ -46,7 +46,6 @@ func TestCheckAcceptsEveryExample(t *testing.T) {
 		"examples/findings": "contract/finding.schema.json",
 		"examples/scope":    "contract/scope.schema.json",
 		"examples/edges":    "contract/edges.schema.json",
-		"examples/facts":    "contract/facts.schema.json",
 		"examples/census":   "contract/census.schema.json",
 	} {
 		s := compiled(t, name)

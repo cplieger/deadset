@@ -18,7 +18,7 @@ import { positionKey, type Position } from "../position.ts";
 import { renderRef } from "../ref.ts";
 import { entersByExports, PUBLISHING, runnerCalls, type RootKind } from "../roots/root-set.ts";
 import { insideSkipped } from "../type-errors.ts";
-import { isPartKind, type SuppressionRecord } from "../suppression/records.ts";
+import { isPartKind, nameable, type SuppressionRecord } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
 import { bytewise } from "../text/compare.ts";
 import { namesACaller, OUTSIDE, type Edge, type Graph } from "./union.ts";
@@ -1073,6 +1073,10 @@ export function graphTransfer(
   // pass does.
   for (const record of analysis.suppressions.records) {
     const inline = record.mechanism === "inline";
+    // An entry or a row its mechanism cannot name binds nothing: the host reads it stale.
+    if (!inline && !nameable(record.code, record.mechanism)) {
+      continue;
+    }
     if (isPartKind(record.code)) {
       const at = record.bound === "" ? OUTSIDE : graph.at(record.bound);
       if (inline && at !== OUTSIDE) {

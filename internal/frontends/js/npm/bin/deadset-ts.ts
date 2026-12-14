@@ -24,6 +24,9 @@ if (process.argv[2] === "component-mapper") {
             }
           });
         }),
+      diagnose: (line) => {
+        process.stderr.write(`${line}\n`);
+      },
     },
     nodeHost(),
     buildIdentity(),

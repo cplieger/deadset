@@ -42,9 +42,6 @@ type Schema struct {
 	name string
 }
 
-// Name is the path the schema was compiled from.
-func (s *Schema) Name() string { return s.name }
-
 // node is one compiled schema. A boolean schema is a node holding only never or
 // nothing, and a $ref is a node holding the node it names.
 //

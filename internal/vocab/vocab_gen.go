@@ -2,11 +2,10 @@
 
 package vocab
 
-// The versions this module states: of the Contract, of the newest report schema it admits, and of the facts document it writes.
+// The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
 	ContractVersion = "8.1.0"
 	SchemaVersion   = "10.0.0"
-	FactsVersion    = "1.0.0"
 	Prefix          = "DS"
 )
 

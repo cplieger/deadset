@@ -10,7 +10,6 @@ package suppress
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -27,14 +26,9 @@ const (
 )
 
 // names reports whether a record of the mechanism can name a finding about the
-// subject, as kinds.json's remedies state; a subject with no row is a
-// declaration's.
+// subject, as kinds.json's remedies state.
 func names(subject vocab.Subject, mechanism Mechanism) bool {
-	r, ok := subject.Remedy()
-	if !ok {
-		r, _ = vocab.SubjectDeclaration.Remedy()
-	}
-	return slices.Contains(r.Suppressions, string(mechanism))
+	return subject.Names(string(mechanism))
 }
 
 // Site is where a suppression is written: a target-relative path, and the line
@@ -153,46 +147,6 @@ type Entry struct {
 	Site   Site
 }
 
-// Binder binds the entries of one analyzer's scheme to its inventory.
-type Binder struct {
-	// Lookup is the keys of every declaration the inventory holds under one
-	// reference in one file, none where it holds none.
-	Lookup func(symbol, path string) []string
-
-	// Holder is the reference of the declaration holding the part a reference
-	// names, and false where the reference names no part.
-	Holder func(symbol string) (string, bool)
-
-	// Scheme opens every reference of the analyzer's language, "go://" for one.
-	Scheme string
-}
-
-// Bind resolves the entries of the binder's scheme to records, binding each to
-// the declarations its reference and path name; an entry under a part kind
-// naming a part binds the declaration holding it. An entry of another scheme
-// belongs to another analyzer and resolves to nothing, unread. An entry with no
-// reason, or naming no path, is a refusal and binds nothing, and one whose
-// reference takes no form [ValidReference] admits is a [*MalformedError].
-func (b *Binder) Bind(entries []Entry, mechanism Mechanism) ([]Record, []Refusal, error) {
-	var records []Record
-	var refusals []Refusal
-	for i := range entries {
-		entry := &entries[i]
-		if !ofScheme(entry.Symbol, b.Scheme) {
-			continue
-		}
-		if !ValidReference(entry.Symbol) {
-			return nil, nil, &MalformedError{Text: strconv.Quote(entry.Symbol), Want: "a stable symbol reference of " + b.Scheme, Site: entry.Site, Mechanism: mechanism}
-		}
-		if refused := refusalsOf(entry, mechanism); refused != nil {
-			refusals = append(refusals, refused...)
-			continue
-		}
-		records = append(records, b.records(entry, mechanism)...)
-	}
-	return records, refusals, nil
-}
-
 // refusalsOf is every refusal one entry carries: one without a reason and one
 // naming no path each, since neither rule outranks the other.
 func refusalsOf(entry *Entry, mechanism Mechanism) []Refusal {
@@ -207,26 +161,6 @@ func refusalsOf(entry *Entry, mechanism Mechanism) []Refusal {
 		refused = append(refused, refusal)
 	}
 	return refused
-}
-
-// records is one well-formed entry's records: one per declaration it binds, or
-// one bound to nothing.
-func (b *Binder) records(entry *Entry, mechanism Mechanism) []Record {
-	path := value(entry.Path)
-	one := Record{Code: entry.Code, Symbol: entry.Symbol, Path: path, Reason: value(entry.Reason), Site: entry.Site, Mechanism: mechanism}
-	bound := b.Lookup(entry.Symbol, path)
-	if held, part := b.Holder(entry.Symbol); len(bound) == 0 && part && entry.Code.Subject() == vocab.SubjectPart {
-		bound = b.Lookup(held, path)
-	}
-	if len(bound) == 0 {
-		return []Record{one}
-	}
-	records := make([]Record, len(bound))
-	for i, key := range bound {
-		records[i] = one
-		records[i].Bound = key
-	}
-	return records
 }
 
 // blank reports whether a reason is absent, empty or whitespace only, which the

@@ -48,7 +48,6 @@ type (
 	contractDoc struct {
 		ContractVersion string   `json:"contract_version"`
 		SchemaVersions  []string `json:"schema_versions"`
-		FactsVersions   []string `json:"facts_versions"`
 	}
 	generatorsDoc struct {
 		PluginTokens        []string       `json:"plugin_tokens"`
@@ -170,10 +169,9 @@ func vocabSource(fsys fs.FS, out map[string][]byte) error {
 
 // versions writes the versions, the languages and the closed value lists.
 func (d *vocabDocs) versions(w *writer) {
-	w.f("// The versions this module states: of the Contract, of the newest report schema it admits, and of the facts document it writes.\nconst (\n")
+	w.f("// The versions this module states: of the Contract, and of the newest report schema it admits.\nconst (\n")
 	w.f("ContractVersion = %q\n", d.contract.ContractVersion)
 	w.f("SchemaVersion = %q\n", d.contract.SchemaVersions[len(d.contract.SchemaVersions)-1])
-	w.f("FactsVersion = %q\n", d.contract.FactsVersions[len(d.contract.FactsVersions)-1])
 	w.f("Prefix = %q\n)\n\n", d.kinds.Prefix)
 	w.f("var schemaVersions = %s\n\n", goStrings(d.contract.SchemaVersions))
 	ids := make([]string, 0, len(d.languages.Languages))

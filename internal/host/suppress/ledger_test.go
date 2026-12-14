@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -153,44 +154,32 @@ func TestStaleRecordsTellsTwoDirectivesRenderedAtOneSiteApart(t *testing.T) {
 	}
 }
 
-// Bind resolves the entries of its own scheme only, leaving another scheme's
-// unread however it is spelled, refuses one with no reason or no path with a
-// finding, binds a part-kind entry naming a part to the declaration holding
-// it, and refuses a reference of its scheme outside the grammar.
-func TestBind(t *testing.T) {
+// External resolves the entries the run reads only, leaving an entry outside
+// scope unread however it is spelled, refuses one with no reason or no path
+// with a finding, and refuses a reference outside the grammar.
+func TestExternal(t *testing.T) {
 	t.Parallel()
 
 	text := func(s string) *string { return &s }
-	binder := &Binder{
-		Scheme: "go://",
-		Lookup: func(symbol, path string) []string {
-			if symbol == "go://x#f" && path == "a.go" {
-				return []string{"a.go:3:6"}
-			}
-			return nil
-		},
-		Holder: func(symbol string) (string, bool) { return "go://x#f", symbol == "go://x#f(a)" },
-	}
+	goOnly := func(symbol, _ string) bool { return strings.HasPrefix(symbol, "go://") }
 	entries := []Entry{
 		{Code: vocab.UnusedUnexported, Symbol: "go://x#f", Path: text("a.go"), Reason: text("kept")},
 		{Code: vocab.UnusedParameter, Symbol: "go://x#f(a)", Path: text("a.go"), Reason: text("kept")},
-		{Code: vocab.UnusedUnexported, Symbol: "ts://@x/a.ts#f", Path: text("a.ts"), Reason: text("kept")},
 		{Code: vocab.UnusedUnexported, Symbol: "ts://no-file#!", Path: text("a.ts"), Reason: text("kept")},
-		{Code: vocab.UnusedUnexported, Symbol: "proto://pkg#Message", Path: text("a.proto"), Reason: text("kept")},
 		{Code: vocab.UnusedUnexported, Symbol: "go://x#g", Reason: text(" ")},
 	}
-	records, refusals, err := binder.Bind(entries, Ignore)
+	records, refusals, err := External(entries, Ignore, goOnly)
 	if err != nil {
-		t.Fatalf("Bind = %v", err)
+		t.Fatalf("External = %v", err)
 	}
-	if len(records) != 2 || records[0].Bound != "a.go:3:6" || records[1].Bound != "a.go:3:6" {
-		t.Errorf("Bind records = %+v, want the declaration and the part each bound to a.go:3:6", records)
+	if len(records) != 2 || records[0].Symbol != "go://x#f" || records[1].Symbol != "go://x#f(a)" || records[0].Path != "a.go" {
+		t.Errorf("External records = %+v, want the declaration and the part entries", records)
 	}
 	if len(refusals) != 2 || refusals[0].Reported != vocab.SuppressionWithoutReason || refusals[1].Reported != vocab.UnscopedIgnoreEntry {
-		t.Errorf("Bind refusals = %+v, want one without a reason and one without a path", refusals)
+		t.Errorf("External refusals = %+v, want one without a reason and one without a path", refusals)
 	}
-	if _, _, err := binder.Bind([]Entry{{Code: vocab.UnusedUnexported, Symbol: "go://x#!"}}, Ignore); !errors.Is(err, ErrMalformed) {
-		t.Errorf("Bind(a reference outside the grammar) = %v, want ErrMalformed", err)
+	if _, _, err := External([]Entry{{Code: vocab.UnusedUnexported, Symbol: "go://x#!"}}, Ignore, goOnly); !errors.Is(err, ErrMalformed) {
+		t.Errorf("External(a reference outside the grammar) = %v, want ErrMalformed", err)
 	}
 }
 

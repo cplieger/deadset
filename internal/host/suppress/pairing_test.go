@@ -129,26 +129,29 @@ func (w *world) records(t *testing.T, r *worldRecord, line int) []Record {
 		}
 		return []Record{record}
 	}
-	binder := &Binder{
-		Scheme: "go://",
-		Lookup: func(symbol, path string) []string {
-			var ids []string
-			for _, d := range w.decls {
-				if d.ref == symbol && d.path == path {
-					ids = append(ids, d.id)
-				}
+	// The core resolves an entry by its reference and path, a part entry
+	// through the declaration holding the part.
+	one := Record{Code: r.code, Symbol: r.symbol, Path: r.path, Reason: "kept", Site: Site{Path: "deadset-ignore.json", Line: line, Column: 3}, Mechanism: r.mechanism}
+	lookup := func(symbol string) []string {
+		var ids []string
+		for _, d := range w.decls {
+			if d.ref == symbol && d.path == r.path {
+				ids = append(ids, d.id)
 			}
-			return ids
-		},
-		Holder: func(symbol string) (string, bool) {
-			held, _, part := strings.Cut(symbol, "(")
-			return held, part
-		},
+		}
+		return ids
 	}
-	reason, path := "kept", r.path
-	records, refusals, err := binder.Bind([]Entry{{Code: r.code, Symbol: r.symbol, Path: &path, Reason: &reason, Site: Site{Path: "deadset-ignore.json", Line: line, Column: 3}}}, r.mechanism)
-	if err != nil || len(refusals) != 0 {
-		t.Fatalf("%s: Bind(%+v) = %v and %v", w.name, r, refusals, err)
+	bound := lookup(r.symbol)
+	if held, _, part := strings.Cut(r.symbol, "("); len(bound) == 0 && part && r.code.Subject() == vocab.SubjectPart {
+		bound = lookup(held)
+	}
+	if len(bound) == 0 {
+		return []Record{one}
+	}
+	records := make([]Record, len(bound))
+	for i, id := range bound {
+		records[i] = one
+		records[i].Bound = id
 	}
 	return records
 }

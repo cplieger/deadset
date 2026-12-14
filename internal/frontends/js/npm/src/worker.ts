@@ -7,6 +7,7 @@
 
 import { EXIT_CLEAN, EXIT_FAILURE } from "./contract/contract.generated.ts";
 import { kindOf, REPOSITORY_DOCUMENT, type Inputs } from "./config.ts";
+import { diagnostics } from "./diagnostics.ts";
 import { FailureExit, failureLines, productFault } from "./failure.ts";
 import { graphTransfer } from "./graph/emit.ts";
 import { decodeRecord, encodeRecord, frame, FrameReader, type RecordValue } from "./graph/frame.ts";
@@ -26,9 +27,13 @@ interface Request {
   readonly config: string;
 }
 
-/** Where the worker's frames go: each write resolves once the bytes are taken. */
+/**
+ * Where the worker's frames go, each write resolving once the bytes are taken, and where
+ * each diagnostic line goes, which the host relays as this front end's.
+ */
 interface Output {
   write(bytes: Uint8Array): Promise<void>;
+  diagnose(line: string): void;
 }
 
 /** The documents a request names, in the order the host sends them. */
@@ -106,15 +111,15 @@ export async function readRequest(input: AsyncIterable<Uint8Array>): Promise<Req
 }
 
 /**
- * Every payload of the graph of the target `request` names, run in the working
- * directory, which is the target root: the scope document's relative paths resolve
- * against it, and an empty scope document is the target root alone.
+ * Every payload of the graph of the target `request` names, and the run's diagnostic
+ * lines, run in the working directory, which is the target root: the scope document's
+ * relative paths resolve against it, and an empty scope document is the target root alone.
  */
 function analyzeRequest(
   host: Host,
   request: Request,
   openClient: (options: EngineOptions) => Engine = openEngine,
-): readonly Uint8Array[] {
+): { readonly payloads: readonly Uint8Array[]; readonly lines: readonly string[] } {
   const inputs: Inputs =
     request.config === ""
       ? {}
@@ -130,7 +135,7 @@ function analyzeRequest(
   try {
     const analysis = runAnalysis(engine, host, scope, config, productionMode(config));
     const target = scope.target.path;
-    return graphTransfer(
+    const { payloads } = graphTransfer(
       analysis,
       { readFile: (path) => host.readFile(joinPath(target, path)) },
       {
@@ -138,7 +143,8 @@ function analyzeRequest(
         identity: moduleIdentity(host, scope.target),
         root: resolvePath(root, target),
       },
-    ).payloads;
+    );
+    return { payloads, lines: diagnostics(analysis.run, resolvePath(root, target)) };
   } finally {
     engine.close();
   }
@@ -178,7 +184,11 @@ export async function worker(
   await output.write(frame(encodeRecord({ type: "hello", build })));
   let payloads: readonly Uint8Array[];
   try {
-    payloads = analyzeRequest(host, await readRequest(input), openClient);
+    const analyzed = analyzeRequest(host, await readRequest(input), openClient);
+    payloads = analyzed.payloads;
+    for (const line of analyzed.lines) {
+      output.diagnose(line);
+    }
   } catch (error: unknown) {
     await output.write(frame(encodeRecord(failureRecord(error))));
     return EXIT_FAILURE;

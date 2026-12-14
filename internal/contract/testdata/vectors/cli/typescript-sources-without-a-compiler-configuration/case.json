@@ -1,25 +1,10 @@
 {
   "description": "A tree holding TypeScript sources and a manifest but no compiler configuration puts no language in scope, because a TypeScript source puts TypeScript in scope only beside a marker, the TypeScript row of languages.json listing as its extensions only those of the JavaScript files its front end forms a program from: the run holds no program and ends with exit code 3 and the setup failure no-program, whether deadset or the TypeScript front end alone runs it.",
-  "products": [
-    "deadset",
-    "deadset-ts"
-  ],
-  "argv": [
-    "analyze",
-    "--target=@TARGET@"
-  ],
-  "argv_by_product": {
-    "deadset-ts": [
-      "analyze",
-      "--target=@TARGET@",
-      "--report=@OUT@/report.json"
-    ]
-  },
+  "products": ["deadset"],
+  "argv": ["analyze", "--target=@TARGET@"],
   "expect": {
     "exit": 3,
-    "stderr_contains": [
-      "setup failure: no-program"
-    ],
+    "stderr_contains": ["setup failure: no-program"],
     "report": "absent"
   }
 }

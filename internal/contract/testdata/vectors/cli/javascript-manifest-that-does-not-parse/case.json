@@ -1,20 +1,12 @@
 {
   "description": "A package.json that does not parse still bounds the JavaScript files below it: the TypeScript analyzer forms their program, reads no manifest fact of it, and names the file on standard error, while the run goes on.",
-  "products": [
-    "deadset-ts"
-  ],
+  "products": ["deadset"],
   "rename": {
     "tools/package.json.txt": "tools/package.json"
   },
-  "argv": [
-    "analyze",
-    "--target=@TARGET@",
-    "--report=@OUT@/report.json"
-  ],
+  "argv": ["analyze", "--target=@TARGET@", "--formats=json"],
   "expect": {
     "exit": 0,
-    "stderr_contains": [
-      "tools/package.json does not parse"
-    ]
+    "stderr_contains": ["tools/package.json does not parse"]
   }
 }

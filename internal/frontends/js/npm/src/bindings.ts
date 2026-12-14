@@ -53,7 +53,7 @@ import { tokenStart } from "./position.ts";
 import { nameComponent, quotedComponent, spell } from "./ref.ts";
 import { bytewise } from "./text/compare.ts";
 
-/** One binding record of the facts document, as `facts.schema.json` spells it. */
+/** One binding record a generated file states, which the graph emitter writes as boundary edges. */
 export interface BindingRecord {
   readonly role: "consumer" | "fallback";
   readonly symbol: string;

@@ -168,7 +168,6 @@ var filledSchemas = map[string]string{
 	"tools/gen/authoring/census.schema.json": "contract/census.schema.json",
 	"tools/gen/authoring/report.schema.json": "contract/report.schema.json",
 	"tools/gen/authoring/expect.schema.json": "corpus/expect.schema.json",
-	"tools/gen/authoring/facts.schema.json":  "contract/facts.schema.json",
 }
 
 // publishedSchemas writes each of filledSchemas from its source.

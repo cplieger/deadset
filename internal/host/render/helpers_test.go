@@ -9,9 +9,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/report"
 )
+
+// mergedReports holds one directory per merged report the render tests read:
+// its expected.json, the exit code its caller expects and the caller's failing
+// severity, each a report the merge vectors published.
+var mergedReports = os.DirFS("testdata/reports").(fs.ReadFileFS)
 
 // mergedCase is one published merge case that produces a merged report.
 type mergedCase struct {
@@ -24,9 +28,9 @@ type mergedCase struct {
 func mergedCases(t *testing.T) []mergedCase {
 	t.Helper()
 
-	expected, err := fs.Glob(contract.Vectors(), "vectors/merge/*/expected.json")
+	expected, err := fs.Glob(mergedReports, "*/expected.json")
 	if err != nil || len(expected) == 0 {
-		t.Fatalf("Setup: glob the merge vectors = %v, %v", expected, err)
+		t.Fatalf("Setup: glob the merged reports = %v, %v", expected, err)
 	}
 	cases := make([]mergedCase, 0, len(expected))
 	for _, file := range expected {
@@ -40,7 +44,7 @@ func mergedCases(t *testing.T) []mergedCase {
 func decodeVector(t *testing.T, file string) *report.Report {
 	t.Helper()
 
-	body, err := contract.Vectors().ReadFile(file)
+	body, err := mergedReports.ReadFile(file)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", file, err)
 	}

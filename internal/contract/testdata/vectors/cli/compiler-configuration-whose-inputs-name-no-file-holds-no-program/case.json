@@ -1,10 +1,9 @@
 {
-  "description": "A compiler configuration whose only error is that its inputs name no file reads as written and holds no program: the TypeScript analyzer ends with exit code 3 and the setup failure no-program, as setup-failures.14 leaves it.",
-  "products": ["deadset-ts"],
-  "argv": ["analyze", "--target=@TARGET@", "--report=@OUT@/report.json"],
+  "description": "A TypeScript configuration whose inputs name no file holds no program: the front end finds none, the run leaves ts out of scope naming the compiler's TS18003, and ends clean.",
+  "products": ["deadset"],
+  "argv": ["analyze", "--target=@TARGET@", "--formats=json"],
   "expect": {
-    "exit": 3,
-    "stderr_contains": ["setup failure: no-program: ", "TS18003"],
-    "report": "absent"
+    "exit": 0,
+    "stderr_contains": ["the ts front end found no program", "TS18003"]
   }
 }

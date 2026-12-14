@@ -43,8 +43,64 @@ func StaleSites(stale []Record) [][]Record {
 // StaleMessage is the message of the stale-suppression finding of the records
 // one site holds, against would, the findings the run would produce were no
 // record there, which ledger decided: the codes the site names, then [Beside].
-func StaleMessage(site []Record, would []Finding, ledger *Ledger) string {
-	return site[0].Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " matches no current finding" + Beside(site, would, ledger)
+func StaleMessage(site []Record, ref string, would []Finding, ledger *Ledger) string {
+	return site[0].Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " on " + ref + " matches no current finding" + Unnameable(site) + Beside(site, would, ledger)
+}
+
+// Unnameable is why no record of the site's mechanism can match the codes it
+// names, one clause per subject, in kinds.json's subject order, whose remedy
+// row lets no record of that mechanism name its findings, and empty where
+// every code can be named (suppression.md "Staleness").
+func Unnameable(site []Record) string {
+	named := namedAt(site)
+	mechanism := site[0].Mechanism
+	var clauses []string
+	for _, subject := range vocab.Subjects() {
+		row, ok := subject.Remedy()
+		codes := slices.DeleteFunc(slices.Clone(named), func(code vocab.Code) bool { return code.Subject() != subject })
+		if !ok || len(codes) == 0 || names(subject, mechanism) {
+			continue
+		}
+		reports := spellCodes(codes) + " reports " + row.Names
+		if len(codes) > 1 {
+			reports = spellCodes(codes) + " each report " + row.Names
+		}
+		if len(row.Suppressions) > 0 {
+			records := make([]string, len(row.Suppressions))
+			for i, one := range row.Suppressions {
+				records[i] = articled(Mechanism(one).Written())
+			}
+			clauses = append(clauses, reports+", which only "+spellOr(records)+" can name")
+			continue
+		}
+		settable := slices.DeleteFunc(codes, func(code vocab.Code) bool { kind, _ := vocab.KindOf(code); return kind.Fixed })
+		remedy := "fix what the finding names instead"
+		if len(settable) > 0 {
+			remedy = "fix what the finding names or set the severity of " + spellCodes(settable) + " instead"
+		}
+		clauses = append(clauses, reports+", which no suppression can name; "+remedy)
+	}
+	if len(clauses) == 0 {
+		return ""
+	}
+	return ", because " + strings.Join(clauses, "; ")
+}
+
+// articled is a record's written name with its indefinite article.
+func articled(name string) string {
+	if strings.ContainsRune("aeiou", rune(name[0])) {
+		return "an " + name
+	}
+	return "a " + name
+}
+
+// spellOr is items as one message names alternatives: separated by commas,
+// the last joined by "or".
+func spellOr(items []string) string {
+	if n := len(items); n > 1 {
+		return strings.Join(items[:n-1], ", ") + " or " + items[n-1]
+	}
+	return strings.Join(items, "")
 }
 
 // Beside is how the message of the stale-suppression finding of the records one

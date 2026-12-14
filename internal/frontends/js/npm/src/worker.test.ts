@@ -76,7 +76,12 @@ describe("worker", () => {
     const written: Uint8Array[] = [];
     const code = await worker(
       streamOf([chunk("scope", "", 0, 1)]),
-      { write: (bytes) => Promise.resolve(void written.push(bytes)) },
+      {
+        write: (bytes) => Promise.resolve(void written.push(bytes)),
+        diagnose: () => {
+          throw new Error("a refused request has no diagnostic");
+        },
+      },
       nodeHost(),
       "2.0.0-dev.999",
     );

@@ -130,7 +130,6 @@ export async function generated(read: Reader): Promise<string> {
   const contract = doc("contract/contract.json") as {
     contract_version: string;
     schema_versions: readonly string[];
-    facts_versions: readonly string[];
   };
   const generators = doc("contract/generators.json") as {
     generators: readonly {
@@ -182,7 +181,6 @@ export async function generated(read: Reader): Promise<string> {
     `export const CONTRACT_VERSION = ${JSON.stringify(contract.contract_version)};`,
     `export const SCHEMA_VERSIONS = ${JSON.stringify(contract.schema_versions)} as const;`,
     `export const SCHEMA_VERSION = ${JSON.stringify(contract.schema_versions.at(-1))};`,
-    `export const FACTS_VERSION = ${JSON.stringify(contract.facts_versions.at(-1))};`,
     `export const CODE_PREFIX = ${JSON.stringify(kinds.prefix)};`,
     `export const FAMILY_KEY_LENGTH = ${String(familyKeyLength)};`,
     "",

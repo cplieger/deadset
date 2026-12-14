@@ -59,14 +59,14 @@ func TestARecordNamingACodeAboutNoDeclarationMarksNothing(t *testing.T) {
 		t.Errorf("stale suppressions = %q, want %q: no finding about a function carries a record, file or import code", got.stale, want)
 	}
 	want = []string{
-		"inline directive for DS9003 on go://example.com/app#record matches no current finding, and its declaration reports DS1002 at certain",
-		"inline directive for DS9004 on go://example.com/app#root matches no current finding, and its declaration reports DS1002 at certain",
-		"inline directive for DS1601 on go://example.com/app#built matches no current finding, and its declaration reports DS1002 at certain",
-		"inline directive for DS1602 on go://example.com/app#imported matches no current finding, and its declaration reports DS1002 at certain",
+		"inline directive for DS9003 on go://example.com/app#record matches no current finding, because DS9003 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead, and its declaration reports DS1002 at certain",
+		"inline directive for DS9004 on go://example.com/app#root matches no current finding, because DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead, and its declaration reports DS1002 at certain",
+		"inline directive for DS1601 on go://example.com/app#built matches no current finding, because DS1601 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1601 instead, and its declaration reports DS1002 at certain",
+		"inline directive for DS1602 on go://example.com/app#imported matches no current finding, because DS1602 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1602 instead, and its declaration reports DS1002 at certain",
 		"inline directive for DS1004 on go://example.com/app#binding matches no current finding, and its declaration reports DS1002 at certain",
 	}
 	if !slices.Equal(got.messages, want) {
-		t.Errorf("stale messages = %q, want %q: each names the code its function reports", got.messages, want)
+		t.Errorf("stale messages = %q, want %q: each says why its code names nothing a directive binds, then the code its function reports", got.messages, want)
 	}
 	if got.totals.SuppressionsInEffect != 0 {
 		t.Errorf("suppressions in effect = %d, want 0", got.totals.SuppressionsInEffect)
