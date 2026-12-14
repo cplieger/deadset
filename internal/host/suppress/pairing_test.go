@@ -119,6 +119,13 @@ func (w *world) records(t *testing.T, r *worldRecord, line int) []Record {
 		if r.above != nil {
 			record.Symbol, record.Path, record.Bound = r.above.ref, r.above.path, r.above.id
 			record.Site.Path = r.above.path
+			// The front end binds a directive to the findings it names, which
+			// the core withholds and the record carries as its claims.
+			for _, f := range w.findings {
+				if r.names(f) {
+					record.Claims = append(record.Claims, f.id)
+				}
+			}
 		}
 		return []Record{record}
 	}

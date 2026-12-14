@@ -112,6 +112,7 @@ type fragOut struct {
 	roots   []graph.Root
 	marks   []graph.Mark
 	parts   []partMark
+	asserts []assertMark
 	unread  []graph.Unread
 	asked   []graph.Question
 	key     fragKey
@@ -829,6 +830,14 @@ type partMark struct {
 	inline bool
 }
 
+// assertMark is a DS1203 directive written on an interface, which names the
+// interface and binds the assertions of it written in the directive's file.
+type assertMark struct {
+	iface string
+	file  string
+	mark  graph.Mark
+}
+
 // marksOf writes each inline directive that marks a declaration live as an
 // exact mark on its node in every configuration, and keeps each bound
 // directive of a part code for the part mark its fragment writes. The host
@@ -837,7 +846,8 @@ func (e *emission) marksOf() {
 	for ri := range e.f.Marks {
 		rec := &e.f.Marks[ri]
 		part, marks := marking(rec)
-		if !marks {
+		named := mechanismOf(rec) == core.Inline && rec.Bound != "" && !marks
+		if !marks && !named {
 			continue
 		}
 		id := inventory.SymbolID(rec.Bound)
@@ -848,24 +858,48 @@ func (e *emission) marksOf() {
 		for _, c := range e.configs(&e.m.Symbols[i]) {
 			fo, at := e.at(id, c)
 			site := siteOf(fo, cmp.Or(rec.Site.Path, e.m.Symbols[i].Pos.Filename), max(rec.Site.Line, 1), 1)
-			if site == nil {
-				continue
+			if site != nil {
+				e.placeMark(fo, at, rec, &e.m.Symbols[i], *site, part, named)
 			}
-			m := graph.Mark{
-				Codes: []graph.Name{fo.names.of(string(rec.Code))}, Nodes: []uint32{fo.local[at]}, Record: *site,
-				Text: fo.names.of(rec.Symbol), Mechanism: fo.names.of(string(mechanismOf(rec))), Reason: fo.names.of(cmp.Or(rec.Reason, reasonSuppressed)), Exact: !part,
-			}
-			if part {
-				m.Nodes = nil
-				fo.parts = append(fo.parts, partMark{mark: m, node: fo.local[at], inline: mechanismOf(rec) == core.Inline})
-				continue
-			}
-			fo.marks = append(fo.marks, m)
 		}
 	}
 }
 
+// placeMark keeps rec's mark on the node at in fo: a mark binding nothing
+// where its code is about no declaration, a part mark, an interface's
+// assertion mark, or an exact mark.
+func (e *emission) placeMark(fo *fragOut, at int, rec *core.Record, symbol *inventory.Symbol, site graph.Site, part, named bool) {
+	m := graph.Mark{
+		Codes: []graph.Name{fo.names.of(string(rec.Code))}, Nodes: []uint32{fo.local[at]}, Record: site,
+		Text: fo.names.of(rec.Symbol), Mechanism: fo.names.of(string(mechanismOf(rec))), Reason: fo.names.of(cmp.Or(rec.Reason, reasonSuppressed)), Exact: !part,
+		Written: writtenOf(&fo.names, rec.Site),
+	}
+	switch {
+	case named:
+		m.Exact = false
+		fo.marks = append(fo.marks, m)
+	case part:
+		m.Nodes = nil
+		fo.parts = append(fo.parts, partMark{mark: m, node: fo.local[at], inline: mechanismOf(rec) == core.Inline})
+	case rec.Code == vocab.UnusedSatisfactionAssertion && symbol.Kind == inventory.KindInterface:
+		m.Exact = false
+		fo.asserts = append(fo.asserts, assertMark{mark: m, iface: refOf(symbol), file: rec.Site.File})
+	default:
+		fo.marks = append(fo.marks, m)
+	}
+}
+
 func mechanismOf(rec *core.Record) core.Mechanism { return cmp.Or(rec.Mechanism, core.Inline) }
+
+// writtenOf is a directive's mark member written: where the directive is
+// written, in n's table, or nil where the reader names no such place.
+func writtenOf(n *names, at core.Site) *graph.Name {
+	if at.Written == "" {
+		return nil
+	}
+	w := n.of(at.Written)
+	return &w
+}
 
 // marking reports whether rec is an inline directive the graph writes as a
 // mark, and whether that mark is a part mark: a bound directive of a part
@@ -873,6 +907,23 @@ func mechanismOf(rec *core.Record) core.Mechanism { return cmp.Or(rec.Mechanism,
 func marking(rec *core.Record) (part, marks bool) {
 	part = rec.Bound != "" && rec.Code.Subject() == vocab.SubjectPart
 	return part, mechanismOf(rec) == core.Inline && (rec.MarksLive() || part)
+}
+
+// assertionsIn is am's mark binding every DS1203 candidate of fo that is
+// reported under am's interface and whose assertion is written in am's file.
+func (e *emission) assertionsIn(fo *fragOut, cands []graph.Candidate, am *assertMark) graph.Mark {
+	m := am.mark
+	code, ref, iface := fo.names.of(string(vocab.UnusedSatisfactionAssertion)), fo.names.of("ref"), fo.names.of(am.iface)
+	for i := range cands {
+		c := &cands[i]
+		if c.Code != code || c.Subject.Part != nil || !scope.SameName(e.m.Symbols[fo.symbols[c.Subject.Node]].File, am.file) {
+			continue
+		}
+		if slices.ContainsFunc(c.Details, func(d graph.Detail) bool { return d.Key == ref && d.Value == iface }) {
+			m.Candidates = append(m.Candidates, c.ID)
+		}
+	}
+	return m
 }
 
 // order is every fragment key, consumers last, then by package and
@@ -915,6 +966,9 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 			}
 		}
 		fo.marks = append(fo.marks, m)
+	}
+	for i := range fo.asserts {
+		fo.marks = append(fo.marks, e.assertionsIn(fo, cands, &fo.asserts[i]))
 	}
 	slices.SortStableFunc(fo.roots, func(a, b graph.Root) int { return cmp.Compare(a.Node, b.Node) })
 	fo.roots = dedupe(fo.roots, func(r graph.Root) string {
@@ -1377,34 +1431,6 @@ type Declaration struct {
 	Component []string `json:"component,omitempty"`
 }
 
-// Declarations is every symbol of the run as today's sweep holds it, in
-// inventory order.
-func (f *Findings) Declarations() []Declaration {
-	symbols := f.Merged.Symbols
-	byID := make(map[inventory.SymbolID]*inventory.Symbol, len(symbols))
-	for i := range symbols {
-		byID[symbols[i].ID] = &symbols[i]
-	}
-	componentRoots := map[inventory.SymbolID][]string{}
-	for _, c := range f.Liveness.Components {
-		var refs []string
-		for _, id := range c.Roots {
-			refs = append(refs, refOf(byID[id]))
-		}
-		slices.Sort(refs)
-		for _, id := range c.Members {
-			componentRoots[id] = refs
-		}
-	}
-	out := make([]Declaration, 0, len(symbols))
-	for i := range symbols {
-		s := &symbols[i]
-		tier, counting := f.Liveness.Holding(s.ID)
-		out = append(out, Declaration{Ref: refOf(s), Tier: tier, Counting: counting, Component: componentRoots[s.ID]})
-	}
-	return out
-}
-
 // artifactsPackage keys the fragment of the module-file artifacts: no import
 // path is a module file's name.
 const artifactsPackage = "go.mod"
@@ -1492,6 +1518,7 @@ func (e *emission) artifactMarks(n *names, found []findings.Finding) (out []grap
 					Codes: []graph.Name{n.of(string(rec.Code))}, Nodes: []uint32{uint32(i)}, Candidates: []uint32{uint32(i)},
 					Record: graph.Site{Path: n.of(rec.Site.Path), Line: uint32(max(rec.Site.Line, 1)), Column: uint32(max(rec.Site.Column, 1))}, //nolint:gosec // positions fit
 					Text:   n.of(rec.Symbol), Mechanism: n.of(string(mechanismOf(rec))), Reason: n.of(cmp.Or(rec.Reason, reasonSuppressed)),
+					Written: writtenOf(n, rec.Site),
 				})
 			}
 		}
@@ -1519,7 +1546,7 @@ func (e *emission) looseMarks(n *names, bound map[int]bool) []graph.Mark {
 		if rec := &e.f.Marks[ri]; mechanismOf(rec) == core.Inline && rec.Bound == "" && !bound[ri] {
 			out = append(out, graph.Mark{
 				Codes: []graph.Name{n.of(string(rec.Code))}, Record: site(rec.Site), Text: n.of(rec.Symbol),
-				Mechanism: n.of(string(core.Inline)), Reason: n.of(cmp.Or(rec.Reason, reasonSuppressed)),
+				Mechanism: n.of(string(core.Inline)), Reason: n.of(cmp.Or(rec.Reason, reasonSuppressed)), Written: writtenOf(n, rec.Site),
 			})
 		}
 	}
@@ -1527,7 +1554,7 @@ func (e *emission) looseMarks(n *names, bound map[int]bool) []graph.Mark {
 		if r := &e.f.refusals[i]; r.Mechanism == core.Inline {
 			out = append(out, graph.Mark{
 				Codes: []graph.Name{n.of(string(r.Code))}, Record: site(r.Site), Text: n.of(r.Symbol),
-				Mechanism: n.of(string(core.Inline)), Reason: n.of(""),
+				Mechanism: n.of(string(core.Inline)), Reason: n.of(""), Written: writtenOf(n, r.Site),
 			})
 		}
 	}
@@ -1554,6 +1581,7 @@ func (e *emission) spelling(fo *fragOut, s *inventory.Symbol, code vocab.Code) (
 		Kind: sp.Subject.Kind, Name: fo.names.of(sp.Subject.Name), EndLine: uint32(max(sp.EndLine, s.Pos.Line)), //nolint:gosec // positions fit
 		Message: fo.names.of(sp.Message), Details: findingDetails(&sp.Details),
 	}
+	out.Details.RemovesLastUseOf = e.f.Result.LastUses[s.ID]
 	if sp.Referenced != "" {
 		referenced := fo.names.of(sp.Referenced)
 		out.Referenced = &referenced
@@ -1563,10 +1591,10 @@ func (e *emission) spelling(fo *fragOut, s *inventory.Symbol, code vocab.Code) (
 
 // spelled is how a finding the findings pass wrote reads, its strings in n.
 func spelled(n *names, f *findings.Finding) graph.Spelling {
-	doc := f.Document()
+	details := f.Written()
 	return graph.Spelling{
-		Kind: doc.Symbol.Kind, Name: n.of(doc.Symbol.Name), EndLine: uint32(max(doc.Position.EndLine, doc.Position.Line, 1)), //nolint:gosec // positions fit
-		Message: n.of(doc.Message), Details: findingDetails(&doc.Details),
+		Kind: f.Symbol.Kind, Name: n.of(f.Symbol.Name), EndLine: uint32(max(f.Position.EndLine, f.Position.Line, 1)), //nolint:gosec // positions fit
+		Message: n.of(f.Message), Details: findingDetails(&details),
 	}
 }
 

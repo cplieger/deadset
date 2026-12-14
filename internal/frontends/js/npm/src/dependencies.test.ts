@@ -379,6 +379,27 @@ describe("dependenciesOf", () => {
   });
 });
 
+describe("dependenciesOf last uses", () => {
+  it("names a declared dependency only for the one declaration using it across every project, and the file holding every use of it", () => {
+    const host = hostWith({
+      "/repo/pkg/package.json": '{ "dependencies": { "a": "1", "b": "1" } }',
+    });
+    const project = (uses: Record<string, string[]>): ProjectNeeds => ({
+      uses: new Map(Object.entries(uses).map(([id, named]) => [id, new Set(named)])),
+      at: usesAt({ "": Object.values(uses).flat() }),
+      unanswered: [],
+    });
+    const perProject = [
+      project({ "x.ts:1:1": ["a", "b", "undeclared"] }),
+      project({ "x.ts:1:1": ["a"], "y.test.ts:1:1": ["b"] }),
+    ];
+
+    const found = dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), perProject);
+    expect(found.lastUses).toEqual(new Map([["x.ts:1:1", ["a"]]]));
+    expect(found.fileLastUses).toEqual(new Map([["x.ts", ["a"]]]));
+  });
+});
+
 describe("packageOfSpecifier", () => {
   it.each([
     ["lodash", "lodash"],

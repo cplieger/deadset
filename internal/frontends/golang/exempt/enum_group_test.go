@@ -1,12 +1,10 @@
 package exempt
 
 import (
-	"maps"
 	"slices"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -145,7 +143,7 @@ func TestEnumGroupRecognitionIsTheKindsToo(t *testing.T) {
 	}
 }
 
-func TestEnumGroupLeavesTheUnreferencedMemberOfAPlainGroupASweepCandidate(t *testing.T) {
+func TestEnumGroupRetainsNoMemberOfAPlainGroup(t *testing.T) {
 	const archive = "enum-group-plain.txtar"
 	in := inputOf(t, archive, Options{})
 
@@ -156,27 +154,5 @@ func TestEnumGroupLeavesTheUnreferencedMemberOfAPlainGroupASweepCandidate(t *tes
 	if len(found) != 0 {
 		t.Fatalf("EnumGroupDetector(%s) retained %v, want no exemption", archive,
 			exemptionRows(t, in.Symbols, vocab.EnumGroup, found))
-	}
-
-	// The class retained nothing on this fixture, so the sweep answers over the
-	// graph alone.
-	names := symbolNames(in.Symbols)
-	candidates := make(map[string]SweptCandidate)
-	for _, c := range SweepCandidates(t, in, roots.RootOptions{PublishedAPI: true}, nil) {
-		candidates[names[c.ID]] = c
-	}
-
-	write, held := candidates["ModeWrite"]
-	if !held {
-		t.Fatalf("Sweep(%s) reported no candidate for ModeWrite, want one; candidates %v",
-			archive, slices.Sorted(maps.Keys(candidates)))
-	}
-	if write.Relation != "reference-counting" || write.ProductionRefs != 0 || write.TestRefs != 0 {
-		t.Errorf("Sweep(%s) candidate ModeWrite = relation %s, production %d, test %d; want reference-counting, 0, 0",
-			archive, write.Relation, write.ProductionRefs, write.TestRefs)
-	}
-	if _, reported := candidates["ModeRead"]; reported {
-		t.Errorf("Sweep(%s) reported ModeRead as a candidate, want it live: one reference names it",
-			archive)
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
@@ -16,29 +15,6 @@ import (
 // names its own subject rather than leaving the framework to.
 const enumMemberSubject = "enum-member"
 
-// writeOnlySymbol reports a package-level variable or a struct field the counted
-// references store into and never read: at least one write and no reference of any
-// other kind, under the run's mode, so a read only a test file makes is no read in
-// a production run. The subject is a LIVE declaration (a write keeps it live in the
-// sweep), so the sweep's candidates are never reported here, and the mode and the
-// exemptions are the input's: an exemption on the subject is a read by a mechanism
-// no reference names, such as a marshaller, a template or a reflective lookup.
-func writeOnlySymbol(in *pass) ([]draft, error) {
-	if in.Merged == nil {
-		return nil, nil
-	}
-	var found []draft
-	for i := range in.Merged.Symbols {
-		symbol := &in.Merged.Symbols[i]
-		if u := in.writeOnly[symbol.ID]; u != nil {
-			if finding, reports := writeOnly(in, symbol, u); reports {
-				found = append(found, finding)
-			}
-		}
-	}
-	return found, nil
-}
-
 // writeOnly is the finding about one subject of the write-only kind.
 func writeOnly(in *pass, symbol *inventory.Symbol, u *uses) (draft, bool) {
 	read := " and never read"
@@ -48,45 +24,16 @@ func writeOnly(in *pass, symbol *inventory.Symbol, u *uses) (draft, bool) {
 	case u.testReads > 0:
 		read = " and read only from test files"
 	}
-	cascade := append(writeCascade(in, symbol), in.falling.named[symbol.ID]...)
+	cascade := writeCascade(in, symbol)
 	finding, names := in.finding(symbol.ID, vocab.WriteOnlySymbol, in.word(symbol.ID)+" "+symbol.Name+
 		" is written "+writeCount(len(u.writes))+read+cascadeClause(cascade))
 	if !names {
 		return draft{}, false
 	}
 	finding.TestOnly = u.production == 0 && u.test > 0
-	finding.Details.WritePositions = slices.Clone(u.writes)
+	finding.Details.WritePositions = distinctPositions(u.writes)
 	finding.testRead = u.testReads > 0
 	return finding, true
-}
-
-// WriteOnlyRetained is every exemption on a declaration the counted references store
-// into and never read: the exemption is a read, so it holds back the write-only
-// finding about a declaration the sweep judges live and lists nowhere else. One
-// symbol, class and detail is one record.
-func WriteOnlyRetained(in *Input) ([]exempt.Exemption, error) {
-	type fact struct {
-		id            inventory.SymbolID
-		class, detail string
-	}
-	a, err := classesOf(in)
-	if err != nil {
-		return nil, err
-	}
-	counted := writesAndReads(a)
-	seen := make(map[fact]bool)
-	var held []exempt.Exemption
-	for ix := range in.Exempt {
-		exemption := &in.Exempt[ix]
-		symbol := a.symbol(exemption.ID)
-		one := fact{id: exemption.ID, class: exemption.Class, detail: exemption.Detail}
-		if symbol == nil || seen[one] || !writeOnlySubject(a, symbol, counted[symbol.ID], nil) {
-			continue
-		}
-		seen[one] = true
-		held = append(held, *exemption)
-	}
-	return held, nil
 }
 
 // writeOnlySubject reports whether the counted references store into one
@@ -94,66 +41,12 @@ func WriteOnlyRetained(in *Input) ([]exempt.Exemption, error) {
 // nothing references leaves it a subject only beside a write from one something does.
 func writeOnlySubject(in *pass, symbol *inventory.Symbol, u *uses, exempted map[inventory.SymbolID]bool) bool {
 	switch {
-	case !writableSubject(in, symbol), exempted[symbol.ID], in.candidateOf(symbol.ID) != nil:
+	case !writableSubject(in, symbol), exempted[symbol.ID]:
 		return false
 	case u == nil, len(u.writes) == 0, u.reads > 0, u.deadReads > 0 && u.liveWrites == 0:
 		return false
 	}
 	return true
-}
-
-// unusedEnumMember reports a constant of an enumerated type (the enum-group
-// exemption's recognition) that nothing names, from any file. A member whose
-// deletion the exemption does not prove safe is retained by it and never reaches
-// this kind, and one only a test's evidence retains is the unused-declaration
-// kinds' ([pass.readOrWriteSubject]), which report no other member of an iota group.
-func unusedEnumMember(in *pass) ([]draft, error) {
-	referenced := in.referenced
-
-	var found []draft
-	for i := range in.Sweep.Candidates {
-		candidate := &in.Sweep.Candidates[i]
-		symbol := in.symbol(candidate.ID)
-		if symbol == nil || !in.enumMember(symbol) || !in.readOrWriteSubject(candidate, symbol) || referenced[candidate.ID] {
-			continue
-		}
-		message := "enumerated member " + symbol.Name + " of " + in.enumerated[candidate.ID] + " is named nowhere"
-		if in.Arriving[candidate.ID] {
-			message += "; its value may still arrive from a decoder or outside code, and deleting the name changes no behaviour"
-		}
-		finding, names := in.finding(candidate.ID, vocab.UnusedEnumMember, message)
-		if !names {
-			continue
-		}
-		finding.Symbol.Kind = enumMemberSubject
-		found = append(found, finding)
-	}
-	return found, nil
-}
-
-// unusedTypeParameter reports a type parameter of a function or a method that
-// neither the signature nor the body names. A type declaration's parameter is never
-// reported: a phantom parameter makes two instantiations distinct types while
-// naming it nowhere. One of a declaration the sweep judged dead falls with it. It
-// takes precedence over the unused-exported and unused-unexported kinds.
-func unusedTypeParameter(in *pass) ([]draft, error) {
-	referenced := in.referenced
-
-	var found []draft
-	for i := range in.Sweep.Candidates {
-		candidate := &in.Sweep.Candidates[i]
-		symbol := in.symbol(candidate.ID)
-		if symbol == nil || !in.typeParameterSubject(symbol) || referenced[candidate.ID] || in.deadParent(symbol) {
-			continue
-		}
-		finding, names := in.finding(candidate.ID, vocab.UnusedTypeParameter,
-			"type parameter "+symbol.Name+" is named in neither its signature nor its body")
-		if !names {
-			continue
-		}
-		found = append(found, finding)
-	}
-	return found, nil
 }
 
 // enumMember reports whether one declaration is a constant of an enumerated type,
@@ -303,6 +196,19 @@ func writableSubject(in *pass, symbol *inventory.Symbol) bool {
 	default:
 		return false
 	}
+}
+
+// distinctPositions is positions in order with each one kept once: two writes a
+// line directive renders at one position are one position of the report, which
+// lists a position once.
+func distinctPositions(positions []Position) []Position {
+	held := make([]Position, 0, len(positions))
+	for _, at := range positions {
+		if !slices.Contains(held, at) {
+			held = append(held, at)
+		}
+	}
+	return held
 }
 
 // writeCount spells how many positions write one declaration.

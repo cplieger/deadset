@@ -63,16 +63,19 @@ func TestRecordsResolveByCodeRefAndPath(t *testing.T) {
 	}
 }
 
-// A question's hold is a gap: Held reports it for the ref it holds.
+// A question's hold is a gap: Held reports it for the ref it holds and a
+// code one of its candidates carries, which a record of that code could match.
 func TestHeldNamesWhatAQuestionHolds(t *testing.T) {
 	t.Parallel()
 	f := newTF("go", "example.com/m/a", "linux/amd64")
 	held := f.node(pkgA + "#Held")
-	f.node(pkgA + "#Free")
+	f.cand(held, "DS1002")
+	f.cand(f.node(pkgA+"#Free"), "DS1002")
 	f.question(held)
 	r := solve(t, f)
-	if !r.Held(pkgA+"#Held") || r.Held(pkgA+"#Free") {
-		t.Errorf("Held = %t, %t, want true for the question's node only", r.Held(pkgA+"#Held"), r.Held(pkgA+"#Free"))
+	if !r.Held("DS1002", pkgA+"#Held") || r.Held("DS1002", pkgA+"#Free") || r.Held("DS1001", pkgA+"#Held") {
+		t.Errorf("Held = %t, %t, %t, want true for the question's node under its candidate's code only",
+			r.Held("DS1002", pkgA+"#Held"), r.Held("DS1002", pkgA+"#Free"), r.Held("DS1001", pkgA+"#Held"))
 	}
 }
 

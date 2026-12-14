@@ -49,8 +49,6 @@ type Loaded struct {
 	// Topology is what every configuration loaded, read once.
 	Topology *load.Topology
 
-	// Graph is the merged matrix as one graph over every configuration.
-	Graph  *liveness.Graph
 	Merged *liveness.Merged
 	Refs   map[inventory.SymbolID]string
 
@@ -67,7 +65,6 @@ type Loaded struct {
 	// Declared is the consumers the scope declared.
 	Declared       []scope.Module
 	TestFileRules  []inventory.TestFileRule
-	Unmatched      []roots.Unmatched
 	TypeErrorSkips []roots.TypeErrorSkip
 
 	// Unbuilt is every derived configuration the target does not build, which the
@@ -132,8 +129,6 @@ func Load(ctx context.Context, req *Request) (*Loaded, error) {
 	for i := range merged.Symbols {
 		l.Refs[merged.Symbols[i].ID] = merged.Symbols[i].Ref
 	}
-	l.Graph = liveness.Of(&merged)
-	l.Unmatched = merged.UnmatchedEverywhere()
 	return l, nil
 }
 

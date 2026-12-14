@@ -6,11 +6,9 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // The narrower visibilities a narrowing finding names, each the narrowest of the
@@ -168,26 +166,6 @@ func (in *pass) closed(symbol *inventory.Symbol) bool {
 	return !in.leftOutReaches(symbol) && (!in.importable(symbol) || in.consumersLoaded())
 }
 
-// narrowable reports whether one declaration is a subject of the two narrowing
-// kinds: an exported production declaration of a closed world that a reference names,
-// that the sweep found live, and that nothing beyond the reference set speaks for.
-// A type parameter, an interface method and a struct field never are: a caller
-// supplies a type argument by position, an interface method's exportedness is its
-// implementors' contract, and an encoder, a template or a reflective lookup names a
-// field by string where no reference does.
-func (n *narrowing) narrowable(symbol *inventory.Symbol) bool {
-	switch {
-	case !narrowableShape(symbol):
-		return false
-	case n.unnarrowable[symbol.ID]:
-		return false
-	case !n.in.closed(symbol), n.in.candidateOf(symbol.ID) != nil, symbol.TestSupport:
-		return false
-	default:
-		return n.named[symbol.ID] > 0
-	}
-}
-
 // narrowableShape reports whether one declaration's shape admits it to both
 // narrowing kinds' population: an exported declaration that is no type parameter, no
 // method an interface declares and no field of a struct.
@@ -198,77 +176,6 @@ func narrowableShape(symbol *inventory.Symbol) bool {
 	default:
 		return symbol.Exported
 	}
-}
-
-// subjects lists the declarations the two narrowing kinds judge, in the order the
-// inventory holds them.
-func (n *narrowing) subjects() []*inventory.Symbol {
-	var held []*inventory.Symbol
-	for i := range n.in.Merged.Symbols {
-		if symbol := &n.in.Merged.Symbols[i]; n.narrowable(symbol) {
-			held = append(held, symbol)
-		}
-	}
-	return held
-}
-
-// unnecessaryExport reports an exported declaration whose every reference is inside
-// the package that declares it, naming the narrower visibility they support: the
-// file, or the package. It reports only where the run loaded every reference that can
-// exist: a published package's only under a consumer set declared complete and
-// loaded whole, while a main package, an external test package and an internal tree
-// are closed.
-func unnecessaryExport(in *pass) ([]draft, error) {
-	if in == nil || in.Merged == nil || in.Sweep == nil {
-		return nil, nil
-	}
-	n := in.narrowed
-	subjects := n.subjects()
-	found := make([]draft, 0, len(subjects))
-	for _, symbol := range subjects {
-		visibility := ""
-		switch n.reach[symbol.ID] {
-		case scopeFile:
-			visibility = visibilityFile
-		case scopePackage:
-			visibility = visibilityPackage
-		case scopeModule, scopeOutside:
-			continue
-		}
-		if n.exposed[symbol.ID] >= scopeModule {
-			continue
-		}
-		message := "exported " + in.named(symbol.ID) +
-			" is referenced only inside the " + visibility + " that declares it"
-		if one, held := n.finding(symbol, vocab.UnnecessaryExport, visibility, message); held {
-			found = append(found, one)
-		}
-	}
-	return found, nil
-}
-
-// unnecessaryExposure reports an exported declaration of a package an importer
-// outside the module can name whose every reference is inside the target module, so
-// the declaration can move behind an internal boundary.
-//
-// It reports under the same closed-world precondition UnnecessaryExport does.
-func unnecessaryExposure(in *pass) ([]draft, error) {
-	if in == nil || in.Merged == nil || in.Sweep == nil {
-		return nil, nil
-	}
-	n := in.narrowed
-	subjects := n.subjects()
-	found := make([]draft, 0, len(subjects))
-	for _, symbol := range subjects {
-		if !in.importable(symbol) || n.reach[symbol.ID] != scopeModule || n.exposed[symbol.ID] >= scopeOutside {
-			continue
-		}
-		message := "exported " + in.named(symbol.ID) + " is referenced only inside this module"
-		if one, held := n.finding(symbol, vocab.UnnecessaryExposure, visibilityModule, message); held {
-			found = append(found, one)
-		}
-	}
-	return found, nil
 }
 
 // carrier is one declaration through which code reaches a type's values without
@@ -473,89 +380,17 @@ func (w *typeNameWalk) interfaceMembers(iface *types.Interface) {
 	}
 }
 
-// finding renders one finding of a narrowing kind.
-func (n *narrowing) finding(symbol *inventory.Symbol, code vocab.Code, visibility, message string) (draft, bool) {
-	one, held := n.in.finding(symbol.ID, code, message)
-	if !held {
-		return draft{}, false
-	}
-	one.TestOnly = n.fromTest[symbol.ID] == n.named[symbol.ID]
-	one.Details = Details{NarrowerVisibility: visibility}
-	return one, true
-}
-
-// unreachableExport reports an unused exported declaration of a package nothing
-// outside can import: a main package, an external test package, or a package under
-// an internal tree. Unimportability is a property of the package graph, so the kind
-// needs no consumer information, and its subject may be declared in a test file: an
-// exported declaration of an external test package, or an exported test-file
-// declaration nothing reaches, is in this population and no other.
-func unreachableExport(in *pass) ([]draft, error) {
-	if in == nil || in.Sweep == nil {
-		return nil, nil
-	}
-	var found []draft
-	for i := range in.Sweep.Candidates {
-		candidate := &in.Sweep.Candidates[i]
-		symbol := in.symbol(candidate.ID)
-		if symbol == nil || !in.unreachableExport(candidate, symbol) {
-			continue
-		}
-		one, held := in.finding(candidate.ID, vocab.UnreachableExport,
-			unreachableMessage(in, candidate))
-		if !held {
-			continue
-		}
-		found = append(found, one)
-	}
-	return found, nil
-}
-
-// unreachableExport reports whether one candidate is this kind's population: the
-// unused-exported population of a package nothing outside can import. Every arm is
-// the unused-declaration rule's own, in its order, yielding the candidate to the
-// kind that makes the more specific claim, so one declaration is reported once.
-func (in *pass) unreachableExport(candidate *liveness.Candidate, symbol *inventory.Symbol) bool {
-	switch {
-	case !symbol.Exported:
-		return false
-	case candidate.UnreferencedTest:
-		return in.unreferencedTestExport(candidate, symbol)
-	case in.importable(symbol), candidate.TestOfDeadCode, symbol.InTestFile:
-		return false
-	case in.deadParent(symbol):
-		return false
-	case interfaceDeclaration(symbol.Kind), in.readOrWriteSubject(candidate, symbol):
-		return false
-	case candidate.ProductionRefs == 0 && in.deprecated[candidate.ID]:
-		return false
-	case testKept(candidate):
-		return false
-	default:
-		return !member(symbol.Kind)
-	}
-}
-
-// unreferencedTestExport reports whether an exported test-file declaration nothing
-// reaches is this kind's population, whatever its package: no other program compiles
-// a test file, so its export reaches nobody.
-func (in *pass) unreferencedTestExport(candidate *liveness.Candidate, symbol *inventory.Symbol) bool {
-	return !member(symbol.Kind) && !interfaceDeclaration(symbol.Kind) && !in.deadParent(symbol) &&
-		!in.readOrWriteSubject(candidate, symbol)
-}
-
 // unreachableMessage is what one unreachable-export finding says, in the reader's
 // words: what the subject is, what the analysis found about its references, and why
 // its export reaches nobody.
 //
-// The relation decides the middle clause. A candidate found by reference counting has
-// no reference at all; one found by reachability has references, every one of them
-// from a declaration that is itself dead.
-func unreachableMessage(in *pass, candidate *liveness.Candidate) string {
+// The middle clause says whether it has no reference at all or, where reached,
+// references every one of which a dead declaration makes.
+func unreachableMessage(in *pass, id inventory.SymbolID, reached bool) string {
 	found := "has no reference in the target"
-	if candidate.Relation == liveness.Reachability {
+	if reached {
 		found = "is referenced only from declarations that are themselves dead"
 	}
-	return "exported " + in.named(candidate.ID) + " " + found +
+	return "exported " + in.named(id) + " " + found +
 		", and nothing outside can import the package that declares it"
 }

@@ -504,22 +504,6 @@ func TestReferencesRecordsEveryImportOfATargetPackageFromTheImportingFile(t *tes
 	}
 }
 
-func TestReferencesLeavesTheCandidateSetToTheDeclarations(t *testing.T) {
-	t.Parallel()
-	a := analyze(t, "imports.txtar")
-	kinds := a.kinds()
-
-	// The import edges reach a package symbol, and a package is not a subject of
-	// either relation, so a package every file imports and a package no file
-	// imports are alike to the sweep: what the rule added is an edge for the file
-	// and package kinds to read, not a change to what is reported.
-	for _, c := range New(a.symbols, a.refs, nil).Sweep(&SweepPolicy{}).Candidates {
-		if kind := kinds[c.ID]; kind == inventory.KindPackage || kind == inventory.KindFile {
-			t.Errorf("Sweep over imports.txtar reported the %s %s, want only declarations", kind, a.name(c.ID))
-		}
-	}
-}
-
 // comparisonsPackage is the prefix every reference of the comparison fixture's one
 // package carries.
 const comparisonsPackage = "go://example.com/comparisons#"

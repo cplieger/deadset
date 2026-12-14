@@ -118,15 +118,6 @@ type origin struct {
 	source sourceKind
 }
 
-// String renders the origin as the provenance value the Contract declares:
-// default, or the source, a colon, a space and the file or flag.
-func (o origin) String() string {
-	if o.source == sourceDefault {
-		return string(sourceDefault)
-	}
-	return string(o.source) + ": " + o.Label
-}
-
 // Provenance maps a setting's dotted path to the origin that supplied it. A
 // section holds no value of its own and has no entry; the severity object
 // carries one entry per code it names, or the entry severity alone when it is

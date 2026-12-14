@@ -55,7 +55,7 @@ func loadScope(ctx context.Context, doc scope.Document, c Configuration) (Result
 	if err != nil {
 		return Result{}, err
 	}
-	return Load(ctx, top, &c)
+	return NewMatrix(top).Load(ctx, &c)
 }
 
 // loadFixture loads the testdata module named by dir under the host

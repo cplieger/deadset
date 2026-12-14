@@ -44,7 +44,7 @@ func (r *Result) resolveRecords() {
 	for _, rec := range c.records {
 		m := mark{
 			reason: rec.reason, text: rec.ref, mechanism: rec.mechanism, path: rec.path,
-			record: rec.index, frag: -1, codesAt: len(c.ints), codesN: 1,
+			record: rec.index, frag: -1, codesAt: len(c.ints), codesN: 1, written: -1,
 		}
 		c.ints = append(c.ints, rec.code)
 		if vocab.Code(c.str[rec.code].Value).Subject() == vocab.SubjectDeclaration {
@@ -114,12 +114,17 @@ func (r *Result) recordNamed(rec *record) []int {
 // Mark is one suppression record as the core holds it: what the directive,
 // entry or row says, and the public refs of what it binds.
 type Mark struct {
-	Codes     []string
 	Text      string
 	Mechanism string
 	Reason    string
 	Path      string
-	Bound     []string
+	// Written is where a front end's directive is written (graph.Mark's
+	// Written), empty where the front end names no such place.
+	Written string
+	Codes   []string
+	Bound   []string
+	// Withholds is every candidate the mark withholds in the marked view.
+	Withholds []int
 	// Record is the host's index of the ignore entry or baseline row the mark
 	// stands for, -1 for a front end's directive.
 	Record int
@@ -130,15 +135,20 @@ type Mark struct {
 
 // Marks is every mark of the run, the front ends' in fragment order, then
 // the host's records in the order given; Bound names each node's ref once,
-// a bound candidate's node standing for it.
+// a bound candidate's node standing for it where the mark binds no node.
 func (r *Result) Marks() []Mark {
 	c := r.c
 	out := make([]Mark, 0, len(c.marks))
-	for _, m := range c.marks {
+	withholds := r.boundByMark()
+	for i, m := range c.marks {
 		mk := Mark{
 			Text: c.str[m.text].Value, Mechanism: c.str[m.mechanism].Value, Reason: c.str[m.reason].Value,
 			Path: c.str[m.path].Value, Record: m.record, Line: m.line, Column: m.column, Exact: m.exact,
 		}
+		if m.written >= 0 {
+			mk.Written = c.str[m.written].Value
+		}
+		mk.Withholds = withholds[i]
 		for _, code := range c.ints[m.codesAt : m.codesAt+m.codesN] {
 			mk.Codes = append(mk.Codes, c.str[code].Value)
 		}
@@ -146,8 +156,10 @@ func (r *Result) Marks() []Mark {
 		for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
 			bound[r.Ref(n).Value] = true
 		}
-		for _, k := range c.ints[m.candsAt : m.candsAt+m.candsN] {
-			bound[r.Ref(c.cands[k].node).Value] = true
+		if m.nodesN == 0 {
+			for _, k := range c.ints[m.candsAt : m.candsAt+m.candsN] {
+				bound[r.Ref(c.cands[k].node).Value] = true
+			}
 		}
 		mk.Bound = slices.Sorted(maps.Keys(bound))
 		out = append(out, mk)
@@ -156,11 +168,23 @@ func (r *Result) Marks() []Mark {
 }
 
 // Held reports whether a question or a lost reading holds a node carrying
-// ref: a gap in the analysis, so a record on it is dormant.
-func (r *Result) Held(ref string) bool {
+// ref that has a candidate of code, or any held node for a part code, whose
+// parts an unread body may hold: a gap in the analysis, so a record of that
+// code on it is dormant, where a record of a code no candidate of the node
+// carries can never match.
+func (r *Result) Held(code, ref string) bool {
+	part := vocab.Code(code).Subject() == vocab.SubjectPart
 	for _, n := range r.Nodes(graph.Text(ref)) {
-		if r.tier[n*nfacts+factHeld] <= tierExemption {
+		if r.tier[n*nfacts+factHeld] > tierExemption {
+			continue
+		}
+		if part {
 			return true
+		}
+		for i := range r.c.cands {
+			if k := &r.c.cands[i]; k.node == n && r.c.str[k.code].Value == code {
+				return true
+			}
 		}
 	}
 	return false

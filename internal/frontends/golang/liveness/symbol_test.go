@@ -65,7 +65,7 @@ func loadDirUnder(ctx context.Context, sink failureSink, dir string, c load.Conf
 	if err != nil {
 		sink.Fatalf("Setup: scope.ForDir(%s): %v", dir, err)
 	}
-	result, err := load.Load(ctx, testsupport.Topology(ctx, sink, doc), &c)
+	result, err := load.NewMatrix(testsupport.Topology(ctx, sink, doc)).Load(ctx, &c)
 	if err != nil {
 		sink.Fatalf("Setup: load.Load(%s, %s): %v", dir, c.ID, err)
 	}

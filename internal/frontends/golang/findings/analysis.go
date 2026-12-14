@@ -11,7 +11,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -21,15 +20,12 @@ import (
 type pass struct {
 	*Input
 
-	symbols    map[inventory.SymbolID]*inventory.Symbol
-	candidates map[inventory.SymbolID]*liveness.Candidate
-	components map[inventory.SymbolID]int // each member's component, by its place in the sweep's order
-	retained   map[inventory.SymbolID]bool
-	byRef      map[string]inventory.SymbolID
-	shared     map[string][]inventory.SymbolID // every declaration of a reference two or more declare
-	mains      map[string]bool                 // by [pass.packageKey]
-	dirs       map[string][]string             // each import path's target-relative package directories
-	children   map[inventory.SymbolID][]inventory.SymbolID
+	symbols  map[inventory.SymbolID]*inventory.Symbol
+	byRef    map[string]inventory.SymbolID
+	shared   map[string][]inventory.SymbolID // every declaration of a reference two or more declare
+	mains    map[string]bool                 // by [pass.packageKey]
+	dirs     map[string][]string             // each import path's target-relative package directories
+	children map[inventory.SymbolID][]inventory.SymbolID
 
 	// unlinked is every package no build links in any configuration that loads it,
 	// by [pass.packageKey], unanalysed every unit by its target-relative
@@ -62,32 +58,19 @@ type pass struct {
 	// configurations compile counts its literals once.
 	seenLiterals map[inventory.Offset]bool
 	interfaces   *interfaceFacts
-	fixed        map[inventory.SymbolID]bool          // [readFixed]
-	exempted     map[inventory.SymbolID]bool          // every declaration of Exempt
-	unused       map[vocab.Code][]*liveness.Candidate // [unusedByCode]
-	referenced   map[inventory.SymbolID]bool          // every declaration any reference of any file names
-	unheld       map[inventory.SymbolID]bool          // [unheldDeclarations]
+	fixed        map[inventory.SymbolID]bool // [readFixed]
+	exempted     map[inventory.SymbolID]bool // every declaration of Exempt
+	referenced   map[inventory.SymbolID]bool // every declaration any reference of any file names
+	unheld       map[inventory.SymbolID]bool // [unheldDeclarations]
 	counted      map[inventory.SymbolID]*uses
 	writeOnly    map[inventory.SymbolID]*uses // the write-only kind's subjects
-	falling      *annotationFalls
 	narrowed     *narrowing
 	intra        *intrafunc
-	listed       map[int][]positioned        // each dead component's member listing, where the run lists them in full
 	skipped      map[inventory.SymbolID]bool // every declaration a type error skipped
-
-	// dialed is the dials' answer over the pass's findings, empty until [pass.dial]
-	// gives it.
-	dialed *dialed
-
-	swept []liveness.Component
 
 	// configurations is every configuration of the run, and unlisted each one whose
 	// load leaves a command unread ([load.Result.Unlisted]).
 	configurations, unlisted inventory.ConfigSet
-
-	// withdrawnMarks marks the pass over the sweep with every mark withdrawn
-	// ([pass.withdrawn]), which reports a member of a dead container on its own.
-	withdrawnMarks bool
 }
 
 // classesOf is the facts the reachability class reads, which need no sweep, read
@@ -96,9 +79,6 @@ func classesOf(in *Input) (*pass, error) {
 	a := &pass{
 		Input:      in,
 		symbols:    make(map[inventory.SymbolID]*inventory.Symbol),
-		candidates: make(map[inventory.SymbolID]*liveness.Candidate),
-		components: make(map[inventory.SymbolID]int),
-		retained:   make(map[inventory.SymbolID]bool),
 		byRef:      make(map[string]inventory.SymbolID),
 		shared:     make(map[string][]inventory.SymbolID),
 		mains:      make(map[string]bool),
@@ -113,7 +93,6 @@ func classesOf(in *Input) (*pass, error) {
 		leftOutImported: make(map[string]bool),
 	}
 	a.holdInventory(in.Merged)
-	a.holdSweep(in.Sweep)
 	var held packageFacts
 	if err := each(in.Per, func(config int, one *Configured) error {
 		a.readPackages(one, &held)
@@ -170,9 +149,6 @@ func newPass(in *Input) (*pass, error) {
 			a.skipped[id] = true
 		}
 	}
-	a.dialed = &dialed{}
-	a.falling = writeFalls(a)
-	a.unused = unusedByCode(a)
 	a.narrowed = newNarrowing(a)
 	a.intra = newIntrafunc(a)
 	a.cascades = newCascades(a)
@@ -181,12 +157,6 @@ func newPass(in *Input) (*pass, error) {
 		return nil, err
 	}
 	a.intra.settle()
-	if in.Config != nil && in.Config.Reporters.CascadeFull {
-		a.listed = make(map[int][]positioned, len(a.swept))
-		for at := range a.swept {
-			a.listed[at] = a.listing(a.swept[at].Members)
-		}
-	}
 	return a, nil
 }
 
@@ -221,16 +191,6 @@ func (in *pass) readBodies(config int, one *Configured) error {
 	return nil
 }
 
-// component is the dead component one declaration is a member of with its place in
-// the sweep's order, and nil where none holds it.
-func (in *pass) component(id inventory.SymbolID) (c *liveness.Component, at int) {
-	at, held := in.components[id]
-	if !held {
-		return nil, -1
-	}
-	return &in.swept[at], at
-}
-
 // holdInventory keys every declaration of the matrix inventory by its identifier,
 // and by its reference for an edge or a part's subject, which names no identifier.
 // Two declarations share one reference where one is blank, both are init functions
@@ -255,27 +215,6 @@ func (in *pass) holdInventory(merged *liveness.Merged) {
 		default:
 			in.shared[symbol.Ref] = append(in.shared[symbol.Ref], symbol.ID)
 		}
-	}
-}
-
-// holdSweep keys the sweep's answers by declaration: the candidates, the dead
-// component each member belongs to, and the symbols an exemption held back.
-func (in *pass) holdSweep(swept *liveness.Result) {
-	if swept == nil {
-		return
-	}
-	for i := range swept.Candidates {
-		in.candidates[swept.Candidates[i].ID] = &swept.Candidates[i]
-	}
-	in.swept = swept.Components
-	for i := range swept.Components {
-		for _, member := range swept.Components[i].Members {
-			in.components[member] = i
-		}
-	}
-	for ix := range swept.Retained {
-		exemption := &swept.Retained[ix]
-		in.retained[exemption.ID] = true
 	}
 }
 
@@ -435,12 +374,6 @@ func (in *pass) container(symbol *inventory.Symbol) *inventory.Symbol {
 		return nil
 	}
 	return in.symbols[symbol.Parents[0]]
-}
-
-// candidateOf is the sweep's candidate for one declaration, or nil where the sweep
-// judged the declaration live.
-func (in *pass) candidateOf(id inventory.SymbolID) *liveness.Candidate {
-	return in.candidates[id]
 }
 
 // skips reports whether a type error skipped the declaration one finding's subject

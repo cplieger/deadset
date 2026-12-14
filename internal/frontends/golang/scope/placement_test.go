@@ -19,7 +19,7 @@ import (
 const moduleRoot = "../../../.."
 
 // frontEndDirs are the directories, relative to [moduleRoot], of the Go front end.
-var frontEndDirs = []string{"internal/frontends/golang", "cmd/deadset-go"}
+var frontEndDirs = []string{"internal/frontends/golang"}
 
 // placedHere are the directories, relative to [moduleRoot], whose files may place a
 // path themselves: this package, the one resolver, and the test support the suites

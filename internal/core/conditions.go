@@ -2,6 +2,7 @@ package core
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -265,17 +266,19 @@ func (r *Result) finding(i int) Finding {
 // one site, the occurrences of a declaration several configurations read,
 // stand for the others: each view publishes it only where it publishes
 // every occurrence, at the lowest confidence any of them reads. It returns
-// each candidate's head.
+// each candidate's head. Two declarations a line directive renders at one
+// site are told apart by where their nodes are written.
 func (r *Result) fold(out []Finding) []int {
 	type site struct {
 		code, ref, path string
 		line, column    uint32
+		written         span
 	}
 	first := map[site]int{}
 	heads := make([]int, len(out))
 	for i := range out {
 		f := &out[i]
-		key := site{f.Code, cmp.Or(r.PartRef(f.Candidate), f.Ref.Value), f.Path, f.Line, f.Column}
+		key := site{f.Code, cmp.Or(r.PartRef(f.Candidate), f.Ref.Value), f.Path, f.Line, f.Column, r.writtenAt(r.c.cands[f.Candidate].node)}
 		h, ok := first[key]
 		if !ok {
 			first[key], heads[i] = i, i
@@ -286,6 +289,15 @@ func (r *Result) fold(out []Finding) []int {
 		out[h].Marked = out[h].Marked && f.Marked
 	}
 	return heads
+}
+
+// writtenAt is node n's first span, where its declaration is written, and
+// the zero span for a node with none.
+func (r *Result) writtenAt(n int) span {
+	if nd := &r.c.nodes[n]; nd.spanN > 0 {
+		return r.c.spans[nd.spanAt]
+	}
+	return span{}
 }
 
 // testsOfDeadCode withholds, in each view that publishes a DS1103 finding,
@@ -336,8 +348,19 @@ func (r *Result) fallsWithOwner(k *cand) bool {
 // whose finding the ref of a node it binds names: a declaration a function
 // body makes is reported under its enclosing declaration's ref.
 func (r *Result) markBound() map[int]bool {
-	c := r.c
 	bound := map[int]bool{}
+	for _, each := range r.boundByMark() {
+		for _, k := range each {
+			bound[k] = true
+		}
+	}
+	return bound
+}
+
+// boundByMark is, per mark in mark order, the candidates it withholds in the
+// marked view ([Result.markBound]), in candidate order.
+func (r *Result) boundByMark() [][]int {
+	c := r.c
 	byNode, named := map[int][]int{}, map[int][]int{}
 	for i := range c.cands {
 		byNode[c.cands[i].node] = append(byNode[c.cands[i].node], i)
@@ -349,24 +372,33 @@ func (r *Result) markBound() map[int]bool {
 			}
 		}
 	}
-	for _, m := range c.marks {
+	out := make([][]int, len(c.marks))
+	for i := range c.marks {
+		m := &c.marks[i]
+		bound := map[int]bool{}
 		for _, k := range c.ints[m.candsAt : m.candsAt+m.candsN] {
 			bound[k] = true
 		}
 		if m.exact {
-			r.bindExact(&m, byNode, named, bound)
+			r.bindExact(m, byNode, named, bound)
 		}
+		out[i] = slices.Sorted(maps.Keys(bound))
 	}
-	return bound
+	return out
 }
 
 // bindExact adds to bound each candidate of exact mark m's codes on the
-// nodes it binds, or named, by its ref detail, by one of their refs.
+// nodes it binds, or, for a front end's mark, named by its ref detail by one
+// of their refs; a host record names those by its path ([Result.recordNamed]).
 func (r *Result) bindExact(m *mark, byNode, named map[int][]int, bound map[int]bool) {
 	c := r.c
 	codes := c.ints[m.codesAt : m.codesAt+m.codesN]
 	for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
-		for _, k := range slices.Concat(byNode[n], named[c.nodes[n].ref]) {
+		byRef := named[c.nodes[n].ref]
+		if m.record >= 0 {
+			byRef = nil
+		}
+		for _, k := range slices.Concat(byNode[n], byRef) {
 			if len(codes) == 0 || slices.Contains(codes, c.cands[k].code) {
 				bound[k] = true
 			}

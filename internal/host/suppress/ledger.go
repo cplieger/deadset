@@ -73,9 +73,10 @@ type Dials struct {
 	Allows func(code vocab.Code) bool
 
 	// Held reports whether a question or a lost reading holds the declaration
-	// a record bound, nil where nothing does: a gap in the analysis, so a
-	// record on it that claims no finding is dormant.
-	Held func(bound string) bool
+	// a record bound with a candidate of the record's code, nil where nothing
+	// does: a gap in the analysis, so the record claiming no finding is
+	// dormant.
+	Held func(code, bound string) bool
 
 	// Rooted reports whether the rooted gate withholds every finding of code
 	// about the declaration a record bound, nil where no gate applies.
@@ -148,7 +149,7 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		}
 	}
 	if len(claimed) == 0 {
-		if record.Bound != "" && (dials.Allows(record.Code) || dials.Held != nil && dials.Held(record.Bound) || dials.Rooted != nil && dials.Rooted(record.Code, record.Bound)) {
+		if record.Bound != "" && (dials.Allows(record.Code) || dials.Held != nil && dials.Held(string(record.Code), record.Bound) || dials.Rooted != nil && dials.Rooted(record.Code, record.Bound)) {
 			return dormant
 		}
 		return stale
@@ -165,8 +166,8 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 }
 
 // pairs reports whether a record names a finding under a code its mechanism
-// can name. A directive names what is written in its own file: a finding about
-// the declaration it bound or a part of it, or one carrying that declaration's
+// can name. A directive names a finding its front end bound it to, about the
+// declaration it bound or a part of it, or one carrying that declaration's
 // reference. An entry or a row names what a finding reports, its reference, or
 // a part's holder's, and its path; where it resolved to several declarations,
 // a finding about one of them is that declaration's record's alone.
@@ -176,7 +177,7 @@ func pairs(record *Record, bound []string, found *Finding) bool {
 	}
 	owners := found.owners()
 	if record.Mechanism == Inline {
-		return record.Bound != "" && slices.Contains(owners, record.Bound) && record.Site.File == found.File
+		return record.Bound != "" && slices.Contains(owners, record.Bound) && slices.Contains(record.Claims, found.ID)
 	}
 	if record.Path != found.Path || record.Symbol != found.Ref && (found.Holder == "" || record.Symbol != found.Holder) {
 		return false

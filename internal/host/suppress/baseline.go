@@ -1,6 +1,7 @@
 package suppress
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -111,10 +112,19 @@ func WriteBaseline(w io.Writer, recorded []Recorded, p Provenance, others []Entr
 	}
 	slices.SortStableFunc(rows, func(a, b wireRow) int { return cmp.Compare(schemeOf(a.Symbol), schemeOf(b.Symbol)) })
 
-	encoder := json.NewEncoder(w)
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
 	if err := encoder.Encode(wireBaseline{Description: baselineDescription, Baseline: rows}); err != nil {
+		return fmt.Errorf("suppress: write %s: %w", BaselineFileName, err)
+	}
+	// A row the reader refuses (a path holding a C0 control) would refuse every
+	// later run, so the document is written only when it reads back.
+	if _, err := ReadBaseline(out.Bytes()); err != nil {
+		return fmt.Errorf("suppress: write %s: the document would not read back: %v", BaselineFileName, err)
+	}
+	if _, err := w.Write(out.Bytes()); err != nil {
 		return fmt.Errorf("suppress: write %s: %w", BaselineFileName, err)
 	}
 	return nil

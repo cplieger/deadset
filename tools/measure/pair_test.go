@@ -98,7 +98,8 @@ func pairTree(version, writer string) map[string]string {
 // release builds it: its host carries the tag, its pack the tag's version, and
 // a rebuild from a clone gives the same bytes. A pack writing another identity
 // than the host's is refused, and a tree whose package names a version is
-// built from its archive as before, its host unstamped.
+// built from its archive as before, its host unstamped. A tree with no Go
+// analyzer of its own is a pair whose host writes the report on stdout.
 func TestAPairOfAPlaceholderTagCarriesTheTagOnBothHalves(t *testing.T) {
 	base := t.TempDir()
 	origin := filepath.Join(base, "origin")
@@ -114,6 +115,9 @@ func TestAPairOfAPlaceholderTagCarriesTheTagOnBothHalves(t *testing.T) {
 			}
 			write(t, filepath.Join(origin, name), text)
 			git(t, origin, "add", name)
+		}
+		if c.tag == "v1.2.5" {
+			git(t, origin, "rm", "-q", "cmd/deadset-go/main.go")
 		}
 		git(t, origin, "commit", "-q", "-m", c.tag)
 		git(t, origin, "tag", c.tag)
@@ -149,6 +153,18 @@ func TestAPairOfAPlaceholderTagCarriesTheTagOnBothHalves(t *testing.T) {
 	}
 	if info, err = buildinfo.ReadFile(filepath.Join(dir, "bin", "deadset")); err != nil || info.Main.Version != "(devel)" {
 		t.Errorf("the v1.2.5 host is stamped %v, %v, want (devel) from its archive", info, err)
+	}
+	for tag, want := range map[string]string{"v1.2.3": "run-dir", "v1.2.5": "stdout"} {
+		var manifest pairManifest
+		data, err := os.ReadFile(filepath.Join(base, "pair-"+tag, "manifest.json"))
+		if err == nil {
+			err = json.Unmarshal(data, &manifest)
+		}
+		_, hasGo := manifest.Names["go"]
+		if err != nil || manifest.Invocation != want || hasGo != (want == "run-dir") {
+			t.Errorf("the %s pair records invocation %q and names %v (%v), want %s with a Go analyzer only for run-dir",
+				tag, manifest.Invocation, manifest.Names, err, want)
+		}
 	}
 }
 

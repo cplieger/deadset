@@ -33,9 +33,7 @@ var readsOfRequiresAndReplaces = map[string]string{
 func TestOnlyTheModuleGraphDecidesWhatAModuleBuildsAgainst(t *testing.T) {
 	t.Parallel()
 	module := moduleRootOf(t)
-	for _, dir := range []string{"internal/frontends/golang", "cmd/deadset-go"} {
-		walkGoFiles(t, module, filepath.Join(module, dir))
-	}
+	walkGoFiles(t, module, filepath.Join(module, "internal/frontends/golang"))
 }
 
 func walkGoFiles(t *testing.T, module, under string) {

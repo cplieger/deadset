@@ -798,8 +798,14 @@ func (f *fragmentBuilder) Mark(m *Mark) error {
 	if err := f.names("mark", "code", m.Codes...); err != nil {
 		return err
 	}
+	if m.Written != nil {
+		if err := f.name("mark", "written", *m.Written); err != nil {
+			return err
+		}
+	}
 	m2 := *m
 	m2.Codes, m2.Nodes, m2.Candidates = slices.Clone(m.Codes), slices.Clone(m.Nodes), slices.Clone(m.Candidates)
+	m2.Written = clonePtr(m.Written)
 	f.built.Marks = append(f.built.Marks, m2)
 	f.counts.Marks++
 	return nil

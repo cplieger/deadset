@@ -293,7 +293,7 @@ func TestTheCanonicalEncodingIsPinned(t *testing.T) {
 	if !bytes.Equal(got, bytes.TrimSuffix(want, []byte("\n"))) {
 		t.Errorf("canonical encoding\n%s\nwant\n%s", got, want)
 	}
-	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "27af9f1134d286ae02d9ed0fcfcab836ccb07888f8a78f4678d8cb03ce5f6f53" {
+	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "bbf4cd2d758e5d9770afbf557f1ca53cf0bff49a3de1147d31eedeff6b25c7a0" {
 		t.Errorf("digest %x", digest)
 	}
 }
@@ -687,6 +687,24 @@ func TestABuilderKeepsTheReportItems(t *testing.T) {
 
 // A declared consumer's reading is loaded with no fragment of its own: its
 // uses may arrive as roots of target nodes.
+// Two directives a line directive renders at one position are two marks
+// where each names where it is written.
+func TestTwoMarksOnePositionRendersAreTwoRecords(t *testing.T) {
+	t.Parallel()
+	f := sample(append(append([]string(nil), sampleNames...), "a.go@10", "b.go@10"))
+	second := f.marks[0]
+	first, other := Name(len(sampleNames)), Name(len(sampleNames)+1)
+	f.marks[0].Written, second.Written = &first, &other
+	f.marks = append(f.marks, second)
+	g, err := send(t, f, 4)
+	if err != nil {
+		t.Fatalf("send(two marks written apart) = %v, want both kept", err)
+	}
+	if got := len(g.Fragments[0].Marks); got != 2 {
+		t.Errorf("the fragment holds %d marks, want 2", got)
+	}
+}
+
 func TestAConsumerReadingNeedsNoFragment(t *testing.T) {
 	t.Parallel()
 	b := newBuilder()

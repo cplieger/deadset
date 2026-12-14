@@ -89,8 +89,8 @@ func TestStaleMessageNamesTheRecordThatMatchesAFindingBeside(t *testing.T) {
 	would[4].Confidence = vocab.Possible
 	decl := would[0].Decl
 	records := []Record{
-		record(vocab.UnusedUnexported, ref, decl, Inline, 2),
-		record(vocab.UnusedExported, ref, decl, Inline, 2),
+		claiming(record(vocab.UnusedUnexported, ref, decl, Inline, 2), would[0]),
+		claiming(record(vocab.UnusedExported, ref, decl, Inline, 2), would[0]),
 		record(vocab.UnreachableExport, ref, decl, Ignore, 1),
 		record(vocab.TestOnlyUse, ref, decl, Baseline, 1),
 		record(vocab.DeprecatedUnused, ref, decl, Baseline, 2),

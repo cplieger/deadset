@@ -442,7 +442,7 @@ func TestLoadDropsAWorkspaceReaderWhoseModuleFileOnlyTheToolchainReads(t *testin
 		t.Fatal(err)
 	}
 
-	got, err := Load(t.Context(), top, new(HostConfiguration()))
+	got, err := NewMatrix(top).Load(t.Context(), new(HostConfiguration()))
 	if err != nil {
 		t.Fatalf("Load(a workspace whose reader's module file cannot be read) = _, %v, want no error", err)
 	}
@@ -549,7 +549,7 @@ func TestDiscoverRefusesATargetHoldingNoProgramAsNoProgram(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := writeTree(t, files)
 			_, err := Discover(t.Context(), scope.Document{Target: scope.Module{Path: root}})
-			failures := failure.Of(err)
+			failures := failuresOf(err)
 			if err == nil || !failure.Setup(err) || failures[0].Class != vocab.SetupNoProgram {
 				t.Errorf("Discover(%s) = %v, want the setup failure %s", name, err, vocab.SetupNoProgram)
 			}
@@ -686,7 +686,7 @@ func TestALoadWithNoGoCommandOnPathEndsTheRunAsMissingToolchain(t *testing.T) {
 	top := discovered(t, fixtureScope(t, "clean"))
 	searched := sandbox.Dir(t)
 	t.Setenv("PATH", searched)
-	_, err := Load(t.Context(), top, new(HostConfiguration()))
+	_, err := NewMatrix(top).Load(t.Context(), new(HostConfiguration()))
 	held, ok := errors.AsType[*failure.Error](err)
 	if !ok || held.Failures[0].Class != vocab.RunMissingToolchain {
 		t.Fatalf("Load with no go command on PATH = %v, want the run failure %s", err, vocab.RunMissingToolchain)

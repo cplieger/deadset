@@ -56,6 +56,9 @@ func (l *Loaded) notes() ([]report.Note, error) {
 	return notes, nil
 }
 
+// rootsPatternsSetting is the setting the configured roots are resolved under.
+const rootsPatternsSetting = "roots.patterns"
+
 // unlistedNotes is one note per configuration whose toolchain refused to list a
 // command a loaded module holds, naming each one's directory ([load.Result.Unlisted]).
 func (l *Loaded) unlistedNotes() []report.Note {

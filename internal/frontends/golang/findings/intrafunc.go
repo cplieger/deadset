@@ -359,10 +359,8 @@ func comparePositions(a, b Position) int {
 // findings is the draft of every part each configuration that compiled its file
 // found, in position order: a part one configuration finds and another that
 // compiles the same file does not is no subject. The file is the one written, so a
-// line directive moving a part's position elsewhere does not drop it. A part of a
-// declaration the sweep judged dead is reported beside the declaration's own
-// finding, a part is never pending, and a declaration of test code nothing
-// references is the exception unjudged states.
+// line directive moving a part's position elsewhere does not drop it. Every part
+// is sent: the core withholds a part of test code whose declaration is dead.
 func (g *intrafunc) findings(held *parts) []draft {
 	slices.SortFunc(held.order, func(a, b partKey) int {
 		return cmp.Or(comparePositions(held.keyed[a].draft.Position, held.keyed[b].draft.Position),
@@ -372,24 +370,12 @@ func (g *intrafunc) findings(held *parts) []draft {
 	for _, at := range held.order {
 		one := held.keyed[at]
 		symbol := g.in.symbol(one.draft.decl)
-		if symbol == nil || g.unjudged(symbol, one.draft.decl) || one.found != g.compiled[one.file] {
+		if symbol == nil || one.found != g.compiled[one.file] {
 			continue
 		}
 		found = append(found, one.draft)
 	}
 	return found
-}
-
-// unjudged reports whether one declaration of test code is outside the reach of
-// the intra-function kinds: a declaration of test code is judged while test code
-// references it, and one nothing references, which the production sweep cannot
-// judge either, has none of its parts reported.
-func (g *intrafunc) unjudged(symbol *inventory.Symbol, id inventory.SymbolID) bool {
-	candidate := g.in.candidateOf(id)
-	if candidate == nil || (!symbol.InTestFile && !symbol.TestSupport) {
-		return false
-	}
-	return candidate.TestRefs == 0 || candidate.UnreferencedTest
 }
 
 // walked is one function the run compiled: its declaration, the type information

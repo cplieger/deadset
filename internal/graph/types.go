@@ -577,6 +577,7 @@ type FindingDetails struct {
 	Replacement        string              `json:"replacement,omitzero"`
 	Implementations    []report.Positioned `json:"implementations,omitempty"`
 	WritePositions     []report.Position   `json:"write_positions,omitempty"`
+	RemovesLastUseOf   []string            `json:"removes_last_use_of,omitempty"`
 }
 
 // Question is an unanswered semantic question holding what it could reach.
@@ -596,6 +597,10 @@ type Unread struct {
 
 // Mark is an inline suppression directive and what it binds.
 type Mark struct {
+	// Written names where the directive is written, in a spelling that
+	// tells apart two directives a line directive renders at one Record; a
+	// front end with no line directives leaves it nil.
+	Written    *Name    `json:"written,omitempty"`
 	Codes      []Name   `json:"codes"`
 	Nodes      []uint32 `json:"nodes,omitempty"`
 	Candidates []uint32 `json:"candidates,omitempty"`

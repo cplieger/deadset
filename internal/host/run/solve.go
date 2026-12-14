@@ -62,21 +62,19 @@ func newSolve(ctx context.Context, req *Request, planned *plan.Plan, graphs []*s
 			continue
 		}
 		s.graphs = append(s.graphs, g)
-		for _, f := range g.built {
-			if err := c.Fold(f); err != nil {
-				return nil, frontendFailed(g.language, err)
-			}
-		}
-		c.Coverage(string(g.language), g.covered)
-		if g.language == vocab.TS {
-			c.RootsCap(string(vocab.TS), req.Resolved.Config.TSRootsComplete)
+		if err := s.fold(c, g); err != nil {
+			return nil, err
 		}
 	}
 	if err := edgesOf(ctx, c, req.Root); err != nil {
 		return nil, err
 	}
+	// A pattern of a language no front end of the run read names nothing
+	// the run could match, so it is no unmatched root.
 	for _, pattern := range req.Resolved.Config.RootPatterns {
-		c.UserRoot(pattern, string(vocab.UnmatchedRoot))
+		if vocab.ReadsRoot(s.languages(), pattern) {
+			c.UserRoot(pattern, string(vocab.UnmatchedRoot))
+		}
 	}
 	c.Publication(req.Resolved.Config.MinConfidence, s.allows)
 	s.dials = publish.Dials{Minimum: req.Resolved.Config.MinConfidence, Rooted: publish.RootedLanguages(s.languages(), req.Resolved.Config.RootPatterns)}
@@ -94,6 +92,21 @@ func newSolve(ctx context.Context, req *Request, planned *plan.Plan, graphs []*s
 	s.withheld = s.withhold(res, s.found)
 	s.refused = append(s.refused, suppress.ReasonlessDirectives(res)...)
 	return s, nil
+}
+
+// fold folds g's fragments into c with its coverage and, for TypeScript,
+// the roots cap.
+func (s *solved) fold(c *core.Core, g *sent) error {
+	for _, f := range g.built {
+		if err := c.Fold(f); err != nil {
+			return frontendFailed(g.language, err)
+		}
+	}
+	c.Coverage(string(g.language), g.covered)
+	if g.language == vocab.TS {
+		c.RootsCap(string(vocab.TS), s.req.Resolved.Config.TSRootsComplete)
+	}
+	return nil
 }
 
 // languages is every language whose front end the run kept, in the order

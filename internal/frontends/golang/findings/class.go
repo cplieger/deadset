@@ -28,10 +28,6 @@ func rank(c vocab.Class) int {
 	return len(classOrder) - at
 }
 
-// Withholds reports whether a minimum confidence withholds a finding of class c. A
-// minimum outside the set withholds nothing.
-func Withholds(minimum, c vocab.Class) bool { return rank(c) < rank(minimum) }
-
 // lower returns the weaker of two classes, and c where other is not a class.
 func lower(c, other vocab.Class) vocab.Class {
 	if rank(other) == 0 || rank(c) <= rank(other) {

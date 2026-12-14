@@ -15,12 +15,12 @@ func TestBesideOfReadsTheEntriesTheStaleMessageWrites(t *testing.T) {
 	site := []suppress.Record{{Code: "DS1001", Bound: "a.go:3:6", Mechanism: suppress.Inline}}
 	would := []suppress.Finding{
 		{Code: "DS1102", Decl: "a.go:3:6", Confidence: vocab.Possible, Withheld: suppress.WithheldByMinConfidence},
-		{Code: "DS1403", Decl: "a.go:3:6", Confidence: vocab.Certain},
+		{Code: "DS1403", ID: "1", Decl: "a.go:3:6", Confidence: vocab.Certain},
 		{Code: "DS1104", Decl: "a.go:3:6", Confidence: vocab.Certain, Withheld: suppress.WithheldBySeverity},
 	}
 	dials := &suppress.Dials{Allows: func(vocab.Code) bool { return false }}
 	none := suppress.Decide(nil, nil, dials)
-	claims := []suppress.Record{site[0], {Code: "DS1403", Bound: "a.go:3:6", Mechanism: suppress.Inline}}
+	claims := []suppress.Record{site[0], {Code: "DS1403", Bound: "a.go:3:6", Mechanism: suppress.Inline, Claims: []string{"1"}}}
 	claimed := suppress.Decide(claims, would[1:2], dials)
 	for _, c := range []struct {
 		name, message string

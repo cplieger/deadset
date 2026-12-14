@@ -6,7 +6,6 @@
 package scope
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -17,7 +16,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 var (
@@ -91,19 +89,6 @@ const schemaPath = "contract/scope.schema.json"
 var scopeSchema = sync.OnceValues(func() (*document.Schema, error) {
 	return document.Compile(contract.FS, schemaPath)
 })
-
-// read decodes the scope document at path as one strict instance of the
-// Contract's scope schema, refused as [errRefused] naming the first place at
-// fault, and resolves a relative path inside it against the document's own
-// directory. A document it cannot read or refuses is an [ErrNamed] error, an absent
-// one also satisfying errors.Is(err, fs.ErrNotExist).
-func read(ctx context.Context, path string) (Document, error) {
-	body, err := jsondoc.Read(ctx, path, vocab.DocumentMaxBytes)
-	if err != nil {
-		return Document{}, namedError{fmt.Errorf("scope: read %s: %w", path, err)}
-	}
-	return Parse(body, path, filepath.Dir(path))
-}
 
 // Parse is the scope document body, its relative paths read from dir and its
 // refusals naming label: a document handed over by the host is read from the

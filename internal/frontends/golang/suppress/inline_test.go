@@ -201,26 +201,3 @@ func TestInlineRefusesAReasonlessDirectiveOncePerCodeItNames(t *testing.T) {
 		}
 	}
 }
-
-func TestInlineReadsADirectiveEveryConfigurationCompilesOnce(t *testing.T) {
-	result, root, symbols := loaded(t, "directives.txtar")
-	once, refusedOnce, err := Inline(configured(t, result, root, symbols))
-	if err != nil {
-		t.Fatalf("Inline(directives.txtar) error: %v", err)
-	}
-	_, first := configured(t, result, root, symbols)
-	_, second := configured(t, result, root, symbols)
-	twice, refusedTwice, err := Inline(2, func(config int) (*Configuration, error) {
-		if config == 0 {
-			return first(config)
-		}
-		return second(config)
-	})
-	if err != nil {
-		t.Fatalf("Inline(directives.txtar, twice) error: %v", err)
-	}
-	if !slices.Equal(once, twice) || !slices.Equal(refusedOnce, refusedTwice) {
-		t.Errorf("Inline over two configurations compiling one tree = %+v, %+v, want the one configuration's %+v, %+v",
-			twice, refusedTwice, once, refusedOnce)
-	}
-}

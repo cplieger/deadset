@@ -65,3 +65,15 @@ func TestWriteBaselineRefusesARowWithoutProvenance(t *testing.T) {
 		}
 	}
 }
+
+// A row whose path the baseline reader refuses is never written: the document
+// would refuse every later run.
+func TestWriteBaselineRefusesADocumentThatWouldNotReadBack(t *testing.T) {
+	t.Parallel()
+
+	var out strings.Builder
+	rows := []Recorded{{Code: "DS1002", Symbol: "go://x#dead", Path: "w\x1bx.go"}}
+	if err := WriteBaseline(&out, rows, Provenance{Analyzer: "deadset", Version: "1.0.0"}, nil); err == nil || out.Len() != 0 {
+		t.Errorf("WriteBaseline over a path holding a C0 control = %v writing %q, want a refusal writing nothing", err, out.String())
+	}
+}

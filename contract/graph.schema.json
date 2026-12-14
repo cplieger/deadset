@@ -626,6 +626,9 @@
             },
             "write_positions": {
               "$ref": "finding.schema.json#/properties/details/properties/write_positions"
+            },
+            "removes_last_use_of": {
+              "$ref": "finding.schema.json#/properties/details/properties/removes_last_use_of"
             }
           }
         }
@@ -1317,6 +1320,10 @@
         "exact": {
           "description": "A declaration mark rather than a part mark.",
           "type": "boolean"
+        },
+        "written": {
+          "description": "Where the directive is written, in a spelling that tells apart two directives a line directive renders at one record position; a front end with no line directives omits it.",
+          "$ref": "#/$defs/name"
         },
         "nodes": {
           "description": "The nodes it binds.",

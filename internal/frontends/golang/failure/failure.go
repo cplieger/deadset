@@ -7,7 +7,6 @@ package failure
 import (
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -73,23 +72,6 @@ func WrapFix(class string, err error, fix string) *Error {
 	e := New(class, err.Error()+"; "+fix)
 	e.err = err
 	return e
-}
-
-// Of is the failures err holds: an [*Error]'s, or a product fault naming an error
-// no class names.
-func Of(err error) []Failure {
-	if e, ok := errors.AsType[*Error](err); ok {
-		return e.Failures
-	}
-	return New(vocab.RunProductFault, fmt.Sprintf("%s failed: %v; %s", product, err, fixes[vocab.RunProductFault])).Failures
-}
-
-// Write prints failures on w, the first as the class line, each on one line.
-func Write(w io.Writer, failures []Failure) error {
-	var out strings.Builder
-	write(&out, failures)
-	_, err := io.WriteString(w, out.String())
-	return err
 }
 
 func write(out *strings.Builder, failures []Failure) {

@@ -3,8 +3,9 @@ package findings
 import (
 	"fmt"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -107,15 +108,13 @@ func (in *pass) spell(id inventory.SymbolID, code vocab.Code) (Spelling, bool) {
 // declaration finding of.
 func (in *pass) spellMessage(d *draft, symbol *inventory.Symbol, code vocab.Code) (string, bool) {
 	id := symbol.ID
-	unreferenced := &liveness.Candidate{ID: id, Relation: liveness.ReferenceCounting, TestRefs: 1}
-	reached := &liveness.Candidate{ID: id, Relation: liveness.Reachability, ProductionRefs: 1, TestRefs: 1}
 	switch code {
 	case vocab.UnusedExported, vocab.UnusedUnexported, vocab.UnusedMember, vocab.DeprecatedUnused, vocab.TestOnlyUse:
-		d.Message = in.unusedMessage(unreferenced, code)
-		return in.unusedMessage(reached, code), true
+		d.Message = in.unusedMessage(id, code, false)
+		return in.unusedMessage(id, code, true), true
 	case vocab.UnreachableExport:
-		d.Message = unreachableMessage(in, unreferenced)
-		return unreachableMessage(in, reached), true
+		d.Message = unreachableMessage(in, id, false)
+		return unreachableMessage(in, id, true), true
 	case vocab.TestOfDeadCode:
 		d.Message = in.named(id) + testOfDeadCodeMessage
 	case vocab.UnusedInterface:
@@ -184,8 +183,8 @@ func (in *pass) spellAssertion(d *draft, id inventory.SymbolID) bool {
 }
 
 // spellWriteOnly spells the write-only subject as its emitter does, from the
-// writes the counted references make; a subject they read is spelled as
-// written and never read, with no write positions.
+// writes the counted references make; a subject they read, which the core
+// may still find write-only, is spelled from every write of the target.
 func (in *pass) spellWriteOnly(d *draft, symbol *inventory.Symbol) {
 	if u := in.writeOnly[symbol.ID]; u != nil {
 		if written, ok := writeOnly(in, symbol, u); ok {
@@ -193,5 +192,13 @@ func (in *pass) spellWriteOnly(d *draft, symbol *inventory.Symbol) {
 			return
 		}
 	}
-	d.Message = in.word(symbol.ID) + " " + symbol.Name + " is written and never read"
+	var writes []Position
+	for i := range in.Merged.References {
+		if r := &in.Merged.References[i]; r.To == symbol.ID && r.Kind == facts.RefWrite && r.Build == load.TargetBuild {
+			writes = append(writes, positionAt(r.Pos))
+		}
+	}
+	writes = distinctPositions(writes)
+	d.Message = in.word(symbol.ID) + " " + symbol.Name + " is written " + writeCount(len(writes)) + " and never read"
+	d.Details.WritePositions = writes
 }

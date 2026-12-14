@@ -139,6 +139,9 @@ func (a *assembly) finding(f *core.Finding) report.Finding {
 	if f.Referenced && sp.Referenced != "" {
 		out.Message = sp.Referenced
 	}
+	if out.Fixability == vocab.Deletable {
+		out.Details.RemovesLastUseOf = sp.Details.RemovesLastUseOf
+	}
 	// An implementation finding names its implementations, none among them:
 	// the graph does not carry an empty list (finding.schema.json details).
 	if out.Details.Implementations == nil && (code == vocab.UnusedInterface || code == vocab.UncalledInterfaceMethod || code == vocab.UnusedSatisfactionAssertion) {
@@ -167,7 +170,9 @@ func (a *assembly) component(f *core.Finding, written *report.Finding) report.Co
 		a.ids[f.Component] = id
 		a.list(id, a.listing(comp))
 	}
-	return report.Component{ID: id, Root: f.Root, SymbolCount: len(comp.Members), DeletableLines: a.deletableLines(comp)}
+	// A declaration compiled in several configurations is one node in each,
+	// and one symbol of the component.
+	return report.Component{ID: id, Root: f.Root, SymbolCount: len(a.members[id]), DeletableLines: a.deletableLines(comp)}
 }
 
 // list records a component's members for a full listing.

@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -45,7 +46,8 @@ type pairFile struct {
 }
 
 // The build commands of a pair, run in the tag's source tree with DEST naming
-// the pair directory. The JS package's is run where it exists.
+// the pair directory. The Go analyzer's and the JS package's are run where
+// each exists.
 const (
 	buildHost = `go build -trimpath -o "$DEST/bin/deadset" ./cmd/deadset`
 	buildGo   = `go build -trimpath -o "$DEST/bin/deadset-go" ./cmd/deadset-go`
@@ -97,6 +99,12 @@ func buildManifest(ctx context.Context, repo, tag, dir string) error {
 	err = buildPair(ctx, repo, tag, commit, env, dir)
 	if err != nil {
 		return err
+	}
+	// A tree with no Go analyzer of its own runs every front end inside the
+	// host, which writes the report on standard output.
+	if _, statErr := os.Stat(filepath.Join(dir, "bin", "deadset-go")); errors.Is(statErr, fs.ErrNotExist) {
+		delete(manifest.Names, "go")
+		manifest.Invocation = "stdout"
 	}
 	if manifest.Files, err = pairFiles(ctx, dir); err != nil {
 		return err
@@ -284,14 +292,12 @@ func buildPair(ctx context.Context, repo, tag, commit string, env map[string]str
 func runPairCommands(ctx context.Context, src, release string, environ []string) error {
 	npmDir := filepath.Join(src, "internal", "frontends", "js", "npm")
 	for _, command := range pairCommands {
-		if command == buildJS {
-			if _, err := os.Stat(filepath.Join(npmDir, "package.json")); err != nil {
-				continue
-			}
-			if release != "" {
-				if err := releaseVersion(ctx, npmDir, release); err != nil {
-					return err
-				}
+		if !treeHolds(src, command) {
+			continue
+		}
+		if command == buildJS && release != "" {
+			if err := releaseVersion(ctx, npmDir, release); err != nil {
+				return err
 			}
 		}
 		cmd := exec.CommandContext(ctx, "sh", "-c", command)
@@ -301,6 +307,22 @@ func runPairCommands(ctx context.Context, src, release string, environ []string)
 		}
 	}
 	return nil
+}
+
+// treeHolds reports whether src holds what command builds: the Go analyzer's
+// command and the JS package exist only in some trees.
+func treeHolds(src, command string) bool {
+	var path string
+	switch command {
+	case buildGo:
+		path = filepath.Join(src, "cmd", "deadset-go")
+	case buildJS:
+		path = filepath.Join(src, "internal", "frontends", "js", "npm", "package.json")
+	default:
+		return true
+	}
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // placeholderVersion is the JS package's in-tree version, which names no release.

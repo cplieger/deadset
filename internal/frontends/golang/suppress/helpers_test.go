@@ -13,7 +13,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
-	core "github.com/cplieger/deadset/v2/internal/host/suppress"
 	"golang.org/x/tools/txtar"
 )
 
@@ -98,7 +97,7 @@ func loadDir(t *testing.T, dir string) (*load.Result, string) {
 	if err != nil {
 		t.Fatalf("Setup: scope.ForDir(%s): %v", dir, err)
 	}
-	result, err := load.Load(t.Context(), testsupport.Topology(t.Context(), t, doc), &load.Configuration{
+	result, err := load.NewMatrix(testsupport.Topology(t.Context(), t, doc)).Load(t.Context(), &load.Configuration{
 		ID: fixtureOS + "-" + fixtureArch, OS: fixtureOS, Arch: fixtureArch,
 	})
 	if err != nil {
@@ -122,17 +121,6 @@ func loaded(t *testing.T, archive string) (*load.Result, string, []inventory.Sym
 	return result, root, symbols
 }
 
-// writeIgnoreFile writes one ignore document into a directory of its own and
-// returns its path.
-func writeIgnoreFile(t *testing.T, document string) string {
-	t.Helper()
-	path := filepath.Join(sandbox.Dir(t), core.IgnoreFileName)
-	if err := sandbox.WriteFile(path, []byte(document), 0o600); err != nil {
-		t.Fatalf("Setup: write %s: %v", path, err)
-	}
-	return path
-}
-
 // resolverOf is the resolver over one load and its inventory, which is the one the
 // composition root builds once per configuration and hands to every pass that
 // renders a position.
@@ -148,18 +136,6 @@ func resolverOf(t *testing.T, result *load.Result, root string, _ []inventory.Sy
 		t.Fatalf("Setup: resolve.New(%s): %v", root, err)
 	}
 	return resolver
-}
-
-// writeDocument writes one suppression document under name into a directory of its
-// own and returns its path.
-func writeDocument(t *testing.T, name, document string) string {
-	t.Helper()
-
-	path := filepath.Join(sandbox.Dir(t), name)
-	if err := sandbox.WriteFile(path, []byte(document), 0o600); err != nil {
-		t.Fatalf("Setup: write %s: %v", path, err)
-	}
-	return path
 }
 
 // configured is one loaded fixture as the one configuration [Inline] reads.

@@ -169,6 +169,16 @@ export interface Dependencies {
    * names, or that a dependency so needed names as a peer.
    */
   readonly heldBy: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Per declaration, the declared dependencies whose last use in the target is written
+   * inside it, sorted bytewise; a declaration holding no last use has no entry.
+   */
+  readonly lastUses: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Per file, by its path below the target root, the declared dependencies whose every use
+   * in the target is written in it, sorted bytewise, which deleting the file removes.
+   */
+  readonly fileLastUses: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -1145,5 +1155,31 @@ export function dependenciesOf(
       heldBy.set(key, [...held].sort(bytewise));
     }
   }
-  return { declared, needed, ran, unbuilt, heldBy };
+  const users = new Map<string, number>();
+  for (const used of uses.values()) {
+    used.forEach((one) => users.set(one, (users.get(one) ?? 0) + 1));
+  }
+  const names = new Set(declared.map((dependency) => dependency.name));
+  const lastUses = new Map<string, readonly string[]>();
+  const owners = new Map<string, Set<string>>();
+  for (const [owner, used] of uses) {
+    const sole = [...used].filter((one) => users.get(one) === 1 && names.has(one));
+    if (sole.length > 0 && owner !== PROJECT_OWNER) {
+      lastUses.set(owner, sole.sort(bytewise));
+    }
+    for (const one of used) {
+      if (names.has(one)) {
+        owners.set(one, (owners.get(one) ?? new Set<string>()).add(owner));
+      }
+    }
+  }
+  const fileLastUses = new Map<string, string[]>();
+  for (const [one, held] of [...owners].sort(([a], [b]) => bytewise(a, b))) {
+    const paths = new Set([...held].map((owner) => owner.replace(/:\d+:\d+$/u, "")));
+    const [path] = paths;
+    if (paths.size === 1 && path !== undefined && path !== PROJECT_OWNER) {
+      fileLastUses.set(path, [...(fileLastUses.get(path) ?? []), one]);
+    }
+  }
+  return { declared, needed, ran, unbuilt, heldBy, lastUses, fileLastUses };
 }

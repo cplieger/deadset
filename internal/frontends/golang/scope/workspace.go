@@ -50,40 +50,6 @@ func ReadRegularFile(root Root, path string) ([]byte, error) {
 	return text, nil
 }
 
-// Resolve is the scope of one run, from the first source that names one: the
-// scope document at document, when the invocation names one; otherwise the
-// workspace that governs dir, when its file lists dir as a module; otherwise
-// dir alone. Nothing else decides it: a named document gets exactly what it
-// declares whatever workspace the filesystem holds, and a run with neither
-// source loads the target alone rather than guessing at consumers.
-func Resolve(ctx context.Context, dir, document string) (Document, error) {
-	if document != "" {
-		return read(ctx, document)
-	}
-	target, err := existingDir(dir)
-	if err != nil {
-		return Document{}, err
-	}
-	workspace, err := WorkspaceOf(ctx, RootOf(target), target)
-	if err != nil {
-		return Document{}, err
-	}
-	if !workspace.Lists(target) {
-		return ForDir(target)
-	}
-	// The module whose directory dir names is the target, a listed module below
-	// it is a module of the target the load reads beside it, and every other
-	// listed module is a consumer.
-	doc := Document{Workspace: workspace.File, Target: Module{Path: target}}
-	root := RootOf(target)
-	for _, path := range workspace.Modules {
-		if _, inside := root.Place(path); !inside {
-			doc.Consumers = append(doc.Consumers, Module{Path: path})
-		}
-	}
-	return doc, nil
-}
-
 // Workspace is the workspace file that governs a directory and the absolute
 // path of every module it lists, in its order; File is empty where no file
 // governs the directory. Replacements holds each of its replace directives that

@@ -77,7 +77,11 @@ type Record struct {
 	// [Finding.Decl] spells it, and empty where it bound none.
 	Bound     string
 	Mechanism Mechanism
-	Site      Site
+
+	// Claims is the identity of every finding a front end's directive
+	// withholds, as [Finding.ID] spells it, which the core decided.
+	Claims []string
+	Site   Site
 }
 
 // MarksLive reports whether the record keeps its declaration live before the

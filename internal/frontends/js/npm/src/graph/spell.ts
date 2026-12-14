@@ -32,6 +32,8 @@ interface SpelledDetails {
   readonly writePositions?: readonly SpanPosition[];
   /** On `DS1701`: the manifest section that declares the dependency. */
   readonly dependencyClass?: DependencySection;
+  /** The declared dependencies whose last use the subject's text writes. */
+  readonly removesLastUseOf?: readonly string[];
 }
 
 /** Where one declaration is written, its last line no earlier than its first. */
@@ -112,6 +114,27 @@ function implementationsOf(input: EmitterInput, graph: Graph, id: string): Posit
  * reference-counting one as `message`, the reachability one as `referenced`.
  */
 export function declarationSpelling(
+  input: EmitterInput,
+  graph: Graph,
+  at: number,
+  code: string,
+): Spelled | undefined {
+  const spelled = declarationWords(input, graph, at, code);
+  const symbol = graph.symbols[at];
+  if (spelled === undefined || symbol === undefined) {
+    return spelled;
+  }
+  const last =
+    symbol.kind === "file"
+      ? input.dependencies.fileLastUses.get(symbol.position.path)
+      : input.dependencies.lastUses.get(symbol.id);
+  return last === undefined
+    ? spelled
+    : { ...spelled, details: { ...spelled.details, removesLastUseOf: last } };
+}
+
+/** A declaration's finding of code as its words read, before the dependencies it ends. */
+function declarationWords(
   input: EmitterInput,
   graph: Graph,
   at: number,
@@ -318,6 +341,9 @@ export function encodeSpelling(spelled: Spelled, name: (text: string) => number)
     ...(d?.writePositions === undefined || d.writePositions.length === 0
       ? {}
       : { write_positions: d.writePositions.map(position) }),
+    ...(d?.removesLastUseOf === undefined || d.removesLastUseOf.length === 0
+      ? {}
+      : { removes_last_use_of: d.removesLastUseOf }),
   };
   return {
     kind: spelled.kind,

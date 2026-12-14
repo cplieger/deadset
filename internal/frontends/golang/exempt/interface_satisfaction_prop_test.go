@@ -168,7 +168,7 @@ func inputUnder(t *rapid.T, dir string) *Program {
 	if err != nil {
 		t.Fatalf("Setup: scope.ForDir(%s): %v", dir, err)
 	}
-	result, err := load.Load(t.Context(), testsupport.Topology(t.Context(), t, doc), new(load.HostConfiguration()))
+	result, err := load.NewMatrix(testsupport.Topology(t.Context(), t, doc)).Load(t.Context(), new(load.HostConfiguration()))
 	if err != nil {
 		t.Fatalf("Setup: load.Load(%s): %v", dir, err)
 	}

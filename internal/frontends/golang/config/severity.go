@@ -36,25 +36,3 @@ func spellCodes(codes []string) string {
 	}
 	return strings.Join(codes[:len(codes)-1], ", ") + " and " + codes[len(codes)-1]
 }
-
-// EffectiveSeverity returns what a finding of one issue kind does to this run:
-// Allow reports nothing, Warn reports and never fails the run, Deny reports and
-// fails it. The configuration's key for the code wins, then its key for the
-// code's family, then the default the Contract declares for the kind. A code no
-// live kind carries reports nothing; resolution refuses a key naming one.
-func (c *Config) EffectiveSeverity(code vocab.Code) vocab.Severity {
-	declared, live := vocab.KindOf(code)
-	if !live {
-		return vocab.Allow
-	}
-	if severity, named := c.Severity[string(code)]; named {
-		return severity
-	}
-	if severity, named := c.Severity[vocab.FamilyOf(code)]; named {
-		return severity
-	}
-	if !declared.DefaultEnabled {
-		return vocab.Allow
-	}
-	return declared.DefaultSeverity
-}

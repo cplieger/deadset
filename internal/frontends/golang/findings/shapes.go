@@ -45,7 +45,7 @@ func (in *pass) shapes() map[inventory.SymbolID]Shape {
 	}
 	for _, asserted := range in.interfaces.assertions {
 		symbol := in.symbol(asserted.Var)
-		if symbol == nil || symbol.InTestFile || in.retained[asserted.Var] {
+		if symbol == nil || symbol.InTestFile {
 			continue
 		}
 		if ifaces, kept, unseen := in.assertedAlternatives(asserted); len(ifaces) > 0 && !kept {

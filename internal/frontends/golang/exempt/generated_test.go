@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 )
 
 // symbolNames maps every symbol of one inventory to the name a message renders.
@@ -80,37 +79,5 @@ func TestGeneratedFileDetectorRetainsNothingWhenGeneratedFilesAreIncluded(t *tes
 
 	if lines := rendered(in.Symbols, got); len(lines) != 0 {
 		t.Errorf("GeneratedFileDetector(generated.txtar, include) = %q, want no exemption", lines)
-	}
-}
-
-// candidatesOf sweeps one archive with the exemptions the generated-file class
-// computes under opts, and returns the name of every candidate in the order the
-// inventory holds them.
-func candidatesOf(t *testing.T, archive string, opts Options) []string {
-	t.Helper()
-	in := inputOf(t, archive, opts)
-	exemptions, err := GeneratedFileDetector(in)
-	if err != nil {
-		t.Fatalf("Setup: GeneratedFileDetector(%s): %v", archive, err)
-	}
-	names := symbolNames(in.Symbols)
-	var got []string
-	for _, c := range SweepCandidates(t, in, roots.RootOptions{}, exemptions) {
-		got = append(got, names[c.ID])
-	}
-	return got
-}
-
-func TestGeneratedDeclarationsAreCandidatesOnlyWhenGeneratedFilesAreIncluded(t *testing.T) {
-	retained := candidatesOf(t, "generated.txtar", Options{})
-	wantRetained := []string{"Lookup", "late", "nearMiss"}
-	if !slices.Equal(retained, wantRetained) {
-		t.Errorf("Sweep(generated.txtar) candidates = %q, want %q", retained, wantRetained)
-	}
-
-	included := candidatesOf(t, "generated.txtar", Options{IncludeGenerated: true})
-	wantIncluded := []string{"Lookup", "Table", "size", "late", "nearMiss"}
-	if !slices.Equal(included, wantIncluded) {
-		t.Errorf("Sweep(generated.txtar, include) candidates = %q, want %q", included, wantIncluded)
 	}
 }

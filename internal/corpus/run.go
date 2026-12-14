@@ -62,9 +62,6 @@ const (
 	ignoreSummary = "The adjudications the conformance run writes for its suppression phase."
 )
 
-// verbAnalyze is the verb every analysis of a fixture runs.
-const verbAnalyze = "analyze"
-
 // errFixture is a fixture the runner could not complete, recorded as its failure.
 var errFixture = errors.New("fixture")
 

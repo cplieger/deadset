@@ -4,9 +4,7 @@
 // row blocks, both comparators agree and every run measured the head;
 // render-corpus writes the corpus renderings, exec runs and times one side's
 // command, pair builds or checks a tag's executables, and oracle and
-// metamorphic delete or transform what the head reports and rerun it, and
-// shadow compares each analyzer's report with the core's answer over the
-// graph the same run emitted.
+// metamorphic delete or transform what the head reports and rerun it.
 package main
 
 import (
@@ -24,7 +22,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: measure diff|shared|verdict|render-corpus|exec|pair|oracle|metamorphic|shadow [options]")
+		fmt.Fprintln(os.Stderr, "usage: measure diff|shared|verdict|render-corpus|exec|pair|oracle|metamorphic [options]")
 		return 2
 	}
 	commands := map[string]func([]string) (int, error){
@@ -36,7 +34,6 @@ func run(args []string) int {
 		"pair":          cmdPair,
 		"oracle":        cmdOracle,
 		"metamorphic":   cmdMetamorphic,
-		"shadow":        cmdShadow,
 	}
 	command, ok := commands[args[0]]
 	if !ok {

@@ -24,8 +24,7 @@ var (
 
 // resolve binds every logical name the expectation file uses to its site in the
 // manifest of language's rendering: each row's symbol, type_error_skips name,
-// name_literal and edge evaluation's symbol, and the names of each facts entry
-// that applies to language, which also need the manifest's ref. A ref is
+// name_literal and edge evaluation's symbol. A ref is
 // allowed besides only on the name of a row that reports a finding. A configured
 // root or declaration resolves to no site: its finding sits in the configuration
 // document the runner writes. It fails on a name used twice or bound by neither
@@ -58,7 +57,6 @@ type resolver struct {
 	used     map[string]bool
 	rows     map[string]bool
 	reported map[string]bool
-	facts    map[string]bool
 	errs     []error
 }
 
@@ -137,8 +135,7 @@ func (r *resolver) declaredRows() {
 }
 
 // manifestNames names every manifest name nothing uses, every position two
-// names share, and every ref on a name that neither a facts entry nor a row
-// reporting a finding names.
+// names share, and every ref on a name no row reporting a finding names.
 func (r *resolver) manifestNames() {
 	at := map[lineSite]string{}
 	for _, name := range slices.Sorted(maps.Keys(r.manifest.Symbols)) {

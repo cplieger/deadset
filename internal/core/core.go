@@ -191,6 +191,9 @@ type mark struct {
 	text, mechanism int
 	path            int
 	line, column    uint32
+	// written is where a front end's directive is written (graph.Mark's
+	// Written), -1 where the front end names no such place.
+	written int
 	// record is the host's index of an ignore entry or baseline row the
 	// mark stands for, -1 for a front end's mark.
 	record int
@@ -404,6 +407,10 @@ func (fd *folding) marks() {
 		mk := mark{
 			reason: names[m.Reason], exact: m.Exact, frag: fd.fi, record: -1,
 			text: names[m.Text], mechanism: names[m.Mechanism], path: names[m.Record.Path], line: m.Record.Line, column: m.Record.Column,
+			written: -1,
+		}
+		if m.Written != nil {
+			mk.written = names[*m.Written]
 		}
 		mk.codesAt, mk.codesN = len(c.ints), len(m.Codes)
 		for _, code := range m.Codes {

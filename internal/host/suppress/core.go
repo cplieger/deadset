@@ -3,6 +3,7 @@ package suppress
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/cplieger/deadset/v2/internal/core"
@@ -50,7 +51,7 @@ func Seed(c *core.Core, records []Record) {
 // every finding the unmarked view publishes with what withholds it, in
 // candidate order. withheld is aligned with found.
 func FromCore(res *core.Result, found []core.Finding, withheld []Withholding, external []Record) (records []Record, would []Finding) {
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	marks := res.Marks()
 	for i := range marks {
 		if !reasonless(&marks[i]) {
@@ -66,20 +67,42 @@ func FromCore(res *core.Result, found []core.Finding, withheld []Withholding, ex
 }
 
 // boundRecords appends to records one record per declaration mark m bound,
-// each record m stands for, skipping one seen already.
-func boundRecords(records []Record, m *core.Mark, external []Record, seen map[string]bool) []Record {
+// each record m stands for; one seen already, a directive another
+// configuration's mark also wrote, takes this mark's claims.
+func boundRecords(records []Record, m *core.Mark, external []Record, seen map[string]int) []Record {
 	each := marked(m, external)
+	claims := make([]string, len(m.Withholds))
+	for i, k := range m.Withholds {
+		claims[i] = strconv.Itoa(k)
+	}
 	for j := range each {
 		for _, bound := range boundOrNone(m.Bound) {
 			r := each[j]
 			r.Bound = bound
-			if key := r.suppression() + "\x00" + r.Bound; !seen[key] {
-				seen[key] = true
-				records = append(records, r)
+			if m.Record < 0 {
+				r.Claims = claims
 			}
+			key := r.suppression() + "\x00" + r.Bound
+			if at, ok := seen[key]; ok {
+				records[at].Claims = mergeClaims(records[at].Claims, r.Claims)
+				continue
+			}
+			seen[key] = len(records)
+			records = append(records, r)
 		}
 	}
 	return records
+}
+
+// mergeClaims is held with every claim of added it does not hold yet, in
+// order.
+func mergeClaims(held, added []string) []string {
+	for _, id := range added {
+		if !slices.Contains(held, id) {
+			held = append(held, id)
+		}
+	}
+	return held
 }
 
 // reasonless reports a front end's directive that lacks its reason: the
@@ -98,14 +121,14 @@ func ReasonlessDirectives(res *core.Result) []Refusal {
 			continue
 		}
 		for _, code := range m.Codes {
-			key := fmt.Sprint(code, m.Path, m.Line, m.Column)
+			key := fmt.Sprint(code, m.Path, m.Line, m.Column, m.Written)
 			if seen[key] {
 				continue
 			}
 			seen[key] = true
 			out = append(out, Refusal{
 				Reported: vocab.SuppressionWithoutReason, Code: vocab.Code(code), Path: m.Path, Mechanism: Mechanism(m.Mechanism),
-				Site: Site{Path: m.Path, File: m.Path, Line: int(m.Line), Column: int(m.Column)},
+				Site: Site{Path: m.Path, Written: m.Written, File: m.Path, Line: int(m.Line), Column: int(m.Column)},
 			})
 		}
 	}
@@ -122,7 +145,7 @@ func marked(m *core.Mark, external []Record) []Record {
 	for _, code := range m.Codes {
 		each = append(each, Record{
 			Code: vocab.Code(code), Symbol: m.Text, Path: m.Path, Reason: m.Reason, Mechanism: Mechanism(m.Mechanism),
-			Site: Site{Path: m.Path, File: m.Path, Line: int(m.Line), Column: int(m.Column)},
+			Site: Site{Path: m.Path, Written: m.Written, File: m.Path, Line: int(m.Line), Column: int(m.Column)},
 		})
 	}
 	return each
@@ -144,13 +167,14 @@ func wouldOf(res *core.Result, f *core.Finding, withheld Withholding) Finding {
 		ID: strconv.Itoa(f.Candidate), Confidence: f.Confidence, Withheld: withheld,
 	}
 	// A declaration a function body makes is about its enclosing declaration
-	// as a part is, and has no ref of its own.
+	// as a part is, and has no ref of its own; a satisfaction assertion is
+	// reported under its interface and still names its own node.
 	switch named := res.PartRef(f.Candidate); {
 	case named == "":
 	case f.Part != nil:
 		one.Ref, one.Holder = named, f.Ref.Value
 	default:
-		one.Ref, one.Decl = named, named
+		one.Ref, one.Decl, one.Named = named, named, []string{f.Ref.Value}
 	}
 	return one
 }

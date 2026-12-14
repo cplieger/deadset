@@ -108,21 +108,6 @@ func HostConfiguration() Configuration {
 	return Configuration{ID: goos + "-" + goarch, OS: goos, Arch: goarch, Origin: host}
 }
 
-// Load resolves configuration c of every module top holds; cancelling ctx stops
-// it. A file or component the project lacks returns a setup *[failure.Error], a go
-// command absent from PATH a run *[failure.Error] of missing-toolchain, any other
-// metadata or [typeCheck] error a *[Error], an unusable consumer [errConsumer],
-// each with a zero Result; a walked unit, a nested module or a reader that does not
-// load is dropped into [Result.Dropped] instead while a unit is left. Load makes no
-// network request, runs no compiler and pins the settings that decide what loads.
-func Load(ctx context.Context, top *Topology, c *Configuration) (Result, error) {
-	r, err := load(ctx, top, c, newSyntaxCache(top.root))
-	if err == nil {
-		r.settleAlone()
-	}
-	return r, err
-}
-
 // load is [Load] over trees, which a [Matrix] shares across its configurations,
 // with no [Result.LeftOut]: the run's read set and counted set decide it
 // ([settlement]).

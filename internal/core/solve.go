@@ -327,15 +327,17 @@ func (r *Result) refNodes(pairs *[][3]int) {
 }
 
 // csr builds the adjacency from the (from, to, attribute) pairs, each
-// source's entries ordered by target, then by the edge's tier, reason, use
-// and kind, so a predecessor never depends on the order a front end sent its
-// edges in.
+// source's entries ordered by target, then by the edge's tier, reason, use,
+// kind, the facts it waits on, fires on and gives, and its discards, so a
+// predecessor never depends on the order a front end sent its edges in.
 func (r *Result) csr(pairs [][3]int) {
 	c := r.c
 	slices.SortStableFunc(pairs, func(a, b [3]int) int {
 		ea, eb := &c.edges[a[2]], &c.edges[b[2]]
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(ea.tier, eb.tier),
-			compareStr(c.str[ea.reason], c.str[eb.reason]), cmp.Compare(ea.use, eb.use), cmp.Compare(ea.kind, eb.kind))
+			compareStr(c.str[ea.reason], c.str[eb.reason]), cmp.Compare(ea.use, eb.use), cmp.Compare(ea.kind, eb.kind),
+			cmp.Compare(ea.when, eb.when), cmp.Compare(ea.fires, eb.fires), cmp.Compare(ea.gives, eb.gives),
+			slices.Compare(ea.discards, eb.discards), cmp.Compare(ea.role, eb.role))
 	})
 	n := r.n()
 	r.csrOff = make([]int, n+1)

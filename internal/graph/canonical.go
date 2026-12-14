@@ -293,10 +293,14 @@ func (c *canon) unread(u *Unread) map[string]any {
 }
 
 func (c *canon) mark(m *Mark) map[string]any {
+	var written any
+	if m.Written != nil {
+		written = c.names[*m.Written]
+	}
 	return map[string]any{
 		"record": c.site(&m.Record), "text": c.names[m.Text], "mechanism": c.names[m.Mechanism],
 		"codes": c.sortedStrs(c.strs(m.Codes)), keyReason: c.names[m.Reason], "exact": m.Exact,
-		keyNodes: sorted(m.Nodes), "candidates": sorted(m.Candidates),
+		keyNodes: sorted(m.Nodes), "candidates": sorted(m.Candidates), "written": written,
 	}
 }
 

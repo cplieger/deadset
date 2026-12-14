@@ -21,6 +21,15 @@ func record(code vocab.Code, ref, bound string, mechanism Mechanism, line int) R
 	return Record{Code: code, Symbol: ref, Path: "a.go", Reason: "kept", Bound: bound, Mechanism: mechanism, Site: Site{Path: "a.go", Line: line, Column: 1}}
 }
 
+// claiming is a directive's record bound to the findings found, as the core
+// reports what its mark withholds.
+func claiming(r Record, found ...Finding) Record {
+	for i := range found {
+		r.Claims = append(r.Claims, found[i].ID)
+	}
+	return r
+}
+
 // The first record in reading order claims a finding; a second naming it, a
 // record under another code and one bound to nothing are stale.
 func TestDecideGivesAFindingToItsFirstRecord(t *testing.T) {
@@ -28,7 +37,7 @@ func TestDecideGivesAFindingToItsFirstRecord(t *testing.T) {
 
 	found := declaration(vocab.UnusedUnexported, "go://x#f", 3)
 	records := []Record{
-		record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2),
+		claiming(record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2), found),
 		record(vocab.UnusedUnexported, "go://x#f", found.Decl, Ignore, 1),
 		record(vocab.UnusedExported, "go://x#f", found.Decl, Ignore, 2),
 		record(vocab.UnusedUnexported, "go://x#gone", "", Baseline, 1),
@@ -78,7 +87,7 @@ func TestDecideHoldsADialledRecordDormant(t *testing.T) {
 	found.Withheld = WithheldByMinConfidence
 	dials := Dials{Allows: func(vocab.Code) bool { return true }}
 	records := []Record{
-		record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2),
+		claiming(record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2), found),
 		record(vocab.UnusedExported, "go://x#g", "a.go:9:6", Inline, 8),
 		record(vocab.UnusedExported, "go://x#h", "", Ignore, 1),
 	}
@@ -205,15 +214,15 @@ func TestMarksLiveOnlyForACodeAboutADeclaration(t *testing.T) {
 }
 
 // Two findings of one code that render at one position are two findings, each
-// claimed by the record bound to its own declaration.
+// claimed by the record its front end bound to it.
 func TestDecideTellsFindingsAtOnePositionApartByIdentity(t *testing.T) {
 	t.Parallel()
 
 	alpha := Finding{Code: vocab.UnusedUnexported, Ref: "go://x#alpha", Path: "main.go", Decl: "a.go@40", ID: "a.go@40"}
 	bravo := Finding{Code: vocab.UnusedUnexported, Ref: "go://x#bravo", Path: "main.go", Decl: "b.go@40", ID: "b.go@40"}
 	records := []Record{
-		record(vocab.UnusedUnexported, "go://x#alpha", "a.go@40", Inline, 19),
-		record(vocab.UnusedUnexported, "go://x#bravo", "b.go@40", Inline, 19),
+		claiming(record(vocab.UnusedUnexported, "go://x#alpha", "a.go@40", Inline, 19), alpha),
+		claiming(record(vocab.UnusedUnexported, "go://x#bravo", "b.go@40", Inline, 19), bravo),
 	}
 	ledger := Decide(records, []Finding{alpha, bravo}, &noDials)
 	if want := []Verdict{effective, effective}; !slices.Equal(ledger.Verdicts, want) {
@@ -235,7 +244,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 		return Finding{Code: vocab.DeadStore, Ref: "go://x#init", Path: "a.go", Decl: decl, ID: decl + "/v"}
 	}
 	first, second := store("a.go:3:6"), store("a.go:9:6")
-	records := []Record{record(vocab.DeadStore, "go://x#init", "a.go:9:6", Inline, 8)}
+	records := []Record{claiming(record(vocab.DeadStore, "go://x#init", "a.go:9:6", Inline, 8), second)}
 	ledger := Decide(records, []Finding{first, second}, &noDials)
 	if ledger.Withheld(&first) || !ledger.Withheld(&second) {
 		t.Errorf("Withheld = %t and %t, want the second init's store alone", ledger.Withheld(&first), ledger.Withheld(&second))
@@ -256,7 +265,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 		return Finding{Code: vocab.UnreachableExport, Ref: "go://x#Ping", Path: "ping.proto", Decl: decl, ID: decl}
 	}
 	linux, windows := alternative("a_linux.go:6:6"), alternative("z_windows.go:7:6")
-	bound := []Record{record(vocab.UnreachableExport, "go://x#Ping", "z_windows.go:7:6", Inline, 10)}
+	bound := []Record{claiming(record(vocab.UnreachableExport, "go://x#Ping", "z_windows.go:7:6", Inline, 10), windows)}
 	bound[0].Path = "ping.proto"
 	ledger = Decide(bound, []Finding{linux, windows}, &noDials)
 	if ledger.Withheld(&linux) || !ledger.Withheld(&windows) {
@@ -322,7 +331,7 @@ func TestDecideTellsFoldedAlternativesApartUnderEverySubject(t *testing.T) {
 			return found
 		}
 		linux, windows := alternative("a_linux.go@40"), alternative("z_windows.go@40")
-		bound := []Record{record(c.code, "go://x#Ping", "z_windows.go@40", Inline, 10)}
+		bound := []Record{claiming(record(c.code, "go://x#Ping", "z_windows.go@40", Inline, 10), windows)}
 		bound[0].Path = "ping.proto"
 		ledger := Decide(bound, []Finding{linux, windows}, &noDials)
 		if ledger.Withheld(&linux) || ledger.Withheld(&windows) != c.want {

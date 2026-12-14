@@ -135,13 +135,13 @@ func TestLoadListsThePackagesTheWildcardListsWhereAnEntryIsUnread(t *testing.T) 
 		t.Fatalf("Setup: scope.ForDir = _, %v", err)
 	}
 	c := HostConfiguration()
-	plain, err := Load(t.Context(), discovered(t, doc), &c)
+	plain, err := NewMatrix(discovered(t, doc)).Load(t.Context(), &c)
 	if err != nil {
 		t.Fatalf("Load(a module with no unread entry) = _, %v, want no error", err)
 	}
 	top := discovered(t, doc)
 	top.AddUnread(filepath.Join(root, "data", "pg"))
-	unread, err := Load(t.Context(), top, &c)
+	unread, err := NewMatrix(top).Load(t.Context(), &c)
 	if err != nil {
 		t.Fatalf("Load(the module with an unread entry) = _, %v, want no error", err)
 	}

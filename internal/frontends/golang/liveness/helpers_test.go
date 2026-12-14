@@ -113,14 +113,6 @@ func (a *sharedAnalysis) excludedFiles(t *testing.T) []string {
 	return testsupport.Detached(t, a.excludedByCgo)
 }
 
-// configured is the three passes a matrix merges, under one set of root options.
-func (a *sharedAnalysis) configured(t *testing.T, published bool) Configured {
-	t.Helper()
-
-	roots, _ := a.rootsUnder(t, published)
-	return Configured{Symbols: a.inventory(t), References: a.references(t), Roots: roots}
-}
-
 // inventoryOf is one load's inventory and the resolver over it, built as a run
 // builds them.
 func inventoryOf(r *load.Result, root string, read inventory.ReadFile) ([]inventory.Symbol, *resolve.Resolver, error) {

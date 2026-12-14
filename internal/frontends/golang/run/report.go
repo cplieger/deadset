@@ -18,69 +18,6 @@ type Self struct {
 	Analyzer report.Analyzer
 }
 
-// Report assembles the report the Contract declares. An envelope the Contract cannot
-// carry fails the run, because a document no reader admits says less than an error
-// does.
-func (f *Findings) Report(self *Self) (*report.Report, error) {
-	target, err := f.target()
-	if err != nil {
-		return nil, err
-	}
-	loaded, err := f.consumersReported()
-	if err != nil {
-		return nil, err
-	}
-	notes, err := f.notes()
-	if err != nil {
-		return nil, err
-	}
-	notes = append(notes, f.unreadNotes()...)
-	for i := range notes {
-		notes[i].Path = findings.ReportedPath(notes[i].Path)
-	}
-	reported := make([]report.Finding, len(f.Result.Findings))
-	for i := range f.Result.Findings {
-		reported[i] = f.Result.Findings[i].Document()
-	}
-	evaluations := make([]report.EdgeEvaluation, len(f.Result.Evaluations))
-	for i := range f.Result.Evaluations {
-		evaluations[i] = f.Result.Evaluations[i].Document()
-	}
-	var excluded []string
-	for i := range f.loads.outlines {
-		for _, path := range f.loads.outlines[i].excludedByCgo {
-			excluded = append(excluded, findings.ReportedPath(path))
-		}
-	}
-	rules := make([]report.TestFileRule, len(f.TestFileRules))
-	for i, rule := range f.TestFileRules {
-		rules[i] = report.TestFileRule{Rule: rule.Rule, Matched: rule.Matched}
-	}
-	skips := make([]report.TypeErrorSkip, len(f.TypeErrorSkips))
-	for i, skip := range f.TypeErrorSkips {
-		skips[i] = report.TypeErrorSkip{Path: findings.ReportedPath(skip.Path), Line: skip.Line, Message: skip.Message}
-	}
-	return report.Build(&report.Input{
-		Members:                f.Result.Members,
-		Analyzer:               self.Analyzer,
-		Target:                 target,
-		Configurations:         configurationsReported(f.Configurations),
-		ConfigurationsNotBuilt: configurationsNotBuilt(f.Unbuilt),
-		Loaded:                 loaded,
-		Findings:               reported,
-		StaleSuppressions:      f.Result.Stale,
-		EdgeEvaluations:        evaluations,
-		DeclaredGaps:           []report.DeclaredGap{},
-		ExcludedByCgo:          excluded,
-		TestFileRules:          rules,
-		TypeErrorSkips:         skips,
-		Notes:                  notes,
-		SuppressionsInEffect:   f.Result.InEffect,
-		ReasonsRecorded:        f.Result.Reasons,
-		Withheld:               findings.WithheldOf(f.Result.Withheld),
-	})
-}
-
 // target is what a report says was analyzed: the declared kind, the target's
 // directory as a reader resolves it, and the name the target publishes itself under.
 func (l *Loaded) target() (report.Target, error) {
@@ -116,28 +53,6 @@ func (l *Loaded) identity() (string, error) {
 		}
 	}
 	return "", errors.New("the loaded target names no module path, which a report identifies it by")
-}
-
-// consumersReported is every consumer the load answered, at the directory the scope
-// named it. A declared consumer that fails to load ends the run, so none is
-// unavailable.
-func (l *Loaded) consumersReported() ([]report.LoadedConsumer, error) {
-	var held []string
-	if l.loads.Len() > 0 {
-		held = l.loads.outlines[0].consumers
-	}
-	named := make([]report.LoadedConsumer, len(held))
-	for i := range held {
-		if i >= len(l.Declared) {
-			return nil, fmt.Errorf("the load answered %d consumers and the scope declared %d", len(held), len(l.Declared))
-		}
-		path, err := relativeTo(l.req.RunDir, l.Declared[i].Path)
-		if err != nil {
-			return nil, err
-		}
-		named[i] = report.LoadedConsumer{ID: held[i], Path: path}
-	}
-	return named, nil
 }
 
 // configurationsReported is the build matrix as a report names it.

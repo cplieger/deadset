@@ -18,7 +18,7 @@ const (
 	cgoModule  = "go://example.com/cgo"
 )
 
-// cgoGraph is the fixture swept once, which is what every case below reads: one
+// cgoGraph is the fixture merged once, which is what every case below reads: one
 // load of one module answers what the opaque-C check gave the three passes.
 type cgoGraph struct {
 	byID       map[inventory.SymbolID]inventory.Symbol
@@ -27,13 +27,12 @@ type cgoGraph struct {
 	roots      map[string][]roots.RootKind
 	files      map[string]bool // the files the enumeration holds a symbol for
 	excluded   []string
-	swept      Result
 }
 
-// sweepCgo runs the three passes over the cgo fixture under one configuration,
-// merges and sweeps them, and gathers what a case reads by reference rather than
+// mergeCgo runs the three passes over the cgo fixture under one configuration,
+// merges them, and gathers what a case reads by reference rather than
 // by identifier.
-func sweepCgo(t *testing.T) *cgoGraph {
+func mergeCgo(t *testing.T) *cgoGraph {
 	t.Helper()
 
 	result, target := loadDirUnder(t.Context(), t, extract(t, cgoArchive), linuxAmd64())
@@ -58,7 +57,6 @@ func sweepCgo(t *testing.T) *cgoGraph {
 		roots:      make(map[string][]roots.RootKind),
 		files:      make(map[string]bool),
 		excluded:   result.ExcludedByCgo,
-		swept:      Of(&merged).Sweep(&SweepPolicy{}),
 	}
 	for _, s := range merged.Symbols {
 		g.byID[s.ID] = s
@@ -78,24 +76,14 @@ func sweepCgo(t *testing.T) *cgoGraph {
 	return g
 }
 
-// candidates is the reference of every symbol the sweep reported dead.
-func (g *cgoGraph) candidates() []string {
-	found := make([]string, 0, len(g.swept.Candidates))
-	for _, c := range g.swept.Candidates {
-		found = append(found, g.byID[c.ID].Ref)
-	}
-	return found
-}
-
-// The four cases below share one load, because the load is what the fixture costs
-// and the four read one graph of it.
+// The three cases below share one load, because the load is what the fixture costs
+// and the three read one graph of it.
 func TestTheOpaqueCPassGivesThePassesTheGoOfAFileImportingC(t *testing.T) {
 	t.Parallel()
-	g := sweepCgo(t)
+	g := mergeCgo(t)
 
 	t.Run("the declarations the check read", func(t *testing.T) { checkCgoSymbols(t, g) })
 	t.Run("the references those files make", func(t *testing.T) { checkCgoReferences(t, g) })
-	t.Run("what the sweep reports dead", func(t *testing.T) { checkCgoSweep(t, g) })
 	t.Run("the roots those files declare", func(t *testing.T) { checkCgoRoots(t, g) })
 }
 
@@ -168,29 +156,6 @@ func checkCgoReferences(t *testing.T, g *cgoGraph) {
 		t.Run(name, func(t *testing.T) {
 			if got := g.references[test.symbol]; !slices.Equal(got, test.want) {
 				t.Errorf("References(%s) to %s = %v, want %v", cgoArchive, test.symbol, got, test.want)
-			}
-		})
-	}
-}
-
-// checkCgoSweep reads which symbols the sweep of that graph reports dead.
-func checkCgoSweep(t *testing.T, g *cgoGraph) {
-	t.Helper()
-	dead := g.candidates()
-
-	cases := map[string]struct {
-		symbol string
-		want   bool
-	}{
-		"the helper the file importing \"C\" calls":      {symbol: cgoModule + "/called#helper", want: false},
-		"the helper no file calls":                       {symbol: cgoModule + "/uncalled#helper", want: true},
-		"the helper only the file that falls back calls": {symbol: cgoModule + "/broken#helper", want: true},
-	}
-	for name, test := range cases {
-		t.Run(name, func(t *testing.T) {
-			if got := slices.Contains(dead, test.symbol); got != test.want {
-				t.Errorf("Sweep(%s) reports %s dead = %t, want %t (dead: %v)",
-					cgoArchive, test.symbol, got, test.want, dead)
 			}
 		})
 	}
