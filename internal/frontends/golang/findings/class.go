@@ -39,11 +39,11 @@ func lower(c, other vocab.Class) vocab.Class {
 // classOf is the reachability class of one declaration under this run: possible
 // beside code the analysis does not see, where only configurations leaving a
 // command unread declare it, in an importable package of an application no build
-// links in a run declaring no consumer, for an importable export of a module a
-// dropped module requires, and for an export a left-out package may name. Otherwise
-// it is certain for an application subject, an unexported, test-file or
-// non-importable declaration, a type parameter and a [pass.hiddenMember]; a
-// library's other export is certain, probable or possible as consumers loaded.
+// links in a run declaring no consumer, for an export a left-out package may name,
+// and for one a dropped module may name ([pass.unanalysedReaches]). Otherwise it is
+// certain for an application subject, an unexported, test-file or non-importable
+// declaration, a type parameter and a [pass.hiddenMember]; a library's other export
+// is certain, probable or possible as consumers loaded.
 func (in *pass) classOf(id inventory.SymbolID) vocab.Class {
 	symbol := in.symbol(id)
 	switch {
@@ -61,12 +61,12 @@ func (in *pass) classOf(id inventory.SymbolID) vocab.Class {
 		return vocab.Certain
 	case in.leftOutReaches(symbol):
 		return vocab.Possible
-	case !in.importable(symbol):
-		return vocab.Certain
 	case in.hiddenMember(symbol):
 		return vocab.Certain
-	case in.unanalysedConsumer(symbol):
+	case in.unanalysedReaches(symbol):
 		return vocab.Possible
+	case !in.importable(symbol):
+		return vocab.Certain
 	case in.Config == nil || in.Config.Target.Kind != report.TargetKindLibrary:
 		return vocab.Certain
 	case in.everyConsumerLoaded():
@@ -140,11 +140,34 @@ func (in *pass) unlinkedApplicationPackage(symbol *inventory.Symbol) bool {
 	return in.unlinked[in.packageOf(symbol)]
 }
 
-// unanalysedConsumer reports whether the unit declaring one symbol has, under some
-// configuration, a module the run dropped requiring it ([load.Unit]).
-func (in *pass) unanalysedConsumer(symbol *inventory.Symbol) bool {
-	depth, flagged := -1, false
-	for unit, consumed := range in.unanalysed {
+// unanalysedReaches reports whether a module the run did not analyze may name one
+// declaration: an export of a production file of a package such a module may
+// import ([pass.unanalysedImporters]) that the exports it may import do not hide
+// from it ([pass.hiddenFrom]). Every kind that decides from the references or
+// callers it sees reads it beside [pass.leftOutReaches].
+func (in *pass) unanalysedReaches(symbol *inventory.Symbol) bool {
+	if !symbol.Exported || symbol.InTestFile {
+		return false
+	}
+	return slices.ContainsFunc(in.unanalysedImporters(symbol), func(from load.Importer) bool {
+		return !in.hiddenFrom(symbol, in.exposedTo[from])
+	})
+}
+
+// unanalysedImports reports whether a module the run did not analyze may import
+// the package declaring one symbol ([pass.unanalysedImporters]).
+func (in *pass) unanalysedImports(symbol *inventory.Symbol) bool {
+	return len(in.unanalysedImporters(symbol)) > 0
+}
+
+// unanalysedImporters is every importer the run did not analyze that may import
+// the package declaring one symbol: each module the innermost unit holding it
+// reads from [load.Unit.Unanalysed], and the code the analysis does not see in
+// each other package directory ([pass.obscuredElsewhere]), that Go's import rules
+// let import it ([load.ImportableFrom]), internal packages included.
+func (in *pass) unanalysedImporters(symbol *inventory.Symbol) []load.Importer {
+	depth, modules := -1, []string(nil)
+	for unit, importers := range in.unanalysed {
 		length := len(unit)
 		if unit == "." {
 			length = 0
@@ -152,10 +175,34 @@ func (in *pass) unanalysedConsumer(symbol *inventory.Symbol) bool {
 			continue
 		}
 		if length > depth {
-			depth, flagged = length, consumed
+			depth, modules = length, importers
 		}
 	}
-	return flagged
+	candidates := in.obscuredElsewhere(path.Dir(symbol.File))
+	for _, module := range modules {
+		candidates = append(candidates, load.Importer{Path: module})
+	}
+	main := in.mains[in.packageOf(symbol)]
+	var importers []load.Importer
+	for _, from := range candidates {
+		if load.ImportableFrom(symbol.PkgPath, from, main) && !slices.Contains(importers, from) {
+			importers = append(importers, from)
+		}
+	}
+	return importers
+}
+
+// obscuredElsewhere is the importer of the code the analysis does not see in
+// each package directory other than the target-relative dir: it may import that
+// directory's package, which code of the package itself cannot.
+func (in *pass) obscuredElsewhere(dir string) []load.Importer {
+	var importers []load.Importer
+	for _, obscured := range in.obscuredFrom {
+		if obscured.outside || !scope.SameName(obscured.dir, dir) {
+			importers = append(importers, obscured.from)
+		}
+	}
+	return importers
 }
 
 // publishedAPI reports whether one declaration is published API of a library: an
@@ -208,13 +255,20 @@ func (in *pass) consumersLoaded() bool {
 	return in.Consumers.Complete && in.everyDeclaredLoaded()
 }
 
-// hiddenMember reports whether one declaration is a field of an unexported type,
-// or a method of an unexported interface, that the published API does not reach, so
-// no code outside the module holds a value to select it on. A
+// hiddenMember reports whether one declaration of an importable package is a
+// member the published API hides ([pass.hiddenFrom]), so no code outside the
+// module holds a value to select it on.
+func (in *pass) hiddenMember(symbol *inventory.Symbol) bool {
+	return in.importable(symbol) && in.hiddenFrom(symbol, in.exposed)
+}
+
+// hiddenFrom reports whether one declaration is a field of an unexported type, or
+// a method of an unexported interface, that no type of exposed is, so code that
+// reaches only those types holds no value to select it on. A
 // concrete type's method is never hidden: a value converted to an interface carries
 // it out, where an assertion calls it. A field of an anonymous struct belongs to
 // the type that holds the struct.
-func (in *pass) hiddenMember(symbol *inventory.Symbol) bool {
+func (in *pass) hiddenFrom(symbol *inventory.Symbol, exposed map[inventory.SymbolID]bool) bool {
 	switch symbol.Kind {
 	case inventory.KindField, inventory.KindInterfaceMethod:
 	default:
@@ -227,5 +281,5 @@ func (in *pass) hiddenMember(symbol *inventory.Symbol) bool {
 	if owner == nil || owner.Exported || (owner.Kind != inventory.KindType && owner.Kind != inventory.KindInterface) {
 		return false
 	}
-	return !in.exposed[owner.ID]
+	return !exposed[owner.ID]
 }

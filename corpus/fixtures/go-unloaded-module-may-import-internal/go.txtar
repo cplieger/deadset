@@ -1,0 +1,92 @@
+The Go rendering: a library with two internal trees, and below its internal
+directory a module that replaces the library with its directory and requires a
+module the run cannot download, so it does not load. It calls Used.
+
+-- fixture.json --
+{
+  "symbols": {
+    "Spare": { "file": "target/a/internal/y/y.go", "line": 7 },
+    "hidden.F": { "file": "target/internal/x/x.go", "line": 11 },
+    "Used": { "file": "target/internal/x/x.go", "line": 7 },
+    "helper": { "file": "target/internal/x/x.go", "line": 9 },
+    "New": { "file": "target/internal/x/x.go", "line": 16 },
+    "shown.G": { "file": "target/internal/x/x.go", "line": 13 },
+    "TestUsed": { "file": "target/internal/x/x_test.go", "line": 5 }
+  }
+}
+-- target/go.mod --
+module example.com/lib
+
+go 1.27.1
+-- target/lib.go --
+package lib
+
+import (
+	"example.com/lib/a"
+	"example.com/lib/internal/x"
+)
+
+// Run is the library's API.
+func Run() { x.Live(); a.Run() }
+-- target/a/a.go --
+package a
+
+import "example.com/lib/a/internal/y"
+
+// Run is what the library calls.
+func Run() { y.Live() }
+-- target/a/internal/y/y.go --
+package y
+
+// Live is what the library calls.
+func Live() {}
+
+// Spare is what nothing calls.
+func Spare() {}
+-- target/internal/x/x.go --
+package x
+
+// Live is what the library calls.
+func Live() { _ = hidden{} }
+
+// Used is what the unloaded module calls.
+func Used() int { return helper() }
+
+func helper() int { return 1 }
+
+type hidden struct{ F int }
+
+type shown struct{ G int }
+
+// New is what the unloaded module may call.
+func New() *shown { return &shown{} }
+-- target/internal/x/x_test.go --
+package x
+
+import "testing"
+
+func TestUsed(t *testing.T) {
+	if Used() != 1 {
+		t.Fatal("Used")
+	}
+}
+-- target/internal/gen/go.mod --
+module example.com/lib/internal/gen
+
+go 1.27.1
+
+require (
+	example.com/lib v0.0.0
+	example.com/absent v1.0.0
+)
+
+replace example.com/lib => ../..
+-- target/internal/gen/main.go --
+package main
+
+import (
+	"example.com/absent"
+	"example.com/lib/internal/x"
+)
+
+func main() { _ = x.Used(); absent.Run() }

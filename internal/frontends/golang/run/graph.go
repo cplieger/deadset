@@ -460,8 +460,8 @@ func unseenOf(r *load.Result, root scope.Root) unseenCode {
 	if r == nil {
 		return u
 	}
-	for _, dir := range r.Obscured {
-		if rel, inside := root.Place(dir); inside {
+	for _, o := range r.Obscured {
+		if rel, inside := root.Place(o.Dir); inside {
 			u.obscured = append(u.obscured, rel)
 		}
 	}

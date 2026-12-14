@@ -1,0 +1,52 @@
+{
+  "name": "go-unloaded-module-may-import-internal",
+  "description": "A module below the target's internal directory that does not load may import every package Go's internal rule lets it import, so what only it may name is not reported at the default minimum: the export of an internal package it may import, the unexported declaration that export keeps, the test of that export and the field of an unexported type that export returns. A field of an unexported type no such export reaches, and the dead export of an internal package whose parent its module path does not lie below, are still reported at certain.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "library",
+  "notes": [
+    {
+      "kind": "module-not-loaded",
+      "path": "internal/gen"
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "Spare",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "hidden.F",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Used",
+      "report": "none"
+    },
+    {
+      "symbol": "helper",
+      "report": "none"
+    },
+    {
+      "symbol": "New",
+      "report": "none"
+    },
+    {
+      "symbol": "shown.G",
+      "report": "none"
+    },
+    {
+      "symbol": "TestUsed",
+      "report": "none"
+    }
+  ]
+}
