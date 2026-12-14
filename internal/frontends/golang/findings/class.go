@@ -8,74 +8,41 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // mainPackageName is the name of a package nothing can import.
 const mainPackageName = "main"
 
-// classOrder is the classes from the most to the least certain.
-var classOrder = vocab.Classes()
-
-// rank orders the classes, certain above probable above possible, so the lower of
-// two is the weaker claim. A value outside the set ranks below every class, which
-// is what leaves an unset ceiling capping nothing.
-func rank(c vocab.Class) int {
-	at := slices.Index(classOrder, c)
-	if at < 0 {
-		return 0
-	}
-	return len(classOrder) - at
-}
-
-// lower returns the weaker of two classes, and c where other is not a class.
-func lower(c, other vocab.Class) vocab.Class {
-	if rank(other) == 0 || rank(c) <= rank(other) {
-		return c
-	}
-	return other
-}
-
-// classOf is the reachability class of one declaration under this run: possible
-// beside code the analysis does not see, where only configurations leaving a
-// command unread declare it, in an importable package of an application no build
-// links in a run declaring no consumer, for an export a left-out package may name,
-// and for one a dropped module may name ([pass.unanalysedReaches]). Otherwise it is
-// certain for an application subject, an unexported, test-file or non-importable
-// declaration, a type parameter and a [pass.hiddenMember]; a library's other export
-// is certain, probable or possible as consumers loaded.
-func (in *pass) classOf(id inventory.SymbolID) vocab.Class {
-	symbol := in.symbol(id)
+// unseen reports whether code the run does not analyze may name one
+// declaration, which its `unseen` cap row tells the core: unread code beside it
+// or a command every configuration declaring it leaves unread, an importable
+// package of an application no build links in a run declaring no consumer, and,
+// for an exported production declaration that is no type parameter, a left-out
+// package it reaches, a dropped module that may name it through what the
+// published API does not hide, or the consumers a library run leaves undeclared.
+func (in *pass) unseen(symbol *inventory.Symbol) bool {
 	switch {
-	case symbol == nil:
-		return vocab.Certain
-	case in.unreadBeside(symbol):
-		return vocab.Possible
-	case in.unlinkedApplicationPackage(symbol):
-		return vocab.Possible
-	case !symbol.Exported:
-		return vocab.Certain
-	case in.typeParameterSubject(symbol):
-		return vocab.Certain
-	case symbol.InTestFile:
-		return vocab.Certain
+	case in.unreadBeside(symbol), in.unlinkedApplicationPackage(symbol):
+		return true
+	case !symbol.Exported, in.typeParameterSubject(symbol), symbol.InTestFile:
+		return false
 	case in.leftOutReaches(symbol):
-		return vocab.Possible
+		return true
 	case in.hiddenMember(symbol):
-		return vocab.Certain
-	case in.unanalysedReaches(symbol):
-		return vocab.Possible
-	case !in.importable(symbol):
-		return vocab.Certain
-	case in.Config == nil || in.Config.Target.Kind != report.TargetKindLibrary:
-		return vocab.Certain
-	case in.everyConsumerLoaded():
-		return vocab.Certain
-	case len(in.Consumers.Declared) > 0:
-		return vocab.Probable
-	default:
-		return vocab.Possible
+		return false
 	}
+	return in.unanalysedReaches(symbol) || in.surface(symbol)
+}
+
+// surface reports whether one declaration is on a library's published surface
+// in a run that declares no consumer, so every consumer is unread: an export of
+// an importable package that is no member the published API hides. The surface
+// is wider than what a published-api root names, a member of an unexported type
+// the API reaches and a concrete type's method included, and the core gives a
+// node only a hypothetical root names G3's class. A Go run fails where a
+// declared consumer does not load, so with one declared every consumer is read.
+func (in *pass) surface(symbol *inventory.Symbol) bool {
+	return len(in.Consumers.Declared) == 0 && in.publishedAPI(symbol)
 }
 
 // unreadBeside reports whether code the analysis does not read may name one
@@ -106,11 +73,9 @@ func (in *pass) leftOutReaches(symbol *inventory.Symbol) bool {
 	return symbol.Exported && !symbol.InTestFile && in.leftOutReached[in.packageOf(symbol)]
 }
 
-// Unseen is every production declaration of the inventory whose reachability class
-// is possible, which programs outside the analysis may call: the sweep counts each
-// as a live target of a test that references it. A file or a package is no
-// declaration: its finding's class is certain, as [pass.classify] gives it. It
-// reads no sweep.
+// Unseen is every production declaration of the inventory code the run
+// does not analyze may name ([pass.unseen]). A file or a package is no
+// declaration.
 func Unseen(in *Input) (map[inventory.SymbolID]bool, error) {
 	a, err := classesOf(in)
 	if err != nil {
@@ -122,7 +87,7 @@ func Unseen(in *Input) (map[inventory.SymbolID]bool, error) {
 		if symbol.Kind == inventory.KindFile || symbol.Kind == inventory.KindPackage {
 			continue
 		}
-		if !symbol.InTestFile && !symbol.TestSupport && a.classOf(symbol.ID) == vocab.Possible {
+		if !symbol.InTestFile && !symbol.TestSupport && a.unseen(symbol) {
 			unseen[symbol.ID] = true
 		}
 	}
@@ -212,29 +177,6 @@ func (in *pass) publishedAPI(symbol *inventory.Symbol) bool {
 		!symbol.InTestFile && in.importable(symbol)
 }
 
-// everyConsumerLoaded reports whether the run declared at least one consumer and
-// loaded every one it declared, which is what makes a library's published surface
-// as known as an application's.
-//
-// A run that declared none has no consumer information, whatever the configuration
-// says about the set being complete: the class is what the analysis loaded rather
-// than what the configuration asserts.
-func (in *pass) everyConsumerLoaded() bool {
-	return len(in.Consumers.Declared) > 0 && in.everyDeclaredLoaded()
-}
-
-// everyDeclaredLoaded reports whether the load resolved every consumer the scope
-// declared, which is vacuously true of a scope that declared none. It is the one
-// reading of the loaded set the three consumer facts of this file share.
-func (in *pass) everyDeclaredLoaded() bool {
-	for _, declared := range in.Consumers.Declared {
-		if !slices.Contains(in.Consumers.Loaded, declared) {
-			return false
-		}
-	}
-	return true
-}
-
 // importable reports whether anything outside the target module can import the
 // package declaring symbol: not a main package, not an external test package, and
 // not under an internal tree, which for a target analyzed alone is every internal
@@ -244,15 +186,19 @@ func (in *pass) importable(symbol *inventory.Symbol) bool {
 }
 
 // consumersLoaded reports whether the configuration declares the consumer set
-// complete and every consumer the run declared loaded, which is the closed world the
-// narrowing kinds need: narrowing a published declaration says no consumer outside
-// the set exists, and only the declaration supplies that.
-//
-// It is not the reachability class's rule: a published surface whose declared
-// consumers all loaded is as known as an application's whether or not the set is
-// declared complete, which is what the class is about.
+// complete and the load resolved every consumer the run declared, which is the
+// closed world the narrowing kinds need: narrowing a published declaration says
+// no consumer outside the set exists, and only the declaration supplies that.
 func (in *pass) consumersLoaded() bool {
-	return in.Consumers.Complete && in.everyDeclaredLoaded()
+	if !in.Consumers.Complete {
+		return false
+	}
+	for _, declared := range in.Consumers.Declared {
+		if !slices.Contains(in.Consumers.Loaded, declared) {
+			return false
+		}
+	}
+	return true
 }
 
 // hiddenMember reports whether one declaration of an importable package is a

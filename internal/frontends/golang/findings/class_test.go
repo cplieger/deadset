@@ -11,7 +11,6 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // theConsumer is the consumer identifier every class case of this file names.
@@ -206,7 +205,7 @@ func TestObscuredCodeImportsWhatGoLetsItsPackageImport(t *testing.T) {
 	}
 }
 
-func TestTheClassOfADeclarationOfAMainPackageIsCertain(t *testing.T) {
+func TestNoCodeOutsideTheRunNamesADeclarationOfAMainPackage(t *testing.T) {
 	t.Parallel()
 	in := inputOf(t, "declarations-unused.txtar", libraryConfig(), Consumers{})
 
@@ -216,8 +215,8 @@ func TestTheClassOfADeclarationOfAMainPackageIsCertain(t *testing.T) {
 			continue
 		}
 		found = true
-		if got := mustPass(t, in).classOf(id); got != vocab.Certain {
-			t.Errorf("classOf(%s) = %q for a declaration of a main package, want %q", ref, got, vocab.Certain)
+		if p := mustPass(t, in); p.unseen(p.symbol(id)) {
+			t.Errorf("unseen(%s) = true for a declaration of a main package, want false", ref)
 		}
 	}
 	if !found {
@@ -225,48 +224,54 @@ func TestTheClassOfADeclarationOfAMainPackageIsCertain(t *testing.T) {
 	}
 }
 
-// A declaration of a test file is compiled into no package anything imports, so a
-// test function in a published package's own test file is certain with no consumer
-// information, where the package's exported declarations are possible.
-func TestTheClassOfADeclarationOfATestFileIsCertain(t *testing.T) {
+// A declaration of a test file is compiled into no package anything imports, so
+// no consumer the run leaves unread names a test function in a published
+// package's own test file, where it may name the package's exported declarations.
+func TestNoCodeOutsideTheRunNamesADeclarationOfATestFile(t *testing.T) {
 	t.Parallel()
 	in := inputOf(t, "declarations-test-of-dead-code.txtar", libraryConfig(), Consumers{})
 
-	test := narrowedIDOf(t, in, "go://example.com/app/catalog#TestDeadOnly")
-	if got := mustPass(t, in).classOf(test); got != vocab.Certain {
-		t.Errorf("classOf(TestDeadOnly) = %q for a test function of a published package's own test file, want %q",
-			got, vocab.Certain)
+	p := mustPass(t, in)
+	if p.unseen(p.symbol(narrowedIDOf(t, in, "go://example.com/app/catalog#TestDeadOnly"))) {
+		t.Error("unseen(TestDeadOnly) = true for a test function of a published package's own test file, want false")
+	}
+	if !p.unseen(p.symbol(narrowedIDOf(t, in, "go://example.com/app/catalog#DeadOne"))) {
+		t.Error("unseen(DeadOne) = false for an export of a published package in a library run declaring no consumer, want true")
 	}
 }
 
-// A field of an unexported type is certain where the published API does not reach
-// the type, because no code outside the module can hold a value to select it on. A
-// type an exported function returns, an exported struct embeds or an exported
-// function's type parameter is constrained by is reached, so its members are as
-// possible as an exported type's; one only an unexported field holds is not. A
-// method stays possible, because a value converted to an interface carries it out
-// of the module.
-func TestTheClassOfAFieldOfAnUnexposedUnexportedTypeIsCertain(t *testing.T) {
+// A field of an unexported type is on no library's surface where the published
+// API does not reach the type, because no code outside the module can hold a
+// value to select it on. A type an exported function returns, an exported struct
+// embeds or an exported function's type parameter is constrained by is reached,
+// so its members are on the surface as an exported type's are; one only an
+// unexported field holds is not. A method stays on it, because a value converted
+// to an interface carries it out of the module. Declaring a consumer reads every
+// consumer, so nothing stays unseen.
+func TestTheSurfaceOfALibraryHoldsNoFieldOfAnUnexposedUnexportedType(t *testing.T) {
 	t.Parallel()
-	in := inputOf(t, "class-hidden-member.txtar", libraryConfig(), Consumers{})
-
-	for member, want := range map[string]vocab.Class{
-		"hidden.Width":    vocab.Certain,
-		"hidden.Area":     vocab.Possible,
-		"sizer.Measure":   vocab.Certain,
-		"returned.Height": vocab.Possible,
-		"promoted.Depth":  vocab.Possible,
-		"spanner.Span":    vocab.Possible,
-		"aliased.Length":  vocab.Possible,
-		"counter.Count":   vocab.Possible,
-		"bound.Bound":     vocab.Possible,
-		"stashed.Item":    vocab.Certain,
-		"Shown.Size":      vocab.Possible,
+	for member, want := range map[string]bool{
+		"hidden.Width":    false,
+		"hidden.Area":     true,
+		"sizer.Measure":   false,
+		"returned.Height": true,
+		"promoted.Depth":  true,
+		"spanner.Span":    true,
+		"aliased.Length":  true,
+		"counter.Count":   true,
+		"bound.Bound":     true,
+		"stashed.Item":    false,
+		"Shown.Size":      true,
 	} {
 		t.Run(member, func(t *testing.T) {
 			ref := "go://example.com/app/shape#" + member
-			if got := mustPass(t, in).classOf(narrowedIDOf(t, in, ref)); got != want {
-				t.Errorf("classOf(%s) = %q in a library with no consumer information, want %q", ref, got, want)
+			in := inputOf(t, "class-hidden-member.txtar", libraryConfig(), Consumers{})
+			if p := mustPass(t, in); p.unseen(p.symbol(narrowedIDOf(t, in, ref))) != want {
+				t.Errorf("unseen(%s) = %t in a library run declaring no consumer, want %t", ref, !want, want)
+			}
+			in = inputOf(t, "class-hidden-member.txtar", libraryConfig(), Consumers{Declared: []string{theConsumer}, Loaded: []string{theConsumer}})
+			if p := mustPass(t, in); p.unseen(p.symbol(narrowedIDOf(t, in, ref))) {
+				t.Errorf("unseen(%s) = true in a library run whose declared consumer loaded, want false", ref)
 			}
 		})
 	}

@@ -32,7 +32,6 @@ func writeOnly(in *pass, symbol *inventory.Symbol, u *uses) (draft, bool) {
 	}
 	finding.TestOnly = u.production == 0 && u.test > 0
 	finding.Details.WritePositions = distinctPositions(u.writes)
-	finding.testRead = u.testReads > 0
 	return finding, true
 }
 
@@ -142,14 +141,16 @@ func (u *uses) count(in *pass, r *facts.Reference) {
 }
 
 // deadReader reports whether one reference comes from a declaration of the target
-// that nothing references, no root names and no exemption holds, at the class
-// certain: under reference counting that declaration is dead, so its read is no
-// read. A reader at a weaker class may be live, so its read counts.
+// that nothing references, no root names and no exemption holds, and that no code
+// the run does not analyze may name ([pass.unseen]): under reference counting that
+// declaration is dead, so its read is no read. A reader outside code may call may
+// be live, so its read counts.
 func (in *pass) deadReader(r *facts.Reference) bool {
-	if r.Build != load.TargetBuild || r.From == "" || r.From == r.To {
+	if r.Build != load.TargetBuild || r.From == "" || r.From == r.To || !in.unheld[r.From] {
 		return false
 	}
-	return in.unheld[r.From] && in.classOf(r.From) == vocab.Certain
+	from := in.symbol(r.From)
+	return from == nil || !in.unseen(from)
 }
 
 // unheldDeclarations is every declaration of the inventory no reference the

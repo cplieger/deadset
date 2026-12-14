@@ -24,20 +24,12 @@ type literalSite struct {
 	at     token.Position
 }
 
-// capNameLiteral lowers one finding to the class possible, and names the literal,
-// where a string literal outside the subject's own declaration spells the name of a
-// package-level subject, or of the defined type a package-level constant has: a tool
-// reading the source may find the declaration by that name, a generator emitting a
-// type's constants among them, which only a text search could rule out.
-func (in *pass) capNameLiteral(found *Finding) {
-	if at := in.nameLiteral(found.id, found.Code); at != nil {
-		found.Class = vocab.Possible
-		found.Details.NameLiteral = at
-	}
-}
-
-// nameLiteral is the literal that lowers one declaration's finding under one code,
-// and nil where none does.
+// nameLiteral is the literal that lowers one declaration's finding under one code
+// to possible, and nil where none does: a string literal outside the subject's own
+// declaration spelling the name of a package-level subject, or of the defined type
+// a package-level constant has. A tool reading the source may find the declaration
+// by that name, a generator emitting a type's constants among them, which only a
+// text search could rule out.
 func (in *pass) nameLiteral(id inventory.SymbolID, code vocab.Code) *Position {
 	symbol := in.symbol(id)
 	if !nameLiteralEvidence.Lowers(language, code) || symbol == nil || !in.packageLevel(symbol) {

@@ -35,7 +35,7 @@ type pass struct {
 	// packages ([load.Unit.Unanalysed]), exposed every type the published API
 	// reaches, and exposedTo by each such module and each importer of
 	// obscuredFrom every type the exports it may import reach
-	// ([facts.Index.ReachedFrom]): the facts the reachability class reads.
+	// ([facts.Index.ReachedFrom]): the facts [pass.unseen] reads.
 	unlinked   map[string]bool
 	unanalysed map[string][]string
 	exposed    map[inventory.SymbolID]bool
@@ -90,8 +90,8 @@ type obscuredAt struct {
 	outside bool
 }
 
-// classesOf is the facts the reachability class reads, which need no sweep, read
-// in one visit per configuration.
+// classesOf is the facts [pass.unseen] reads, read in one visit per
+// configuration.
 func classesOf(in *Input) (*pass, error) {
 	a := &pass{
 		Input:      in,

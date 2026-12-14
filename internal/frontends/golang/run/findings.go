@@ -43,7 +43,6 @@ func (s *Swept) input() (*findings.Input, error) {
 		Refs:           s.Refs,
 		Exempt:         s.Exemptions,
 		TestEvidence:   s.testEvidence,
-		Filled:         s.filled,
 		Arriving:       s.arriving,
 		RetainedLocals: retainedLocals(s.Locals),
 		Generated:      func(path string) bool { return generated[path] },
@@ -83,8 +82,8 @@ func (l *Loaded) moduleFiles() ([]findings.ModuleFile, error) {
 
 // consumers is the declared and loaded consumers, read from the first configuration's
 // load: a declared consumer that fails to load under any configuration fails the run,
-// so the two sets are the same modules, kept apart because the reachability class
-// asks a different question of each.
+// so the two sets are the same modules, kept apart because the unseen evidence
+// reads the declared set and the narrowing kinds' closed world the loaded one.
 func (l *Loaded) consumers() findings.Consumers {
 	var loaded []string
 	if l.loads.Len() > 0 {

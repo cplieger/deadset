@@ -51,12 +51,6 @@ func (in *pass) unusedMessage(id inventory.SymbolID, code vocab.Code, reached bo
 	return visibility + word + " has no reference in the target"
 }
 
-// testReached reports whether production code only tests reach declares one symbol
-// of the merged inventory ([roots.MatrixTests]).
-func (in *pass) testReached(symbol *inventory.Symbol) bool {
-	return in.Merged.Tests.Reached[symbol.Package]
-}
-
 // markDeprecated records every declaration of one file whose doc comment carries
 // the deprecation paragraph.
 //

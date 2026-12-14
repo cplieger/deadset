@@ -108,7 +108,7 @@ type Details struct {
 	NarrowerVisibility string            // the visibility the references support
 	Implementations    []positioned      // the concrete implementations of an interface, empty and not nil where it has none
 	WritePositions     []Position        // every position a subject is written at
-	NameLiteral        *Position         // the literal spelling the subject's name, or a constant's type's, that lowered its class
+	NameLiteral        *Position         // the literal spelling the subject's name, or a constant's type's, that lowers its class
 	ExcludedBy         string            // the build constraint that excluded a file
 	DependencyClass    string            // the section that declares a dependency
 	Replacement        string            // the right-hand side of a module directive
@@ -133,13 +133,6 @@ type draft struct {
 	written  int // [Finding]'s
 	TestOnly bool
 
-	// unseen marks a subject a program the run does not load may name, whatever
-	// consumers loaded, which caps its class at possible.
-	unseen bool
-
-	// testRead marks a write-only subject only test files read ([pass.capTestUsed]).
-	testRead bool
-
 	// blanked marks a constant deleting which replaces its name with `_`
 	// ([inventory.BlankedNames]), which the message says.
 	blanked bool
@@ -158,13 +151,11 @@ type draft struct {
 //
 //nolint:govet // fieldalignment: the field order is the Contract's field order
 type Finding struct {
-	Code       vocab.Code
-	Kind       string
-	Language   vocab.Language
-	Position   Position
-	Symbol     Subject
-	Class      vocab.Class
-	Confidence vocab.Class
+	Code     vocab.Code
+	Kind     string
+	Language vocab.Language
+	Position Position
+	Symbol   Subject
 
 	TestOnly       bool
 	Configurations []string
@@ -190,10 +181,6 @@ type Finding struct {
 	// record is where a row's suppression record is written ([core.Site.Written]),
 	// which tells apart two records a line directive renders at one site.
 	record string
-
-	// shared is the confidence the finding gives its component's cap and the dials:
-	// its own, but for the possible [pass.capTestUsed] lowers it to alone.
-	shared vocab.Class
 
 	// local marks a finding about a declaration a function body makes, which the
 	// inventory does not hold: the enclosing declaration's reference names it, as it
@@ -276,10 +263,6 @@ type Input struct {
 	// makes still fixes the signature it reaches, so the intra-function kinds read
 	// it beside Exempt.
 	TestEvidence []exempt.Exemption
-
-	// Filled is every field the encoding-reflection class keeps only at the class
-	// possible and nothing retains ([pass.capFilled]).
-	Filled map[inventory.SymbolID]bool
 
 	// Arriving is every enumerated member whose type's values may arise other
 	// than by a member's name, a decoder's or outside code's among them, which the
@@ -488,9 +471,7 @@ func (in *pass) runKind(emit Emitter, row *vocab.Kind, reported map[string]strin
 type shape uint8
 
 const (
-	// shapeDeclaration is a symbol of the inventory, which the sweep judged, so the
-	// finding carries the liveness relation that decided it, the reachability class
-	// its visibility gives it, the dead component it falls with and the
+	// shapeDeclaration is a symbol of the inventory, whose finding carries the
 	// configurations it holds under.
 	shapeDeclaration shape = iota
 
@@ -748,7 +729,9 @@ func (in *pass) complete(d *draft, row *vocab.Kind) Finding {
 	if d.blanked && !row.HoldsLive {
 		found.Message += blankedHint
 	}
-	in.classify(&found, d, row)
+	if at := in.nameLiteral(found.id, found.Code); at != nil {
+		found.Details.NameLiteral = at
+	}
 	found.Configurations = in.configurationsOf(&found)
 	found.Details.Overlap = row.Overlap[vocab.Go]
 	return found
