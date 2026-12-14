@@ -15,8 +15,8 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -142,7 +142,7 @@ func (n *names) of(s string) graph.Name {
 // declarations.
 type emission struct {
 	f *Findings
-	m *liveness.Merged
+	m *matrix.Merged
 	// localMessage is the message of each local declaration's finding.
 	localMessage map[inventory.SymbolID]string
 	frags        map[fragKey]*fragOut

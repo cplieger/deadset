@@ -1,4 +1,4 @@
-package liveness
+package matrix
 
 import (
 	"errors"
@@ -12,7 +12,7 @@ import (
 )
 
 // ErrMatrix reports a matrix the merge cannot key a configuration of.
-var ErrMatrix = errors.New("liveness: unmergeable matrix")
+var ErrMatrix = errors.New("matrix: unmergeable matrix")
 
 // Configured is what the passes returned for one build configuration: the
 // declarations that configuration holds, the references made to them by that

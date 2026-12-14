@@ -1,5 +1,6 @@
 // Package matrix derives a build matrix from a target tree: the platform and tag
-// atoms its files name, plus the configuration of the host.
+// atoms its files name, plus the configuration of the host. [Merge] joins what
+// each configuration's passes read into the one inventory the emitter sends.
 //
 // Derivation never enumerates tag combinations. It emits one configuration per
 // distinct operating-system atom, one per architecture atom, one per tag, and

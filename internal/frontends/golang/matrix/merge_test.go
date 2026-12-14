@@ -1,4 +1,4 @@
-package liveness
+package matrix
 
 import (
 	"errors"
@@ -63,7 +63,7 @@ func windowsAmd64() load.Configuration {
 }
 
 // configuredOf runs over one configuration of one directory the three passes the
-// sweep reads, so a matrix is assembled from the production pipeline rather than
+// merge reads, so a matrix is assembled from the production pipeline rather than
 // from an inventory written by hand.
 func configuredOf(t *testing.T, dir string, c load.Configuration, opts roots.RootOptions) Configured {
 	t.Helper()

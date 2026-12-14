@@ -1,4 +1,4 @@
-package liveness
+package matrix
 
 import (
 	"fmt"
@@ -22,10 +22,10 @@ const (
 	handPackage     = "example.com/hand"
 )
 
-// handSymbol is one symbol of a hand-built graph: what a sweep reads of a
+// handSymbol is one symbol of a hand-built graph: what the merge reads of a
 // Symbol, being the file that declares it, its line span and its container.
 type handSymbol struct {
-	name    string // what a test names the symbol by; no sweep reads it
+	name    string // what a test names the symbol by; the merge reads it nowhere
 	parent  string // the container's name, empty at package level
 	lines   int    // the declaration's line span, one when zero
 	kind    inventory.SymbolKind
@@ -35,7 +35,7 @@ type handSymbol struct {
 }
 
 // graphBuilder assembles the symbols, the references and the roots of one graph
-// by hand, so a sweep is exercised over a graph no load produced. Each
+// by hand, so the merge is exercised over a graph no load produced. Each
 // declaration takes the next lines of its file in the order it was declared, and
 // the graph holds them by site the way the enumeration does; a nested declaration
 // takes the next lines inside its container's instead, below the container's
@@ -192,4 +192,11 @@ func parentsOf(parent inventory.SymbolID) []inventory.SymbolID {
 		return nil
 	}
 	return []inventory.SymbolID{parent}
+}
+
+// sorted returns the symbols in the order the graph holds them.
+func (b *graphBuilder) sorted() []inventory.Symbol {
+	symbols := slices.Clone(b.symbols)
+	slices.SortFunc(symbols, inventory.BySite)
+	return symbols
 }

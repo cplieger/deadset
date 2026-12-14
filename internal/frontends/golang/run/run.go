@@ -16,7 +16,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
@@ -49,7 +48,7 @@ type Loaded struct {
 	// Topology is what every configuration loaded, read once.
 	Topology *load.Topology
 
-	Merged *liveness.Merged
+	Merged *matrix.Merged
 	Refs   map[inventory.SymbolID]string
 
 	// Root is the target root every position is rendered against, and Identity
@@ -120,7 +119,7 @@ func Load(ctx context.Context, req *Request) (*Loaded, error) {
 	if err != nil {
 		return nil, err
 	}
-	merged, err := liveness.Merge(passes, tests)
+	merged, err := matrix.Merge(passes, tests)
 	if err != nil {
 		return nil, err
 	}
@@ -146,11 +145,11 @@ func (l *Loaded) Identifiers() []string {
 // the matrix's test classes the reference pass read. A derived matrix checks a file
 // against the configurations that compile it elsewhere, which elsewhere holds per
 // configuration and a declared matrix leaves nil.
-func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]liveness.Configured, roots.TestClasses, error) {
+func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]matrix.Configured, roots.TestClasses, error) {
 	options := roots.RootOptions{
 		PublishedAPI: l.req.Config.Target.Kind == report.TargetKindLibrary,
 	}
-	passes := make([]liveness.Configured, l.loads.Len())
+	passes := make([]matrix.Configured, l.loads.Len())
 	classes := make([]roots.TestClasses, l.loads.Len())
 	for i := range passes {
 		one, err := l.loads.At(i)
@@ -183,9 +182,9 @@ func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]liveness.Conf
 // rootsOf runs the passes over one loaded configuration that come before the
 // matrix's test classes: the roots, and the configuration's own test classes, which
 // read the roots.
-func rootsOf(one *findings.Configured, options roots.RootOptions) (liveness.Configured, roots.TestClasses) {
+func rootsOf(one *findings.Configured, options roots.RootOptions) (matrix.Configured, roots.TestClasses) {
 	found := roots.Roots(one.Result, one.Resolve, one.Symbols, options)
-	return liveness.Configured{Symbols: one.Symbols, Roots: found, Interfaces: one.Facts.Interfaces()},
+	return matrix.Configured{Symbols: one.Symbols, Roots: found, Interfaces: one.Facts.Interfaces()},
 		roots.ClassifyTestSupport(one.Result, one.Symbols, found, options.PublishedAPI)
 }
 

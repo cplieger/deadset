@@ -1,4 +1,4 @@
-package liveness
+package matrix
 
 import (
 	"fmt"
@@ -104,10 +104,10 @@ func TestReferencesGoldenTableOverEveryKind(t *testing.T) {
 	got := analyze(t, "reference-kinds.txtar").render()
 	want, err := goldenTable("reference-kinds.golden", got)
 	if err != nil {
-		t.Fatalf("Setup: reference-kinds.golden (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run %s): %v", run, err)
+		t.Fatalf("Setup: reference-kinds.golden (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run %s): %v", run, err)
 	}
 	if got != want {
-		t.Errorf("References(reference-kinds.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run %s)\n--- want\n%s\n+++ got\n%s",
+		t.Errorf("References(reference-kinds.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run %s)\n--- want\n%s\n+++ got\n%s",
 			run, want, got)
 	}
 }
@@ -232,10 +232,10 @@ func TestReferencesGoldenTableOverTheWriteShapes(t *testing.T) {
 	got := analyze(t, "reference-writes.txtar").render()
 	want, err := goldenTable("reference-writes.golden", got)
 	if err != nil {
-		t.Fatalf("Setup: reference-writes.golden (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run %s): %v", run, err)
+		t.Fatalf("Setup: reference-writes.golden (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run %s): %v", run, err)
 	}
 	if got != want {
-		t.Errorf("References(reference-writes.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run %s)\n--- want\n%s\n+++ got\n%s",
+		t.Errorf("References(reference-writes.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run %s)\n--- want\n%s\n+++ got\n%s",
 			run, want, got)
 	}
 }
@@ -349,10 +349,10 @@ func TestReferencesGoldenTableOverThePackageVariants(t *testing.T) {
 	got := analyze(t, "variants.txtar").render()
 	want, err := goldenTable("variants-references.golden", got)
 	if err != nil {
-		t.Fatalf("Setup: variants-references.golden (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run %s): %v", run, err)
+		t.Fatalf("Setup: variants-references.golden (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run %s): %v", run, err)
 	}
 	if got != want {
-		t.Errorf("References(variants.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run %s)\n--- want\n%s\n+++ got\n%s",
+		t.Errorf("References(variants.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run %s)\n--- want\n%s\n+++ got\n%s",
 			run, want, got)
 	}
 }

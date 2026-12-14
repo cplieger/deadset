@@ -1,4 +1,4 @@
-package liveness
+package matrix
 
 import (
 	"context"
@@ -22,29 +22,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"golang.org/x/tools/go/packages"
-	"golang.org/x/tools/txtar"
 )
-
-// extract writes one txtar archive from testdata into a temporary directory and
-// returns that directory.
-func extract(t *testing.T, archive string) string {
-	t.Helper()
-	parsed, err := txtar.ParseFile(filepath.Join("testdata", archive))
-	if err != nil {
-		t.Fatalf("Setup: parse testdata/%s: %v", archive, err)
-	}
-	dir := sandbox.Dir(t)
-	for _, f := range parsed.Files {
-		path := filepath.Join(dir, filepath.FromSlash(f.Name))
-		if err := sandbox.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			t.Fatalf("Setup: create %s: %v", filepath.Dir(path), err)
-		}
-		if err := sandbox.WriteFile(path, f.Data, 0o600); err != nil {
-			t.Fatalf("Setup: write %s: %v", path, err)
-		}
-	}
-	return dir
-}
 
 // failureSink is what a loader needs of the test that calls it: mark itself a
 // helper, and end that test with a diagnostic. Both *testing.T and *rapid.T
@@ -196,10 +174,10 @@ func TestSymbolsGoldenTableOverEveryKind(t *testing.T) {
 	}
 	want, err := os.ReadFile(golden)
 	if err != nil {
-		t.Fatalf("Setup: read %s (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run TestSymbolsGoldenTableOverEveryKind): %v", golden, err)
+		t.Fatalf("Setup: read %s (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run TestSymbolsGoldenTableOverEveryKind): %v", golden, err)
 	}
 	if got != string(want) {
-		t.Errorf("Symbols(every-kind.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/liveness/ -run TestSymbolsGoldenTableOverEveryKind)\n--- want\n%s\n+++ got\n%s", want, got)
+		t.Errorf("Symbols(every-kind.txtar) golden mismatch (run UPDATE_GOLDEN=1 go test ./internal/frontends/golang/matrix/ -run TestSymbolsGoldenTableOverEveryKind)\n--- want\n%s\n+++ got\n%s", want, got)
 	}
 }
 

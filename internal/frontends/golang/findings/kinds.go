@@ -25,8 +25,8 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/segment"
@@ -243,7 +243,7 @@ type Input struct {
 	Config *config.Config
 
 	// Merged is the matrix inventory.
-	Merged *liveness.Merged
+	Merged *matrix.Merged
 
 	// Refs is the reference of every symbol of the inventory.
 	Refs map[inventory.SymbolID]string

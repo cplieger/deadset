@@ -13,8 +13,8 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/edges"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 	gorun "github.com/cplieger/deadset/v2/internal/frontends/golang/run"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
@@ -78,7 +78,7 @@ func refused(err error) bool {
 	if _, refusal := errors.AsType[*config.Error](err); refusal {
 		return true
 	}
-	return errors.Is(err, exempt.ErrTemplateDir) || errors.Is(err, load.ErrNoConfiguration) || errors.Is(err, liveness.ErrMatrix) ||
+	return errors.Is(err, exempt.ErrTemplateDir) || errors.Is(err, load.ErrNoConfiguration) || errors.Is(err, matrix.ErrMatrix) ||
 		errors.Is(err, suppress.ErrMalformed) || errors.Is(err, edges.ErrMalformed)
 }
 

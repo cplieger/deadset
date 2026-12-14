@@ -11,8 +11,8 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
@@ -291,7 +291,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 	mode := facts.Mode{Production: true}
 	rootOptions := roots.RootOptions{PublishedAPI: resolved.Target.Kind == report.TargetKindLibrary}
 	per := make([]Configured, len(configurations))
-	passes := make([]liveness.Configured, len(configurations))
+	passes := make([]matrix.Configured, len(configurations))
 	classes := make([]roots.TestClasses, len(configurations))
 	var loadedConsumers []string
 	for i, c := range configurations {
@@ -312,7 +312,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		rooted := roots.Roots(result, resolver, inv.Symbols, rootOptions)
 		classes[i] = roots.ClassifyTestSupport(result, inv.Symbols, rooted, rootOptions.PublishedAPI)
 		per[i] = Configured{Result: result, Resolve: resolver, Facts: index, Symbols: inv.Symbols}
-		passes[i] = liveness.Configured{Symbols: inv.Symbols, Roots: rooted, Interfaces: index.Interfaces()}
+		passes[i] = matrix.Configured{Symbols: inv.Symbols, Roots: rooted, Interfaces: index.Interfaces()}
 	}
 	tests := roots.MatrixTests(classes)
 	for i := range per {
@@ -322,9 +322,9 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		}
 		passes[i].References = references
 	}
-	merged, err := liveness.Merge(passes, tests)
+	merged, err := matrix.Merge(passes, tests)
 	if err != nil {
-		t.Fatalf("Setup: liveness.Merge(%s): %v", doc.Target.Path, err)
+		t.Fatalf("Setup: matrix.Merge(%s): %v", doc.Target.Path, err)
 	}
 	var exemptions, testEvidence []exempt.Exemption
 	arriving := make(map[inventory.SymbolID]bool)

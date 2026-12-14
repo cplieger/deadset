@@ -9,8 +9,8 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
@@ -214,7 +214,7 @@ func (in *pass) readBodies(config int, one *Configured) error {
 // Two declarations share one reference where one is blank, both are init functions
 // or each is another platform's; the first of them answers for it, and shared holds
 // them all.
-func (in *pass) holdInventory(merged *liveness.Merged) {
+func (in *pass) holdInventory(merged *matrix.Merged) {
 	if merged == nil {
 		return
 	}
