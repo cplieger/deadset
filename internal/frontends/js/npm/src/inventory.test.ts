@@ -17,7 +17,8 @@ import { UNANSWERED } from "./query.ts";
 import { scopeForDir } from "./scope.ts";
 import { openEngine } from "./session.ts";
 import { runSession } from "../__test-helpers__/session.ts";
-import { isRef, isUnsafe } from "./ref.ts";
+import { isRef } from "../__test-helpers__/ref-grammar.ts";
+import { isUnsafe } from "./ref.ts";
 import { treeFindings } from "../__test-helpers__/tree-findings.ts";
 
 /** The fixture holding one instance of every declaration form, enumerated afresh per case. */

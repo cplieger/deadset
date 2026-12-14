@@ -4,7 +4,6 @@
  * below it, or on its own line where it trails a token there.
  */
 
-import { CODE } from "../contract/contract.generated.ts";
 import { SyntaxKind, type Node, type SourceFile } from "@typescript/native/ast";
 import type { ImportFact } from "../intra-function-parts.ts";
 import type { Inventory } from "../inventory.ts";
@@ -283,18 +282,10 @@ export function inlineSuppressions(
       case "none":
         break;
       case "malformed":
-        throw new SuppressionError("inline", site, JSON.stringify(text), DIRECTIVE_FORM);
+        throw new SuppressionError(site, JSON.stringify(text), DIRECTIVE_FORM);
       case "no-reason":
         for (const code of directive.codes) {
-          refusals.push({
-            reported: CODE.suppressionWithoutReason,
-            code,
-            symbol: "",
-            path: site.path,
-            reason: "",
-            site,
-            mechanism: "inline",
-          });
+          refusals.push({ code, site });
         }
         break;
       case "directive": {
@@ -312,7 +303,6 @@ export function inlineSuppressions(
             path: site.path,
             reason: directive.reason,
             site,
-            mechanism: "inline",
           } as const;
           if (declared.length === 0) {
             records.push({ ...base, symbol: "", bound: "" });

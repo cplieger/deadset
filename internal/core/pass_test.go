@@ -365,6 +365,25 @@ func TestAMarkWithholdsOnlyInTheMarkedView(t *testing.T) {
 	}
 }
 
+// A declaration mark makes its subject live under both relations: an edge
+// that fires on reach alone, as the TypeScript front end writes them, gives
+// its target the fact in the marked view.
+func TestADeclarationMarkGivesReach(t *testing.T) {
+	t.Parallel()
+	a := newTF("ts", "src/a.ts", "tsconfig.json")
+	kept := a.node("ts://p/src/a.ts#kept")
+	callee := a.node("ts://p/src/a.ts#callee")
+	a.edge(kept, callee, func(e *graph.Edge) {
+		e.When = []graph.Fact{graph.FactReached}
+		e.Gives = []graph.Fact{graph.FactReached}
+	})
+	a.cand(callee, "DS1002")
+	a.mark(true, []uint32{kept}, nil, "DS1002")
+	if p, m := published(t, solve(t, a), "DS1002", "ts://p/src/a.ts#callee"); !p || m {
+		t.Errorf("callee of a marked declaration: unmarked %v marked %v, want true false", p, m)
+	}
+}
+
 // Explain walks the predecessors from a node back to the seed that holds it.
 func TestExplainEndsAtTheSeed(t *testing.T) {
 	t.Parallel()

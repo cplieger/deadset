@@ -18,7 +18,7 @@ import { positionKey, type Position } from "../position.ts";
 import { renderRef } from "../ref.ts";
 import { entersByExports, PUBLISHING, runnerCalls, type RootKind } from "../roots/root-set.ts";
 import { insideSkipped } from "../type-errors.ts";
-import { isPartKind, nameable, type SuppressionRecord } from "../suppression/records.ts";
+import { isPartKind, type SuppressionRecord } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
 import { bytewise } from "../text/compare.ts";
 import { namesACaller, OUTSIDE, type Edge, type Graph } from "./union.ts";
@@ -1064,25 +1064,17 @@ export function graphTransfer(
     });
   };
   for (const refusal of analysis.suppressions.refusals) {
-    if (refusal.mechanism === "inline") {
-      loose(refusal.code, refusal.symbol, refusal.site, "");
-    }
+    loose(refusal.code, "", refusal.site, "");
   }
   // The host hands the core the ignore entries and baseline rows itself: the front end
-  // marks its inline directives, and roots what every record binds as the references
-  // pass does.
+  // marks its inline directives, and the core roots what a declaration mark binds.
   for (const record of analysis.suppressions.records) {
-    const inline = record.mechanism === "inline";
-    // An entry or a row its mechanism cannot name binds nothing: the host reads it stale.
-    if (!inline && !nameable(record.code, record.mechanism)) {
-      continue;
-    }
     if (isPartKind(record.code)) {
       const at = record.bound === "" ? OUTSIDE : graph.at(record.bound);
-      if (inline && at !== OUTSIDE) {
-        fileOf(at)?.partMarks.push({ at, record });
-      } else if (inline) {
+      if (at === OUTSIDE) {
         loose(record.code, record.symbol, record.site, record.reason);
+      } else {
+        fileOf(at)?.partMarks.push({ at, record });
       }
       continue;
     }
@@ -1093,16 +1085,14 @@ export function graphTransfer(
     const fragment = fileOf(at);
     const node = fragment?.local.get(at);
     if (fragment === undefined || node === undefined) {
-      if (inline && record.bound === "") {
+      if (record.bound === "") {
         loose(record.code, record.symbol, record.site, record.reason);
       }
       continue;
     }
     // A file or a dependency is no declaration: a record naming one binds its candidate.
     if (fragment.path === ARTIFACTS) {
-      if (inline) {
-        fragment.partMarks.push({ at, record, refs: new Set([record.symbol]) });
-      }
+      fragment.partMarks.push({ at, record, refs: new Set([record.symbol]) });
       continue;
     }
     const names = fragment.names;
@@ -1116,16 +1106,13 @@ export function graphTransfer(
         column: record.site.column,
       },
       text: names.of(record.symbol),
-      mechanism: names.of(record.mechanism),
+      mechanism: names.of("inline"),
       reason: names.of(record.reason),
       exact: true,
     };
-    if (inline && !fragment.marks.some((one) => JSON.stringify(one) === JSON.stringify(mark))) {
+    if (!fragment.marks.some((one) => JSON.stringify(one) === JSON.stringify(mark))) {
       fragment.marks.push(mark);
     }
-    // A declaration mark holds what the declaration reaches in the marked view: TS's
-    // references pass reach, never the mark's `used`.
-    addRoot(at, "mark", ["reached"], "inline-suppression");
   }
 
   for (const load of input.files.unseenLoads ?? []) {
@@ -1453,7 +1440,7 @@ function sendFragment(
       candidates: ids,
       record: siteRecord(record.site),
       text: names.of(record.symbol),
-      mechanism: names.of(record.mechanism),
+      mechanism: names.of("inline"),
       reason: names.of(record.reason),
       exact: false,
     });

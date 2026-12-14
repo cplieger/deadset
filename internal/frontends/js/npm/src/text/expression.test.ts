@@ -2,9 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { fixture } from "../../__test-helpers__/fixtures.ts";
-import { PATH_EXPRESSION } from "../suppression/records.ts";
-import { REF_EXPRESSIONS, REF_SHAPE } from "../ref.ts";
+import { contractDocument, fixture } from "../../__test-helpers__/fixtures.ts";
+import { publishedExpressions } from "../../__test-helpers__/ref-grammar.ts";
 import { Expression, expression } from "./expression.ts";
 
 /** Every string value of a decoded JSON document, member names included. */
@@ -79,7 +78,20 @@ const EDGES = [
   "\udfff",
 ];
 
-const PATTERNS = [...contractPatterns(), REF_SHAPE, ...REF_EXPRESSIONS, PATH_EXPRESSION];
+const PATTERNS = [
+  ...contractPatterns(),
+  ...publishedExpressions("ts"),
+  ...publishedExpressions("go"),
+];
+
+/** The finding schema's reference shape and target-relative path, the longest values a document holds. */
+const DEFS = (
+  contractDocument("finding.schema.json") as {
+    $defs: Record<string, { pattern: string }>;
+  }
+).$defs;
+const REF_SHAPE = DEFS["reference"]?.pattern ?? "";
+const PATH_EXPRESSION = DEFS["relative_path"]?.pattern ?? "";
 
 describe("expression", () => {
   it("compiles every pattern the Contract publishes", () => {

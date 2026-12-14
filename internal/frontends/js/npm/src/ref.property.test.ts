@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { analyzeProject } from "../__test-helpers__/projects.ts";
-import { isRef, renderRef, type Module } from "./ref.ts";
+import { isRef } from "../__test-helpers__/ref-grammar.ts";
+import { renderRef, type Module } from "./ref.ts";
 
 /**
  * The two references the enumeration must render for the generated tree's one

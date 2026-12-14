@@ -87,7 +87,6 @@ import {
 import { testSupportFiles, type TestEvidence } from "./tests/support.ts";
 import type { Engine, ProjectView } from "./session.ts";
 import { accessorsOf, storesOf } from "./stores.ts";
-import { readBaseline, readIgnoreFile } from "./suppression/documents.ts";
 import {
   inlineDirectives,
   inlineSuppressions,
@@ -1071,7 +1070,7 @@ export interface RunAnalysis {
   readonly run: RunFacts;
   /** What each project answered, in the run's order. */
   readonly configured: readonly Configured[];
-  /** The run's suppression records, which the graph transfer sends as marks. */
+  /** The run's inline directives, which the graph transfer sends as marks. */
   readonly suppressions: Suppressions;
   /** What the graph transfer reads: the run's merged reference graph and the facts beside it. */
   readonly input: EmitterInput;
@@ -1080,8 +1079,8 @@ export interface RunAnalysis {
 /**
  * The run the scope and the configuration describe, read for its graph transfer: every
  * project's declarations, references, roots and exemption records merged into one graph,
- * the inline directives, the ignore file's entries and the baseline's rows bound to the
- * run's declarations, and the facts a report states about the run.
+ * the inline directives bound to the run's declarations, and the facts a report states
+ * about the run. The host reads the ignore file and the baseline itself.
  */
 export function runAnalysis(
   engine: Engine,
@@ -1091,21 +1090,11 @@ export function runAnalysis(
   mode: Mode,
   detectors: Detectors = DETECTORS,
 ): RunAnalysis {
-  const targetRoot = scope.target.path;
   const read = readEmitterRun(engine, host, scope, config, mode, detectors);
-  const symbols = read.matrix.union.symbols;
-  const documents = [
-    inlineSuppressions(read.projects.map((one) => one.extra.directives)),
-    readIgnoreFile(host, targetRoot, symbols),
-    readBaseline(host, targetRoot, symbols),
-  ];
   return {
     run: runFactsOf(config, read),
     configured: read.projects.map((one) => one.configured),
-    suppressions: {
-      records: documents.flatMap((one) => one.records),
-      refusals: documents.flatMap((one) => one.refusals),
-    },
+    suppressions: inlineSuppressions(read.projects.map((one) => one.extra.directives)),
     input: emitterInputOver(host, scope, config, read, mode),
   };
 }

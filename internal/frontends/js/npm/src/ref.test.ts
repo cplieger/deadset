@@ -1,16 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contractDocument, fixture, readFixture } from "../__test-helpers__/fixtures.ts";
+import { fixture, readFixture } from "../__test-helpers__/fixtures.ts";
+import { isRef } from "../__test-helpers__/ref-grammar.ts";
 import {
   computedComponent,
   isUnsafe,
-  hasRefShape,
   importRef,
-  isRef,
   nameComponent,
   parameterRef,
-  REF_EXPRESSIONS,
-  REF_SHAPE,
   renderRef,
   spell,
   type Component,
@@ -55,35 +52,10 @@ function textOf(hex: string): string | undefined {
   }
 }
 
-/** The expression the grammar page prints expanded under its shape section. */
-function publishedShape(): string {
-  const page = readFileSync(fixture("contract", "grammar", "symbol-ref.md"), "utf8");
-  const section = page.slice(page.indexOf("### The shape every document checks"));
-  return /```text\n(\^[^\n]*)\n```/u.exec(section)?.[1] ?? "no expanded shape on the page";
-}
-
 function corpus(): readonly Token[] {
   return JSON.parse(
     readFileSync(fixture("contract", "grammar", "symbol-ref-corpus.json"), "utf8"),
   ) as readonly Token[];
-}
-
-/**
- * The expressions the grammar page publishes for one language, read from the block
- * it prints them expanded in: one line naming the language and the forms that share
- * the expression, then the expression itself.
- */
-function publishedExpressions(language: string): string[] {
-  const lines = readFileSync(fixture("contract", "grammar", "symbol-ref.md"), "utf8").split("\n");
-  const found: string[] = [];
-  lines.forEach((line, index) => {
-    const head = /^(?<language>go|ts) (?<forms>[a-z-]+(?:, [a-z-]+)*)$/u.exec(line);
-    const expression = lines[index + 1] ?? "";
-    if (head?.groups?.["language"] === language && expression.startsWith("^")) {
-      found.push(expression);
-    }
-  });
-  return found;
 }
 
 function name(text: string): Component {
@@ -484,62 +456,6 @@ const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[]
   },
 ];
 
-describe("the reference grammar", () => {
-  it("is the set of expressions the pinned grammar page publishes for this language", () => {
-    expect([...REF_EXPRESSIONS].sort()).toEqual(publishedExpressions("ts").sort());
-  });
-
-  it("publishes one expression per form group the page names, and no other", () => {
-    expect(REF_EXPRESSIONS.length).toBe(publishedExpressions("ts").length);
-    expect(publishedExpressions("go").length, "the page also fixes the other language").toBe(8);
-  });
-
-  it("accepts every token the corpus accepts for this language", () => {
-    const refused = corpus()
-      .filter((token) => token.language === "ts" && token.accepted && !isRef(token.input))
-      .map((token) => `${token.form}: ${token.input}`);
-
-    expect(refused, "isRef must accept every accepted TypeScript token").toEqual([]);
-  });
-
-  it("refuses every token the corpus refuses for this language", () => {
-    const accepted = corpus()
-      .filter((token) => token.language === "ts" && !token.accepted && isRef(token.input))
-      .map((token) => `${token.form}: ${token.input} (${token.reason})`);
-
-    expect(accepted, "isRef must refuse every refused TypeScript token").toEqual([]);
-  });
-
-  it("refuses every token of the other language, accepted there or not", () => {
-    const accepted = corpus()
-      .filter((token) => token.language === "go" && isRef(token.input))
-      .map((token) => `${token.form}: ${token.input}`);
-
-    expect(accepted, "a reference of another language is not one of this language's").toEqual([]);
-  });
-
-  it("refuses a reference that differs from an accepted one only in its language", () => {
-    // A scope both languages spell legally, so the prefix is the only thing the
-    // refusal can rest on: an import path may carry a `.ts` element, and a package
-    // name may be a domain.
-    const shared = "example.com/app/src/wire.ts#ServerEvent";
-
-    expect(isRef(`ts://${shared}`)).toBe(true);
-    expect(isRef(`go://${shared}`), "the prefix is what refuses it").toBe(false);
-  });
-
-  it("names the languages the Contract's language registry does", () => {
-    const rows = contractDocument("languages.json")["languages"] as { language: string }[];
-    const languages = rows.map((row) => row.language);
-
-    expect(languages).toEqual(["go", "ts", "proto"]);
-    expect(
-      REF_EXPRESSIONS.every((expression) => expression.startsWith("^ts://")),
-      "every expression of this analyzer is anchored on its own language prefix",
-    ).toBe(true);
-  });
-});
-
 describe("the canonical spelling of one reference", () => {
   it.each(RENDERED)("renders $input", ({ module, fragment, input }) => {
     expect(renderRef(module, fragment)).toBe(input);
@@ -569,33 +485,6 @@ describe("the canonical spelling of one reference", () => {
       .map((token) => token.input);
 
     expect([...rendered].sort()).toEqual([...accepted].sort());
-  });
-});
-
-describe("the shape every document checks", () => {
-  it("is the expression the pinned grammar page publishes, and the one the finding schema's reference takes", () => {
-    const schema = contractDocument("finding.schema.json") as {
-      $defs: { reference: { pattern: string } };
-    };
-
-    expect(REF_SHAPE).toBe(publishedShape());
-    expect(REF_SHAPE).toBe(schema.$defs.reference.pattern);
-  });
-
-  it("admits every token the corpus accepts, in every language", () => {
-    const refused = corpus()
-      .filter((token) => token.accepted && !hasRefShape(token.input))
-      .map((token) => `${token.language} ${token.form}: ${token.input}`);
-
-    expect(refused).toEqual([]);
-  });
-
-  it("decides every refused token of the corpus as the corpus's shape member does", () => {
-    const disagreeing = corpus()
-      .filter((token) => !token.accepted && hasRefShape(token.input) !== token.shape)
-      .map((token) => `${token.input}: shape ${String(token.shape)}`);
-
-    expect(disagreeing).toEqual([]);
   });
 });
 

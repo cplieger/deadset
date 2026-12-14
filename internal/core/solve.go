@@ -421,12 +421,15 @@ func (r *Result) seed() {
 			r.addSeed(n, held, exemption, q.reason, seedQuestion, i)
 		}
 	}
+	// A mark makes its symbol live under both relations (suppression.md
+	// "Before the sweep"): used, and reached for the edges that fire on reach alone.
+	marked := factSet(1<<factUsed | 1<<factReached)
 	for i, m := range c.marks {
 		if !m.exact {
 			continue
 		}
 		for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
-			r.addSeed(n, 1<<factUsed, tierMark, m.reason, seedMark, i)
+			r.addSeed(n, marked, tierMark, m.reason, seedMark, i)
 		}
 	}
 	r.lostReadings()
