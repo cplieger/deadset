@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import { negativeDocument, negatives, readFixture } from "../__test-helpers__/fixtures.ts";
 import { CONFIG_MAX_BYTES } from "./contract/config.generated.ts";
 import { UsageError } from "./usage.ts";
-import { EDGES_FILE, evaluateEdges, readEdgeSides } from "./edges.ts";
-import type { Finding } from "./finding.ts";
+import { EDGES_FILE, readEdgeSides } from "./edges.ts";
 import type { Host } from "./host.ts";
-import type { InventorySymbol } from "./inventory.ts";
 import { joinPath } from "./paths.ts";
 
 const ROOT = "/target";
@@ -298,132 +296,5 @@ describe("the edges document", () => {
     expect(refusal(document)).toBe(
       "deadset-edges.json:2:8: edges.z: the value is null, want object",
     );
-  });
-});
-
-/** A declaration of the run, enumerated under its reference. */
-function declaration(name: string, line: number): InventorySymbol {
-  return {
-    id: `src/a.ts:${String(line)}:1`,
-    ref: `ts://@example/app/src/a.ts#${name}`,
-    name,
-    kind: "class",
-    position: { path: "src/a.ts", line, column: 1 },
-    endLine: line,
-    parent: "",
-    exported: true,
-    visibility: "public",
-    static: false,
-  };
-}
-
-/** The finding a run holds about one declaration. */
-function findingAbout(symbol: InventorySymbol, code: string): Finding {
-  return {
-    code,
-    position: { ...symbol.position, endLine: symbol.endLine },
-    symbol: { ref: symbol.ref, kind: symbol.kind, name: symbol.name, sizeLines: 1 },
-    message: `${symbol.name} is reported`,
-  };
-}
-
-describe("the evaluation of declared sides", () => {
-  const dead = declaration("Dead", 1);
-  const live = declaration("Live", 5);
-  const other = declaration("Other", 9);
-  const symbols = [dead, live, other];
-  const deadFinding = findingAbout(dead, "DS1001");
-  const otherFinding = findingAbout(other, "DS1503");
-  const findings = [deadFinding, otherFinding];
-
-  it("is the findings unchanged and no evaluation where no side is declared", () => {
-    expect(evaluateEdges(findings, [], symbols)).toEqual({ findings, evaluations: [] });
-  });
-
-  it("holds the finding about a side's symbol inside the evaluation and nowhere else", () => {
-    const evaluated = evaluateEdges(
-      findings,
-      [
-        { edge: "z/live", side: "provides", symbol: live.ref },
-        { edge: "m/dead", side: "used_by", symbol: dead.ref },
-        { edge: "a/absent", side: "provides", symbol: "ts://@example/app/src/a.ts#Gone" },
-        { edge: "m/dead", side: "provides", symbol: dead.ref },
-      ],
-      symbols,
-    );
-
-    expect(evaluated.evaluations).toEqual([
-      {
-        edge: "a/absent",
-        side: "provides",
-        symbol: "ts://@example/app/src/a.ts#Gone",
-        state: "absent",
-      },
-      { edge: "m/dead", side: "provides", symbol: dead.ref, state: "dead", finding: deadFinding },
-      { edge: "m/dead", side: "used_by", symbol: dead.ref, state: "dead", finding: deadFinding },
-      { edge: "z/live", side: "provides", symbol: live.ref, state: "live" },
-    ]);
-    expect(evaluated.findings).toEqual([otherFinding]);
-  });
-
-  it("holds a narrowing finding pending as it holds an unused one", () => {
-    const evaluated = evaluateEdges(
-      findings,
-      [{ edge: "n", side: "used_by", symbol: other.ref }],
-      symbols,
-    );
-
-    expect(evaluated.evaluations.map((one) => `${one.state} ${one.finding?.code ?? "-"}`)).toEqual([
-      "dead DS1503",
-    ]);
-    expect(evaluated.findings).toEqual([deadFinding]);
-  });
-
-  it("holds no part finding pending, though the part sits at its declaration's position", () => {
-    const discarded: Finding = {
-      ...findingAbout(live, "DS1403"),
-      symbol: { ref: live.ref, kind: "result", name: "result", sizeLines: 1 },
-    };
-    const evaluated = evaluateEdges(
-      [discarded],
-      [{ edge: "p", side: "provides", symbol: live.ref }],
-      symbols,
-    );
-
-    expect(evaluated.evaluations).toEqual([
-      { edge: "p", side: "provides", symbol: live.ref, state: "live" },
-    ]);
-    expect(evaluated.findings).toEqual([discarded]);
-  });
-
-  it("evaluates a side once for each declaration two packages of one name spell with its reference", () => {
-    const twin: InventorySymbol = {
-      ...dead,
-      id: "examples/b/src/a.ts:1:1",
-      position: { path: "examples/b/src/a.ts", line: 1, column: 1 },
-    };
-    const evaluated = evaluateEdges(
-      [deadFinding],
-      [{ edge: "t", side: "used_by", symbol: dead.ref }],
-      [dead, twin],
-    );
-
-    expect(evaluated.evaluations).toEqual([
-      { edge: "t", side: "used_by", symbol: dead.ref, state: "dead", finding: deadFinding },
-      { edge: "t", side: "used_by", symbol: dead.ref, state: "live" },
-    ]);
-    expect(evaluated.findings).toEqual([]);
-  });
-
-  it("finds a side absent when only a file of the run carries its reference", () => {
-    const file: InventorySymbol = {
-      ...declaration("", 1),
-      kind: "file",
-      ref: "ts://@example/app/src/a.ts#",
-    };
-
-    expect(
-      evaluateEdges([], [{ edge: "f", side: "provides", symbol: file.ref }], [file]).evaluations,
-    ).toEqual([{ edge: "f", side: "provides", symbol: file.ref, state: "absent" }]);
   });
 });

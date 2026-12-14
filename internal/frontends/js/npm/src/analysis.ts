@@ -8,7 +8,7 @@
 
 import { isStringLiteralLikeNode, type SourceFile } from "@typescript/native/ast";
 import { lineOf, readComponent } from "./component-files.ts";
-import { kindOf, type PartialConfig, type Provenance, type ResolvedConfig } from "./config.ts";
+import { kindOf, type PartialConfig, type ResolvedConfig } from "./config.ts";
 import { consumerReferences } from "./consumers.ts";
 import {
   configuredDeclarations,
@@ -39,16 +39,15 @@ import { sourceFilesOf } from "./source-files.ts";
 import { DETECTORS, detection } from "./exemptions/detectors.ts";
 import { exemptionsOf, settle, type Detectors, type Exemption } from "./exemptions/lifecycle.ts";
 import { heldByInclusion, sourcePaths, sourceTree } from "./file-facts.ts";
-import { findingsPass, type PassResult } from "./findings-pass.ts";
 import type { EmitterInput } from "./findings/emitter.ts";
-import { type SelfCheckFacts } from "./findings/self-check.ts";
 import type { Host } from "./host.ts";
 import { implementations, mergeImplementations } from "./findings/implementations.ts";
 import { intraFunctionFacts, projectParts, type ProjectParts } from "./intra-function-parts.ts";
-import { type Inventory, type InventorySymbol } from "./inventory.ts";
+import { type Inventory } from "./inventory.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { readManifest, type ManifestEntry } from "./roots/manifest.ts";
-import { matrixOf, referenceKey, type Configured, type Matrix } from "./liveness/matrix.ts";
+import { matrixOf, referenceKey, type Configured, type Matrix } from "./graph/matrix.ts";
+import { OUTSIDE } from "./graph/union.ts";
 import {
   ancestors,
   dirnamePath,
@@ -62,7 +61,7 @@ import { isComponentFile } from "./position.ts";
 import type { TypeErrorSkip } from "./type-errors.ts";
 import { skippedUnits, type SkippedUnit } from "./type-errors.ts";
 import { references, type Reference } from "./references.ts";
-import { rootSet, unmatchedEverywhere, type Roots, type HeldScripts } from "./roots/root-set.ts";
+import { rootSet, type Roots, type HeldScripts } from "./roots/root-set.ts";
 import type { Scope } from "./scope.ts";
 import { decodedMembers, type Decoded } from "./exemptions/serialization-contract.ts";
 import {
@@ -94,36 +93,12 @@ import {
   inlineSuppressions,
   type InlineDirective,
 } from "./suppression/inline.ts";
-import { isPartKind, type Suppressions } from "./suppression/records.ts";
-import { sweep, type Sweep, type SweepPolicy } from "./liveness/sweep.ts";
+import type { Suppressions } from "./suppression/records.ts";
 import type { Mode } from "./tests/file-class.ts";
 import { bytewise } from "./text/compare.ts";
 import { holdsManifest, manifestAt } from "./fs/manifest.ts";
 import { runDirectories } from "./entries/run-directories.ts";
 import { globExpression } from "./text/glob.ts";
-
-/** The setting whose source decides where a finding about a configured root sits. */
-const ROOTS_SETTING = "roots.patterns";
-
-/**
- * The document that supplied one setting, below the target root, or the empty
- * string where the setting came from no document of the target. Both paths are
- * resolved against the working directory before one is read below the other, so a
- * relative target and a relative document name the same place.
- */
-function documentOf(
-  host: Host,
-  provenance: Provenance,
-  setting: string,
-  targetRoot: string,
-): string {
-  const origin = provenance.get(setting);
-  if (origin === undefined || origin.source === "default" || origin.source === "flag") {
-    return "";
-  }
-  const document = resolvePath(host.workingDirectory(), origin.label);
-  return relativePath(resolvePath(host.workingDirectory(), targetRoot), document) ?? "";
-}
 
 /** What every stage after the root set reads of one project. */
 interface ProjectRead {
@@ -286,21 +261,23 @@ export function productionMode(config: PartialConfig): Mode {
   };
 }
 
-/** The run's sweep, beside the matrix it judged. */
-export interface RunSweep {
+/** The run's merged reference graph, beside the records the graph transfer restates as roots, marks and questions. */
+export interface RunGraph {
   readonly matrix: Matrix;
-  readonly sweep: Sweep;
-  /** The policy the sweep ran under, which the graph transfer restates as roots, marks and questions. */
-  readonly policy: Pick<SweepPolicy, "marked" | "exempt" | "unanswered" | "mode">;
+  /** Every exemption record the detectors found, each once. */
+  readonly exempt: readonly Exemption[];
+  /** The declarations of the run an unanswered question could have kept live, each once. */
+  readonly unanswered: readonly string[];
   /**
-   * The data members the open retention holds back: the findings stage withholds a
-   * finding whose own subject is one as an `allow` severity would, its component with it.
+   * Every declaration an unanswered question or a guessed reference holds, and every one
+   * those reach: what an answer could keep live.
    */
+  readonly held: ReadonlySet<string>;
+  readonly mode: Mode;
+  /** The data members the open retention holds back, whose own findings the transfer withholds. */
   readonly opened: ReadonlySet<string>;
-  /** The derived configurations the run dropped. */
-  readonly notBuilt: readonly NotBuilt[];
-  /** Every question the checker could not answer, each once. */
-  readonly unanswered: readonly UnansweredQuestion[];
+  /** The component files the run holds, by path below the target root. */
+  readonly componentFiles: ReadonlySet<string>;
   /** The lines of the units type errors skipped, on which the run reports nothing. */
   readonly skipped: readonly SkippedUnit[];
 }
@@ -710,104 +687,39 @@ function countedWrites(
   );
 }
 
-/**
- * The declarations every reference the mode counts stores into, a loaded consumer's
- * reference counting as a read: what the write-only kind would report but for a record.
- */
-function writtenOnly<Extra>(read: ReadRun<Extra>, mode: Mode): ReadonlySet<string> {
-  const written = new Set<string>();
-  const readSome = new Set<string>();
-  for (const { configured } of read.projects) {
-    const support = new Set(configured.supportFiles ?? []);
-    for (const reference of configured.references) {
-      if (withheldBy(mode, reference, support)) {
-        continue;
-      }
-      if (reference.use === "write" && reference.consumer === undefined) {
-        written.add(reference.to);
-      } else {
-        readSome.add(reference.to);
-      }
-    }
-  }
-  return new Set([...written].filter((id) => !readSome.has(id)));
-}
-
-/** The sweep of a run read once, under one set of marks. */
-function sweptOf<Extra>(
-  read: ReadRun<Extra>,
-  input: Pick<SweepPolicy, "marked" | "mode">,
-): RunSweep {
-  const componentFiles = [...new Set(read.projects.flatMap((one) => one.componentFiles))].sort(
-    bytewise,
-  );
-  const writeOnly = writtenOnly(read, input.mode);
-  const swept = sweep(read.matrix, {
-    ...input,
-    exempt: read.exempt,
-    unanswered: read.unansweredHeld,
-    componentFiles,
-    unseenCallers: !read.declaresConsumers,
-    writeOnly,
-  });
-  // The open retention seeds nothing: the sweep is the run's own, and the findings stage
-  // withholds a retained member's finding as an `allow` severity would. It lists a member
-  // the sweep judges dead, the write-only kind would report, or another record retains.
-  const dead = new Set(swept.candidates.map((candidate) => candidate.id));
-  const kept = new Set(swept.retained.map((record) => record.id));
-  // An accessor is code, which the write-only kind never names, so only a dead one lists.
-  const listed = read.opened.filter(
-    (record) =>
-      dead.has(record.id) ||
-      kept.has(record.id) ||
-      (writeOnly.has(record.id) && record.open?.accessor !== true),
-  );
-  const byId = new Map<string, Exemption[]>();
-  for (const record of [...swept.retained, ...exemptionsOf(listed)]) {
-    byId.set(record.id, [...(byId.get(record.id) ?? []), record]);
-  }
+/** The merged reference graph of a read run, with the records the transfer sends beside it. */
+function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
   return {
     matrix: read.matrix,
-    policy: {
-      marked: input.marked,
-      exempt: read.exempt,
-      unanswered: read.unansweredHeld,
-      mode: input.mode,
-    },
-    sweep: {
-      ...swept,
-      retained: read.matrix.union.symbols.flatMap((symbol) => byId.get(symbol.id) ?? []),
-    },
+    exempt: read.exempt,
+    unanswered: read.unansweredHeld,
+    held: questionReach(read.matrix, read.unansweredHeld),
+    mode,
     opened: new Set(read.opened.map((record) => record.id)),
-    notBuilt: read.notBuilt,
-    unanswered: read.unanswered,
+    componentFiles: new Set(read.projects.flatMap((one) => one.componentFiles)),
     skipped: read.projects.flatMap((one) => one.skipped),
   };
 }
 
 /**
- * Sweeps the run the scope and the configuration describe. Each project's references and
- * exemptions are read against its own inventory while its view is open; the projects then
- * merge into one matrix in run order, swept under the caller's marks and mode with every
- * project's exemptions. A record found in one configuration holds in every configuration
- * that holds its declaration, because an exemption evidences a use the analysis cannot see.
- * A project that carries an error ends the run before any project is swept.
+ * The merged reference graph of the run the scope and the configuration describe, with
+ * the exemption records its detectors found: what the graph transfer restates.
  */
-export function runSweep(
+export function runGraph(
   engine: Engine,
   host: Host,
   scope: Scope,
   config: ResolvedConfig,
-  input: Pick<SweepPolicy, "marked" | "mode">,
+  mode: Mode,
   detectors: Detectors = DETECTORS,
-): RunSweep {
-  return sweptOf(
-    readRun(engine, host, scope, config, input.mode, detectors, () => undefined),
-    input,
+): RunGraph {
+  return runGraphOf(
+    readRun(engine, host, scope, config, mode, detectors, () => undefined),
+    mode,
   );
 }
 
-/** What each project contributes to the facts every emitter reads beside the sweep. */
+/** What each project contributes to the facts the graph transfer reads beside the graph. */
 interface EmitterExtra {
   readonly deprecation: Deprecation;
   readonly accessors: ReturnType<typeof accessorsOf>;
@@ -817,7 +729,6 @@ interface EmitterExtra {
   readonly generated: ReadonlyMap<string, GeneratedFact>;
   readonly bindings: Bindings;
   readonly inOperands: readonly string[];
-  readonly rooted: Roots;
   readonly directives: readonly InlineDirective[];
   readonly declarationsNamed: readonly boolean[];
   readonly parts: ProjectParts;
@@ -873,7 +784,6 @@ export function readEmitterRun(
         generated: read.generated,
         bindings: read.bindings,
         inOperands: inOperandNames(project, targetRoot, testFiles),
-        rooted: read.rooted,
         directives: inlineDirectives(project, read.held, targetRoot, parts.imports).filter(
           (directive) => !read.referenceOnly.includes(directive.site.path),
         ),
@@ -941,24 +851,49 @@ function nearestManifestDir(host: Host, root: string, file: string): string {
 }
 
 /**
- * The input every emitter reads over one sweep of a read run: the facts beside the sweep
- * each emitter reads, every per-project one read in the same session as the sweep.
+ * Every declaration an unanswered question or a guessed reference could hold, and every
+ * one those reach: a question's answer could keep live anything it reaches, so no part of
+ * one is judged free.
  */
-export function emitterInputOver(
+function questionReach(matrix: Matrix, unanswered: readonly string[]): ReadonlySet<string> {
+  const graph = matrix.union;
+  const seeds = new Set(unanswered);
+  for (const reference of graph.references) {
+    if (reference.guessed === true) {
+      seeds.add(reference.from);
+      seeds.add(reference.to);
+    }
+  }
+  const reached = new Set<number>();
+  const pending = [...seeds].map((id) => graph.at(id)).filter((at) => at !== OUTSIDE);
+  for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+    if (reached.has(at)) {
+      continue;
+    }
+    reached.add(at);
+    pending.push(...(graph.out[at] ?? []).map((edge) => edge.to));
+  }
+  return new Set([...seeds, ...[...reached].flatMap((at) => graph.symbols[at]?.id ?? [])]);
+}
+
+/**
+ * What the graph transfer reads of a read run: its merged reference graph and the facts
+ * beside it, every per-project one read in the same session as the graph.
+ */
+function emitterInputOver(
   host: Host,
   scope: Scope,
   config: ResolvedConfig,
   read: ReadRun<EmitterExtra>,
-  input: Pick<SweepPolicy, "marked" | "mode">,
-  selfCheck: SelfCheckFacts,
+  mode: Mode,
 ): EmitterInput {
   const targetRoot = scope.target.path;
-  const swept = sweptOf(read, input);
+  const run = runGraphOf(read, mode);
   const { projects } = read;
   const members = judgedMembers(host, targetRoot, read);
   return {
     config,
-    swept,
+    run,
     deprecated: new Set(projects.flatMap((one) => one.extra.deprecation.deprecated)),
     stores: storesOf(
       projects.map((one) => ({
@@ -966,15 +901,14 @@ export function emitterInputOver(
         support: new Set(one.configured.supportFiles ?? []),
         accessors: one.extra.accessors,
       })),
-      swept.sweep.exempt,
-      input.mode,
+      read.exempt,
+      mode,
     ),
     dependencies: dependenciesOf(
       host,
       targetRoot,
       read.workflows,
       [...projects.map((one) => one.extra.needs), configurationNeeds(read.conventionUses)],
-      swept.sweep.candidates.map((candidate) => candidate.id),
       members.read,
       members.unbuilt,
       read.nestedDirs,
@@ -1018,144 +952,11 @@ export function emitterInputOver(
         unread: new Set(projects.flatMap((one) => [...one.extra.carriers.unread])),
       },
     },
-    selfCheck,
     intraFunction: intraFunctionFacts(
       projects.map((one) => one.extra.parts),
       projects.flatMap((one) => one.configured.references),
-      new Set([...swept.sweep.exempt.map((one) => one.id), ...swept.sweep.held]),
+      new Set([...read.exempt.map((one) => one.id), ...run.held]),
     ),
-  };
-}
-
-/** One run read for its findings: the input swept with and without its suppressions' marks. */
-export interface AnalysisInputs {
-  /** The run swept under the marks of every bound suppression record. */
-  readonly marked: EmitterInput;
-  /** The same run swept with no mark, which is what a record would have withheld. */
-  readonly unmarked: EmitterInput;
-  /** The run's suppression records and refusals, in reading order. */
-  readonly suppressions: Suppressions;
-}
-
-/** One run read once, and analyzed under any set of baseline rows without reading it again. */
-interface AnalysisReader {
-  readonly run: RunFacts;
-  readonly configured: readonly Configured[];
-  /** The declarations of the run, which a baseline row binds against. */
-  readonly symbols: readonly InventorySymbol[];
-  /** The inputs of the run under the directives, the ignore file and the baseline given. */
-  readonly inputsUnder: (baseline: Suppressions) => AnalysisInputs;
-}
-
-/**
- * Reads the run the scope and the configuration describe for its findings. The inline
- * directives, the ignore file's entries and the baseline's rows are bound before any
- * sweep, and the run is swept once under every bound record's mark and once under none,
- * so a record is decided against the finding its code would have produced. The
- * configuration family reports the refused suppressions and the roots that named nothing.
- * Beside the inputs it answers the projects and test-file rules a report names.
- */
-function readAnalysis(
-  engine: Engine,
-  host: Host,
-  scope: Scope,
-  config: ResolvedConfig,
-  provenance: Provenance,
-  mode: Mode,
-  detectors: Detectors,
-): AnalysisReader {
-  const targetRoot = scope.target.path;
-  const read = readEmitterRun(engine, host, scope, config, mode, detectors);
-  const symbols = read.matrix.union.symbols;
-  const fixed = [
-    inlineSuppressions(read.projects.map((one) => one.extra.directives)),
-    readIgnoreFile(host, targetRoot, symbols),
-  ];
-  const inputsUnder = (baseline: Suppressions): AnalysisInputs =>
-    inputsOver(host, scope, config, provenance, mode, read, [...fixed, baseline]);
-  return {
-    run: {
-      projects: read.projects.map((one) => ({
-        id: one.configured.configuration,
-        configFile: one.configFile,
-      })),
-      testFileRules: testFileRulesOf(
-        config.ts.test_files,
-        read.projects.flatMap((one) => one.configured.testFiles),
-        read.projects.flatMap((one) => one.configured.supportFiles ?? []),
-      ),
-      typeErrorSkips: read.projects.flatMap((one) => one.typeErrorSkips),
-      componentWarnings: [
-        ...new Map(
-          read.projects
-            .flatMap((one) => one.componentWarnings)
-            .map((one) => [`${one.path}:${String(one.line)}:${one.reason}`, one] as const),
-        ).values(),
-      ],
-      consumers: read.consumers,
-      notBuilt: read.notBuilt,
-      unanswered: read.unanswered,
-      componentsUnread: read.componentsUnread,
-      librariesUnfound: read.librariesUnfound,
-      unresolvedSpecifiers: read.unresolvedSpecifiers,
-      unread: read.unread,
-      conventionsApplied: read.conventionsApplied,
-      unmappedEntries: unmappedEverywhere(read.projects),
-      heldScripts: read.projects.flatMap((one) =>
-        one.heldScripts.map((held) => ({ ...held, configFile: one.configFile })),
-      ),
-      unseenLoads: read.projects.flatMap((one) => one.extra.unseenLoads),
-      generated: new Map(read.projects.flatMap((one) => [...one.extra.generated])),
-      bindings: distinctBindings(read.projects.flatMap((one) => one.extra.bindings.records)),
-      schema: runSchema(read.projects),
-    },
-    configured: read.projects.map((one) => one.configured),
-    symbols,
-    inputsUnder,
-  };
-}
-
-/** The inputs of one read run under the suppression documents given, in reading order. */
-function inputsOver(
-  host: Host,
-  scope: Scope,
-  config: ResolvedConfig,
-  provenance: Provenance,
-  mode: Mode,
-  read: ReadRun<EmitterExtra>,
-  documents: readonly Suppressions[],
-): AnalysisInputs {
-  const targetRoot = scope.target.path;
-  const suppressions: Suppressions = {
-    records: documents.flatMap((one) => one.records),
-    refusals: documents.flatMap((one) => one.refusals),
-  };
-  const facts: SelfCheckFacts = {
-    refusals: suppressions.refusals,
-    unmatchedRoots: unmatchedEverywhere(
-      config.roots.patterns,
-      read.projects.map((one) => one.extra.rooted),
-    ),
-    rootsDocument: documentOf(host, provenance, ROOTS_SETTING, targetRoot),
-    unmatchedDeclarations: configuredDeclarations(config)
-      .filter((_, at) => !read.projects.some((one) => one.extra.declarationsNamed[at] === true))
-      .map((one) => ({
-        ref: configuredRef(one.entry),
-        key: one.key,
-        document: documentOf(host, provenance, one.key, targetRoot),
-      })),
-  };
-  const marked = [
-    ...new Set(
-      suppressions.records
-        .filter((record) => !isPartKind(record.code))
-        .map((record) => record.bound),
-    ),
-  ].filter((id) => id !== "");
-  return {
-    marked: emitterInputOver(host, scope, config, read, { marked, mode }, facts),
-    unmarked: emitterInputOver(host, scope, config, read, { marked: [], mode }, facts),
-    suppressions,
   };
 }
 
@@ -1184,6 +985,11 @@ export interface RunProject {
 
 /** What a report states about the run beside its findings. */
 interface RunFacts {
+  /**
+   * Each configured declaration entry no project names a declaration by: its ref as the
+   * configuration spells it, and the key that configured it.
+   */
+  readonly unmatchedDeclarations: readonly { readonly ref: string; readonly key: string }[];
   /** The projects the run analyzed, in the run's order. */
   readonly projects: readonly RunProject[];
   /** The rules that classified files as test files, each counted over every project at once. */
@@ -1260,47 +1066,88 @@ interface ComponentsUnread {
   readonly reason: string;
 }
 
-/** The findings of one run, beside what a report states about the run itself. */
+/** One run read for its graph transfer, beside what a report states about the run itself. */
 export interface RunAnalysis {
-  readonly result: PassResult;
   readonly run: RunFacts;
-  /** The sweep the findings were decided over, under the mark of every bound record. */
-  readonly swept: RunSweep;
-  /** What each project answered, in the run's order, which the sweep was built from. */
+  /** What each project answered, in the run's order. */
   readonly configured: readonly Configured[];
-  /** The run's suppression records, whose declaration marks the graph transfer sends. */
+  /** The run's suppression records, which the graph transfer sends as marks. */
   readonly suppressions: Suppressions;
-  /** What the findings were emitted from under the mark of every bound record, whose evidence the graph transfer sends. */
+  /** What the graph transfer reads: the run's merged reference graph and the facts beside it. */
   readonly input: EmitterInput;
 }
 
 /**
- * The analysis of the run the scope and the configuration describe: the run read with its
- * suppressions bound, every emitter's findings with the suppressions applied and the
- * declared edges evaluated, the projects and test-file rules the report names, and the sweep
- * an explanation reads.
+ * The run the scope and the configuration describe, read for its graph transfer: every
+ * project's declarations, references, roots and exemption records merged into one graph,
+ * the inline directives, the ignore file's entries and the baseline's rows bound to the
+ * run's declarations, and the facts a report states about the run.
  */
 export function runAnalysis(
   engine: Engine,
   host: Host,
   scope: Scope,
   config: ResolvedConfig,
-  provenance: Provenance,
   mode: Mode,
   detectors: Detectors = DETECTORS,
 ): RunAnalysis {
-  const reader = readAnalysis(engine, host, scope, config, provenance, mode, detectors);
-  const inputs = reader.inputsUnder(readBaseline(host, scope.target.path, reader.symbols));
-  return analysisOf(reader, inputs);
+  const targetRoot = scope.target.path;
+  const read = readEmitterRun(engine, host, scope, config, mode, detectors);
+  const symbols = read.matrix.union.symbols;
+  const documents = [
+    inlineSuppressions(read.projects.map((one) => one.extra.directives)),
+    readIgnoreFile(host, targetRoot, symbols),
+    readBaseline(host, targetRoot, symbols),
+  ];
+  return {
+    run: runFactsOf(config, read),
+    configured: read.projects.map((one) => one.configured),
+    suppressions: {
+      records: documents.flatMap((one) => one.records),
+      refusals: documents.flatMap((one) => one.refusals),
+    },
+    input: emitterInputOver(host, scope, config, read, mode),
+  };
 }
 
-function analysisOf(reader: AnalysisReader, inputs: AnalysisInputs): RunAnalysis {
+/** What a report states about one read run beside its findings. */
+function runFactsOf(config: ResolvedConfig, read: ReadRun<EmitterExtra>): RunFacts {
   return {
-    result: findingsPass(inputs),
-    run: reader.run,
-    swept: inputs.marked.swept,
-    configured: reader.configured,
-    suppressions: inputs.suppressions,
-    input: inputs.marked,
+    projects: read.projects.map((one) => ({
+      id: one.configured.configuration,
+      configFile: one.configFile,
+    })),
+    testFileRules: testFileRulesOf(
+      config.ts.test_files,
+      read.projects.flatMap((one) => one.configured.testFiles),
+      read.projects.flatMap((one) => one.configured.supportFiles ?? []),
+    ),
+    typeErrorSkips: read.projects.flatMap((one) => one.typeErrorSkips),
+    componentWarnings: [
+      ...new Map(
+        read.projects
+          .flatMap((one) => one.componentWarnings)
+          .map((one) => [`${one.path}:${String(one.line)}:${one.reason}`, one] as const),
+      ).values(),
+    ],
+    consumers: read.consumers,
+    notBuilt: read.notBuilt,
+    unanswered: read.unanswered,
+    componentsUnread: read.componentsUnread,
+    librariesUnfound: read.librariesUnfound,
+    unresolvedSpecifiers: read.unresolvedSpecifiers,
+    unread: read.unread,
+    conventionsApplied: read.conventionsApplied,
+    unmappedEntries: unmappedEverywhere(read.projects),
+    heldScripts: read.projects.flatMap((one) =>
+      one.heldScripts.map((held) => ({ ...held, configFile: one.configFile })),
+    ),
+    unseenLoads: read.projects.flatMap((one) => one.extra.unseenLoads),
+    generated: new Map(read.projects.flatMap((one) => [...one.extra.generated])),
+    bindings: distinctBindings(read.projects.flatMap((one) => one.extra.bindings.records)),
+    schema: runSchema(read.projects),
+    unmatchedDeclarations: configuredDeclarations(config)
+      .filter((_, at) => !read.projects.some((one) => one.extra.declarationsNamed[at] === true))
+      .map((one) => ({ ref: configuredRef(one.entry), key: one.key })),
   };
 }

@@ -1,9 +1,8 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { nodeHost } from "./node-host.ts";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { readFindings } from "../__test-helpers__/host.ts";
 import { analyzeProject, writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
 import { openEngine } from "./session.ts";
 
 const PACKAGE = '{ "name": "@example/app", "type": "module", "main": "./src/main.ts" }\n';
@@ -52,10 +51,7 @@ function reported(
     ...files,
   });
   roots.push(root);
-  const { config } = resolve({
-    repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-  });
-  return findingsOf(emitterInputOf(root, config)).map(
+  return readFindings(root, { document: '{ "target": { "kind": "application" } }' }).map(
     (one) => `${one.code} ${one.position.path}:${String(one.position.line)} ${one.symbol.name}`,
   );
 }
@@ -159,16 +155,13 @@ describe("a pattern module declaration an import of a component file matches", (
       "src/main.ts": 'import App from "./App.vue";\n\nconsole.log(App);\n',
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-    });
     const engine = openEngine({
       collectTiming: false,
       components: { extensions: [".vue"], host: nodeHost() },
     });
 
     expect(
-      findingsOf(emitterInputOf(root, config, { engine }))
+      readFindings(root, { document: '{ "target": { "kind": "application" } }', engine })
         .filter((one) => one.position.path === "src/shims.d.ts")
         .map((one) => `${one.code} ${one.symbol.name}`),
     ).toEqual(["DS1001 '*./App.vue'.title"]);
@@ -242,13 +235,12 @@ describe("a module augmentation whose name is relative", () => {
           'import "./extend.js";\nimport "./sub/extend.js";\nimport "./other/use.js";\nimport "./other/deep/use.js";\n',
       }),
     ).toEqual([
+      // Each augmentation's interface falls with its dead augmentation, which stands for it.
       "DS1002 src/extend.ts:3 './util.js'",
       "DS1001 src/other/util.ts:1 other",
       "DS1002 src/sub/extend.ts:3 '../util.js'",
-      "DS1201 src/extend.ts:4 './util.js'.Util",
-      "DS1201 src/sub/extend.ts:4 '../util.js'.Util",
-      "DS1201 src/util.ts:1 Util",
       "DS1602 src/util.ts:1 src/util.ts",
+      "DS1201 src/util.ts:1 Util",
     ]);
   });
 
@@ -264,10 +256,9 @@ describe("a module augmentation whose name is relative", () => {
       }),
     ).toEqual([
       "DS1002 src/dot/extend.ts:3 '.'",
-      "DS1001 src/other/index.ts:1 other",
-      "DS1201 src/dot/extend.ts:4 '.'.Dot",
-      "DS1201 src/dot/index.ts:1 Dot",
       "DS1602 src/dot/index.ts:1 src/dot/index.ts",
+      "DS1201 src/dot/index.ts:1 Dot",
+      "DS1001 src/other/index.ts:1 other",
     ]);
   });
 });

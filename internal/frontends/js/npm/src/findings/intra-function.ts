@@ -1,12 +1,10 @@
 import { CODE, type Confidence } from "../contract/contract.generated.ts";
-import type { Finding } from "../finding.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { KINDS } from "../kinds.ts";
+import { named } from "../graph/spell.ts";
 import { parameterRef } from "../ref.ts";
 import type { PartFact, PartKind } from "../intra-function-parts.ts";
-import { reachedWithTheTests } from "../liveness/sweep.ts";
-import { named } from "./draft.ts";
-import type { Emitter, EmitterInput } from "./emitter.ts";
+import type { EmitterInput } from "./emitter.ts";
 
 /**
  * The code each part kind is reported under, and what its finding says before the overlap
@@ -149,36 +147,19 @@ export interface ReportedPart {
 }
 
 /**
- * Every part the inside-functions family reports, `DS1401` to `DS1406`, whatever the sweep
- * decided about a production declaration. A part of test code is reported only where the
- * run that counts test references reaches its declaration and that is no test of dead
- * code.
+ * Every part the inside-functions family reports, `DS1401` to `DS1406`, whatever the
+ * declaration's fate: the core withholds a part of test code no test reaches, and one of a
+ * test of dead code.
  */
 export function reportedParts(input: EmitterInput): readonly ReportedPart[] {
-  const union = input.swept.matrix.union;
+  const union = input.run.matrix.union;
   const byId = new Map(union.symbols.map((symbol) => [symbol.id, symbol]));
-  const reached = reachedWithTheTests(union, [
-    ...input.swept.sweep.exempt.map((record) => record.id),
-    ...input.swept.sweep.held,
-  ]);
-  const testsOfDeadCode = new Set(
-    input.swept.sweep.candidates.filter((one) => one.testOfDeadCode).map((one) => one.id),
-  );
-  const judged = (id: string): boolean => {
-    const at = union.at(id);
-    const testCode = union.test[at] === true || union.support[at] === true;
-    return !testCode || (reached[at] === true && !testsOfDeadCode.has(id));
-  };
   const rooted = rootedIds(input);
   const unknown = callersUnknown(input);
   const out: ReportedPart[] = [];
   for (const part of input.intraFunction.parts) {
     const declaration = byId.get(part.declaration);
-    if (
-      declaration === undefined ||
-      !judged(declaration.id) ||
-      !reported(input, part, rooted, unknown)
-    ) {
+    if (declaration === undefined || !reported(input, part, rooted, unknown)) {
       continue;
     }
     const verdict =
@@ -206,7 +187,7 @@ export function reportedParts(input: EmitterInput): readonly ReportedPart[] {
 
 /** The declarations a root names. */
 function rootedIds(input: EmitterInput): ReadonlySet<string> {
-  const union = input.swept.matrix.union;
+  const union = input.run.matrix.union;
   return new Set(
     union.rooted.flatMap((root) => {
       const symbol = union.symbols[root.at];
@@ -242,32 +223,3 @@ export function partMessage({ part, code, declaration, rename }: ReportedPart): 
     : said;
   return `${message}; ${overlapClause(KINDS.get(code)?.overlap?.ts ?? [], part)}`;
 }
-
-/**
- * The findings of the inside-functions family, each about a part of the declaration its
- * reference names, at the part's own position. Each message and the finding's details
- * name the other rules that report the kind.
- */
-export const intraFunction: Emitter = (input) =>
-  reportedParts(input).map((reported): Finding => {
-    const { part, code, declaration, confidence } = reported;
-    const overlap = KINDS.get(code)?.overlap?.ts ?? [];
-    return {
-      code,
-      position: part.position,
-      symbol: {
-        ...(part.kind === "parameter"
-          ? { ref: parameterRef(declaration.ref, part.name), holder: declaration.ref }
-          : { ref: declaration.ref }),
-        kind: part.kind,
-        name: part.kind === "statement" ? declaration.name : part.name,
-        sizeLines: part.position.endLine - part.position.line + 1,
-      },
-      message: partMessage(reported),
-      details: {
-        ...(part.kind === "store" ? { writePositions: [part.position] } : {}),
-        overlap,
-      },
-      ...(confidence === undefined ? {} : { reachabilityClass: confidence }),
-    };
-  });

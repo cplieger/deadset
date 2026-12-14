@@ -1,52 +1,46 @@
-import { readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
 import { contractDocument, fixture, readFixture } from "../../__test-helpers__/fixtures.ts";
+import { readFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import type { ResolvedConfig } from "../config.ts";
-import type { Finding } from "../finding.ts";
-import { resolve } from "../resolve.ts";
-import type { EmitterInput } from "./emitter.ts";
-import { EMITTERS } from "./emitters.ts";
+import type { Finding } from "../contract/report.generated.ts";
 
 const MATRIX = fixture("projects", "non-code-artifacts-matrix");
 const IMPORTS = fixture("projects", "non-code-artifacts-imports");
 const CORPUS = fixture("corpus", "entry-file-declaring-nothing");
 
-/** The configuration a target's own document resolves to, or the one given. */
-function configOf(target: string, document?: string): ResolvedConfig {
-  const path = join(target, "deadset.json");
-  return resolve({
-    repository: { text: document ?? readFileSync(path, "utf8"), label: path },
-  }).config;
-}
+/** The codes of this family: a file no build holds, a file nothing imports, an unused dependency. */
+const FAMILY = /^DS1[67]\d\d$/u;
 
 /**
- * What the family reads of one target swept for production under one configuration,
- * with each declared edge side named naming one symbol.
+ * The family's findings the host publishes for `target` at every confidence, under
+ * `document` where given, else the target's own, with `files` written into a copy of it.
  */
-function inputFor(
+function emit(
   target: string,
-  config: ResolvedConfig,
-  extra: { readonly marked?: readonly string[]; readonly edgeSides?: readonly string[] } = {},
-): EmitterInput {
-  const input = emitterInputOf(target, config, { marked: extra.marked ?? [] });
-  const edges = (extra.edgeSides ?? []).map((symbol) => ({
-    edge: "fixture/edge",
-    side: "used_by" as const,
-    symbol,
-  }));
-  return { ...input, boundary: { ...input.boundary, edges } };
-}
-
-/** The family's findings, through the emitter table. */
-function emit(input: EmitterInput): readonly Finding[] {
-  const emitter = EMITTERS.get("non-code-artifacts");
-  if (emitter === undefined) {
-    throw new Error("the emitter table holds no non-code-artifacts family");
+  document?: string,
+  files: Readonly<Record<string, string>> = {},
+): readonly Finding[] {
+  const names = Object.keys(files);
+  const copy = names.length === 0 ? undefined : mkdtempSync(join(tmpdir(), "deadset-artifacts-"));
+  try {
+    if (copy !== undefined) {
+      cpSync(target, copy, { recursive: true });
+      for (const name of names) {
+        writeFileSync(join(copy, name), files[name] ?? "");
+      }
+    }
+    return readFindings(copy ?? target, {
+      minConfidence: "possible",
+      ...(document === undefined ? {} : { document }),
+    }).filter((finding) => FAMILY.test(finding.code));
+  } finally {
+    if (copy !== undefined) {
+      rmSync(copy, { recursive: true, force: true });
+    }
   }
-  return emitter(input);
 }
 
 /** The golden table: one line per finding, so a diff names the finding that moved. */
@@ -54,11 +48,10 @@ function goldenText(findings: readonly Finding[]): string {
   return findings
     .map(({ code, position, symbol, message }) =>
       [
-        `${position.path}:${String(position.line)}:${String(position.column)}-${String(position.endLine)}`,
+        `${position.path}:${String(position.line)}:${String(position.column)}-${String(position.end_line)}`,
         code,
         symbol.kind,
         symbol.name,
-        String(symbol.sizeLines),
         symbol.ref,
         message,
       ].join("\t"),
@@ -77,7 +70,7 @@ describe("DS1601 under the build matrix", () => {
     "a matrix naming no project is derived, so scripts/run.mjs forms a program and nothing imports it";
 
   it("reports each source file no project of a complete matrix includes, at the scope of its own package", async () => {
-    const findings = emit(inputFor(MATRIX, configOf(MATRIX)));
+    const findings = emit(MATRIX);
 
     expect(reported(findings)).toEqual(["DS1601 src/legacy/old.ts", "DS1601 tools/build.ts"]);
     await expect(
@@ -99,20 +92,17 @@ describe("DS1601 under the build matrix", () => {
       ".git/hooks/hook.ts": "export const hook = 1;\n",
     });
     try {
-      const config = configOf(
-        root,
-        JSON.stringify({
-          target: { kind: "application" },
-          analysis: {
-            configurations: [{ id: "only", project: "tsconfig.json" }],
-            matrix: { complete: true },
-          },
-        }),
-      );
-      const findings = emit(inputFor(root, config));
+      const config = JSON.stringify({
+        target: { kind: "application" },
+        analysis: {
+          configurations: [{ id: "only", project: "tsconfig.json" }],
+          matrix: { complete: true },
+        },
+      });
+      const findings = emit(root, config);
 
       expect(goldenText(findings)).toBe(
-        "unbuilt.ts:1:1-2\tDS1601\tfile\tunbuilt.ts\t2\tts://@example/written/unbuilt.ts#\t" +
+        "unbuilt.ts:1:1-2\tDS1601\tfile\tunbuilt.ts\tts://@example/written/unbuilt.ts#\t" +
           "no project of the build matrix includes file unbuilt.ts (only)\n",
       );
     } finally {
@@ -121,50 +111,41 @@ describe("DS1601 under the build matrix", () => {
   });
 
   it("reports nothing where the configuration lists the projects and does not declare them complete", () => {
-    const config = configOf(
-      MATRIX,
-      JSON.stringify({
-        target: { kind: "application" },
-        analysis: {
-          configurations: [
-            { id: "app", project: "tsconfig.json" },
-            { id: "scripts", project: "tsconfig.scripts.json" },
-          ],
-        },
-        ts: { entry_files: ["scripts/check.ts"] },
-      }),
-    );
+    const config = JSON.stringify({
+      target: { kind: "application" },
+      analysis: {
+        configurations: [
+          { id: "app", project: "tsconfig.json" },
+          { id: "scripts", project: "tsconfig.scripts.json" },
+        ],
+      },
+      ts: { entry_files: ["scripts/check.ts"] },
+    });
 
-    expect(reported(emit(inputFor(MATRIX, config)))).toEqual([]);
+    expect(reported(emit(MATRIX, config))).toEqual([]);
   });
 
   it("reports no DS1601 where the configuration declares completeness of a matrix it lists no project of", () => {
-    const config = configOf(
-      MATRIX,
-      JSON.stringify({
-        target: { kind: "application" },
-        analysis: { matrix: { complete: true } },
-        ts: { entry_files: ["scripts/check.ts"] },
-      }),
-    );
+    const config = JSON.stringify({
+      target: { kind: "application" },
+      analysis: { matrix: { complete: true } },
+      ts: { entry_files: ["scripts/check.ts"] },
+    });
 
-    expect(reported(emit(inputFor(MATRIX, config))), FORMED).toEqual(["DS1602 scripts/run.mjs"]);
+    expect(reported(emit(MATRIX, config)), FORMED).toEqual(["DS1602 scripts/run.mjs"]);
   });
 
   it("reports no DS1601 where the matrix declared complete lists platforms, which name no project", () => {
-    const config = configOf(
-      MATRIX,
-      JSON.stringify({
-        target: { kind: "application" },
-        analysis: {
-          configurations: [{ id: "linux", os: "linux", arch: "amd64" }],
-          matrix: { complete: true },
-        },
-        ts: { entry_files: ["scripts/check.ts"] },
-      }),
-    );
+    const config = JSON.stringify({
+      target: { kind: "application" },
+      analysis: {
+        configurations: [{ id: "linux", os: "linux", arch: "amd64" }],
+        matrix: { complete: true },
+      },
+      ts: { entry_files: ["scripts/check.ts"] },
+    });
 
-    expect(reported(emit(inputFor(MATRIX, config))), FORMED).toEqual(["DS1602 scripts/run.mjs"]);
+    expect(reported(emit(MATRIX, config)), FORMED).toEqual(["DS1602 scripts/run.mjs"]);
   });
 
   it("counts a file a project includes as built though it declares nothing", () => {
@@ -179,18 +160,15 @@ describe("DS1601 under the build matrix", () => {
       "unbuilt.ts": "console.log(2);\n",
     });
     try {
-      const config = configOf(
-        root,
-        JSON.stringify({
-          target: { kind: "application" },
-          analysis: {
-            configurations: [{ id: "only", project: "tsconfig.json" }],
-            matrix: { complete: true },
-          },
-        }),
-      );
+      const config = JSON.stringify({
+        target: { kind: "application" },
+        analysis: {
+          configurations: [{ id: "only", project: "tsconfig.json" }],
+          matrix: { complete: true },
+        },
+      });
 
-      expect(reported(emit(inputFor(root, config)))).toEqual(["DS1601 unbuilt.ts"]);
+      expect(reported(emit(root, config))).toEqual(["DS1601 unbuilt.ts"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -199,7 +177,7 @@ describe("DS1601 under the build matrix", () => {
 
 describe("DS1602 over the import graph", () => {
   it("reports each file no import from live code reaches and no root names, and keeps every file a program holds by inclusion", async () => {
-    const findings = emit(inputFor(IMPORTS, configOf(IMPORTS)));
+    const findings = emit(IMPORTS);
 
     expect(reported(findings)).toEqual([
       "DS1602 src/dead-importer.ts",
@@ -209,7 +187,7 @@ describe("DS1602 over the import graph", () => {
     ]);
     expect(
       findings
-        .filter((finding) => finding.unreachableOnly === true)
+        .filter((finding) => finding.message.startsWith("only code that is itself dead"))
         .map((one) => one.position.path),
     ).toEqual(["src/imported-by-dead.ts"]);
     await expect(
@@ -219,7 +197,18 @@ describe("DS1602 over the import graph", () => {
   });
 
   it("keeps a file whose declaration a suppression holds live", () => {
-    const findings = emit(inputFor(IMPORTS, configOf(IMPORTS), { marked: ["src/orphan.ts:1:17"] }));
+    const findings = emit(IMPORTS, undefined, {
+      "deadset-ignore.json": JSON.stringify({
+        ignore: [
+          {
+            code: "DS1001",
+            symbol: "ts://@example/non-code-artifacts-imports/src/orphan.ts#orphan",
+            path: "src/orphan.ts",
+            reason: "kept for a caller the analysis does not read",
+          },
+        ],
+      }),
+    });
 
     expect(reported(findings)).toEqual([
       "DS1602 src/dead-importer.ts",
@@ -229,11 +218,16 @@ describe("DS1602 over the import graph", () => {
   });
 
   it("keeps a file in which a declared cross-language edge names a declaration", () => {
-    const findings = emit(
-      inputFor(IMPORTS, configOf(IMPORTS), {
-        edgeSides: ["ts://@example/non-code-artifacts-imports/src/orphan.ts#orphan"],
+    const findings = emit(IMPORTS, undefined, {
+      "deadset-edges.json": JSON.stringify({
+        edges: {
+          "fixture/edge": {
+            provides: "go://example.com/app#Orphan",
+            used_by: "ts://@example/non-code-artifacts-imports/src/orphan.ts#orphan",
+          },
+        },
       }),
-    );
+    });
 
     expect(reported(findings)).toEqual([
       "DS1602 src/dead-importer.ts",
@@ -243,18 +237,12 @@ describe("DS1602 over the import graph", () => {
   });
 
   it("keeps a file a configured root names a declaration in", () => {
-    const config = configOf(
-      IMPORTS,
-      JSON.stringify({
-        target: { kind: "application" },
-        roots: { patterns: ["ts://@example/non-code-artifacts-imports/src/dead-importer.ts#*"] },
-      }),
-    );
+    const config = JSON.stringify({
+      target: { kind: "application" },
+      roots: { patterns: ["ts://@example/non-code-artifacts-imports/src/dead-importer.ts#*"] },
+    });
 
-    expect(reported(emit(inputFor(IMPORTS, config)))).toEqual([
-      "DS1602 src/lone.ts",
-      "DS1602 src/orphan.ts",
-    ]);
+    expect(reported(emit(IMPORTS, config))).toEqual(["DS1602 src/lone.ts", "DS1602 src/orphan.ts"]);
   });
 });
 
@@ -303,12 +291,7 @@ describe("the corpus fixture entry-file-declaring-nothing", () => {
   const target = join(CORPUS, "ts", "target");
 
   it.each(expectation.expect)("answers the row naming $symbol with $report", (row) => {
-    const findings = emit(
-      inputFor(
-        target,
-        configOf(target, JSON.stringify({ target: { kind: expectation.target_kind } })),
-      ),
-    );
+    const findings = emit(target, JSON.stringify({ target: { kind: expectation.target_kind } }));
     const bound = manifest.symbols[row.symbol];
     expect(bound).toBeDefined();
     const at = findings.filter(

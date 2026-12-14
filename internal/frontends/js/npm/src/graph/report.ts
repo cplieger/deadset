@@ -127,7 +127,7 @@ function notes(analysis: RunAnalysis, root: string): ReportRecord[] {
  * declarations an answer could have kept live.
  */
 function unanswered(analysis: RunAnalysis): ReportRecord[] {
-  const held = new Set(analysis.swept.sweep.held);
+  const held = analysis.input.run.held;
   const { run } = analysis;
   return run.projects.flatMap((project) => {
     const questions =
@@ -198,7 +198,7 @@ export function reportRecords(analysis: RunAnalysis, target: StatedTarget): Repo
         manifest: one.manifest,
       },
     })),
-    ...analysis.input.selfCheck.unmatchedDeclarations.map((one) => ({
+    ...run.unmatchedDeclarations.map((one) => ({
       type: "report",
       unmatched_declaration: { ref: one.ref, name: displayName(one.ref), key: one.key },
     })),

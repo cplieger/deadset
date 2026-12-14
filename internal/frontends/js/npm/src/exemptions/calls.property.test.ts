@@ -12,11 +12,8 @@ import {
 import type { Checker, Project } from "@typescript/native/sync";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
+import { detected } from "../../__test-helpers__/detected.ts";
 import { openEngine, type Engine } from "../session.ts";
 
 /**
@@ -236,14 +233,10 @@ function reachingRows(project: Project, file: Node, wrapperName: Node): Readonly
  */
 describe("a class passed to a wrapper of the custom-element registry", () => {
   it("is registered exactly where the checker says the callee holds the wrapper", () => {
-    const { config } = resolve({
-      repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-    });
     // One client serves every draw, each in its own snapshot: a run closes the client it
     // is handed, so the run is handed one whose close is left to this test.
     const client = openEngine({ collectTiming: false });
     const shared: Engine = { ...client, close: () => undefined };
-    const host = nodeHost();
     try {
       fc.assert(
         fc.property(fc.array(row, { minLength: 1, maxLength: 4 }), (rows) => {
@@ -274,12 +267,12 @@ describe("a class passed to a wrapper of the custom-element registry", () => {
             expect([...reaching].sort()).toEqual(
               rows.flatMap((one, at) => (one.wrapper ? [at] : [])),
             );
-            const swept = runSweep(shared, host, scopeForDir(host, root), config, {
-              marked: [],
-              mode: { production: true },
+            const swept = detected(root, {
+              document: '{ "target": { "kind": "application" } }',
+              engine: shared,
             });
             const names = new Map(swept.matrix.union.symbols.map((one) => [one.id, one.name]));
-            const dead = swept.sweep.candidates
+            const dead = swept.dead
               .map((candidate) => names.get(candidate.id) ?? candidate.id)
               .filter((name) => /^C\d+\.connectedCallback$/u.test(name));
             expect([...dead].sort()).toEqual(

@@ -1,15 +1,14 @@
 /**
  * The run's graph as contract/grammar/graph.md's records, which the worker sends the host:
- * one fragment per module file of the union, its declarations as
- * nodes, each reference as edges that pass on the facts the sweep's levels stand for, the
- * roots, records, marks and questions the sweep seeds, a candidate per subject, then the
- * coverage of each file under each configuration that holds it.
+ * one fragment per module file of the union, its declarations as nodes, each reference as
+ * edges that pass on the facts it carries, the roots, exemption records, marks and
+ * questions that hold declarations, a candidate per subject, then the coverage of each
+ * file under each configuration that holds it.
  */
 
 import type { RunAnalysis } from "../analysis.ts";
 import { CODE } from "../contract/contract.generated.ts";
 import { declarationKey as dependencyKey } from "../dependencies.ts";
-import { typedModules } from "../findings/dials.ts";
 import { isSignature, marker, narrowingShapes, unreachable } from "../findings/codes.ts";
 import type { EmitterInput } from "../findings/emitter.ts";
 import { partMessage, reportedParts } from "../findings/intra-function.ts";
@@ -17,13 +16,12 @@ import { neverBuilt } from "../findings/non-code-artifacts.ts";
 import { evidenceRows, subjectsOf, writeShaped } from "../findings/subjects.ts";
 import { positionKey, type Position } from "../position.ts";
 import { renderRef } from "../ref.ts";
-import { entersByExports, PUBLISHING, type RootKind } from "../roots/root-set.ts";
+import { entersByExports, PUBLISHING, runnerCalls, type RootKind } from "../roots/root-set.ts";
 import { insideSkipped } from "../type-errors.ts";
 import { isPartKind, type SuppressionRecord } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
 import { bytewise } from "../text/compare.ts";
-import { namesACaller, OUTSIDE, type Edge, type Graph } from "../liveness/graph.ts";
-import { runnerCalls } from "../liveness/sweep.ts";
+import { namesACaller, OUTSIDE, type Edge, type Graph } from "./union.ts";
 import { encodeRecord, type RecordValue } from "./frame.ts";
 import { reportRecords, type StatedTarget } from "./report.ts";
 import {
@@ -338,6 +336,34 @@ function runnerRoots(graph: Graph): readonly { readonly at: number; readonly kin
   });
 }
 
+/**
+ * Each declaration file's extension, with the extension of the source module it types when
+ * it is written beside one: the compiler resolves an import of `x.mjs` to `x.d.mts` where
+ * both exist, while the runtime loads `x.mjs` (references-ts.45).
+ */
+const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
+  [".d.mts", ".mjs"],
+  [".d.cts", ".cjs"],
+  [".d.ts", ".js"],
+];
+
+/** Each source module a declaration file written beside it types (references-ts.45). */
+function typedModules(union: Graph): ReadonlySet<string> {
+  const files = new Set(
+    union.symbols.filter((symbol) => symbol.kind === "file").map((symbol) => symbol.position.path),
+  );
+  const typed = new Set<string>();
+  for (const path of files) {
+    for (const [declaration, source] of SIDECARS) {
+      const module = `${path.slice(0, path.length - declaration.length)}${source}`;
+      if (path.endsWith(declaration) && files.has(module)) {
+        typed.add(module);
+      }
+    }
+  }
+  return typed;
+}
+
 /** The nodes {@link artifactNodes} adds, and what holds them. */
 interface Artifacts {
   /** The nodes a directive binds by its position's key: the import bindings. */
@@ -401,7 +427,7 @@ function artifactNodes(
       finding: importSpelling(binding.name, Math.max(endLine, line)),
     });
   }
-  const configuration = [...input.swept.matrix.configurations].sort(bytewise)[0];
+  const configuration = [...input.run.matrix.configurations].sort(bytewise)[0];
   const files = neverBuilt(input);
   const { declared, ran, needed, heldBy, unbuilt } = input.dependencies;
   if (configuration === undefined || (files.length === 0 && declared.length === 0)) {
@@ -431,7 +457,7 @@ function artifactNodes(
       code: CODE.fileNeverBuilt,
       condition: dead,
       site: { path: file.path, line: 1, column: 1 },
-      finding: neverBuiltSpelling(file.path, file.endLine, input.swept.matrix.configurations),
+      finding: neverBuiltSpelling(file.path, file.endLine, input.run.matrix.configurations),
     });
   }
   const published = subjectsOf(input).published;
@@ -597,9 +623,9 @@ export function graphTransfer(
   sources: Sources,
   target: StatedTarget,
 ): Transfer {
-  const { matrix, policy } = analysis.swept;
-  const graph = matrix.union;
   const input = analysis.input;
+  const { matrix, mode } = input.run;
+  const graph = matrix.union;
   const extras: Placed[] = [];
   const extraCaps = new Map<number, string[]>();
   const placed = (at: number): Placed | undefined => {
@@ -627,11 +653,18 @@ export function graphTransfer(
     return at;
   };
   const more = new Map<number, Spec[]>();
-  // What a type error skipped is never reported (program.30), nor a binding a live component
-  // file's markup reads.
-  const markup = new Set(analysis.swept.sweep.bindings.map((id) => graph.at(id)));
+  // What a type error skipped is never reported (program.30), nor a top-level binding of a
+  // component file, which the file's markup may read (program.20).
+  const markup = new Set(
+    graph.symbols.flatMap((_symbol, at) => {
+      const holder = graph.symbols[graph.parent[at] ?? OUTSIDE];
+      return holder?.kind === "file" && input.run.componentFiles.has(holder.position.path)
+        ? [at]
+        : [];
+    }),
+  );
   const addSpec = (at: number, spec: Spec): void => {
-    if (!markup.has(at) && !insideSkipped(analysis.swept.skipped, spec.part ?? spec.site)) {
+    if (!markup.has(at) && !insideSkipped(input.run.skipped, spec.part ?? spec.site)) {
       more.set(at, [...(more.get(at) ?? []), spec]);
     }
   };
@@ -901,6 +934,14 @@ export function graphTransfer(
   for (const at of artifacts.rooted) {
     addRoot(at, "caller", ["reached"], artifacts.reasons.get(at) ?? "");
   }
+  // A file a program holds by inclusion acts on every file of the program with no import
+  // naming it, so it is evaluated (DS1602); its declarations are judged as any others.
+  for (const path of input.files.heldByInclusion) {
+    const at = fileAt.get(path);
+    if (at !== undefined) {
+      addRoot(at, "caller", ["evaluated"], "held-by-inclusion");
+    }
+  }
   for (const [from, to] of artifacts.required) {
     addEdge(from, to, "requires", "other", { when: [], gives: [] }, false, "dependency-use");
   }
@@ -926,7 +967,7 @@ export function graphTransfer(
     if (edge.guessed) {
       continue;
     }
-    const test = edgeWithheldBy(policy.mode, edge);
+    const test = edgeWithheldBy(mode, edge);
     const gives: Fact[] = test ? ["test"] : ["reached", "used"];
     if (!test && edge.reads === "whole") {
       gives.push("whole");
@@ -940,8 +981,8 @@ export function graphTransfer(
       symbol.kind === "file" ? [[symbol.position.path, at] as const] : [],
     ),
   );
-  const unanswered = new Set(policy.unanswered);
-  for (const record of policy.exempt) {
+  const unanswered = new Set(input.run.unanswered);
+  for (const record of input.run.exempt) {
     const at = graph.at(record.id);
     if (at === OUTSIDE) {
       continue;
@@ -977,7 +1018,7 @@ export function graphTransfer(
       }
     }
   }
-  for (const id of analysis.swept.opened) {
+  for (const id of input.run.opened) {
     const at = graph.at(id);
     if (at !== OUTSIDE) {
       fileOf(at)?.opened.add(at);
@@ -1083,7 +1124,7 @@ export function graphTransfer(
     addRoot(at, "mark", ["reached"], "inline-suppression");
   }
 
-  for (const load of analysis.input.files.unseenLoads ?? []) {
+  for (const load of input.files.unseenLoads ?? []) {
     fragments.get(load.position.path)?.computed.add(load.configuration);
   }
   const payloads: Uint8Array[] = [];
@@ -1092,7 +1133,7 @@ export function graphTransfer(
   };
   const coverage: RecordValue[] = [];
   const ordered = [...fragments.values()].sort((a, b) => bytewise(a.path, b.path));
-  const evidence = evidenceRows(analysis.input);
+  const evidence = evidenceRows(input);
   const subjects = subjectsOf(input);
   const shapes: Shapes = {
     deprecated: input.deprecated,

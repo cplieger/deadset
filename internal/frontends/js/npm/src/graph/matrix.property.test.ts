@@ -2,9 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { InventorySymbol } from "../inventory.ts";
 import { matrixOf, type Configured } from "./matrix.ts";
-import { sweep } from "./sweep.ts";
-import { policyOf } from "../../__test-helpers__/sweep.ts";
 import type { Reference } from "../references.ts";
+import type { Graph } from "./union.ts";
 
 const PATH = "src/a.ts";
 
@@ -105,7 +104,7 @@ function configured(drawn: DrawnConfiguration, index: number): Configured {
  * The functions one configuration holds dead: those no reference names, or those `main`
  * reaches no path of calls to. Every reference counts, a dead caller's included.
  */
-function deadIn(drawn: DrawnConfiguration): Set<number> {
+function deadInOne(drawn: DrawnConfiguration): Set<number> {
   const named = new Set([...drawn.fromMain, ...drawn.calls.map((call) => call.to)]);
   const reached = new Set<number>();
   const queue = [...drawn.fromMain];
@@ -143,31 +142,44 @@ function compiledReferences(
   return kept;
 }
 
+/**
+ * The declarations of `graph` a walk from its roots and from what its callers outside
+ * reference never reaches through the references between declarations: what reachability
+ * over the union the transfer sends holds dead.
+ */
+function unreached(graph: Graph): ReadonlySet<string> {
+  const reached = new Set<number>();
+  const queue = [...graph.rooted.map((root) => root.at), ...graph.consumed.map((edge) => edge.to)];
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    if (!reached.has(next)) {
+      reached.add(next);
+      queue.push(...(graph.out[next] ?? []).map((edge) => edge.to));
+    }
+  }
+  return new Set(graph.symbols.flatMap((symbol, at) => (reached.has(at) ? [] : [symbol.id])));
+}
+
 describe("the matrix intersection", () => {
   /**
    * Property dead-code-suite/P11: for any matrix of configurations, each holding its own
-   * declarations and making its own references, a declaration is reported exactly when it
+   * declarations and making its own references, reachability over the union the graph
+   * transfer sends holds a declaration dead exactly when it
    * is dead in every configuration that holds it and no configuration calls it from a
    * declaration the matrix does not report, a declaration no configuration holds is not
-   * reported at all, and each reported one names the configurations that hold it. A
+   * in the union at all, and each dead one names the configurations that hold it. A
    * configuration holding the file only for its references still keeps what it uses
    * live, and a declaration no other configuration holds is not reported.
    */
   it("reports only what is dead in every configuration that holds it", () => {
     fc.assert(
       fc.property(matrix, (drawn) => {
-        const swept = sweep(
-          matrixOf(drawn.map(configured)),
-          policyOf({
-            marked: [],
-            mode: { production: true },
-          }),
-        );
-        const dead = drawn.map(deadIn);
+        const { union, heldIn } = matrixOf(drawn.map(configured));
+        const dead = unreached(union);
+        const deadIn = drawn.map(deadInOne);
         const reportable = new Set(
           FUNCTIONS.flatMap((_symbol, at) =>
             drawn.some((one) => one.held.includes(at) && !one.referenceOnly) &&
-            drawn.every((one, index) => !one.held.includes(at) || dead[index]?.has(at))
+            drawn.every((one, index) => !one.held.includes(at) || deadIn[index]?.has(at))
               ? [at]
               : [],
           ),
@@ -183,10 +195,12 @@ describe("the matrix intersection", () => {
         });
 
         expect(
-          swept.candidates.map(
-            (candidate) =>
-              `${FUNCTIONS.find((one) => one.id === candidate.id)?.name ?? candidate.id} ${candidate.configurations.join(",")}`,
-          ),
+          union.symbols.flatMap((symbol, at) => {
+            const drawnAt = FUNCTIONS.findIndex((one) => one.id === symbol.id);
+            return drawnAt >= 0 && dead.has(symbol.id)
+              ? [`${symbol.name} ${(heldIn[at] ?? []).join(",")}`]
+              : [];
+          }),
         ).toEqual(expected);
       }),
     );

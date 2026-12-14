@@ -1,38 +1,27 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "injection-container");
 
 /** The fixture swept for production, under its own configuration or the one given. */
-function sweepFixture(document?: string): RunSweep {
+function sweepFixture(document?: string): Detected {
   const path = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: isolatedDocument(document ?? readFileSync(path, "utf8")), label: path },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(TARGET, { document: isolatedDocument(document ?? readFileSync(path, "utf8")) });
 }
 
 /** The display name of one declaration of the run. */
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
 /** Each record of the class, with its declaration, site and detail. */
-function injected(swept: RunSweep): string[] {
-  return swept.sweep.retained
+function injected(swept: Detected): string[] {
+  return swept.retained
     .filter((held) => held.class === "injection-container")
     .map(
       (held) =>
@@ -41,8 +30,8 @@ function injected(swept: RunSweep): string[] {
 }
 
 /** Each member of the services the sweep reports dead. */
-function deadMembers(swept: RunSweep): string[] {
-  return swept.sweep.candidates
+function deadMembers(swept: Detected): string[] {
+  return swept.dead
     .map((candidate) => nameOf(swept, candidate.id))
     .filter((name) => /^(Mailer|Clock|Reporter|Plain)\./u.test(name));
 }
@@ -68,21 +57,13 @@ function injectedIn(
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
+    return injected(
+      detected(root, {
+        document: JSON.stringify({
           target: { kind: "application" },
           exemptions: { disabled: ["decorator"] },
           ts: { injection_registrations: registrations },
         }),
-        label: join(root, "deadset.json"),
-      },
-    });
-    const host = nodeHost();
-    return injected(
-      runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, root), config, {
-        marked: [],
-        mode: { production: true },
       }),
     );
   } finally {

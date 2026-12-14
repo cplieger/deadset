@@ -2,16 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { componentFilesOf } from "../../__test-helpers__/sweep.ts";
+import { componentFilesOf } from "../../__test-helpers__/detected.ts";
 import { nodeHost } from "../node-host.ts";
-import { runAnalysis, type RunAnalysis } from "../analysis.ts";
-import { scopeForDir } from "../scope.ts";
+import { readRunOf, type ReadRun } from "../../__test-helpers__/host.ts";
 import { openEngine, type Engine } from "../session.ts";
 import { writtenPath } from "./workspace-programs.ts";
 import { baseUrlPaths } from "./plan.ts";
 import { layoutOf, workspaceRun } from "./workspace-run.ts";
 import { findWorkspace } from "./workspace.ts";
-import { openFiltered, resolveIsolated } from "../../__test-helpers__/isolated.ts";
+import { openFiltered } from "../../__test-helpers__/isolated.ts";
 
 /**
  * Workspaces written to a fresh directory per case, because a package manager's links
@@ -82,22 +81,16 @@ function analyze(
   target: string,
   repository: Record<string, unknown> = {},
   engine: Engine = componentEngine(),
-): RunAnalysis {
-  const { config, provenance } = resolveIsolated({
-    repository: {
-      text: JSON.stringify({ target: { kind: "application" }, ...repository }),
-      label: "deadset.json",
-    },
-  });
-  const host = nodeHost();
-  return runAnalysis(engine, host, scopeForDir(host, target), config, provenance, {
-    production: true,
+): ReadRun {
+  return readRunOf(target, {
+    document: JSON.stringify({ target: { kind: "application" }, ...repository }),
+    engine,
   });
 }
 
 /** Each finding as its code, its file and the name of what it is about. */
-function found(analysis: RunAnalysis): string[] {
-  return analysis.result.findings
+function found(analysis: ReadRun): string[] {
+  return analysis.report.findings
     .map((finding) => `${finding.code} ${finding.position.path} ${finding.symbol.name}`)
     .sort();
 }
@@ -276,7 +269,7 @@ describe("a workspace package imported by name", () => {
       analysis: { configurations: [{ id: "b", project: "packages/b/tsconfig.json" }] },
     });
 
-    expect(analysis.result.staleSuppressions).toEqual([]);
+    expect(analysis.report.stale_suppressions).toEqual([]);
   });
 
   it("is read from source by an importer that references a configuration with no composite output", () => {
@@ -387,7 +380,7 @@ describe("a workspace package imported by name", () => {
       },
       { "packages/a/node_modules/d": "packages/d", "packages/d/node_modules/b": "packages/b" },
     );
-    const runs = [1, 2, 3, 4].map(() => analyze(root).result.findings);
+    const runs = [1, 2, 3, 4].map(() => analyze(root).report.findings);
 
     expect(
       runs[0]?.map(
@@ -533,10 +526,10 @@ describe("a component file of a workspace package", () => {
     const analysis = analyze(root, {}, engine);
 
     expect(found(analysis)).toEqual(["DS1001 packages/a/src/index.ts usedByNobody"]);
-    expect(componentFilesOf(analysis.configured.flatMap((one) => one.symbols))).toEqual([
+    expect(componentFilesOf(analysis.read.configured.flatMap((one) => one.symbols))).toEqual([
       "packages/b/src/Widget.vue",
     ]);
-    expect(analysis.run.typeErrorSkips).toEqual([]);
+    expect(analysis.read.run.typeErrorSkips).toEqual([]);
     expect(opened).toEqual({ written: 1, built: 0 });
   });
 
@@ -566,7 +559,7 @@ describe("a component file of a workspace package", () => {
     const analysis = analyze(root);
 
     expect(found(analysis)).toEqual([]);
-    expect(componentFilesOf(analysis.configured.flatMap((one) => one.symbols))).toEqual([
+    expect(componentFilesOf(analysis.read.configured.flatMap((one) => one.symbols))).toEqual([
       "packages/b/src/Widget.vue",
     ]);
   });
@@ -582,7 +575,7 @@ describe("a component file of a workspace package", () => {
 
     expect(files.filter((file) => file.includes("/packages/b/dist/"))).toEqual([]);
     expect(found(analysis)).toEqual(["DS1001 packages/a/src/index.ts usedByNobody"]);
-    expect(componentFilesOf(analysis.configured.flatMap((one) => one.symbols))).toEqual([
+    expect(componentFilesOf(analysis.read.configured.flatMap((one) => one.symbols))).toEqual([
       "packages/b/src/Widget.vue",
     ]);
     expect(opened).toEqual({ written: 1, built: 0 });
@@ -603,8 +596,8 @@ describe("a component file of a workspace package", () => {
     });
     const analysis = analyze(root);
 
-    expect(analysis.run.componentsUnread).toEqual([]);
-    expect(componentFilesOf(analysis.configured.flatMap((one) => one.symbols))).toEqual([
+    expect(analysis.read.run.componentsUnread).toEqual([]);
+    expect(componentFilesOf(analysis.read.configured.flatMap((one) => one.symbols))).toEqual([
       "packages/b/src/Widget.vue",
     ]);
   });
@@ -633,7 +626,7 @@ describe("a component file of a workspace package", () => {
     const { engine, opened } = sessionKinds();
     const analysis = analyze(root, {}, engine);
 
-    expect(analysis.run.componentsUnread).toEqual([
+    expect(analysis.read.run.componentsUnread).toEqual([
       {
         configFile: join(root, "packages/b/tsconfig.json"),
         reason:
@@ -641,7 +634,7 @@ describe("a component file of a workspace package", () => {
       },
     ]);
     expect(opened).toEqual({ written: 0, built: 1 });
-    expect(componentFilesOf(analysis.configured.flatMap((one) => one.symbols))).toEqual([]);
+    expect(componentFilesOf(analysis.read.configured.flatMap((one) => one.symbols))).toEqual([]);
   });
 });
 
@@ -671,8 +664,8 @@ describe("a workspace package with no source to read", () => {
     const root = writeWorkspace(BUNDLED);
     const analysis = analyze(root);
 
-    expect(analysis.run.notBuilt.map((one) => one.id)).toEqual(["packages/b/tsconfig.json"]);
-    expect(analysis.run.notBuilt[0]?.error).toMatch(
+    expect(analysis.read.run.notBuilt.map((one) => one.id)).toEqual(["packages/b/tsconfig.json"]);
+    expect(analysis.read.run.notBuilt[0]?.error).toMatch(
       /^setup failure: workspace-member-without-source: .*packages\/b\/src\/main\.ts imports c, a package of the workspace with no source to read/u,
     );
   });
@@ -686,7 +679,7 @@ describe("a workspace package with no source to read", () => {
         'import { fromSource } from "c";\n\nexport const other = fromSource();\n',
     });
 
-    expect(analyze(root).run.notBuilt[0]?.error).toMatch(
+    expect(analyze(root).read.run.notBuilt[0]?.error).toMatch(
       /imports c, a package of the workspace with no source to read: .* \(and 1 more\)$/u,
     );
   });
@@ -757,7 +750,7 @@ describe("a workspace package with no source to read", () => {
       analysis: { configurations: [{ id: "b", project: "packages/b/tsconfig.json" }] },
     });
 
-    expect(analysis.run.projects.map((one) => one.id)).toEqual(["b"]);
+    expect(analysis.read.run.projects.map((one) => one.id)).toEqual(["b"]);
   });
 
   it("is read as installed once a dist/ none of its configurations writes is built", () => {
@@ -771,7 +764,7 @@ describe("a workspace package with no source to read", () => {
     );
     const analysis = analyze(root);
 
-    expect(analysis.run.notBuilt).toEqual([]);
+    expect(analysis.read.run.notBuilt).toEqual([]);
     expect(found(analysis).filter((one) => one.includes("packages/c/dist/"))).toEqual([]);
   });
 });

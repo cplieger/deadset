@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OUTSIDE, type Edge, type Reads } from "./graph.ts";
+import { OUTSIDE, type Edge, type Reads } from "./union.ts";
 import { walk, type Network, type Seed, type Walk } from "./reach.ts";
 
 /** One edge to `to`, reading what `reads` says beyond it. */

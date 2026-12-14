@@ -377,14 +377,14 @@ func (r *Result) addSeed(n int, gives factSet, tier uint8, reason int, kind uint
 }
 
 // seedReach seeds what a hypothetical root's node references: an outside
-// caller of the published API reaches what it reaches, as production code
-// would, though the node itself holds no fact. Its links to the other nodes
+// caller of the published API reaches and uses what it reaches, as
+// production code would, though the node itself holds no fact. Its links to the other nodes
 // of its own ref are not followed, so they do not hand the node a fact back.
 func (r *Result) seedReach(rt root, index int) {
 	reached := factSet(1 << factReached)
 	for k := r.csrOff[rt.node]; k < r.csrOff[rt.node+1]; k++ {
 		e := &r.c.edges[r.csrAttr[k]]
-		if e.synthetic || !e.fires.has(factReached) || (e.when != 0 && e.when != reached) {
+		if e.synthetic || !callerFires(e) {
 			continue
 		}
 		give := e.gives

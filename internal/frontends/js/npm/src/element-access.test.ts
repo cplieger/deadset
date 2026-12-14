@@ -1,9 +1,8 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { readFindings } from "../__test-helpers__/host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { treeFindings } from "../__test-helpers__/tree-findings.ts";
-import { resolve } from "./resolve.ts";
 import { openEngine, type Engine } from "./session.ts";
 
 /**
@@ -16,16 +15,6 @@ function panickingFindings(main: string, panicking: string): readonly string[] {
     "main.ts": main,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
-    });
     const opened = openEngine({ collectTiming: false });
     const engine: Engine = {
       ...opened,
@@ -36,9 +25,14 @@ function panickingFindings(main: string, panicking: string): readonly string[] {
         return opened.ask(accessor, locations, question);
       },
     };
-    return findingsOf(emitterInputOf(root, config, { engine })).map(
-      (finding) => `${finding.code} ${finding.symbol.name}`,
-    );
+    return readFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      }),
+      engine,
+    }).map((finding) => `${finding.code} ${finding.symbol.name}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

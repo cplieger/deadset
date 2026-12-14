@@ -1,9 +1,8 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { readFindings } from "../__test-helpers__/host.ts";
 import { LOAD_TIMEOUT } from "../__test-helpers__/project-needs.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
 import { openEngine, type Engine } from "./session.ts";
 
 const TSCONFIG = JSON.stringify({
@@ -37,23 +36,20 @@ function reported(
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify(
-          library
-            ? { target: { kind: "library" }, analysis: { min_confidence: "possible" } }
-            : {
-                target: { kind: "application" },
-                analysis: { min_confidence: "possible" },
-                ts: { entry_files: ["src/main.ts"] },
-              },
-        ),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config, engine === undefined ? {} : { engine }))
+    return readFindings(root, {
+      document: JSON.stringify(
+        library
+          ? { target: { kind: "library" }, analysis: { min_confidence: "possible" } }
+          : {
+              target: { kind: "application" },
+              analysis: { min_confidence: "possible" },
+              ts: { entry_files: ["src/main.ts"] },
+            },
+      ),
+      ...(engine === undefined ? {} : { engine }),
+    })
       .filter((one) => one.code !== "DS1602")
-      .map((one) => `${one.code} ${one.symbol.name} ${one.livenessRelation ?? "-"}`)
+      .map((one) => `${one.code} ${one.symbol.name} ${one.liveness_relation ?? "-"}`)
       .sort();
   } finally {
     rmSync(root, { recursive: true, force: true });

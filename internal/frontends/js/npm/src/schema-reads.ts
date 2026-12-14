@@ -54,8 +54,8 @@ import { writtenIn, type Bindings, type Bound, type Descriptor, type Member } fr
 import { admittedKeyNames } from "./element-access.ts";
 import { bindingsOf as importBindingsOf } from "./import-bindings.ts";
 import { modifiersOf, nameNodeOf, nodeKey, type Inventory } from "./inventory.ts";
-import { graphOf } from "./liveness/graph.ts";
-import { walk } from "./liveness/reach.ts";
+import { graphOf } from "./graph/union.ts";
+import { walk } from "./graph/reach.ts";
 import { relativePath } from "./paths.ts";
 import { positionKey, renderPosition } from "./position.ts";
 import { keyName } from "./property-keys.ts";

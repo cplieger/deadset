@@ -1,12 +1,8 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { openFiltered } from "../../__test-helpers__/isolated.ts";
-import { nodeHost } from "../node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
-import { resolve } from "../resolve.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 
 const LOAD_TIMEOUT = 60_000;
 
@@ -28,34 +24,26 @@ function swept(
   files: Readonly<Record<string, string>>,
   ts: object = {},
   sections: object = {},
-): RunSweep {
+): Detected {
   const root = writeProject({
     "package.json": JSON.stringify({ name: "@example/tree", private: true, type: "module" }),
     ...SINK,
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: { entry_files: Object.keys(files).filter((path) => !path.endsWith(".json")), ...ts },
-          ...sections,
-        }),
-        label: "deadset.json",
-      },
-    });
-    const host = nodeHost();
-    return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, root), config, {
-      marked: [],
-      mode: { production: true },
+    return detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: Object.keys(files).filter((path) => !path.endsWith(".json")), ...ts },
+        ...sections,
+      }),
     });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-function nameOf(run: RunSweep, id: string): string {
+function nameOf(run: Detected, id: string): string {
   return run.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
@@ -63,8 +51,8 @@ function nameOf(run: RunSweep, id: string): string {
  * Each record a detector's walk made: its name, site, class and detail. The open retention
  * of a program that serializes has its own tests.
  */
-function retained(run: RunSweep): string[] {
-  return run.sweep.retained
+function retained(run: Detected): string[] {
+  return run.retained
     .filter((held) => !held.detail.startsWith("open: "))
     .map(
       (held) =>
@@ -73,9 +61,15 @@ function retained(run: RunSweep): string[] {
 }
 
 /** Each member the sweep reports dead. */
-function deadMembers(run: RunSweep): string[] {
-  return run.sweep.candidates
-    .map((candidate) => nameOf(run, candidate.id))
+function deadMembers(run: Detected): string[] {
+  // A member the open retention alone holds back is dead, though the report names nothing.
+  const reported = new Set(run.dead.map((candidate) => candidate.id));
+  const recorded = new Set(run.exempt.map((record) => record.id));
+  return [
+    ...run.dead.map((candidate) => candidate.id),
+    ...[...run.opened].filter((id) => run.bare.has(id) && !reported.has(id) && !recorded.has(id)),
+  ]
+    .map((id) => nameOf(run, id))
     .filter((name) => name.includes("."));
 }
 

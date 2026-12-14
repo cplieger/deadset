@@ -4,7 +4,7 @@
  * configuration's references and roots, which the sweep judges once (matrix.4, matrix.5).
  */
 
-import { graphOf, swept, type Graph } from "./graph.ts";
+import { graphOf, swept, type Graph } from "./union.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { byPosition } from "../position.ts";
 import type { Reference } from "../references.ts";

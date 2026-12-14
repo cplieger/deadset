@@ -298,7 +298,7 @@ func Compare(target, language string, report []byte, decls []Declaration, r *cor
 		row := Row{Target: target, Language: language, Code: k[0], Ref: k[1], Site: k[2]}
 		switch {
 		case g == nil:
-			rows = append(rows, lost(&row, r, candidates[k[1]], o))
+			rows = append(rows, lost(&row, r, candidates[k[1]], findings, o))
 		case o == nil:
 			rows = append(rows, classed(&row, fieldReported, "no", "yes", false))
 		default:

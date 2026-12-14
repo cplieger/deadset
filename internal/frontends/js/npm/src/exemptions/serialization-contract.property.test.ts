@@ -4,13 +4,10 @@ import { join } from "node:path";
 import fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
 import { hostFindings } from "../../__test-helpers__/host.ts";
 import { readFixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
+import { detected } from "../../__test-helpers__/detected.ts";
 import { openEngine } from "../session.ts";
 
 /** The constraints a case puts on its type parameter; `class` constrains it to the case's own class. */
@@ -282,23 +279,15 @@ function violations(): readonly string[] {
   const root = writeProject(files);
   try {
     expect(diagnosticsOf(root)).toEqual([]);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({ target: { kind: "application" }, ts: { entry_files: ["main.ts"] } }),
-        label: "deadset.json",
-      },
+    const swept = detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: ["main.ts"] },
+      }),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      { marked: [], mode: { production: true } },
-    );
     const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
     const held = new Set(
-      swept.sweep.retained
+      swept.retained
         .filter((one) => one.class === "serialization-contract")
         .map((one) => names.get(one.id) ?? one.id),
     );
@@ -1693,15 +1682,10 @@ function oracleViolations(
     expect(diagnosticsOf(root, [file])).toEqual([]);
     // The run reads the tree before it writes its compiled copy into it. Every finding
     // counts, a write-only one included, since deleting its subject changes what is sent.
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: [file] },
-        }),
-        label: "deadset.json",
-      },
+    const document = JSON.stringify({
+      target: { kind: "application" },
+      analysis: { min_confidence: "possible" },
+      ts: { entry_files: [file] },
     });
     const dead = hostFindings(root, {
       document: JSON.stringify({
@@ -1711,7 +1695,7 @@ function oracleViolations(
       }),
       serialization: true,
     }).map((finding) => finding.symbol.name);
-    const opened = by.open === true ? openNames(root, config) : new Map<string, string>();
+    const opened = by.open === true ? openNames(root, document) : new Map<string, string>();
     // With the class off, the members the open retention alone keeps are reported.
     // Each held by its full display name, so two classes' members of one name stay apart.
     const isolatedDead =
@@ -1787,28 +1771,14 @@ function lastSegment(name: string): string {
 }
 
 /** The full display name of each member the open retention holds back in the tree at `root`, with its detail. */
-function openNames(
-  root: string,
-  config: ReturnType<typeof resolve>["config"],
-): Map<string, string> {
-  const host = nodeHost();
-  const swept = runSweep(
-    openEngine({ collectTiming: false }),
-    host,
-    scopeForDir(host, root),
-    config,
-    {
-      marked: [],
-      mode: { production: true },
-    },
-  );
-  const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
-  // Only the open retention's record counts: every data member carries one, so a draw that
-  // another record of the class happens to cover still pins the record G2 writes.
+function openNames(root: string, document: string): Map<string, string> {
+  const swept = detected(root, { document });
+  // Only the open retention counts: every data member it holds is held, so a draw that
+  // another record of the class happens to cover still pins what G2 holds.
   return new Map(
-    swept.sweep.retained
-      .filter((held) => held.class === "serialization-contract" && held.detail === OPEN)
-      .map((held) => [names.get(held.id) ?? "", held.detail] as const),
+    swept.matrix.union.symbols.flatMap((symbol) =>
+      swept.opened.has(symbol.id) ? [[symbol.name, OPEN] as const] : [],
+    ),
   );
 }
 
@@ -1944,33 +1914,19 @@ function counterexample(
   });
   try {
     expect(diagnosticsOf(root, ["main.ts"])).toEqual([]);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
+    const swept = detected(root, {
+      document: JSON.stringify({
+        target: { kind },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      }),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      {
-        marked: [],
-        mode: { production: true },
-      },
-    );
-    const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
-    const open = swept.sweep.retained
-      .filter((held) => held.class === "serialization-contract" && held.detail.startsWith("open: "))
+    // An open retention record sits at the member it holds, so the member's place is its site.
+    const open = swept.matrix.union.symbols
+      .filter((symbol) => swept.opened.has(symbol.id))
       .map(
-        (held) =>
-          `${names.get(held.id) ?? held.id} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.detail}`,
+        ({ name, position }) =>
+          `${name} ${position.path}:${String(position.line)}:${String(position.column)} ${OPEN}`,
       );
     // What the run reports, read from its completed findings, so the findings stage's own
     // withholding is what these cases test.

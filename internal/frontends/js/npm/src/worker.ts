@@ -119,7 +119,7 @@ function analyzeRequest(
     request.config === ""
       ? {}
       : { repository: { text: request.config, label: REPOSITORY_DOCUMENT } };
-  const { config, provenance } = resolve(inputs);
+  const { config } = resolve(inputs);
   const root = host.workingDirectory();
   const scope =
     request.scope === "" ? scopeForDir(host, root) : parseScope(request.scope, "scope", root);
@@ -128,7 +128,7 @@ function analyzeRequest(
     components: { extensions: config.ts.component_extensions, host },
   });
   try {
-    const analysis = runAnalysis(engine, host, scope, config, provenance, productionMode(config));
+    const analysis = runAnalysis(engine, host, scope, config, productionMode(config));
     const target = scope.target.path;
     return graphTransfer(
       analysis,

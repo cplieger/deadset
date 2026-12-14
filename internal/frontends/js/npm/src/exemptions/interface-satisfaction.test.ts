@@ -1,28 +1,17 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
-import { resolveIsolated } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "interface-satisfaction");
 
 /** The fixture swept for production under its own configuration, with the shipped detectors. */
-function sweepFixture(): RunSweep {
+function sweepFixture(): Detected {
   const document = join(TARGET, "deadset.json");
-  const { config } = resolveIsolated({
-    repository: { text: isolatedDocument(readFileSync(document, "utf8")), label: document },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: true }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(TARGET, { document: isolatedDocument(readFileSync(document, "utf8")) });
 }
 
 /** What one swept application holds back by this class, and the members it reports dead. */
@@ -42,26 +31,17 @@ function sweepWritten(files: Readonly<Record<string, string>>): Swept {
     ...files,
   });
   try {
-    const { config } = resolveIsolated({
-      repository: {
-        text: JSON.stringify({
+    const swept = detected(root, {
+      document: isolatedDocument(
+        JSON.stringify({
           target: { kind: "application" },
           ts: { entry_files: ["main.ts"] },
         }),
-        label: "deadset.json",
-      },
+      ),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      { marked: [], mode: { production: true } },
-    );
     const names = retainedNames(swept);
     return {
-      retained: swept.sweep.retained.flatMap((held, index) =>
+      retained: swept.retained.flatMap((held, index) =>
         held.class === "interface-satisfaction"
           ? [`${names[index] ?? held.id} ${held.detail} ${String(held.site.line)}`]
           : [],
@@ -74,15 +54,15 @@ function sweepWritten(files: Readonly<Record<string, string>>): Swept {
 }
 
 /** The display name of each retained record's declaration. */
-function retainedNames(swept: RunSweep): string[] {
-  return swept.sweep.retained.map(
+function retainedNames(swept: Detected): string[] {
+  return swept.retained.map(
     (held) => swept.matrix.union.symbols.find((symbol) => symbol.id === held.id)?.name ?? held.id,
   );
 }
 
 /** The display names of the members the sweep reports dead. */
-function deadMembers(swept: RunSweep): string[] {
-  return swept.sweep.candidates
+function deadMembers(swept: Detected): string[] {
+  return swept.dead
     .map(
       (candidate) =>
         swept.matrix.union.symbols.find((symbol) => symbol.id === candidate.id)?.name ?? "",
@@ -120,7 +100,7 @@ describe("interface satisfaction", () => {
   });
 
   it("records each member at the place the value flows, the clause for a declared one", () => {
-    const sites = sweepFixture().sweep.retained.map(
+    const sites = sweepFixture().retained.map(
       (held) => `${held.detail} ${held.site.path}:${String(held.site.line)}`,
     );
 

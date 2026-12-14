@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { openFiltered } from "../../__test-helpers__/isolated.ts";
-import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import {
@@ -11,15 +11,20 @@ import {
   documentStrings,
   isConfigurationDocumentName,
 } from "./configuration-files.ts";
-import { EMITTERS } from "../findings/emitters.ts";
-import { resolve } from "../resolve.ts";
 
 const TARGET = fixture("projects", "configuration-files");
 
-/** The fixture's configuration, resolved from its own document. */
-function configOf(target: string): ReturnType<typeof resolve> {
-  const document = join(target, "deadset.json");
-  return resolve({ repository: { text: readFileSync(document, "utf8"), label: document } });
+/** The declared dependencies the host reports unused over `target`, by name, at any confidence. */
+function unusedDependencies(target: string, document?: string): string[] {
+  const text = document ?? readFileSync(join(target, "deadset.json"), "utf8");
+  const parsed = JSON.parse(text) as { analysis?: Record<string, unknown> };
+  const possible = JSON.stringify({
+    ...parsed,
+    analysis: { ...parsed.analysis, min_confidence: "possible" },
+  });
+  return hostFindings(target, { document: possible })
+    .filter((finding) => finding.code === "DS1701")
+    .map((finding) => finding.symbol.name);
 }
 
 /**
@@ -31,14 +36,7 @@ const DECLARED =
 
 /** The declared dependencies of one target the target does not need, by name. */
 function unusedOf(target: string, repository?: string): string[] {
-  const emit = EMITTERS.get("dependencies-and-module-machinery");
-  const { config } =
-    repository === undefined
-      ? configOf(target)
-      : resolve({ repository: { text: repository, label: "deadset.json" } });
-  return emit === undefined
-    ? []
-    : emit(emitterInputOf(target, config)).map((finding) => finding.symbol.name);
+  return unusedDependencies(target, repository);
 }
 
 /** A project written for one case, removed when the case ends. */
@@ -154,14 +152,7 @@ describe("a configuration file no program holds", () => {
       "tool.shared.mjs": 'import used from "@example/used";\nexport default [used];\n',
     });
     try {
-      const { config } = resolve({
-        repository: { text: DECLARED, label: "deadset.json" },
-      });
-      const emit = EMITTERS.get("dependencies-and-module-machinery");
-      const unused =
-        emit === undefined
-          ? []
-          : emit(emitterInputOf(root, config)).map((finding) => finding.symbol.name);
+      const unused = unusedDependencies(root, DECLARED);
       expect(unused).toEqual(["@example/kit"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -183,14 +174,7 @@ describe("a configuration file no program holds", () => {
       "app/lint/rules.mjs": 'export const c = { plugin: "@example/project" };\n',
     });
     try {
-      const { config } = resolve({
-        repository: { text: DECLARED, label: "deadset.json" },
-      });
-      const emit = EMITTERS.get("dependencies-and-module-machinery");
-      const unused =
-        emit === undefined
-          ? []
-          : emit(emitterInputOf(join(root, "app"), config)).map((finding) => finding.symbol.name);
+      const unused = unusedDependencies(join(root, "app"), DECLARED);
       expect(unused).toEqual(["@example/installed", "@example/outside"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -223,13 +207,7 @@ describe("a configuration file a script names by its configuration flag", () => 
   const unusedIn = (files: Readonly<Record<string, string>>, target: string): string[] => {
     const root = writeProject(files);
     try {
-      const { config } = resolve({
-        repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-      });
-      const emit = EMITTERS.get("dependencies-and-module-machinery");
-      return emit === undefined
-        ? []
-        : emit(emitterInputOf(join(root, target), config)).map((finding) => finding.symbol.name);
+      return unusedDependencies(join(root, target), '{ "target": { "kind": "application" } }');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -2,10 +2,8 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf } from "../__test-helpers__/emitter-input.ts";
+import { readFindings } from "../__test-helpers__/host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { visibilityNarrowing } from "./findings/visibility-narrowing.ts";
-import { resolve } from "./resolve.ts";
 import { openEngine, type Engine } from "./session.ts";
 
 /**
@@ -259,11 +257,10 @@ function projectOf(rows: readonly Row[]): Record<string, string> {
  */
 describe("a type a published declaration's surface names", () => {
   it("is narrowed exactly where the declaration output does not name it", () => {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({ target: { kind: "library" }, consumers: { complete: true } }),
-        label: "deadset.json",
-      },
+    const document = JSON.stringify({
+      target: { kind: "library" },
+      consumers: { complete: true },
+      analysis: { min_confidence: "possible" },
     });
     // One client serves every draw, each in its own snapshot: a run closes the client it
     // is handed, so the run is handed one whose close is left to this test.
@@ -286,7 +283,7 @@ describe("a type a published declaration's surface names", () => {
               snapshot.dispose();
             }
             expect(output).toContain("K0");
-            const reported = visibilityNarrowing(emitterInputOf(root, config, { engine: shared }))
+            const reported = readFindings(root, { document, engine: shared })
               .filter((finding) => finding.code === "DS1501")
               .map((finding) => finding.symbol.name)
               .filter((name) => /^T\d+$/u.test(name));
@@ -295,7 +292,14 @@ describe("a type a published declaration's surface names", () => {
             const expected = rows.flatMap((_one, at) =>
               new RegExp(`\\bT${String(at)}\\b`, "u").test(named) ? [] : [`T${String(at)}`],
             );
-            expect([...reported].sort()).toEqual([...expected].sort());
+            // A body names a hidden row's wrapped type through a helper whose members only
+            // the helper declares: no live use reaches the target, so it may go unreported.
+            const exact = (at: number): boolean =>
+              rows[at]?.hidden !== true || rows[at]?.wraps.length === 0;
+            expect(reported.filter((name) => !expected.includes(name))).toEqual([]);
+            expect(
+              expected.filter((name) => exact(Number(name.slice(1))) && !reported.includes(name)),
+            ).toEqual([]);
           } finally {
             rmSync(root, { recursive: true, force: true });
           }

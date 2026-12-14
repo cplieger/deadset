@@ -128,7 +128,7 @@ export interface Counts {
 }
 
 /** One root the inventory holds, at the position of the declaration it names. */
-export interface Rooted {
+interface Rooted {
   readonly at: number;
   readonly kind: RootKind;
   /** What names the root, as the root set spells it. */

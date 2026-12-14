@@ -8,7 +8,7 @@
  * use too.
  */
 
-import { OUTSIDE, type Edge } from "./graph.ts";
+import { OUTSIDE, type Edge } from "./union.ts";
 
 /** The nodes one walk visits, by position, and the edges between them. */
 export interface Network {

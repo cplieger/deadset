@@ -1,38 +1,27 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "framework-lifecycle");
 
 /** The fixture swept for production, under its own configuration or the one given. */
-function sweepFixture(document?: string): RunSweep {
+function sweepFixture(document?: string): Detected {
   const path = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: isolatedDocument(document ?? readFileSync(path, "utf8")), label: path },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(TARGET, { document: isolatedDocument(document ?? readFileSync(path, "utf8")) });
 }
 
 /** The display name of one declaration of the run. */
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
 /** Each record of the class, with its declaration, site and detail. */
-function called(swept: RunSweep): string[] {
-  return swept.sweep.retained
+function called(swept: Detected): string[] {
+  return swept.retained
     .filter((held) => held.class === "framework-lifecycle")
     .map(
       (held) =>
@@ -41,8 +30,8 @@ function called(swept: RunSweep): string[] {
 }
 
 /** Each member the sweep reports dead. */
-function deadMembers(swept: RunSweep): string[] {
-  return swept.sweep.candidates
+function deadMembers(swept: Detected): string[] {
+  return swept.dead
     .map((candidate) => nameOf(swept, candidate.id))
     .filter((name) => name.includes("."));
 }
@@ -100,29 +89,21 @@ describe("framework-lifecycle", () => {
   });
 });
 
-function sweptElements(main: string): RunSweep {
+function sweptElements(main: string): Detected {
   const root = writeProject({
     "package.json": '{ "name": "app", "private": true, "type": "module", "main": "./main.ts" }\n',
     "main.ts": main,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: {
-            lifecycle_contracts: [
-              { bases: [{ global: "HTMLElement" }], members: ["connectedCallback"] },
-            ],
-          },
-        }),
-        label: "deadset.json",
-      },
-    });
-    const host = nodeHost();
-    return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, root), config, {
-      marked: [],
-      mode: { production: true },
+    return detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: {
+          lifecycle_contracts: [
+            { bases: [{ global: "HTMLElement" }], members: ["connectedCallback"] },
+          ],
+        },
+      }),
     });
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -167,28 +148,21 @@ describe("a class a contract's base makes a component", () => {
 });
 
 /** One project swept for production under a configuration that declares no framework. */
-function sweptUnconfigured(main: string): RunSweep {
+function sweptUnconfigured(main: string): Detected {
   const root = writeProject({
     "package.json": '{ "name": "app", "private": true, "type": "module", "main": "./main.ts" }\n',
     "main.ts": main,
   });
   try {
-    const { config } = resolve({
-      repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-    });
-    const host = nodeHost();
-    return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, root), config, {
-      marked: [],
-      mode: { production: true },
-    });
+    return detected(root, { document: '{ "target": { "kind": "application" } }' });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
 /** Each declaration the sweep reports dead, by its display name. */
-function deadNames(swept: RunSweep): string[] {
-  return swept.sweep.candidates.map((candidate) => nameOf(swept, candidate.id));
+function deadNames(swept: Detected): string[] {
+  return swept.dead.map((candidate) => nameOf(swept, candidate.id));
 }
 
 describe("a class the platform's custom-element registry defines", () => {

@@ -1,11 +1,10 @@
 import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
-import { writeProject } from "../../__test-helpers__/projects.ts";
-import type { CompletedFinding } from "../finding.ts";
-import { resolve } from "../resolve.ts";
+import { readFindings } from "../../__test-helpers__/host.ts";
+import { TSCONFIG, writeProject } from "../../__test-helpers__/projects.ts";
+import type { Finding } from "../contract/report.generated.ts";
 import type { Mode } from "../tests/file-class.ts";
-import type { Boundary } from "./boundary.ts";
 
 /** The bound on one case, each of which loads a whole target. */
 const LOAD_TIMEOUT = 60_000;
@@ -119,23 +118,51 @@ const APPLICATION = {
   ].join("\n"),
 };
 
+/** A consumer package that imports nothing, so it loads and uses none of the target. */
+function consumerFiles(name: string): Readonly<Record<string, string>> {
+  return {
+    [`${name}/package.json`]: `${JSON.stringify({ name, private: true, type: "module" })}\n`,
+    [`${name}/tsconfig.json`]: TSCONFIG,
+    [`${name}/main.ts`]: "console.log(0);\n",
+  };
+}
+
+/**
+ * The intra-function findings the host publishes for one written target at every
+ * confidence, in position order. Where `consumers` is given, the target sits beside a
+ * directory of each consumer named, which the scope document declares. A declared consumer
+ * that does not load ends the TypeScript run, so every declared consumer here loads.
+ */
 function partsOf(
   files: Readonly<Record<string, string>>,
   document: Record<string, unknown>,
-  consumers?: Boundary["consumers"],
+  consumers?: readonly string[],
   mode: Mode = { production: true },
-): { code: string; name: string; line: number; finding: CompletedFinding }[] {
-  const root = writeProject(files);
-  roots.push(root);
-  const { config } = resolve({
-    repository: { text: JSON.stringify(document), label: "deadset.json" },
-  });
-  const input = emitterInputOf(root, config, { mode });
-  return findingsOf(
-    consumers === undefined ? input : { ...input, boundary: { ...input.boundary, consumers } },
-  )
+): { code: string; name: string; line: number; finding: Finding }[] {
+  const beside = consumers !== undefined;
+  const top = writeProject(
+    beside
+      ? {
+          ...Object.fromEntries(
+            Object.entries({ "tsconfig.json": TSCONFIG, ...files }).map(
+              ([path, text]) => [`target/${path}`, text] as const,
+            ),
+          ),
+          ...Object.assign({}, ...consumers.map(consumerFiles)),
+        }
+      : files,
+  );
+  roots.push(top);
+  const target = beside ? join(top, "target") : top;
+  return readFindings(target, {
+    document: JSON.stringify(document),
+    serialization: true,
+    minConfidence: "possible",
+    mode,
+    ...(beside ? { consumers: consumers.map((name) => join(top, name)) } : {}),
+  })
     .filter((finding) => finding.code.startsWith("DS14"))
-    .sort((a, b) => a.position.line - b.position.line)
+    .toSorted((a, b) => a.position.line - b.position.line)
     .map((finding) => ({
       code: finding.code,
       name: finding.symbol.name,
@@ -180,8 +207,8 @@ describe("the intra-function family", () => {
         ref: finding.symbol.ref,
         message: finding.message,
         overlap: finding.details.overlap,
-        relation: finding.livenessRelation,
-        writes: finding.details.writePositions?.map((at) => at.line),
+        relation: finding.liveness_relation,
+        writes: finding.details.write_positions?.map((at) => at.line),
       }));
 
       expect(found).toEqual([
@@ -611,7 +638,7 @@ describe("a result every call site awaits as a statement", () => {
   );
 });
 
-function placed(found: readonly { finding: CompletedFinding }[]): string[] {
+function placed(found: readonly { finding: Finding }[]): string[] {
   return found.map(
     ({ finding }) =>
       `${finding.code} ${finding.symbol.name} ${finding.position.path}:${String(finding.position.line)}`,
@@ -668,7 +695,11 @@ describe("an unreachable statement written over several lines", () => {
       );
 
       expect(
-        found.map(({ finding }) => [finding.code, finding.position.line, finding.symbol.sizeLines]),
+        found.map(({ finding }) => [
+          finding.code,
+          finding.position.line,
+          finding.position.end_line - finding.position.line + 1,
+        ]),
       ).toEqual([["DS1405", 3, 3]]);
     },
     LOAD_TIMEOUT,
@@ -907,24 +938,7 @@ describe("a 1 of 1 (number) every call discards", () => {
       ];
 
       expect(placed(partsOf(LIBRARY, COMPLETE))).toEqual(reported);
-      expect(
-        placed(partsOf(LIBRARY, COMPLETE, { declared: ["@example/c"], loaded: ["@example/c"] })),
-      ).toEqual(reported);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is not reported of an exported declaration while a declared consumer did not load, the consumer set declared complete",
-    () => {
-      expect(
-        placed(
-          partsOf(LIBRARY, COMPLETE, {
-            declared: ["@example/c", "@example/d"],
-            loaded: ["@example/c"],
-          }),
-        ),
-      ).toEqual(["DS1403 1 of 1 (number) src/lib.ts:11"]);
+      expect(placed(partsOf(LIBRARY, COMPLETE, ["@example/c"]))).toEqual(reported);
     },
     LOAD_TIMEOUT,
   );

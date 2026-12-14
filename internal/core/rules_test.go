@@ -61,6 +61,59 @@ func TestATestOfDeadCodeWithholdsItsDeadCodeFinding(t *testing.T) {
 	}
 }
 
+// A test whose target a question holds waits on the answer: neither its
+// test of dead code nor its dead-code candidate is reported.
+func TestATestOfAQuestionHeldTargetIsWithheld(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	test := a.node(pkgA+"#TestOld", inTest)
+	old := a.node(pkgA + "#Old")
+	a.edge(test, old)
+	a.question(old)
+	a.cand(test, "DS1002")
+	a.cand(test, "DS1103", "target", pkgA+"#Old")
+	r := solve(t, a)
+	for _, code := range []string{"DS1103", "DS1002"} {
+		if p, m := published(t, r, code, pkgA+"#TestOld"); p || m {
+			t.Errorf("%s of a test whose target a question holds is reported", code)
+		}
+	}
+}
+
+// A part of test code is reported while a test reaches its declaration and
+// the declaration is no test of dead code; a part of production code is
+// reported whatever its declaration's fate.
+func TestATestCodePartNeedsItsDeclarationLive(t *testing.T) {
+	t.Parallel()
+	a := newTF("ts", "a.ts", "default")
+	old := a.node("ts://a.ts#old")
+	unreached := a.node("ts://a.ts#unreached", inTest)
+	reached := a.node("ts://a.ts#reached", inTest)
+	stale := a.node("ts://a.ts#stale", inTest)
+	a.root(reached, graph.TierCaller, graph.FactTest)
+	a.root(stale, graph.TierCaller, graph.FactTest)
+	a.edge(stale, old)
+	part := func(n uint32, ref string) {
+		i := a.cand(n, "DS1401", "ref", ref)
+		a.cands[i].Subject.Part = &graph.Span{Path: a.n("a.ts"), Start: 1, End: 2, Line: n + 1, EndLine: n + 1, Column: 2}
+	}
+	part(old, "ts://a.ts#old(x)")
+	part(unreached, "ts://a.ts#unreached(x)")
+	part(reached, "ts://a.ts#reached(x)")
+	a.cand(stale, "DS1103", "target", "ts://a.ts#old")
+	part(stale, "ts://a.ts#stale(x)")
+	r := solve(t, a)
+	want := map[string]bool{"ts://a.ts#old": true, "ts://a.ts#unreached": false, "ts://a.ts#reached": true, "ts://a.ts#stale": false}
+	for _, f := range r.Findings() {
+		if f.Code != "DS1401" {
+			continue
+		}
+		if f.Published != want[f.Ref.Value] || f.Marked != want[f.Ref.Value] {
+			t.Errorf("DS1401 on %s published %t, marked %t, want %t", f.Ref.Value, f.Published, f.Marked, want[f.Ref.Value])
+		}
+	}
+}
+
 // A test sharing a test-support declaration with a test of live code is no
 // test of dead code.
 func TestSharedSupportCountsAsALiveTarget(t *testing.T) {
@@ -107,6 +160,27 @@ func TestALiveModuleIsNoDeletionOwner(t *testing.T) {
 	}
 }
 
+// A question holding a written declaration withholds DS1301: its answer
+// could be the read.
+func TestAQuestionWithholdsWriteOnly(t *testing.T) {
+	t.Parallel()
+	for _, asked := range []bool{true, false} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		main := a.node(pkgA + "#main")
+		v := a.node(pkgA + "#v")
+		a.root(main, graph.TierCaller, graph.FactReached)
+		a.edge(main, v, use(graph.UseWrite))
+		if asked {
+			a.question(v)
+		}
+		a.cand(v, "DS1301")
+		r := solve(t, a)
+		if p, _ := published(t, r, "DS1301", pkgA+"#v"); p == asked {
+			t.Errorf("question %v: DS1301 published %v", asked, p)
+		}
+	}
+}
+
 // DS1301 counts a call through a variable as a read, and needs a subject
 // production code holds.
 func TestWriteOnlyReadsEveryUseButAWrite(t *testing.T) {
@@ -124,6 +198,24 @@ func TestWriteOnlyReadsEveryUseButAWrite(t *testing.T) {
 		r := solve(t, a)
 		if p, _ := published(t, r, "DS1301", pkgA+"#v"); p != (u == graph.UseWrite) {
 			t.Errorf("use %s besides a write: DS1301 published %v", u, p)
+		}
+	}
+}
+
+// An outside caller of a published API uses what it calls: an edge of the
+// API's node that waits on used fires, one waiting on another fact does not.
+func TestAPublishedAPIUsesWhatItReferences(t *testing.T) {
+	t.Parallel()
+	for _, gate := range []graph.Fact{graph.FactUsed, graph.FactWhole} {
+		a := newTF("ts", "src/main.ts", "tsconfig.json")
+		api := a.node(pkgA + "#api")
+		target := a.node(pkgA + "#target")
+		a.library(api)
+		a.edge(api, target, when(gate), gives(graph.FactReached))
+		a.cand(target, "DS1001")
+		r := solve(t, a)
+		if p, _ := published(t, r, "DS1001", pkgA+"#target"); p != (gate == graph.FactWhole) {
+			t.Errorf("an edge waiting on %s: DS1001 of its target published %v", gate, p)
 		}
 	}
 }

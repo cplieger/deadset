@@ -11,7 +11,7 @@ import { filesNamedBy, outsideChain, type ParseFile } from "../entries/configura
 import type { EntryRule, SourceFacts } from "../entries/sources.ts";
 import { relativeSpecifiers } from "../entries/static-module.ts";
 import type { Host } from "../host.ts";
-import { nodeKey, type Inventory } from "../inventory.ts";
+import { nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
 import type { Manifest, ManifestEntry } from "./manifest.ts";
 import { ancestors, dirnamePath, relativePath, resolvePath } from "../paths.ts";
 import { byPosition } from "../position.ts";
@@ -29,7 +29,6 @@ import { extensionOf, OUTPUT_EXTENSIONS } from "../extensions.ts";
 import { publishedAPI, reachedTypes, releaseTagged } from "./published-reach.ts";
 import { skippedRoots, type Skip } from "../type-errors.ts";
 import { mergedGlobalInterfaces } from "../augmentations.ts";
-import { runnerCalls } from "../liveness/sweep.ts";
 
 /** Why one declaration is a root. */
 export type RootKind =
@@ -121,12 +120,6 @@ export interface Roots {
    * test reference (tests.3), so only the run that counts test references reads these.
    */
   readonly reachedByTests: readonly Root[];
-  /**
-   * Every configured root and pattern that named no declaration of this project, in
-   * configuration order and each once. It is per project, and a finding is per run:
-   * {@link unmatchedEverywhere} is what turns one into the other.
-   */
-  readonly unmatched: readonly string[];
   /**
    * Every declaration of the project, where the checker left the module or export table
    * of an entry or a published file unanswered, since which of them that file exports is
@@ -691,7 +684,7 @@ export function rootSet<Brand>(
     add(id, "published-api", "");
   }
 
-  const unmatched = configured(held, options.patterns, add);
+  configured(held, options.patterns, add);
   for (const id of skippedRoots(project, held, options.skips)) {
     add(id, "type-error", "");
   }
@@ -705,7 +698,6 @@ export function rootSet<Brand>(
       tested.map((id) => ({ id, kind: "test-reach", source: "" })),
       held,
     ),
-    unmatched,
     unanswered: [
       ...(answered ? [...api.guessed, ...reach.guessed] : held.symbols.map((symbol) => symbol.id)),
       // A command runs a held file and may read any export of it, so the file, which reaches its
@@ -813,43 +805,31 @@ function exportTables<Brand>(
 }
 
 /**
- * Keeps every declaration the configuration names and returns every string that
- * named none, in configuration order. A string the configuration lists twice is one
- * configured root.
+ * Keeps every declaration the configuration names. A string the configuration lists twice
+ * is one configured root.
  */
 function configured(
   held: Inventory,
   patterns: readonly string[],
   add: (id: string, kind: RootKind, source: string) => void,
-): readonly string[] {
-  const unmatched: string[] = [];
+): void {
   for (const pattern of new Set(patterns)) {
     const kind: RootKind = isPattern(pattern) ? "pattern" : "configured";
-    let matched = false;
     for (const symbol of held.symbols) {
       if (matchRef(pattern, symbol.ref)) {
         add(symbol.id, kind, pattern);
-        matched = true;
       }
     }
-    if (!matched) {
-      unmatched.push(pattern);
-    }
   }
-  return unmatched;
 }
 
 /**
- * Every configured string that named no declaration in any project of the run, in
- * configuration order and each once. The finding is about the configuration, so a string
- * naming a declaration of one project has named something, and a run with no project
- * names nothing with any of them.
+ * The directory a test runner reads a manual mock from, whose exports it puts in place of
+ * the module's: https://jestjs.io/docs/manual-mocks
  */
-export function unmatchedEverywhere(
-  patterns: readonly string[],
-  perProject: readonly Roots[],
-): readonly string[] {
-  return [...new Set(patterns)].filter((pattern) =>
-    perProject.every((project) => project.unmatched.includes(pattern)),
-  );
+const MANUAL_MOCKS = "__mocks__";
+
+/** Whether a test runner calls or reads one export of a test file: a function, or any export of a manual mock. */
+export function runnerCalls(symbol: InventorySymbol): boolean {
+  return symbol.kind === "function" || symbol.position.path.split("/").includes(MANUAL_MOCKS);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contractDocument } from "../../__test-helpers__/fixtures.ts";
-import { graphOf, OUTSIDE, swept } from "./graph.ts";
+import { graphOf, OUTSIDE, swept } from "./union.ts";
 import type { InventorySymbol, SymbolKind } from "../inventory.ts";
 import type { Reference } from "../references.ts";
 import type { Root } from "../roots/root-set.ts";

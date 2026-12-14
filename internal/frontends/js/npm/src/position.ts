@@ -19,6 +19,12 @@ export interface Position {
   readonly column: number;
 }
 
+/** A position with the line its subject's last character is on. */
+export interface SpanPosition extends Position {
+  /** The line of the subject's last character. */
+  readonly endLine: number;
+}
+
 /**
  * A file the program holds whose path is not below the target root, which leaves
  * the analysis unable to name a declaration it found. It ends the run rather than

@@ -1,38 +1,27 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "decorators");
 
 /** The fixture swept for production, under its own configuration or the one given. */
-function sweepFixture(document?: string): RunSweep {
+function sweepFixture(document?: string): Detected {
   const path = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: isolatedDocument(document ?? readFileSync(path, "utf8")), label: path },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(TARGET, { document: isolatedDocument(document ?? readFileSync(path, "utf8")) });
 }
 
 /** The display name of one declaration of the run. */
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
 /** Each member the sweep reports dead, with the relation that found it. */
-function deadMembers(swept: RunSweep): string[] {
-  return swept.sweep.candidates
+function deadMembers(swept: Detected): string[] {
+  return swept.dead
     .map((candidate) => `${nameOf(swept, candidate.id)} ${candidate.relation}`)
     .filter((line) => line.includes("."));
 }
@@ -42,7 +31,7 @@ describe("decorator", () => {
 
   it("retains each decorated member and every member of a decorated class, at the decorator", () => {
     expect(
-      swept.sweep.retained.map(
+      swept.retained.map(
         (held) =>
           `${nameOf(swept, held.id)} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.detail}`,
       ),

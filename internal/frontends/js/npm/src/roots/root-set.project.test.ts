@@ -8,7 +8,7 @@ const NO_CONFIGURED = { patterns: [], entryFiles: [], testFiles: [], publishedAP
 function rootSet(
   files: Readonly<Record<string, string>>,
   options: AnalyzeOptions,
-): { roots: string[]; unmatched: readonly string[]; unanswered: string[] } {
+): { roots: string[]; unanswered: string[] } {
   const analyzed = analyzeProject(files, options);
   const refs = new Map(
     (analyzed.inventories[0]?.symbols ?? []).map((symbol) => [
@@ -21,7 +21,6 @@ function rootSet(
     roots: (rooted?.liveUnderReachability ?? []).map((root) =>
       [refs.get(root.id) ?? root.id, root.kind, root.source].join(" ").trimEnd(),
     ),
-    unmatched: rooted?.unmatched ?? [],
     unanswered: (rooted?.unanswered ?? []).map((id) => refs.get(id) ?? id),
   };
 }
@@ -55,7 +54,6 @@ describe("the root set of a project", () => {
         "src/main.ts#main manifest-entry main",
         "src/main.ts#main pattern *#main",
       ]);
-      expect(set.unmatched).toEqual(["ts://@example/app/gone#x"]);
     },
     LOAD_TIMEOUT,
   );

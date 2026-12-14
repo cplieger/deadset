@@ -5,6 +5,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/graph"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // liveRules is the core rule that decides each code whose subject a
@@ -16,12 +17,16 @@ var liveRules = map[string]string{
 }
 
 // lost classes a finding only the report holds. A code whose subject the
-// finding holds live is a superset by the rule deciding it. A
-// dead-declaration finding is a superset only where a check over how the
-// core holds the nodes at its site names the rule. Anything else is
-// unclassified.
-func lost(at *Row, r *core.Result, candidates []core.Finding, o *finding) Row {
+// finding holds live is a superset by the rule deciding it, and a part of
+// test code by the rule withholding it. A dead-declaration finding is a
+// superset only where a check over how the core holds the nodes at its site
+// names the rule. Anything else is unclassified.
+func lost(at *Row, r *core.Result, candidates, all []core.Finding, o *finding) Row {
 	row := classed(at, fieldReported, "yes", "no", false)
+	if why := testPart(r, all, o, row.Code); why != "" {
+		row.Class, row.Reason = superset, why
+		return row
+	}
 	if !falls(row.Code) {
 		if why := liveRules[row.Code]; why != "" {
 			row.Class, row.Reason = superset, why
@@ -36,6 +41,27 @@ func lost(at *Row, r *core.Result, candidates []core.Finding, o *finding) Row {
 		row.Class, row.Reason = superset, why
 	}
 	return row
+}
+
+// testPart names the core rule that withholds a part finding of test code
+// on the finding's lines: its declaration holds no fact, or is a published
+// test of dead code. It is empty where neither holds.
+func testPart(r *core.Result, all []core.Finding, o *finding, code string) string {
+	for i := range all {
+		c := &all[i]
+		if c.Code != code || c.Part == nil || !o.lines[int(c.Line)] || !r.Test(c.Node) {
+			continue
+		}
+		if len(r.Holds(c.Node)) == 0 {
+			return "the core reports no part of test code no test reaches"
+		}
+		for j := range all {
+			if all[j].Code == string(vocab.TestOfDeadCode) && all[j].Node == c.Node && all[j].Published {
+				return "the core's test of dead code stands for the parts of the test"
+			}
+		}
+	}
+	return ""
 }
 
 // atSite is each node of the core's candidates about a ref that has one on

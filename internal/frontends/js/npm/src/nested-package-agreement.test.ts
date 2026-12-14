@@ -2,12 +2,8 @@ import { cpSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { nodeHost } from "./node-host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
-import { runAnalysis } from "./analysis.ts";
-import { resolve } from "./resolve.ts";
-import { scopeForDir } from "./scope.ts";
-import { openEngine } from "./session.ts";
+import { readRunOf } from "../__test-helpers__/host.ts";
 
 /** A copy of the corpus tree whose root holds no manifest and whose packages are nested. */
 const root = mkdtempSync(join(tmpdir(), "deadset-ts-nested-"));
@@ -19,34 +15,23 @@ afterAll(() => {
 
 /** Each finding of one run at `dir`, as its path below `under`, its line, code and confidence. */
 function findingsAt(dir: string, under: string): string[] {
-  const host = nodeHost();
-  const { config, provenance } = resolve({
-    repository: {
-      text: JSON.stringify({
-        target: { kind: "application" },
-        analysis: { min_confidence: "possible" },
-      }),
-      label: "deadset.json",
-    },
-  });
   const target = join(root, "target", dir);
-  const { result, run } = runAnalysis(
-    openEngine({ collectTiming: false }),
-    host,
-    scopeForDir(host, target),
-    config,
-    provenance,
-    { production: true },
-  );
+  const { report, read } = readRunOf(target, {
+    document: JSON.stringify({
+      target: { kind: "application" },
+      analysis: { min_confidence: "possible" },
+    }),
+    serialization: true,
+  });
   const prefix = under === "" ? "" : `${under}/`;
   return [
-    ...result.findings
+    ...report.findings
       .filter((one) => one.position.path.startsWith(prefix))
       .map(
         (one) =>
           `${one.position.path.slice(prefix.length)}:${String(one.position.line)} ${one.code} ${one.confidence}`,
       ),
-    ...run.conventionsApplied
+    ...read.run.conventionsApplied
       .filter((one) => one.manifest.startsWith(prefix))
       .map((one) => `${one.manifest.slice(prefix.length)} applies ${one.name}`),
   ].sort();

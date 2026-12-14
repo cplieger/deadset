@@ -88,10 +88,8 @@ export default function setup(project: TestProject): () => void {
   }
   cpSync(join(PACKAGE, "package.json"), join(staged, "package.json"));
   symlinkSync(join(PACKAGE, "node_modules"), join(staged, "node_modules"));
-  writeFileSync(
-    join(staged, "src", "build-id.json"),
-    `${JSON.stringify({ build: identityOf(host) })}\n`,
-  );
+  const build = identityOf(host);
+  writeFileSync(join(staged, "src", "build-id.json"), `${JSON.stringify({ build })}\n`);
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const script = join(bin, "deadset-ts");
@@ -100,6 +98,7 @@ export default function setup(project: TestProject): () => void {
   writeFileSync(script, `#!/bin/sh\nexec ${quoted(process.execPath)} ${quoted(entry)} "$@"\n`);
   chmodSync(script, 0o700);
   project.provide("deadsetHost", host);
+  project.provide("deadsetBuild", build);
   project.provide("deadsetPath", [bin, process.env["PATH"] ?? ""].join(delimiter));
   return () => {
     rmSync(dir, { recursive: true, force: true });

@@ -69,9 +69,19 @@ func (r *Result) fired(src, i int, limit uint8) bool {
 }
 
 // apiReach reports whether edge e leaves a node a hypothetical root names
-// and fires on reached, which an outside caller of the API does.
+// and fires from what an outside caller of the API gives it.
 func (r *Result) apiReach(src int, e *edge) bool {
-	return src < r.nreal && r.exposed[src] && !e.synthetic && e.fires.has(factReached) && (e.when == 0 || e.when == 1<<factReached)
+	return src < r.nreal && r.exposed[src] && !e.synthetic && callerFires(e)
+}
+
+// callerFacts are the facts an outside caller of a published API gives what
+// it calls: it reaches it and uses its value.
+var callerFacts = factSet(1<<factReached | 1<<factUsed)
+
+// callerFires reports whether edge e fires from a node an outside caller
+// holds: on reached or used, waiting on no other fact.
+func callerFires(e *edge) bool {
+	return e.fires&callerFacts != 0 && e.when&^callerFacts == 0
 }
 
 // counts is the use counts of every ref in need, per view, from the edges
@@ -279,18 +289,21 @@ func (r *Result) fold(out []Finding) []int {
 }
 
 // testsOfDeadCode withholds, in each view that publishes a DS1103 finding,
-// the node's dead-code findings: the test of dead code stands for them.
+// the node's dead-code findings and its parts' findings: the test of dead
+// code stands for them. A test one of whose targets a question or a lost
+// reading holds waits on that answer, so the view withholds the same.
 func (r *Result) testsOfDeadCode(out []Finding) {
 	published, marked := map[int]bool{}, map[int]bool{}
 	for i := range out {
 		if out[i].Code == testOfDeadCode {
-			published[out[i].Node] = published[out[i].Node] || out[i].Published
-			marked[out[i].Node] = marked[out[i].Node] || out[i].Marked
+			k := &r.c.cands[out[i].Candidate]
+			published[out[i].Node] = published[out[i].Node] || out[i].Published || r.targetAsked(k, tierExemption)
+			marked[out[i].Node] = marked[out[i].Node] || out[i].Marked || r.targetAsked(k, tierMark)
 		}
 	}
 	for i := range out {
 		f := &out[i]
-		if f.Code == testOfDeadCode || f.Part != nil || !r.deadCode(f.Candidate) {
+		if f.Code == testOfDeadCode || (f.Part == nil && !r.deadCode(f.Candidate)) {
 			continue
 		}
 		f.Published = f.Published && !published[f.Node]
@@ -446,6 +459,8 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 		return r.usePredicate(k, p, limit, uc)
 	case graph.OpCallersComplete:
 		return !r.exposedRef(k.node) && complete[c.frags[c.nodes[k.node].frag].language]
+	case graph.OpAlways:
+		return !r.Test(k.node) || !r.dead(k.node, limit)
 	default:
 		return true
 	}
@@ -458,7 +473,7 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 	if p.Op == graph.OpHasUse {
 		return uc.writes(p.Uses) > 0
 	}
-	if r.unseenUse(k.node, limit) {
+	if r.unseenUse(k.node, limit) || r.asked(k.node, limit) {
 		return false
 	}
 	switch p.Op {
@@ -489,6 +504,12 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 // analysis does not see uses it, in any way and from anywhere.
 func (r *Result) unseenUse(n int, limit uint8) bool {
 	return r.tier[r.fate(n)*nfacts+factUsed] <= limit
+}
+
+// asked reports whether a question or a lost reading holds n's ref in the
+// view: its answer could be a use, so no use predicate but has-use holds.
+func (r *Result) asked(n int, limit uint8) bool {
+	return r.tier[r.fate(n)*nfacts+factHeld] <= limit
 }
 
 // drop counts one live call in-edge dropping each result index of discards.
@@ -541,6 +562,23 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 		}
 	}
 	return found
+}
+
+// targetAsked reports whether a question or a lost reading holds, in the
+// view, a node one of DS1103 candidate k's targets names.
+func (r *Result) targetAsked(k *cand, limit uint8) bool {
+	c := r.c
+	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+		if c.str[d.key].Value != detailTarget {
+			continue
+		}
+		for _, n := range r.refIndex[d.value] {
+			if r.asked(n, limit) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // sharedSupport reports whether another test that names the test-support

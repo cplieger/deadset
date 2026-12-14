@@ -1,19 +1,15 @@
 import { mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../node-host.ts";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
 import { hostFindings } from "../../__test-helpers__/host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings as isolatedTreeFindings } from "../../__test-helpers__/tree-findings.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
+import { readFindings } from "../../__test-helpers__/host.ts";
 import { DETECTORS } from "./detectors.ts";
 import type { Detectors } from "./lifecycle.ts";
 import { Unanswerable } from "../query.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
 
 /** Each finding of a written tree with serialization-contract on, the class these cases read. */
 function treeFindings(files: Readonly<Record<string, string>>): readonly string[] {
@@ -26,20 +22,13 @@ const CHECKED = fixture("projects", "serialization-checked-and-ambient");
 const LOAD_TIMEOUT = 60_000;
 
 /** The fixture swept for production, under its own configuration or the one given. */
-function sweepFixture(document?: string, target = TARGET): RunSweep {
+function sweepFixture(document?: string, target = TARGET): Detected {
   const path = join(target, "deadset.json");
-  const { config } = resolve({
-    repository: { text: document ?? readFileSync(path, "utf8"), label: path },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, target), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(target, { document: document ?? readFileSync(path, "utf8") });
 }
 
 /** The display name of one declaration of the run. */
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
@@ -53,8 +42,8 @@ function opened(detail: string): boolean {
 }
 
 /** Each record of the class on a member of the named classes, with its site and detail. */
-function serialized(swept: RunSweep, ...classes: readonly string[]): string[] {
-  return swept.sweep.retained
+function serialized(swept: Detected, ...classes: readonly string[]): string[] {
+  return swept.retained
     .filter((held) => held.class === "serialization-contract" && !opened(held.detail))
     .map(
       (held) =>
@@ -64,16 +53,16 @@ function serialized(swept: RunSweep, ...classes: readonly string[]): string[] {
 }
 
 /** Each member held back by the open retention alone, the program reading members by name. */
-function openedMembers(swept: RunSweep): string[] {
-  return swept.sweep.retained
-    .filter((held) => held.class === "serialization-contract" && opened(held.detail))
-    .map((held) => nameOf(swept, held.id));
+function openedMembers(swept: Detected): string[] {
+  return swept.matrix.union.symbols
+    .filter((symbol) => swept.opened.has(symbol.id))
+    .map((symbol) => symbol.name);
 }
 
 /** Each member of the model the run reports dead. */
-function deadMembers(swept: RunSweep): string[] {
+function deadMembers(swept: Detected): string[] {
   // A member the open retention holds back is dead in the sweep and reported by nothing.
-  return swept.sweep.candidates
+  return swept.dead
     .filter((candidate) => !swept.opened.has(candidate.id))
     .map((candidate) => nameOf(swept, candidate.id))
     .filter((name) => name.includes("."));
@@ -482,24 +471,13 @@ function retainedIn(
     ...others,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
+    const swept = detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: ["main.ts"] },
+      }),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      { marked: [], mode: { production: true } },
-    );
-    return swept.sweep.retained
+    return swept.retained
       .filter((held) => held.class === "serialization-contract" && !opened(held.detail))
       .map(
         (held) =>
@@ -836,29 +814,17 @@ describe("serialization-contract over a target and a consumer it imports", () =>
       try {
         mkdirSync(join(top, "lib", "node_modules", "@example"), { recursive: true });
         symlinkSync(join(top, "app"), join(top, "lib", "node_modules", "@example", "app"));
-        const { config } = resolve({
-          repository: {
-            text: JSON.stringify({
-              target: { kind: "application" },
-              ts: { entry_files: ["main.ts"] },
-            }),
-            label: "deadset.json",
-          },
+        const swept = detected(join(top, "lib"), {
+          document: JSON.stringify({
+            target: { kind: "application" },
+            ts: { entry_files: ["main.ts"] },
+          }),
+          consumers: [join(top, "app")],
         });
-        const swept = runSweep(
-          openEngine({ collectTiming: false }),
-          nodeHost(),
-          {
-            target: { id: "@example/lib", path: join(top, "lib") },
-            consumers: [{ id: "@example/app", path: join(top, "app") }],
-          },
-          config,
-          { marked: [], mode: { production: true } },
-        );
 
         // The consumer's hook is code the target does not read, which may read the value by name.
         expect(
-          swept.sweep.retained
+          swept.retained
             .filter((held) => held.class === "serialization-contract")
             .every((held) => opened(held.detail)),
         ).toBe(true);
@@ -2278,23 +2244,12 @@ describe("serialization-contract's open retention as a dial", () => {
             },
           ],
         ]);
-        const { config } = resolve({
-          repository: { text: JSON.stringify(POSSIBLE), label: "deadset.json" },
-        });
-        const host = nodeHost();
-        const swept = runSweep(
-          openEngine({ collectTiming: false }),
-          host,
-          scopeForDir(host, root),
-          config,
-          { marked: [], mode: { production: true } },
-          detectors,
-        );
+        const swept = detected(root, { document: JSON.stringify(POSSIBLE), detectors });
         const wire = swept.matrix.union.symbols.find((symbol) => symbol.name === "P.wire");
         expect(wire === undefined ? false : swept.opened.has(wire.id)).toBe(true);
         // Through the findings stage: the production write leaves no write-only finding.
         expect(
-          findingsOf(emitterInputOf(root, config, { serialization: true, detectors }))
+          readFindings(root, { document: JSON.stringify(POSSIBLE), serialization: true, detectors })
             .filter((finding) => finding.symbol.name === "P.wire")
             .map((finding) => finding.code),
         ).toEqual([]);

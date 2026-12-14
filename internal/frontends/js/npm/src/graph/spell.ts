@@ -6,15 +6,56 @@
  */
 
 import { CODE } from "../contract/contract.generated.ts";
-import type { FindingDetails, FindingPosition, PositionedSymbol } from "../finding.ts";
 import type { EmitterInput } from "../findings/emitter.ts";
-import { named, positionOf, visibilityWord } from "../findings/draft.ts";
-import { writeOnlyMessage } from "../findings/reads-and-writes.ts";
-import { subjectsOf, type WrittenSubject } from "../findings/subjects.ts";
-import { displayName, type InventorySymbol } from "../inventory.ts";
-import type { Graph } from "../liveness/graph.ts";
-import { byPosition } from "../position.ts";
+import { subjectsOf, type Subjects, type WrittenSubject } from "../findings/subjects.ts";
+import { displayName, WORDS, type InventorySymbol } from "../inventory.ts";
+import { byPosition, type SpanPosition } from "../position.ts";
+import type { DependencySection } from "../ref.ts";
+import { bytewise } from "../text/compare.ts";
 import type { RecordValue } from "./frame.ts";
+import type { Graph } from "./union.ts";
+
+/** One declaration a finding's details name, where it is written. */
+interface PositionedSymbol {
+  readonly ref: string;
+  readonly name: string;
+  readonly position: SpanPosition;
+}
+
+/** The members of a finding's `details` the front end states. */
+interface SpelledDetails {
+  /** On `DS1501` and `DS1503`: the visibility the subject's references support. */
+  readonly narrowerVisibility?: "file" | "package";
+  /** On `DS1201` and `DS1202`: the classes implementing the interface, in site order. */
+  readonly implementations?: readonly PositionedSymbol[];
+  /** On `DS1301` and `DS1404`: every position the subject is written at, in site order. */
+  readonly writePositions?: readonly SpanPosition[];
+  /** On `DS1701`: the manifest section that declares the dependency. */
+  readonly dependencyClass?: DependencySection;
+}
+
+/** Where one declaration is written, its last line no earlier than its first. */
+export function positionOf(symbol: InventorySymbol): SpanPosition {
+  return { ...symbol.position, endLine: Math.max(symbol.position.line, symbol.endLine) };
+}
+
+/** How a message names one declaration: the reader's word for its kind, and its name. */
+export function named(symbol: InventorySymbol): string {
+  return `${WORDS[symbol.kind]} ${symbol.name}`;
+}
+
+/** The visibility a member's message names, where it narrows the member's reach. */
+function visibilityWord(symbol: InventorySymbol): string {
+  switch (symbol.visibility) {
+    case "private":
+    case "private-name":
+      return "private ";
+    case "protected":
+      return "protected ";
+    case "public":
+      return "";
+  }
+}
 
 /** One finding's spelling before its strings are named in a fragment's table. */
 export interface Spelled {
@@ -23,10 +64,7 @@ export interface Spelled {
   readonly endLine: number;
   readonly message: string;
   readonly referenced?: string;
-  readonly details?: Pick<
-    FindingDetails,
-    "narrowerVisibility" | "implementations" | "writePositions" | "dependencyClass"
-  >;
+  readonly details?: SpelledDetails;
 }
 
 /** The visibility each narrowing code names. */
@@ -175,11 +213,47 @@ export function declarationSpelling(
   }
 }
 
-/** How a write-only finding reads, the declarations its deletion takes with it included. */
+/**
+ * The type parameters of one member's declaring type that only the member names, which
+ * deleting the member leaves unused.
+ */
+function parametersOnlyNamedBy(s: Subjects, member: InventorySymbol): readonly string[] {
+  const namedBy = s.namedBy();
+  return s.union.symbols
+    .filter((symbol) => {
+      const from = namedBy.get(symbol.id);
+      return (
+        symbol.kind === "type-parameter" &&
+        symbol.parent === member.parent &&
+        from?.size === 1 &&
+        from.has(member.id)
+      );
+    })
+    .map((symbol) => symbol.name);
+}
+
+/**
+ * How a write-only finding reads, the type parameters and imports its deletion with its
+ * writes leaves unused included.
+ */
 export function writeOnlySpelling(input: EmitterInput, written: WrittenSubject): Spelled {
-  return about(written.symbol, writeOnlyMessage(subjectsOf(input), written), undefined, {
-    writePositions: written.held.writes,
-  });
+  const s = subjectsOf(input);
+  const { symbol, held } = written;
+  const writes = held.writes.length === 1 ? "once" : `at ${String(held.writes.length)} positions`;
+  const read = input.stores.readInTests.has(symbol.id) ? "read only from test files" : "never read";
+  const cascade = [
+    ...parametersOnlyNamedBy(s, symbol).map((name) => `type parameter ${name}`),
+    ...[...held.alone].sort(bytewise).map((name) => `import ${name}`),
+  ];
+  const message = `${visibilityWord(symbol)}${named(symbol)} is written ${writes} and ${read}`;
+  return about(
+    symbol,
+    cascade.length === 0
+      ? message
+      : `${message}, and deleting it with its writes deletes ${cascade.join(" and ")} too`,
+    undefined,
+    { writePositions: held.writes },
+  );
 }
 
 /** How a finding about an import binding its file never reads reads. */
@@ -217,12 +291,12 @@ export function dependencySpelling(name: string, section: string, endLine: numbe
     endLine,
     message: `no import in the target needs the declared ${words} ${shown}`,
     referenced: `only code that is itself dead uses the declared ${words} ${shown}`,
-    details: { dependencyClass: section as NonNullable<FindingDetails["dependencyClass"]> },
+    details: { dependencyClass: section as DependencySection },
   };
 }
 
 /** A position as the graph's finding details spell it. */
-function position(at: FindingPosition): RecordValue {
+function position(at: SpanPosition): RecordValue {
   return { path: at.path, line: at.line, column: at.column, end_line: at.endLine };
 }
 

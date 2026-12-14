@@ -2,16 +2,11 @@
  * The records the three suppression mechanisms resolve to, grammar/suppression.md's
  * vocabulary for them, and the binding of an ignore entry or a baseline row to the run's
  * declarations. An inline directive is read by `inline.ts`, the two documents by
- * `documents.ts`; what a record does once it exists is `ledger.ts`'s.
+ * `documents.ts`; the graph transfer sends each record as a mark, and the host decides
+ * what it does.
  */
 
-import {
-  CODE,
-  KIND_ROWS,
-  REMEDIES,
-  SYMBOL_SUBJECTS,
-  type Subject,
-} from "../contract/contract.generated.ts";
+import { CODE, KIND_ROWS, type Subject } from "../contract/contract.generated.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { positionKey, type Position } from "../position.ts";
 import { declarationKey, isRef } from "../ref.ts";
@@ -20,13 +15,6 @@ import { UsageError } from "../usage.ts";
 
 /** Which document a suppression is written in, spelled as a finding carries it. */
 export type Mechanism = "inline" | "ignore" | "baseline";
-
-/** The words a message names one suppression of each mechanism by. */
-export const WRITTEN: Readonly<Record<Mechanism, string>> = {
-  inline: "inline directive",
-  ignore: "ignore entry",
-  baseline: "baseline row",
-};
 
 /**
  * One suppression record: one code bound to one site. A directive naming two codes is two
@@ -129,44 +117,6 @@ function blankReason(reason: string | undefined): boolean {
 const SUBJECT_OF_CODE: ReadonlyMap<string, Subject> = new Map(
   KIND_ROWS.map((row): [string, Subject] => [row.code, row.subject]),
 );
-
-/** The subject a finding about one symbol kind is about. */
-function subjectOf(kind: string): Subject | undefined {
-  return Object.hasOwn(SYMBOL_SUBJECTS, kind)
-    ? SYMBOL_SUBJECTS[kind as keyof typeof SYMBOL_SUBJECTS]
-    : undefined;
-}
-
-/** Whether a finding's subject is a row of a document rather than a declaration. */
-export function isRowSubject(kind: string): boolean {
-  const subject = subjectOf(kind);
-  return subject === "file" || subject === "dependency" || subject === "record";
-}
-
-/** The subject a code reports, which kinds.json's remedies table answers for. */
-export function subjectOfCode(code: string): Subject | undefined {
-  return SUBJECT_OF_CODE.get(code);
-}
-
-/**
- * Whether a record of `mechanism` can name a finding about `subject`, as kinds.json's
- * remedies table lists the suppressions of each subject. A subject the table does not
- * know is a declaration's.
- */
-export function names(subject: Subject | undefined, mechanism: Mechanism): boolean {
-  return (REMEDIES[subject ?? "declaration"].suppressions as readonly Mechanism[]).includes(
-    mechanism,
-  );
-}
-
-/**
- * Whether a finding's subject is a part of the declaration its reference names: a part
- * has no reference of its own, so a finding about one names the declaration that holds
- * it, and the part is decided inside that declaration whatever uses it.
- */
-export function isPartSubject(kind: string): boolean {
-  return subjectOf(kind) === "part";
-}
 
 /**
  * Whether a code is a part kind, whose record withholds its finding and marks nothing:
