@@ -139,6 +139,27 @@ func TestSharedSupportCountsAsALiveTarget(t *testing.T) {
 	}
 }
 
+// A test naming test-support code a configured root holds tests live code:
+// the root takes that code out of test-support code.
+func TestRootedSupportCountsAsALiveTarget(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	dead := a.node(pkgA + "#Dead")
+	helper := a.node(pkgA+"#helper", inTest)
+	test := a.node(pkgA+"#TestDead", inTest)
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, helper)
+	a.edge(test, dead)
+	a.cand(test, "DS1103", "target", pkgA+"#Dead", "support", pkgA+"#helper")
+	if p, _ := published(t, solve(t, a), "DS1103", pkgA+"#TestDead"); !p {
+		t.Fatal("a test of dead code naming unrooted support is not reported")
+	}
+	rooted := solveWith(t, func(c *Core) { c.UserRoot(pkgA+"#helper", "DS9004") }, a)
+	if p, _ := published(t, rooted, "DS1103", pkgA+"#TestDead"); p {
+		t.Error("a test naming support a configured root holds is reported as a test of dead code")
+	}
+}
+
 // A module node no finding is about joins its declarations' component only
 // while neither it nor any of them holds a fact.
 func TestALiveModuleIsNoDeletionOwner(t *testing.T) {

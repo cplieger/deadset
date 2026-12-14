@@ -15,7 +15,6 @@ type detection struct {
 	excludedByCgo []string
 	symbols       []inventory.Symbol
 	roots         []roots.Root
-	unmatched     []roots.Unmatched
 }
 
 // detect is the enumeration and the roots of one archive loaded for one
@@ -23,13 +22,11 @@ type detection struct {
 func detect(t *testing.T, archive string, opts roots.RootOptions) detection {
 	t.Helper()
 
-	shared := analysisOf(t, archive, opts.Patterns)
-	roots, unmatched := shared.rootsUnder(t, opts.PublishedAPI)
+	shared := analysisOf(t, archive)
 	return detection{
 		excludedByCgo: shared.excludedFiles(t),
 		symbols:       shared.inventory(t),
-		roots:         roots,
-		unmatched:     unmatched,
+		roots:         shared.rootsUnder(t, opts.PublishedAPI),
 	}
 }
 
@@ -247,137 +244,6 @@ func TestRootsPublishedAPIIsTheOnlyDifferenceTheTargetKindMakes(t *testing.T) {
 	}
 }
 
-func TestRootsNamesOneSymbolOncePerReason(t *testing.T) {
-	t.Parallel()
-	const published = "go://example.com/roots#Published"
-	d := detect(t, "roots.txtar", roots.RootOptions{PublishedAPI: true, Patterns: []string{published, "go://example.com/roots#Publish*"}})
-
-	kinds := kindsByRef(d)
-	want := []roots.RootKind{roots.RootPublishedAPI, roots.RootConfigured, roots.RootPattern}
-	slices.Sort(want)
-	if got := kinds[published]; !slices.Equal(got, want) {
-		t.Errorf("Roots(roots.txtar)[%s] = %v, want %v", published, got, want)
-	}
-
-	var sources []string
-	for _, r := range d.roots {
-		if r.Kind == roots.RootConfigured || r.Kind == roots.RootPattern {
-			sources = append(sources, r.Source)
-		}
-	}
-	if want := []string{published, "go://example.com/roots#Publish*"}; !slices.Equal(sources, want) {
-		t.Errorf("Roots(roots.txtar) configured roots name sources %v, want %v", sources, want)
-	}
-	for _, r := range d.roots {
-		if r.Kind != roots.RootConfigured && r.Kind != roots.RootPattern && r.Source != "" {
-			t.Errorf("Roots(roots.txtar) root %+v carries a source, want one only on a configured root", r)
-		}
-	}
-}
-
-func TestRootsMatchesAConfiguredStringAgainstASymbolReference(t *testing.T) {
-	t.Parallel()
-	const pkg = "go://example.com/patterns#"
-
-	cases := map[string]struct {
-		pattern string
-		kind    roots.RootKind
-		want    []string
-	}{
-		"an exact reference": {
-			pattern: pkg + "Alpha",
-			kind:    roots.RootConfigured,
-			want:    []string{pkg + "Alpha"},
-		},
-		"a star over the members of one type": {
-			pattern: pkg + "Box.*",
-			kind:    roots.RootPattern,
-			want:    []string{pkg + "Box.Lid", pkg + "Box.Open"},
-		},
-		"a star crossing the solidus": {
-			pattern: "go://example.com/*#Gamma",
-			kind:    roots.RootPattern,
-			want:    []string{"go://example.com/patterns/inner#Gamma"},
-		},
-		"a question mark standing for one character": {
-			pattern: pkg + "Bo?",
-			kind:    roots.RootPattern,
-			want:    []string{pkg + "Box"},
-		},
-		"a star over one package": {
-			pattern: pkg + "Alph*",
-			kind:    roots.RootPattern,
-			want:    []string{pkg + "Alpha"},
-		},
-		// A blank declaration carries this reference too, and no configured
-		// string names a blank declaration.
-		"the package, whose reference a blank declaration borrows": {
-			pattern: pkg,
-			kind:    roots.RootConfigured,
-			want:    []string{pkg},
-		},
-		"an exact reference naming nothing": {
-			pattern: pkg + "Absent",
-			kind:    roots.RootConfigured,
-		},
-		"a pattern naming nothing": {
-			pattern: pkg + "Zeta*",
-			kind:    roots.RootPattern,
-		},
-		"a character class, which is not syntax": {
-			pattern: pkg + "[AB]lpha",
-			kind:    roots.RootConfigured,
-		},
-		"a full stop, which is not syntax": {
-			pattern: pkg + "Alph.",
-			kind:    roots.RootConfigured,
-		},
-	}
-
-	for name, test := range cases {
-		t.Run(name, func(t *testing.T) {
-			d := detect(t, "root-patterns.txtar", roots.RootOptions{Patterns: []string{test.pattern}})
-
-			if got := refsOfKind(d, test.kind); !slices.Equal(got, test.want) {
-				t.Errorf("Roots(root-patterns.txtar, %q) named %v, want %v", test.pattern, got, test.want)
-			}
-			var wantUnmatched []roots.Unmatched
-			if len(test.want) == 0 {
-				wantUnmatched = []roots.Unmatched{{Source: test.pattern}}
-			}
-			if !slices.Equal(d.unmatched, wantUnmatched) {
-				t.Errorf("Roots(root-patterns.txtar, %q) unmatched = %v, want %v", test.pattern, d.unmatched, wantUnmatched)
-			}
-			// The fixture's command and blank declaration are the roots that are
-			// not configured, so any other kind is a string matched as the wrong one.
-			for _, r := range d.roots {
-				if r.Kind != test.kind && r.Kind != roots.RootBlank && r.Kind != roots.RootMain {
-					t.Errorf("Roots(root-patterns.txtar, %q) returned a root of kind %s, want %s", test.pattern, r.Kind, test.kind)
-				}
-			}
-		})
-	}
-}
-
-func TestRootsReportsEveryUnmatchedStringOnceInTheConfigurationsOrder(t *testing.T) {
-	t.Parallel()
-	patterns := []string{
-		"go://example.com/patterns#Zeta",
-		"go://example.com/patterns#Alpha",
-		"go://example.com/patterns#Absent*",
-		"go://example.com/patterns#Zeta",
-	}
-	d := detect(t, "root-patterns.txtar", roots.RootOptions{Patterns: patterns})
-
-	want := []roots.Unmatched{
-		{Source: "go://example.com/patterns#Zeta"},
-		{Source: "go://example.com/patterns#Absent*"},
-	}
-	if !slices.Equal(d.unmatched, want) {
-		t.Errorf("Roots(root-patterns.txtar, %v) unmatched = %v, want %v", patterns, d.unmatched, want)
-	}
-}
-
 func TestRootsOrderIsTheSameOnEveryCall(t *testing.T) {
 	t.Parallel()
 	dir := extract(t, "roots.txtar")
@@ -386,10 +252,10 @@ func TestRootsOrderIsTheSameOnEveryCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: Symbols(roots.txtar): %v", err)
 	}
-	opts := roots.RootOptions{PublishedAPI: true, Patterns: []string{"go://example.com/roots#Publish*"}}
+	opts := roots.RootOptions{PublishedAPI: true}
 
-	first, _ := roots.Roots(result, rs, symbols, opts)
-	second, _ := roots.Roots(result, rs, symbols, opts)
+	first := roots.Roots(result, rs, symbols, opts)
+	second := roots.Roots(result, rs, symbols, opts)
 	if !slices.Equal(first, second) {
 		t.Errorf("Roots returned a different order on the second call\n--- first\n%v\n+++ second\n%v", first, second)
 	}
@@ -443,8 +309,6 @@ func TestRootKindStringNamesEveryKind(t *testing.T) {
 		{roots.RootCgoExport, "cgo-export"},
 		{roots.RootBlank, "blank"},
 		{roots.RootPublishedAPI, "published-api"},
-		{roots.RootConfigured, "configured"},
-		{roots.RootPattern, "pattern"},
 		{roots.RootProgram, "program"},
 		{roots.RootSwagRoute, "swag-route"},
 		{roots.RootKind(200), "RootKind(200)"},
@@ -460,8 +324,8 @@ func TestRootKindStringNamesEveryKind(t *testing.T) {
 
 func TestRootsRootsWhatAProgramUnderTheIgnoreTagNames(t *testing.T) {
 	t.Parallel()
-	d := analysisOf(t, "programs.txtar", nil)
-	rooted, _ := d.rootsUnder(t, false)
+	d := analysisOf(t, "programs.txtar")
+	rooted := d.rootsUnder(t, false)
 	names := make(map[inventory.SymbolID]string)
 	for _, s := range d.inventory(t) {
 		names[s.ID] = s.Name

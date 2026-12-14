@@ -12,8 +12,8 @@ import (
 )
 
 // classifiedSupport loads the test-support archive and returns the packages
-// ClassifyTestSupport classifies, with the declaration Kept configured as a root,
-// and the functions outside test files those packages declare.
+// classifiedSupport is the packages ClassifyTestSupport classifies as test
+// support, and the functions outside test files those packages declare.
 func classifiedSupport(t *testing.T, library bool) (support, marked []string) {
 	t.Helper()
 
@@ -22,12 +22,7 @@ func classifiedSupport(t *testing.T, library bool) (support, marked []string) {
 	if err != nil {
 		t.Fatalf("Setup: Symbols(test-support.txtar): %v", err)
 	}
-	kept := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.Name == "Kept" })
-	if kept < 0 {
-		t.Fatalf("Setup: test-support.txtar declares no Kept")
-	}
-	opts := roots.RootOptions{Patterns: []string{symbols[kept].Ref}, PublishedAPI: library}
-	rooted, _ := roots.Roots(result, rs, symbols, opts)
+	rooted := roots.Roots(result, rs, symbols, roots.RootOptions{PublishedAPI: library})
 	classes := roots.ClassifyTestSupport(result, symbols, rooted, library)
 	for i := range symbols {
 		if classes.Support[symbols[i].Package] && !symbols[i].InTestFile && symbols[i].Kind == inventory.KindFunc {
@@ -44,8 +39,8 @@ func classifiedSupport(t *testing.T, library bool) (support, marked []string) {
 // files importing the testing package; a package whose init function and blank
 // declaration run when it is loaded; and a package a test imports for its init. A
 // package with no test evidence, which only the fake or only a test imports, a
-// configured root, a production import, a production blank import and a package no
-// test reaches each keep a package out.
+// production import, a production blank import and a package no test reaches each
+// keep a package out.
 func TestClassifyTestSupportIsTheLargestSetOnlyTestsReach(t *testing.T) {
 	t.Parallel()
 	support, marked := classifiedSupport(t, false)
@@ -73,7 +68,7 @@ func TestClassifyTestSupportCountsTestLibraryImportsAsEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: Symbols(test-support-libraries.txtar): %v", err)
 	}
-	rooted, _ := roots.Roots(result, rs, symbols, roots.RootOptions{})
+	rooted := roots.Roots(result, rs, symbols, roots.RootOptions{})
 	classes := roots.ClassifyTestSupport(result, symbols, rooted, false)
 
 	if got, want := paths(classes.Support), []string{
@@ -107,7 +102,7 @@ func TestClassifyTestSupportKeepsADeclarationALineDirectiveMovesInItsPackage(t *
 	if err != nil {
 		t.Fatalf("Setup: Symbols(test-support-line-directive.txtar): %v", err)
 	}
-	rooted, _ := roots.Roots(result, rs, symbols, roots.RootOptions{})
+	rooted := roots.Roots(result, rs, symbols, roots.RootOptions{})
 	classes := roots.ClassifyTestSupport(result, symbols, rooted, false)
 
 	var marked []string

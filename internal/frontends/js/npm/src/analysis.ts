@@ -168,7 +168,6 @@ function readProjects<Answer>(
       host,
       manifest: packages.manifest,
       otherPackages: packages.entries,
-      patterns: config.roots.patterns,
       entryFiles: config.ts.entry_files,
       parse,
       publishedAPI: config.target.kind !== undefined && kindOf(config.target.kind) === "library",
@@ -514,7 +513,11 @@ function readRun<Extra>(
         generatedFile,
         projectRead.bindings,
         resolved.references,
-        [...projectRead.rooted.liveUnderReachability.map((root) => root.id), ...resolved.held],
+        // The core roots what `roots.patterns` names, after this read: a run that sets one
+        // reads every declaration as used here, so no pattern's root goes unseen.
+        config.roots.patterns.length > 0
+          ? projectRead.held.symbols.map((symbol) => symbol.id)
+          : [...projectRead.rooted.liveUnderReachability.map((root) => root.id), ...resolved.held],
       ),
       extra: extra(
         project,

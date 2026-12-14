@@ -44,7 +44,7 @@ func mergeCgo(t *testing.T) *cgoGraph {
 	if err != nil {
 		t.Fatalf("Setup: References(%s): %v", cgoArchive, err)
 	}
-	rooted, _ := roots.Roots(result, rs, symbols, roots.RootOptions{PublishedAPI: true})
+	rooted := roots.Roots(result, rs, symbols, roots.RootOptions{PublishedAPI: true})
 	merged, err := Merge([]Configured{{Symbols: symbols, References: refs, Roots: rooted}}, roots.TestClasses{})
 	if err != nil {
 		t.Fatalf("Setup: Merge(%s): %v", cgoArchive, err)

@@ -27,7 +27,7 @@ describe("the published API of a library", () => {
       const analyzed = analyzeProject(
         { "package.json": MANIFEST, "src/index.ts": text },
         {
-          roots: { patterns: [], entryFiles: [], testFiles: [], publishedAPI: true },
+          roots: { entryFiles: [], testFiles: [], publishedAPI: true },
           panicsOn: (accessor, locations) =>
             accessor === "getSymbolAtLocation" &&
             locations.some((location) =>
@@ -69,7 +69,7 @@ describe("the published API of a library", () => {
       const analyzed = analyzeProject(
         { "package.json": MANIFEST, "src/index.ts": text },
         {
-          roots: { patterns: [], entryFiles: [], testFiles: [], publishedAPI: true },
+          roots: { entryFiles: [], testFiles: [], publishedAPI: true },
           panicsOn: (accessor, locations) =>
             accessor === "getSymbolAtLocation" &&
             locations.some((location) => location.endsWith(`/src/index.ts:${String(at)}`)),

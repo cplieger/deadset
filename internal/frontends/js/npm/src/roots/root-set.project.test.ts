@@ -3,7 +3,7 @@ import { analyzeProject, type AnalyzeOptions } from "../../__test-helpers__/proj
 
 const LOAD_TIMEOUT = 60_000;
 
-const NO_CONFIGURED = { patterns: [], entryFiles: [], testFiles: [], publishedAPI: false };
+const NO_CONFIGURED = { entryFiles: [], testFiles: [], publishedAPI: false };
 
 function rootSet(
   files: Readonly<Record<string, string>>,
@@ -38,7 +38,6 @@ describe("the root set of a project", () => {
         {
           roots: {
             ...NO_CONFIGURED,
-            patterns: ["ts://@example/app/src/main.ts#main", "*#main", "ts://@example/app/gone#x"],
             entryFiles: ["src/*.ts", "**/main.ts"],
           },
         },
@@ -48,11 +47,9 @@ describe("the root set of a project", () => {
         "src/main.ts# entry-file **/main.ts",
         "src/main.ts# entry-file src/*.ts",
         "src/main.ts# manifest-entry main",
-        "src/main.ts#main configured ts://@example/app/src/main.ts#main",
         "src/main.ts#main entry-file **/main.ts",
         "src/main.ts#main entry-file src/*.ts",
         "src/main.ts#main manifest-entry main",
-        "src/main.ts#main pattern *#main",
       ]);
     },
     LOAD_TIMEOUT,

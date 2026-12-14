@@ -148,7 +148,6 @@ func (l *Loaded) Identifiers() []string {
 // configuration and a declared matrix leaves nil.
 func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]liveness.Configured, roots.TestClasses, error) {
 	options := roots.RootOptions{
-		Patterns:     l.req.Config.Roots.Patterns,
 		PublishedAPI: l.req.Config.Target.Kind == report.TargetKindLibrary,
 	}
 	passes := make([]liveness.Configured, l.loads.Len())
@@ -185,8 +184,8 @@ func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]liveness.Conf
 // matrix's test classes: the roots, and the configuration's own test classes, which
 // read the roots.
 func rootsOf(one *findings.Configured, options roots.RootOptions) (liveness.Configured, roots.TestClasses) {
-	found, unmatched := roots.Roots(one.Result, one.Resolve, one.Symbols, options)
-	return liveness.Configured{Symbols: one.Symbols, Roots: found, Unmatched: unmatched, Interfaces: one.Facts.Interfaces()},
+	found := roots.Roots(one.Result, one.Resolve, one.Symbols, options)
+	return liveness.Configured{Symbols: one.Symbols, Roots: found, Interfaces: one.Facts.Interfaces()},
 		roots.ClassifyTestSupport(one.Result, one.Symbols, found, options.PublishedAPI)
 }
 

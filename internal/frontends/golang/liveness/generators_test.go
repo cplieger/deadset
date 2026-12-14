@@ -27,7 +27,7 @@ func archiveRoots(t *testing.T, archive string, c load.Configuration, kind roots
 	if err != nil {
 		t.Fatalf("Symbols(%s) error: %v", archive, err)
 	}
-	roots, _ := roots.Roots(result, rs, symbols, roots.RootOptions{})
+	roots := roots.Roots(result, rs, symbols, roots.RootOptions{})
 	d := detection{symbols: symbols, roots: roots}
 	named = make(map[string]bool)
 	for _, ref := range refsOfKind(d, kind) {

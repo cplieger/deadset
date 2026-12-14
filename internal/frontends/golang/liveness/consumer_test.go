@@ -75,7 +75,7 @@ func passes(t *testing.T, result *load.Result, root string) ([]inventory.Symbol,
 	if err != nil {
 		t.Fatalf("References() error: %v", err)
 	}
-	roots, _ := roots.Roots(result, rs, symbols, roots.RootOptions{})
+	roots := roots.Roots(result, rs, symbols, roots.RootOptions{})
 	return symbols, refs, roots
 }
 

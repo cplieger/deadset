@@ -29,7 +29,7 @@ type analysis struct {
 func analyze(t *testing.T, archive string) analysis {
 	t.Helper()
 
-	shared := analysisOf(t, archive, nil)
+	shared := analysisOf(t, archive)
 	symbols := shared.inventory(t)
 	refs := shared.references(t)
 	rules := shared.testFileRules(t)

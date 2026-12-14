@@ -16,22 +16,19 @@ var ErrMatrix = errors.New("liveness: unmergeable matrix")
 
 // Configured is what the passes returned for one build configuration: the
 // declarations that configuration holds, the references made to them by that
-// configuration's files and by every consumer loaded with it, the roots that seed
-// it, and the configured strings its root detection matched nothing with.
+// configuration's files and by every consumer loaded with it, and the roots that
+// seed it.
 type Configured struct {
 	Symbols    []inventory.Symbol
 	References []facts.Reference
 	Roots      []roots.Root
-	Unmatched  []roots.Unmatched
 	Interfaces []facts.Interface
 }
 
 // Merged is one matrix's inventory. Symbols holds every declaration any
 // configuration declares, once per identifier and by site, each carrying the
 // set of configurations it exists in. References and Roots hold every
-// configuration's own, each carrying the configuration it was seen in. Unmatched
-// holds one row per configuration that left a string unmatched, with no
-// configuration: only how many configurations left it is read.
+// configuration's own, each carrying the configuration it was seen in.
 type Merged struct {
 	// InterfaceMethods is every method an interface of the target declares, with
 	// what every configuration holds about it ([facts.InterfaceMethods]).
@@ -45,7 +42,6 @@ type Merged struct {
 	Symbols        []inventory.Symbol
 	References     []facts.Reference
 	Roots          []roots.Root
-	Unmatched      []roots.Unmatched
 	Configurations int
 }
 
@@ -93,7 +89,6 @@ func Merge(per []Configured, tests roots.TestClasses) (Merged, error) {
 			r.Config = config
 			m.Roots = append(m.Roots, r)
 		}
-		m.Unmatched = append(m.Unmatched, one.Unmatched...)
 		ifaces[config] = one.Interfaces
 	}
 	m.InterfaceMethods = facts.InterfaceMethods(ifaces)

@@ -53,7 +53,7 @@ func TestATypeErrorAnotherConfigurationDoesNotReportRootsAndSkipsNothing(t *test
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			rooted, _ := roots.Roots(windows, rs, symbols, roots.RootOptions{CheckedElsewhere: test.elsewhere})
+			rooted := roots.Roots(windows, rs, symbols, roots.RootOptions{CheckedElsewhere: test.elsewhere})
 			if err != nil {
 				t.Fatalf("Roots(windows) error: %v", err)
 			}

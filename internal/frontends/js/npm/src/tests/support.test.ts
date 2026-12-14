@@ -357,7 +357,7 @@ describe("the test-support files of a run", () => {
     expect(
       supportOf(paths, references, [
         { id: "skipped.ts:1:1", kind: "type-error", source: "" },
-        { id: "configured.ts:1:1", kind: "configured", source: "configured.ts" },
+        { id: "configured.ts:1:1", kind: "entry-file", source: "configured.ts" },
       ]),
     ).toEqual(["skipped.ts"]);
   });

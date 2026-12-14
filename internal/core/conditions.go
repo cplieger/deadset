@@ -589,7 +589,12 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 		found = true
 	}
 	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value == detailSupport && r.sharedSupport(d.value, k, limit) {
+		if c.str[d.key].Value != detailSupport {
+			continue
+		}
+		// Test-support code holds a production fact only from a configured root,
+		// which takes it out of test-support code (tests.1): it is a live target.
+		if ns := r.refIndex[d.value]; len(ns) > 0 && r.production(r.fate(ns[0]), limit) || r.sharedSupport(d.value, k, limit) {
 			return false
 		}
 	}

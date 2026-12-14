@@ -19,14 +19,13 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/tools/go/packages"
 )
 
 // RootKind names why a symbol is a root.
 type RootKind uint8
 
-// The classes of root a Go analysis detects, then the two a maintainer configures.
+// The classes of root a Go analysis detects.
 const (
 	RootMain         RootKind = iota // main in a main package
 	RootInit                         // every init
@@ -35,8 +34,6 @@ const (
 	RootCgoExport                    // a function under an //export directive in a file importing "C"
 	RootBlank                        // a declaration with the blank identifier
 	RootPublishedAPI                 // an exported symbol a consumer outside the module can name
-	RootConfigured                   // an exact reference from the configuration
-	RootPattern                      // a pattern from the configuration
 	RootTypeError                    // a declaration a type error skipped, or what its unresolved expression could reach
 	RootProgram                      // a declaration a file run on its own under the ignore tag names
 	RootGenerate                     // a declaration a go:generate directive names as a generator's input
@@ -53,8 +50,6 @@ var rootNames = [...]string{
 	RootCgoExport:    "cgo-export",
 	RootBlank:        "blank",
 	RootPublishedAPI: "published-api",
-	RootConfigured:   "configured",
-	RootPattern:      "pattern",
 	RootTypeError:    "type-error",
 	RootProgram:      "program",
 	RootGenerate:     "go-generate",
@@ -74,8 +69,7 @@ func (k RootKind) String() string {
 
 // Root is one symbol the analysis keeps live under reachability, and why.
 type Root struct {
-	ID     inventory.SymbolID
-	Source string // the configured string that named it, empty for a detected class
+	ID inventory.SymbolID
 
 	// Config is the place in the matrix of the build configuration the root was
 	// detected in. One detection fills none of it, because a detection is of one
@@ -84,37 +78,24 @@ type Root struct {
 	Kind   RootKind
 }
 
-// RootOptions is the configured half of the root set.
-//
-// A pattern is matched against a symbol's reference. Two characters are special
-// and nothing else is: * matches any run of characters, the solidus included, and
-// ? matches exactly one character. A string holding neither is exact and names
-// the symbol whose reference it spells.
+// RootOptions is what the root set reads beside the load: roots.patterns is
+// the core's, which roots what each pattern names after every front end ran.
 type RootOptions struct {
 	// CheckedElsewhere holds every package whose type errors root nothing, because
 	// another configuration of a derived matrix type-checks it ([Elsewhere]).
 	CheckedElsewhere map[load.PackageID]bool
 
-	Patterns     []string // roots.patterns from the resolved configuration
-	PublishedAPI bool     // the target is a library, so its published API is rooted
+	PublishedAPI bool // the target is a library, so its published API is rooted
 }
 
-// Unmatched is a configured root or pattern that names no symbol. Source is the
-// configured string, spelled as Root.Source spells the one that did name a
-// symbol.
-type Unmatched struct {
-	Source string
-}
-
-// Roots returns every root of one configuration, and every configured string
-// that named no symbol in the order the configuration lists them.
+// Roots returns every root of one configuration.
 //
-// The order is by site, then kind, then configured string, and a symbol that is
-// a root for more than one reason appears once per reason, so a report can name
-// every reason one symbol is live. A root makes its symbol live under
-// reachability, and every root but the published API makes it live under
-// reference counting too. Roots reads no source.
-func Roots(r *load.Result, rs *resolve.Resolver, symbols []inventory.Symbol, opts RootOptions) ([]Root, []Unmatched) {
+// The order is by site, then kind, and a symbol that is a root for more than
+// one reason appears once per reason, so a report can name every reason one
+// symbol is live. A root makes its symbol live under reachability, and every
+// root but the published API makes it live under reference counting too. Roots
+// reads no source.
+func Roots(r *load.Result, rs *resolve.Resolver, symbols []inventory.Symbol, opts RootOptions) []Root {
 	d := &rootDetection{
 		resolve:   rs,
 		pos:       rs.Positions(),
@@ -141,18 +122,13 @@ func Roots(r *load.Result, rs *resolve.Resolver, symbols []inventory.Symbol, opt
 		d.publishedAPI(symbols)
 		d.promoted()
 	}
-	unmatched := d.configured(symbols, opts.Patterns)
-
-	return slices.SortedFunc(maps.Keys(d.found), rootOrder(symbols)), unmatched
+	return slices.SortedFunc(maps.Keys(d.found), rootOrder(symbols))
 }
 
 // rootOrder is the total order Roots returns its result in: the site of the
-// symbol each root names, then the kind, then the configured string. It is the
-// order the enumeration and the reference pass return their own results in, so a
-// root set reads in file order beside them.
-//
-// Two roots of one symbol are ordered by kind, and two configured roots of one
-// symbol and kind by the string that named each.
+// symbol each root names, then the kind. It is the order the enumeration and
+// the reference pass return their own results in, so a root set reads in file
+// order beside them.
 func rootOrder(symbols []inventory.Symbol) func(a, b Root) int {
 	sites := make(map[inventory.SymbolID]inventory.Symbol, len(symbols))
 	for i := range symbols {
@@ -162,7 +138,6 @@ func rootOrder(symbols []inventory.Symbol) func(a, b Root) int {
 		return cmp.Or(
 			inventory.BySite(sites[a.ID], sites[b.ID]),
 			cmp.Compare(a.Kind, b.Kind),
-			cmp.Compare(a.Source, b.Source),
 		)
 	}
 }
@@ -179,9 +154,9 @@ type rootDetection struct {
 	found     map[Root]struct{}
 }
 
-// add keeps one root, once per symbol, kind and configured string.
-func (d *rootDetection) add(id inventory.SymbolID, kind RootKind, source string) {
-	d.found[Root{ID: id, Kind: kind, Source: source}] = struct{}{}
+// add keeps one root, once per symbol and kind.
+func (d *rootDetection) add(id inventory.SymbolID, kind RootKind) {
+	d.found[Root{ID: id, Kind: kind}] = struct{}{}
 }
 
 // addAt keeps the declaration whose name the walked syntax writes at pos as a root
@@ -190,13 +165,13 @@ func (d *rootDetection) add(id inventory.SymbolID, kind RootKind, source string)
 // analysis reasons about.
 func (d *rootDetection) addAt(pos token.Pos, kind RootKind) {
 	if id, ok := d.resolve.At(pos); ok {
-		d.add(id, kind, "")
+		d.add(id, kind)
 	}
 }
 
 func (d *rootDetection) addObject(obj types.Object, kind RootKind) {
 	if id, ok := d.resolve.Object(obj); ok {
-		d.add(id, kind, "")
+		d.add(id, kind)
 	}
 }
 
@@ -366,16 +341,16 @@ func (d *rootDetection) declared(symbols []inventory.Symbol) {
 		s := &symbols[i]
 		linked := d.unlinked == nil || !d.unlinked(s)
 		if s.Blank && linked {
-			d.add(s.ID, RootBlank, "")
+			d.add(s.ID, RootBlank)
 		}
 		if s.Kind != inventory.KindFunc {
 			continue
 		}
 		switch {
 		case s.Name == initFunction && linked:
-			d.add(s.ID, RootInit, "")
+			d.add(s.ID, RootInit)
 		case s.Name == mainFunction && d.classOf(s).main:
-			d.add(s.ID, RootMain, "")
+			d.add(s.ID, RootMain)
 		}
 	}
 }
@@ -394,7 +369,7 @@ func (d *rootDetection) publishedAPI(symbols []inventory.Symbol) {
 		case !d.classOf(s).published || s.InTestFile:
 		case !d.exportedContainers(s.Parents):
 		default:
-			d.add(s.ID, RootPublishedAPI, "")
+			d.add(s.ID, RootPublishedAPI)
 		}
 	}
 }
@@ -448,39 +423,6 @@ func (d *rootDetection) exportedContainers(parents []inventory.SymbolID) bool {
 		}
 	}
 	return true
-}
-
-// configured keeps every symbol the configuration names and returns every string
-// it reads that named none. A string the configuration lists twice is one
-// configured root, and one another language's analysis reads is accepted unread.
-func (d *rootDetection) configured(symbols []inventory.Symbol, patterns []string) []Unmatched {
-	var unmatched []Unmatched
-	seen := make(map[string]bool, len(patterns))
-	for _, pattern := range patterns {
-		if seen[pattern] || !vocab.ReadsRoot([]vocab.Language{vocab.Go}, pattern) {
-			continue
-		}
-		seen[pattern] = true
-
-		kind := RootConfigured
-		if isPattern(pattern) {
-			kind = RootPattern
-		}
-		matched := false
-		for i := range symbols {
-			// A blank declaration carries its container's reference rather than
-			// one of its own, so no configured string names it.
-			if symbols[i].Blank || !vocab.MatchRef(pattern, symbols[i].Ref) {
-				continue
-			}
-			d.add(symbols[i].ID, kind, pattern)
-			matched = true
-		}
-		if !matched {
-			unmatched = append(unmatched, Unmatched{Source: pattern})
-		}
-	}
-	return unmatched
 }
 
 // The names and the paths a root class is spelled with.
@@ -575,9 +517,4 @@ func testSignature(p *packages.Package, fn *ast.FuncDecl, param string) bool {
 	}
 	declared := named.Obj()
 	return declared.Name() == param && declared.Pkg() != nil && declared.Pkg().Path() == testingPath
-}
-
-// isPattern reports whether a configured string carries either special character.
-func isPattern(s string) bool {
-	return strings.ContainsAny(s, "*?")
 }

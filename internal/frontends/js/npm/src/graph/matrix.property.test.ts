@@ -94,7 +94,7 @@ function configured(drawn: DrawnConfiguration, index: number): Configured {
       ...drawn.fromMain.map((to, at) => reference(MAIN, fn(to), at)),
       ...drawn.calls.map((call, at) => reference(fn(call.from), fn(call.to), at)),
     ],
-    roots: [{ id: MAIN.id, kind: "configured", source: "main" }],
+    roots: [{ id: MAIN.id, kind: "entry-file", source: "main" }],
     testFiles: [],
     referenceOnly: drawn.referenceOnly ? [PATH] : [],
   };

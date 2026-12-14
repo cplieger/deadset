@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { fixture, readFixture } from "../../__test-helpers__/fixtures.ts";
+import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { analyzeRoot, writeProject, type Analyzed } from "../../__test-helpers__/projects.ts";
-import { matchRef } from "./root-set.ts";
 
 /** Every root of one analysis as `ref kind source`, in the order the set is returned. */
 function rootLines(analyzed: Analyzed): string[] {
@@ -16,7 +15,7 @@ function rootLines(analyzed: Analyzed): string[] {
   });
 }
 
-const NO_CONFIGURED = { patterns: [], entryFiles: [], testFiles: [], publishedAPI: false };
+const NO_CONFIGURED = { entryFiles: [], testFiles: [], publishedAPI: false };
 
 describe("the roots a manifest names", () => {
   const ENTRY_POINTS = analyzeRoot(fixture("projects", "entry-points"), { roots: NO_CONFIGURED });
@@ -183,42 +182,5 @@ describe("the published API of a library target", () => {
     });
 
     expect(rootLines(application).filter((line) => line.endsWith(" published-api"))).toEqual([]);
-  });
-});
-
-/** One case of the Contract's pattern corpus. */
-interface PatternCase {
-  readonly pattern: string;
-  readonly reference: string;
-  readonly matches: boolean;
-  readonly reason: string;
-}
-
-const PATTERN_CORPUS = JSON.parse(
-  readFixture("contract", "grammar", "pattern-corpus.json"),
-) as readonly PatternCase[];
-
-describe("the pattern rule", () => {
-  it.each(
-    PATTERN_CORPUS.map(
-      (entry) => [entry.pattern, entry.reference, entry.matches, entry.reason] as const,
-    ),
-  )(
-    "matchRef(%j, %j) is %j, as the Contract's corpus answers",
-    (pattern, reference, matches, reason) => {
-      expect(matchRef(pattern, reference), reason).toBe(matches);
-    },
-  );
-
-  it("knows every member a case of the corpus carries", () => {
-    const shapes = new Set(PATTERN_CORPUS.map((entry) => Object.keys(entry).sort().join(" ")));
-
-    expect([...shapes]).toEqual(["matches pattern reason reference"]);
-  });
-
-  it("lets a star between two spelled characters stand for no character", () => {
-    expect(
-      matchRef("ts://@example/app/src/route*.ts#handler", "ts://@example/app/src/route.ts#handler"),
-    ).toBe(true);
   });
 });

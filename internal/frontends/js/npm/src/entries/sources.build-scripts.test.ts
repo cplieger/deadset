@@ -13,7 +13,6 @@ afterAll(() => {
 const BUILT = analyzeRoot(fixture("projects", "build-scripts"), {
   references: { testFiles: [] },
   roots: {
-    patterns: [],
     entryFiles: [],
     testFiles: [],
     publishedAPI: false,

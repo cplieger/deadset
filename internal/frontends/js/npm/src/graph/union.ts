@@ -44,7 +44,7 @@ const SWEPT: Readonly<Record<SymbolKind, boolean>> = {
  * page's module script, a command, a script or a workflow step, the manifest names what
  * enters the package, an alias global stands for its export, an outside declaration names
  * a merging global interface, an entry file's loader may name what its exports carry, and
- * an entry file, a configured root and a pattern assert a caller. A published API does not.
+ * an entry file asserts a caller. A published API does not.
  */
 const NAMES_A_CALLER: Readonly<Record<RootKind, boolean>> = {
   "entry-file": true,
@@ -55,8 +55,6 @@ const NAMES_A_CALLER: Readonly<Record<RootKind, boolean>> = {
   "published-api": false,
   "entry-reach": true,
   "test-reach": true,
-  configured: true,
-  pattern: true,
   "type-error": true,
   "type-query-alias": true,
   "global-augmentation": true,

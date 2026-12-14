@@ -289,10 +289,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		IncludeGenerated: resolved.Analysis.IncludeGenerated,
 	}
 	mode := facts.Mode{Production: true}
-	rootOptions := roots.RootOptions{
-		Patterns:     resolved.Roots.Patterns,
-		PublishedAPI: resolved.Target.Kind == report.TargetKindLibrary,
-	}
+	rootOptions := roots.RootOptions{PublishedAPI: resolved.Target.Kind == report.TargetKindLibrary}
 	per := make([]Configured, len(configurations))
 	passes := make([]liveness.Configured, len(configurations))
 	classes := make([]roots.TestClasses, len(configurations))
@@ -312,7 +309,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		if err != nil {
 			t.Fatalf("Setup: facts.NewIndex(%s): %v", c.ID, err)
 		}
-		rooted, _ := roots.Roots(result, resolver, inv.Symbols, rootOptions)
+		rooted := roots.Roots(result, resolver, inv.Symbols, rootOptions)
 		classes[i] = roots.ClassifyTestSupport(result, inv.Symbols, rooted, rootOptions.PublishedAPI)
 		per[i] = Configured{Result: result, Resolve: resolver, Facts: index, Symbols: inv.Symbols}
 		passes[i] = liveness.Configured{Symbols: inv.Symbols, Roots: rooted, Interfaces: index.Interfaces()}

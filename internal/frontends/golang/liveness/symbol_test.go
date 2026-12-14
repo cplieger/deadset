@@ -115,7 +115,7 @@ func readOutsideRootSource(string) ([]byte, error) { return []byte(outsideRootSo
 // enumerates it.
 func symbolsOf(t *testing.T, archive string) []inventory.Symbol {
 	t.Helper()
-	return analysisOf(t, archive, nil).inventory(t)
+	return analysisOf(t, archive).inventory(t)
 }
 
 // render prints one symbol per line, tab-separated, for a golden comparison.

@@ -2,7 +2,6 @@ package liveness
 
 import (
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
@@ -24,32 +23,24 @@ type sharedAnalysis struct {
 	refs          []facts.Reference
 	rules         []inventory.TestFileRule
 	roots         map[bool][]roots.Root
-	unmatched     map[bool][]roots.Unmatched
 	excludedByCgo []string
 }
 
-// analysisKey is one shared analysis: the archive and its configured root patterns.
-type analysisKey struct {
-	archive  string
-	patterns string
-}
+// analyses holds every shared analysis the package's tests built, by archive.
+var analyses testsupport.Memo[string, *sharedAnalysis]
 
-// analyses holds every shared analysis the package's tests built.
-var analyses testsupport.Memo[analysisKey, *sharedAnalysis]
-
-// analysisOf is the shared analysis of one archive under the configured root
-// patterns given, loaded once for every test that reads it.
-func analysisOf(t *testing.T, archive string, patterns []string) *sharedAnalysis {
+// analysisOf is the shared analysis of one archive, loaded once for every test
+// that reads it.
+func analysisOf(t *testing.T, archive string) *sharedAnalysis {
 	t.Helper()
 
-	key := analysisKey{archive: archive, patterns: strings.Join(patterns, "\n")}
-	return analyses.Of(t, key, func(t *testing.T) *sharedAnalysis {
-		return analyzeShared(t, archive, patterns)
+	return analyses.Of(t, archive, func(t *testing.T) *sharedAnalysis {
+		return analyzeShared(t, archive)
 	})
 }
 
 // analyzeShared loads one archive and runs every pass a shared analysis answers.
-func analyzeShared(t *testing.T, archive string, patterns []string) *sharedAnalysis {
+func analyzeShared(t *testing.T, archive string) *sharedAnalysis {
 	t.Helper()
 
 	result, root := loadDir(t, extract(t, archive), "linux", "amd64")
@@ -66,12 +57,10 @@ func analyzeShared(t *testing.T, archive string, patterns []string) *sharedAnaly
 		refs:          refs,
 		rules:         rules,
 		roots:         make(map[bool][]roots.Root),
-		unmatched:     make(map[bool][]roots.Unmatched),
 		excludedByCgo: result.ExcludedByCgo,
 	}
 	for _, published := range []bool{false, true} {
-		opts := roots.RootOptions{Patterns: patterns, PublishedAPI: published}
-		held.roots[published], held.unmatched[published] = roots.Roots(result, rs, symbols, opts)
+		held.roots[published] = roots.Roots(result, rs, symbols, roots.RootOptions{PublishedAPI: published})
 	}
 	return held
 }
@@ -98,12 +87,11 @@ func (a *sharedAnalysis) testFileRules(t *testing.T) []inventory.TestFileRule {
 	return testsupport.Detached(t, a.rules)
 }
 
-// rootsUnder is the roots and the unmatched patterns one setting of the
-// published-API seed detected.
-func (a *sharedAnalysis) rootsUnder(t *testing.T, published bool) ([]roots.Root, []roots.Unmatched) {
+// rootsUnder is the roots one setting of the published-API seed detected.
+func (a *sharedAnalysis) rootsUnder(t *testing.T, published bool) []roots.Root {
 	t.Helper()
 
-	return testsupport.Detached(t, a.roots[published]), testsupport.Detached(t, a.unmatched[published])
+	return testsupport.Detached(t, a.roots[published])
 }
 
 // excludedFiles is the files the load excluded for importing C.

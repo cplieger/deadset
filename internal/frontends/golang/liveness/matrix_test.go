@@ -3,7 +3,6 @@ package liveness
 import (
 	"errors"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -78,7 +77,7 @@ func configuredOf(t *testing.T, dir string, c load.Configuration, opts roots.Roo
 	if err != nil {
 		t.Fatalf("Setup: References(%s): %v", c.ID, err)
 	}
-	roots, _ := roots.Roots(result, rs, symbols, opts)
+	roots := roots.Roots(result, rs, symbols, opts)
 	return Configured{Symbols: symbols, References: refs, Roots: roots}
 }
 
@@ -163,24 +162,6 @@ func configsOfRoots(roots []roots.Root) []int {
 		found = append(found, r.Config)
 	}
 	return found
-}
-
-func TestMergeCarriesEveryConfigurationsUnmatchedStrings(t *testing.T) {
-	t.Parallel()
-	b := newGraphBuilder(t).add("only")
-	per := b.configured(2, func(int, string) bool { return true })
-	per[0].Unmatched = []roots.Unmatched{{Source: "first"}}
-	per[1].Unmatched = []roots.Unmatched{{Source: "second"}}
-
-	merged, err := Merge(per, handTests)
-	if err != nil {
-		t.Fatalf("Merge = _, %v, want no error", err)
-	}
-
-	want := []roots.Unmatched{{Source: "first"}, {Source: "second"}}
-	if !reflect.DeepEqual(merged.Unmatched, want) {
-		t.Errorf("Merge over two configurations returned unmatched %+v, want %+v", merged.Unmatched, want)
-	}
 }
 
 func TestConfigSetHoldsEveryConfigurationInTheMatrixAndNoneOutsideIt(t *testing.T) {

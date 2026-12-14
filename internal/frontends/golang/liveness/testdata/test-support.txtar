@@ -168,7 +168,7 @@ func TestRegistered(t *testing.T) { register.Registered(t) }
 -- configured/configured.go --
 package configured
 
-// Kept is a configured root.
+// Kept is only a test's, in a package with no test evidence.
 func Kept() int { return 3 }
 -- configured/configured_test.go --
 package configured_test
