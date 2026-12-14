@@ -148,14 +148,22 @@ func (in *pass) judgedNarrowing(symbol *inventory.Symbol) bool {
 func partsOf(all []Finding) []Finding {
 	var out []Finding
 	for i := range all {
-		switch all[i].Code {
-		case vocab.UnusedParameter, vocab.UnusedReceiver, vocab.UnusedResult, vocab.DeadStore,
-			vocab.UnreachableStatement, vocab.UnreachableCase:
+		if partCode(all[i].Code) {
 			out = append(out, all[i])
-		default:
 		}
 	}
 	return out
+}
+
+// partCode reports a code whose finding is about a part of a declaration.
+func partCode(code vocab.Code) bool {
+	switch code {
+	case vocab.UnusedParameter, vocab.UnusedReceiver, vocab.UnusedResult, vocab.DeadStore,
+		vocab.UnreachableStatement, vocab.UnreachableCase:
+		return true
+	default:
+		return false
+	}
 }
 
 // artifactsOf is every finding of all about a file no configuration builds,
@@ -164,13 +172,22 @@ func partsOf(all []Finding) []Finding {
 func artifactsOf(all []Finding) []Finding {
 	var out []Finding
 	for i := range all {
-		switch all[i].Code {
-		case vocab.FileNeverBuilt, vocab.UnusedDependency, vocab.UnusedModuleDirective:
+		if artifactCode(all[i].Code) {
 			out = append(out, all[i])
-		default:
 		}
 	}
 	return out
+}
+
+// artifactCode reports a code whose finding is about a file no configuration
+// builds, a requirement or a directive.
+func artifactCode(code vocab.Code) bool {
+	switch code {
+	case vocab.FileNeverBuilt, vocab.UnusedDependency, vocab.UnusedModuleDirective:
+		return true
+	default:
+		return false
+	}
 }
 
 // Owner is the declaration a part finding is about a part of, and empty on

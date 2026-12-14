@@ -7,7 +7,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -250,15 +249,36 @@ func (u *uses) count(in *pass, r *facts.Reference) {
 }
 
 // deadReader reports whether one reference comes from a declaration of the target
-// that nothing references, and that is dead at the class certain: the finding's
-// relation is reference counting, under which that declaration is dead, so its
-// read is no read. A reader dead at a weaker class may be live, so its read counts.
+// that nothing references, no root names and no exemption holds, at the class
+// certain: under reference counting that declaration is dead, so its read is no
+// read. A reader at a weaker class may be live, so its read counts.
 func (in *pass) deadReader(r *facts.Reference) bool {
 	if r.Build != load.TargetBuild || r.From == "" || r.From == r.To {
 		return false
 	}
-	reader := in.candidateOf(r.From)
-	return reader != nil && reader.Relation == liveness.ReferenceCounting && in.classOf(r.From) == vocab.Certain
+	return in.unheld[r.From] && in.classOf(r.From) == vocab.Certain
+}
+
+// unheldDeclarations is every declaration of the inventory no reference the
+// run's mode counts names from another declaration, no root names and no
+// exemption holds.
+func unheldDeclarations(in *pass) map[inventory.SymbolID]bool {
+	held := make(map[inventory.SymbolID]bool)
+	for i := range in.Merged.References {
+		if r := &in.Merged.References[i]; r.From != r.To && !in.Mode.Uncounted(r) {
+			held[r.To] = true
+		}
+	}
+	for i := range in.Merged.Roots {
+		held[in.Merged.Roots[i].ID] = true
+	}
+	unheld := make(map[inventory.SymbolID]bool)
+	for i := range in.Merged.Symbols {
+		if id := in.Merged.Symbols[i].ID; !held[id] && !in.exempted[id] {
+			unheld[id] = true
+		}
+	}
+	return unheld
 }
 
 // readCount is one for a reference that reads its target and zero for a store.

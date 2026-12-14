@@ -66,6 +66,7 @@ type pass struct {
 	exempted     map[inventory.SymbolID]bool          // every declaration of Exempt
 	unused       map[vocab.Code][]*liveness.Candidate // [unusedByCode]
 	referenced   map[inventory.SymbolID]bool          // every declaration any reference of any file names
+	unheld       map[inventory.SymbolID]bool          // [unheldDeclarations]
 	counted      map[inventory.SymbolID]*uses
 	writeOnly    map[inventory.SymbolID]*uses // the write-only kind's subjects
 	falling      *annotationFalls
@@ -158,6 +159,7 @@ func newPass(in *Input) (*pass, error) {
 		a.exempted[in.Exempt[i].ID] = true
 	}
 	if in.Merged != nil {
+		a.unheld = unheldDeclarations(a)
 		a.referenced = referencedSymbols(a)
 		a.counted = writesAndReads(a)
 		a.writeOnly = writeOnlySubjects(a)

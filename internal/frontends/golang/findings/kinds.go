@@ -515,6 +515,39 @@ func Compute(in *Input, emitters map[vocab.Code]Emitter) (Result, error) {
 	return a.compute(emitters)
 }
 
+// Facts is what the graph the Go front end sends reads of one run, from the
+// facts alone: every declaration's shape and spellings, every part and
+// artifact finding, the local declarations and the discarded results. It
+// reads no sweep: in.Sweep and in.Unmarked are ignored.
+func Facts(in *Input) (Result, error) {
+	if in == nil || in.Config == nil {
+		return Result{}, fmt.Errorf("%w: no resolved configuration", errInput)
+	}
+	alone := *in
+	alone.Sweep, alone.Unmarked = nil, nil
+	a, err := newPass(&alone)
+	if err != nil {
+		return Result{}, err
+	}
+	var kinds []vocab.Kind
+	rows := vocabularyKinds()
+	for i := range rows {
+		if partCode(rows[i].Code) || artifactCode(rows[i].Code) {
+			kinds = append(kinds, rows[i])
+		}
+	}
+	found, _, err := a.phase(kinds, Emitters)
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{
+		Shapes: a.shapes(), Parts: partsOf(found), Discarded: a.intra.discarded, Dropped: a.intra.dropped, Locals: a.intra.locals,
+		Unimported: a.unimportedFiles(), Artifacts: artifactsOf(found),
+	}
+	result.Spellings = a.spellings(result.Shapes, result.Unimported)
+	return result, nil
+}
+
 // compute is [Compute] over the facts of p.
 func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
 	findings, skipped, err := in.phase(vocabularyKinds(), emitters)

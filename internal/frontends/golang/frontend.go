@@ -95,11 +95,7 @@ func (*FrontEnd) analyze(ctx context.Context, in *frontend.Input, out graph.Sink
 	if err != nil {
 		return err
 	}
-	swept, err := prepared.Sweep()
-	if err != nil {
-		return err
-	}
-	found, err := swept.Findings(ctx)
+	found, err := prepared.Facts(ctx)
 	if err != nil {
 		return err
 	}
