@@ -76,7 +76,6 @@ type (
 		Options []struct {
 			Option  string `json:"option"`
 			Value   string `json:"value"`
-			Setting string `json:"setting"`
 			Summary string `json:"summary"`
 		} `json:"options"`
 		Products []struct {

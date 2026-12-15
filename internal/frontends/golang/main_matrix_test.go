@@ -610,7 +610,7 @@ func retainedIn(t *testing.T, dir string) []string {
 	t.Helper()
 
 	loaded := loadedOf(t, dir)
-	prepared, err := loaded.Prepare(t.Context(), true)
+	prepared, err := loaded.Prepare(true)
 	if err != nil {
 		t.Fatalf("Prepare(%s) = %v, want the exemptions of the run", dir, err)
 	}

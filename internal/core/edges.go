@@ -55,6 +55,21 @@ func (r *Result) StaleEdges() []string {
 	return out
 }
 
+// edgeSideNodes is every node whose public ref an edges-file entry names
+// on either side.
+func (r *Result) edgeSideNodes() map[int]bool {
+	out := map[int]bool{}
+	for _, en := range r.c.entries {
+		for _, n := range r.refIndex[en.provides] {
+			out[n] = true
+		}
+		for _, n := range r.refIndex[en.usedBy] {
+			out[n] = true
+		}
+	}
+	return out
+}
+
 // linkEntries links each edges-file entry's two sides both ways through one
 // node per entry, at tier exemption. A side no node carries holds the other
 // side whole; it is proven absent, and the entry stale, only when its

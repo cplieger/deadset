@@ -362,7 +362,7 @@ func TestAnalysisOfComputesItsExemptionsUnderTheModeItSweepsIn(t *testing.T) {
 		{production: false, want: string(vocab.EncodingReflection)},
 		{production: true, want: ""},
 	} {
-		prepared, err := loaded.Prepare(t.Context(), test.production)
+		prepared, err := loaded.Prepare(test.production)
 		if err != nil {
 			t.Fatalf("Prepare(production %t) = %v, want the exemptions of the run", test.production, err)
 		}

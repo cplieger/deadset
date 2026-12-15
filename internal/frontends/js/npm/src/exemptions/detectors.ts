@@ -4,7 +4,6 @@
  * retains nothing.
  */
 
-import type { EdgeSide } from "../findings/boundary.ts";
 import type { ResolvedConfig } from "../config.ts";
 import type { Host } from "../host.ts";
 import type { Inventory } from "../inventory.ts";
@@ -53,14 +52,12 @@ export function detection(
   config: ResolvedConfig,
   consumers: readonly string[],
   detectors: Detectors,
-  edges: readonly EdgeSide[],
 ): <Brand>(one: DetectedProject<Brand>) => readonly Exemption[] {
   const disabled = new Set(config.exemptions.disabled);
   const templates = disabled.has("template-field")
     ? { delimiters: config.analysis.template_delimiters, files: [] }
     : readTemplates(host, targetRoot, config.analysis);
   const included = config.analysis.generated_files === "include";
-  const edgeNamed = new Set(edges.map((side) => side.symbol));
   // The open retention asks the checker nothing, so it stands outside the failure scope a
   // detector's walk has: it holds wherever its class runs, whether or not the walk finishes.
   const open = detectors.has("serialization-contract") && !disabled.has("serialization-contract");
@@ -73,7 +70,7 @@ export function detection(
         templates,
         ts: config.ts,
         consumers,
-        ...(included ? {} : { generated, edgeNamed }),
+        ...(included ? {} : { generated }),
       },
       detectors,
       disabled,

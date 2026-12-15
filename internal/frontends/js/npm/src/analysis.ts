@@ -24,8 +24,6 @@ import { loadRun, type LoadedRun } from "./load/load.ts";
 import type { AppliedConvention } from "./entries/conventions.ts";
 import { readSources, type SourceFacts } from "./entries/sources.ts";
 import { readWorkflows, type Workflows } from "./entries/workflow-steps.ts";
-import { readEdgeSides } from "./edges.ts";
-import type { EdgeSide } from "./findings/boundary.ts";
 import {
   bindingsOf,
   distinctBindings,
@@ -339,8 +337,6 @@ interface ReadProject<Extra> {
 /** What a run read of its projects before any sweep: the matrix, its exemptions, and each project's answers. */
 interface ReadRun<Extra> {
   readonly matrix: Matrix;
-  /** Every side of a declared cross-language edge that names a symbol of this language. */
-  readonly edges: readonly EdgeSide[];
   readonly exempt: readonly Exemption[];
   /** Every project's open retention records. */
   readonly opened: readonly Exemption[];
@@ -443,8 +439,7 @@ function readRun<Extra>(
 ): ReadRun<Extra> {
   const targetRoot = scope.target.path;
   const consumers = scope.consumers.map((consumer) => consumer.path);
-  const edges = readEdgeSides(host, targetRoot);
-  const detect = detection(host, targetRoot, config, consumers, detectors, edges);
+  const detect = detection(host, targetRoot, config, consumers, detectors);
   const directories = runDirectories(host, targetRoot, (fileName, text) =>
     engine.parseSourceFile(fileName, text),
   );
@@ -646,7 +641,6 @@ function readRun<Extra>(
   );
   return {
     matrix: matrixOf(projects.map((one) => one.configured)),
-    edges,
     exempt: exemptionsOf(projects.flatMap((one) => one.exempt)),
     opened: projects.flatMap((one) => one.opened),
     unansweredHeld: [
@@ -921,7 +915,6 @@ function emitterInputOver(
         loaded: read.consumers.map((consumer) => consumer.id),
       },
       encapsulated: readManifest(host, targetRoot).declaresExports,
-      edges: read.edges,
       filledOutside: new Set(projects.flatMap((one) => one.filledOutside)),
       possiblyLoaded: new Set(projects.flatMap((one) => one.possiblyLoaded)),
       carriers: {

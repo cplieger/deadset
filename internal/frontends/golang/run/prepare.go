@@ -1,18 +1,15 @@
 package run
 
 import (
-	"context"
 	"os"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/edges"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Prepared is the exemption stage under one mode: one exemption set per
@@ -54,13 +51,8 @@ type Prepared struct {
 // Prepare runs the exemption classes of every configuration under the production
 // mode where production is set and the plain mode otherwise. The classes compute
 // under the mode the sweep runs in: a test that marshals a value is evidence of a use
-// that test makes, which a production sweep does not count. It reads the target's
-// edges document first, and a refused one ends it ([edges.Read]).
-func (l *Loaded) Prepare(ctx context.Context, production bool) (*Prepared, error) {
-	declared, refused := edges.Read(ctx, l.Root)
-	if refused != nil {
-		return nil, refused
-	}
+// that test makes, which a production sweep does not count.
+func (l *Loaded) Prepare(production bool) (*Prepared, error) {
 	p := &Prepared{
 		Loaded: l,
 		Mode: facts.Mode{
@@ -71,10 +63,6 @@ func (l *Loaded) Prepare(ctx context.Context, production bool) (*Prepared, error
 		arriving: make(map[inventory.SymbolID]bool),
 	}
 	options := exemptOptions(&l.req.Config)
-	options.EdgeSides = make(map[string]bool)
-	for _, symbol := range declared.Own(string(vocab.Go)) {
-		options.EdgeSides[symbol] = true
-	}
 	for i := range l.loads.Len() {
 		one, err := l.loads.At(i)
 		if err != nil {

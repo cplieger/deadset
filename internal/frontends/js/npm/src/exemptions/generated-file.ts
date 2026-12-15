@@ -315,9 +315,7 @@ function retentionDetail(fact: GeneratedFact): string {
 }
 
 /**
- * The generated-file detector, recording each file's first line. A declaration a declared
- * edge side names is left to its references, because the edge stands for a use only the
- * other language decides.
+ * The generated-file detector, recording each file's first line.
  */
 export function generatedFile<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
   const generated = input.generated;
@@ -326,7 +324,7 @@ export function generatedFile<Brand>(input: DetectorInput<Brand>): readonly Evid
   }
   return input.held.symbols.flatMap((symbol): Evidence[] => {
     const fact = generated.get(symbol.position.path);
-    return symbol.kind === "file" || fact === undefined || input.edgeNamed?.has(symbol.ref) === true
+    return symbol.kind === "file" || fact === undefined
       ? []
       : [
           {

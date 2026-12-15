@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // Seed kinds: why a seed gives its facts.
@@ -398,6 +399,30 @@ func (r *Result) seedReach(rt root, index int) {
 	}
 }
 
+// seedRoots seeds every root: an observed one gives its facts, a
+// hypothetical one what its node reaches.
+func (r *Result) seedRoots() {
+	named := r.namedByProduction()
+	sides := r.edgeSideNodes()
+	generated := r.c.lookup(graph.Text(string(vocab.GeneratedFile)))
+	for i, rt := range r.c.roots {
+		// An edges-file side stands for a use only the other side's
+		// language decides, so the generated-file class holds none
+		// (exemptions.json, generated-file): its references judge it.
+		if rt.reason == generated && sides[rt.node] {
+			continue
+		}
+		if !rt.hypothetical {
+			r.addSeed(rt.node, rt.gives, rt.tier, rt.reason, seedRoot, i)
+			continue
+		}
+		r.seedReach(rt, i)
+		if named[rt.node] {
+			r.addSeed(rt.node, 1<<factReached, rt.tier, rt.reason, seedRoot, i)
+		}
+	}
+}
+
 // seed lists every seed: the observed roots, the questions' holds, the exact
 // marks, the lost readings' holds, the boundary holds and the configured
 // roots, in the fixed order.
@@ -405,17 +430,7 @@ func (r *Result) seed() {
 	c := r.c
 	held := factSet(1 << factHeld)
 	exemption := tierExemption
-	named := r.namedByProduction()
-	for i, rt := range c.roots {
-		if rt.hypothetical {
-			r.seedReach(rt, i)
-			if named[rt.node] {
-				r.addSeed(rt.node, 1<<factReached, rt.tier, rt.reason, seedRoot, i)
-			}
-		} else {
-			r.addSeed(rt.node, rt.gives, rt.tier, rt.reason, seedRoot, i)
-		}
-	}
+	r.seedRoots()
 	for i, q := range c.questions {
 		for _, n := range r.questionNodes(&q) {
 			r.addSeed(n, held, exemption, q.reason, seedQuestion, i)

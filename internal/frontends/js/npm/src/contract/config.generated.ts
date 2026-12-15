@@ -577,38 +577,6 @@ export const SCOPE_SCHEMA = {
   },
 };
 
-/** The edges document's schema, as the validator reads it. */
-export const EDGES_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["edges"],
-  properties: {
-    description: { type: "string" },
-    edges: {
-      type: "object",
-      propertyNames: { $ref: "#/$defs/edge_identifier" },
-      additionalProperties: {
-        type: "object",
-        additionalProperties: false,
-        required: ["provides", "used_by"],
-        properties: {
-          because: { type: "string" },
-          provides: { $ref: "#/$defs/reference" },
-          used_by: { $ref: "#/$defs/reference" },
-        },
-      },
-    },
-  },
-  $defs: {
-    reference: {
-      type: "string",
-      pattern:
-        "^[a-z][a-z0-9]*://(?:[^\\x00-\\x20\\x7F-\\xA0                　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩#%*]|%[0-9A-F]{2})+#(?:(?:[^\\x00-\\x20\\x7F-\\xA0                　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩'\\[\\]*%]|%[0-9A-F]{2})|'(?:[^'\\\\\\x00-\\x08\\x0A-\\x1F\\x7F-\\x9F؜‎‏‪‫‬‭‮⁦⁧⁨⁩  ]|\\\\['\\\\nr]|\\\\u\\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\\})*'|\\[[^\\]\\x00-\\x20\\x7F-\\xA0                　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩]+\\])*$",
-    },
-    edge_identifier: { type: "string", pattern: "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$" },
-  },
-};
-
 /** The object at settings#/target.kind/oneOf/1. */
 export interface TargetKind2 {
   readonly ts: "application" | "library";

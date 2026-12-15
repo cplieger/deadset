@@ -10,7 +10,6 @@ import (
 	hostfailure "github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/edges"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
@@ -73,13 +72,13 @@ func classed(ctx context.Context, err error) error {
 
 // refused reports an input the Go front end refuses: a configuration its
 // decode refuses, a template directory it cannot read, a matrix no run can
-// analyze, or a malformed ignore file, baseline or edges document.
+// analyze, or a malformed inline suppression.
 func refused(err error) bool {
 	if _, refusal := errors.AsType[*config.Error](err); refusal {
 		return true
 	}
 	return errors.Is(err, exempt.ErrTemplateDir) || errors.Is(err, load.ErrNoConfiguration) || errors.Is(err, matrix.ErrMatrix) ||
-		errors.Is(err, suppress.ErrMalformed) || errors.Is(err, edges.ErrMalformed)
+		errors.Is(err, suppress.ErrMalformed)
 }
 
 func (*FrontEnd) analyze(ctx context.Context, in *frontend.Input, out graph.Sink) error {
@@ -91,7 +90,7 @@ func (*FrontEnd) analyze(ctx context.Context, in *frontend.Input, out graph.Sink
 	if err != nil {
 		return err
 	}
-	prepared, err := loaded.Prepare(ctx, true)
+	prepared, err := loaded.Prepare(true)
 	if err != nil {
 		return err
 	}

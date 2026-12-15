@@ -258,6 +258,26 @@ func TestAnEdgesEntryHoldsEachSideFromTheOther(t *testing.T) {
 	}
 }
 
+// An edges-file side in a generated file is judged by its references: the
+// generated-file class holds no side, and still holds what no side names.
+func TestAGeneratedFileHoldsNoEdgesSide(t *testing.T) {
+	t.Parallel()
+	g := newTF("go", "example.com/m/a", "linux-amd64")
+	other := g.node(pkgA + "#Checksum")
+	side := g.node(pkgA + "#Encode")
+	user := g.node(pkgA + "#user")
+	for _, n := range []uint32{other, side} {
+		g.roots = append(g.roots, graph.Root{Node: n, Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactGenerated}, Reason: g.n(string(vocab.GeneratedFile))})
+	}
+	for _, n := range []uint32{other, side, user} {
+		g.cand(n, "DS1002")
+	}
+	r := solveWith(t, func(c *Core) { c.EdgesEntry("pair", pkgA+"#Encode", pkgA+"#user") }, g)
+	if got, want := publishedRefs(r), []string{pkgA + "#Encode", pkgA + "#user"}; !slices.Equal(got, want) {
+		t.Errorf("published %v, want %v: the dead pair, not the file's other declaration", got, want)
+	}
+}
+
 // An edges-file side is used from outside its package by the other side, so
 // a live export only its own package also uses is not unnecessarily exposed.
 func TestAnEdgesSideIsNoUnnecessaryExport(t *testing.T) {

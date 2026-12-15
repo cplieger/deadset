@@ -1,17 +1,5 @@
 import type { Carriers } from "../exposure.ts";
 
-/** Which side of a declared cross-language edge, as the edges document spells it. */
-export type EdgeSideName = "provides" | "used_by";
-
-/** One side of a declared cross-language edge that names a symbol of this analyzer's language. */
-export interface EdgeSide {
-  /** The edge's identifier, as the edges document spells it. */
-  readonly edge: string;
-  readonly side: EdgeSideName;
-  /** The stable symbol reference the side names. */
-  readonly symbol: string;
-}
-
 /** What the run knows about the code outside the target that can reach its declarations. */
 export interface Boundary {
   readonly consumers: {
@@ -25,8 +13,6 @@ export interface Boundary {
    * import no file the manifest does not name.
    */
   readonly encapsulated: boolean;
-  /** Every side of a declared cross-language edge that names a symbol of this language. */
-  readonly edges: readonly EdgeSide[];
   /** The members a function outside the analysis fills, which it may read unseen. */
   readonly filledOutside?: ReadonlySet<string>;
   /** The files and declarations only a bundler's retry of an import Node leaves unresolved names. */
