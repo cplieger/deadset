@@ -169,7 +169,6 @@ func (d *vocabDocs) versions(w *writer) {
 	w.f("ContractVersion = %q\n", d.contract.ContractVersion)
 	w.f("SchemaVersion = %q\n", d.contract.SchemaVersions[len(d.contract.SchemaVersions)-1])
 	w.f("Prefix = %q\n)\n\n", d.kinds.Prefix)
-	w.f("var schemaVersions = %s\n\n", goStrings(d.contract.SchemaVersions))
 	w.f("// The languages the vocabularies name.\nconst (\n")
 	for i := range d.languages.Languages {
 		l := d.languages.Languages[i].Language

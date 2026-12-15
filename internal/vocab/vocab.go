@@ -299,12 +299,6 @@ func RunClasses() []RunClass {
 	return held
 }
 
-// SchemaVersions returns every report schema version the Contract admits, in
-// ascending order; [SchemaVersion] is the last.
-func SchemaVersions() []string {
-	return slices.Clone(schemaVersions)
-}
-
 // Classes returns the reachability classes, from the most to the least certain.
 func Classes() []Class { return slices.Clone(classValues) }
 

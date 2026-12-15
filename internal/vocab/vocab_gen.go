@@ -9,8 +9,6 @@ const (
 	Prefix          = "DS"
 )
 
-var schemaVersions = []string{"11.0.0"}
-
 // The languages the vocabularies name.
 const (
 	Go    Language = "go"
