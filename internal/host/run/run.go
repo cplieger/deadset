@@ -13,6 +13,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/documents"
 	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/scope"
@@ -57,9 +58,27 @@ type Result struct {
 	// order.
 	Failing []vocab.Subject
 
+	// Unlisted is every finding the core published that a dial or a record
+	// keeps out of Report, in the core's candidate order.
+	Unlisted []Unlisted
+
 	// Omitted is every language the run left out because its front end
 	// found no program of it, in the order they ran.
 	Omitted []Omission
+}
+
+// Unlisted is one finding the core published and the report does not list.
+type Unlisted struct {
+	// By is what keeps it out: the dial or the record kind that withholds
+	// it, as a stale record's message names it.
+	By suppress.Withholding
+
+	Code vocab.Code
+
+	// Ref is the public ref the report would name its subject by.
+	Ref string
+
+	Confidence vocab.Class
 }
 
 // Omission is a language the run left out: its front end found no program.
@@ -95,7 +114,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, failing, err := s.publish()
+	r, failing, unlisted, err := s.publish()
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +123,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 			return nil, err
 		}
 	}
-	return &Result{Report: r, Failing: failing, Omitted: omitted, Core: s.res}, nil
+	return &Result{Report: r, Failing: failing, Unlisted: unlisted, Omitted: omitted, Core: s.res}, nil
 }
 
 // Plan is the plan [Analyze] makes over resolved and declared before it runs

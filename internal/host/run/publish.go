@@ -17,20 +17,47 @@ import (
 // componentPrefix opens every component identifier the report mints.
 const componentPrefix = Product + "/c-"
 
+// What keeps a finding out of the report where no record claims it: a record
+// that holds its subject in the marked view, or one that withholds a root of
+// its component.
+const (
+	heldByRecord     suppress.Withholding = "a record holding its subject"
+	withheldWithRoot suppress.Withholding = "a record withholding its component's root"
+)
+
 // publish decides the ledger over the solved core, assembles the report from
 // the findings no record and no dial withholds, the self-check findings and
-// the front ends' run sections, then reads its verdict and caps it.
-func (s *solved) publish() (*report.Report, []vocab.Subject, error) {
+// the front ends' run sections, then reads its verdict and caps it. It also
+// returns every finding it leaves out, with what withholds it.
+func (s *solved) publish() (*report.Report, []vocab.Subject, []Unlisted, error) {
 	records, would := suppress.FromCore(s.res, s.found, s.withheld, s.external)
 	ledger := suppress.Decide(records, would, &suppress.Dials{Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Held: s.res.Held, Rooted: s.dials.Gated, Unread: s.res.Unread})
 	inEffect, reasons := suppress.Counts(records, ledger)
 	byRecord := s.withheldByRecords()
 	comps := s.res.Components(s.found)
 	a := &assembly{s: s, comps: comps, ids: map[int]string{}}
+	var unlisted []Unlisted
+	at := 0
 	for i := range s.found {
-		if f := &s.found[i]; f.Marked && !f.Folded && s.withheld[i] == "" && !byRecord(i) {
-			a.findings = append(a.findings, a.finding(f))
+		f := &s.found[i]
+		if !f.Published || f.Folded {
+			continue
 		}
+		w := &would[at]
+		at++
+		if f.Marked && s.withheld[i] == "" && !byRecord(i) {
+			a.findings = append(a.findings, a.finding(f))
+			continue
+		}
+		by := ledger.Withholding(w)
+		switch {
+		case by != "":
+		case !f.Marked:
+			by = heldByRecord
+		default:
+			by = withheldWithRoot
+		}
+		unlisted = append(unlisted, Unlisted{By: by, Code: w.Code, Ref: w.Ref, Confidence: w.Confidence})
 	}
 	a.selfChecks()
 	in := s.sections()
@@ -44,12 +71,12 @@ func (s *solved) publish() (*report.Report, []vocab.Subject, error) {
 	}
 	r, err := report.Build(in)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	rebase(r, s.prefix())
 	reporters := &s.req.Resolved.Config.Reporters
 	failing := publish.Finish(r, reporters.FailOn, reporters.MaxFindings, reporters.BySize)
-	return r, failing, nil
+	return r, failing, unlisted, nil
 }
 
 // withheldByRecords is whether a record withholds each finding: the marked

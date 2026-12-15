@@ -86,6 +86,7 @@ type (
 	verbRow struct {
 		Verb      string   `json:"verb"`
 		Summary   string   `json:"summary"`
+		Arguments []string `json:"arguments"`
 		Options   []string `json:"options"`
 		ExitCodes []int    `json:"exit_codes"`
 	}
@@ -347,7 +348,7 @@ func (d *vocabDocs) commandLine(w *writer) error {
 			return fmt.Errorf("contract/cli.json: the orchestrator's verbs: %w", err)
 		}
 		for _, v := range verbs {
-			w.f("{%s, Options: %s},\n", v.common(), goStrings(v.Options))
+			w.f("{%s, Arguments: %s, Options: %s},\n", v.common(), goStrings(v.Arguments), goStrings(v.Options))
 		}
 	}
 	w.f("}\n")

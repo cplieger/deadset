@@ -233,6 +233,14 @@
           "exit_codes": [0, 1, 2, 3]
         },
         {
+          "verb": "explain",
+          "summary": "Analyze every language in scope and say why the declarations one public ref names are live or dead, and which findings report them.",
+          "arguments": ["symbol"],
+          "options": ["target", "scope", "central", "languages", "min-confidence"],
+          "stdout": "explanation",
+          "exit_codes": [0, 2, 3]
+        },
+        {
           "verb": "print-config",
           "summary": "Print the resolved configuration with the provenance of every setting.",
           "arguments": [],

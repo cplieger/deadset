@@ -94,31 +94,9 @@ func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (i
 	if sarifErr := a.checkSARIF(reporters.Formats); sarifErr != nil {
 		return 0, sarifErr
 	}
-	declared, err := readScope(ctx, a.scopePath, root)
+	result, err := a.run(ctx, stderr, &run.Request{Resolved: resolved, Root: root, BaselineWrite: bool(a.baselineWrite)}, a.scopePath)
 	if err != nil {
 		return 0, err
-	}
-	open := a.frontEnds
-	if open == nil {
-		open = defaultFrontEnds
-	}
-	registry, err := open(stderr)
-	if err != nil {
-		return 0, err
-	}
-	governed, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	stop := memory.Start(governed, cancel, memory.Platform())
-	result, err := run.Analyze(governed, &run.Request{
-		Resolved: resolved, Scope: declared, FrontEnds: registry, Root: root, Version: version(),
-		BaselineWrite: bool(a.baselineWrite),
-	})
-	stop()
-	if result != nil {
-		printOmitted(stderr, result.Omitted)
-	}
-	if err != nil {
-		return 0, routed(err)
 	}
 	opts := &render.Options{Template: template, BySize: reporters.BySize}
 	if err := a.write(stdout, root, result.Report, opts, reporters.Formats); err != nil {
@@ -128,6 +106,37 @@ func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (i
 		return 0, failure.Wrap(vocab.RunUnwrittenOutput, err)
 	}
 	return a.verdict(stderr, result.Report, reporters.FailOn), nil
+}
+
+// run runs the analysis req asks for, over the scope document at scopePath
+// and the command's front ends, under the memory governor, and names on
+// stderr what it left out.
+func (c *command) run(ctx context.Context, stderr io.Writer, req *run.Request, scopePath string) (*run.Result, error) {
+	declared, err := readScope(ctx, scopePath, req.Root)
+	if err != nil {
+		return nil, err
+	}
+	open := c.frontEnds
+	if open == nil {
+		open = defaultFrontEnds
+	}
+	registry, err := open(stderr)
+	if err != nil {
+		return nil, err
+	}
+	req.Scope, req.FrontEnds, req.Version = declared, registry, version()
+	governed, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	stop := memory.Start(governed, cancel, memory.Platform())
+	result, err := run.Analyze(governed, req)
+	stop()
+	if result != nil {
+		printOmitted(stderr, result.Omitted)
+	}
+	if err != nil {
+		return nil, routed(err)
+	}
+	return result, nil
 }
 
 // defaultFrontEnds is the front end of every language: Go and proto in this

@@ -29,6 +29,7 @@ type runner func(ctx context.Context, stdout, stderr io.Writer) (int, error)
 // what runs the command line it parsed. Its setting options are config's.
 var binders = map[string]func(c *command, set *flag.FlagSet) runner{
 	"analyze":         (*command).bindAnalyze,
+	"explain":         (*command).bindExplain,
 	"print-config":    (*command).bindPrintConfig,
 	"print-languages": (*command).bindPrintLanguages,
 	"version":         (*command).bindVersion,
@@ -85,8 +86,14 @@ func (c *command) dispatchContext(ctx context.Context, args []string, stdout, st
 	if err := set.Parse(top.Args()[1:]); err != nil {
 		return vocab.ExitUsage
 	}
-	if set.NArg() != 0 {
+	switch want := len(verb.Arguments); {
+	case set.NArg() == want:
+	case want == 0:
 		fmt.Fprintf(stderr, "%s: %s takes no argument, got %q\n", run.Product, verb.Name, set.Arg(0))
+		set.Usage()
+		return vocab.ExitUsage
+	default:
+		fmt.Fprintf(stderr, "%s: %s takes %s, got %d arguments\n", run.Product, verb.Name, spelledArguments(verb.Arguments), set.NArg())
 		set.Usage()
 		return vocab.ExitUsage
 	}
@@ -142,6 +149,9 @@ func verbUsage(verb *vocab.Verb) string {
 		fmt.Fprintf(&line, " [%s]", spelled[i])
 		width = max(width, len(spelled[i]))
 	}
+	if len(verb.Arguments) > 0 {
+		fmt.Fprintf(&line, " %s", spelledArguments(verb.Arguments))
+	}
 	fmt.Fprintf(&text, "%s\n\n%s\n", line.String(), verb.Summary)
 	if len(verb.Options) > 0 {
 		text.WriteString("\noptions:\n")
@@ -151,6 +161,16 @@ func verbUsage(verb *vocab.Verb) string {
 		fmt.Fprintf(&text, "  %-*s  %s\n", width, spelled[i], o.Summary)
 	}
 	return text.String()
+}
+
+// spelledArguments names the arguments a verb takes, as its usage line
+// spells them.
+func spelledArguments(arguments []string) string {
+	spelled := make([]string, len(arguments))
+	for i, argument := range arguments {
+		spelled[i] = strings.ToUpper(argument)
+	}
+	return strings.Join(spelled, " ")
 }
 
 func init() {

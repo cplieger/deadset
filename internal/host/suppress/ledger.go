@@ -107,9 +107,9 @@ func (l *Ledger) Withheld(finding *Finding) bool {
 	return taken
 }
 
-// withholding is what keeps the finding out of the report: its own Withheld,
+// Withholding is what keeps the finding out of the report: its own Withheld,
 // else the record that matched it, empty where nothing does.
-func (l *Ledger) withholding(finding *Finding) Withholding {
+func (l *Ledger) Withholding(finding *Finding) Withholding {
 	if finding.Withheld != "" {
 		return finding.Withheld
 	}

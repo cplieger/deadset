@@ -24,6 +24,15 @@ func (r *Result) Spans(n int) []Span {
 	return out
 }
 
+// Kind is the kind node n's front end declared it with, or empty for a
+// synthetic node.
+func (r *Result) Kind(n int) string {
+	if n >= r.nreal {
+		return ""
+	}
+	return r.c.str[r.c.nodes[n].kind].Value
+}
+
 // Language is the language of node n's fragment.
 func (r *Result) Language(n int) string {
 	return r.c.str[r.c.frags[r.c.nodes[n].frag].language].Value

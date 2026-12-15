@@ -116,7 +116,7 @@ func besideClause(site []Record, would []Finding, ledger *Ledger) string {
 		found := &would[i]
 		if found.Decl != "" && !slices.Contains(named, found.Code) &&
 			slices.ContainsFunc(site, func(r Record) bool { return r.Bound == found.Decl }) {
-			entries = append(entries, beside{code: found.Code, confidence: found.Confidence, withheld: ledger.withholding(found)})
+			entries = append(entries, beside{code: found.Code, confidence: found.Confidence, withheld: ledger.Withholding(found)})
 		}
 	}
 	if len(entries) == 0 {

@@ -16,7 +16,8 @@ func invoke(args []string, stdout, stderr io.Writer) int {
 
 // How a command line reaches a verb: the verbs are cli.json's, every other
 // name is unknown, and a verb refuses an option its row does not list, a
-// request to edit source among them, and an argument.
+// request to edit source among them, and an argument count other than its
+// row's.
 func TestDispatch(t *testing.T) {
 	t.Parallel()
 
@@ -27,9 +28,10 @@ func TestDispatch(t *testing.T) {
 		wantStdout string
 		wantStderr []string
 	}{
-		{name: "no-arguments", wantExit: vocab.ExitUsage, wantStderr: []string{"usage: deadset <command>", "analyze", "print-config", "print-languages", "version"}},
+		{name: "no-arguments", wantExit: vocab.ExitUsage, wantStderr: []string{"usage: deadset <command>", "analyze", "explain", "print-config", "print-languages", "version"}},
 		{name: "unknown-command", args: []string{"frobnicate"}, wantExit: vocab.ExitUsage, wantStderr: []string{`unknown command "frobnicate"`, "usage: deadset <command>"}},
-		{name: "a-verb-cli-json-does-not-list", args: []string{"explain"}, wantExit: vocab.ExitUsage, wantStderr: []string{`unknown command "explain"`}},
+		{name: "a-verb-cli-json-does-not-list", args: []string{"print-roots"}, wantExit: vocab.ExitUsage, wantStderr: []string{`unknown command "print-roots"`}},
+		{name: "explain-refuses-an-option-after-its-argument", args: []string{"explain", "go://example.com/app#spare", "--target=."}, wantExit: vocab.ExitUsage, wantStderr: []string{"explain takes SYMBOL, got 2 arguments", "usage: deadset explain"}},
 		{name: "undefined-flag-before-the-verb", args: []string{"--verbose", "version"}, wantExit: vocab.ExitUsage, wantStderr: []string{"-verbose", "usage: deadset <command>"}},
 		{name: "fix-after-the-verb", args: []string{"analyze", "--fix=true"}, wantExit: vocab.ExitUsage, wantStderr: []string{"-fix", "usage: deadset analyze"}},
 		{name: "fix-before-the-verb", args: []string{"-fix", "analyze"}, wantExit: vocab.ExitUsage, wantStderr: []string{"-fix", "usage: deadset <command>"}},

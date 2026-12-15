@@ -338,12 +338,13 @@ func OptionOf(name string) Option {
 	return options[i]
 }
 
-// Verb is one verb of a product's command line: its closed option list, in
-// cli.json's order, what it writes on standard output and the exit codes it
-// can end with.
+// Verb is one verb of a product's command line: the arguments it takes, its
+// closed option list, in cli.json's order, and the exit codes it can end
+// with.
 type Verb struct {
 	Name      string
 	Summary   string
+	Arguments []string
 	Options   []string
 	ExitCodes []int
 }
@@ -353,7 +354,7 @@ type Verb struct {
 func OrchestratorVerbs() []Verb {
 	held := slices.Clone(orchestratorVerbs)
 	for i := range held {
-		held[i].Options, held[i].ExitCodes = slices.Clone(held[i].Options), slices.Clone(held[i].ExitCodes)
+		held[i].Arguments, held[i].Options, held[i].ExitCodes = slices.Clone(held[i].Arguments), slices.Clone(held[i].Options), slices.Clone(held[i].ExitCodes)
 	}
 	return held
 }

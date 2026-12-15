@@ -7,11 +7,29 @@ This page lists what deadset reads, what it runs and what it writes. It is for a
 | Command | What it does |
 | --- | --- |
 | `deadset analyze` | Runs every analyzer a language in scope needs, merges their reports, prints the result and exits with the verdict |
+| `deadset explain <ref>` | Analyzes as `analyze` does, then prints why the declarations one public ref names are live or dead, and the findings about them |
 | `deadset print-config` | Prints the resolved configuration as JSON and the source of every setting |
 | `deadset print-languages` | Prints, as JSON, the languages a run puts in scope, the analyzers it runs and the languages it leaves out |
 | `deadset version` | Prints the deadset version and the contract version it implements, one to a line |
 
-Each command takes only the options listed for it, and `version` takes none. Any other option, a `--fix` flag among them, and any argument end the run with exit code 2 and print the command's usage text. deadset only reports and never edits a source file.
+Each command takes only the options listed for it, and `version` takes none. `explain` takes one argument, the public ref, after its options; every other command takes none. Any other option, a `--fix` flag among them, and any other argument end the run with exit code 2 and print the command's usage text. deadset only reports and never edits a source file.
+
+## Explaining one symbol
+
+`deadset explain` takes `--target`, `--scope`, `--central`, `--languages` and `--min-confidence`, runs the analysis `analyze` would run with them, and prints on standard output what the one graph says about the public ref its argument names, such as `go://example.com/app#used`:
+
+```text
+symbol: go://example.com/app#used
+answer: live
+declaration: go function at main.go:5:6
+  configurations: linux-amd64
+  holds: reached at caller
+  step: reached at caller by reference, from go://example.com/app#main
+  seed: reached at caller by main
+findings: none
+```
+
+`answer` is `live` when a declaration carrying the ref holds a fact from a caller or an exemption, and `dead` otherwise. Each declaration carrying the ref gets a `declaration` line, its configurations and the facts it holds, then the path that gives it its strongest fact, from the declaration back to the root, exemption or record it starts at. A `step` names the edge's reason, the boundary role it crosses, such as `binds` from a Go declaration generated for a proto field, and the ref it comes from, in whatever language. A `finding` line names each finding the report lists about the ref, and a `withheld` line each one a dial or a record keeps out of the report, with what keeps it out. A ref no declaration of the run carries ends the run with exit code 2 and lists the refs that contain it.
 
 ## Flags of analyze
 
