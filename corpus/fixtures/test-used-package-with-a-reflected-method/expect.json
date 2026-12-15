@@ -1,0 +1,42 @@
+{
+  "name": "test-used-package-with-a-reflected-method",
+  "description": "A Go package only a test imports stays production code only tests use when an exemption holds one of its methods: the encoding package reads the method by name, which states a use no caller the run sees makes, so the package is still reached by tests alone. The function the test calls is reported as test-only use at possible, the method is held, and a function nothing calls is reported as unused at certain.",
+  "rules": [
+    "confidence.21"
+  ],
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "run",
+      "report": "none"
+    },
+    {
+      "symbol": "MarshalJSON",
+      "report": "none"
+    },
+    {
+      "symbol": "Encode",
+      "report": "DS1102",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Spare",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    { "live": "run", "dead": "Encode", "reason": { "root_class": "main" } },
+    { "live": "MarshalJSON", "dead": "Spare", "reason": { "exemption": "encoding-reflection" } }
+  ]
+}

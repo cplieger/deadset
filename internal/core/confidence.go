@@ -210,14 +210,25 @@ func (r *Result) reachedUnits() map[string]bool {
 // nothing of the file.
 const augmentation = "global-augmentation"
 
+// noCaller is each seed reason whose facts reach no unit: a global
+// augmentation, and every exemption class, which states a use the run sees
+// no caller make.
+var noCaller = func() map[string]bool {
+	out := map[string]bool{augmentation: true}
+	for _, c := range vocab.ExemptionClasses() {
+		out[string(c.Name)] = true
+	}
+	return out
+}()
+
 // reachesUnit reports whether node n holds a production fact in the
-// unmarked view that a seed other than a global augmentation's starts.
+// unmarked view that a seed with a caller starts.
 func (r *Result) reachesUnit(n int) bool {
 	for f := range nfacts {
 		if f == factTest || f == factWhole || r.tier[n*nfacts+f] > tierExemption {
 			continue
 		}
-		if r.seedOf(n*nfacts+f) != augmentation {
+		if !noCaller[r.seedOf(n*nfacts+f)] {
 			return true
 		}
 	}

@@ -8,5 +8,6 @@ reachability-only-roots-complete
 test-support-without-test-evidence
 test-used-code-beside-a-dead-root
 test-used-code-beside-a-dead-root-by-default
+test-used-package-with-a-reflected-method
 test-used-production-code-at-possible
 test-used-production-code-through-a-star-re-export
