@@ -492,11 +492,15 @@ func unionKeys(a, b map[string]any) []string {
 // consumer that did not load.
 const confidenceProbable = "probable"
 
+// confidencePossible is the lowest confidence, the one a dropped module gives
+// what it builds against.
+const confidencePossible = "possible"
+
 // confidenceRank is the contract's order of confidence; zero is a value the
 // contract does not name.
 func confidenceRank(v any) int {
 	switch v {
-	case "possible":
+	case confidencePossible:
 		return 1
 	case confidenceProbable:
 		return 2

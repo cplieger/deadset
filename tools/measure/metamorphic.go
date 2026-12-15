@@ -25,11 +25,15 @@ import (
 // The metamorphic checks (each run over a scratch copy of a target the
 // measurement analyzed, by the head side, in the defaults leg).
 const (
-	checkOrder    = "order"    // the configurations and languages reversed: the same report
+	checkOrder    = "order"    // one ordered list of the configuration reversed: the same report bytes
 	checkCaller   = "caller"   // a real caller of a reported declaration: its finding goes, none rises
-	checkUnread   = "unread"   // a target package unreadable: nothing added, none rises
-	checkConsumer = "consumer" // a declared consumer unreadable: what changes is probable, none rises
+	checkUnread   = "unread"   // the sole caller of a live declaration unreadable: the loss shows, nothing added, none rises
+	checkConsumer = "consumer" // a declared consumer unreadable: the loss shows, what changes is probable, none rises
 )
+
+// orderedKeys are the members of analysis an order check reverses, each on
+// its own, so a reversal one key hides another cannot undo.
+var orderedKeys = []string{"configurations", "languages"}
 
 // The files the checks add to a package.
 const (
@@ -49,8 +53,8 @@ type metamorphicResult struct {
 // (the head, or another side to show a failure predates it), and how many
 // checks of each kind one target runs.
 type metamorphic struct {
-	out, repo, side   string
-	callers, packages int
+	out, repo, side, form string
+	callers, packages     int
 }
 
 func cmdMetamorphic(args []string) (int, error) {
@@ -74,6 +78,9 @@ func cmdMetamorphic(args []string) (int, error) {
 		return 1, err
 	}
 	m.repo = root
+	if m.form, err = sideForm(root, m.side); err != nil {
+		return 1, err
+	}
 	targets, err := metamorphicTargets(m.out, *set, *only)
 	if err != nil {
 		return 1, err
@@ -99,10 +106,44 @@ func cmdMetamorphic(args []string) (int, error) {
 	if err := group.Wait(); err != nil {
 		return 1, err
 	}
-	if printResults(results, len(targets)) > 0 {
+	failed := printResults(results, len(targets))
+	if *only == "" {
+		failed += printUnwitnessed(results, *set)
+	}
+	if failed > 0 {
 		return 1, nil
 	}
 	return 0, nil
+}
+
+// printUnwitnessed prints each property of set no result judged as a
+// failure, and returns how many.
+func printUnwitnessed(results []metamorphicResult, set string) int {
+	missing := unwitnessed(results, set)
+	for _, check := range missing {
+		fmt.Printf("%s\t%s\t%s\tno target of the set judges the property\n", verdictFail, check, set)
+	}
+	return len(missing)
+}
+
+// witnessed are the properties each set must judge on some target: a set
+// whose every target leaves a property inapplicable checks nothing of it.
+var witnessed = map[string][]string{
+	setCorpus: {checkOrder + " configurations", checkCaller, checkUnread, checkConsumer},
+	setFleet:  {checkCaller, checkUnread},
+}
+
+// unwitnessed is each property of set no result judged, pass or fail.
+func unwitnessed(results []metamorphicResult, set string) []string {
+	var out []string
+	for _, check := range witnessed[set] {
+		if !slices.ContainsFunc(results, func(r metamorphicResult) bool {
+			return r.check == check && r.verdict != verdictInapplicable
+		}) {
+			out = append(out, check)
+		}
+	}
+	return out
 }
 
 // printResults prints every result that did not pass and the counts, and
@@ -186,13 +227,16 @@ type namedCheck struct {
 
 // checksOf is every check a target's tree and head report admit.
 func (m *metamorphic) checksOf(ctx context.Context, tree *targetTree, target string, report map[string]any) ([]namedCheck, error) {
-	checks := []namedCheck{{name: checkOrder, run: func() (metamorphicResult, error) { return m.orderCheck(ctx, tree, target) }}}
+	var checks []namedCheck
+	for _, key := range orderedKeys {
+		checks = append(checks, namedCheck{name: checkOrder + " " + key, run: func() (metamorphicResult, error) { return m.orderCheck(ctx, tree, target, key) }})
+	}
 	for _, f := range callerCandidates(tree, report, m.callers) {
 		checks = append(checks, namedCheck{name: checkCaller, run: func() (metamorphicResult, error) {
 			return m.callerCheck(ctx, tree, target, report, f)
 		}})
 	}
-	packages, err := goPackages(filepath.Join(tree.root, tree.target), m.packages)
+	packages, err := soleCallers(filepath.Join(tree.root, tree.target), report, m.packages)
 	if err != nil {
 		return nil, err
 	}
@@ -246,55 +290,6 @@ func scratchCopy(ctx context.Context, tree *targetTree) (copied *targetTree, cle
 	return &targetTree{root: copyRoot, target: tree.target, kind: tree.kind}, cleanup, nil
 }
 
-// analyze runs the head side over a copied tree the way run.sh ran it, and
-// returns the published report, nil where the run wrote none.
-func (m *metamorphic) analyze(ctx context.Context, tree *targetTree, target string) (map[string]any, error) {
-	run, err := os.MkdirTemp("", "measure-metamorphic-run-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(run)
-	head := filepath.Join(m.out, m.side)
-	var cmd *exec.Cmd
-	report := filepath.Join(run, "out", "report.json")
-	if tree.kind == setCorpus {
-		options, readErr := os.ReadFile(filepath.Join(tree.root, "options"))
-		if readErr != nil {
-			return nil, readErr
-		}
-		args := []string{"analyze"}
-		for opt := range strings.FieldsSeq(string(options)) {
-			if strings.HasPrefix(opt, "--config=") {
-				opt = "--central=" + filepath.Join(tree.root, "deadset.json")
-			}
-			args = append(args, opt)
-		}
-		args = append(args, "--languages="+target[strings.LastIndexByte(target, '/')+1:],
-			"--run-dir="+filepath.Join(run, "out"), "--formats=text,sarif", "--exit-code=on")
-		cmd = exec.CommandContext(ctx, filepath.Join(head, "bin", "deadset"), args...) //nolint:gosec // the head side's own host
-		cmd.Dir = tree.root
-		cmd.Env = append(os.Environ(), "PATH="+sidePath(head), "GOOS=linux", "GOARCH=amd64")
-	} else {
-		cmd = exec.CommandContext(ctx, filepath.Join(m.repo, "tools", "measure", "ci-steps.sh"), "analyze", //nolint:gosec // this repository's own script
-			"--side", head, "--root", tree.root, "--target", tree.target, "--leg", "defaults", "--out", filepath.Join(run, "out"))
-	}
-	var output bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &output, &output
-	runErr := cmd.Run()
-	data, err := os.ReadFile(report)
-	if errors.Is(err, fs.ErrNotExist) {
-		var exitErr *exec.ExitError
-		if runErr != nil && !errors.As(runErr, &exitErr) {
-			return nil, runErr
-		}
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return decodeObject(data)
-}
-
 // sidePath is the PATH a side runs under, as run.sh builds it.
 func sidePath(side string) string {
 	dirs := []string{filepath.Join(side, "bin"), filepath.Join(side, "js", "bin")}
@@ -317,19 +312,19 @@ func configFile(tree *targetTree) string {
 	return filepath.Join(tree.root, tree.target, "deadset.json")
 }
 
-// orderCheck reverses the configuration's analysis.configurations and
-// analysis.languages, where either names two or more, and requires the same
-// report in both orders.
-func (m *metamorphic) orderCheck(ctx context.Context, tree *targetTree, target string) (metamorphicResult, error) {
+// orderCheck reverses the configuration's analysis member key, where it
+// names two or more, and requires the same report bytes in both orders, or
+// the same refusal.
+func (m *metamorphic) orderCheck(ctx context.Context, tree *targetTree, target, key string) (metamorphicResult, error) {
 	copied, cleanup, err := scratchCopy(ctx, tree)
 	if err != nil {
 		return metamorphicResult{}, err
 	}
 	defer cleanup()
 	path := configFile(copied)
-	config, reordered, err := reversedConfig(path)
-	if err != nil || len(reordered) == 0 {
-		return metamorphicResult{verdict: verdictInapplicable, detail: "no configuration lists an order"}, err
+	config, reversed, err := reversedConfig(path, key)
+	if err != nil || !reversed {
+		return metamorphicResult{verdict: verdictInapplicable, detail: "no configuration lists analysis." + key + " in an order"}, err
 	}
 	before, err := m.analyze(ctx, copied, target)
 	if err != nil {
@@ -343,41 +338,46 @@ func (m *metamorphic) orderCheck(ctx context.Context, tree *targetTree, target s
 	if err != nil {
 		return metamorphicResult{}, err
 	}
-	detail := "reversed analysis." + strings.Join(reordered, " and analysis.")
+	detail := "reversed analysis." + key
 	switch {
-	case before == nil && after == nil:
-		return metamorphicResult{verdict: verdictPass, detail: detail + ": no report in either order"}, nil
-	case before == nil || after == nil:
-		return metamorphicResult{verdict: verdictFail, detail: detail + ": a report in one order only"}, nil
-	case canon(normalizeReport(before)) != canon(normalizeReport(after)):
+	case before.refused() && after.refused() && before.class == after.class:
+		return metamorphicResult{verdict: verdictPass, detail: detail + ": " + before.class + " in both orders"}, nil
+	case before.report == nil || after.report == nil:
+		return metamorphicResult{verdict: verdictFail, detail: fmt.Sprintf("%s: %s before, %s after", detail, outcome(before), outcome(after))}, nil
+	case !sameBytes(before.raw, after.raw):
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": another report"}, nil
 	}
 	return metamorphicResult{verdict: verdictPass, detail: detail}, nil
 }
 
-// reversedConfig is the configuration at path with its analysis.configurations
-// and analysis.languages reversed where either names two or more, and the keys
-// it reversed; no keys where the file is absent.
-func reversedConfig(path string) (config map[string]any, reordered []string, err error) {
+// outcome names what a run gave: a report, or its failure.
+func outcome(a *analysis) string {
+	if a.report != nil {
+		return "a report"
+	}
+	return a.failure()
+}
+
+// reversedConfig is the configuration at path with its analysis member key
+// reversed, and whether it names two or more; false where the file is absent.
+func reversedConfig(path, key string) (config map[string]any, reversed bool, err error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, false, err
 	}
 	config, err = decodeObject(data)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", path, err)
+		return nil, false, fmt.Errorf("%s: %w", path, err)
 	}
-	analysis := asObject(config["analysis"])
-	for _, key := range []string{"configurations", "languages"} {
-		if list, ok := analysis[key].([]any); ok && len(list) >= 2 {
-			slices.Reverse(list)
-			reordered = append(reordered, key)
-		}
+	list, ok := asObject(config["analysis"])[key].([]any)
+	if !ok || len(list) < 2 {
+		return config, false, nil
 	}
-	return config, reordered, nil
+	slices.Reverse(list)
+	return config, true, nil
 }
 
 func writeJSON(path string, v any) error {
@@ -406,7 +406,7 @@ func callerCandidates(tree *targetTree, report map[string]any, n int) []map[stri
 		path, _ := field(asObject(f["position"]), "path").(string)
 		name, _ := field(sym, "name").(string)
 		if f["language"] != "go" || f["fixability"] != fixabilityDeletable || f["test_only"] == true ||
-			!slices.Contains([]any{"function", "var", "const"}, field(sym, "kind")) ||
+			!slices.Contains([]any{"function", "variable", "constant"}, field(sym, "kind")) ||
 			name == "" || name == "_" || name == "init" || name == "main" || strings.Contains(name, ".") {
 			continue
 		}
@@ -489,27 +489,28 @@ func (m *metamorphic) callerCheck(ctx context.Context, tree *targetTree, target 
 		return metamorphicResult{}, err
 	}
 	detail := "a caller of " + ref
-	if after == nil {
-		return metamorphicResult{verdict: verdictFail, detail: detail + ": no report"}, nil
+	if after.report == nil {
+		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + after.failure()}, nil
 	}
-	if slices.ContainsFunc(objects(after["findings"]), func(g map[string]any) bool {
+	if slices.ContainsFunc(objects(after.report["findings"]), func(g map[string]any) bool {
 		path, _ := field(asObject(g["position"]), "path").(string)
 		return filepath.Base(path) == callerFile
 	}) {
 		return metamorphicResult{verdict: verdictInapplicable, detail: detail + ": the added caller is itself reported"}, nil
 	}
-	if problems := judgeCaller(before, after, f); len(problems) > 0 {
+	if problems := judgeCaller(before, after.report, f); len(problems) > 0 {
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + strings.Join(problems, "; ")}, nil
 	}
 	return metamorphicResult{verdict: verdictPass, detail: detail}, nil
 }
 
-// judgeCaller is every way after breaks the caller rule for subject.
+// judgeCaller is every way after breaks the caller rule for subject: any
+// finding of its declaration, by ref whatever its code, stays.
 func judgeCaller(before, after, subject map[string]any) []string {
 	ref := field(asObject(subject["symbol"]), "ref")
 	problems := risen(before, after)
 	for _, f := range objects(after["findings"]) {
-		if field(asObject(f["symbol"]), "ref") == ref && f["code"] == subject["code"] {
+		if field(asObject(f["symbol"]), "ref") == ref {
 			problems = append(problems, "its finding stays")
 		}
 	}
@@ -606,8 +607,11 @@ func breakPackage(ctx context.Context, tree *targetTree, dir string) error {
 	return addFile(ctx, tree, filepath.Join(dir, unreadFile), "package "+pkg+"\n\nvar _ int = \"this package does not type-check\"\n")
 }
 
-// unreadCheck makes one target package unreadable: no finding may be added
-// and none may rise.
+// unreadCheck makes unreadable a package that alone calls some live
+// declaration: the run must show the lost reading (a type-error skip in the
+// package, a dropped module, or a refusal naming a setup failure), add no
+// finding and raise none. A dropped module makes what it builds against
+// possible, so a possible finding it adds is the rule.
 func (m *metamorphic) unreadCheck(ctx context.Context, tree *targetTree, target string, before map[string]any, pkg string) (metamorphicResult, error) {
 	copied, cleanup, err := scratchCopy(ctx, tree)
 	if err != nil {
@@ -627,17 +631,52 @@ func (m *metamorphic) unreadCheck(ctx context.Context, tree *targetTree, target 
 		return metamorphicResult{}, err
 	}
 	detail := "package " + filepath.ToSlash(rel) + " unread"
-	if after == nil {
-		return metamorphicResult{verdict: verdictPass, detail: detail + ": no report"}, nil
+	if after.report == nil {
+		if after.refused() && strings.HasPrefix(after.class, "setup failure: ") {
+			return metamorphicResult{verdict: verdictPass, detail: detail + ": " + after.class}, nil
+		}
+		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + after.failure()}, nil
 	}
-	problems := risen(before, after)
-	for _, f := range added(before, after) {
-		problems = append(problems, "added "+findingKey(f))
+	dropped := newNotes(before, after.report, "module-not-loaded")
+	if !skipped(after.report, unreadFile) && len(dropped) == 0 {
+		return metamorphicResult{verdict: verdictFail, detail: detail + ": the report shows no lost reading"}, nil
+	}
+	problems := risen(before, after.report)
+	for _, f := range added(before, after.report) {
+		if len(dropped) == 0 || f["confidence"] != confidencePossible {
+			problems = append(problems, fmt.Sprintf("added %s at %v", findingKey(f), f["confidence"]))
+		}
 	}
 	if len(problems) > 0 {
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + strings.Join(problems, "; ")}, nil
 	}
 	return metamorphicResult{verdict: verdictPass, detail: detail}, nil
+}
+
+// skipped reports whether report names a type error skipped in a file named
+// base.
+func skipped(report map[string]any, base string) bool {
+	return slices.ContainsFunc(objects(report["type_error_skips"]), func(e map[string]any) bool {
+		p, _ := e["path"].(string)
+		return filepath.Base(filepath.FromSlash(p)) == base
+	})
+}
+
+// newNotes is each note of kind after holds and before does not, by path.
+func newNotes(before, after map[string]any, kind string) []string {
+	had := map[any]bool{}
+	for _, n := range objects(before["notes"]) {
+		if n["kind"] == kind {
+			had[n["path"]] = true
+		}
+	}
+	var out []string
+	for _, n := range objects(after["notes"]) {
+		if n["kind"] == kind && !had[n["path"]] {
+			out = append(out, fmt.Sprint(n["path"]))
+		}
+	}
+	return out
 }
 
 // goConsumers is each Go consumer directory a corpus fixture's scope.json
@@ -674,9 +713,11 @@ func goConsumers(tree *targetTree) ([]string, error) {
 	return out, nil
 }
 
-// consumerCheck makes every package of a declared consumer unreadable: what
+// consumerCheck makes every package of a declared consumer unreadable: the
+// run must show the consumer unloaded, or refuse naming a setup failure; what
 // that adds or changes must be probable (G3's class for the exposed surface
-// of a consumer that did not load), and no finding may rise.
+// of a consumer that did not load) and a name the consumer selects, and no
+// finding may rise.
 func (m *metamorphic) consumerCheck(ctx context.Context, tree *targetTree, target string, before map[string]any, consumer string) (metamorphicResult, error) {
 	copied, cleanup, err := scratchCopy(ctx, tree)
 	if err != nil {
@@ -684,6 +725,10 @@ func (m *metamorphic) consumerCheck(ctx context.Context, tree *targetTree, targe
 	}
 	defer cleanup()
 	rel, err := filepath.Rel(tree.root, consumer)
+	if err != nil {
+		return metamorphicResult{}, err
+	}
+	exposed, err := exposedNames(consumer)
 	if err != nil {
 		return metamorphicResult{}, err
 	}
@@ -701,21 +746,32 @@ func (m *metamorphic) consumerCheck(ctx context.Context, tree *targetTree, targe
 		return metamorphicResult{}, err
 	}
 	detail := "consumer " + filepath.ToSlash(rel) + " unread"
-	if after == nil {
-		return metamorphicResult{verdict: verdictPass, detail: detail + ": no report"}, nil
+	if after.report == nil {
+		if after.refused() && strings.HasPrefix(after.class, "setup failure: ") {
+			return metamorphicResult{verdict: verdictPass, detail: detail + ": " + after.class}, nil
+		}
+		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + after.failure()}, nil
 	}
-	if problems := judgeConsumer(before, after); len(problems) > 0 {
+	if len(objects(asObject(after.report["consumers"])["unavailable"])) == 0 {
+		return metamorphicResult{verdict: verdictFail, detail: detail + ": the report names no unavailable consumer"}, nil
+	}
+	if problems := judgeConsumer(before, after.report, exposed); len(problems) > 0 {
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": " + strings.Join(problems, "; ")}, nil
 	}
 	return metamorphicResult{verdict: verdictPass, detail: detail}, nil
 }
 
-// judgeConsumer is every way after breaks the removed-consumer rule.
-func judgeConsumer(before, after map[string]any) []string {
+// judgeConsumer is every way after breaks the removed-consumer rule: each
+// added or changed finding is exactly probable and its subject a name the
+// consumer selects, and none rises.
+func judgeConsumer(before, after map[string]any, exposed map[string]bool) []string {
 	problems := risen(before, after)
 	for _, f := range added(before, after) {
-		if f["confidence"] != confidenceProbable {
+		switch {
+		case f["confidence"] != confidenceProbable:
 			problems = append(problems, fmt.Sprintf("added %s at %v", findingKey(f), f["confidence"]))
+		case !exposed[selectedName(f)]:
+			problems = append(problems, fmt.Sprintf("added %s, which the consumer does not name", findingKey(f)))
 		}
 	}
 	for _, p := range pairFindings(objects(before["findings"]), objects(after["findings"]), sharedCanon, sharedOrder) {
@@ -726,4 +782,12 @@ func judgeConsumer(before, after map[string]any) []string {
 		}
 	}
 	return problems
+}
+
+// selectedName is the name a consumer selects to reach a finding's subject:
+// the last element of the declaration its ref names.
+func selectedName(f map[string]any) string {
+	ref := fmt.Sprint(field(asObject(f["symbol"]), "ref"))
+	ref = ref[strings.LastIndexByte(ref, '#')+1:]
+	return ref[strings.LastIndexByte(ref, '.')+1:]
 }

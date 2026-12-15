@@ -282,11 +282,21 @@ func TestTheCallerAndConsumerRules(t *testing.T) {
 	if p := judgeCaller(before, report(f("other", "possible", "deletable"), f("new", "possible", "deletable")), subject); len(p) != 0 {
 		t.Fatalf("problems %v, want none for an added finding", p)
 	}
-	if p := judgeConsumer(before, report(f("subject", "probable", "deletable"), f("other", "possible", "deletable"), f("new", "probable", "manual"))); len(p) != 0 {
+	if p := judgeConsumer(before, report(f("subject", "probable", "deletable"), f("other", "possible", "deletable"), f("new", "probable", "manual")), map[string]bool{"subject": true, "new": true}); len(p) != 0 {
 		t.Fatalf("problems %v, want none when what changes is probable", p)
 	}
-	if p := judgeConsumer(before, report(f("subject", "certain", "deletable"), f("other", "possible", "deletable"), f("new", "certain", "manual"))); len(p) != 1 || !strings.Contains(p[0], "at certain") {
+	if p := judgeConsumer(before, report(f("subject", "certain", "deletable"), f("other", "possible", "deletable"), f("new", "certain", "manual")), map[string]bool{"subject": true, "new": true}); len(p) != 1 || !strings.Contains(p[0], "at certain") {
 		t.Fatalf("problems %v, want the certain addition named", p)
+	}
+	if p := judgeConsumer(before, report(f("subject", "certain", "deletable"), f("other", "possible", "deletable"), f("new", "probable", "manual")), map[string]bool{"subject": true}); len(p) != 1 || !strings.Contains(p[0], "does not name") {
+		t.Fatalf("problems %v, want the addition the consumer does not name", p)
+	}
+	// Any finding of the subject's declaration staying breaks the caller
+	// rule, whatever its code.
+	other := report(f("subject", "certain", "deletable"))
+	other["findings"].([]any)[0].(map[string]any)["code"] = "DS1102"
+	if p := judgeCaller(before, other, subject); !slices.Contains(p, "its finding stays") {
+		t.Fatalf("problems %v, want the staying finding of another code named", p)
 	}
 }
 
