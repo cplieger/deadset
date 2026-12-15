@@ -43,7 +43,7 @@ func TestEveryGoldenFrameDecodesAndEncodesBackByteForByte(t *testing.T) {
 	t.Parallel()
 	seen := map[reflect.Type]bool{}
 	for name, frame := range goldens(t) {
-		payload, err := ReadFrame(bytes.NewReader(frame))
+		payload, err := readFrame(bytes.NewReader(frame))
 		if err != nil {
 			t.Errorf("%s: ReadFrame: %v", name, err)
 			continue
@@ -56,7 +56,7 @@ func TestEveryGoldenFrameDecodesAndEncodesBackByteForByte(t *testing.T) {
 		var out bytes.Buffer
 		encoded, err := Encode(record)
 		if err == nil {
-			err = WriteFrame(&out, encoded)
+			err = writeFrame(&out, encoded)
 		}
 		if err != nil {
 			t.Errorf("%s: Encode: %v", name, err)
@@ -78,7 +78,7 @@ func TestTheGoldenStringsKeepTheirForms(t *testing.T) {
 	t.Parallel()
 	frames := goldens(t)
 	strs := func(name string) []graph.Str {
-		payload, err := ReadFrame(bytes.NewReader(frames[name]))
+		payload, err := readFrame(bytes.NewReader(frames[name]))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -86,7 +86,7 @@ func TestTheGoldenStringsKeepTheirForms(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		return record.(*Names).Strings
+		return record.(*namesRecord).Strings
 	}
 	utf16 := strs("names-utf16")
 	if want := (graph.Str{Value: "\x00a\xd8\x00", Form: graph.FormUTF16}); utf16[0] != want {
@@ -130,7 +130,7 @@ func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
 		"a coverage state outside the set": `{"type":"coverage","entries":[{"subject":"a","configuration":"b","state":"partial"}]}`,
 	}
 	for name, payload := range cases {
-		if _, err := Decode([]byte(payload)); !errors.Is(err, ErrRecord) {
+		if _, err := Decode([]byte(payload)); !errors.Is(err, errRecord) {
 			t.Errorf("%s: Decode gives %v, want ErrRecord", name, err)
 		}
 	}
@@ -148,7 +148,7 @@ func TestDecodeRefusesDeepNestingBeforeDecoding(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	_, err := Decode(payload)
 	runtime.ReadMemStats(&after)
-	if !errors.Is(err, ErrRecord) {
+	if !errors.Is(err, errRecord) {
 		t.Fatalf("Decode gives %v, want ErrRecord", err)
 	}
 	if spent := after.TotalAlloc - before.TotalAlloc; spent > 4*MaxFrame {
@@ -166,7 +166,7 @@ func TestDecodeSpendsNoCopyOfANamePerItem(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	_, err := Decode(payload)
 	runtime.ReadMemStats(&after)
-	if !errors.Is(err, ErrRecord) {
+	if !errors.Is(err, errRecord) {
 		t.Fatalf("Decode gives %v, want ErrRecord", err)
 	}
 	if spent := after.TotalAlloc - before.TotalAlloc; spent > 16<<20 {
@@ -179,12 +179,12 @@ func TestDecodeSpendsNoCopyOfANamePerItem(t *testing.T) {
 func TestEncodeWritesANilListAsEmpty(t *testing.T) {
 	t.Parallel()
 	for _, record := range []any{
-		&Failure{Type: "failure", Class: "setup"},
-		&Names{Type: "names"},
-		&FragmentRecord{Type: "fragment", Configurations: []graph.Str{graph.Text("c")}},
-		&InputsPart{Type: "inputs-part"},
-		&NodeRecord{Type: "node"},
-		&Coverage{Type: "coverage", Total: 1},
+		&failureRecord{Type: "failure", Class: "setup"},
+		&namesRecord{Type: "names"},
+		&fragmentRecord{Type: "fragment", Configurations: []graph.Str{graph.Text("c")}},
+		&inputsPartRecord{Type: "inputs-part"},
+		&nodeRecord{Type: "node"},
+		&coverageRecord{Type: "coverage", Total: 1},
 	} {
 		payload, err := Encode(record)
 		if err != nil {
@@ -224,26 +224,26 @@ func TestEverySchemaRecordTypeHasAGoType(t *testing.T) {
 
 func TestReadFrameRefusesAnOversizeOrTruncatedFrame(t *testing.T) {
 	t.Parallel()
-	if _, err := ReadFrame(bytes.NewReader([]byte{0x01, 0x00, 0x00, 0x01})); !errors.Is(err, ErrOversize) {
+	if _, err := readFrame(bytes.NewReader([]byte{0x01, 0x00, 0x00, 0x01})); !errors.Is(err, errOversize) {
 		t.Errorf("a 16 MiB + 1 prefix gives %v, want ErrOversize", err)
 	}
-	if _, err := ReadFrame(bytes.NewReader([]byte{0x00, 0x00})); !errors.Is(err, ErrTruncated) {
+	if _, err := readFrame(bytes.NewReader([]byte{0x00, 0x00})); !errors.Is(err, errTruncated) {
 		t.Errorf("half a prefix gives %v, want ErrTruncated", err)
 	}
-	if _, err := ReadFrame(bytes.NewReader([]byte{0x00, 0x00, 0x00, 0x05, '{'})); !errors.Is(err, ErrTruncated) {
+	if _, err := readFrame(bytes.NewReader([]byte{0x00, 0x00, 0x00, 0x05, '{'})); !errors.Is(err, errTruncated) {
 		t.Errorf("a short payload gives %v, want ErrTruncated", err)
 	}
-	if _, err := ReadFrame(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
+	if _, err := readFrame(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Errorf("an empty stream gives %v, want io.EOF at a frame boundary", err)
 	}
-	if err := WriteFrame(io.Discard, make([]byte, MaxFrame+1)); !errors.Is(err, ErrOversize) {
+	if err := writeFrame(io.Discard, make([]byte, MaxFrame+1)); !errors.Is(err, errOversize) {
 		t.Errorf("writing 16 MiB + 1 gives %v, want ErrOversize", err)
 	}
 	var buf bytes.Buffer
-	if err := WriteFrame(&buf, make([]byte, MaxFrame)); err != nil {
+	if err := writeFrame(&buf, make([]byte, MaxFrame)); err != nil {
 		t.Fatalf("writing exactly 16 MiB: %v", err)
 	}
-	if payload, err := ReadFrame(&buf); err != nil || len(payload) != MaxFrame {
+	if payload, err := readFrame(&buf); err != nil || len(payload) != MaxFrame {
 		t.Errorf("reading exactly 16 MiB gives %d bytes, %v", len(payload), err)
 	}
 }
@@ -257,17 +257,17 @@ func TestAStringTableLargerThanOneFrameTravelsInChunks(t *testing.T) {
 	for i := range table {
 		table[i] = graph.Text(long + string(rune('a'+i)))
 	}
-	if whole, _ := Encode(&Names{Type: "names", Strings: table}); len(whole) <= MaxFrame {
+	if whole, _ := Encode(&namesRecord{Type: "names", Strings: table}); len(whole) <= MaxFrame {
 		t.Fatalf("Setup: the table encodes to %d bytes, want more than one frame", len(whole))
 	}
 	var stream bytes.Buffer
 	for first := 0; first < len(table); first += 8 {
 		end := min(first+8, len(table))
-		payload, err := Encode(&Names{Type: "names", First: uint32(first), Strings: table[first:end]})
+		payload, err := Encode(&namesRecord{Type: "names", First: uint32(first), Strings: table[first:end]})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := WriteFrame(&stream, payload); err != nil {
+		if err := writeFrame(&stream, payload); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -281,7 +281,7 @@ func TestAStringTableLargerThanOneFrameTravelsInChunks(t *testing.T) {
 	}
 	chunks := uint32(0)
 	for {
-		payload, err := ReadFrame(&stream)
+		payload, err := readFrame(&stream)
 		if errors.Is(err, io.EOF) {
 			break
 		}
@@ -292,7 +292,7 @@ func TestAStringTableLargerThanOneFrameTravelsInChunks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		n := record.(*Names)
+		n := record.(*namesRecord)
 		if err := fb.Names(n.First, n.Strings); err != nil {
 			t.Fatal(err)
 		}

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/core"
-	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/frontend/frontendtest"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -32,7 +32,7 @@ func folded(t *testing.T, name string) *core.Core {
 	}
 	c := core.New()
 	b := graph.NewBuilder("go", c.Fold)
-	if err := frontend.Feed(b, payloads); err != nil {
+	if err := frontendtest.Feed(b, payloads); err != nil {
 		t.Fatal(err)
 	}
 	covered, err := b.Covered()

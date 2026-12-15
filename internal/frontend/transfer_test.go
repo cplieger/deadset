@@ -1,4 +1,4 @@
-package frontend
+package frontend_test
 
 import (
 	"bufio"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/frontend/frontendtest"
 	"github.com/cplieger/deadset/v2/internal/graph"
 )
 
@@ -44,7 +46,7 @@ func TestEveryGraphContractFixtureIsACompleteTransfer(t *testing.T) {
 			}
 			var payloads [][]byte
 			lines := bufio.NewScanner(bytes.NewReader(data))
-			lines.Buffer(nil, MaxFrame+1)
+			lines.Buffer(nil, frontend.MaxFrame+1)
 			for lines.Scan() {
 				payloads = append(payloads, slices.Clone(lines.Bytes()))
 			}
@@ -53,7 +55,7 @@ func TestEveryGraphContractFixtureIsACompleteTransfer(t *testing.T) {
 			}
 			var fragments []*graph.Built
 			b := graph.NewBuilder(entry.Name(), func(f *graph.Built) error { fragments = append(fragments, f); return nil })
-			if err := Feed(b, payloads); err != nil {
+			if err := frontendtest.Feed(b, payloads); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := b.Covered(); err != nil {

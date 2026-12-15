@@ -95,8 +95,8 @@ func fakeWorker(mode string) int {
 		mode = "ok"
 	}
 	out := os.Stdout
-	w := NewWriter(out)
-	hello := func(build string) { _ = w.write(&Hello{Type: "hello", Build: build}) }
+	w := newFrameWriter(out)
+	hello := func(build string) { _ = w.write(&helloRecord{Type: "hello", Build: build}) }
 	switch mode {
 	case "ok", "exit1", "after-end":
 		hello(hostIdentity)
@@ -117,7 +117,7 @@ func fakeWorker(mode string) int {
 		_, _ = out.Write([]byte{1, 0, 0, 1})
 	case "unknown":
 		hello(hostIdentity)
-		_ = WriteFrame(out, []byte(`{"type":"cache"}`))
+		_ = writeFrame(out, []byte(`{"type":"cache"}`))
 	case "counts":
 		hello(hostIdentity)
 		sendTransfer(w, graph.Counts{Names: 1, Nodes: 2})
@@ -137,7 +137,7 @@ func fakeWorker(mode string) int {
 		return 1
 	case "failure", "failure-exit0":
 		hello(hostIdentity)
-		_ = w.write(&Failure{Type: "failure", Class: vocab.SetupNoProgram, Lines: []string{"setup failure: no-program: no program here"}})
+		_ = w.write(&failureRecord{Type: "failure", Class: vocab.SetupNoProgram, Lines: []string{"setup failure: no-program: no program here"}})
 		if mode == "failure" {
 			return vocab.ExitFailure
 		}
@@ -169,7 +169,7 @@ func readRequest(r io.Reader) (scope, config []byte, err error) {
 	docs := map[string][]byte{}
 	next := map[string]uint32{}
 	for {
-		payload, err := ReadFrame(r)
+		payload, err := readFrame(r)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -178,9 +178,9 @@ func readRequest(r io.Reader) (scope, config []byte, err error) {
 			return nil, nil, err
 		}
 		switch rec := record.(type) {
-		case *EndRequest:
+		case *endRequestRecord:
 			return docs["scope"], docs["config"], nil
-		case *Request:
+		case *requestRecord:
 			if rec.Index != next[rec.Document] || rec.Index >= rec.Total {
 				return nil, nil, fmt.Errorf("chunk %d of %s out of order", rec.Index, rec.Document)
 			}
@@ -194,7 +194,7 @@ func readRequest(r io.Reader) (scope, config []byte, err error) {
 
 // sendTransfer sends one fragment of one node, closed by counts, then its
 // coverage and end.
-func sendTransfer(w *Writer, counts graph.Counts) {
+func sendTransfer(w graph.Sink, counts graph.Counts) {
 	fb, _ := w.Fragment(&graph.Fragment{
 		Key:            graph.FragmentKey{Language: graph.Text("ts"), Package: graph.Text("a.ts"), Reading: graph.Text("tsconfig.json")},
 		Configurations: []graph.Str{graph.Text("tsconfig.json")},

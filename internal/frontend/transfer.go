@@ -7,91 +7,76 @@ import (
 	"github.com/cplieger/deadset/v2/internal/graph"
 )
 
-// Feed sends each payload's record to sink in order, as a worker's frames
-// arrive. A hello record is skipped; a failure record ends the feed with its
-// class and lines.
-func Feed(sink graph.Sink, payloads [][]byte) error {
-	var fb graph.FragmentBuilder
-	for i, payload := range payloads {
-		record, err := Decode(payload)
-		if err == nil {
-			fb, err = feedOne(sink, fb, record)
-		}
-		if err != nil {
-			return fmt.Errorf("record %d: %w", i+1, err)
-		}
-	}
-	return nil
-}
-
-// feedOne sends one record and returns the fragment open after it.
-func feedOne(sink graph.Sink, fb graph.FragmentBuilder, record any) (graph.FragmentBuilder, error) {
+// Send sends one record [Decode] returned to sink and returns the fragment
+// open after it: a hello record sends nothing, and a failure record ends the
+// transfer with its class and lines.
+func Send(sink graph.Sink, fb graph.FragmentBuilder, record any) (graph.FragmentBuilder, error) {
 	switch r := record.(type) {
-	case *Hello:
+	case *helloRecord:
 		return fb, nil
-	case *Failure:
+	case *failureRecord:
 		return fb, fmt.Errorf("failure %s: %v", r.Class, r.Lines)
-	case *FragmentRecord:
+	case *fragmentRecord:
 		return sink.Fragment(&r.Fragment)
-	case *Coverage:
+	case *coverageRecord:
 		return fb, sink.Coverage(r.Index, r.Total, r.Entries)
-	case *ReportRecord:
+	case *reportRecord:
 		return fb, sink.Report(&r.ReportItem)
-	case *End:
+	case *endRecord:
 		return fb, sink.End()
 	}
 	if fb == nil {
-		return nil, fmt.Errorf("a %T before any fragment", record)
+		return nil, fmt.Errorf("a %s record before any fragment", recordType(record))
 	}
-	return fb, fragmentRecord(fb, record)
+	return fb, sendFragmentRecord(fb, record)
 }
 
-// fragmentRecord sends one record of an open fragment.
-func fragmentRecord(fb graph.FragmentBuilder, record any) error {
+// sendFragmentRecord sends one record of an open fragment.
+func sendFragmentRecord(fb graph.FragmentBuilder, record any) error {
 	switch r := record.(type) {
-	case *Names:
+	case *namesRecord:
 		return fb.Names(r.First, r.Strings)
-	case *InputsPart:
+	case *inputsPartRecord:
 		return fb.InputsPart(&r.InputsPart)
-	case *NodeRecord:
+	case *nodeRecord:
 		return fb.Node(&r.Node)
-	case *EdgeRecord:
+	case *edgeRecord:
 		return fb.Edge(&r.Edge)
-	case *RootRecord:
+	case *rootRecord:
 		return fb.Root(&r.Root)
-	case *CandidateRecord:
+	case *candidateRecord:
 		return fb.Candidate(&r.Candidate)
-	case *QuestionRecord:
+	case *questionRecord:
 		return fb.Question(&r.Question)
-	case *UnreadRecord:
+	case *unreadRecord:
 		return fb.Unread(&r.Unread)
-	case *MarkRecord:
+	case *markRecord:
 		return fb.Mark(&r.Mark)
-	case *NoteRecord:
+	case *noteRecord:
 		return fb.Note(&r.Note)
-	case *Complete:
+	case *completeRecord:
 		return fb.Complete(r.Counts)
 	}
-	return fmt.Errorf("no record %T", record)
+	return fmt.Errorf("no %s record in a fragment", recordType(record))
 }
 
-// Writer writes each record to its writer as one frame, as the host sends a
+// frameWriter writes each record to its writer as one frame, as the host sends a
 // request.
-type Writer struct {
+type frameWriter struct {
 	w   io.Writer
 	err error
 }
 
-// NewWriter is the Writer of w.
-func NewWriter(w io.Writer) *Writer { return &Writer{w: w} }
+// newFrameWriter is the Writer of w.
+func newFrameWriter(w io.Writer) *frameWriter { return &frameWriter{w: w} }
 
-func (w *Writer) write(record any) error {
+func (w *frameWriter) write(record any) error {
 	if w.err != nil {
 		return w.err
 	}
 	payload, err := Encode(record)
 	if err == nil {
-		err = WriteFrame(w.w, payload)
+		err = writeFrame(w.w, payload)
 	}
 	w.err = err
 	return err

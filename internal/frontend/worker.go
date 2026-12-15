@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -201,20 +202,20 @@ func exitOf(state *os.ProcessState, err error) error {
 
 // writeRequest writes in's request on stdin and closes it.
 func writeRequest(stdin io.WriteCloser, in *Input) error {
-	enc := NewWriter(stdin)
+	enc := newFrameWriter(stdin)
 	for _, doc := range []struct {
 		name string
 		text []byte
 	}{{"scope", in.Scope}, {"config", in.Config}} {
 		chunks := chunked(string(doc.text))
 		for i, text := range chunks {
-			if err := enc.write(&Request{Type: "request", Document: doc.name, Text: text, Index: uint32(i), Total: uint32(len(chunks))}); err != nil { //nolint:gosec // a request is far below 2^31 chunks
+			if err := enc.write(&requestRecord{Type: "request", Document: doc.name, Text: text, Index: uint32(i), Total: uint32(len(chunks))}); err != nil { //nolint:gosec // a request is far below 2^31 chunks
 				_ = stdin.Close()
 				return err
 			}
 		}
 	}
-	err := enc.write(&EndRequest{Type: "end-request"})
+	err := enc.write(&endRequestRecord{Type: "end-request"})
 	return errors.Join(err, stdin.Close())
 }
 
@@ -239,7 +240,7 @@ type transfer struct {
 	sink    graph.Sink
 	fb      graph.FragmentBuilder
 	version error
-	relayed *Failure
+	relayed *failureRecord
 	open    string
 	last    string
 	hello   bool
@@ -249,7 +250,7 @@ type transfer struct {
 // read decodes every frame of r into the sink, up to the end of r.
 func (t *transfer) read(r io.Reader) error {
 	for {
-		payload, err := ReadFrame(r)
+		payload, err := readFrame(r)
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
@@ -270,7 +271,7 @@ func (t *transfer) read(r io.Reader) error {
 }
 
 func (t *transfer) record(record any) error {
-	if h, ok := record.(*Hello); ok && !t.hello {
+	if h, ok := record.(*helloRecord); ok && !t.hello {
 		t.hello = true
 		if h.Build != t.w.Identity {
 			t.version = failure.Wrap(vocab.RunFrontendVersion, fmt.Errorf("the worker %s of language %s is the build %q and deadset is %q; %s",
@@ -284,25 +285,26 @@ func (t *transfer) record(record any) error {
 	}
 	var err error
 	switch r := record.(type) {
-	case *Hello, *Request, *EndRequest:
+	case *helloRecord, *requestRecord, *endRequestRecord:
 		return fmt.Errorf("a %s record in a transfer", recordType(record))
-	case *Failure:
+	case *failureRecord:
 		t.relayed = r
 		return nil
-	case *FragmentRecord:
+	case *fragmentRecord:
 		t.open = r.Key.Package.Value + " (" + r.Key.Reading.Value + ")"
-	case *End:
+	case *endRecord:
 		t.ended = true
 	}
-	t.fb, err = feedOne(t.sink, t.fb, record)
-	if _, closed := record.(*Complete); closed && err == nil {
+	t.fb, err = Send(t.sink, t.fb, record)
+	if _, closed := record.(*completeRecord); closed && err == nil {
 		t.last = t.open
 	}
 	return err
 }
 
+// recordType is the type member of a record [Decode] returned.
 func recordType(record any) string {
-	return strings.TrimPrefix(fmt.Sprintf("%T", record), "*frontend.")
+	return reflect.ValueOf(record).Elem().FieldByName("Type").String()
 }
 
 // relay is the run's failure from the worker's failure record: its lines in
