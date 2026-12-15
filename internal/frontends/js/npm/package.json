@@ -35,7 +35,7 @@
     "vitestShards": 3
   },
   "dependencies": {
-    "@typescript/native": "npm:typescript@7.1.0-dev.20261130.1"
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261202.1"
   },
   "overrides": {
     "minimatch": "^11.0.12",
