@@ -359,17 +359,17 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 }
 
 // TestAPlantedCommandLineEditReachesTheVocabulary proves the command line's
-// generated handles move with their sources: an analyzer verb's option list,
+// generated handles move with their sources: a verb's option list,
 // a kind of value an option takes, and a choice a setting's schema lists.
 func TestAPlantedCommandLineEditReachesTheVocabulary(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, old, planted, file, want string
 	}{
 		{
-			name: "an analyzer verb's option", path: "contract/cli.json",
-			old:     `"go": ["target", "config", "central", "min-confidence"],`,
-			planted: `"go": ["target", "config", "central", "min-confidence", "sort"],`,
-			file:    "internal/vocab/vocab_gen.go", want: `Go: []string{"target", "config", "central", "min-confidence", "sort"}`,
+			name: "a verb's option", path: "contract/cli.json",
+			old:     `"options": ["target", "scope", "central", "languages"]`,
+			planted: `"options": ["target", "scope", "central", "languages", "sort"]`,
+			file:    "internal/vocab/vocab_gen.go", want: `Options: []string{"target", "scope", "central", "languages", "sort"}`,
 		},
 		{
 			name: "a kind of value", path: "contract/cli.json",

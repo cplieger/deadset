@@ -37,7 +37,7 @@ interface SpelledDetails {
 }
 
 /** Where one declaration is written, its last line no earlier than its first. */
-export function positionOf(symbol: InventorySymbol): SpanPosition {
+function positionOf(symbol: InventorySymbol): SpanPosition {
   return { ...symbol.position, endLine: Math.max(symbol.position.line, symbol.endLine) };
 }
 

@@ -110,7 +110,6 @@ type LanguageRow struct {
 	IdentitySource     IdentitySource
 	Language           Language
 	Name               string
-	Scheme             string
 	Runner             string
 	Analyzer           string
 	Markers            []string

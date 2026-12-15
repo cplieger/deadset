@@ -5,7 +5,7 @@ import type { InventorySymbol } from "../src/inventory.ts";
 import { readRunOf, type ReadBy } from "./host.ts";
 
 /** One declaration the host reports dead, by its id in the run's graph. */
-export interface Dead {
+interface Dead {
   readonly id: string;
   readonly code: string;
   readonly relation: Finding["liveness_relation"];

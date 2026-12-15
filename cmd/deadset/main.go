@@ -137,7 +137,7 @@ func verbUsage(verb *vocab.Verb) string {
 	width := 0
 	spelled := make([]string, len(verb.Options))
 	for i, name := range verb.Options {
-		o, _ := vocab.OptionOf(name)
+		o := vocab.OptionOf(name)
 		spelled[i] = "--" + o.Name + "=" + strings.ToUpper(string(o.Value))
 		fmt.Fprintf(&line, " [%s]", spelled[i])
 		width = max(width, len(spelled[i]))
@@ -147,7 +147,7 @@ func verbUsage(verb *vocab.Verb) string {
 		text.WriteString("\noptions:\n")
 	}
 	for i, name := range verb.Options {
-		o, _ := vocab.OptionOf(name)
+		o := vocab.OptionOf(name)
 		fmt.Fprintf(&text, "  %-*s  %s\n", width, spelled[i], o.Summary)
 	}
 	return text.String()

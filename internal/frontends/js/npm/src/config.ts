@@ -17,7 +17,6 @@ export type LifecycleContract = ResolvedConfig["ts"]["lifecycle_contracts"][numb
 export type BuildConfiguration = ResolvedConfig["analysis"]["configurations"][number];
 export type ProjectConfiguration = Extract<BuildConfiguration, { readonly project: string }>;
 export type TemplateDelimiters = ResolvedConfig["analysis"]["template_delimiters"];
-export type Cascade = ResolvedConfig["reporters"]["cascade"];
 
 /** The kind a target kind setting gives this analyzer's declarations. */
 export function kindOf(kind: ResolvedConfig["target"]["kind"]): TargetKind {

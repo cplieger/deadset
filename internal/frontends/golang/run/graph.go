@@ -38,6 +38,7 @@ const (
 	rowNameLiteral   = "name-literal"
 	generatedClass   = "generated-file"
 	reasonBinding    = "binding"
+	reasonSchemaRead = "schema-read"
 	protoProtocol    = "proto"
 	classObscured    = "obscured"
 	classLeftOut     = "left-out"
@@ -154,6 +155,7 @@ type emission struct {
 	supports     map[inventory.SymbolID][]string
 	bound        [][]facts.Binding
 	capped       []map[inventory.SymbolID]facts.Cap
+	reads        [][]facts.SchemaRead
 	unseenBy     []unseenCode
 	modules      []string
 	nconfig      int
@@ -263,6 +265,7 @@ func (e *emission) collect() error {
 		}
 		e.bound = append(e.bound, one.Facts.Bindings())
 		e.capped = append(e.capped, one.Facts.Caps())
+		e.reads = append(e.reads, one.Facts.SchemaReads())
 		e.unseenBy = append(e.unseenBy, unseenOf(one.Result, scope.RootOf(e.f.Root)))
 	}
 	m := e.m
@@ -281,6 +284,7 @@ func (e *emission) collect() error {
 		e.number(fo)
 	}
 	e.references()
+	e.schemaReads()
 	e.rootsOf()
 	e.exemptions()
 	e.capsOf()
@@ -658,6 +662,31 @@ func (e *emission) references() {
 			if from != nil && to != nil {
 				from.add(&graph.Edge{From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: from.names.of(reasonUncalled)})
 			}
+		}
+	}
+}
+
+// schemaReads writes each read a hand-written serializer call, enum name
+// conversion or oneof read telling no member apart makes without naming the
+// declaration it reads (bindings.14, bindings.15): an edge from the
+// production declaration holding the call, or a root where a loaded
+// consumer's production code makes it. A test file's read holds nothing.
+func (e *emission) schemaReads() {
+	for c := range min(len(e.reads), e.nconfig) {
+		for _, r := range e.reads[c] {
+			to, ti := e.at(r.To, c)
+			if to == nil {
+				continue
+			}
+			if r.From == "" {
+				to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: to.names.of(reasonConsumer)})
+				continue
+			}
+			from, fi := e.at(r.From, c)
+			if from == nil || e.m.Symbols[fi].InTestFile {
+				continue
+			}
+			from.add(&graph.Edge{From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseRead, Tier: graph.TierCaller, Reason: from.names.of(reasonSchemaRead)})
 		}
 	}
 }

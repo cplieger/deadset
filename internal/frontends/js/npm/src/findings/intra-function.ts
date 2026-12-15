@@ -134,7 +134,7 @@ function reported(
 }
 
 /** One part the inside-functions family reports, with what its finding needs. */
-export interface ReportedPart {
+interface ReportedPart {
   readonly part: PartFact;
   readonly code: string;
   readonly declaration: InventorySymbol;
@@ -200,7 +200,7 @@ function rootedIds(input: EmitterInput): ReadonlySet<string> {
  * The declarations whose callers the run may not see: each a root names, and each an
  * outside importer can name where the run's consumers are not all declared and loaded.
  */
-export function callersUnknown(input: EmitterInput): ReadonlySet<string> {
+function callersUnknown(input: EmitterInput): ReadonlySet<string> {
   const unknown = new Set(rootedIds(input));
   const { declared, loaded } = input.boundary.consumers;
   const closed = input.config.consumers.complete && declared.every((id) => loaded.includes(id));

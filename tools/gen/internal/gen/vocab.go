@@ -83,10 +83,6 @@ type (
 			Role  string          `json:"role"`
 			Verbs json.RawMessage `json:"verbs"`
 		} `json:"products"`
-		AnalyzerVerbs []struct {
-			Options map[string][]string `json:"options"`
-			verbRow
-		} `json:"analyzer_verbs"`
 	}
 	verbRow struct {
 		Verb      string   `json:"verb"`
@@ -174,14 +170,12 @@ func (d *vocabDocs) versions(w *writer) {
 	w.f("SchemaVersion = %q\n", d.contract.SchemaVersions[len(d.contract.SchemaVersions)-1])
 	w.f("Prefix = %q\n)\n\n", d.kinds.Prefix)
 	w.f("var schemaVersions = %s\n\n", goStrings(d.contract.SchemaVersions))
-	ids := make([]string, 0, len(d.languages.Languages))
 	w.f("// The languages the vocabularies name.\nconst (\n")
 	for i := range d.languages.Languages {
 		l := d.languages.Languages[i].Language
-		ids = append(ids, l)
 		w.f("%s Language = %q\n", languageIdent(l), l)
 	}
-	w.f(")\n\nvar languages = %s\n\n", goConsts("Language", ids, languageIdent))
+	w.f(")\n\n")
 	writeConsts(w.f, "subjects a finding is about", "Subject", "Subject", d.kinds.Subjects, ident)
 	w.f("var remedies = []Remedy{\n")
 	for _, r := range d.kinds.Remedies {
@@ -244,7 +238,7 @@ func (d *vocabDocs) kindRow(w *writer, k *kindDoc) error {
 	if details != "" {
 		w.f("Details: %s,\n", details)
 	}
-	w.f("DefaultEnabled: %t,\nDefaultSeverity: %s,\nMaxClass: %s,\nFixability: %s,\n", k.DefaultEnabled, ident(k.DefaultSeverity), ident(k.MaxClass), ident(k.Fixability))
+	w.f("DefaultSeverity: %s,\nMaxClass: %s,\nFixability: %s,\n", ident(k.DefaultSeverity), ident(k.MaxClass), ident(k.Fixability))
 	if len(k.FindingFixability) > 0 {
 		w.f("FindingFixabilities: %s,\n", goConsts("Fixability", k.FindingFixability, ident))
 	}
@@ -342,7 +336,7 @@ func (d *vocabDocs) commandLine(w *writer) error {
 	}
 	w.f(")\n\nvar options = []Option{\n")
 	for _, o := range d.cli.Options {
-		w.f("{Name: %q, Value: OptionValue%s, Setting: %q, Summary: %q},\n", o.Option, ident(o.Value), o.Setting, o.Summary)
+		w.f("{Name: %q, Value: OptionValue%s, Summary: %q},\n", o.Option, ident(o.Value), o.Summary)
 	}
 	w.f("}\n\nvar orchestratorVerbs = []Verb{\n")
 	for _, p := range d.cli.Products {
@@ -356,14 +350,6 @@ func (d *vocabDocs) commandLine(w *writer) error {
 		for _, v := range verbs {
 			w.f("{%s, Options: %s},\n", v.common(), goStrings(v.Options))
 		}
-	}
-	w.f("}\n\nvar analyzerVerbs = []analyzerVerb{\n")
-	for _, v := range d.cli.AnalyzerVerbs {
-		w.f("{Verb: Verb{%s}, Options: map[Language][]string{", v.common())
-		for _, l := range sortedKeys(v.Options) {
-			w.f("%s: %s, ", languageIdent(l), goStrings(v.Options[l]))
-		}
-		w.f("}},\n")
 	}
 	w.f("}\n")
 	return nil

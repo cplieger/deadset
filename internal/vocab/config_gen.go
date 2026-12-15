@@ -11,7 +11,6 @@ var languageRows = []LanguageRow{
 	{
 		Language:           Go,
 		Name:               "Go",
-		Scheme:             "go",
 		Runner:             "process",
 		Analyzer:           "deadset-go",
 		Markers:            []string{"go.mod"},
@@ -25,7 +24,6 @@ var languageRows = []LanguageRow{
 	{
 		Language:           TS,
 		Name:               "TypeScript",
-		Scheme:             "ts",
 		Runner:             "process",
 		Analyzer:           "deadset-ts",
 		Markers:            []string{"tsconfig*.json", "jsconfig*.json"},
@@ -39,7 +37,6 @@ var languageRows = []LanguageRow{
 	{
 		Language:           Proto,
 		Name:               "Protocol Buffers",
-		Scheme:             "proto",
 		Runner:             "in-process",
 		Analyzer:           "deadset-proto",
 		Markers:            []string{"buf.yaml", "buf.work.yaml"},

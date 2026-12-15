@@ -575,7 +575,7 @@ func (c *configContext) configVocab(rows []configKey, maxBytes *value) ([]byte, 
 	w.f("var languageRows = []LanguageRow{\n")
 	for i := range c.languages.Languages {
 		l := &c.languages.Languages[i]
-		w.f("{\nLanguage: %s,\nName: %q,\nScheme: %q,\nRunner: %q,\nAnalyzer: %q,\n", languageIdent(l.Language), l.Name, l.Scheme, l.Runner, l.Analyzer)
+		w.f("{\nLanguage: %s,\nName: %q,\nRunner: %q,\nAnalyzer: %q,\n", languageIdent(l.Language), l.Name, l.Runner, l.Analyzer)
 		w.f("Markers: %s,\nExtensions: %s,\nSkippedFiles: %s,\nSkippedDirectories: %s,\nWorkspaceFiles: %s,\n",
 			goStrings(l.Markers), goStrings(l.Extensions), goStrings(l.SkippedFiles), goStrings(l.SkippedDirectories), goStrings(l.WorkspaceFiles))
 		w.f("IdentitySource: IdentitySource{File: %q, Field: %q},\nTakesTargetKind: %t,\n},\n",

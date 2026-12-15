@@ -119,7 +119,7 @@ export interface Edge {
  * made each; `consumerTest` counts the test references a loaded consumer's test files made,
  * which a mode may class as production (`sweep.ts` `countedRefs`).
  */
-export interface Counts {
+interface Counts {
   readonly production: number;
   readonly test: number;
   readonly consumerTest: number;

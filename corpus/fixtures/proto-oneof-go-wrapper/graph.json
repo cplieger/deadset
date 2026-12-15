@@ -162,6 +162,54 @@
         "reason": "reference"
       },
       {
+        "from": "go://example.com/target#set",
+        "to": "go://example.com/target/gen/v1#Probe_A",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#set",
+        "to": "go://example.com/target/gen/v1#Probe_A.A",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#set",
+        "to": "go://example.com/target/gen/v1#Probe_A_case",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#set",
+        "to": "go://example.com/target/gen/v1#Probe_B",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#set",
+        "to": "go://example.com/target/gen/v1#Probe_B.B",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#set",
+        "to": "go://example.com/target/gen/v1#Probe_B_case",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
         "from": "go://example.com/target#waiting",
         "to": "go://example.com/target/gen/v1#Outcome",
         "kind": "requires",

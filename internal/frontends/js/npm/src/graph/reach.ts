@@ -21,7 +21,7 @@ export interface Network {
 }
 
 /** The step a walk first reached one node by. */
-export type Step<Origin> =
+type Step<Origin> =
   | { readonly k: "seed"; readonly origin: Origin }
   | { readonly k: "reference"; readonly from: number; readonly edge: Edge }
   | { readonly k: "export"; readonly from: number; readonly edge: Edge };
@@ -52,7 +52,7 @@ export interface Walk<Origin> {
 }
 
 /** What one walk reached, how, and which gates opened. */
-export interface Walked<Origin> {
+interface Walked<Origin> {
   readonly reached: readonly boolean[];
   /** Per node, whether code the analysis does not see may use it, in either tier. */
   readonly used: readonly boolean[];

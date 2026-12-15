@@ -13,9 +13,25 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target/gen/v1#Envelope.Item",
         "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Envelope.Item",
+        "kind": "runtime",
         "use": "write",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Envelope.Label",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
       },
       {
         "from": "go://example.com/target#main",
@@ -37,9 +53,25 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target/gen/v1#Item.Number",
         "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Item.Number",
+        "kind": "runtime",
         "use": "write",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/gen/v1#Item.Text",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "schema-read"
       },
       {
         "from": "go://example.com/target#main",

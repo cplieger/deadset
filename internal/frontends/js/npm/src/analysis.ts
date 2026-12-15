@@ -703,24 +703,6 @@ function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
   };
 }
 
-/**
- * The merged reference graph of the run the scope and the configuration describe, with
- * the exemption records its detectors found: what the graph transfer restates.
- */
-export function runGraph(
-  engine: Engine,
-  host: Host,
-  scope: Scope,
-  config: ResolvedConfig,
-  mode: Mode,
-  detectors: Detectors = DETECTORS,
-): RunGraph {
-  return runGraphOf(
-    readRun(engine, host, scope, config, mode, detectors, () => undefined),
-    mode,
-  );
-}
-
 /** What each project contributes to the facts the graph transfer reads beside the graph. */
 interface EmitterExtra {
   readonly deprecation: Deprecation;
@@ -979,7 +961,7 @@ function unmappedEverywhere(
 }
 
 /** One project of a run: the name the run gives it and the file it was opened from. */
-export interface RunProject {
+interface RunProject {
   readonly id: string;
   /** The compiler configuration file, absolute. */
   readonly configFile: string;

@@ -110,7 +110,6 @@ type Kind struct {
 	DerivedFrom         []Code
 	FindingFixabilities []Fixability
 	HoldsLive           bool
-	DefaultEnabled      bool
 	Fixed               bool
 }
 
@@ -306,9 +305,6 @@ func SchemaVersions() []string {
 	return slices.Clone(schemaVersions)
 }
 
-// Languages returns every language the vocabularies name, in their order.
-func Languages() []Language { return slices.Clone(languages) }
-
 // Classes returns the reachability classes, from the most to the least certain.
 func Classes() []Class { return slices.Clone(classValues) }
 
@@ -325,23 +321,21 @@ func SymbolKinds() []string { return slices.Clone(symbolKindOrder) }
 type OptionValue string
 
 // Option is one command-line option of cli.json: its name, spelled after
-// "--", the kind of value it takes, the setting it supplies or "", and what it
-// does.
+// "--", the kind of value it takes and what it does.
 type Option struct {
 	Name    string
 	Value   OptionValue
-	Setting string
 	Summary string
 }
 
-// OptionOf returns the option of one name, and false for one cli.json does
-// not declare.
-func OptionOf(name string) (Option, bool) {
+// OptionOf returns the option of one name, the zero Option for one cli.json
+// does not declare.
+func OptionOf(name string) Option {
 	i := slices.IndexFunc(options, func(o Option) bool { return o.Name == name })
 	if i < 0 {
-		return Option{}, false
+		return Option{}
 	}
-	return options[i], true
+	return options[i]
 }
 
 // Verb is one verb of a product's command line: its closed option list, in
@@ -360,29 +354,6 @@ func OrchestratorVerbs() []Verb {
 	held := slices.Clone(orchestratorVerbs)
 	for i := range held {
 		held[i].Options, held[i].ExitCodes = slices.Clone(held[i].Options), slices.Clone(held[i].ExitCodes)
-	}
-	return held
-}
-
-// analyzerVerb is one row of cli.json's analyzer verbs: a verb with the closed
-// option list of each language's analyzer that serves it.
-type analyzerVerb struct {
-	Options map[Language][]string
-	Verb
-}
-
-// AnalyzerVerbs returns every verb the analyzer of one language serves, in
-// cli.json's order, each with that analyzer's option list.
-func AnalyzerVerbs(language Language) []Verb {
-	var held []Verb
-	for i := range analyzerVerbs {
-		options, served := analyzerVerbs[i].Options[language]
-		if !served {
-			continue
-		}
-		verb := analyzerVerbs[i].Verb
-		verb.Options, verb.ExitCodes = slices.Clone(options), slices.Clone(verb.ExitCodes)
-		held = append(held, verb)
 	}
 	return held
 }

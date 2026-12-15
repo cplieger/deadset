@@ -3,8 +3,10 @@ import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { readRunOf, type ReadRun } from "../__test-helpers__/host.ts";
-import type { Cascade } from "./config.ts";
+import type { ResolvedConfig } from "./config.ts";
 import { openEngine, type Engine } from "./session.ts";
+
+type Cascade = ResolvedConfig["reporters"]["cascade"];
 
 /**
  * A library whose findings depend on every kind of answer the analysis asks for:

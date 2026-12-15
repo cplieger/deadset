@@ -40,7 +40,7 @@ declare module "vitest" {
 }
 
 /** How one target is analyzed: under which configuration document, beside which consumers. */
-export interface AnalyzedBy extends Serialization {
+interface AnalyzedBy extends Serialization {
   /** The configuration document, the target's own `deadset.json` when absent. */
   readonly document?: string;
   /** The consumer directories loaded beside the target, none by default. */
