@@ -550,9 +550,7 @@ func (s *enumGroupScan) exemptions(production, full map[*egConst]*egRetained) ([
 		}
 		e.Class, e.Detail = string(vocab.EnumGroup), r.detail
 		if c.local {
-			if err := s.local(c, &e); err != nil {
-				return nil, err
-			}
+			s.local(c, &e)
 			continue
 		}
 		e.ID = c.id
@@ -563,21 +561,16 @@ func (s *enumGroupScan) exemptions(production, full map[*egConst]*egRetained) ([
 
 // local keeps the retention of one constant a function body declares, where the
 // run's mode holds its evidence.
-func (s *enumGroupScan) local(c *egConst, e *Exemption) error {
+func (s *enumGroupScan) local(c *egConst, e *Exemption) {
 	if !holdsInMode(e, s.in.Mode) {
-		return nil
+		return
 	}
 	holder, held := s.in.Resolve.Holder(c.at)
 	if !held {
-		return nil
-	}
-	at, err := s.in.Resolve.Render(c.at)
-	if err != nil {
-		return err
+		return
 	}
 	e.ID = holder
-	s.in.locals = append(s.in.locals, RetainedLocal{Exemption: *e, Declared: s.in.offsetOf(c.at), At: at})
-	return nil
+	s.in.locals = append(s.in.locals, RetainedLocal{Exemption: *e, Declared: s.in.offsetOf(c.at)})
 }
 
 // render is the exemption one site records, without its symbol.

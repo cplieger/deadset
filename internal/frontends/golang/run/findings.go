@@ -22,17 +22,6 @@ type Findings struct {
 
 // input is everything a kind reads.
 func (s *Swept) input() (*findings.Input, error) {
-	generated := make(map[string]bool)
-	for i := range s.loads.Len() {
-		one, err := s.loads.At(i)
-		if err != nil {
-			return nil, err
-		}
-		all := one.Facts.Generated()
-		for i := range all {
-			generated[all[i].Path] = true
-		}
-	}
 	modules, err := s.moduleFiles()
 	if err != nil {
 		return nil, err
@@ -45,7 +34,6 @@ func (s *Swept) input() (*findings.Input, error) {
 		TestEvidence:   s.testEvidence,
 		Arriving:       s.arriving,
 		RetainedLocals: retainedLocals(s.Locals),
-		Generated:      func(path string) bool { return generated[path] },
 		TypeErrorSkips: s.TypeErrorSkips,
 		Root:           s.Root,
 		Modules:        modules,

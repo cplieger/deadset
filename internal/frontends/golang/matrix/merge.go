@@ -38,11 +38,10 @@ type Merged struct {
 	// interface methods.
 	Uncalled exempt.Uncalled
 
-	Tests          roots.TestClasses // the matrix's, [MatrixTests]
-	Symbols        []inventory.Symbol
-	References     []facts.Reference
-	Roots          []roots.Root
-	Configurations int
+	Tests      roots.TestClasses // the matrix's, [MatrixTests]
+	Symbols    []inventory.Symbol
+	References []facts.Reference
+	Roots      []roots.Root
 }
 
 // Merge combines what the passes returned for each configuration of a matrix into
@@ -62,7 +61,7 @@ func Merge(per []Configured, tests roots.TestClasses) (Merged, error) {
 			ErrMatrix, len(per), inventory.MaxConfigurations)
 	}
 
-	m := Merged{Configurations: len(per), Tests: tests}
+	m := Merged{Tests: tests}
 	ifaces := make([][]facts.Interface, len(per))
 	at := make(map[inventory.SymbolID]int)
 	for config, one := range per {

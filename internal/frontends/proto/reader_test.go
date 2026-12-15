@@ -1204,43 +1204,6 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 	}
 }
 
-// uncleanTrees is one tree of each way a schema file is not read cleanly,
-// a.proto the file, which declares p.A, beside b.proto, which compiles and
-// declares p.B.
-var uncleanTrees = []struct {
-	name     string
-	files    map[string]string
-	settings settings
-}{
-	{
-		name:  "an import no root resolves",
-		files: map[string]string{"a.proto": "syntax = \"proto3\";\npackage p;\nimport \"missing.proto\";\nmessage A {}\n"},
-	},
-	{
-		name:     "a type name no scope resolves under proto.import_paths",
-		files:    map[string]string{"a.proto": "syntax = \"proto3\";\npackage p;\nmessage A { Gone g = 1; }\n"},
-		settings: settings{ImportPaths: []string{"."}},
-	},
-	{
-		name: "a shadowed own file",
-		files: map[string]string{
-			"x/a.proto": "syntax = \"proto3\";\npackage q;\nmessage Q {}\n",
-			"a.proto":   "syntax = \"proto3\";\npackage p;\nmessage A {}\n",
-		},
-		settings: settings{ImportPaths: []string{"x", "."}},
-	},
-}
-
-// readUnclean reads one of uncleanTrees with b.proto and the extra files.
-func readUnclean(t *testing.T, tree int, extra map[string]string, settings settings) *readResult {
-	t.Helper()
-	files := maps.Clone(uncleanTrees[tree].files)
-	files["b.proto"] = "syntax = \"proto3\";\npackage p;\nmessage B {}\n"
-	maps.Copy(files, extra)
-	settings.ImportPaths = uncleanTrees[tree].settings.ImportPaths
-	return readTree(t, files, settings)
-}
-
 // TestEveryCodeTheReaderEmitsAppliesToProto holds every code a candidate or a
 // mark of the reading's graph names to a kind that lists proto.
 func TestEveryCodeTheReaderEmitsAppliesToProto(t *testing.T) {

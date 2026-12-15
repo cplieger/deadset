@@ -33,11 +33,6 @@ type Prepared struct {
 	// than by a member's name ([exempt.Computed.Arriving]).
 	arriving map[inventory.SymbolID]bool
 
-	// Edges is the target's declared cross-language edges, which the
-	// generated-file class and the findings pass read and a verb that stops at
-	// the load stage never reads.
-	Edges *edges.Document
-
 	// Locals is every constant a function body declares that a class retains
 	// ([exempt.Computed.Locals]).
 	Locals []exempt.RetainedLocal
@@ -67,7 +62,6 @@ func (l *Loaded) Prepare(ctx context.Context, production bool) (*Prepared, error
 		return nil, refused
 	}
 	p := &Prepared{
-		Edges:  declared,
 		Loaded: l,
 		Mode: facts.Mode{
 			Production:              production,
@@ -78,8 +72,8 @@ func (l *Loaded) Prepare(ctx context.Context, production bool) (*Prepared, error
 	}
 	options := exemptOptions(&l.req.Config)
 	options.EdgeSides = make(map[string]bool)
-	for _, side := range declared.Own(string(vocab.Go)) {
-		options.EdgeSides[side.Symbol] = true
+	for _, symbol := range declared.Own(string(vocab.Go)) {
+		options.EdgeSides[symbol] = true
 	}
 	for i := range l.loads.Len() {
 		one, err := l.loads.At(i)

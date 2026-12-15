@@ -22,7 +22,7 @@ type baselineRun struct {
 	ignore []suppress.Record
 }
 
-func (b *baselineRun) withhold(_ *core.Result, found []core.Finding) []suppress.Withholding {
+func withhold(_ *core.Result, found []core.Finding) []suppress.Withholding {
 	fs := make([]publish.Finding, len(found))
 	for i := range found {
 		severity := vocab.Deny
@@ -40,7 +40,7 @@ func (b *baselineRun) withhold(_ *core.Result, found []core.Finding) []suppress.
 func allows(code vocab.Code) bool { return code == "DS1002" }
 
 func (b *baselineRun) rounds() *suppress.Rounds {
-	return &suppress.Rounds{Core: folded(b.t, "ledger-over-the-core"), Withhold: b.withhold, Allows: allows, Ignore: b.ignore}
+	return &suppress.Rounds{Core: folded(b.t, "ledger-over-the-core"), Withhold: withhold, Allows: allows, Ignore: b.ignore}
 }
 
 // published is the refs a run reading the document reports, capped at most,
@@ -67,7 +67,7 @@ func (b *baselineRun) published(doc []byte, most int) (reported []string, stale 
 		b.t.Fatal(err)
 	}
 	found := res.Findings()
-	withheld := b.withhold(res, found)
+	withheld := withhold(res, found)
 	for i := range found {
 		if found[i].Marked && withheld[i] == "" {
 			reported = append(reported, strings.TrimPrefix(found[i].Ref.Value, pkgA))

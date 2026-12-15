@@ -117,7 +117,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := resolve(&tc.expect, "go", &tc.manifest)
+			got, err := resolve(&tc.expect, &tc.manifest)
 			if err != nil {
 				t.Fatalf("resolveExpectations(%+v) error = %v, want nil", tc.expect.Expect, err)
 			}
@@ -316,7 +316,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := resolve(&tc.expect, "go", &tc.manifest)
+			got, err := resolve(&tc.expect, &tc.manifest)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("resolveExpectations(%s) error = %v, want %v", tc.name, err, tc.wantErr)
 			}
@@ -1077,7 +1077,7 @@ func TestResolveTakesARefOnARowReportingAFinding(t *testing.T) {
 	manifest := Manifest{Symbols: map[string]ManifestPosition{
 		"unused": {File: "target/c++/c.go", Line: new(5), Ref: "go://example.com/fixture/c%2B%2B#unused"},
 	}}
-	if _, err := resolve(&expect, "go", &manifest); err != nil {
+	if _, err := resolve(&expect, &manifest); err != nil {
 		t.Fatalf("Resolve() error = %v, want none", err)
 	}
 }

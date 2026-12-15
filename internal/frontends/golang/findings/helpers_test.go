@@ -122,21 +122,6 @@ func consumerIDs(result *load.Result) []string {
 	return ids
 }
 
-// generatedPaths is every generated file of the load, keyed by the target-relative
-// path the inventory spells its positions with. It asks the same owner the
-// exemption class asks, so a fixture and a run agree on which files are generated.
-func generatedPaths(t *testing.T, per []Configured) map[string]bool {
-	t.Helper()
-
-	paths := make(map[string]bool)
-	for _, one := range per {
-		for _, g := range one.Facts.Generated() {
-			paths[g.Path] = true
-		}
-	}
-	return paths
-}
-
 // identifiers is the identifier of every configuration of a matrix, in order.
 func identifiers(configurations []load.Configuration) []string {
 	ids := make([]string, len(configurations))
@@ -358,7 +343,6 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 	for i := range merged.Symbols {
 		refs[merged.Symbols[i].ID] = merged.Symbols[i].Ref
 	}
-	generated := generatedPaths(t, per)
 	return &Input{
 		Config:       &resolved,
 		Root:         doc.Target.Path,
@@ -366,7 +350,6 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		Refs:         refs,
 		Exempt:       merged.Uncalled.Withdrawn(exemptions),
 		TestEvidence: merged.Uncalled.Withdrawn(testEvidence),
-		Generated:    func(path string) bool { return generated[path] },
 		Matrix:       identifiers(configurations),
 		Per:          configs(per),
 		Consumers:    consumers,

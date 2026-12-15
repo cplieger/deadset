@@ -163,7 +163,7 @@ func boundOrNone(bound []string) []string {
 // wouldOf is one published finding as the ledger reads it.
 func wouldOf(res *core.Result, f *core.Finding, withheld Withholding) Finding {
 	one := Finding{
-		Code: vocab.Code(f.Code), Ref: f.Ref.Value, Path: f.Path, File: f.Path, Decl: f.Ref.Value,
+		Code: vocab.Code(f.Code), Ref: f.Ref.Value, Path: f.Path, Decl: f.Ref.Value,
 		ID: strconv.Itoa(f.Candidate), Confidence: f.Confidence, Withheld: withheld,
 	}
 	// A declaration a function body makes is about its enclosing declaration

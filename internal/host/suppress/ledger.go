@@ -18,10 +18,6 @@ type Finding struct {
 
 	Path string
 
-	// File is the file the finding's subject is written in, whatever path a
-	// line directive renders it under, and empty for a row of a document.
-	File string
-
 	// Decl is the identity of the declaration the finding is about, or of the
 	// one holding the part it is about, as a binder's Lookup spells it, and
 	// empty where the finding is about no declaration of the inventory.

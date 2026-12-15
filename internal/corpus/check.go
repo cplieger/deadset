@@ -356,7 +356,7 @@ func checkRendering(expect *Expectation, rendering *Rendering) error {
 		return fmt.Errorf("rendering %q %s does not meet %s: %w", language, ManifestFile, ManifestSchemaPath, err)
 	}
 	manifest := &rendering.Manifest
-	sites, err := resolve(expect, language, manifest)
+	sites, err := resolve(expect, manifest)
 	if err != nil {
 		return fmt.Errorf("rendering %q: %w", language, err)
 	}

@@ -146,11 +146,10 @@ type Exemption struct {
 }
 
 // RetainedLocal is one constant a function body declares that a class retains:
-// the exemption names the declaration enclosing it as its ID, and Declared and At
-// are where the constant itself is declared, as a byte of its file and rendered.
+// the exemption names the declaration enclosing it as its ID, and Declared is
+// the byte of its file the constant itself is declared at.
 type RetainedLocal struct {
 	Declared inventory.Offset
-	At       token.Position
 	Exemption
 }
 

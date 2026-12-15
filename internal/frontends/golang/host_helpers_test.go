@@ -285,15 +285,14 @@ func writeFiles(dir string, files map[string]string) error {
 	return nil
 }
 
-// writeDocument writes one document into dir and returns its path.
-func writeDocument(t *testing.T, dir, base, body string) string {
+// writeDocument writes one document into dir.
+func writeDocument(t *testing.T, dir, base, body string) {
 	t.Helper()
 
 	file := filepath.Join(dir, base)
 	if err := sandbox.WriteFile(file, []byte(body), 0o600); err != nil {
 		t.Fatalf("Setup: write %s: %v", file, err)
 	}
-	return file
 }
 
 // archiveModule writes one txtar archive of testdata, named by its path

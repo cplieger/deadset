@@ -89,18 +89,10 @@ type Source struct {
 
 	Entry config.Provider
 
-	// Index is the entry's place in the provider list, -1 for an in-process
-	// reader.
-	Index int
-
 	// InProcess is a schema reader linked into this program, its entry the
 	// name and the language of its languages.json row, which no provider
 	// list holds.
 	InProcess bool
-
-	// Facts asks a process analyzer for a facts document beside its report:
-	// a schema language is in scope, whose reader the bindings decide.
-	Facts bool
 }
 
 // Dropped is a declared consumer the run leaves out, and every language it
@@ -325,11 +317,11 @@ func (p *Plan) route(entries []config.Provider, held [][]vocab.Language) error {
 		if len(languages) == 0 {
 			continue
 		}
-		source := Source{Entry: entry, Index: i, Languages: languages, Facts: len(readers) > 0}
+		source := Source{Entry: entry, Languages: languages}
 		if i >= len(entries) {
 			own := p.Scope
 			own.Consumers = nil
-			source.Index, source.InProcess, source.Facts, source.Scope = -1, true, false, &own
+			source.InProcess, source.Scope = true, &own
 			p.Sources = append(p.Sources, source)
 			continue
 		}

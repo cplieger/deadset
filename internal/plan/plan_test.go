@@ -40,8 +40,8 @@ func (t *tree) Name(dir string, source vocab.IdentitySource) (string, bool, erro
 }
 
 var (
-	goEntry = config.Provider{Name: "deadset-go", Command: "deadset-go", Languages: []string{"go"}}
-	tsEntry = config.Provider{Name: "deadset-ts", Command: "deadset-ts", Languages: []string{"ts"}}
+	goEntry = config.Provider{Name: "deadset-go", Languages: []string{"go"}}
+	tsEntry = config.Provider{Name: "deadset-ts", Languages: []string{"ts"}}
 	both    = []vocab.Language{vocab.Go, vocab.TS}
 )
 
@@ -89,8 +89,8 @@ func TestMakeRoutesEachConsumerToTheAnalyzersOfItsLanguages(t *testing.T) {
 		for _, consumer := range source.Scope.Consumers {
 			handed = append(handed, consumer.Path)
 		}
-		if source.Index != i || !slices.Equal(handed, want) {
-			t.Errorf("source %d = %+v handed %q, want index %d handed %q", i, source, handed, i, want)
+		if !slices.Equal(handed, want) {
+			t.Errorf("source %d = %+v handed %q, want %q", i, source, handed, want)
 		}
 	}
 	if len(got.Scope.Consumers) != 3 {
@@ -353,7 +353,7 @@ func TestMakeRefuses(t *testing.T) {
 		{name: "consumer-absent", scope: declared("gone"), check: setupClass(vocab.SetupMissingConsumer), names: []string{"/w/gone", "cannot be read"}},
 		{name: "consumer-of-no-language", scope: declared("docs"), check: setupClass(vocab.SetupMissingConsumer), names: []string{"/w/docs", "no language"}},
 		{
-			name: "consumer-no-analyzer-claims", scope: declared("go", "ts"), providers: []config.Provider{{Name: "both", Command: "x", Languages: []string{"go"}}},
+			name: "consumer-no-analyzer-claims", scope: declared("go", "ts"), providers: []config.Provider{{Name: "both", Languages: []string{"go"}}},
 			edit:  func(t *tree) { t.languages["/w/app"] = []vocab.Language{vocab.Go} },
 			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
 			names: []string{"/w/ts holds ts", "no analyzer of the run claims"},
@@ -421,12 +421,11 @@ func TestMakePlansTheInProcessReader(t *testing.T) {
 		languages  []vocab.Language
 		configured []string
 		want       []string
-		facts      bool
 	}{
 		{name: "schema-only", languages: []vocab.Language{vocab.Proto}, want: []string{"deadset-proto"}},
-		{name: "go-and-proto", languages: []vocab.Language{vocab.Go, vocab.Proto}, want: []string{"deadset-go", "deadset-proto"}, facts: true},
+		{name: "go-and-proto", languages: []vocab.Language{vocab.Go, vocab.Proto}, want: []string{"deadset-go", "deadset-proto"}},
 		{name: "go-only", languages: []vocab.Language{vocab.Go}, want: []string{"deadset-go"}},
-		{name: "configured-proto", languages: []vocab.Language{vocab.Go}, configured: []string{"go", "proto"}, want: []string{"deadset-go", "deadset-proto"}, facts: true},
+		{name: "configured-proto", languages: []vocab.Language{vocab.Go}, configured: []string{"go", "proto"}, want: []string{"deadset-go", "deadset-proto"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -440,8 +439,8 @@ func TestMakePlansTheInProcessReader(t *testing.T) {
 			var names []string
 			for _, s := range got.Sources {
 				names = append(names, s.Entry.Name)
-				if s.InProcess != (s.Entry.Name == "deadset-proto") || (!s.InProcess && s.Facts != c.facts) {
-					t.Errorf("source %s = in-process %t, facts %t; want facts %t", s.Entry.Name, s.InProcess, s.Facts, c.facts)
+				if s.InProcess != (s.Entry.Name == "deadset-proto") {
+					t.Errorf("source %s = in-process %t, want in-process only for the schema reader", s.Entry.Name, s.InProcess)
 				}
 			}
 			if !slices.Equal(names, c.want) {

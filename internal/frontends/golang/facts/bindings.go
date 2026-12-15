@@ -146,7 +146,7 @@ func recognise(g *Generated, f *ast.File) *generatorRow {
 		if (row.VersionMin != "" || row.VersionMax != "") && !within(version, row.VersionMin, row.VersionMax) {
 			continue
 		}
-		g.Generator, g.Version, g.SchemaFiles = row.ID, version, schemaFiles(lines)
+		g.Generator, g.SchemaFiles = row.ID, schemaFiles(lines)
 		return row
 	}
 	return nil

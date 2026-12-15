@@ -448,9 +448,8 @@ func (d linkDraw) checked(t *testing.T) (code int, findings string) {
 	if len(notes) > 0 {
 		t.Errorf("analyze over %v wrote unread-entry notes for %q, want none: the tree holds no special file", d, notes)
 	}
-	plain := dir
 	if len(d.unlinked) > 0 || d.ancestor {
-		plain = d.written(t, false)
+		plain := d.written(t, false)
 		plainCode, plainStderr, plainFindings, _ := d.analyzedBy(t, commandBinary(t), plain)
 		if code != plainCode || stderr != plainStderr || findings != plainFindings {
 			t.Errorf("analyze over %v = %d writing %q and the findings %s, want what it reports with no link to a member or a replace target, %d writing %q and %s",

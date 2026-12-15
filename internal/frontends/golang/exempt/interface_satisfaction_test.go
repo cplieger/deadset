@@ -288,7 +288,6 @@ type corpusExpectation struct {
 type corpusRow struct {
 	Symbol     string   `json:"symbol"`
 	Report     string   `json:"report"`
-	Relation   string   `json:"liveness_relation"`
 	RetainedBy []string `json:"retained_by"`
 }
 

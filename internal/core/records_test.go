@@ -58,9 +58,6 @@ func TestRecordsResolveByCodeRefAndPath(t *testing.T) {
 			t.Errorf("Marks[%d] = record %d bound %q, want record %d bound %q", i, m.Record, m.Bound, i, want[i])
 		}
 	}
-	if !marks[0].Exact || marks[2].Exact {
-		t.Errorf("Marks exact = %t, %t, want the declaration record exact and the part record not", marks[0].Exact, marks[2].Exact)
-	}
 }
 
 // An ignore entry naming a code whose subject kinds.json's remedies give no

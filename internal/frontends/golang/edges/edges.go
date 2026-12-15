@@ -32,17 +32,6 @@ import (
 // run with the usage code before any analysis.
 var ErrMalformed = errors.New("edges: the edges document is refused")
 
-// Side names which half of an edge a reference is. The spelling is the one a
-// report carries.
-type Side string
-
-// The two sides of every edge. An edge has exactly these and no third: provides
-// exists because used_by uses it.
-const (
-	provides Side = "provides"
-	usedBy   Side = "used_by"
-)
-
 // Edge is one declared pair: its identifier and the symbol each side names. Why
 // it was declared is for whoever reads the document next, and the analysis does
 // not read it.
@@ -55,14 +44,6 @@ type Edge struct {
 // Document is the declared edges of one target, in identifier order.
 type Document struct {
 	Edges []Edge
-}
-
-// Reference is one side of one edge: which edge, which side, and the symbol that
-// side names.
-type Reference struct {
-	Edge   string
-	Side   Side
-	Symbol string
 }
 
 const schemaPath = "contract/edges.schema.json"
@@ -114,27 +95,23 @@ func Read(ctx context.Context, dir string) (*Document, error) {
 	return held, nil
 }
 
-// Own returns every side of every declared edge whose symbol reference carries
-// language's own tag, in identifier order, the provides side of an edge before its
+// Own returns the symbol of every side of every declared edge whose symbol
+// reference carries language's own tag, in identifier order, the provides side of an edge before its
 // used_by side. Both sides of one edge are returned where both name that language.
 //
 // It answers what an analyzer of that language evaluates. A side of another
 // language is not returned at all, because a side no analyzer evaluated has no
 // record in a report and is not absent: nothing looked.
-func (d *Document) Own(language string) []Reference {
+func (d *Document) Own(language string) []string {
 	if d == nil {
 		return nil
 	}
 	tag := language + "://"
-	own := make([]Reference, 0, 2*len(d.Edges))
+	own := make([]string, 0, 2*len(d.Edges))
 	for i := range d.Edges {
-		edge := &d.Edges[i]
-		for _, side := range [...]struct {
-			side   Side
-			symbol string
-		}{{provides, edge.Provides}, {usedBy, edge.UsedBy}} {
-			if strings.HasPrefix(side.symbol, tag) {
-				own = append(own, Reference{Edge: edge.ID, Side: side.side, Symbol: side.symbol})
+		for _, symbol := range [...]string{d.Edges[i].Provides, d.Edges[i].UsedBy} {
+			if strings.HasPrefix(symbol, tag) {
+				own = append(own, symbol)
 			}
 		}
 	}

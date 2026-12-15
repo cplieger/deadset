@@ -228,7 +228,7 @@ func (r *runner) answer(ctx context.Context, fixture *Fixture) (FixtureResult, e
 		return FixtureResult{}, err
 	}
 	defer os.RemoveAll(dir)
-	sites, err := resolve(expect, r.analyzer.Language, &rendering.Manifest)
+	sites, err := resolve(expect, &rendering.Manifest)
 	if err != nil {
 		return FixtureResult{}, fixtureError("%v", err)
 	}

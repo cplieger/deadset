@@ -17,11 +17,8 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-// consumerFixture is the corpus fixture whose two modules are a target and a
-// consumer of it, and the path its Go rendering lives at.
+// The two modules of consumer.txtar: a target and a consumer of it.
 const (
-	corpusFixture  = "unused-exported-consumer"
-	corpusArchive  = "corpus/fixtures/" + corpusFixture + "/go.txtar"
 	fixtureTarget  = "target"
 	fixtureConsume = "consumer"
 )
@@ -63,9 +60,9 @@ func loadTwoModules(t *testing.T, dir string, consumers ...string) (*load.Result
 	return &result, doc.Target.Path
 }
 
-// passes runs the enumeration, the reference pass and the root detection over one
-// loaded configuration, which is the order the analysis runs them in.
-func passes(t *testing.T, result *load.Result, root string) ([]inventory.Symbol, []facts.Reference, []roots.Root) {
+// passes runs the enumeration and the reference pass over one loaded
+// configuration, which is the order the analysis runs them in.
+func passes(t *testing.T, result *load.Result, root string) ([]inventory.Symbol, []facts.Reference) {
 	t.Helper()
 	symbols, rs, err := inventoryOf(result, root, os.ReadFile)
 	if err != nil {
@@ -75,8 +72,7 @@ func passes(t *testing.T, result *load.Result, root string) ([]inventory.Symbol,
 	if err != nil {
 		t.Fatalf("References() error: %v", err)
 	}
-	roots := roots.Roots(result, rs, symbols, roots.RootOptions{})
-	return symbols, refs, roots
+	return symbols, refs
 }
 
 // named maps each symbol's identifier to the name a test reads it by.
@@ -92,7 +88,7 @@ func TestReferencesRecordsWhatALoadedConsumerReferences(t *testing.T) {
 	t.Parallel()
 	dir := extractArchive(t, "consumer.txtar", mustReadTestdata(t, "consumer.txtar"))
 	result, root := loadTwoModules(t, dir, fixtureConsume)
-	symbols, refs, _ := passes(t, result, root)
+	symbols, refs := passes(t, result, root)
 	names := named(symbols)
 
 	type made struct {
@@ -186,7 +182,7 @@ func TestReferencesRendersAUnitsOwnConsumerAgainstItsModuleRoot(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Setup: load %s: %v", tc.target, err)
 			}
-			symbols, refs, _ := passes(t, &result, doc.Target.Path)
+			symbols, refs := passes(t, &result, doc.Target.Path)
 			names := named(symbols)
 			var got []string
 			for _, r := range refs {

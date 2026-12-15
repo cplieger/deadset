@@ -39,7 +39,6 @@ var errSchema = errors.New("schema: the schema cannot be compiled")
 // Schema is one compiled schema document.
 type Schema struct {
 	root *node
-	name string
 }
 
 // node is one compiled schema. A boolean schema is a node holding only never or
@@ -106,7 +105,7 @@ func Compile(fsys fs.FS, name string) (*Schema, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Schema{root: root, name: name}, nil
+	return &Schema{root: root}, nil
 }
 
 // CompileBytes compiles one schema document held in memory, such as a
@@ -121,7 +120,7 @@ func CompileBytes(name string, data []byte) (*Schema, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Schema{root: root, name: name}, nil
+	return &Schema{root: root}, nil
 }
 
 // noFiles is a file system holding no file.

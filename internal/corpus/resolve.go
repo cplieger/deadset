@@ -23,15 +23,15 @@ var (
 )
 
 // resolve binds every logical name the expectation file uses to its site in the
-// manifest of language's rendering: each row's symbol, type_error_skips name,
+// manifest of one rendering: each row's symbol, type_error_skips name,
 // name_literal and edge evaluation's symbol. A ref is
 // allowed besides only on the name of a row that reports a finding. A configured
 // root or declaration resolves to no site: its finding sits in the configuration
 // document the runner writes. It fails on a name used twice or bound by neither
 // or both documents, an entry without a file or a line, a manifest name or
 // configured entry no expectation uses, and two names at one position.
-func resolve(expect *Expectation, language string, manifest *Manifest) (map[string]lineSite, error) {
-	r := &resolver{expect: expect, language: language, manifest: manifest, sites: map[string]lineSite{}, used: map[string]bool{}, rows: map[string]bool{}, reported: map[string]bool{}}
+func resolve(expect *Expectation, manifest *Manifest) (map[string]lineSite, error) {
+	r := &resolver{expect: expect, manifest: manifest, sites: map[string]lineSite{}, used: map[string]bool{}, rows: map[string]bool{}, reported: map[string]bool{}}
 	for i := range expect.Expect {
 		r.rows[expect.Expect[i].Symbol] = true
 		if expect.Expect[i].pinsRef() {
@@ -51,7 +51,6 @@ func resolve(expect *Expectation, language string, manifest *Manifest) (map[stri
 
 type resolver struct {
 	expect   *Expectation
-	language string
 	manifest *Manifest
 	sites    map[string]lineSite
 	used     map[string]bool

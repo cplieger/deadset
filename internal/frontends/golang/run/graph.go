@@ -859,7 +859,7 @@ func (e *emission) marksOf() {
 			fo, at := e.at(id, c)
 			site := siteOf(fo, cmp.Or(rec.Site.Path, e.m.Symbols[i].Pos.Filename), max(rec.Site.Line, 1), 1)
 			if site != nil {
-				e.placeMark(fo, at, rec, &e.m.Symbols[i], *site, part, named)
+				placeMark(fo, at, rec, &e.m.Symbols[i], *site, part, named)
 			}
 		}
 	}
@@ -868,7 +868,7 @@ func (e *emission) marksOf() {
 // placeMark keeps rec's mark on the node at in fo: a mark binding nothing
 // where its code is about no declaration, a part mark, an interface's
 // assertion mark, or an exact mark.
-func (e *emission) placeMark(fo *fragOut, at int, rec *core.Record, symbol *inventory.Symbol, site graph.Site, part, named bool) {
+func placeMark(fo *fragOut, at int, rec *core.Record, symbol *inventory.Symbol, site graph.Site, part, named bool) {
 	m := graph.Mark{
 		Codes: []graph.Name{fo.names.of(string(rec.Code))}, Nodes: []uint32{fo.local[at]}, Record: site,
 		Text: fo.names.of(rec.Symbol), Mechanism: fo.names.of(string(mechanismOf(rec))), Reason: fo.names.of(cmp.Or(rec.Reason, reasonSuppressed)), Exact: !part,

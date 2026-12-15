@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"slices"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
@@ -158,15 +157,6 @@ type localDeclaration struct {
 	blanked    bool
 }
 
-// positional reports whether a local constant has a dependent the body
-// references, which makes it a positional member.
-func (local *localDeclaration) positional(byObject map[types.Object]*localDeclaration, info *types.Info) bool {
-	return slices.ContainsFunc(local.dependents, func(n *ast.Ident) bool {
-		dependent := byObject[info.Defs[n]]
-		return dependent != nil && dependent.used
-	})
-}
-
 // localsOf records every local declaration of one walked function its body does not
 // reference.
 func (in *pass) localsOf(c int, w *walk, fn *walked, held *parts) error {
@@ -174,7 +164,7 @@ func (in *pass) localsOf(c int, w *walk, fn *walked, held *parts) error {
 	if symbol == nil {
 		return nil
 	}
-	declared, byObject := localDeclarations(fn.info, fn.root())
+	declared := localDeclarations(fn.info, fn.root())
 	for _, local := range declared {
 		retained := in.RetainedLocals[w.one.Resolve.Positions().Offset(local.name.Pos())]
 		if err := in.intra.addLocal(c, w.one, symbol, local, retained); err != nil {
@@ -189,7 +179,7 @@ func (in *pass) localsOf(c int, w *walk, fn *walked, held *parts) error {
 		}
 		found := newPart(vocab.UnusedUnexported, symbol.Ref, local.kind, local.name.Name, at,
 			local.kind+" "+local.name.Name+" of "+namedSymbol(symbol)+" is never referenced in the body that declares it")
-		found.blanked, found.positional = local.blanked, local.positional(byObject, fn.info)
+		found.blanked = local.blanked
 		held.hold(c, w.one, local.name.Pos(), fn.id, found)
 	}
 	return nil
@@ -243,14 +233,13 @@ func (g *intrafunc) addLocal(c int, one *Configured, owner *inventory.Symbol, lo
 }
 
 // localDeclarations is every named constant and type one body declares, in source
-// order, each marked used where an identifier outside its specification denotes it,
-// and each by the object it defines.
-func localDeclarations(info *types.Info, root ast.Node) (declared []*localDeclaration, byObject map[types.Object]*localDeclaration) {
-	declared = declaredLocals(info, root)
+// order, each marked used where an identifier outside its specification denotes it.
+func localDeclarations(info *types.Info, root ast.Node) []*localDeclaration {
+	declared := declaredLocals(info, root)
 	if len(declared) == 0 {
-		return nil, nil
+		return nil
 	}
-	byObject = make(map[types.Object]*localDeclaration, len(declared))
+	byObject := make(map[types.Object]*localDeclaration, len(declared))
 	for _, local := range declared {
 		byObject[info.Defs[local.name]] = local
 	}
@@ -265,7 +254,7 @@ func localDeclarations(info *types.Info, root ast.Node) (declared []*localDeclar
 		}
 		return true
 	})
-	return declared, byObject
+	return declared
 }
 
 // declaredLocals is every named constant and type the declaration statements of

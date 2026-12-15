@@ -94,7 +94,7 @@ func (f *worldFinding) finding() Finding {
 	found := Finding{Code: f.code, ID: f.id}
 	found.Ref, found.Path = f.reported()
 	if f.about != nil {
-		found.Decl, found.File = f.about.id, f.about.file
+		found.Decl = f.about.id
 	}
 	if f.param != "" {
 		found.Holder = f.about.ref

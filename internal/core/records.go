@@ -135,7 +135,6 @@ type Mark struct {
 	Record int
 	Line   uint32
 	Column uint32
-	Exact  bool
 }
 
 // Marks is every mark of the run, the front ends' in fragment order, then
@@ -148,7 +147,7 @@ func (r *Result) Marks() []Mark {
 	for i, m := range c.marks {
 		mk := Mark{
 			Text: c.str[m.text].Value, Mechanism: c.str[m.mechanism].Value, Reason: c.str[m.reason].Value,
-			Path: c.str[m.path].Value, Record: m.record, Line: m.line, Column: m.column, Exact: m.exact,
+			Path: c.str[m.path].Value, Record: m.record, Line: m.line, Column: m.column,
 		}
 		if m.written >= 0 {
 			mk.Written = c.str[m.written].Value

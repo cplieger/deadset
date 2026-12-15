@@ -73,16 +73,12 @@ func TestReadCarriesEveryDeclaredEdgeInIdentifierOrder(t *testing.T) {
 func TestOwnReturnsEverySideOfTheLanguageAndNoOther(t *testing.T) {
 	held := read(t, declared)
 
-	want := []Reference{
-		{Edge: "internal.bridge", Side: provides, Symbol: "go://example.com/app#Bridge"},
-		{Edge: "internal.bridge", Side: usedBy, Symbol: "go://example.com/app/internal/queue#List"},
-		{Edge: "wire/ServerEvent", Side: provides, Symbol: "go://example.com/app#ServerEvent"},
-	}
+	want := []string{"go://example.com/app#Bridge", "go://example.com/app/internal/queue#List", "go://example.com/app#ServerEvent"}
 	if got := held.Own("go"); !reflect.DeepEqual(got, want) {
 		t.Errorf("Own(%q) = %+v, want %+v", "go", got, want)
 	}
 	ts := held.Own("ts")
-	if len(ts) != 1 || ts[0].Side != usedBy || ts[0].Symbol != "ts://@example/app/src/wire.ts#ServerEvent" {
+	if !reflect.DeepEqual(ts, []string{"ts://@example/app/src/wire.ts#ServerEvent"}) {
 		t.Errorf("Own(%q) = %+v, want the one used_by side of the generated pair", "ts", ts)
 	}
 	if len(held.Own("python")) != 0 {

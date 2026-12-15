@@ -506,19 +506,6 @@ func (r *Result) lostReadings() {
 	}
 }
 
-// reading is one reading's state and whether it is a declared consumer's.
-type reading struct {
-	state    graph.State
-	language int
-	subject  int
-	consumer bool
-}
-
-// readings is every reading the front ends' coverage states.
-func (r *Result) readings() []reading {
-	out := make([]reading, 0, len(r.c.coverage))
-	for _, cv := range r.c.coverage {
-		out = append(out, reading{language: cv.language, subject: cv.subject, state: cv.state, consumer: cv.consumer})
-	}
-	return out
-}
+// readings is every reading the front ends' coverage states: its state and
+// whether it is a declared consumer's.
+func (r *Result) readings() []coverage { return r.c.coverage }

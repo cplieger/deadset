@@ -206,11 +206,10 @@ type mark struct {
 type note struct{ code, frag int }
 
 type coverage struct {
-	state         graph.State
-	language      int
-	subject       int
-	configuration int
-	consumer      bool
+	state    graph.State
+	language int
+	subject  int
+	consumer bool
 }
 
 // Fold takes one complete fragment; it is graph.NewBuilder's fold. The core
@@ -428,6 +427,6 @@ func (fd *folding) marks() {
 func (c *Core) Coverage(language string, entries []graph.CoverageEntry) {
 	lang := c.intern(graph.Text(language))
 	for _, e := range entries {
-		c.coverage = append(c.coverage, coverage{language: lang, subject: c.intern(e.Subject), configuration: c.intern(e.Configuration), state: e.State, consumer: e.Consumer})
+		c.coverage = append(c.coverage, coverage{language: lang, subject: c.intern(e.Subject), state: e.State, consumer: e.Consumer})
 	}
 }

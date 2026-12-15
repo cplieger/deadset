@@ -137,11 +137,6 @@ type draft struct {
 	// ([inventory.BlankedNames]), which the message says.
 	blanked bool
 
-	// positional marks a local constant with a live dependent, a positional
-	// member whose finding carries the manual fixability where its kind lists it.
-	// A declaration of the inventory reads its component's instead.
-	positional bool
-
 	local  bool // [Finding]'s
 	result int  // [Finding]'s
 }
@@ -272,9 +267,6 @@ type Input struct {
 	// RetainedLocals is where each constant a function body declares that an
 	// exemption class retains is declared, with the class ([pass.localsOf]).
 	RetainedLocals map[inventory.Offset]string
-
-	// Generated reports whether one target-relative path is a generated file.
-	Generated func(path string) bool
 
 	// TypeErrorSkips is every declaration a type error skipped, about which
 	// nothing is reported.

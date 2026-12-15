@@ -26,15 +26,15 @@ func TestResolve_readsEachProviderEntry(t *testing.T) {
 			name:     "default",
 			document: `{"target": {"kind": "library"}}`,
 			want: []config.Provider{
-				{Name: "deadset-go", Languages: []string{"go"}, Command: "deadset-go"},
-				{Name: "deadset-ts", Languages: []string{"ts"}, Command: "deadset-ts"},
+				{Name: "deadset-go", Languages: []string{"go"}},
+				{Name: "deadset-ts", Languages: []string{"ts"}},
 			},
 		},
 		{
 			name: "default-deleted",
 			document: `{"target": {"kind": "library"}, "providers": {"analyzers": [
 				{"name": "deadset-ts", "languages": ["ts"], "command": "deadset-ts"}]}}`,
-			want: []config.Provider{{Name: "deadset-ts", Languages: []string{"ts"}, Command: "deadset-ts"}},
+			want: []config.Provider{{Name: "deadset-ts", Languages: []string{"ts"}}},
 		},
 		{
 			name:     "every-entry-deleted",
@@ -49,9 +49,9 @@ func TestResolve_readsEachProviderEntry(t *testing.T) {
 				{"name": "other-go", "languages": ["go", "ts"], "command": "other-go",
 				 "source": "go:example.com/other/cmd/other-go", "version": "2.1.0-rc.1", "digest": "` + testDigest + `"}]}}`,
 			want: []config.Provider{
-				{Name: "deadset-go", Languages: []string{"go"}, Command: "/opt/deadset/bin/deadset-go"},
-				{Name: "deadset-ts", Languages: []string{"ts"}, Command: "deadset-ts"},
-				{Name: "other-go", Languages: []string{"go", "ts"}, Command: "other-go"},
+				{Name: "deadset-go", Languages: []string{"go"}},
+				{Name: "deadset-ts", Languages: []string{"ts"}},
+				{Name: "other-go", Languages: []string{"go", "ts"}},
 			},
 		},
 	}
@@ -73,7 +73,7 @@ func TestResolve_readsEachProviderEntry(t *testing.T) {
 func spellProviders(list []config.Provider) string {
 	spelled := make([]string, len(list))
 	for i, p := range list {
-		spelled[i] = fmt.Sprintf("{%s %q %v}", p.Name, p.Command, p.Languages)
+		spelled[i] = fmt.Sprintf("{%s %v}", p.Name, p.Languages)
 	}
 	return "[" + strings.Join(spelled, " ") + "]"
 }
