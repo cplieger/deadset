@@ -145,7 +145,7 @@ func completeUnit(leg, target, id string, report, full map[string]any) unit {
 			u.findings = append(u.findings, f)
 		}
 	}
-	u.configurations = configurationsOf(report, u.findings)
+	u.configurations = configurationsOf(report)
 	return u
 }
 
@@ -163,9 +163,10 @@ func sameComponent(members []map[string]any, full map[string]any) (string, bool)
 	return "", false
 }
 
-// configurationsOf is, in id order, each configuration of report some of
-// findings holds in.
-func configurationsOf(report map[string]any, findings []map[string]any) []configuration {
+// configurationsOf is, in id order, every configuration report declares:
+// deleting a declaration changes every build of its file, the ones the
+// finding does not hold in included.
+func configurationsOf(report map[string]any) []configuration {
 	configs := map[string]configuration{}
 	for _, c := range objects(report["configurations"]) {
 		var one configuration
@@ -173,18 +174,9 @@ func configurationsOf(report map[string]any, findings []map[string]any) []config
 			configs[one.ID] = one
 		}
 	}
-	held := map[string]configuration{}
-	for _, f := range findings {
-		list, _ := f["configurations"].([]any)
-		for _, c := range list {
-			if id, ok := c.(string); ok {
-				held[id] = configs[id]
-			}
-		}
-	}
-	out := make([]configuration, 0, len(held))
-	for _, id := range slices.Sorted(maps.Keys(held)) {
-		out = append(out, held[id])
+	out := make([]configuration, 0, len(configs))
+	for _, id := range slices.Sorted(maps.Keys(configs)) {
+		out = append(out, configs[id])
 	}
 	return out
 }
@@ -239,20 +231,43 @@ type oracleResult struct {
 // checkCommand is one build or test command of a module or package of a
 // tree, run in its directory under env added to the sandbox.
 type checkCommand struct {
+	// fn runs in place of argv, in the command's directory.
+	fn        func(ctx context.Context, dir string) ([]byte, error)
 	rel, name string
 	argv      []string
 	env       []string
+	// surface marks a consumer leg: its output is a surface, and an edit
+	// that loses a name of the control's surface fails it.
+	surface bool
 }
 
 func (c *checkCommand) key() string { return c.rel + ": " + c.name }
 
 func (c *checkCommand) run(ctx context.Context, root string, sandbox []string) ([]byte, error) {
+	if c.fn != nil {
+		return c.fn(ctx, filepath.Join(root, c.rel))
+	}
 	cmd := exec.CommandContext(ctx, c.argv[0], c.argv[1:]...) //nolint:gosec // the oracle's own fixed commands
 	cmd.Dir = filepath.Join(root, c.rel)
 	cmd.Env = append(slices.Clone(sandbox), c.env...)
-	out, err := cmd.CombinedOutput()
+	out, err := c.output(cmd)
 	if err != nil {
 		return out, fmt.Errorf("%s: %w", strings.Join(c.argv, " "), err)
+	}
+	return out, nil
+}
+
+// output is what cmd prints: its standard output alone for a surface, both
+// streams for any other command.
+func (c *checkCommand) output(cmd *exec.Cmd) ([]byte, error) {
+	if !c.surface {
+		return cmd.CombinedOutput()
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return append(out, stderr.Bytes()...), err
 	}
 	return out, nil
 }
@@ -345,30 +360,33 @@ func npmCommands(manifest, rel string) ([]checkCommand, error) {
 }
 
 // targetJudge judges the units of one target: its tree, its check commands,
-// which of them pass on both control runs of an unmodified copy, and the
-// scratch directory the sandbox writes in.
+// which of them pass on both control runs of an unmodified copy, the surface
+// each consumer leg printed there, and the scratch directory the sandbox
+// writes in.
 type targetJudge struct {
 	tree     *targetTree
 	refused  error
 	stable   map[string]bool
+	surfaces map[string][]byte
 	scratch  string
 	sandbox  []string
 	commands []checkCommand
 }
 
 // newTargetJudge copies the tree twice and runs every check command in
-// order in each copy: a command is judged only where both runs pass. A tree
-// the oracle cannot copy whole is refused, and every unit of it unjudged.
-func newTargetJudge(ctx context.Context, tree *targetTree, units []unit) (*targetJudge, error) {
+// order in each copy: a command is judged only where both runs pass, and a
+// consumer leg only where both print one surface. A tree the oracle cannot
+// copy whole is refused, and every unit of it unjudged.
+func newTargetJudge(ctx context.Context, tree *targetTree, units []unit, head map[string]any) (*targetJudge, error) {
 	scratch, err := os.MkdirTemp("", "measure-oracle-")
 	if err != nil {
 		return nil, err
 	}
-	j := &targetJudge{tree: tree, scratch: scratch, stable: map[string]bool{}}
+	j := &targetJudge{tree: tree, scratch: scratch, stable: map[string]bool{}, surfaces: map[string][]byte{}}
 	if j.sandbox, err = sandbox(ctx, scratch); err != nil {
 		return j, err
 	}
-	if j.commands, err = checkCommands(tree.root, unitConfigurations(units)); err != nil {
+	if j.commands, err = judgeCommands(tree.root, units, head); err != nil {
 		return j, err
 	}
 	passed := map[string]int{}
@@ -383,23 +401,40 @@ func newTargetJudge(ctx context.Context, tree *targetTree, units []unit) (*targe
 	return j, nil
 }
 
-// unitConfigurations is, in id order, every configuration a unit holds in.
-func unitConfigurations(units []unit) []configuration {
-	configs := map[string]configuration{}
-	for _, u := range units {
-		for _, c := range u.configurations {
-			configs[c.ID] = c
+// judgeCommands is every command a unit of the tree at root is judged by, in
+// the order they run: each module's go generate first where a unit edits a
+// schema, then the build and test commands under every configuration head
+// declares, then the consumer leg of each library language of head.
+func judgeCommands(root string, units []unit, head map[string]any) ([]checkCommand, error) {
+	checks, err := checkCommands(root, configurationsOf(head))
+	if err != nil {
+		return nil, err
+	}
+	var commands []checkCommand
+	if slices.ContainsFunc(units, func(u unit) bool { return editsSchema(&u) }) {
+		for i := range checks {
+			if checks[i].name != "go build" {
+				continue
+			}
+			generate, genErr := generateCommand(root, checks[i].rel)
+			if genErr != nil {
+				return nil, genErr
+			}
+			if generate != nil {
+				commands = append(commands, *generate)
+			}
 		}
 	}
-	out := make([]configuration, 0, len(configs))
-	for _, id := range slices.Sorted(maps.Keys(configs)) {
-		out = append(out, configs[id])
+	consumers, err := surfaceCommands(root, libraryLanguages(head))
+	if err != nil {
+		return nil, err
 	}
-	return out
+	return append(append(commands, checks...), consumers...), nil
 }
 
 // control runs every check command in order in one unmodified copy at
-// copyRoot, counting each that passes in passed.
+// copyRoot, counting each that passes in passed; a consumer leg passes the
+// second round only by printing the first round's surface.
 func (j *targetJudge) control(ctx context.Context, copyRoot string, passed map[string]int) error {
 	if err := copyTree(ctx, j.tree.root, copyRoot); err != nil {
 		if errors.Is(err, errOutwardLink) {
@@ -409,9 +444,18 @@ func (j *targetJudge) control(ctx context.Context, copyRoot string, passed map[s
 		return err
 	}
 	for i := range j.commands {
-		if _, runErr := j.commands[i].run(ctx, copyRoot, j.sandbox); runErr == nil {
-			passed[j.commands[i].key()]++
+		c := &j.commands[i]
+		out, runErr := c.run(ctx, copyRoot, j.sandbox)
+		if runErr != nil {
+			continue
 		}
+		if c.surface {
+			if first, ok := j.surfaces[c.key()]; ok && !bytes.Equal(first, out) {
+				continue
+			}
+			j.surfaces[c.key()] = out
+		}
+		passed[c.key()]++
 	}
 	return os.RemoveAll(copyRoot)
 }
@@ -419,18 +463,16 @@ func (j *targetJudge) control(ctx context.Context, copyRoot string, passed map[s
 func (j *targetJudge) close() { _ = os.RemoveAll(j.scratch) }
 
 // judge deletes the unit in a fresh copy and runs the check commands in
-// order: a stable command that fails makes the unit a false dead. A unit
-// the oracle cannot delete exactly, or that no stable command checks, is
-// unjudged.
+// order: a stable command that fails, or a consumer leg whose surface loses a
+// name, makes the unit a false dead. A unit the oracle cannot delete
+// exactly, that no stable command checks, or that edits a schema no stable
+// go generate regenerates, is unjudged.
 func (j *targetJudge) judge(ctx context.Context, u *unit) (oracleResult, error) {
 	unjudged := func(detail string) (oracleResult, error) {
 		return oracleResult{unit: *u, verdict: verdictUnjudged, detail: detail}, nil
 	}
-	switch {
-	case j.refused != nil:
-		return unjudged(j.refused.Error())
-	case u.missing != "":
-		return unjudged(u.missing)
+	if reason := j.unjudgeable(u); reason != "" {
+		return unjudged(reason)
 	}
 	copyRoot := filepath.Join(j.scratch, "unit")
 	defer os.RemoveAll(copyRoot)
@@ -457,8 +499,8 @@ func (j *targetJudge) judge(ctx context.Context, u *unit) (oracleResult, error) 
 			continue
 		}
 		judged = append(judged, c.key())
-		if out, runErr := c.run(ctx, copyRoot, j.sandbox); runErr != nil {
-			return oracleResult{unit: *u, verdict: verdictFalseDead, detail: fmt.Sprintf("%s: %v\n%s", c.key(), runErr, tail(out, 20))}, nil
+		if failure := j.check(ctx, c, copyRoot); failure != "" {
+			return oracleResult{unit: *u, verdict: verdictFalseDead, detail: failure}, nil
 		}
 	}
 	if len(judged) == 0 {
@@ -469,6 +511,34 @@ func (j *targetJudge) judge(ctx context.Context, u *unit) (oracleResult, error) 
 		detail += "; not judged, failing on the unmodified tree: " + strings.Join(unstable, ", ")
 	}
 	return oracleResult{unit: *u, verdict: verdictPass, detail: detail}, nil
+}
+
+// unjudgeable is why the oracle cannot judge u before it edits anything,
+// empty where it can.
+func (j *targetJudge) unjudgeable(u *unit) string {
+	regenerates := func(c checkCommand) bool { return c.name == goGenerate && j.stable[c.key()] }
+	switch {
+	case j.refused != nil:
+		return j.refused.Error()
+	case u.missing != "":
+		return u.missing
+	case editsSchema(u) && !slices.ContainsFunc(j.commands, regenerates):
+		return "the unit edits a schema whose bindings no go generate of the tree regenerates on the unmodified tree"
+	}
+	return ""
+}
+
+// check runs c in the edited copy at copyRoot: its failure, or the names its
+// surface loses against the control's, empty where it holds.
+func (j *targetJudge) check(ctx context.Context, c *checkCommand, copyRoot string) string {
+	out, err := c.run(ctx, copyRoot, j.sandbox)
+	if err != nil {
+		return fmt.Sprintf("%s: %v\n%s", c.key(), err, tail(out, 20))
+	}
+	if lost := lostNames(j.surfaces[c.key()], out); c.surface && len(lost) > 0 {
+		return fmt.Sprintf("%s: a consumer loses %s", c.key(), strings.Join(lost, ", "))
+	}
+	return ""
 }
 
 func tail(out []byte, n int) string {
@@ -562,7 +632,7 @@ func judgeTarget(ctx context.Context, out, leg, target string, against []string,
 	if err != nil {
 		return nil, err
 	}
-	judge, err := newTargetJudge(ctx, tree, units)
+	judge, err := newTargetJudge(ctx, tree, units, head.report)
 	if judge != nil {
 		defer judge.close()
 	}

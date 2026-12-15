@@ -94,12 +94,16 @@ func copyFile(dest *os.Root, p, rel string, perm fs.FileMode) error {
 	return out.Close()
 }
 
-// sandbox is the environment a check command runs under: the caller's PATH
-// and module cache, which GOPROXY=off keeps the command from adding to, and
+// sandbox is the environment a check command runs under: the caller's PATH,
+// NODE_PATH where set (where a consumer leg finds a TypeScript compiler) and
+// module cache, which GOPROXY=off keeps the command from adding to, and
 // every other directory a toolchain writes to inside scratch.
 func sandbox(ctx context.Context, scratch string) ([]string, error) {
-	env := make([]string, 0, 11)
+	env := make([]string, 0, 12)
 	env = append(env, "PATH="+os.Getenv("PATH"), "LANG=C.UTF-8", "CI=true", "GOTOOLCHAIN=local", "GOPROXY=off")
+	if nodePath, ok := os.LookupEnv("NODE_PATH"); ok {
+		env = append(env, "NODE_PATH="+nodePath)
+	}
 	for _, dir := range []string{"home", "tmp", "gocache", "npm"} {
 		if err := os.MkdirAll(filepath.Join(scratch, dir), 0o700); err != nil {
 			return nil, err

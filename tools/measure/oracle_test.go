@@ -40,14 +40,18 @@ func seedOracle(t *testing.T, fixture string) string {
 	return out
 }
 
-// The oracle passes each true unit, joint deletions included, and catches the
-// seeded false dead, whose deletion breaks the build.
+// The oracle passes each true unit, joint deletions included, and catches
+// each seeded false dead: a deletion that breaks the build, one only a
+// consumer of a library sees, one only another configuration's build sees,
+// and a schema type its regenerated bindings lose.
 func TestTheOracleCatchesTheSeededFalseDeadOnly(t *testing.T) {
 	if testing.Short() {
-		t.Skip("builds and tests four modules")
+		t.Skip("builds and tests seven modules")
 	}
-	for fixture, want := range map[string]string{
-		"chain": "pass", "shared-helper": "pass", "proto-joint": "pass", "false-dead": "false-dead",
+	for fixture, want := range map[string]struct{ verdict, by string }{
+		"chain": {"pass", "go test"}, "shared-helper": {"pass", "go build"}, "proto-joint": {"pass", "go generate"},
+		"false-dead": {"false-dead", ".: go build"}, "consumer-only": {"false-dead", "a consumer loses .#Exported"},
+		"windows-caller": {"false-dead", ".: go vet windows-amd64"}, "proto-generated": {"false-dead", ".: go build"},
 	} {
 		t.Run(fixture, func(t *testing.T) {
 			results, err := runOracle(context.Background(), seedOracle(t, fixture), []string{"trio"})
@@ -57,8 +61,8 @@ func TestTheOracleCatchesTheSeededFalseDeadOnly(t *testing.T) {
 			if len(results) != 1 {
 				t.Fatalf("results %v, want one unit", results)
 			}
-			if results[0].verdict != want {
-				t.Fatalf("verdict %s (%s), want %s", results[0].verdict, results[0].detail, want)
+			if results[0].verdict != want.verdict || !strings.Contains(results[0].detail, want.by) {
+				t.Fatalf("verdict %s (%s), want %s by %s", results[0].verdict, results[0].detail, want.verdict, want.by)
 			}
 		})
 	}
@@ -185,8 +189,9 @@ func TestCopyTreeRefusesALinkOutOfTheTree(t *testing.T) {
 	}
 }
 
-// A tree with a link out of it, and a tree whose only check fails unmodified,
-// leave their unit unjudged, which fails the oracle.
+// A tree with a link out of it, a tree whose only check fails unmodified, and
+// a schema edit in a tree that does not regenerate its bindings leave their
+// unit unjudged, which fails the oracle.
 func TestAnUnjudgedUnitFailsTheOracle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the go tool")
@@ -197,7 +202,11 @@ func TestAnUnjudgedUnitFailsTheOracle(t *testing.T) {
 	}
 	broken := seedOracle(t, "chain")
 	write(t, filepath.Join(broken, "tree", "broken.go"), "package main\n\nvar _ int = \"no\"\n")
-	for name, out := range map[string]string{"outward link": linked, "failing control": broken} {
+	unregenerated := seedOracle(t, "proto-joint")
+	if err := os.Remove(filepath.Join(unregenerated, "tree", "pb", "doc.go")); err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{"outward link": linked, "failing control": broken, "no regeneration": unregenerated} {
 		results, err := runOracle(context.Background(), out, []string{"trio"})
 		if err != nil || len(results) != 1 || results[0].verdict != verdictUnjudged {
 			t.Fatalf("%s: results %v, err %v, want one unjudged unit", name, results, err)
@@ -305,5 +314,79 @@ func TestASideWithoutAReportGivesNoUnit(t *testing.T) {
 	results, err := runOracle(context.Background(), out, []string{"trio"})
 	if err != nil || len(results) != 0 {
 		t.Fatalf("results %v, err %v, want none", results, err)
+	}
+}
+
+// A Go library's surface is each exported name of its importable packages,
+// with the exported members of its types; a main package, an internal one
+// and a nested module are no part of it.
+func TestGoSurfaceNamesWhatAConsumerCanImport(t *testing.T) {
+	dir := t.TempDir()
+	for _, sub := range []string{"sub", "internal/i", "cmd/c", "nested"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/m\n")
+	write(t, filepath.Join(dir, "m.go"), "package m\n\nfunc F() {}\nfunc g() {}\n\ntype T struct {\n\tA int\n\tb int\n}\n\nfunc (*T) M() {}\n\nvar V, w = 1, 2\n")
+	write(t, filepath.Join(dir, "m_test.go"), "package m\n\nfunc TestOnly() {}\n")
+	write(t, filepath.Join(dir, "sub", "s.go"), "package sub\n\ntype I interface{ Do() }\n")
+	write(t, filepath.Join(dir, "internal", "i", "i.go"), "package i\n\nfunc Hidden() {}\n")
+	write(t, filepath.Join(dir, "cmd", "c", "c.go"), "package main\n\nfunc Main() {}\n")
+	write(t, filepath.Join(dir, "nested", "go.mod"), "module example.com/nested\n")
+	write(t, filepath.Join(dir, "nested", "n.go"), "package nested\n\nfunc N() {}\n")
+	got, err := goSurface(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := ".#F\n.#T\n.#T.A\n.#T.M\n.#V\nsub#I\nsub#I.Do\n"; string(got) != want {
+		t.Fatalf("surface %q, want %q", got, want)
+	}
+	if lost := lostNames(got, []byte(".#F\n.#T\n.#V\nsub#I\nsub#I.Do\n")); !slices.Equal(lost, []string{".#T.A", ".#T.M"}) {
+		t.Fatalf("lost %v, want the two members", lost)
+	}
+}
+
+// An npm library's surface is each export of the entries its package.json
+// names, with the public members of its classes; a private package has no
+// consumer leg.
+func TestNpmSurfaceNamesTheEntriesExports(t *testing.T) {
+	modules, err := filepath.Abs(filepath.Join("..", "..", "internal", "frontends", "js", "npm", "node_modules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(modules, "typescript")); err != nil {
+		t.Skip("the worker package's dependencies are not installed")
+	}
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "package.json"), `{"name": "p", "exports": {".": "./index.ts", "./extra": {"types": "./extra.ts"}}}`)
+	write(t, filepath.Join(dir, "index.ts"), "export function f() {}\nexport class C {\n  m() {}\n  private p = 1;\n}\nexport { g as h } from \"./extra.ts\";\n")
+	write(t, filepath.Join(dir, "extra.ts"), "export function g() {}\nfunction local() {}\n")
+	commands, err := surfaceCommands(dir, map[string]bool{"ts": true})
+	if err != nil || len(commands) != 1 {
+		t.Fatalf("commands %+v, %v, want one consumer leg", commands, err)
+	}
+	got, err := commands[0].run(context.Background(), dir, []string{"PATH=" + os.Getenv("PATH"), "NODE_PATH=" + modules})
+	if err != nil {
+		t.Fatalf("%v: %s", err, got)
+	}
+	if want := ".#C\n.#C.m\n.#f\n.#h\n./extra#g\n"; string(got) != want {
+		t.Fatalf("surface %q, want %q", got, want)
+	}
+	write(t, filepath.Join(dir, "package.json"), `{"name": "p", "private": true}`)
+	if commands, err := surfaceCommands(dir, map[string]bool{"ts": true}); err != nil || len(commands) != 0 {
+		t.Fatalf("commands %+v, %v, want none for a private package", commands, err)
+	}
+}
+
+// A report's library languages come from its target kind, or per language
+// where the kinds are mixed.
+func TestLibraryLanguagesReadTheTargetKind(t *testing.T) {
+	if got := libraryLanguages(map[string]any{"target": map[string]any{"kind": "application"}}); len(got) != 0 {
+		t.Fatalf("languages %v, want none for an application", got)
+	}
+	mixed := map[string]any{"target": map[string]any{"kind": "mixed", "language_kinds": map[string]any{"go": "library", "ts": "application"}}}
+	if got := libraryLanguages(mixed); !got["go"] || got["ts"] {
+		t.Fatalf("languages %v, want go alone", got)
 	}
 }

@@ -1,0 +1,42 @@
+{
+  "target": {
+    "root": ".",
+    "identity": "example.com/oracle",
+    "kind": "library"
+  },
+  "findings": [
+    {
+      "code": "DS1501",
+      "language": "go",
+      "position": {
+        "path": "lib.go",
+        "line": 4,
+        "column": 6,
+        "end_line": 4
+      },
+      "symbol": {
+        "ref": "go://example.com/oracle#Exported",
+        "kind": "function",
+        "name": "Exported"
+      },
+      "confidence": "certain",
+      "component": {
+        "id": "c-1",
+        "root": true,
+        "symbol_count": 1
+      },
+      "fixability": "deletable",
+      "configurations": [
+        "linux-amd64"
+      ]
+    }
+  ],
+  "configurations": [
+    {
+      "id": "linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "tags": []
+    }
+  ]
+}
