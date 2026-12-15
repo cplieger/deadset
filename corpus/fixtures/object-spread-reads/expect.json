@@ -60,5 +60,8 @@
       "symbol": "Sized.size",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Counter.count", "dead": "Counter.stale", "reason": { "root_class": "manifest-entry" } }
   ]
 }

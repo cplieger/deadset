@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "ContextLike.close": { "file": "target/src/sound.ts", "line": 2 },
     "FakeContext": {
       "file": "target/src/fake.ts",
       "line": 1

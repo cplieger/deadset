@@ -75,5 +75,8 @@
     { "symbol": "methodLevel.Mid", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "paramLevel.Mid", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "literalLevel.Mid", "report": "none", "retained_by": ["enum-group"] }
+  ],
+  "witnesses": [
+    { "live": "label.String", "dead": "controller.Archive", "reason": { "exemption": "format-verb-contract" } }
   ]
 }

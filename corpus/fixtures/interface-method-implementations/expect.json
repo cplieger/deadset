@@ -67,5 +67,8 @@
         "interface-satisfaction"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "Memory.Get", "dead": "Store.Reset", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

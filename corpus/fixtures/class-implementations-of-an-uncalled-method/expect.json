@@ -70,5 +70,8 @@
         "interface-satisfaction"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "Memory.get", "dead": "Store.reset", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

@@ -42,6 +42,14 @@
     {
       "symbol": "BesideMarker",
       "report": "none"
+    },
+    {
+      "symbol": "run",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "run", "dead": "UnusedAfterFunction", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "run", "dead": "UnusedAfterFunction", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

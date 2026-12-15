@@ -27,5 +27,8 @@
       "symbol_kind": "field",
       "symbol": "item.Spare"
     }
+  ],
+  "witnesses": [
+    { "live": "item.XMLName", "dead": "item.Spare", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

@@ -114,5 +114,8 @@
       "symbol_kind": "method",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "ByGlobalThis.send", "dead": "ByGlobalThis.spare", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

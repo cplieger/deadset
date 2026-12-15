@@ -63,5 +63,8 @@
         "narrower_visibility": "file"
       }
     }
+  ],
+  "witnesses": [
+    { "live": "ExportedImplementation", "dead": "UnexportedInterfaceUncalled", "reason": { "root_class": "main" } }
   ]
 }

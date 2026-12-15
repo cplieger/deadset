@@ -1,0 +1,12 @@
+component-confidence-cap
+computed-load-lowers-roots-complete
+computed-require-through-another-name
+embedded-type-of-a-spelled-root-keeps-its-component-cap
+name-literal-confidence
+reachability-only-probable
+reachability-only-roots-complete
+test-support-without-test-evidence
+test-used-code-beside-a-dead-root
+test-used-code-beside-a-dead-root-by-default
+test-used-production-code-at-possible
+test-used-production-code-through-a-star-re-export

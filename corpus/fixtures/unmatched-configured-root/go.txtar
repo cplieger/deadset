@@ -7,6 +7,7 @@ declaration nothing references and no entry names is reported beside them.
 -- fixture.json --
 {
   "symbols": {
+    "kept": { "file": "target/main.go", "line": 6 },
     "Rooted": { "file": "target/main.go", "line": 9 },
     "ExactRooted": { "file": "target/main.go", "line": 12 },
     "PlainDead": { "file": "target/main.go", "line": 15 }

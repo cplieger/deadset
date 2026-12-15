@@ -11,5 +11,8 @@
     { "symbol": "Kind", "report": "none" },
     { "symbol": "Walker", "report": "none" },
     { "symbol": "Spare", "report": "DS1201", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "interface", "liveness_relation": "reference-counting" }
+  ],
+  "witnesses": [
+    { "live": "Run", "dead": "Spare", "reason": { "root_class": "main" } }
   ]
 }

@@ -53,5 +53,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "PluginFile", "dead": "skipValue", "reason": { "root_class": "manifest-entry" } }
   ]
 }

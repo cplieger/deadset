@@ -31,5 +31,8 @@
       "symbol": "demo",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "demo", "dead": "one", "reason": { "root_class": "configuration-string" } }
   ]
 }

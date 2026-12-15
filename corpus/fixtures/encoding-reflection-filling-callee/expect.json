@@ -25,5 +25,8 @@
       "reachability_class": "possible",
       "symbol_kind": "field"
     }
+  ],
+  "witnesses": [
+    { "live": "login.Name", "dead": "login.Remember", "reason": { "root_class": "main" } }
   ]
 }

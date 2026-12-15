@@ -29,5 +29,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "FakeNow", "dead": "FakeNever", "reason": { "root_class": "test-runner" } }
   ]
 }

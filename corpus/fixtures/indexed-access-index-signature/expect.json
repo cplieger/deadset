@@ -23,5 +23,8 @@
       "reachability_class": "certain",
       "symbol_kind": "type-member"
     }
+  ],
+  "witnesses": [
+    { "live": "SettingsPage", "dead": "SettingsTheme", "reason": { "root_class": "manifest-entry" } }
   ]
 }

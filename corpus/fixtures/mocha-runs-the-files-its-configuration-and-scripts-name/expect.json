@@ -50,5 +50,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "UnitFile", "dead": "onlyTested", "reason": { "root_class": "test-runner" } }
   ]
 }

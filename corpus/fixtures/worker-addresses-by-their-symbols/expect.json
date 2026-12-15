@@ -70,5 +70,8 @@
       "reachability_class": "certain",
       "symbol_kind": "file"
     }
+  ],
+  "witnesses": [
+    { "live": "EmittedFile", "dead": "idle", "reason": { "root_class": "manifest-entry" } }
   ]
 }

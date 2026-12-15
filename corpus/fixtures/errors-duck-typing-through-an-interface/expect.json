@@ -8,5 +8,8 @@
     { "symbol": "banned.Unwrap", "report": "none", "retained_by": ["errors-duck-typing"] },
     { "symbol": "rejected.Unwrap", "report": "none" },
     { "symbol": "deadWiden", "report": "DS1002", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reference-counting", "component": { "root": true } }
+  ],
+  "witnesses": [
+    { "live": "refused.Unwrap", "dead": "deadWiden", "reason": { "exemption": "errors-duck-typing" } }
   ]
 }

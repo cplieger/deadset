@@ -58,5 +58,8 @@
       "confidence": "certain",
       "reachability_class": "certain"
     }
+  ],
+  "witnesses": [
+    { "live": "Items.Len", "dead": "Items.Unrelated", "reason": { "root_class": "main" } }
   ]
 }

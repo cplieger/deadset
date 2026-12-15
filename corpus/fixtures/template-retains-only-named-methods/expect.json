@@ -63,5 +63,8 @@
         "narrower_visibility": "file"
       }
     }
+  ],
+  "witnesses": [
+    { "live": "View.Shown", "dead": "View.WithSuccess", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

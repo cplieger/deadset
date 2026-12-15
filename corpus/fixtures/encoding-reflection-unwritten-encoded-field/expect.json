@@ -306,5 +306,8 @@
       "reachability_class": "certain",
       "symbol_kind": "type"
     }
+  ],
+  "witnesses": [
+    { "live": "due.IsZero", "dead": "agent.Description", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

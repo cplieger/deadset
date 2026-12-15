@@ -1,6 +1,9 @@
 {
   "name": "test-used-production-code-at-possible",
   "description": "A TypeScript file only tests reach that carries no test evidence is production code only tests use: each declaration of it the tests reach, a declaration only such a one references and a test of dead code referencing it are reported at possible, and one nothing references stays certain. A file only tests reach that imports a test library is test-support code, and none of its declarations is reported.",
+  "rules": [
+    "confidence.20"
+  ],
   "languages": [
     "ts"
   ],
@@ -55,5 +58,8 @@
       "symbol": "rendered",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "rendered", "dead": "load", "reason": { "root_class": "test-runner" } }
   ]
 }

@@ -21,6 +21,13 @@
         "linux-amd64",
         "linux-arm64"
       ]
+    },
+    {
+      "symbol": "main",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "main", "dead": "unusedEverywhere", "reason": { "root_class": "main" } }
   ]
 }

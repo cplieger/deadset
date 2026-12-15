@@ -58,5 +58,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "EqualLast.Mid", "dead": "Above.Mid", "reason": { "exemption": "enum-group" } }
   ]
 }

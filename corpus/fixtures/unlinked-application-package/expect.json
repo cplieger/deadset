@@ -18,5 +18,8 @@
     { "symbol": "load", "report": "DS1002", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reachability" },
     { "symbol": "dialectInit", "report": "none" },
     { "symbol": "register", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "Serve", "dead": "templateInit", "reason": { "root_class": "main" } }
   ]
 }

@@ -63,5 +63,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "AFile", "dead": "never", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -31,5 +31,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "up", "dead": "sibling", "reason": { "root_class": "manifest-entry" } }
   ]
 }

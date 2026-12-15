@@ -498,10 +498,9 @@ func TestCheckFixtureRefuses(t *testing.T) {
 			wantMsg: `name = "other"`,
 		},
 		{
-			name: "application_with_graph_names_no_witness",
+			name: "application_names_no_witness",
 			mutate: func(m fstest.MapFS) {
 				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`"library"`), []byte(`"application"`), 1)
-				m["corpus/fixtures/planted/graph.json"] = &fstest.MapFile{Data: []byte(`{}`)}
 			},
 			wantMsg: ErrMissingWitness.Error() + " for [go ts]",
 		},

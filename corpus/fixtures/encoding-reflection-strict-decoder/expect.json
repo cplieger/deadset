@@ -117,5 +117,8 @@
         "encoding-reflection"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "settings.Theme", "dead": "settings.Secret", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

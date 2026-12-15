@@ -26,5 +26,8 @@
       "confidence": "certain",
       "reachability_class": "certain"
     }
+  ],
+  "witnesses": [
+    { "live": "GlobalBlock", "dead": "ImportMeta.unusedFlag", "reason": { "root_class": "global-augmentation" } }
   ]
 }

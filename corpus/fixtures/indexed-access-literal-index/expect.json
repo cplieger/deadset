@@ -39,5 +39,8 @@
       "reachability_class": "certain",
       "symbol_kind": "type-member"
     }
+  ],
+  "witnesses": [
+    { "live": "ListUsers", "dead": "DeleteUser", "reason": { "root_class": "manifest-entry" } }
   ]
 }

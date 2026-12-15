@@ -359,7 +359,7 @@
       }
     },
     "witnesses": {
-      "description": "The fixture's independent answers for the shared analysis core, each a subject the analysis must hold live, a dead neighbour, and the reason the live subject is held. The runner emits each language's graph of the fixture, solves it in process, and requires, for each witness applying to that language, the live subject live, the dead one holding no production fact and the core's explanation of the live one to carry the reason, so no analyzer supplies the hold it is checked against. Both names are the logical names of rows of expect: live names a row reporting none, and dead a row that names no configuration and reports a code whose subject is a declaration the finding does not hold live. A fixture whose renderings the per-front-end graph conformance holds, which analyzes an application and whose rows name such a pair, names a witness applying to each language it lists; in a library a row reporting none may be published API, which no observed caller holds. The member is optional and never empty.",
+      "description": "The fixture's independent answers for the shared analysis core, each a subject the analysis must hold live, a dead neighbour, and the reason the live subject is held. The runner analyzes each language's rendering of the fixture in process, as the host analyzes a target, and requires, for each witness applying to that language, the live subject live, the dead one dead and the core's explanation of the live one to carry the reason, so no analyzer supplies the hold it is checked against. Both names are the logical names of rows of expect: live names a row reporting none, and dead a row that names no configuration, or every configuration of its rendering's matrix, and reports a code whose subject is a declaration the finding does not hold live. A fixture that analyzes an application and whose rows name such a pair names a witness applying to each language it lists; in a library a row reporting none may be published API, which no observed caller holds. The member is optional and never empty.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -396,9 +396,9 @@
                 "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
               },
               "boundary": {
-                "description": "The role of a boundary endpoint the explanation of the live subject crosses.",
+                "description": "The role of a boundary endpoint the explanation of the live subject crosses: one a front end writes, or edge-side, the link the core makes between the two sides of an edges-file entry.",
                 "type": "string",
-                "enum": ["declares", "binds", "uses", "provides", "registers", "fallback"]
+                "enum": ["declares", "binds", "uses", "provides", "registers", "fallback", "edge-side"]
               }
             }
           },

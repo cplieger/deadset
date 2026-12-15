@@ -31,5 +31,8 @@
         ]
       }
     }
+  ],
+  "witnesses": [
+    { "live": "live", "dead": "forTests", "reason": { "root_class": "manifest-entry" } }
   ]
 }

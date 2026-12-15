@@ -30,5 +30,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "User", "dead": "helper", "reason": { "root_class": "go-generate" } }
   ]
 }

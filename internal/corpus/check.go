@@ -37,8 +37,8 @@ var perLanguageDetails = []string{"dependency_class", "excluded_by", "overlap", 
 // declared consumer as absent.
 const missingConsumerClass = "missing-consumer"
 
-// ErrMissingWitness is the defect of a fixture whose graph the per-front-end
-// conformance holds and whose rows name a witness pair, but which names none.
+// ErrMissingWitness is the defect of a fixture whose rows name a witness
+// pair, but which names no witness for one of its languages.
 var ErrMissingWitness = errors.New("fixture names no witness")
 
 // Check holds every fixture of the corpus in fsys to the corpus format and to the
@@ -157,7 +157,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, documentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
 		}
 	}
-	errs = append(errs, checkWitnesses(fsys, fixture, env.exemptions)...)
+	errs = append(errs, checkWitnesses(fixture, env.exemptions)...)
 	if expect.SetupFailure == nil && len(expect.Expect) == 0 {
 		if _, err := fs.Stat(fsys, path.Join(dir, GraphFile)); err != nil {
 			errs = append(errs, fmt.Errorf("%s expect is empty and the fixture carries no %s, want an expectation or the graph its front ends emit", ExpectFile, GraphFile))
@@ -208,9 +208,9 @@ func checkExpectation(expect *Expectation, env *environment) []error {
 	return errs
 }
 
-// checkWitnesses holds each witness to checkWitness, and a fixture that
-// carries a graph file to a witness for each language unwitnessed names.
-func checkWitnesses(fsys fs.FS, fixture *Fixture, exemptions []string) []error {
+// checkWitnesses holds each witness to checkWitness, and a fixture to a
+// witness for each language unwitnessed names.
+func checkWitnesses(fixture *Fixture, exemptions []string) []error {
 	var matrices [][]string
 	for _, rendering := range fixture.Renderings {
 		if len(rendering.Manifest.Configurations) > 0 {
@@ -226,10 +226,8 @@ func checkWitnesses(fsys fs.FS, fixture *Fixture, exemptions []string) []error {
 	for i := range expect.Witnesses {
 		errs = append(errs, checkWitness(&expect.Witnesses[i], rows, expect.Languages, exemptions, matrices)...)
 	}
-	if _, err := fs.Stat(fsys, path.Join(FixturesDir, fixture.Name, GraphFile)); err == nil {
-		if missing := unwitnessed(expect, matrices); len(missing) > 0 {
-			errs = append(errs, fmt.Errorf("%w for %v: the fixture carries %s and rows a witness can name", ErrMissingWitness, missing, GraphFile))
-		}
+	if missing := unwitnessed(expect, matrices); len(missing) > 0 {
+		errs = append(errs, fmt.Errorf("%w for %v: its rows name a live subject and a dead neighbour", ErrMissingWitness, missing))
 	}
 	return errs
 }

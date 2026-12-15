@@ -18,5 +18,8 @@
       "symbol": "Production",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Production", "dead": "OnlyTested", "reason": { "root_class": "manifest-entry" } }
   ]
 }

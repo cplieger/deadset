@@ -16,5 +16,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "B", "dead": "LocalTail", "reason": { "exemption": "enum-group" } }
   ]
 }

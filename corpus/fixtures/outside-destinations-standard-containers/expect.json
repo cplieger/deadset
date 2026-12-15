@@ -45,5 +45,8 @@
         "encoding-reflection"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "tracer.String", "dead": "status.String", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

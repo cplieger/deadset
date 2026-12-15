@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "tick": { "file": "target/main.ts", "line": 21 },
     "AboveMarkerDirective": { "file": "target/main.ts", "line": 6 },
     "UnderMarker": { "file": "target/main.ts", "line": 8 },
     "DecoratedAbove": { "file": "target/main.ts", "line": 12 },

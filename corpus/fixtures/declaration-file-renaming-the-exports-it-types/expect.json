@@ -62,5 +62,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "shown", "dead": "declaredHide", "reason": { "root_class": "entry-file" } }
   ]
 }

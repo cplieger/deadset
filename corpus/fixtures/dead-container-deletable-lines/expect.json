@@ -15,6 +15,13 @@
     },
     { "symbol": "ledger.entries", "report": "none" },
     { "symbol": "ledger.total", "report": "none" },
-    { "symbol": "ledger.count", "report": "none" }
+    { "symbol": "ledger.count", "report": "none" },
+    {
+      "symbol": "main",
+      "report": "none"
+    }
+  ],
+  "witnesses": [
+    { "live": "main", "dead": "ledger", "reason": { "root_class": "main" } }
   ]
 }

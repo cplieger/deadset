@@ -27,5 +27,8 @@
       "symbol": "Job.id",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Job.id", "dead": "Job.state", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -19,5 +19,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Greet", "dead": "greeting", "reason": { "exemption": "linkname-cgo-asm-plugin" } }
   ]
 }

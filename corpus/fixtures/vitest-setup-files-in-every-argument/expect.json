@@ -26,5 +26,8 @@
       "reachability_class": "possible",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "MergedSetup", "dead": "FakeClock", "reason": { "root_class": "test-runner" } }
   ]
 }

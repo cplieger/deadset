@@ -22,5 +22,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "started", "dead": "handle", "reason": { "root_class": "manifest-entry" } }
   ]
 }

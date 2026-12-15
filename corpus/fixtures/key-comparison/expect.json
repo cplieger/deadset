@@ -40,5 +40,8 @@
       "symbol": "PayloadsSwitched",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "PayloadsChanged", "dead": "PayloadsIdle", "reason": { "root_class": "manifest-entry" } }
   ]
 }

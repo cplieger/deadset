@@ -33,5 +33,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Demo", "dead": "Unimported", "reason": { "root_class": "document-import" } }
   ]
 }

@@ -35,5 +35,8 @@
       "reachability_class": "certain",
       "symbol_kind": "import"
     }
+  ],
+  "witnesses": [
+    { "live": "Read", "dead": "ImportedUnread", "reason": { "root_class": "import-read" } }
   ]
 }

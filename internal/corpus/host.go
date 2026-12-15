@@ -67,30 +67,7 @@ func InProcess(registry *frontend.Registry) func(context.Context, *Invocation) *
 }
 
 func analyzeInProcess(ctx context.Context, registry *frontend.Registry, in *Invocation) (*Answered, error) {
-	data, err := os.ReadFile(in.Config)
-	if err != nil {
-		return nil, err
-	}
-	languages, err := json.Marshal([]vocab.Language{in.Language})
-	if err != nil {
-		return nil, err
-	}
-	resolved, err := config.Resolve(&config.Inputs{
-		Repository: config.Document{Path: in.Config, Data: data},
-		Flags:      map[vocab.Key]json.RawMessage{vocab.Key("analysis.languages"): languages},
-	})
-	if err != nil {
-		return nil, err
-	}
-	declared := &scope.Document{Target: scope.Module{Path: in.Target}}
-	if in.Scope != "" {
-		if declared, err = scope.Read(ctx, in.Scope); err != nil {
-			return nil, err
-		}
-	}
-	result, err := run.Analyze(ctx, &run.Request{
-		Resolved: resolved, Scope: declared, FrontEnds: registry, Root: in.Target, Version: hostVersion,
-	})
+	result, resolved, err := solveInProcess(ctx, registry, in)
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +80,62 @@ func analyzeInProcess(ctx context.Context, registry *frontend.Registry, in *Invo
 		code = vocab.ExitFindings
 	}
 	return &Answered{Report: report.Bytes(), Code: code, Retained: retainedBy(result.Core)}, nil
+}
+
+// Solve writes the fixture's rendering for language into dir, analyzes it as
+// InProcess answers an invocation, and returns the core the run solved, its
+// edges file, configured roots and suppression records included.
+func Solve(ctx context.Context, registry *frontend.Registry, fixture *Fixture, language, dir string) (*core.Result, error) {
+	rendering, ok := fixture.Renderings[language]
+	if !ok {
+		return nil, fmt.Errorf("fixture %s has no %s rendering", fixture.Name, language)
+	}
+	at := &scratch{dir: dir, rendering: filepath.Join(dir, renderingDir), scope: len(fixture.Expect.Consumers) > 0}
+	if _, err := at.prepare(&fixture.Expect, rendering, language); err != nil {
+		return nil, err
+	}
+	in := &Invocation{Target: filepath.Join(at.rendering, TargetDir), Config: filepath.Join(at.dir, "deadset.json"), Language: vocab.Language(language)}
+	if at.scope {
+		in.Scope = filepath.Join(at.dir, "scope.json")
+	}
+	result, _, err := solveInProcess(ctx, registry, in)
+	if err != nil {
+		return nil, err
+	}
+	return result.Core, nil
+}
+
+// solveInProcess runs the host's analysis of one invocation, and returns the
+// run's result and the configuration it resolved.
+func solveInProcess(ctx context.Context, registry *frontend.Registry, in *Invocation) (*run.Result, *config.Resolved, error) {
+	data, err := os.ReadFile(in.Config)
+	if err != nil {
+		return nil, nil, err
+	}
+	languages, err := json.Marshal([]vocab.Language{in.Language})
+	if err != nil {
+		return nil, nil, err
+	}
+	resolved, err := config.Resolve(&config.Inputs{
+		Repository: config.Document{Path: in.Config, Data: data},
+		Flags:      map[vocab.Key]json.RawMessage{vocab.Key("analysis.languages"): languages},
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	declared := &scope.Document{Target: scope.Module{Path: in.Target}}
+	if in.Scope != "" {
+		if declared, err = scope.Read(ctx, in.Scope); err != nil {
+			return nil, nil, err
+		}
+	}
+	result, err := run.Analyze(ctx, &run.Request{
+		Resolved: resolved, Scope: declared, FrontEnds: registry, Root: in.Target, Version: hostVersion,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, resolved, nil
 }
 
 // retainedBy is the exemption classes that hold each declaration of the

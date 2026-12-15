@@ -17,5 +17,8 @@
     { "symbol": "busy.Pause", "report": "none" },
     { "symbol": "stamp.Show", "report": "none", "retained_by": ["interface-satisfaction"] },
     { "symbol": "stamp.Label", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" }
+  ],
+  "witnesses": [
+    { "live": "busy.Backoff", "dead": "busy.Spare", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

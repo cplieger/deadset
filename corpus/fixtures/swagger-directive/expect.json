@@ -10,5 +10,8 @@
     { "symbol": "Message", "report": "none" },
     { "symbol": "handler", "report": "none" },
     { "symbol": "plain", "report": "DS1002", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "type", "liveness_relation": "reference-counting" }
+  ],
+  "witnesses": [
+    { "live": "Serve", "dead": "plain", "reason": { "root_class": "main" } }
   ]
 }

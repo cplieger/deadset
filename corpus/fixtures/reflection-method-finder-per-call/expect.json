@@ -47,5 +47,8 @@
         "narrower_visibility": "file"
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Runner.Run", "dead": "Named.Describe", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

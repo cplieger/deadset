@@ -31,5 +31,9 @@
       "confidence": "possible",
       "reachability_class": "possible"
     }
+  ],
+  "witnesses": [
+    { "live": "Row.title", "dead": "Kept.unread", "reason": { "exemption": "encoding-reflection" }, "languages": ["go"] },
+    { "live": "Row.title", "dead": "Kept.unread", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

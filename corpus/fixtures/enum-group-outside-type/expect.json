@@ -12,5 +12,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "rttFailed", "dead": "rttUntested", "reason": { "root_class": "main" } }
   ]
 }

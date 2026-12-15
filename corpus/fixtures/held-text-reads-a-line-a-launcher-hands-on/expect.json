@@ -39,5 +39,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "MainFile", "dead": "Stray", "reason": { "root_class": "manifest-entry" } }
   ]
 }

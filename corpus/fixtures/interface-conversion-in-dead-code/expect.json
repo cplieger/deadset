@@ -50,5 +50,8 @@
       "symbol": "Use",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Plain.Find", "dead": "newEncrypted", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

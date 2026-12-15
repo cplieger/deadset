@@ -49,5 +49,8 @@
       "symbol": "Orphan.styles",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Card.styles", "dead": "Card.palette", "reason": { "root_class": "manifest-entry" } }
   ]
 }

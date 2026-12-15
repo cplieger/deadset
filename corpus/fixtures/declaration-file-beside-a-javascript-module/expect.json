@@ -49,5 +49,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "declaredView", "dead": "declaredSpare", "reason": { "root_class": "entry-file" } }
   ]
 }

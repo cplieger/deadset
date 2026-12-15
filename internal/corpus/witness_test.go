@@ -2,6 +2,7 @@ package corpus_test
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,10 +16,11 @@ import (
 
 // TestWitness holds each fixture's witnesses to the core, one subtest per
 // language the fixture renders a witness for, named <language>/<fixture>: the
-// front end's graph of the fixture, solved in process, must hold each live
-// subject live and each dead neighbour without a production fact, and the
-// live subject's explanation must carry the witness reason. A fixture that
-// should name a witness and names none fails here too.
+// fixture's rendering, analyzed in process as the host analyzes it, must hold
+// each live subject live and leave each dead neighbour dead in production,
+// dead or live only through test code, and the live
+// subject's explanation must carry the witness reason. A fixture that should
+// name a witness and names none fails here too.
 func TestWitness(t *testing.T) {
 	for _, err := range corpus.Check(contract.Corpus()) {
 		if errors.Is(err, corpus.ErrMissingWitness) {
@@ -50,35 +52,51 @@ func TestWitness(t *testing.T) {
 
 func checkWitness(t *testing.T, fixture *corpus.Fixture, language string) {
 	t.Helper()
-	e, err := emitGraph(t, fixture, language)
+	res, err := corpus.Solve(t.Context(), hostRegistry(t), fixture, language, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
+	}
+	sites := map[string][]siteNode{}
+	for _, ref := range res.Refs() {
+		for _, n := range res.Nodes(ref) {
+			if spans := res.Spans(n); len(spans) > 0 {
+				key := siteKey(filepath.ToSlash(spans[0].Path), spans[0].Line)
+				sites[key] = append(sites[key], siteNode{ref: ref.Value, kind: res.Kind(n)})
+			}
+		}
+	}
+	kinds := map[string]string{}
+	for _, row := range fixture.Expect.Expect {
+		kinds[row.Symbol] = row.SymbolKind
 	}
 	manifest := &fixture.Renderings[language].Manifest
 	for i := range fixture.Expect.Witnesses {
 		if w := &fixture.Expect.Witnesses[i]; w.AppliesTo(language) {
-			checkOneWitness(t, e, manifest, w)
+			checkOneWitness(t, res, sites, kinds, manifest, w)
 		}
 	}
 }
 
-func checkOneWitness(t *testing.T, e *emitted, manifest *corpus.Manifest, w *corpus.Witness) {
+func checkOneWitness(t *testing.T, res *core.Result, sites map[string][]siteNode, kinds map[string]string, manifest *corpus.Manifest, w *corpus.Witness) {
 	t.Helper()
-	for _, ref := range witnessRefs(t, e, manifest, w.Dead) {
-		for _, n := range e.result.Nodes(graph.Bytes(ref)) {
-			if production(e.result.Holds(n)) {
-				t.Errorf("dead neighbour %s (%s) holds a production fact: %+v", w.Dead, ref, e.result.Holds(n))
+	for _, ref := range witnessRefs(t, sites, manifest, w.Dead, kinds[w.Dead]) {
+		if !res.Live(graph.Bytes(ref)) {
+			continue
+		}
+		for _, n := range res.Nodes(graph.Bytes(ref)) {
+			if production(res.Holds(n)) {
+				t.Errorf("dead neighbour %s (%s) is live in production: %+v", w.Dead, ref, res.Holds(n))
 			}
 		}
 	}
-	for _, ref := range witnessRefs(t, e, manifest, w.Live) {
-		if !e.result.Live(graph.Bytes(ref)) {
+	for _, ref := range witnessRefs(t, sites, manifest, w.Live, kinds[w.Live]) {
+		if !res.Live(graph.Bytes(ref)) {
 			t.Errorf("live subject %s (%s) is dead", w.Live, ref)
 			continue
 		}
 		var got [][]core.Step
-		for _, n := range e.result.Nodes(graph.Bytes(ref)) {
-			steps := e.result.Explain(n)
+		for _, n := range res.Nodes(graph.Bytes(ref)) {
+			steps := res.Explain(n)
 			if carries(steps, w.Reason) {
 				got = nil
 				break
@@ -88,6 +106,28 @@ func checkOneWitness(t *testing.T, e *emitted, manifest *corpus.Manifest, w *cor
 		if got != nil {
 			t.Errorf("live subject %s (%s): no explanation carries %+v: %+v", w.Live, ref, w.Reason, got)
 		}
+	}
+}
+
+// siteNode is one node that starts on a line: its public ref and kind.
+type siteNode struct {
+	ref, kind string
+}
+
+// siteRank orders the nodes that start on one line by what a logical name
+// there names: the symbol kind its row states, else a declaration, else the
+// file, else an import binding.
+func siteRank(kind, want string) int {
+	if want != "" && kind == want {
+		return 3
+	}
+	switch subject, _ := vocab.SubjectOf(kind); subject {
+	case vocab.SubjectDeclaration:
+		return 2
+	case vocab.SubjectFile:
+		return 1
+	default:
+		return 0
 	}
 }
 
@@ -101,15 +141,25 @@ func production(holds []core.Holding) bool {
 
 // witnessRefs is the refs of the nodes declared at a logical name's file and
 // line, which the rendering's manifest gives from the rendering root and the
-// front end from the target root.
-func witnessRefs(t *testing.T, e *emitted, manifest *corpus.Manifest, name string) []string {
+// core from the target root: those siteRank puts first for the symbol kind
+// want the name's row states, where several start on the line.
+func witnessRefs(t *testing.T, sites map[string][]siteNode, manifest *corpus.Manifest, name, want string) []string {
 	t.Helper()
 	at := manifest.Symbols[name]
 	if at.Line == nil {
 		t.Fatalf("%s has no line in the manifest", name)
 	}
 	file := strings.TrimPrefix(at.File, corpus.TargetDir+"/")
-	refs := e.sites[siteKey(file, uint32(*at.Line))]
+	var refs []string
+	best := -1
+	for _, s := range sites[siteKey(file, uint32(*at.Line))] {
+		switch r := siteRank(s.kind, want); {
+		case r > best:
+			best, refs = r, []string{s.ref}
+		case r == best && !slices.Contains(refs, s.ref):
+			refs = append(refs, s.ref)
+		}
+	}
 	if len(refs) == 0 {
 		t.Fatalf("no node of the graph is declared at %s:%d (%s)", file, *at.Line, name)
 	}

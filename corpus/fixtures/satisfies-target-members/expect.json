@@ -31,5 +31,8 @@
       "class": "serialization-contract",
       "reason": "Isolates DS1301 and DS1003; serialization-contract's open retention is pinned by its own fixtures."
     }
+  ],
+  "witnesses": [
+    { "live": "Row.label", "dead": "Row.spare", "reason": { "root_class": "manifest-entry" } }
   ]
 }

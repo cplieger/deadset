@@ -46,5 +46,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "home", "dead": "spare", "reason": { "root_class": "manifest-entry" } }
   ]
 }

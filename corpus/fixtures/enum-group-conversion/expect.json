@@ -12,5 +12,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "TierMid", "dead": "ModeWrite", "reason": { "exemption": "enum-group" } }
   ]
 }

@@ -37,5 +37,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "nodeImpl", "dead": "unusedNode", "reason": { "root_class": "script" } }
   ]
 }

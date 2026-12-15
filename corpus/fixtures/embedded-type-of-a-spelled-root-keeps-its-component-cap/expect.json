@@ -1,0 +1,50 @@
+{
+  "name": "embedded-type-of-a-spelled-root-keeps-its-component-cap",
+  "description": "A type nothing references whose name a string literal spells is reported at possible, and the type it embeds, which a function nothing calls also returns, falls in one component with both, so that function carries the possible of the spelled root: the embedded type a rule may hold for the spelled root splits no component cap.",
+  "rules": [
+    "confidence.28"
+  ],
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "outer",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "type",
+      "details": {
+        "name_literal": "OuterLiteral"
+      },
+      "component": {
+        "root": true,
+        "symbol_count": 4
+      }
+    },
+    {
+      "symbol": "token",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "type",
+      "component": {
+        "root": false,
+        "symbol_count": 4
+      }
+    },
+    {
+      "symbol": "other",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "component": {
+        "root": true,
+        "symbol_count": 4
+      }
+    }
+  ]
+}

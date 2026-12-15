@@ -11,5 +11,8 @@
     { "symbol": "Used", "report": "none" },
     { "symbol": "Spare", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "function", "liveness_relation": "reference-counting" },
     { "symbol": "spare", "report": "DS1002", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reference-counting" }
+  ],
+  "witnesses": [
+    { "live": "Used", "dead": "Spare", "reason": { "root_class": "main" } }
   ]
 }

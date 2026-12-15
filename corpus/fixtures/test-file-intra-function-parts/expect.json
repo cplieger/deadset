@@ -51,5 +51,8 @@
       "symbol": "testLive",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "testLive", "dead": "DeadHelper", "reason": { "root_class": "test-runner" } }
   ]
 }

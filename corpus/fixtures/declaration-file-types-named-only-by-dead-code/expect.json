@@ -76,6 +76,13 @@
       "confidence": "certain",
       "reachability_class": "certain",
       "symbol_kind": "function"
+    },
+    {
+      "symbol": "declaredView",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "declaredView", "dead": "Options", "reason": { "root_class": "entry-file" } }
   ]
 }

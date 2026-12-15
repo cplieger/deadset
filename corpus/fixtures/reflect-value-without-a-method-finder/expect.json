@@ -20,5 +20,8 @@
       "reachability_class": "certain",
       "symbol_kind": "method"
     }
+  ],
+  "witnesses": [
+    { "live": "sample.Name", "dead": "sample.Describe", "reason": { "root_class": "main" } }
   ]
 }

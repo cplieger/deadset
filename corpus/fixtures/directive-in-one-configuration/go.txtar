@@ -8,6 +8,7 @@ two configurations, and a directive in the arm64 file alone.
     "linux-arm64"
   ],
   "symbols": {
+    "main": { "file": "target/main.go", "line": 4 },
     "probeArm64": {
       "file": "target/boot_arm64.go",
       "line": 6

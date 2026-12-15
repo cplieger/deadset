@@ -62,5 +62,8 @@
       "symbol_kind": "constant",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "UsedConstant", "dead": "InitializerConstant", "reason": { "root_class": "main" } }
   ]
 }

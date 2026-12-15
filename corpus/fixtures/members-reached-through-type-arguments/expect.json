@@ -44,5 +44,8 @@
       "symbol": "ViewTick",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "HolderTick", "dead": "ResultExtra", "reason": { "root_class": "manifest-entry" } }
   ]
 }

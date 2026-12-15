@@ -42,5 +42,8 @@
       "reachability_class": "certain",
       "symbol_kind": "variable"
     }
+  ],
+  "witnesses": [
+    { "live": "AppFile", "dead": "unused", "reason": { "root_class": "workflow-step" } }
   ]
 }

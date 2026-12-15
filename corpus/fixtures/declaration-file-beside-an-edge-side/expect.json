@@ -35,5 +35,8 @@
       "reachability_class": "certain",
       "symbol_kind": "file"
     }
+  ],
+  "witnesses": [
+    { "live": "dispatch", "dead": "idle", "reason": { "boundary": "edge-side" } }
   ]
 }

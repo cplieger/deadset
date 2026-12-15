@@ -1,6 +1,9 @@
 {
   "name": "reachability-only-roots-complete",
   "description": "Where the configuration declares the roots complete, a TypeScript declaration only dead declarations reference is certain, as a declaration nothing references is.",
+  "rules": [
+    "confidence.25"
+  ],
   "languages": [
     "ts"
   ],

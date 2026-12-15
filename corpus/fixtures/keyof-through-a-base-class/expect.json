@@ -24,5 +24,8 @@
       "symbol": "Close",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Close", "dead": "Open", "reason": { "root_class": "manifest-entry" } }
   ]
 }

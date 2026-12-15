@@ -15,5 +15,8 @@
     },
     { "symbol": "Value", "report": "none" },
     { "symbol": "Tag", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "Value", "dead": "Unread", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -1,6 +1,9 @@
 {
   "name": "computed-load-lowers-roots-complete",
   "description": "A TypeScript load by a computed path the analysis cannot resolve may run a root it does not see, so where the configuration declares the roots complete a declaration only dead declarations reference stays probable in the configuration that compiles the load, a declaration nothing references stays certain, and the report notes the site.",
+  "rules": [
+    "confidence.26"
+  ],
   "languages": [
     "ts"
   ],

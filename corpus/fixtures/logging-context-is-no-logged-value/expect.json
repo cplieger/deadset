@@ -43,5 +43,8 @@
         "narrower_visibility": "file"
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Logged.Shown", "dead": "Payload.Hidden", "reason": { "root_class": "main" } }
   ]
 }

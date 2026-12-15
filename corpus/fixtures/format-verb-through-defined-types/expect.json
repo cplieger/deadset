@@ -34,5 +34,8 @@
       "reachability_class": "certain",
       "symbol_kind": "method"
     }
+  ],
+  "witnesses": [
+    { "live": "level.Error", "dead": "hidden.Error", "reason": { "exemption": "format-verb-contract" } }
   ]
 }

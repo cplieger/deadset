@@ -89,5 +89,8 @@
       "reachability_class": "certain",
       "symbol_kind": "field"
     }
+  ],
+  "witnesses": [
+    { "live": "T1.page.Body", "dead": "T4.page.Extra", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

@@ -63,5 +63,9 @@
       "symbol": "TestDecode",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Encode", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "Encode", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

@@ -25,5 +25,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "home", "dead": "helper", "reason": { "root_class": "manifest-entry" } }
   ]
 }

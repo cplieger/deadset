@@ -56,5 +56,9 @@
       "symbol": "Counter.Live",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Kept", "dead": "Old", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Kept", "dead": "Old", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

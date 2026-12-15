@@ -34,5 +34,9 @@
     { "symbol": "Live", "report": "none" },
     { "symbol": "TestMixed", "report": "none" },
     { "symbol": "assertSum", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "DeadOne", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "DeadOne", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

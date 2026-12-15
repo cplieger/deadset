@@ -42,5 +42,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Run", "dead": "OnlyTested", "reason": { "root_class": "manifest-entry" } }
   ]
 }

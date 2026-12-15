@@ -55,5 +55,8 @@
       "symbol_kind": "method"
     },
     { "symbol": "P8.row8.Note", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "P1.money.Format", "dead": "P3.code3.GoString", "reason": { "exemption": "format-verb-contract" } }
   ]
 }

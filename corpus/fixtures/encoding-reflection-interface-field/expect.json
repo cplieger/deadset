@@ -20,5 +20,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Started.ID", "dead": "Stopped.ID", "reason": { "root_class": "main" } }
   ]
 }

@@ -42,5 +42,8 @@
       "class": "serialization-contract",
       "reason": "Isolates template-field; serialization-contract's open retention is pinned by its own fixtures."
     }
+  ],
+  "witnesses": [
+    { "live": "Tone.Loud", "dead": "Tone.Quiet", "reason": { "exemption": "template-field" } }
   ]
 }

@@ -48,5 +48,8 @@
       "reachability_class": "certain",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "row.ID", "dead": "badge.Text", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

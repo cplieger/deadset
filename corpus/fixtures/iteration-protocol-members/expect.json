@@ -22,5 +22,8 @@
       "symbol": "PairIterator",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "BagIterator", "dead": "BagAsync", "reason": { "root_class": "manifest-entry" } }
   ]
 }

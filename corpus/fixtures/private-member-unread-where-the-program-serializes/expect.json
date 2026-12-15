@@ -22,5 +22,8 @@
         "serialization-contract"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "Holder.shown", "dead": "Holder.hidden", "reason": { "exemption": "serialization-contract" } }
   ]
 }

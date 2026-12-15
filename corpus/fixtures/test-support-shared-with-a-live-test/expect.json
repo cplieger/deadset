@@ -31,5 +31,9 @@
       "symbol": "TestDead",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Dead", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "Dead", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "Resolve": { "file": "target/src/legacy/catalog.ts", "line": 2 },
     "spare": { "file": "target/src/legacy/catalog.ts", "line": 6 },
     "WindowsEntry": { "file": "target/deadset-ignore.json", "line": 4 },
     "kept": { "file": "target/src/legacy/catalog.ts", "line": 11 },

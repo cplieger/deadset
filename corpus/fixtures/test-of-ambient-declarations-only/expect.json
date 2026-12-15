@@ -57,5 +57,8 @@
       "symbol": "ImportMeta",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "TestGlob", "dead": "TestDead", "reason": { "root_class": "test-runner" } }
   ]
 }

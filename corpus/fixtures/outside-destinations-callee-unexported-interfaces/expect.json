@@ -34,5 +34,8 @@
       "reachability_class": "certain",
       "symbol_kind": "method"
     }
+  ],
+  "witnesses": [
+    { "live": "config.JSONSchema", "dead": "config.String", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

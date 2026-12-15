@@ -21,5 +21,8 @@
       "symbol_kind": "method",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Implemented.get", "dead": "Implemented.spare", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

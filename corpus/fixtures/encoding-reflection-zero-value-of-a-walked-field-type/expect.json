@@ -6,5 +6,8 @@
   "expect": [
     { "symbol": "waitMS.Range", "report": "none", "retained_by": ["encoding-reflection"] },
     { "symbol": "stray.Range", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" }
+  ],
+  "witnesses": [
+    { "live": "waitMS.Range", "dead": "stray.Range", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

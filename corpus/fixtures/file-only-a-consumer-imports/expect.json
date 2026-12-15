@@ -22,5 +22,9 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Greet", "dead": "width", "reason": { "root_class": "consumer" }, "languages": ["go"] },
+    { "live": "Extra", "dead": "width", "reason": { "root_class": "consumer" }, "languages": ["ts"] }
   ]
 }

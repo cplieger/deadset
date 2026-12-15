@@ -34,5 +34,8 @@
         "replacement": "../absent"
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Used", "dead": "Unused", "reason": { "root_class": "main" } }
   ]
 }

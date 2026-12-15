@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "run": { "file": "target/main.ts", "line": 3 },
     "CallTrailingDirective": { "file": "target/main.ts", "line": 4 },
     "UnusedAfterFunction": { "file": "target/main.ts", "line": 9 },
     "OneLine": { "file": "target/main.ts", "line": 11 },

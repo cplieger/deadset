@@ -35,5 +35,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Run", "dead": "Fetch", "reason": { "root_class": "main" } }
   ]
 }

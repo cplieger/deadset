@@ -32,5 +32,8 @@
       "symbol": "GlobalResetCounter",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "useCounter", "dead": "resetCounter", "reason": { "root_class": "manifest-entry" } }
   ]
 }

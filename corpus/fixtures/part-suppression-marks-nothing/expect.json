@@ -26,6 +26,14 @@
         "root": true
       }
     },
-    { "symbol": "WrappedSignature.chunk", "report": "none" }
+    { "symbol": "WrappedSignature.chunk", "report": "none" },
+    {
+      "symbol": "entry",
+      "report": "none"
+    }
+  ],
+  "witnesses": [
+    { "live": "entry", "dead": "FirstLineSignature", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "entry", "dead": "FirstLineSignature", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

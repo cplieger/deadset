@@ -18,5 +18,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "FuzzParse", "dead": "FuzzText", "reason": { "root_class": "go-fuzz" } }
   ]
 }

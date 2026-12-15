@@ -1,6 +1,9 @@
 {
   "name": "test-used-code-beside-a-dead-root-by-default",
   "description": "The rendering of test-used-code-beside-a-dead-root run under the default minimum confidence: the dead root is reported, and the findings production code only tests use lowers to possible are withheld one by one rather than taking the dead root's component with them.",
+  "rules": [
+    "confidence.22"
+  ],
   "languages": [
     "go",
     "ts"
@@ -38,5 +41,9 @@
       "symbol": "TestMake",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Legacy", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "Legacy", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

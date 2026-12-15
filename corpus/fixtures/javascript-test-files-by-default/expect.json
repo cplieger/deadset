@@ -31,5 +31,8 @@
       "symbol": "main",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "main", "dead": "onlyTested", "reason": { "root_class": "manifest-entry" } }
   ]
 }

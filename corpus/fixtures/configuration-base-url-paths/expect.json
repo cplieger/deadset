@@ -22,5 +22,8 @@
       "symbol": "bare",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "mapped", "dead": "spare", "reason": { "root_class": "manifest-entry" } }
   ]
 }

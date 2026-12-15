@@ -20,5 +20,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "helper", "dead": "unusedHelper", "reason": { "root_class": "consumer" } }
   ]
 }

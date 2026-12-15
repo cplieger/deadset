@@ -32,6 +32,13 @@
       "reachability_class": "certain",
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "label",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "label", "dead": "used", "reason": { "root_class": "manifest-entry" } }
   ]
 }

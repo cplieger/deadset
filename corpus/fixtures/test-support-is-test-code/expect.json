@@ -11,5 +11,8 @@
     { "symbol": "Store", "report": "none" },
     { "symbol": "Orphan", "report": "DS1001", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reference-counting", "component": { "root": true, "symbol_count": 1 } },
     { "symbol": "stranded", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "run", "dead": "Orphan", "reason": { "root_class": "main" } }
   ]
 }

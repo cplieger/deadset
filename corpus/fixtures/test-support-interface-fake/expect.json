@@ -38,5 +38,9 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Total", "dead": "Seed", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Total", "dead": "Seed", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

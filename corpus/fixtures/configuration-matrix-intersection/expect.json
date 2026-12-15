@@ -26,5 +26,8 @@
       "reachability_class": "certain",
       "configurations": ["linux-arm64"]
     }
+  ],
+  "witnesses": [
+    { "live": "shared", "dead": "unusedEverywhere", "reason": { "root_class": "init" } }
   ]
 }

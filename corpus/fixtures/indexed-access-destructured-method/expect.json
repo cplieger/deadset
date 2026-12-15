@@ -31,5 +31,8 @@
       "reachability_class": "certain",
       "symbol_kind": "type-member"
     }
+  ],
+  "witnesses": [
+    { "live": "FieldsTitle", "dead": "FieldsExtra", "reason": { "root_class": "manifest-entry" } }
   ]
 }

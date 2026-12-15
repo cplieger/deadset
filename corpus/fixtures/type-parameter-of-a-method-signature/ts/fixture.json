@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "Maker": { "file": "target/maker.ts", "line": 2 },
     "Maker.build.T": { "file": "target/maker.ts", "line": 3 },
     "shape.U": { "file": "target/maker.ts", "line": 12 }
   }

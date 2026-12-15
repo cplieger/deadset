@@ -58,5 +58,8 @@
       "reachability_class": "certain",
       "symbol_kind": "type-member"
     }
+  ],
+  "witnesses": [
+    { "live": "SvgModule", "dead": "WasmModule", "reason": { "root_class": "manifest-entry" } }
   ]
 }

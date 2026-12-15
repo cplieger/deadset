@@ -29,5 +29,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Format", "dead": "Unbuilt", "reason": { "root_class": "bundler-entry" } }
   ]
 }

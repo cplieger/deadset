@@ -36,5 +36,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Config", "dead": "Fixture", "reason": { "root_class": "main" } }
   ]
 }
