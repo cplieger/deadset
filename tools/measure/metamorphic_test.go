@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -186,8 +187,14 @@ func TestTheWitnessesAreChosenForTheirProperty(t *testing.T) {
 // property, and the order check reverses each list on its own.
 func TestEveryPropertyNeedsAWitnessAndEachOrderIsItsOwn(t *testing.T) {
 	results := []metamorphicResult{{verdict: verdictInapplicable, check: checkCaller}, {verdict: verdictPass, check: checkUnread}}
-	if got := unwitnessed(results, setFleet); len(got) != 1 || got[0] != checkCaller {
-		t.Fatalf("unwitnessed %v, want the caller check", got)
+	if got := witnessesOf(setFleet, "fleet/marotte").missing(results); len(got) != 1 || got[0].check != checkCaller || got[0].target != "fleet/marotte" {
+		t.Fatalf("missing %v, want the caller check of marotte", got)
+	}
+	if got := witnessesOf(setFleet, "fleet/web-terminal-ui"); got.scope != "" {
+		t.Fatalf("witnesses %v, want none for a fleet target of another language", got)
+	}
+	if got := witnessesOf(setCorpus, "corpus/fx/go"); got.scope != "" {
+		t.Fatalf("witnesses %v, want none for one fixture", got)
 	}
 	path := filepath.Join(t.TempDir(), "deadset.json")
 	write(t, path, `{"analysis": {"configurations": ["a", "b"], "languages": ["go", "ts"]}}`)
@@ -195,5 +202,45 @@ func TestEveryPropertyNeedsAWitnessAndEachOrderIsItsOwn(t *testing.T) {
 	analysis := asObject(config["analysis"])
 	if err != nil || !reversed || analysis["languages"].([]any)[0] != "ts" || analysis["configurations"].([]any)[0] != "a" {
 		t.Fatalf("config %v, %v, %v, want the languages alone reversed", config, reversed, err)
+	}
+}
+
+// A failure must be listed, and a listed failure of a checked target must
+// happen as listed; an entry of a target the run did not check is no
+// problem of it.
+func TestTheKnownFailureListMatchesExactly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "known-failures.tsv")
+	write(t, path, "# reason last\n"+
+		"metamorphic\tfail\tconsumer\tcorpus/a/go\tconsumer c unread: no report\tledger row x\n"+
+		"metamorphic\tfail\tcaller\tcorpus/b/go\ta caller of r: its finding stays\tledger row y\n"+
+		"oracle\tunjudged\tdefaults\tcorpus/a/go\tc-1\tr\tledger row z\n")
+	listed := "fail\tconsumer\tcorpus/a/go\tconsumer c unread: no report"
+	for name, c := range map[string]struct {
+		failures, checked []string
+		want              int
+	}{
+		"listed":            {[]string{listed}, []string{"corpus/a/go"}, 0},
+		"other unchecked":   {[]string{listed}, []string{"corpus/a/go", "corpus/c/go"}, 0},
+		"stale":             {nil, []string{"corpus/a/go"}, 1},
+		"changed":           {[]string{listed + " at certain"}, []string{"corpus/a/go"}, 2},
+		"unlisted":          {[]string{listed, "fail\torder languages\tcorpus/c/go\tanother report"}, []string{"corpus/a/go", "corpus/c/go"}, 1},
+		"listed, checked b": {[]string{listed}, []string{"corpus/a/go", "corpus/b/go"}, 1},
+	} {
+		problems, err := reconcileKnown(path, toolMetamorphic, c.failures, c.checked)
+		if err != nil || len(problems) != c.want {
+			t.Errorf("%s: problems %v, %v, want %d", name, problems, err, c.want)
+		}
+	}
+	if problems, err := reconcileKnown(path, toolOracle, nil, []string{"corpus/a/go"}); err != nil || len(problems) != 1 || !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "stale") }) {
+		t.Errorf("oracle: problems %v, %v, want the stale entry", problems, err)
+	}
+	for _, tool := range []string{toolOracle, toolMetamorphic} {
+		if _, err := readKnown("known-failures.tsv", tool); err != nil {
+			t.Errorf("the committed list: %v", err)
+		}
+	}
+	write(t, path, "metamorphic\tfail\tcaller\tcorpus/b/go\tno reason\n")
+	if _, err := reconcileKnown(path, toolMetamorphic, nil, nil); err == nil {
+		t.Error("a line without a reason column read, want it refused")
 	}
 }

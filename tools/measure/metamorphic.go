@@ -67,6 +67,7 @@ func cmdMetamorphic(args []string) (int, error) {
 	flags.IntVar(&m.callers, "callers", 1, "the reported declarations given a caller, per target")
 	flags.IntVar(&m.packages, "packages", 1, "the packages made unreadable, per target")
 	jobs := flags.Int("jobs", 4, "the targets checked at once")
+	known := flags.String("known", "", "the known-failure list a failure must be in, and every entry of a checked target a failure of")
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -85,12 +86,34 @@ func cmdMetamorphic(args []string) (int, error) {
 	if err != nil {
 		return 1, err
 	}
+	results, err := m.checkTargets(targets, *jobs)
+	if err != nil {
+		return 1, err
+	}
+	scope := targets
+	if witnesses := witnessesOf(*set, *only); witnesses.scope != "" {
+		results = append(results, witnesses.missing(results)...)
+		scope = append(scope, witnesses.scope)
+	}
+	failures := printResults(results, len(targets))
+	if *known == "" {
+		return min(len(failures), 1), nil
+	}
+	problems, knownErr := reconcileKnown(*known, toolMetamorphic, failures, scope)
+	if knownErr != nil {
+		return 1, knownErr
+	}
+	return min(printKnown(problems), 1), nil
+}
+
+// checkTargets runs every check of each target, jobs targets at once.
+func (m *metamorphic) checkTargets(targets []string, jobs int) ([]metamorphicResult, error) {
 	var (
 		mu      sync.Mutex
 		results []metamorphicResult
 	)
 	group := errgroup.Group{}
-	group.SetLimit(*jobs)
+	group.SetLimit(jobs)
 	for _, target := range targets {
 		group.Go(func() error {
 			found, err := m.checkTarget(context.Background(), target)
@@ -103,64 +126,67 @@ func cmdMetamorphic(args []string) (int, error) {
 			return nil
 		})
 	}
-	if err := group.Wait(); err != nil {
-		return 1, err
-	}
-	failed := printResults(results, len(targets))
-	if *only == "" {
-		failed += printUnwitnessed(results, *set)
-	}
-	if failed > 0 {
-		return 1, nil
-	}
-	return 0, nil
+	return results, group.Wait()
 }
 
-// printUnwitnessed prints each property of set no result judged as a
-// failure, and returns how many.
-func printUnwitnessed(results []metamorphicResult, set string) int {
-	missing := unwitnessed(results, set)
-	for _, check := range missing {
-		fmt.Printf("%s\t%s\t%s\tno target of the set judges the property\n", verdictFail, check, set)
+// witnesses are the properties a run must judge on some target, and the
+// scope its failure names: a run whose every target leaves a property
+// inapplicable checks nothing of it. The corpus set as a whole witnesses each
+// Go property, and each Go fleet target witnesses the caller and unread
+// checks on itself; a corpus run of one fixture, and a fleet target of
+// another language, need none.
+type witnesses struct {
+	scope  string
+	checks []string
+}
+
+func witnessesOf(set, only string) witnesses {
+	switch {
+	case set == setCorpus && only == "":
+		return witnesses{scope: setCorpus, checks: []string{checkOrder + " configurations", checkCaller, checkUnread, checkConsumer}}
+	case set == setFleet && slices.Contains(goFleetTargets, only):
+		return witnesses{scope: only, checks: []string{checkCaller, checkUnread}}
 	}
-	return len(missing)
+	return witnesses{}
 }
 
-// witnessed are the properties each set must judge on some target: a set
-// whose every target leaves a property inapplicable checks nothing of it.
-var witnessed = map[string][]string{
-	setCorpus: {checkOrder + " configurations", checkCaller, checkUnread, checkConsumer},
-	setFleet:  {checkCaller, checkUnread},
-}
+// goFleetTargets are the fleet targets of fleetMetamorphic whose language is Go.
+var goFleetTargets = []string{"fleet/marotte", "fleet/subflux"}
 
-// unwitnessed is each property of set no result judged, pass or fail.
-func unwitnessed(results []metamorphicResult, set string) []string {
-	var out []string
-	for _, check := range witnessed[set] {
+// missing is a failure for each check of w no result judged, pass or fail.
+func (w witnesses) missing(results []metamorphicResult) []metamorphicResult {
+	var out []metamorphicResult
+	for _, check := range w.checks {
 		if !slices.ContainsFunc(results, func(r metamorphicResult) bool {
 			return r.check == check && r.verdict != verdictInapplicable
 		}) {
-			out = append(out, check)
+			out = append(out, metamorphicResult{verdict: verdictFail, check: check, target: w.scope, detail: "no target judges the property"})
 		}
 	}
 	return out
 }
 
 // printResults prints every result that did not pass and the counts, and
-// returns how many failed.
-func printResults(results []metamorphicResult, targets int) int {
+// returns the key of each failure.
+func printResults(results []metamorphicResult, targets int) []string {
 	slices.SortFunc(results, func(a, b metamorphicResult) int {
 		return strings.Compare(a.target+" "+a.check+" "+a.detail, b.target+" "+b.check+" "+b.detail)
 	})
 	counts := map[string]int{}
+	var failures []string
 	for _, r := range results {
 		counts[r.verdict]++
-		if r.verdict != verdictPass {
-			fmt.Printf("%s\t%s\t%s\t%s\n", r.verdict, r.check, r.target, strings.ReplaceAll(r.detail, "\n", " | "))
+		if r.verdict == verdictPass {
+			continue
+		}
+		key := strings.Join([]string{r.verdict, r.check, r.target, strings.ReplaceAll(r.detail, "\n", " | ")}, "\t")
+		fmt.Println(key)
+		if r.verdict == verdictFail {
+			failures = append(failures, key)
 		}
 	}
 	fmt.Printf("metamorphic: %d targets, %d pass, %d fail, %d inapplicable\n", targets, counts[verdictPass], counts[verdictFail], counts[verdictInapplicable])
-	return counts[verdictFail]
+	return failures
 }
 
 // isSide reports whether name is a side run.sh runs.

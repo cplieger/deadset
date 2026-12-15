@@ -564,6 +564,7 @@ func cmdOracle(args []string) (int, error) {
 	flags := flag.NewFlagSet("oracle", flag.ContinueOnError)
 	out := flags.String("out", "", "the measurement directory")
 	against := flags.String("against", "trio,prev", "the sides whose differences the oracle checks")
+	known := flags.String("known", "", "the known-failure list a failure must be in, and every entry of a checked target a failure of")
 	if err := flags.Parse(args); err != nil {
 		return 2, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -576,17 +577,43 @@ func cmdOracle(args []string) (int, error) {
 	}
 	counts := map[string]int{}
 	var listing bytes.Buffer
+	var failures []string
 	for i := range results {
 		r := &results[i]
 		counts[r.verdict]++
-		fmt.Fprintf(&listing, "%s\t%s\t%s\t%s\t%s\t%s\n", r.verdict, r.unit.leg, r.unit.target, r.unit.component, r.unit.refs(), strings.ReplaceAll(r.detail, "\n", " | "))
+		key := strings.Join([]string{r.verdict, r.unit.leg, r.unit.target, r.unit.component, r.unit.refs()}, "\t")
+		fmt.Fprintf(&listing, "%s\t%s\n", key, strings.ReplaceAll(r.detail, "\n", " | "))
+		if r.verdict != verdictPass {
+			failures = append(failures, key)
+		}
 	}
 	fmt.Print(listing.String())
 	fmt.Printf("oracle: %d units, %d pass, %d false dead, %d unjudged\n", len(results), counts[verdictPass], counts[verdictFalseDead], counts[verdictUnjudged])
-	if counts[verdictFalseDead]+counts[verdictUnjudged] > 0 {
-		return 1, nil
+	if *known == "" {
+		return min(len(failures), 1), nil
 	}
-	return 0, nil
+	checked, err := measuredTargets(*out)
+	if err != nil {
+		return 1, err
+	}
+	problems, err := reconcileKnown(*known, toolOracle, failures, checked)
+	if err != nil {
+		return 1, err
+	}
+	return min(printKnown(problems), 1), nil
+}
+
+// measuredTargets is every target some leg of the measurement at out holds.
+func measuredTargets(out string) ([]string, error) {
+	var all []string
+	for _, leg := range legs {
+		dirs, err := targetDirs(filepath.Join(out, leg))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, dirs...)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(all))), nil
 }
 
 // runOracle judges every unit a side against changed, each edit once though

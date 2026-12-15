@@ -129,6 +129,7 @@ jobs:
             --targets tools/measure/targets.json --set "$SET" --legs defaults --out "$OUT" --prepare-only true
 
       - name: Run the sides
+        id: sides
         env:
           PREV: ${{ steps.prev.outputs.tag }}
         run: |
@@ -145,6 +146,24 @@ jobs:
           python3 tools/measure/report-diff.py --shared "$OUT" > "$OUT/report-diff.txt"
           go run ./tools/measure verdict --out "$OUT" --sides trio,prev,head --sets "$SET" \
             --expect tools/measure/expect-prev.tsv
+
+      # Deletes each unit whose finding differs from the trio or prev, and
+      # fails on a false dead, an unjudged unit or a known failure that
+      # changed. A fleet part of the cap1 leg is left out: its units take
+      # their members from the possible leg, which another part runs.
+      - name: Deletion oracle
+        if: ${{ !cancelled() && steps.sides.outcome == 'success' && (matrix.set != 'fleet' || matrix.legs != 'cap1') }}
+        run: |
+          set -euo pipefail
+          NODE_PATH="$GITHUB_WORKSPACE/internal/frontends/js/npm/node_modules" \
+            go run ./tools/measure oracle --out "$OUT" --known tools/measure/known-failures.tsv | tee "$OUT/oracle.tsv"
+
+      - name: Metamorphic checks
+        if: ${{ !cancelled() && steps.sides.outcome == 'success' && (matrix.set == 'corpus' || (matrix.legs == 'defaults' && contains(fromJSON('["fleet/marotte","fleet/web-terminal-ui","fleet/subflux"]'), matrix.only))) }}
+        run: |
+          set -euo pipefail
+          go run ./tools/measure metamorphic --out "$OUT" --set "$SET" --only "$ONLY" \
+            --known tools/measure/known-failures.tsv | tee "$OUT/metamorphic.tsv"
 
       - name: Summary
         if: always()
