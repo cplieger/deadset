@@ -1,0 +1,31 @@
+{
+  "name": "type-error-in-test-support-code",
+  "description": "A declaration a type error skips is no root that makes its package production code: the package only its own tests use stays test-support code, so the function its test calls is reported under no code, the test is not a test of dead code, and an export nothing calls beside them is reported as an export of a package no production code imports. The type error is listed.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "type_error_skips": ["Broken"],
+  "expect": [
+    {
+      "symbol": "Total",
+      "report": "none"
+    },
+    {
+      "symbol": "TestTotal",
+      "report": "none"
+    },
+    {
+      "symbol": "Unused",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    { "live": "TestTotal", "dead": "Unused", "reason": { "root_class": "test" } }
+  ]
+}
