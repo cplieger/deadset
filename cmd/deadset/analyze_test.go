@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/failure"
@@ -118,6 +119,28 @@ func TestAnalyzeWritesSARIFToItsPath(t *testing.T) {
 	stray := analyzeWith(t, &command{frontEnds: goOnly}, dir, "--formats=text", "--sarif="+sarif)
 	if stray.code != vocab.ExitUsage {
 		t.Errorf("a path without the format: exit %d, stderr %q", stray.code, stray.stderr)
+	}
+}
+
+// The template --template names is read only from a regular file within a
+// document's bound, before any front end runs: a template over the bound and
+// a named pipe with no writer are refused as command lines, never waited on.
+func TestAnalyzeRefusesATemplateThatIsNoBoundedRegularFile(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, nil)
+	over := filepath.Join(t.TempDir(), "over.tmpl")
+	if err := os.WriteFile(over, bytes.Repeat([]byte(" "), vocab.DocumentMaxBytes+1), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	pipe := filepath.Join(t.TempDir(), "pipe.tmpl")
+	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	for _, template := range []string{over, pipe} {
+		got := analyzeWith(t, &command{frontEnds: goOnly}, dir, "--formats=template", "--template="+template)
+		if got.code != vocab.ExitUsage || !strings.Contains(got.stderr, "--template:") {
+			t.Errorf("--template=%s: exit %d, stderr %q, want a refused command line", filepath.Base(template), got.code, got.stderr)
+		}
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -712,4 +713,38 @@ func onContractPath(rel string) bool {
 	return slices.ContainsFunc(contractDirs, func(dir string) bool {
 		return rel == dir || strings.HasPrefix(rel, dir+"/") || strings.HasPrefix(dir, rel+"/")
 	})
+}
+
+// TestWriteRenderingWritesNoFileOutsideItsDirectory holds the rendering's
+// writes to the scratch directory: a file name climbing out of it, directly
+// or through a link the rendering wrote, is refused, and nothing is written
+// beside the directory.
+func TestWriteRenderingWritesNoFileOutsideItsDirectory(t *testing.T) {
+	for _, files := range []map[string][]byte{
+		{"../x": []byte("out")},
+		{"a/../../x": []byte("out")},
+	} {
+		parent := t.TempDir()
+		dir := filepath.Join(parent, "rendering")
+		if _, err := writeRendering(dir, &Rendering{Files: files}); err == nil {
+			t.Errorf("writeRendering(%v) = nil error, want the name refused", slices.Collect(maps.Keys(files)))
+		}
+		if _, err := os.Lstat(filepath.Join(parent, "x")); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("writeRendering(%v) wrote beside its directory: %v", slices.Collect(maps.Keys(files)), err)
+		}
+	}
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "rendering")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if err := os.Symlink(parent, filepath.Join(dir, "up")); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if _, err := writeRendering(dir, &Rendering{Files: map[string][]byte{"up/x": []byte("out")}}); err == nil {
+		t.Error("writeRendering(up/x through a link out of the directory) = nil error, want the name refused")
+	}
+	if _, err := os.Lstat(filepath.Join(parent, "x")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("writeRendering(up/x) wrote beside its directory: %v", err)
+	}
 }

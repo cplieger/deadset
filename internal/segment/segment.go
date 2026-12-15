@@ -6,6 +6,8 @@ package segment
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/cplieger/go/textsafe"
 )
 
 // Set names the bytes one kind of path segment spells as themselves,
@@ -42,23 +44,12 @@ func (set Set) allows(b byte) bool {
 	return true
 }
 
-// unsafe reports whether r is in symbol-ref.md's unsafe set: a control
-// character, a Bidi_Control character, or the line or paragraph separator.
-func unsafe(r rune) bool {
-	for _, span := range unsafeRanges {
-		if span[0] <= r && r <= span[1] {
-			return true
-		}
-	}
-	return false
-}
-
 // spellsRune reports whether a set other than GoElement spells the non-ASCII
 // rune r as itself: every rune but one of the unsafe set and the whitespace of
 // symbol-ref.md's rule 5, Unicode's White_Space property and U+FEFF.
 func spellsRune(r rune) bool {
 	switch {
-	case r <= 0xA0, 0x2000 <= r && r <= 0x200A, unsafe(r):
+	case r <= 0xA0, 0x2000 <= r && r <= 0x200A, textsafe.IsUnsafeSingleLine(r):
 		return false
 	}
 	switch r {

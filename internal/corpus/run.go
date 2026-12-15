@@ -334,17 +334,31 @@ func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, firs
 
 // writeRendering writes the rendering's files below dir, an installed tree under
 // the name node_modules, and returns each file's digest by its rendered path.
+// Every write goes through a root opened on dir, so no file name leaves it.
 func writeRendering(dir string, rendering *Rendering) (map[string]string, error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
 	for _, name := range rendering.Sorted() {
-		target := filepath.Join(dir, filepath.FromSlash(installedAs(name)))
-		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(target, rendering.Files[name], 0o600); err != nil {
+		if err := writeInRoot(root, installedAs(name), rendering.Files[name], 0o600); err != nil {
 			return nil, err
 		}
 	}
 	return digests(dir)
+}
+
+// writeInRoot writes data to name, a slash path below root, making its
+// parent directories.
+func writeInRoot(root *os.Root, name string, data []byte, mode os.FileMode) error {
+	if err := root.MkdirAll(path.Dir(name), 0o750); err != nil {
+		return err
+	}
+	return root.WriteFile(name, data, mode)
 }
 
 // installedAs is a rendering path with an installed directory at the rendering

@@ -27,6 +27,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
+	"github.com/cplieger/go/filesafe"
 )
 
 // The options a refusal names more than once.
@@ -87,7 +88,7 @@ func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (i
 		return 0, err
 	}
 	reporters := &resolved.Config.Reporters
-	template, err := a.readTemplate(reporters.Formats)
+	template, err := a.readTemplate(ctx, reporters.Formats)
 	if err != nil {
 		return 0, err
 	}
@@ -240,16 +241,24 @@ func routed(err error) error {
 }
 
 // readTemplate reads and parses the template --template names, before any
-// analyzer runs. The template format with no template, and a template that
-// cannot be read or does not parse, are command lines the run refuses.
-func (a *analyzeFlags) readTemplate(formats []vocab.Format) (*render.Template, error) {
+// front end runs. The template format with no template, and a template that
+// is no regular file, is larger than a document may be, cannot be read or
+// does not parse, are command lines the run refuses.
+func (a *analyzeFlags) readTemplate(ctx context.Context, formats []vocab.Format) (*render.Template, error) {
 	if a.template == "" {
 		if slices.Contains(formats, vocab.FormatTemplate) {
 			return nil, &usageError{err: errors.New("the template format renders the template this option names, and none was named"), option: templateOption}
 		}
 		return nil, nil
 	}
-	text, err := os.ReadFile(a.template)
+	absolute, err := filepath.Abs(a.template)
+	if err != nil {
+		return nil, &usageError{err: err, option: templateOption}
+	}
+	text, err := filesafe.ReadBounded(ctx, absolute, vocab.DocumentMaxBytes)
+	if errors.Is(err, filesafe.ErrFileTooLarge) {
+		err = fmt.Errorf("%s: the template is larger than the %d bytes one may hold", a.template, vocab.DocumentMaxBytes)
+	}
 	if err != nil {
 		return nil, &usageError{err: err, option: templateOption}
 	}

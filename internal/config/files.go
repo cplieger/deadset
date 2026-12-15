@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 
 	"github.com/cplieger/deadset/v2/internal/documents"
@@ -49,15 +48,15 @@ func ReadDocuments(ctx context.Context, target, central string) (repository, cen
 	return repository, centralDocument, nil
 }
 
-// readNamed reads the document at a path the invocation names, relative paths
-// included, which [filesafe.ReadBounded] refuses.
+// readNamed reads the document at a path the invocation names, a relative
+// path from the working directory, since [filesafe.ReadBounded] takes only an
+// absolute one.
 func readNamed(ctx context.Context, path string) ([]byte, error) {
-	file, err := os.Open(path)
+	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = file.Close() }()
-	return filesafe.ReadBoundedFile(ctx, file, vocab.DocumentMaxBytes)
+	return filesafe.ReadBounded(ctx, absolute, vocab.DocumentMaxBytes)
 }
 
 // readError is the error reading the configuration at path failed with.

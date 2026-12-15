@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	unsafePath    = "internal/segment/unsafe_gen.go"
+	unsafePath    = "internal/segment/unsafe_gen_test.go"
 	unsafeSection = "### The unsafe set"
 )
 

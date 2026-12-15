@@ -180,9 +180,18 @@ func runOnce(ctx context.Context, vectors fs.FS, name string, c *Case, argv []st
 // copyTree copies a case's tree to dir, naming each file its rename gives it and
 // writing @TARGET@ in its text as dir. Each of the case's stubs is a stub
 // document, written as <path>.stub.json beside a copy of the stub program at path.
-func copyTree(vectors fs.FS, root, dir string, c *Case, program string) error {
+// Every write goes through a root opened on dir, so no file name leaves it.
+func copyTree(vectors fs.FS, from, dir string, c *Case, program string) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
 	replace := strings.NewReplacer("@TARGET@", dir)
-	return fs.WalkDir(vectors, root, func(p string, d fs.DirEntry, err error) error {
+	return fs.WalkDir(vectors, from, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -190,25 +199,21 @@ func copyTree(vectors fs.FS, root, dir string, c *Case, program string) error {
 		if err != nil {
 			return err
 		}
-		rel := strings.TrimPrefix(p, root+"/")
+		rel := strings.TrimPrefix(p, from+"/")
 		if renamed, ok := c.Rename[rel]; ok {
 			rel = renamed
 		}
-		file := filepath.Join(dir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
-			return err
-		}
 		text := []byte(replace.Replace(string(data)))
 		if !slices.Contains(c.Stubs, rel) {
-			return os.WriteFile(file, text, 0o600)
+			return writeInRoot(root, rel, text, 0o600)
 		}
 		if err := checkStub(text); err != nil {
 			return fmt.Errorf("stub %s: %w", rel, err)
 		}
-		if err := os.WriteFile(file+stubDocumentSuffix, text, 0o600); err != nil {
+		if err := writeInRoot(root, rel+stubDocumentSuffix, text, 0o600); err != nil {
 			return err
 		}
-		return copyProgram(program, file)
+		return copyProgram(program, root, rel)
 	})
 }
 

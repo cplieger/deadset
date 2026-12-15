@@ -110,14 +110,14 @@ func (b *stubBuild) remove() {
 	}
 }
 
-// copyProgram copies the stub program to file, executable.
-func copyProgram(program, file string) error {
+// copyProgram copies the stub program to name below root, executable.
+func copyProgram(program string, root *os.Root, name string) error {
 	in, err := os.Open(program)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o700)
+	out, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o700)
 	if err != nil {
 		return err
 	}
