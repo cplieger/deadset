@@ -1,6 +1,6 @@
 #1 The go test skips this repository allows, as "<package> <test>" lines that
 #2 `go test -json ./...` skips, checked with comm -23 against this sorted file.
-#3 no test files: contract, internal/contract/contracttest, internal/corpus/stub, golang/gotypes, golang/resolve, golang/testsupport/deadline, tools/gen
+#3 no test files: contract, internal/contract/contracttest, internal/corpus/stub, internal/frontend/frontendtest, golang/gotypes, golang/resolve, golang/testsupport/deadline, tools/gen
 #4 an unreadable-entry case where a mode of 0 leaves the entry readable to root (golang, golang/load, golang/matrix)
 #5 golang TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant: the volume keeps the case of a name
 #6 internal/corpus TestCorpus/dead-store-overwritten-on-every-branch, member-held-only-by-a-possible-class: the fixture is pending
@@ -13,6 +13,7 @@ github.com/cplieger/deadset/v2/internal/corpus TestCorpus/dead-store-overwritten
 github.com/cplieger/deadset/v2/internal/corpus TestCorpus/member-held-only-by-a-possible-class/go
 github.com/cplieger/deadset/v2/internal/corpus TestRegenerateProtoFixtures
 github.com/cplieger/deadset/v2/internal/corpus/stub 
+github.com/cplieger/deadset/v2/internal/frontend/frontendtest 
 github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeNeverMiscountsAConsumerReachingTheTargetByACaseVariant
 github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_directory_the_load_reads_and_the_user_cannot_list
 github.com/cplieger/deadset/v2/internal/frontends/golang TestAnalyzeSortsEveryEntryKindOfTheTree/a_go_file_the_user_cannot_open

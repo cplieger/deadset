@@ -63,11 +63,6 @@ var (
 	}
 	unfilledPaths = []string{
 		"findings[].details.entry.path",
-		"edge_evaluations[].finding.position.path",
-		"edge_evaluations[].finding.details.write_positions[].path",
-		"edge_evaluations[].finding.details.implementations[].position.path",
-		"edge_evaluations[].finding.details.name_literal.path",
-		"edge_evaluations[].finding.details.entry.path",
 		"configurations[].project",
 		"configurations_not_built[].project",
 		"excluded_by_cgo[]",

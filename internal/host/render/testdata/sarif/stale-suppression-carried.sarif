@@ -5,7 +5,7 @@
     {
       "tool": {
         "driver": {
-          "name": "deadset-go",
+          "name": "deadset",
           "version": "1.0.0",
           "semanticVersion": "1.0.0",
           "rules": [
@@ -651,13 +651,13 @@
               "id": "DS9005",
               "name": "stale-cross-language-edge",
               "shortDescription": {
-                "text": "A declared cross-language edge with a side that at least one analyzer evaluated and every evaluation of that side reports absent, so no analyzer that ran enumerates that side's symbol."
+                "text": "A declared cross-language edge with a side that is absent: the front end of its language read the package the reference names completely, in every configuration that applies, and no declaration carries the reference."
               },
               "fullDescription": {
-                "text": "A declared cross-language edge with a side that at least one analyzer evaluated and every evaluation of that side reports absent, so no analyzer that ran enumerates that side's symbol. Emitted by the merge, once per edge, never by an analyzer, so a stale edge is visible rather than silently inert. A dead side paired with an absent side drops its pending finding, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion."
+                "text": "A declared cross-language edge with a side that is absent: the front end of its language read the package the reference names completely, in every configuration that applies, and no declaration carries the reference. Emitted by the host, once per edge, so a stale edge is visible rather than silently inert. The other side is held live, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion."
               },
               "help": {
-                "text": "A declared cross-language edge with a side that at least one analyzer evaluated and every evaluation of that side reports absent, so no analyzer that ran enumerates that side's symbol. Emitted by the merge, once per edge, never by an analyzer, so a stale edge is visible rather than silently inert. A dead side paired with an absent side drops its pending finding, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion."
+                "text": "A declared cross-language edge with a side that is absent: the front end of its language read the package the reference names completely, in every configuration that applies, and no declaration carries the reference. Emitted by the host, once per edge, so a stale edge is visible rather than silently inert. The other side is held live, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion."
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -724,7 +724,6 @@
           "suppressions_in_effect": 0,
           "reasons_recorded": 1,
           "stale_suppressions": 1,
-          "pending": 0,
           "omitted": 0,
           "withheld": {
             "certain": 0,
@@ -734,26 +733,5 @@
         }
       }
     }
-  ],
-  "properties": {
-    "totals": {
-      "findings": 0,
-      "by_severity": {
-        "allow": 0,
-        "warn": 0,
-        "deny": 0
-      },
-      "deletable_lines": 0,
-      "suppressions_in_effect": 0,
-      "reasons_recorded": 1,
-      "stale_suppressions": 1,
-      "pending": 0,
-      "omitted": 0,
-      "withheld": {
-        "certain": 0,
-        "probable": 0,
-        "possible": 0
-      }
-    }
-  }
+  ]
 }

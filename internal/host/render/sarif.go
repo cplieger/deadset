@@ -7,7 +7,6 @@ package render
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -28,7 +27,6 @@ const (
 	sarifURIBaseID   = "%SRCROOT%"
 	sarifRootComment = "The target root."
 	automationPrefix = "deadset/"
-	mergeAutomation  = "deadset/merge/"
 )
 
 // The labels of the related locations, one per list a finding names positions
@@ -42,63 +40,17 @@ const (
 	maxRelatedLocations = 100
 )
 
-// errUnplaced reports a merged record whose analyzer member names no report
-// the merged report was merged from, which no run of the log holds.
-var errUnplaced = errors.New("render: a record names an analyzer the merged report was not merged from")
-
-// SARIF writes r as one SARIF 2.1.0 log, reading each file a result names
-// through read for its line fingerprint. An analyzer's report is one run; a
-// merged report is one run per merged_from entry, by name, under its languages
-// and totals, then the merge's own run for records naming no analyzer, which a
-// report merged from none holds alone. A record no run holds, an unreadable
-// file and a line the file lacks fail the rendering, because a fingerprint
-// from other bytes opens a second alert.
+// SARIF writes r as one SARIF 2.1.0 log of one run, reading each file a
+// result names through read for its line fingerprint. An unreadable file and a
+// line the file lacks fail the rendering, because a fingerprint from other
+// bytes opens a second alert.
 func SARIF(w io.Writer, r *report.Report, read func(path string) ([]byte, error)) error {
 	hashes := &lineHashCache{read: read, held: make(map[string][]string)}
-	if r.MergedFrom == nil {
-		run := newRun(r.Analyzer.Name, r.Analyzer.Version, automationOf(r.Analyzer.Languages), r.Analyzer.Languages, &r.Totals)
-		if err := run.add(r, "", hashes); err != nil {
-			return err
-		}
-		return encode(w, &sarifLog{Schema: sarifSchema, Version: sarifVersion, Runs: []sarifRun{run.sarifRun}})
-	}
-	runs, err := mergedRuns(r, hashes)
-	if err != nil {
+	run := newRun(r.Analyzer.Name, r.Analyzer.Version, automationOf(r.Analyzer.Languages), r.Analyzer.Languages, &r.Totals)
+	if err := run.add(r, hashes); err != nil {
 		return err
 	}
-	return encode(w, &sarifLog{
-		Schema: sarifSchema, Version: sarifVersion, Runs: runs,
-		Properties: &sarifLogProperties{Totals: r.Totals, Withheld: r.Totals.Withheld.Line()},
-	})
-}
-
-// mergedRuns is the runs of a merged report: one per report it was merged
-// from, by name, then the merge's own when a record names no analyzer or it
-// was merged from none.
-func mergedRuns(r *report.Report, hashes *lineHashCache) ([]sarifRun, error) {
-	if err := everyRecordPlaced(r); err != nil {
-		return nil, err
-	}
-	from := slices.SortedFunc(slices.Values(r.MergedFrom), func(a, b report.InputReport) int {
-		return strings.Compare(a.Name, b.Name)
-	})
-	runs := make([]sarifRun, 0, len(from)+1)
-	for i := range from {
-		run := newRun(from[i].Name, from[i].Version, automationOf(from[i].Languages), from[i].Languages, &from[i].Totals)
-		if err := run.add(r, from[i].Name, hashes); err != nil {
-			return nil, err
-		}
-		runs = append(runs, run.sarifRun)
-	}
-	if len(from) == 0 || slices.ContainsFunc(r.Findings, func(f report.Finding) bool { return f.Analyzer == "" }) ||
-		slices.ContainsFunc(r.StaleSuppressions, func(s report.StaleSuppression) bool { return s.Analyzer == "" }) {
-		run := newRun(r.Analyzer.Name, r.Analyzer.Version, mergeAutomation, nil, &r.Totals)
-		if err := run.add(r, "", hashes); err != nil {
-			return nil, err
-		}
-		runs = append(runs, run.sarifRun)
-	}
-	return runs, nil
+	return encode(w, &sarifLog{Schema: sarifSchema, Version: sarifVersion, Runs: []sarifRun{run.sarifRun}})
 }
 
 // automationOf is the automation identifier of a run over languages: their
@@ -110,25 +62,6 @@ func automationOf(languages []vocab.Language) string {
 	}
 	slices.Sort(names)
 	return automationPrefix + strings.Join(names, "+") + "/"
-}
-
-// everyRecordPlaced refuses a record whose analyzer member names no report
-// the merged report was merged from.
-func everyRecordPlaced(r *report.Report) error {
-	placed := func(analyzer string) bool {
-		return analyzer == "" || slices.ContainsFunc(r.MergedFrom, func(m report.InputReport) bool { return m.Name == analyzer })
-	}
-	for i := range r.Findings {
-		if !placed(r.Findings[i].Analyzer) {
-			return fmt.Errorf("%w: a finding names %q", errUnplaced, r.Findings[i].Analyzer)
-		}
-	}
-	for i := range r.StaleSuppressions {
-		if !placed(r.StaleSuppressions[i].Analyzer) {
-			return fmt.Errorf("%w: a stale suppression names %q", errUnplaced, r.StaleSuppressions[i].Analyzer)
-		}
-	}
-	return nil
 }
 
 // encode writes the log as indented JSON with one trailing newline.
@@ -175,13 +108,10 @@ func newRun(name, version, automation string, languages []vocab.Language, totals
 }
 
 // add appends a result for every finding and then every stale suppression of
-// r that the named analyzer carried, in r's order.
-func (u *run) add(r *report.Report, analyzer string, hashes *lineHashCache) error {
+// r, in r's order.
+func (u *run) add(r *report.Report, hashes *lineHashCache) error {
 	listed := r.Members()
 	for i := range r.Findings {
-		if r.Findings[i].Analyzer != analyzer {
-			continue
-		}
 		result, err := u.findingResult(&r.Findings[i], listed[r.Findings[i].Component.ID], hashes)
 		if err != nil {
 			return err
@@ -189,9 +119,6 @@ func (u *run) add(r *report.Report, analyzer string, hashes *lineHashCache) erro
 		u.Results = append(u.Results, result)
 	}
 	for i := range r.StaleSuppressions {
-		if r.StaleSuppressions[i].Analyzer != analyzer {
-			continue
-		}
 		result, err := u.staleResult(&r.StaleSuppressions[i], hashes)
 		if err != nil {
 			return err

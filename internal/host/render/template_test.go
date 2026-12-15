@@ -7,33 +7,31 @@ import (
 )
 
 // testTemplate renders the members a template is most often written over, by
-// their JSON member names: the analyzers merged, every finding and stale
-// suppression in report order with the analyzer that carried it, a record the
-// merge emitted naming the merge, and the totals.
-const testTemplate = `{{range .merged_from}}analyzer {{.name}} {{.version}}
-{{end}}{{range .findings}}{{$by := "merge"}}{{range $member, $value := .}}{{if eq $member "analyzer"}}{{$by = $value}}{{end}}{{end -}}
-{{.position.path}}:{{.position.line}}:{{.position.column}} {{.code}} {{.kind}} {{.severity}} {{$by}}
-{{end}}{{range .stale_suppressions}}{{.position.path}}:{{.position.line}}:{{.position.column}} {{.code}} {{.analyzer}}
+// their JSON member names: the product, every finding and stale suppression in
+// report order with its language where it names one, and the totals.
+const testTemplate = `analyzer {{.analyzer.name}} {{.analyzer.version}}
+{{range .findings}}{{.position.path}}:{{.position.line}}:{{.position.column}} {{.code}} {{.kind}} {{.severity}} {{.language}}
+{{end}}{{range .stale_suppressions}}{{.position.path}}:{{.position.line}}:{{.position.column}} {{.code}}
 {{end}}{{.totals.findings}} findings, {{.totals.stale_suppressions}} stale, {{.totals.omitted}} omitted
 `
 
-// The template rendering of every published merged report is its committed
-// golden, byte for byte.
+// The template rendering of every published report is its committed golden,
+// byte for byte.
 //
 // UPDATE_GOLDEN=1 writes the goldens instead of comparing them.
-func TestTemplateOfEveryMergedVector(t *testing.T) {
+func TestTemplateOfEveryReport(t *testing.T) {
 	t.Parallel()
 
 	parsed, err := ParseTemplate(testTemplate)
 	if err != nil {
 		t.Fatalf("Setup: ParseTemplate = %v", err)
 	}
-	for _, c := range mergedCases(t) {
+	for _, c := range reportCases(t) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
 			var out bytes.Buffer
-			if err := parsed.Render(&out, c.merged); err != nil {
+			if err := parsed.Render(&out, c.report); err != nil {
 				t.Fatalf("Render(%s) = %v", c.name, err)
 			}
 			compareGolden(t, "template", c.name+".txt", out.Bytes())
@@ -53,9 +51,9 @@ func TestTemplateRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: ParseTemplate = %v", err)
 	}
-	c := mergedCases(t)[0]
+	c := reportCases(t)[0]
 	var out bytes.Buffer
-	if err := parsed.Render(&out, c.merged); err == nil || !strings.Contains(err.Error(), "no_such_count") || out.Len() != 0 {
+	if err := parsed.Render(&out, c.report); err == nil || !strings.Contains(err.Error(), "no_such_count") || out.Len() != 0 {
 		t.Errorf("Render(.totals.no_such_count) = %v and wrote %q, want a refusal naming the member and nothing written", err, out.String())
 	}
 }

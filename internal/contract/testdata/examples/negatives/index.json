@@ -37,20 +37,6 @@
       "violates": "the report names no configuration, so no finding could name one it holds in"
     },
     {
-      "file": "edge-evaluation-dead-without-finding.json",
-      "schema": "contract/report.schema.json",
-      "constraint": "required",
-      "instance_path": "/edge_evaluations/0",
-      "violates": "the evaluation reports the dead state and carries no pending finding"
-    },
-    {
-      "file": "edge-evaluation-live-with-finding.json",
-      "schema": "contract/report.schema.json",
-      "constraint": "not",
-      "instance_path": "/edge_evaluations/0",
-      "violates": "the evaluation reports the live state and still carries a pending finding"
-    },
-    {
       "file": "edges-identifier-form.json",
       "schema": "contract/edges.schema.json",
       "constraint": "propertyNames",

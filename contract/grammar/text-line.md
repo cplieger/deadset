@@ -71,7 +71,7 @@ internal/legacy/render_windows.go:1:1: file internal/legacy/render_windows.go: b
 catalog.go:213:1: suppression go://example.com/app#Catalog.ResolveAlias: inline directive for DS1001 on go://example.com/app#Catalog.ResolveAlias matches no current finding [certain] (DS9003)
 ```
 
-**A pending finding is not rendered.** A finding that waits on a cross-language edge lives inside an edge evaluation, is neither reported nor suppressed, and appears in no `findings` array, so the text reporter writes no line for it. The run names the count instead: an analyzer holding at least one exits with code 4 and says how many, and the merged report of the orchestrator holds none. A suppressed finding is not rendered either; a matched suppression marks its symbol live before the sweep, so no finding exists to render, and the summary's suppression counts are where that is visible.
+**A suppressed finding is not rendered.** A matched suppression marks its symbol live before the pass, so no finding exists to render, and the summary's suppression counts are where that is visible.
 
 ## Order, and the lines around the findings
 
@@ -160,5 +160,5 @@ grep -E '^.+:[1-9][0-9]*:[1-9][0-9]*: .+ \[(certain|probable|possible)\] \(DS[0-
 - [`report.schema.json`](../report.schema.json): the stale-suppression record and the fields it supplies to `kind`, `name`, `message` and the position; the fixed position of a document-level finding.
 - [`kinds.json`](../kinds.json): the live codes and each kind's confidence ceiling.
 - [`graph.md`](graph.md): the report order that orders the lines.
-- [`exit-codes.json`](../exit-codes.json): the code a run returns alongside the lines, including code 4 for a report that holds a pending finding.
+- [`exit-codes.json`](../exit-codes.json): the code a run returns alongside the lines.
 - [`contract.json`](../contract.json): the platform set the LF terminator rests on.

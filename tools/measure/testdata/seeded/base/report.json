@@ -1,45 +1,13 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset",
     "version": "2.0.0-dev.59",
     "languages": [
       "ts"
-    ],
-    "schema_versions_accepted": [
-      "10.0.0"
     ]
   },
-  "merged_from": [
-    {
-      "name": "deadset-ts",
-      "version": "8.0.0-dev.34",
-      "digest": "sha256:19f36e28fc552a0b41fd7b32b7ac5384367ccd16bbdb72b371c3c4aa2c0ab290",
-      "languages": [
-        "ts"
-      ],
-      "totals": {
-        "findings": 1,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 1
-        },
-        "deletable_lines": 3,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    }
-  ],
   "target": {
     "kind": "application",
     "root": ".",
@@ -93,13 +61,10 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "method LambdaProcessor.spare has no reference in the target",
-      "analyzer": "deadset-ts",
       "details": {}
     }
   ],
-  "edge_evaluations": [],
   "stale_suppressions": [],
-  "declared_gaps": [],
   "excluded_by_cgo": [],
   "test_file_rules": [
     {
@@ -146,7 +111,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 0,
     "stale_suppressions": 0,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

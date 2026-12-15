@@ -16,18 +16,15 @@ import (
 func order(r *Report) {
 	byString := func(a, b *string) int { return strings.Compare(*a, *b) }
 	r.Analyzer.Languages = Distinct(r.Analyzer.Languages, func(a, b *vocab.Language) int { return strings.Compare(string(*a), string(*b)) })
-	slices.SortStableFunc(r.MergedFrom, func(a, b InputReport) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortStableFunc(r.Configurations, func(a, b Configuration) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortStableFunc(r.ConfigurationsNotBuilt, func(a, b ConfigurationNotBuilt) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortStableFunc(r.Consumers.Loaded, func(a, b LoadedConsumer) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortStableFunc(r.Consumers.Unavailable, func(a, b UnavailableConsumer) int { return strings.Compare(a.ID, b.ID) })
 	sortTotal(r.Findings, compareFindings)
 	sortTotal(r.StaleSuppressions, func(a, b *StaleSuppression) int {
-		return compareKeys(a.Position.Path, a.Position.Line, a.Position.Column, a.Code, a.Symbol, a.Analyzer,
-			b.Position.Path, b.Position.Line, b.Position.Column, b.Code, b.Symbol, b.Analyzer)
+		return compareKeys(a.Position.Path, a.Position.Line, a.Position.Column, a.Code, a.Symbol,
+			b.Position.Path, b.Position.Line, b.Position.Column, b.Code, b.Symbol)
 	})
-	sortTotal(r.DeclaredGaps, func(a, b *DeclaredGap) int { return strings.Compare(a.Analyzer, b.Analyzer) })
-	sortTotal(r.EdgeEvaluations, compareEvaluations)
 	r.ExcludedByCgo = Distinct(r.ExcludedByCgo, byString)
 	r.TestFileRules = Distinct(r.TestFileRules, func(a, b *TestFileRule) int { return strings.Compare(a.Rule, b.Rule) })
 	r.TypeErrorSkips = Distinct(r.TypeErrorSkips, func(a, b *TypeErrorSkip) int {
@@ -47,17 +44,11 @@ func order(r *Report) {
 	}
 }
 
-// compareEvaluations orders two edge evaluations by edge, side and the
-// carrying analyzer's name.
-func compareEvaluations(a, b *EdgeEvaluation) int {
-	return cmp.Or(strings.Compare(a.Edge, b.Edge), strings.Compare(string(a.Side), string(b.Side)), strings.Compare(a.Analyzer, b.Analyzer))
-}
-
-// compareFindings orders two findings by the canonical key: path, line,
-// column, code, symbol reference and the carrying analyzer's name.
+// compareFindings orders two findings by the report key: path, line,
+// column, code and symbol reference.
 func compareFindings(a, b *Finding) int {
-	return compareKeys(a.Position.Path, a.Position.Line, a.Position.Column, a.Code, a.Symbol.Ref, a.Analyzer,
-		b.Position.Path, b.Position.Line, b.Position.Column, b.Code, b.Symbol.Ref, b.Analyzer)
+	return compareKeys(a.Position.Path, a.Position.Line, a.Position.Column, a.Code, a.Symbol.Ref,
+		b.Position.Path, b.Position.Line, b.Position.Column, b.Code, b.Symbol.Ref)
 }
 
 // ComparePositioned orders two component members, or any two positioned
@@ -69,12 +60,12 @@ func ComparePositioned(a, b *Positioned) int {
 	)
 }
 
-func compareKeys(pathA string, lineA, columnA int, codeA vocab.Code, refA, analyzerA string,
-	pathB string, lineB, columnB int, codeB vocab.Code, refB, analyzerB string,
+func compareKeys(pathA string, lineA, columnA int, codeA vocab.Code, refA string,
+	pathB string, lineB, columnB int, codeB vocab.Code, refB string,
 ) int {
 	return cmp.Or(
 		strings.Compare(pathA, pathB), cmp.Compare(lineA, lineB), cmp.Compare(columnA, columnB),
-		strings.Compare(string(codeA), string(codeB)), strings.Compare(refA, refB), strings.Compare(analyzerA, analyzerB),
+		strings.Compare(string(codeA), string(codeB)), strings.Compare(refA, refB),
 	)
 }
 

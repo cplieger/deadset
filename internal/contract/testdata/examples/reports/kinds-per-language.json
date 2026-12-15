@@ -1,73 +1,14 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset",
     "version": "1.0.0",
     "languages": [
       "go",
       "ts"
-    ],
-    "schema_versions_accepted": [
-      "10.0.0"
     ]
   },
-  "merged_from": [
-    {
-      "name": "deadset-go",
-      "version": "1.0.0",
-      "digest": "sha256:da34805c36e00a21a4769860acdea3cb84ffdc2580d6205ddd74461d18e43ae6",
-      "languages": [
-        "go"
-      ],
-      "totals": {
-        "findings": 1,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 1
-        },
-        "deletable_lines": 41,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 1,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    },
-    {
-      "name": "deadset-ts",
-      "version": "1.0.0",
-      "digest": "sha256:c5b8664245f23f797fc16bd700847e280aec9b2926075fadec52517b2af4b4aa",
-      "languages": [
-        "ts"
-      ],
-      "totals": {
-        "findings": 1,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 1
-        },
-        "deletable_lines": 6,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    }
-  ],
   "target": {
     "kind": "mixed",
     "language_kinds": {
@@ -134,7 +75,6 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "exported method (*Catalog).ResolveAlias has no reference in the target",
-      "analyzer": "deadset-go",
       "details": {}
     },
     {
@@ -222,24 +162,7 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "exported variable legacyFrame has no reference in the target",
-      "analyzer": "deadset-ts",
       "details": {}
-    }
-  ],
-  "edge_evaluations": [
-    {
-      "edge": "wire/ServerEvent",
-      "side": "provides",
-      "symbol": "go://example.com/app#ServerEvent",
-      "state": "live",
-      "analyzer": "deadset-go"
-    },
-    {
-      "edge": "wire/ServerEvent",
-      "side": "used_by",
-      "symbol": "ts://@example/app/src/wire.ts#ServerEvent",
-      "state": "absent",
-      "analyzer": "deadset-ts"
     }
   ],
   "stale_suppressions": [
@@ -258,16 +181,7 @@
         "column": 5
       },
       "symbol": "go://example.com/app#Catalog.legacyAlias",
-      "message": "the ignore entry named DS1001 and the symbol it names reports DS1003",
-      "analyzer": "deadset-go"
-    }
-  ],
-  "declared_gaps": [
-    {
-      "fixture": "private-member-unread",
-      "capability": "DS1003",
-      "reason": "member-level analysis is not implemented, so no member of a class is reported",
-      "analyzer": "deadset-ts"
+      "message": "the ignore entry named DS1001 and the symbol it names reports DS1003"
     }
   ],
   "excluded_by_cgo": [],
@@ -296,7 +210,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 1,
     "stale_suppressions": 1,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

@@ -1,4 +1,3 @@
-analyzer deadset-go 1.0.0
-analyzer deadset-ts 1.0.0
-deadset-edges.json:1:1 DS9005 stale-cross-language-edge deny merge
+analyzer deadset 1.0.0
+deadset-edges.json:1:1 DS9005 stale-cross-language-edge deny ts
 1 findings, 0 stale, 0 omitted

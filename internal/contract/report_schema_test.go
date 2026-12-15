@@ -21,7 +21,6 @@ const (
 	reportMemberRef         = reportFindingRef + "#/$defs/positioned_symbol"
 	reportMemberItemsPath   = "properties/components/items/properties/members/items"
 	reportFindingRefPath    = "contract/" + reportFindingRef
-	reportEdgeItemPath      = "properties/edge_evaluations/items"
 	reportStaleItemPath     = "properties/stale_suppressions/items"
 	reportStaleCode         = "DS9003"
 	reportSchemaDialect     = "https://json-schema.org/draft/2020-12/schema"
@@ -39,14 +38,10 @@ const (
 
 // reportFindingRefPaths are the references a report makes into the finding
 // schema, as paths into the schema tree: the members a component's listing holds,
-// the edge an edge evaluation names, the symbol it evaluates and the pending
-// finding it carries, the reported findings, and the reference a stale
-// suppression's entry names and the one the record is about.
+// the reported findings, and the reference a stale suppression's entry names and
+// the one the record is about.
 var reportFindingRefPaths = []string{
 	"/" + reportMemberItemsPath + "/$ref",
-	"/properties/edge_evaluations/items/properties/edge/$ref",
-	"/properties/edge_evaluations/items/properties/finding/$ref",
-	"/properties/edge_evaluations/items/properties/symbol/$ref",
 	"/properties/findings/items/$ref",
 	"/" + reportStaleItemPath + "/properties/entry/properties/symbol/$ref",
 	"/" + reportStaleItemPath + "/properties/symbol/$ref",
@@ -106,14 +101,12 @@ func TestReportSchemaReferencesOnlyTheFindingSchema(t *testing.T) {
 	if !slices.Equal(got, reportFindingRefPaths) {
 		t.Errorf("references(%s) = %v, want %v", reportSchemaPath, got, reportFindingRefPaths)
 	}
-	for _, at := range []string{"properties/findings/items", reportEdgeItemPath + "/properties/finding"} {
-		node := objectAt(schema, at)
-		if got, _ := node[reportFindingRefKeyword].(string); got != reportFindingRef {
-			t.Errorf("schema[%s].$ref = %q, want %q", at, got, reportFindingRef)
-		}
-		if desc, _ := node["description"].(string); desc == "" {
-			t.Errorf("schema[%s].description = %v, want a description beside the reference", at, node["description"])
-		}
+	findings := objectAt(schema, "properties/findings/items")
+	if got, _ := findings[reportFindingRefKeyword].(string); got != reportFindingRef {
+		t.Errorf("schema[properties/findings/items].$ref = %q, want %q", got, reportFindingRef)
+	}
+	if desc, _ := findings["description"].(string); desc == "" {
+		t.Errorf("schema[properties/findings/items].description = %v, want a description beside the reference", findings["description"])
 	}
 	if got, _ := objectAt(schema, reportMemberItemsPath)[reportFindingRefKeyword].(string); got != reportMemberRef {
 		t.Errorf("schema[%s].$ref = %q, want %q", reportMemberItemsPath, got, reportMemberRef)
@@ -135,13 +128,12 @@ func TestReportSchemaProperties(t *testing.T) {
 			at:   "",
 			want: []string{
 				"analyzer", "components", "configurations", "configurations_not_built", "consumers",
-				"contract_version", "conventions_applied", "declared_gaps", "edge_evaluations", "excluded_by_cgo",
-				"findings", "merged_from", "notes", "schema_version", "stale_suppressions", "target",
+				"contract_version", "conventions_applied", "excluded_by_cgo",
+				"findings", "notes", "schema_version", "stale_suppressions", "target",
 				"test_file_rules", "totals", "type_error_skips", "unanswered_questions",
 			},
 		},
-		{name: "analyzer", at: "properties/analyzer", want: []string{"languages", "name", "schema_versions_accepted", "version"}},
-		{name: "merged_from_entry", at: "properties/merged_from/items", want: []string{"digest", "languages", "name", "totals", "version"}},
+		{name: "analyzer", at: "properties/analyzer", want: []string{"languages", "name", "version"}},
 		{name: "target", at: "properties/target", want: []string{"identity", "kind", "language_kinds", "root"}},
 		{name: "configuration_platform", at: reportConfigurationPlatformPath, want: []string{"arch", "id", "os", "tags"}},
 		{name: "configuration_project", at: reportConfigurationProjectPath, want: []string{"id", "project"}},
@@ -150,11 +142,9 @@ func TestReportSchemaProperties(t *testing.T) {
 		{name: "consumers", at: "properties/consumers", want: []string{"declared", "loaded", "unavailable"}},
 		{name: "consumer_loaded", at: "properties/consumers/properties/loaded/items", want: []string{"id", "path", "role"}},
 		{name: "consumer_unavailable", at: "properties/consumers/properties/unavailable/items", want: []string{"id", "reason", "role"}},
-		{name: "edge_evaluation", at: reportEdgeItemPath, want: []string{"analyzer", "edge", "finding", "side", "state", "symbol"}},
-		{name: "stale_suppression", at: reportStaleItemPath, want: []string{"analyzer", "code", "entry", "mechanism", "message", "position", "symbol"}},
+		{name: "stale_suppression", at: reportStaleItemPath, want: []string{"code", "entry", "mechanism", "message", "position", "symbol"}},
 		{name: "stale_suppression_entry", at: reportStaleItemPath + "/properties/entry", want: []string{"code", "path", "reason", "symbol"}},
 		{name: "stale_suppression_position", at: reportStaleItemPath + "/properties/position", want: []string{"column", "line", "path"}},
-		{name: "declared_gap", at: "properties/declared_gaps/items", want: []string{"analyzer", "capability", "fixture", "reason", "symbol"}},
 		{name: "test_file_rule", at: "properties/test_file_rules/items", want: []string{"matched", "rule"}},
 		{name: "type_error_skip", at: "properties/type_error_skips/items", want: []string{"line", "message", "path"}},
 		{name: "component", at: "properties/components/items", want: []string{"id", "members"}},
@@ -165,7 +155,7 @@ func TestReportSchemaProperties(t *testing.T) {
 			name: "totals",
 			at:   "properties/totals",
 			want: []string{
-				"by_severity", "deletable_lines", "findings", "omitted", "pending",
+				"by_severity", "deletable_lines", "findings", "omitted",
 				"reasons_recorded", "stale_suppressions", "suppressions_in_effect", "withheld",
 			},
 		},
@@ -196,23 +186,21 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 			at:   "",
 			want: []string{
 				"schema_version", "contract_version", "analyzer", "target", "configurations",
-				"configurations_not_built", "consumers", "findings", "edge_evaluations",
-				"stale_suppressions", "declared_gaps", "excluded_by_cgo", "test_file_rules",
+				"configurations_not_built", "consumers", "findings",
+				"stale_suppressions", "excluded_by_cgo", "test_file_rules",
 				"type_error_skips", "notes", "unanswered_questions", "conventions_applied", "totals",
 			},
 		},
-		{name: "analyzer", at: "properties/analyzer", want: []string{"name", "version", "languages", "schema_versions_accepted"}},
+		{name: "analyzer", at: "properties/analyzer", want: []string{"name", "version", "languages"}},
 		{name: "target", at: "properties/target", want: []string{"root", "identity"}},
 		{name: "configuration_platform", at: reportConfigurationPlatformPath, want: []string{"id", "os", "arch", "tags"}},
 		{name: "configuration_project", at: reportConfigurationProjectPath, want: []string{"id", "project"}},
 		{name: "configuration_not_built_platform", at: reportNotBuiltPlatformPath, want: []string{"id", "os", "arch", "tags", "error"}},
 		{name: "configuration_not_built_project", at: reportNotBuiltProjectPath, want: []string{"id", "project", "error"}},
 		{name: "consumers", at: "properties/consumers", want: []string{"declared", "loaded", "unavailable"}},
-		{name: "edge_evaluation", at: reportEdgeItemPath, want: []string{"edge", "side", "symbol", "state"}},
 		{name: "stale_suppression", at: reportStaleItemPath, want: []string{"code", "mechanism", "entry", "position", "symbol", "message"}},
 		{name: "stale_suppression_entry", at: reportStaleItemPath + "/properties/entry", want: []string{"code", "path", "reason"}},
 		{name: "stale_suppression_position", at: reportStaleItemPath + "/properties/position", want: []string{"path", "line", "column"}},
-		{name: "declared_gap", at: "properties/declared_gaps/items", want: []string{"fixture", "capability", "reason"}},
 		{name: "test_file_rule", at: "properties/test_file_rules/items", want: []string{"rule", "matched"}},
 		{name: "type_error_skip", at: "properties/type_error_skips/items", want: []string{"path", "line", "message"}},
 		{name: "component", at: "properties/components/items", want: []string{"id", "members"}},
@@ -224,7 +212,7 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 			at:   "properties/totals",
 			want: []string{
 				"findings", "by_severity", "deletable_lines", "suppressions_in_effect",
-				"reasons_recorded", "stale_suppressions", "pending", "omitted", "withheld",
+				"reasons_recorded", "stale_suppressions", "omitted", "withheld",
 			},
 		},
 		{name: "by_severity", at: "properties/totals/properties/by_severity", want: []string{"allow", "warn", "deny"}},
@@ -286,8 +274,6 @@ func TestReportSchemaVocabulariesAreTheContractVocabularies(t *testing.T) {
 		at   string
 		want []string
 	}{
-		{name: "edge_side", at: reportEdgeItemPath + "/properties/side", want: []string{"provides", "used_by"}},
-		{name: "edge_state", at: reportEdgeItemPath + "/properties/state", want: []string{"live", "dead", "absent"}},
 		{name: "suppression_mechanism", at: reportStaleItemPath + "/properties/mechanism", want: []string{"inline", "ignore", "baseline"}},
 		{name: "consumer_role", at: "properties/consumers/properties/loaded/items/properties/role", want: []string{"consumer"}},
 	}
@@ -327,28 +313,6 @@ func TestReportSchemaTargetCarriesLanguageKindsExactlyWhenMixed(t *testing.T) {
 	}
 	if got, ok := objectAt(schema, "properties/target/properties/language_kinds")["minProperties"].(float64); !ok || got != 2 {
 		t.Errorf("schema[target.language_kinds].minProperties = %v, want 2, because one language has one kind", got)
-	}
-}
-
-// TestReportSchemaEdgeEvaluationCarriesAFindingExactlyWhenDead pins the
-// conditional that makes a pending finding inseparable from the state that
-// produces it: a dead side carries the finding, and every other state carries
-// none.
-func TestReportSchemaEdgeEvaluationCarriesAFindingExactlyWhenDead(t *testing.T) {
-	schema := loadReportSchema(t)
-	item := objectAt(schema, reportEdgeItemPath)
-
-	if got := reportConstAt(item, "if/properties/state"); got != "dead" {
-		t.Errorf("schema[%s].if.properties.state.const = %q, want %q", reportEdgeItemPath, got, "dead")
-	}
-	if got := requiredAt(item, "then"); !slices.Equal(got, []string{"finding"}) {
-		t.Errorf("schema[%s].then.required = %v, want [finding]", reportEdgeItemPath, got)
-	}
-	if got := requiredAt(item, "else/not"); !slices.Equal(got, []string{"finding"}) {
-		t.Errorf("schema[%s].else.not.required = %v, want [finding], so a state other than dead carries none", reportEdgeItemPath, got)
-	}
-	if slices.Contains(requiredAt(schema, reportEdgeItemPath), "finding") {
-		t.Errorf("schema[%s].required = %v, want finding required by the conditional alone", reportEdgeItemPath, requiredAt(schema, reportEdgeItemPath))
 	}
 }
 

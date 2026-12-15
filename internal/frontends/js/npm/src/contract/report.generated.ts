@@ -119,7 +119,6 @@ export interface Finding {
   readonly fixability: "deletable" | "narrowable" | "manual" | "none";
   readonly severity: "allow" | "warn" | "deny";
   readonly message: string;
-  readonly analyzer?: string;
   readonly details: Details;
 }
 
@@ -128,43 +127,6 @@ export interface Analyzer {
   readonly name: string;
   readonly version: string;
   readonly languages: readonly ("go" | "ts" | "proto")[];
-  readonly schema_versions_accepted: readonly string[];
-}
-
-/** The object at report.schema.json#/properties/totals/properties/by_severity. */
-export interface BySeverity {
-  readonly allow: number;
-  readonly warn: number;
-  readonly deny: number;
-}
-
-/** The object at report.schema.json#/properties/totals/properties/withheld. */
-export interface Withheld {
-  readonly certain: number;
-  readonly probable: number;
-  readonly possible: number;
-}
-
-/** The object at report.schema.json#/properties/totals. */
-export interface Totals {
-  readonly findings: number;
-  readonly by_severity: BySeverity;
-  readonly deletable_lines: number;
-  readonly suppressions_in_effect: number;
-  readonly reasons_recorded: number;
-  readonly stale_suppressions: number;
-  readonly pending: number;
-  readonly omitted: number;
-  readonly withheld: Withheld;
-}
-
-/** The object at report.schema.json#/properties/merged_from/items. */
-export interface MergedFromEntry {
-  readonly name: string;
-  readonly version: string;
-  readonly digest: string;
-  readonly languages: readonly ("go" | "ts" | "proto")[];
-  readonly totals: Totals;
 }
 
 /** The object at report.schema.json#/properties/target/properties/language_kinds. */
@@ -238,16 +200,6 @@ export interface ComponentsEntry {
   readonly members: readonly PositionedSymbol[];
 }
 
-/** The object at report.schema.json#/properties/edge_evaluations/items. */
-export interface EdgeEvaluationsEntry {
-  readonly edge: string;
-  readonly side: "provides" | "used_by";
-  readonly symbol: string;
-  readonly state: "live" | "dead" | "absent";
-  readonly finding?: Finding;
-  readonly analyzer?: string;
-}
-
 /** The object at report.schema.json#/properties/stale_suppressions/items/properties/entry. */
 export interface StaleSuppressionsEntryEntry {
   readonly code: string;
@@ -271,16 +223,6 @@ export interface StaleSuppressionsEntry {
   readonly position: StaleSuppressionsEntryPosition;
   readonly symbol: string;
   readonly message: string;
-  readonly analyzer?: string;
-}
-
-/** The object at report.schema.json#/properties/declared_gaps/items. */
-export interface DeclaredGapsEntry {
-  readonly fixture: string;
-  readonly symbol?: string;
-  readonly capability: string;
-  readonly reason: string;
-  readonly analyzer?: string;
 }
 
 /** The object at report.schema.json#/properties/test_file_rules/items. */
@@ -333,12 +275,37 @@ export interface ConventionsAppliedEntry {
   readonly manifest: string;
 }
 
+/** The object at report.schema.json#/properties/totals/properties/by_severity. */
+export interface BySeverity {
+  readonly allow: number;
+  readonly warn: number;
+  readonly deny: number;
+}
+
+/** The object at report.schema.json#/properties/totals/properties/withheld. */
+export interface Withheld {
+  readonly certain: number;
+  readonly probable: number;
+  readonly possible: number;
+}
+
+/** The object at report.schema.json#/properties/totals. */
+export interface Totals {
+  readonly findings: number;
+  readonly by_severity: BySeverity;
+  readonly deletable_lines: number;
+  readonly suppressions_in_effect: number;
+  readonly reasons_recorded: number;
+  readonly stale_suppressions: number;
+  readonly omitted: number;
+  readonly withheld: Withheld;
+}
+
 /** The object at report.schema.json#. */
 export interface Report {
-  readonly schema_version: "10.0.0";
+  readonly schema_version: "11.0.0";
   readonly contract_version: string;
   readonly analyzer: Analyzer;
-  readonly merged_from?: readonly MergedFromEntry[];
   readonly target: Target;
   readonly configurations: readonly (ConfigurationsEntry1 | ConfigurationsEntry2)[];
   readonly configurations_not_built: readonly (
@@ -347,9 +314,7 @@ export interface Report {
   readonly consumers: Consumers;
   readonly findings: readonly Finding[];
   readonly components?: readonly ComponentsEntry[];
-  readonly edge_evaluations: readonly EdgeEvaluationsEntry[];
   readonly stale_suppressions: readonly StaleSuppressionsEntry[];
-  readonly declared_gaps: readonly DeclaredGapsEntry[];
   readonly excluded_by_cgo: readonly string[];
   readonly test_file_rules: readonly TestFileRulesEntry[];
   readonly type_error_skips: readonly TypeErrorSkipsEntry[];
@@ -373,9 +338,7 @@ export const REPORT_SCHEMAS = {
       "configurations_not_built",
       "consumers",
       "findings",
-      "edge_evaluations",
       "stale_suppressions",
-      "declared_gaps",
       "excluded_by_cgo",
       "test_file_rules",
       "type_error_skips",
@@ -405,12 +368,12 @@ export const REPORT_SCHEMAS = {
       },
     ],
     properties: {
-      schema_version: { type: "string", enum: ["10.0.0"] },
+      schema_version: { type: "string", enum: ["11.0.0"] },
       contract_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
       analyzer: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "version", "languages", "schema_versions_accepted"],
+        required: ["name", "version", "languages"],
         properties: {
           name: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
           version: {
@@ -421,31 +384,6 @@ export const REPORT_SCHEMAS = {
             type: "array",
             uniqueItems: true,
             items: { type: "string", enum: ["go", "ts", "proto"] },
-          },
-          schema_versions_accepted: {
-            type: "array",
-            minItems: 1,
-            uniqueItems: true,
-            items: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-          },
-        },
-      },
-      merged_from: {
-        type: "array",
-        uniqueItems: true,
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["name", "version", "digest", "languages", "totals"],
-          properties: {
-            name: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
-            version: {
-              type: "string",
-              pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$",
-            },
-            digest: { type: "string", pattern: "^sha256:[0-9a-f]{64}$" },
-            languages: { $ref: "#/properties/analyzer/properties/languages", minItems: 1 },
-            totals: { $ref: "#/properties/totals" },
           },
         },
       },
@@ -599,25 +537,6 @@ export const REPORT_SCHEMAS = {
           },
         },
       },
-      edge_evaluations: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["edge", "side", "symbol", "state"],
-          properties: {
-            edge: { $ref: "finding.schema.json#/$defs/edge_identifier" },
-            side: { type: "string", enum: ["provides", "used_by"] },
-            symbol: { $ref: "finding.schema.json#/$defs/reference" },
-            state: { type: "string", enum: ["live", "dead", "absent"] },
-            finding: { $ref: "finding.schema.json" },
-            analyzer: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
-          },
-          if: { properties: { state: { const: "dead" } } },
-          then: { required: ["finding"] },
-          else: { not: { required: ["finding"] } },
-        },
-      },
       stale_suppressions: {
         type: "array",
         items: {
@@ -658,25 +577,6 @@ export const REPORT_SCHEMAS = {
             },
             symbol: { $ref: "finding.schema.json#/$defs/reference" },
             message: { type: "string", minLength: 1, pattern: "[^ \\t\\r\\n]" },
-            analyzer: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
-          },
-        },
-      },
-      declared_gaps: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["fixture", "capability", "reason"],
-          properties: {
-            fixture: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
-            symbol: {
-              type: "string",
-              pattern: "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
-            },
-            capability: { type: "string", pattern: "^(DS[0-9]{4}|[a-z][a-z0-9]*(-[a-z0-9]+)*)$" },
-            reason: { type: "string", minLength: 1, pattern: "[^ \\t\\r\\n]" },
-            analyzer: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
           },
         },
       },
@@ -861,7 +761,6 @@ export const REPORT_SCHEMAS = {
           "suppressions_in_effect",
           "reasons_recorded",
           "stale_suppressions",
-          "pending",
           "omitted",
           "withheld",
         ],
@@ -881,7 +780,6 @@ export const REPORT_SCHEMAS = {
           suppressions_in_effect: { type: "integer", minimum: 0 },
           reasons_recorded: { type: "integer", minimum: 0 },
           stale_suppressions: { type: "integer", minimum: 0 },
-          pending: { type: "integer", minimum: 0 },
           omitted: { type: "integer", minimum: 0 },
           withheld: {
             type: "object",
@@ -1008,7 +906,6 @@ export const REPORT_SCHEMAS = {
       fixability: { type: "string", enum: ["deletable", "narrowable", "manual", "none"] },
       severity: { type: "string", enum: ["allow", "warn", "deny"] },
       message: { type: "string", pattern: "^[^\\r\\n]*[^.\\r\\n]$" },
-      analyzer: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
       details: {
         type: "object",
         additionalProperties: false,

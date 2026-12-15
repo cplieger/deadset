@@ -40,8 +40,7 @@ On a Go module with one uncalled function, the run prints:
 
 ```text
 main.go:5:6: function unused: unexported function unused has no reference in the target [certain] (DS1002)
-analyzer deadset-go <version> sha256:<digest of the deadset-go binary>
-summary: 1 finding (0 allow, 0 warn, 1 deny), 1 deletable line, 0 suppressions in effect, 0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted, across go
+summary: 1 finding (0 allow, 0 warn, 1 deny), 1 deletable line, 0 suppressions in effect, 0 reasons recorded, 0 stale suppressions, 0 omitted
 remediation: for each failing finding about a declaration: delete the symbol, or wire it up so the program uses it; or record an adjudication with its reason in an inline directive, a deadset-ignore.json entry or a deadset-baseline.json row
 ```
 
@@ -92,7 +91,7 @@ deadset is a command, and its interface is its verbs, the merged JSON report and
 - `print-languages` prints the languages a run puts in scope, the analyzers it runs and the languages it leaves out, as JSON, without running any analyzer.
 - The run exits 0 when nothing fails it and 1 for a failing finding or a stale suppression. It exits 2 on a usage error or a `--fix` flag, and 3 when it cannot produce an answer.
 
-The report follows version 8.1.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the provider list, the output files and the exit codes.
+The report follows version 8.2.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the provider list, the output files and the exit codes.
 
 ## Measured accuracy
 
@@ -111,7 +110,7 @@ Every finding at the default was `certain`, so that column is also the measured 
 
 ## Related projects
 
-deadset implements version 8.1.0 of the [deadset contract](contract/), which defines the issue codes, the report schema, the merge and the exit codes. Another Go or TypeScript analyzer can take the place of deadset-go or deadset-ts. That analyzer's report must name it as its provider entry does and claim every language the run hands it.
+deadset implements version 8.2.0 of the [deadset contract](contract/), which defines the issue codes, the report schema, the merge and the exit codes. Another Go or TypeScript analyzer can take the place of deadset-go or deadset-ts. That analyzer's report must name it as its provider entry does and claim every language the run hands it.
 
 - [deadset-go](https://github.com/cplieger/deadset-go) analyzes a Go module and the repositories that import it.
 - [deadset-ts](https://github.com/cplieger/deadset-ts) analyzes TypeScript and JavaScript projects, down to class and type members.

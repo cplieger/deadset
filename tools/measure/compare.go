@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -392,36 +393,31 @@ func present(ok bool) string {
 func normalizeReport(doc map[string]any) map[string]any {
 	out := cloneObject(doc)
 	delete(out, "generated_at")
-	// Only the dev set and tags to v2.0.0-dev.60 write these values; they read as the head's.
-	if out["schema_version"] == "9.0.0" {
+	// The dev set and tags to v2.0.0-dev.63 write these versions; they read as the head's.
+	if slices.Contains([]any{"9.0.0", "10.0.0"}, out["schema_version"]) {
 		out["schema_version"] = vocab.SchemaVersion
 	}
-	if out["contract_version"] == "8.0.0" {
+	if slices.Contains([]any{"8.0.0", "8.1.0"}, out["contract_version"]) {
 		out["contract_version"] = vocab.ContractVersion
 	}
 	if analyzer, ok := out["analyzer"].(map[string]any); ok {
 		delete(analyzer, "version")
-		if accepted, ok := analyzer["schema_versions_accepted"].([]any); ok && len(accepted) == 1 && accepted[0] == "9.0.0" {
-			analyzer["schema_versions_accepted"] = stringValues(vocab.SchemaVersions())
-		}
-		// The dev set and tags to v2.0.0-dev.60 carry a conformance record; it names the build, never a finding.
+		delete(analyzer, "schema_versions_accepted")
 		delete(analyzer, "conformance")
 	}
-	if merged, ok := out["merged_from"].([]any); ok {
-		for _, one := range merged {
-			if entry, ok := one.(map[string]any); ok {
-				delete(entry, "version")
-				delete(entry, "digest")
-			}
-		}
+	// The members of a merge of analyzer reports, which one pass over one
+	// graph has no use for; the findings, which carry their language, and the
+	// totals are compared instead.
+	for _, member := range []string{"merged_from", "edge_evaluations", "declared_gaps"} {
+		delete(out, member)
 	}
-	return out
-}
-
-func stringValues(values []string) []any {
-	out := make([]any, len(values))
-	for i, v := range values {
-		out[i] = v
+	if totals, ok := out["totals"].(map[string]any); ok {
+		delete(totals, "pending")
+	}
+	for _, section := range []string{"findings", "stale_suppressions"} {
+		for _, record := range objects(out[section]) {
+			delete(record, "analyzer")
+		}
 	}
 	return out
 }
@@ -687,11 +683,18 @@ func stateOf(v any, ok bool) string {
 }
 
 // normalizeSARIF leaves out the driver's version and semantic version, the
-// SARIF members of the identity allowance.
+// SARIF members of the identity allowance, and reads a merged log as one run.
 func normalizeSARIF(doc any) any {
 	v, _ := decodeValue([]byte(canon(doc)))
 	root, _ := v.(map[string]any)
+	if root == nil {
+		return v
+	}
+	foldRuns(root)
 	for _, run := range objects(field(root, "runs")) {
+		if totals, ok := field(asObject(run["properties"]), "totals").(map[string]any); ok {
+			delete(totals, "pending")
+		}
 		tool, _ := run["tool"].(map[string]any)
 		if driver, ok := field(tool, "driver").(map[string]any); ok {
 			delete(driver, "version")
@@ -699,6 +702,99 @@ func normalizeSARIF(doc any) any {
 		}
 	}
 	return v
+}
+
+// mergeRunID is the automation id the dev set and tags to v2.0.0-dev.63 give
+// the merge's own run of a merged log.
+const mergeRunID = "deadset/merge/"
+
+// foldRuns rewrites a merged log, one run per analyzer under log-level
+// totals, as the head's one run: the product's driver, the union of the
+// analyzers' languages and rules, every result, and the log's totals and
+// withheld line. A log of one run and no properties of its own is left as is.
+func foldRuns(root map[string]any) {
+	runs := objects(root["runs"])
+	properties, merged := root["properties"].(map[string]any)
+	if !merged || len(runs) == 0 {
+		return
+	}
+	languages, rules, results := runContents(runs)
+	// The head writes the results in report order, by position and then code.
+	slices.SortStableFunc(results, func(a, b any) int { return compareResultPositions(asObject(a), asObject(b)) })
+	one := runs[0]
+	if driver, ok := field(asObject(one["tool"]), "driver").(map[string]any); ok {
+		driver["name"] = "deadset"
+		driver["rules"] = toAnyList(slices.Sorted(maps.Keys(rules)), rules)
+	}
+	one["automationDetails"] = map[string]any{"id": "deadset/" + strings.Join(languages, "+") + "/"}
+	one["results"] = results
+	if totals, ok := properties["totals"].(map[string]any); ok {
+		delete(totals, "pending")
+	}
+	one["properties"] = properties
+	root["runs"] = []any{one}
+	delete(root, "properties")
+}
+
+// runContents is what the runs of a merged log hold together: the languages
+// the analyzers' runs name, sorted, their rules by id, and every result.
+func runContents(runs []map[string]any) (languages []string, rules map[string]any, results []any) {
+	rules = map[string]any{}
+	for _, run := range runs {
+		id, _ := field(asObject(run["automationDetails"]), "id").(string)
+		if id != mergeRunID || len(runs) == 1 {
+			driver, _ := field(asObject(run["tool"]), "driver").(map[string]any)
+			for _, rule := range objects(driver["rules"]) {
+				rules[fmt.Sprint(rule["id"])] = rule
+			}
+			languages = appendRunLanguages(languages, id)
+		}
+		if list, ok := run["results"].([]any); ok {
+			results = append(results, list...)
+		}
+	}
+	slices.Sort(languages)
+	return languages, rules, results
+}
+
+// appendRunLanguages adds to languages each language a run's automation id
+// names that it does not hold yet.
+func appendRunLanguages(languages []string, id string) []string {
+	for language := range strings.SplitSeq(strings.TrimSuffix(strings.TrimPrefix(id, "deadset/"), "/"), "+") {
+		if language != "" && language != "merge" && !slices.Contains(languages, language) {
+			languages = append(languages, language)
+		}
+	}
+	return languages
+}
+
+// compareResultPositions orders two results by their first location's
+// artifact, line and column, then by rule.
+func compareResultPositions(a, b map[string]any) int {
+	position := func(r map[string]any) (string, float64, float64) {
+		locations, _ := r["locations"].([]any)
+		if len(locations) == 0 {
+			return "", 0, 0
+		}
+		phys, _ := field(asObject(locations[0]), "physicalLocation").(map[string]any)
+		uri, _ := field(asObject(phys["artifactLocation"]), "uri").(string)
+		region := asObject(phys["region"])
+		line, _ := strconv.ParseFloat(fmt.Sprint(region["startLine"]), 64)
+		column, _ := strconv.ParseFloat(fmt.Sprint(region["startColumn"]), 64)
+		return uri, line, column
+	}
+	au, al, ac := position(a)
+	bu, bl, bc := position(b)
+	return cmp.Or(strings.Compare(au, bu), cmp.Compare(al, bl), cmp.Compare(ac, bc), strings.Compare(fmt.Sprint(a["ruleId"]), fmt.Sprint(b["ruleId"])))
+}
+
+// toAnyList is the values of byKey in the order of keys.
+func toAnyList(keys []string, byKey map[string]any) []any {
+	out := make([]any, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, byKey[k])
+	}
+	return out
 }
 
 // sarifKey is the identity a SARIF result is matched by: its rule and its
@@ -781,23 +877,30 @@ func toAny[V any](m map[string]V) map[string]any {
 	return out
 }
 
-// analyzerLine is the text rendering's line naming one merged analyzer's
-// version and digest, the allowance's fields; only its name is compared.
+// analyzerLine is the line a merged report's summary of the dev set and tags
+// to v2.0.0-dev.63 wrote per analyzer, which the head's one product has no
+// counterpart of; mergedSummary is that summary line's pending count and
+// language tail, which a merged report held at 0 and the head drops.
 // sarifLine and centralLine name files under the work directory, which the
 // harness makes afresh for every run, as ci does for every job; only the
 // file's name below it is compared.
 var (
-	analyzerLine = regexp.MustCompile(`^analyzer (\S+) \S+ sha256:[0-9a-f]{64}$`)
-	sarifLine    = regexp.MustCompile(`^sarif /.*/(report\.json\.sarif)$`)
-	centralLine  = regexp.MustCompile(`^(target\.kind \S+) \(central: /.*/(central\.json)\)$`)
+	analyzerLine  = regexp.MustCompile(`^analyzer \S+ \S+ sha256:[0-9a-f]{64}$`)
+	mergedSummary = regexp.MustCompile(`^(summary: .*), 0 pending, (\d+ omitted)(, across .*)?$`)
+	sarifLine     = regexp.MustCompile(`^sarif /.*/(report\.json\.sarif)$`)
+	centralLine   = regexp.MustCompile(`^(target\.kind \S+) \(central: /.*/(central\.json)\)$`)
 )
 
 func normalizeText(text []byte) []string {
-	lines := strings.Split(string(text), "\n")
-	for i, line := range lines {
-		line = analyzerLine.ReplaceAllString(line, "analyzer $1 <version> <digest>")
+	in := strings.Split(string(text), "\n")
+	lines := make([]string, 0, len(in))
+	for _, line := range in {
+		if analyzerLine.MatchString(line) {
+			continue
+		}
+		line = mergedSummary.ReplaceAllString(line, "$1, $2")
 		line = centralLine.ReplaceAllString(line, "$1 (central: <work-dir>/$2)")
-		lines[i] = sarifLine.ReplaceAllString(line, "sarif <run-dir>/$1")
+		lines = append(lines, sarifLine.ReplaceAllString(line, "sarif <run-dir>/$1"))
 	}
 	return lines
 }

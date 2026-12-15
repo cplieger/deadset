@@ -132,7 +132,7 @@ After:
 
 How to fix it: Correct the edge to the present references, or delete it. The finding's fixability is `none`.
 
-The rule: A declared cross-language edge with a side that at least one analyzer evaluated and every evaluation of that side reports absent, so no analyzer that ran enumerates that side's symbol. Emitted by the merge, once per edge, never by an analyzer, so a stale edge is visible rather than silently inert. A dead side paired with an absent side drops its pending finding, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion.
+The rule: A declared cross-language edge with a side that is absent: the front end of its language read the package the reference names completely, in every configuration that applies, and no declaration carries the reference. Emitted by the host, once per edge, so a stale edge is visible rather than silently inert. The other side is held live, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion.
 
 What lowers its confidence:
 

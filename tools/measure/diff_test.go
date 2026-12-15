@@ -117,9 +117,6 @@ var seededCases = []struct {
 	{"note", report(func(d map[string]any) { d["notes"] = []any{"a note"} }), classNote, "report.notes"},
 	{"omissions", report(func(d map[string]any) { obj(d, "totals")["omitted"] = 1 }), classChanged, "report.totals.omitted"},
 	{"totals", report(func(d map[string]any) { obj(d, "totals")["findings"] = 2 }), classChanged, "report.totals.findings"},
-	{"merged analyzer name", report(func(d map[string]any) { obj(d, "merged_from", 0)["name"] = "deadset-js" }), classChanged, "report.merged_from[0].name"},
-	{"merged analyzer languages", report(func(d map[string]any) { obj(d, "merged_from", 0)["languages"] = []any{"go"} }), classChanged, "report.merged_from[0].languages"},
-	{"merged analyzer totals", report(func(d map[string]any) { obj(d, "merged_from", 0, "totals")["findings"] = 0 }), classChanged, "report.merged_from[0].totals.findings"},
 	{"finding order", report(func(d map[string]any) { d["findings"] = []any{earlier(d), finding(d)} }), classChanged, "findings order"},
 	{"sarif result", sarif(func(d map[string]any) { obj(d, "runs", 0)["results"] = []any{} }), classChanged, "sarif.runs[0].results "},
 	{"sarif fingerprint", sarif(func(d map[string]any) {
@@ -202,28 +199,43 @@ func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
 	out, dir := seed(t)
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
 		obj(d, "analyzer")["version"] = "9.9.9"
-		obj(d, "analyzer")["schema_versions_accepted"] = []any{"9.0.0"}
-		d["schema_version"] = "9.0.0"
-		d["contract_version"] = "8.0.0"
-		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "7.0.0", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
-		obj(d, "merged_from", 0)["version"] = "0.1.0"
-		obj(d, "merged_from", 0)["digest"] = "sha256:" + strings.Repeat("1", 64)
 		d["generated_at"] = "2026-12-06T00:00:00Z"
 	})
 	editJSON(t, filepath.Join(dir, "head.sarif"), func(d map[string]any) {
 		obj(d, "runs", 0, "tool", "driver")["version"] = "0.1.0"
 		obj(d, "runs", 0, "tool", "driver")["semanticVersion"] = "0.1.0"
 	})
+	// The trio side is a merged report of the dev set: its versions, its
+	// conformance record and every member of the merge.
+	editJSON(t, filepath.Join(dir, "trio.json"), func(d map[string]any) {
+		d["schema_version"] = "9.0.0"
+		d["contract_version"] = "8.0.0"
+		obj(d, "analyzer")["schema_versions_accepted"] = []any{"9.0.0"}
+		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "7.0.0", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
+		d["merged_from"] = []any{map[string]any{"name": "deadset-ts", "version": "0.1.0", "digest": "sha256:" + strings.Repeat("1", 64), "languages": []any{"ts"}}}
+		d["edge_evaluations"] = []any{}
+		d["declared_gaps"] = []any{}
+		obj(d, "totals")["pending"] = 0
+		finding(d)["analyzer"] = "deadset-ts"
+	})
+	editJSON(t, filepath.Join(dir, "trio.sarif"), func(d map[string]any) {
+		run := obj(d, "runs", 0)
+		obj(run, "tool", "driver")["name"] = "deadset-ts"
+		obj(run, "properties", "totals")["pending"] = 0
+		totals := cloneObject(obj(run, "properties"))
+		d["properties"] = totals
+	})
 	text, err := os.ReadFile(filepath.Join(dir, "head.text"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := strings.Replace(string(text), "deadset-ts 8.0.0-dev.34 sha256:19f36e28", "deadset-ts 0.1.0 sha256:29f36e28", 1)
-	changed = strings.Replace(changed, "sarif /tmp/tmp.xRfeDQBIck/run/", "sarif /tmp/other/run/", 1)
-	if changed == string(text) {
-		t.Fatal("the seeded text names no analyzer line or SARIF path to change")
+	merged := strings.Replace(string(text), ", 0 omitted", ", 0 pending, 0 omitted, across ts", 1)
+	merged = strings.Replace(merged, "summary:", "analyzer deadset-ts 8.0.0-dev.34 sha256:"+strings.Repeat("19", 32)+"\nsummary:", 1)
+	changed := strings.Replace(string(text), "sarif /tmp/tmp.xRfeDQBIck/run/", "sarif /tmp/other/run/", 1)
+	if changed == string(text) || merged == string(text) {
+		t.Fatal("the seeded text names no summary line or SARIF path to change")
 	}
-	write(t, filepath.Join(dir, "trio.text"), "target.kind library (central: /tmp/tmp.a/deadset.b/central.json)\n"+string(text))
+	write(t, filepath.Join(dir, "trio.text"), "target.kind library (central: /tmp/tmp.a/deadset.b/central.json)\n"+merged)
 	write(t, filepath.Join(dir, "head.text"), "target.kind library (central: /tmp/tmp.c/deadset.d/central.json)\n"+changed)
 	rows, err := compareOut(out, "trio")
 	if err != nil {
@@ -246,16 +258,15 @@ func TestAMovedVersionAgainstThePreviousTagBlocks(t *testing.T) {
 		write(t, filepath.Join(dir, "prev."+ext), string(data))
 	}
 	editJSON(t, filepath.Join(dir, "prev.json"), func(d map[string]any) {
-		d["schema_version"] = "11.0.0"
+		d["schema_version"] = "12.0.0"
 		d["contract_version"] = "9.0.0"
-		obj(d, "analyzer")["schema_versions_accepted"] = []any{"11.0.0"}
 	})
 	rows, err := compareOut(out, "prev")
 	if err != nil {
 		t.Fatal(err)
 	}
 	reconcile(rows, prevSide, nil, nil)
-	for _, subject := range []string{"report.schema_version", "report.contract_version", "report.analyzer.schema_versions_accepted[0]"} {
+	for _, subject := range []string{"report.schema_version", "report.contract_version"} {
 		if !slices.ContainsFunc(rows, func(r row) bool {
 			return r.Subject == subject && r.Status == statusBlocking
 		}) {
@@ -378,7 +389,7 @@ func TestAReportExpectedFixtureWithNoReportIsACrash(t *testing.T) {
 		}
 	}
 	write(t, filepath.Join(dir, "head.exit"), "3\n")
-	write(t, filepath.Join(dir, "head.class"), "run failure: unresolved-edge\n")
+	write(t, filepath.Join(dir, "head.class"), "run failure: interrupted-run\n")
 	rows, err := compareOut(out, "trio")
 	if err != nil {
 		t.Fatal(err)
@@ -478,7 +489,7 @@ func TestASetupFailureWithAnotherClassIsARow(t *testing.T) {
 		write(t, filepath.Join(dir, s+".exit"), "3\n")
 	}
 	write(t, filepath.Join(dir, "trio.class"), "setup failure: missing-module\n")
-	write(t, filepath.Join(dir, "head.class"), "run failure: unresolved-edge\n")
+	write(t, filepath.Join(dir, "head.class"), "run failure: interrupted-run\n")
 	rows, err := compareOut(out, "trio")
 	if err != nil {
 		t.Fatal(err)

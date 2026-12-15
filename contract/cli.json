@@ -151,7 +151,7 @@
         "ts": ["target", "config", "central", "scope", "report", "facts", "format", "template", "baseline-write", "exit-code", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "nothing",
-      "exit_codes": [0, 1, 2, 3, 4]
+      "exit_codes": [0, 1, 2, 3]
     },
     {
       "verb": "explain",

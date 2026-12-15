@@ -22,7 +22,7 @@
       "), so the run leaves \"ts\" out of scope\n"
     ],
     "stdout_contains": [
-      "\"proto\"\n    ],\n    \"schema_versions_accepted\"",
+      "\"proto\"\n    ]\n  },\n  \"target\"",
       "\"notes\": []",
       "\"possible\": 0"
     ]

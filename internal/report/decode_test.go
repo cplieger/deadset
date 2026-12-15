@@ -324,12 +324,6 @@ func TestEncodeRefusesAReportDecodeWouldRefuse(t *testing.T) {
 			edit:        func(r *Report) { r.Configurations[0].Project = "tsconfig.json" },
 			wantPointer: "/configurations/0", wantKeyword: "oneOf",
 		},
-		"a dead evaluation with no pending finding": {
-			edit: func(r *Report) {
-				r.EdgeEvaluations = []EdgeEvaluation{{Edge: "wire/ServerEvent", Side: SideProvides, Symbol: "go://example.com/app#ServerEvent", State: StateDead}}
-			},
-			wantPointer: "/edge_evaluations/0", wantKeyword: "required",
-		},
 		"a finding that names a relation its code forbids": {
 			edit:        func(r *Report) { r.Findings[0].Code = "DS1301" },
 			wantPointer: "/findings/0/details", wantKeyword: "required",

@@ -23,8 +23,6 @@ type Input struct {
 
 	Findings          []Finding
 	StaleSuppressions []StaleSuppression
-	EdgeEvaluations   []EdgeEvaluation
-	DeclaredGaps      []DeclaredGap
 	ExcludedByCgo     []string
 	TestFileRules     []TestFileRule
 	TypeErrorSkips    []TypeErrorSkip
@@ -40,8 +38,8 @@ type Input struct {
 
 // Build assembles the report of one analysis at the schema and Contract
 // versions this module states: every array in canonical order and none nil,
-// the consumer roles and count, the components listing over the findings and
-// then the edge evaluations' findings, and every total. It refuses a
+// the consumer roles and count, the components listing over the findings, and
+// every total. It refuses a
 // configuration named as built and as not built, the one rule between two
 // arrays a reader of the report could not otherwise tell is broken; [Encode]
 // refuses the rest of what the schemas refuse.
@@ -65,9 +63,7 @@ func Build(in *Input) (*Report, error) {
 		},
 		ConfigurationsNotBuilt: listed(in.ConfigurationsNotBuilt),
 		Findings:               listed(in.Findings),
-		EdgeEvaluations:        listed(in.EdgeEvaluations),
 		StaleSuppressions:      listed(in.StaleSuppressions),
-		DeclaredGaps:           listed(in.DeclaredGaps),
 		ExcludedByCgo:          listed(in.ExcludedByCgo),
 		TestFileRules:          listed(in.TestFileRules),
 		TypeErrorSkips:         listed(in.TypeErrorSkips),
@@ -75,7 +71,6 @@ func Build(in *Input) (*Report, error) {
 		UnansweredQuestions:    listed(in.UnansweredQuestions),
 		ConventionsApplied:     listed(in.ConventionsApplied),
 	}
-	r.Analyzer.SchemaVersionsAccepted = vocab.SchemaVersions()
 	for i := range r.Consumers.Loaded {
 		r.Consumers.Loaded[i].Role = consumerRole
 	}
@@ -90,11 +85,6 @@ func Build(in *Input) (*Report, error) {
 	r.Totals.SuppressionsInEffect = in.SuppressionsInEffect
 	r.Totals.ReasonsRecorded = in.ReasonsRecorded
 	r.Totals.Withheld = in.Withheld
-	for i := range r.EdgeEvaluations {
-		if r.EdgeEvaluations[i].State == StateDead {
-			r.Totals.Pending++
-		}
-	}
 	return r, nil
 }
 

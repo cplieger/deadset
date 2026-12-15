@@ -40,9 +40,9 @@ func TestWritePrintsOneClassLine(t *testing.T) {
 func TestOfNamesAProductFaultForAnUnclassedError(t *testing.T) {
 	t.Parallel()
 
-	wrapped := fmt.Errorf("context: %w", failure.New(vocab.RunUnresolvedEdge, "edge"))
-	if got := failure.Of(wrapped); len(got) != 1 || got[0].Class != vocab.RunUnresolvedEdge {
-		t.Errorf("Of(%v) = %v, want the unresolved-edge failure", wrapped, got)
+	wrapped := fmt.Errorf("context: %w", failure.New(vocab.RunInterruptedRun, "signal"))
+	if got := failure.Of(wrapped); len(got) != 1 || got[0].Class != vocab.RunInterruptedRun {
+		t.Errorf("Of(%v) = %v, want the interrupted-run failure", wrapped, got)
 	}
 	if got := failure.Of(errors.New("broke")); len(got) != 1 || got[0].Class != vocab.RunProductFault || !strings.HasPrefix(got[0].Detail, "broke; reinstall") {
 		t.Errorf("Of(an unclassed error) = %v, want a product fault naming it and the fix", got)

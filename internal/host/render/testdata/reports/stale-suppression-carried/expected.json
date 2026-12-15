@@ -1,45 +1,13 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset",
     "version": "1.0.0",
     "languages": [
       "go"
-    ],
-    "schema_versions_accepted": [
-      "10.0.0"
     ]
   },
-  "merged_from": [
-    {
-      "name": "deadset-go",
-      "version": "1.0.0",
-      "digest": "sha256:ca44c6f01c073df92ee422025a7309547f821efd8d944692469f0aa8f2e92810",
-      "languages": [
-        "go"
-      ],
-      "totals": {
-        "findings": 0,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 0
-        },
-        "deletable_lines": 0,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 1,
-        "stale_suppressions": 1,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    }
-  ],
   "target": {
     "kind": "application",
     "root": ".",
@@ -60,7 +28,6 @@
     "unavailable": []
   },
   "findings": [],
-  "edge_evaluations": [],
   "stale_suppressions": [
     {
       "code": "DS9003",
@@ -77,11 +44,9 @@
         "column": 5
       },
       "symbol": "go://example.com/app/internal/store#Purge",
-      "message": "ignore entry for DS1001 matches no current finding",
-      "analyzer": "deadset-go"
+      "message": "ignore entry for DS1001 matches no current finding"
     }
   ],
-  "declared_gaps": [],
   "excluded_by_cgo": [],
   "test_file_rules": [
     {
@@ -104,7 +69,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 1,
     "stale_suppressions": 1,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

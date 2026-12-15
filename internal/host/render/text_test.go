@@ -138,8 +138,8 @@ func TestTextEndsWithTheWithheldLineThePageShows(t *testing.T) {
 	}
 }
 
-// The merged report's withheld line names the counts the merge summed.
-func TestTextOfAMergedReportNamesTheSummedWithheldCounts(t *testing.T) {
+// The withheld line names the report's withheld counts.
+func TestTextNamesTheWithheldCounts(t *testing.T) {
 	t.Parallel()
 
 	var written strings.Builder

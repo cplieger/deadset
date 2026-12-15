@@ -1,13 +1,3 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
-  "analyzer": {
-    "name": "deadset",
-    "version": "1.0.0"
-  },
-  "digests": {
-    "00-go.json": "sha256:3b56eba2cf67062051d0afeb0318813e28842606b1d4592ce0b05b74c3e17a7c",
-    "01-ts.json": "sha256:24e0fbf2821f3d37e8af7b41fce42ab890a49cc52c13a0cd7836c96293d09c9e"
-  },
   "fail_on": "deny"
 }

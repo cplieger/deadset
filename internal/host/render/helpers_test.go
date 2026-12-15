@@ -12,30 +12,29 @@ import (
 	"github.com/cplieger/deadset/v2/internal/report"
 )
 
-// mergedReports holds one directory per merged report the render tests read:
-// its expected.json, the exit code its caller expects and the caller's failing
-// severity, each a report the merge vectors published.
-var mergedReports = os.DirFS("testdata/reports").(fs.ReadFileFS)
+// reportFiles holds one directory per report the render tests read: its
+// expected.json, the exit code it gives and the failing severity it is read
+// under, in caller.json.
+var reportFiles = os.DirFS("testdata/reports").(fs.ReadFileFS)
 
-// mergedCase is one published merge case that produces a merged report.
-type mergedCase struct {
-	merged *report.Report
+// reportCase is one report the render tests read, by its directory name.
+type reportCase struct {
+	report *report.Report
 	name   string
 }
 
-// mergedCases is every published merge case that carries an expected merged
-// report, in the order of their names.
-func mergedCases(t *testing.T) []mergedCase {
+// reportCases is every report case, in the order of their names.
+func reportCases(t *testing.T) []reportCase {
 	t.Helper()
 
-	expected, err := fs.Glob(mergedReports, "*/expected.json")
+	expected, err := fs.Glob(reportFiles, "*/expected.json")
 	if err != nil || len(expected) == 0 {
-		t.Fatalf("Setup: glob the merged reports = %v, %v", expected, err)
+		t.Fatalf("Setup: glob the report cases = %v, %v", expected, err)
 	}
-	cases := make([]mergedCase, 0, len(expected))
+	cases := make([]reportCase, 0, len(expected))
 	for _, file := range expected {
 		dir := path.Dir(file)
-		cases = append(cases, mergedCase{name: path.Base(dir), merged: decodeVector(t, file)})
+		cases = append(cases, reportCase{name: path.Base(dir), report: decodeVector(t, file)})
 	}
 	return cases
 }
@@ -44,7 +43,7 @@ func mergedCases(t *testing.T) []mergedCase {
 func decodeVector(t *testing.T, file string) *report.Report {
 	t.Helper()
 
-	body, err := mergedReports.ReadFile(file)
+	body, err := reportFiles.ReadFile(file)
 	if err != nil {
 		t.Fatalf("Setup: read %s: %v", file, err)
 	}
@@ -59,7 +58,7 @@ func decodeVector(t *testing.T, file string) *report.Report {
 // more than any position of the published vectors names.
 const sourceLines = 64
 
-// synthesizedSource stands in for the target tree a merged vector report
+// synthesizedSource stands in for the target tree a report case
 // describes: every path holds sourceLines lines, each naming its path and its
 // number, so two lines never hash alike.
 func synthesizedSource(file string) ([]byte, error) {

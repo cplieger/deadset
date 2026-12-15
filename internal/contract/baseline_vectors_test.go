@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -256,8 +255,10 @@ func TestBaselineReproductionRefuses(t *testing.T) {
 		{name: "a_kept_row_given_a_member_it_left_out", dir: "other-scheme-rows-kept", file: "expected.json", old: `"symbol": "ts://@example/app/src/panel.ts#Panel.size",`, replacement: `"symbol": "ts://@example/app/src/panel.ts#Panel.size",
       "path": "src/panel.ts",`},
 		{name: "the_round_read_as_the_other_language", dir: "one-document-written-by-typescript", file: "report.json", old: `"ts"
-    ],`, replacement: `"go"
-    ],`},
+    ]
+  },`, replacement: `"go"
+    ]
+  },`},
 		{name: "an_unreadable_row_written_over", dir: "other-scheme-row-unreadable", file: "existing.json", old: `,
       "note": "kept by hand"`, replacement: ""},
 		{name: "a_document_with_no_baseline_written_over", dir: "existing-document-not-a-baseline", file: "existing.json", old: `"Rows go here."`, replacement: `"Rows go here.",
@@ -417,7 +418,7 @@ func baselineFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadBaselineCase(os.DirFS("."), dir)
+			c, err := loadBaselineCase(contract.Vectors(), dir)
 			if err != nil {
 				t.Fatalf("loadBaselineCase(%s): %v", dir, err)
 			}

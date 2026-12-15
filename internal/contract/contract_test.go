@@ -31,9 +31,8 @@ type contractDocument struct {
 // versionedDocument is the part of any committed instance document this suite
 // reads: the two versions it names and the schema versions its writer accepts.
 type versionedDocument struct {
-	ContractVersion string   `json:"contract_version"`
-	SchemaVersion   string   `json:"schema_version"`
-	Accepted        []string `json:"schema_versions_accepted"`
+	ContractVersion string `json:"contract_version"`
+	SchemaVersion   string `json:"schema_version"`
 }
 
 // loadContract decodes contract/contract.json, failing the test on any setup
@@ -73,7 +72,7 @@ func contractVersionedDocuments(t *testing.T, tree fs.FS, root string) map[strin
 		if err := json.Unmarshal(data, &doc); err != nil {
 			return nil
 		}
-		if doc.ContractVersion == "" && doc.SchemaVersion == "" && len(doc.Accepted) == 0 {
+		if doc.ContractVersion == "" && doc.SchemaVersion == "" {
 			return nil
 		}
 		found[p] = doc
@@ -110,9 +109,6 @@ func TestContractVersionsAreTheOnesEveryCommittedDocumentNames(t *testing.T) {
 			}
 			if doc.SchemaVersion != "" && !slices.Contains(published.SchemaVersions, doc.SchemaVersion) {
 				t.Errorf("Document(%s).schema_version = %q, want one of the versions %s admits, %v", p, doc.SchemaVersion, contractPath, published.SchemaVersions)
-			}
-			if len(doc.Accepted) != 0 && !slices.Equal(doc.Accepted, published.SchemaVersions) {
-				t.Errorf("Document(%s).schema_versions_accepted = %v, want the versions %s admits, %v", p, doc.Accepted, contractPath, published.SchemaVersions)
 			}
 		})
 	}

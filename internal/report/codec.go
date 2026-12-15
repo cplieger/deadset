@@ -123,19 +123,12 @@ func (r *Report) listsEveryComponent() error {
 }
 
 // componentsNamed yields the pointer of every finding and the component it
-// names: the reported findings, then those the edge evaluations carry.
+// names.
 func (r *Report) componentsNamed() iter.Seq2[string, string] {
 	return func(yield func(string, string) bool) {
 		for i := range r.Findings {
 			if !yield("/findings/"+strconv.Itoa(i), r.Findings[i].Component.ID) {
 				return
-			}
-		}
-		for i := range r.EdgeEvaluations {
-			if f := r.EdgeEvaluations[i].Finding; f != nil {
-				if !yield("/edge_evaluations/"+strconv.Itoa(i)+"/finding", f.Component.ID) {
-					return
-				}
 			}
 		}
 	}

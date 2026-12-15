@@ -15,8 +15,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// vector decodes one merged report of testdata/reports, named by
-// its case.
+// vector decodes one report of testdata/reports, named by its case.
 func vector(t *testing.T, name string) *report.Report {
 	t.Helper()
 
@@ -55,10 +54,9 @@ func annotation(t *testing.T, r *report.Report) string {
 	return lines[0]
 }
 
-// TestWriteNamesEveryAnalyzerAndEveryCountOverEveryLanguage pins the analyzer
-// lines and the summary line over published merged reports: two languages, one
-// language from two analyzers, and the singular of each count.
-func TestWriteNamesEveryAnalyzerAndEveryCountOverEveryLanguage(t *testing.T) {
+// TestTheSummaryNamesEveryCount pins the summary line over published reports:
+// two languages, one language, and the singular of each count.
+func TestTheSummaryNamesEveryCount(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -67,29 +65,18 @@ func TestWriteNamesEveryAnalyzerAndEveryCountOverEveryLanguage(t *testing.T) {
 	}{
 		{
 			name: "two-reports-no-edges",
-			want: "analyzer deadset-go 1.0.0 sha256:ca44c6f01c073df92ee422025a7309547f821efd8d944692469f0aa8f2e92810\n" +
-				"analyzer deadset-ts 1.0.0 sha256:5c5ab9f4a00f39a12023fa05a42d8015800d96cca15e10cd6c920a313ee0745d\n" +
-				"summary: 4 findings (0 allow, 0 warn, 4 deny), 23 deletable lines, 3 suppressions in effect, " +
-				"4 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted, across go and ts\n",
-		},
-		{
-			name: "two-analyzers-one-language",
-			want: "analyzer deadset-go 1.1.0 sha256:10db00259693b895ebea73fdd977e2e93ff5adf6edebf0d14b2c167699cab2bd\n" +
-				"analyzer example-go 1.0.0 sha256:967b1405d2841cfca2f226634b232a14f13b18616d14994da58485b9f0c2b950\n" +
-				"summary: 4 findings (0 allow, 0 warn, 4 deny), 31 deletable lines, 0 suppressions in effect, " +
-				"0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted, across go\n",
+			want: "summary: 4 findings (0 allow, 0 warn, 4 deny), 23 deletable lines, 3 suppressions in effect, " +
+				"4 reasons recorded, 0 stale suppressions, 0 omitted\n",
 		},
 		{
 			name: "one-report",
-			want: "analyzer deadset-go 1.0.0 sha256:ca44c6f01c073df92ee422025a7309547f821efd8d944692469f0aa8f2e92810\n" +
-				"summary: 1 finding (0 allow, 0 warn, 1 deny), 8 deletable lines, 0 suppressions in effect, " +
-				"0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted, across go\n",
+			want: "summary: 1 finding (0 allow, 0 warn, 1 deny), 8 deletable lines, 0 suppressions in effect, " +
+				"0 reasons recorded, 0 stale suppressions, 0 omitted\n",
 		},
 		{
 			name: "stale-suppression-carried",
-			want: "analyzer deadset-go 1.0.0 sha256:ca44c6f01c073df92ee422025a7309547f821efd8d944692469f0aa8f2e92810\n" +
-				"summary: 0 findings (0 allow, 0 warn, 0 deny), 0 deletable lines, 0 suppressions in effect, " +
-				"1 reason recorded, 1 stale suppression, 0 pending, 0 omitted, across go\n",
+			want: "summary: 0 findings (0 allow, 0 warn, 0 deny), 0 deletable lines, 0 suppressions in effect, " +
+				"1 reason recorded, 1 stale suppression, 0 omitted\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -97,58 +84,39 @@ func TestWriteNamesEveryAnalyzerAndEveryCountOverEveryLanguage(t *testing.T) {
 
 			var written strings.Builder
 			if err := render.Summary(&written, vector(t, tc.name)); err != nil {
-				t.Fatalf("Write(%s) = error %v", tc.name, err)
+				t.Fatalf("Summary(%s) = error %v", tc.name, err)
 			}
 			if got := written.String(); got != tc.want {
-				t.Errorf("Write(%s) =\n%s\nwant\n%s", tc.name, got, tc.want)
+				t.Errorf("Summary(%s) =\n%s\nwant\n%s", tc.name, got, tc.want)
 			}
 		})
 	}
 }
 
-// TestWriteNamesEachCountInItsOwnColumn pins each count of the summary line to
-// its column, over totals that hold a different value in every column.
-func TestWriteNamesEachCountInItsOwnColumn(t *testing.T) {
+// TestTheSummaryNamesEachCountInItsOwnColumn pins each count of the summary
+// line to its column, over totals that hold a different value in every column.
+func TestTheSummaryNamesEachCountInItsOwnColumn(t *testing.T) {
 	t.Parallel()
 
 	r := vector(t, "one-report")
-	r.MergedFrom = []report.InputReport{}
 	r.Totals.BySeverity = report.BySeverity{Allow: 2, Warn: 3, Deny: 4}
-	r.Totals.Pending = 5
+	r.Totals.SuppressionsInEffect = 5
 	r.Totals.Omitted = 6
 
 	var written strings.Builder
 	if err := render.Summary(&written, r); err != nil {
-		t.Fatalf("Write(one-report with distinct counts) = error %v", err)
+		t.Fatalf("Summary(one-report with distinct counts) = error %v", err)
 	}
-	want := "summary: 1 finding (2 allow, 3 warn, 4 deny), 8 deletable lines, 0 suppressions in effect, " +
-		"0 reasons recorded, 0 stale suppressions, 5 pending, 6 omitted, across go\n"
+	want := "summary: 1 finding (2 allow, 3 warn, 4 deny), 8 deletable lines, 5 suppressions in effect, " +
+		"0 reasons recorded, 0 stale suppressions, 6 omitted\n"
 	if got := written.String(); got != want {
-		t.Errorf("Write(one-report with distinct counts) =\n%s\nwant\n%s", got, want)
-	}
-}
-
-// An analyzer's own report is merged from nothing, so its summary names no
-// analyzer line and no languages.
-func TestTheSummaryOfAnAnalyzersOwnReportIsItsSummaryLine(t *testing.T) {
-	t.Parallel()
-
-	r := vector(t, "one-report")
-	r.MergedFrom = nil
-	var written strings.Builder
-	if err := render.Summary(&written, r); err != nil {
-		t.Fatalf("Summary(an analyzer's report) = error %v", err)
-	}
-	want := "summary: 1 finding (0 allow, 0 warn, 1 deny), 8 deletable lines, 0 suppressions in effect, " +
-		"0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted\n"
-	if got := written.String(); got != want {
-		t.Errorf("Summary(an analyzer's report) =\n%s\nwant\n%s", got, want)
+		t.Errorf("Summary(one-report with distinct counts) =\n%s\nwant\n%s", got, want)
 	}
 }
 
 // TestAnnotationsWriteOneLinePerRecord pins one error annotation per deny
-// finding and per stale suppression, and nothing else, over published merged
-// reports.
+// finding and per stale suppression, and nothing else, over the report
+// cases.
 func TestAnnotationsWriteOneLinePerRecord(t *testing.T) {
 	t.Parallel()
 
@@ -293,12 +261,11 @@ func TestTheStaleSuppressionTitleIsTheContractsKindName(t *testing.T) {
 	}
 }
 
-// A report merged from none names no analyzer line, and its summary line ends
-// with no language.
-func TestTheSummaryOfAReportMergedFromNoneNamesNoLanguage(t *testing.T) {
+// The summary of a run that analyzed no language is the summary line alone.
+func TestTheSummaryOfAReportOfNoLanguageIsItsSummaryLine(t *testing.T) {
 	t.Parallel()
 
-	data, err := contracttest.Examples().ReadFile("examples/reports/merged-from-none.json")
+	data, err := contracttest.Examples().ReadFile("examples/reports/no-language.json")
 	if err != nil {
 		t.Fatalf("Setup: read the example: %v", err)
 	}
@@ -308,11 +275,11 @@ func TestTheSummaryOfAReportMergedFromNoneNamesNoLanguage(t *testing.T) {
 	}
 	var written strings.Builder
 	if err := render.Summary(&written, r); err != nil {
-		t.Fatalf("Summary(merged from none) = error %v", err)
+		t.Fatalf("Summary(no language) = error %v", err)
 	}
 	want := "summary: 0 findings (0 allow, 0 warn, 0 deny), 0 deletable lines, 0 suppressions in effect, " +
-		"0 reasons recorded, 0 stale suppressions, 0 pending, 0 omitted, across no language\n"
+		"0 reasons recorded, 0 stale suppressions, 0 omitted\n"
 	if got := written.String(); got != want {
-		t.Errorf("Summary(merged from none) =\n%s\nwant\n%s", got, want)
+		t.Errorf("Summary(no language) =\n%s\nwant\n%s", got, want)
 	}
 }

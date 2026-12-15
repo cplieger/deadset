@@ -1,73 +1,14 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset",
     "version": "2.0.0",
     "languages": [
       "go",
       "proto"
-    ],
-    "schema_versions_accepted": [
-      "10.0.0"
     ]
   },
-  "merged_from": [
-    {
-      "name": "deadset-go",
-      "version": "2.0.0",
-      "digest": "sha256:11244732bbc2cdedc691fd91819a8ceb800f0fa1a08ae972363b7fc6079dbadc",
-      "languages": [
-        "go"
-      ],
-      "totals": {
-        "findings": 1,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 1
-        },
-        "deletable_lines": 3,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    },
-    {
-      "name": "deadset-proto",
-      "version": "2.0.0",
-      "digest": "sha256:6d1350ef89c386f54b461bcc8243e3c9ec37c761a8c2e127dc88dc4ba2114586",
-      "languages": [
-        "proto"
-      ],
-      "totals": {
-        "findings": 0,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 0
-        },
-        "deletable_lines": 0,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    }
-  ],
   "target": {
     "kind": "application",
     "root": ".",
@@ -125,7 +66,6 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "unexported function has no reference in the target",
-      "analyzer": "deadset-go",
       "details": {}
     },
     {
@@ -163,7 +103,6 @@
       "fixability": "manual",
       "severity": "deny",
       "message": "schema field is read by no binding in any analyzed language",
-      "analyzer": "deadset-proto",
       "details": {}
     }
   ],
@@ -199,9 +138,7 @@
       ]
     }
   ],
-  "edge_evaluations": [],
   "stale_suppressions": [],
-  "declared_gaps": [],
   "excluded_by_cgo": [],
   "test_file_rules": [],
   "type_error_skips": [],
@@ -219,7 +156,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 0,
     "stale_suppressions": 0,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

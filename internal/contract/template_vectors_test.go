@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"slices"
 	"strconv"
@@ -195,7 +194,7 @@ func templateFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadTemplateCase(os.DirFS("."), dir)
+			c, err := loadTemplateCase(contract.Vectors(), dir)
 			if err != nil {
 				t.Fatalf("loadTemplateCase(%s): %v", dir, err)
 			}

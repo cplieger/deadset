@@ -1,72 +1,13 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset",
     "version": "1.0.0",
     "languages": [
       "go"
-    ],
-    "schema_versions_accepted": [
-      "10.0.0"
     ]
   },
-  "merged_from": [
-    {
-      "name": "deadset-go",
-      "version": "1.1.0",
-      "digest": "sha256:03895c82aa9579871f341474e29fc02f0cff6e1d355426a32d888ea9a21eb0f1",
-      "languages": [
-        "go"
-      ],
-      "totals": {
-        "findings": 1,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 1
-        },
-        "deletable_lines": 8,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    },
-    {
-      "name": "example-go",
-      "version": "1.0.0",
-      "digest": "sha256:4a07627b5dcea7cefa1cd8aea210f3f3f727409068a3e0454cfbd72794711086",
-      "languages": [
-        "go"
-      ],
-      "totals": {
-        "findings": 1,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 1
-        },
-        "deletable_lines": 5,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    }
-  ],
   "target": {
     "kind": "library",
     "root": ".",
@@ -130,7 +71,6 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "unexported function has no reference in the target",
-      "analyzer": "example-go",
       "details": {}
     },
     {
@@ -170,13 +110,10 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "unexported function has no reference in the target",
-      "analyzer": "deadset-go",
       "details": {}
     }
   ],
-  "edge_evaluations": [],
   "stale_suppressions": [],
-  "declared_gaps": [],
   "excluded_by_cgo": [],
   "test_file_rules": [
     {
@@ -199,7 +136,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 0,
     "stale_suppressions": 0,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

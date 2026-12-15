@@ -21,7 +21,6 @@ func TestVerdict(t *testing.T) {
 		want   int
 	}{
 		"nothing":                      {failOn: vocab.Deny, want: vocab.ExitClean},
-		"a pending finding":            {totals: report.Totals{Pending: 1, StaleSuppressions: 1}, failOn: vocab.Deny, want: vocab.ExitPending},
 		"a stale suppression":          {totals: report.Totals{StaleSuppressions: 1}, failOn: vocab.Deny, want: vocab.ExitFindings},
 		"a warn under deny":            {totals: report.Totals{BySeverity: report.BySeverity{Warn: 1}}, failOn: vocab.Deny, want: vocab.ExitClean},
 		"a warn under warn":            {totals: report.Totals{BySeverity: report.BySeverity{Warn: 1}}, failOn: vocab.Warn, want: vocab.ExitFindings},

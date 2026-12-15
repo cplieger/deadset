@@ -17,20 +17,19 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// renderSARIF renders one merged case over its synthesized source tree.
-func renderSARIF(t *testing.T, c *mergedCase) []byte {
+// renderSARIF renders one report case over its synthesized source tree.
+func renderSARIF(t *testing.T, c *reportCase) []byte {
 	t.Helper()
 
 	var out bytes.Buffer
-	if err := SARIF(&out, c.merged, synthesizedSource); err != nil {
+	if err := SARIF(&out, c.report, synthesizedSource); err != nil {
 		t.Fatalf("SARIF(%s) = %v", c.name, err)
 	}
 	return out.Bytes()
 }
 
-// goldenCases are the merged reports whose SARIF rendering is committed: two
-// analyzers' runs, a run of the merge's own finding, a stale suppression, and
-// the withheld lines of two runs and of the log.
+// goldenCases are the reports whose SARIF rendering is committed: two
+// languages, a stale-edge finding, a stale suppression, and a withheld line.
 // Every rule list is the whole vocabulary's, so the other cases are held to
 // the mapping's structure rather than to bytes.
 var goldenCases = []string{"two-reports-no-edges", "edge-absent-on-every-side", "stale-suppression-carried", "withheld-counts-summed"}
@@ -39,10 +38,10 @@ var goldenCases = []string{"two-reports-no-edges", "edge-absent-on-every-side", 
 // byte.
 //
 // UPDATE_GOLDEN=1 writes the goldens instead of comparing them.
-func TestSARIFOfMergedVectors(t *testing.T) {
+func TestSARIFOfTheGoldenReports(t *testing.T) {
 	t.Parallel()
 
-	for _, c := range mergedCases(t) {
+	for _, c := range reportCases(t) {
 		if !slices.Contains(goldenCases, c.name) {
 			continue
 		}
@@ -57,13 +56,10 @@ func TestSARIFOfMergedVectors(t *testing.T) {
 // emits, decoded independently of the rendering's own types.
 type (
 	checkedLog struct {
-		Schema     string       `json:"$schema"`
-		Version    string       `json:"version"`
-		Runs       []checkedRun `json:"runs"`
-		Properties struct {
-			Totals   *report.Totals `json:"totals"`
-			Withheld *string        `json:"withheld"`
-		} `json:"properties"`
+		Schema     string          `json:"$schema"`
+		Version    string          `json:"version"`
+		Runs       []checkedRun    `json:"runs"`
+		Properties json.RawMessage `json:"properties"`
 	}
 	checkedRun struct {
 		Tool struct {
@@ -116,69 +112,41 @@ var (
 )
 
 // conforms names the first way log departs from the structure the Contract's
-// mapping pins for r, merged from inputs: r's totals and their withheld line on
-// the log, one run per input report in bytewise order of name and one for the
-// records naming no analyzer, each with its driver, its ordered and described
-// rules, its category, column unit, base, the totals of the report its driver
-// wrote and their withheld line, and one result per record its analyzer carried.
+// mapping pins for r: one run, with its driver, its ordered and described
+// rules, its category, column unit, base, r's totals and their withheld line,
+// and one result per record, and no properties on the log itself.
 func conforms(log *checkedLog, r *report.Report) error {
 	if log.Schema != sarifSchema || log.Version != "2.1.0" {
 		return fmt.Errorf("the log names %q version %q", log.Schema, log.Version)
 	}
-	if log.Properties.Totals == nil || *log.Properties.Totals != r.Totals {
-		return fmt.Errorf("the log's totals are %+v, want the merged report's %+v", log.Properties.Totals, r.Totals)
+	if log.Properties != nil {
+		return fmt.Errorf("the log carries properties %s, want none", log.Properties)
 	}
-	if err := withheldConforms(log.Properties.Withheld, &r.Totals); err != nil {
-		return fmt.Errorf("the log: %w", err)
+	if len(log.Runs) != 1 {
+		return fmt.Errorf("the log holds %d runs, want one", len(log.Runs))
 	}
-	carriers := make(map[string]*report.Totals)
-	var order []string
-	for i := range r.MergedFrom {
-		carriers[r.MergedFrom[i].Name] = &r.MergedFrom[i].Totals
-		order = append(order, r.MergedFrom[i].Name)
-	}
-	slices.Sort(order)
-	if slices.ContainsFunc(r.Findings, func(f report.Finding) bool { return f.Analyzer == "" }) ||
-		slices.ContainsFunc(r.StaleSuppressions, func(s report.StaleSuppression) bool { return s.Analyzer == "" }) {
-		carriers[""] = &r.Totals
-		order = append(order, "")
-	}
-	if len(log.Runs) != len(order) {
-		return fmt.Errorf("the log holds %d runs, want one per carrier %q", len(log.Runs), order)
-	}
-	for i, carrier := range order {
-		if err := runConforms(&log.Runs[i], r, carrier, carriers[carrier]); err != nil {
-			return fmt.Errorf("run %d: %w", i, err)
-		}
-	}
-	return nil
+	return runConforms(&log.Runs[0], r)
 }
 
-// runConforms names the first way one run departs from the run of the
-// records carrier carried, the merge's own where carrier is empty, whose
-// report's totals are totals.
-func runConforms(run *checkedRun, r *report.Report, carrier string, totals *report.Totals) error {
+// runConforms names the first way the run departs from the run of r.
+func runConforms(run *checkedRun, r *report.Report) error {
 	driver := &run.Tool.Driver
-	wantName, automationOK := carrier, languageID.MatchString(run.AutomationDetails["id"])
-	if carrier == "" {
-		wantName, automationOK = r.Analyzer.Name, run.AutomationDetails["id"] == "deadset/merge/"
-	}
 	base, declared := run.OriginalURIBaseIDs["%SRCROOT%"]
 	switch {
-	case driver.Name != wantName || driver.Version == "" || driver.SemanticVersion != driver.Version:
-		return fmt.Errorf("the driver is %q %q/%q, want %q", driver.Name, driver.Version, driver.SemanticVersion, wantName)
-	case !automationOK:
+	case driver.Name != r.Analyzer.Name || driver.Version == "" || driver.SemanticVersion != driver.Version:
+		return fmt.Errorf("the driver is %q %q/%q, want %q", driver.Name, driver.Version, driver.SemanticVersion, r.Analyzer.Name)
+	case !languageID.MatchString(run.AutomationDetails["id"]) && run.AutomationDetails["id"] != "deadset//":
 		return fmt.Errorf("the automation id is %q", run.AutomationDetails["id"])
 	case run.ColumnKind != "utf16CodeUnits":
 		return fmt.Errorf("the column kind is %q", run.ColumnKind)
 	case len(run.OriginalURIBaseIDs) != 1 || !declared || base["uri"] != nil || base["description"] == nil:
 		return fmt.Errorf("the bases are %v, want %%SRCROOT%% alone, described and with no uri", run.OriginalURIBaseIDs)
-	case run.Properties.Totals == nil || *run.Properties.Totals != *totals:
-		return fmt.Errorf("the totals are %+v, want those of the report its driver wrote, %+v", run.Properties.Totals, *totals)
+	case run.Properties.Totals == nil || *run.Properties.Totals != r.Totals:
+		return fmt.Errorf("the totals are %+v, want the report's, %+v", run.Properties.Totals, r.Totals)
 	case run.Invocations != nil:
 		return errors.New("the run carries invocations")
 	}
-	if err := withheldConforms(run.Properties.Withheld, totals); err != nil {
+	if err := withheldConforms(run.Properties.Withheld, &r.Totals); err != nil {
 		return err
 	}
 	for at, rule := range driver.Rules {
@@ -188,9 +156,9 @@ func runConforms(run *checkedRun, r *report.Report, carrier string, totals *repo
 			return fmt.Errorf("rule %d is %+v, want the next code in order, named and described", at, rule)
 		}
 	}
-	records := carriedBy(r, carrier)
+	records := recordsOf(r)
 	if len(run.Results) != len(records) {
-		return fmt.Errorf("the run holds %d results, want %d, one per record %q carried", len(run.Results), len(records), carrier)
+		return fmt.Errorf("the run holds %d results, want %d, one per record", len(run.Results), len(records))
 	}
 	for at := range records {
 		if err := resultConforms(&run.Results[at], driver.Rules, &records[at]); err != nil {
@@ -222,26 +190,24 @@ type record struct {
 	line, column, endLine      int
 }
 
-// carriedBy is every record of r the named analyzer carried, findings first,
-// each as its result renders it.
-func carriedBy(r *report.Report, analyzer string) []record {
+// recordsOf is every record of r, findings first, each as its result renders
+// it.
+func recordsOf(r *report.Report) []record {
 	levels := map[vocab.Severity]string{vocab.Deny: "error", vocab.Warn: "warning", vocab.Allow: "note"}
 	var held []record
 	for i := range r.Findings {
-		if f := &r.Findings[i]; f.Analyzer == analyzer {
-			held = append(held, record{
-				code: string(f.Code), level: levels[f.Severity], path: f.Position.Path, message: f.Message,
-				line: f.Position.Line, column: f.Position.Column, endLine: f.Position.EndLine,
-			})
-		}
+		f := &r.Findings[i]
+		held = append(held, record{
+			code: string(f.Code), level: levels[f.Severity], path: f.Position.Path, message: f.Message,
+			line: f.Position.Line, column: f.Position.Column, endLine: f.Position.EndLine,
+		})
 	}
 	for i := range r.StaleSuppressions {
-		if s := &r.StaleSuppressions[i]; s.Analyzer == analyzer {
-			held = append(held, record{
-				code: string(s.Code), level: "error", path: s.Position.Path, message: s.Message,
-				line: s.Position.Line, column: s.Position.Column, endLine: s.Position.Line,
-			})
-		}
+		s := &r.StaleSuppressions[i]
+		held = append(held, record{
+			code: string(s.Code), level: "error", path: s.Position.Path, message: s.Message,
+			line: s.Position.Line, column: s.Position.Column, endLine: s.Position.Line,
+		})
 	}
 	return held
 }
@@ -273,12 +239,12 @@ func resultConforms(result *checkedResult, rules []checkedRule, want *record) er
 	return nil
 }
 
-// The SARIF rendering of every published merged report has the structure the
+// The SARIF rendering of every report case has the structure the
 // Contract's mapping pins, record for record.
 func TestSARIFHasTheMappingsStructure(t *testing.T) {
 	t.Parallel()
 
-	for _, c := range mergedCases(t) {
+	for _, c := range reportCases(t) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -286,7 +252,7 @@ func TestSARIFHasTheMappingsStructure(t *testing.T) {
 			if err := json.Unmarshal(renderSARIF(t, &c), &log); err != nil {
 				t.Fatalf("decode SARIF(%s): %v", c.name, err)
 			}
-			if err := conforms(&log, c.merged); err != nil {
+			if err := conforms(&log, c.report); err != nil {
 				t.Errorf("SARIF(%s) departs from the mapping: %v", c.name, err)
 			}
 		})
@@ -367,13 +333,13 @@ func TestRelativeReference(t *testing.T) {
 func TestSARIFRefusals(t *testing.T) {
 	t.Parallel()
 
-	var c mergedCase
-	for _, held := range mergedCases(t) {
+	var c reportCase
+	for _, held := range reportCases(t) {
 		if held.name == "one-report" {
 			c = held
 		}
 	}
-	if c.merged == nil {
+	if c.report == nil {
 		t.Fatal("Setup: the one-report case is not published")
 	}
 	short := func(string) ([]byte, error) { return []byte("one line\n"), nil }
@@ -385,8 +351,8 @@ func TestSARIFRefusals(t *testing.T) {
 		target error
 		names  string
 	}{
-		{name: "unreadable", r: c.merged, read: absent, target: fs.ErrNotExist, names: "line fingerprint"},
-		{name: "short-file", r: c.merged, read: short, names: "holds 2 lines"},
+		{name: "unreadable", r: c.report, read: absent, target: fs.ErrNotExist, names: "line fingerprint"},
+		{name: "short-file", r: c.report, read: short, names: "holds 2 lines"},
 	} {
 		t.Run(refusal.name, func(t *testing.T) {
 			t.Parallel()
@@ -400,40 +366,12 @@ func TestSARIFRefusals(t *testing.T) {
 	}
 }
 
-// A merged record that names no analyzer belongs to the merge's own run, a
-// stale suppression as well as a finding.
-func TestSARIFPlacesAStaleSuppressionNamingNoAnalyzerInTheMergesRun(t *testing.T) {
-	t.Parallel()
-
-	var c mergedCase
-	for _, held := range mergedCases(t) {
-		if held.name == "stale-suppression-carried" {
-			c = held
-		}
-	}
-	if c.merged == nil || len(c.merged.StaleSuppressions) != 1 || len(c.merged.Findings) != 0 {
-		t.Fatal("Setup: the stale-suppression-carried case holds no lone stale suppression")
-	}
-	c.merged.StaleSuppressions[0].Analyzer = ""
-
-	var log checkedLog
-	if err := json.Unmarshal(renderSARIF(t, &c), &log); err != nil {
-		t.Fatalf("decode SARIF(%s): %v", c.name, err)
-	}
-	last := log.Runs[len(log.Runs)-1]
-	if len(log.Runs) != len(c.merged.MergedFrom)+1 || last.Tool.Driver.Name != c.merged.Analyzer.Name ||
-		len(last.Results) != 1 || last.Results[0].RuleID != "DS9003" {
-		t.Errorf("SARIF(a stale suppression naming no analyzer) holds %d runs, the last %q with %d results, "+
-			"want the merge's own run after the inputs' holding the DS9003 result", len(log.Runs), last.Tool.Driver.Name, len(last.Results))
-	}
-}
-
-// A report merged from none renders as the merge's own run alone, holding no
+// A report of a run that analyzed no language renders as one run holding no
 // result, so the log still names the product that wrote it.
-func TestSARIFOfAReportMergedFromNoneIsTheMergesRunAlone(t *testing.T) {
+func TestSARIFOfAReportOfNoLanguageIsOneEmptyRun(t *testing.T) {
 	t.Parallel()
 
-	data, err := contracttest.Examples().ReadFile("examples/reports/merged-from-none.json")
+	data, err := contracttest.Examples().ReadFile("examples/reports/no-language.json")
 	if err != nil {
 		t.Fatalf("Setup: read the example: %v", err)
 	}
@@ -443,14 +381,14 @@ func TestSARIFOfAReportMergedFromNoneIsTheMergesRunAlone(t *testing.T) {
 	}
 	var out bytes.Buffer
 	if err := SARIF(&out, r, synthesizedSource); err != nil {
-		t.Fatalf("SARIF(merged from none) = %v", err)
+		t.Fatalf("SARIF(no language) = %v", err)
 	}
 	var log checkedLog
 	if err := json.Unmarshal(out.Bytes(), &log); err != nil {
-		t.Fatalf("decode SARIF(merged from none): %v", err)
+		t.Fatalf("decode SARIF(no language): %v", err)
 	}
 	if len(log.Runs) != 1 || log.Runs[0].Tool.Driver.Name != r.Analyzer.Name ||
-		log.Runs[0].AutomationDetails["id"] != mergeAutomation || len(log.Runs[0].Results) != 0 || log.Properties.Totals == nil {
-		t.Errorf("SARIF(merged from none) = %s, want the merge's own run alone, %s, holding no result, and the log's totals", out.Bytes(), mergeAutomation)
+		log.Runs[0].AutomationDetails["id"] != automationPrefix+"/" || len(log.Runs[0].Results) != 0 || log.Properties != nil {
+		t.Errorf("SARIF(no language) = %s, want one run, %s/, holding no result", out.Bytes(), automationPrefix)
 	}
 }

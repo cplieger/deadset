@@ -5,7 +5,7 @@
     {
       "tool": {
         "driver": {
-          "name": "deadset-ts",
+          "name": "deadset",
           "version": "8.0.0-dev.34",
           "semanticVersion": "8.0.0-dev.34",
           "rules": [
@@ -729,7 +729,6 @@
           "suppressions_in_effect": 0,
           "reasons_recorded": 0,
           "stale_suppressions": 0,
-          "pending": 0,
           "omitted": 0,
           "withheld": {
             "certain": 0,
@@ -739,26 +738,5 @@
         }
       }
     }
-  ],
-  "properties": {
-    "totals": {
-      "findings": 1,
-      "by_severity": {
-        "allow": 0,
-        "warn": 0,
-        "deny": 1
-      },
-      "deletable_lines": 3,
-      "suppressions_in_effect": 0,
-      "reasons_recorded": 0,
-      "stale_suppressions": 0,
-      "pending": 0,
-      "omitted": 0,
-      "withheld": {
-        "certain": 0,
-        "probable": 0,
-        "possible": 0
-      }
-    }
-  }
+  ]
 }

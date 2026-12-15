@@ -147,10 +147,6 @@ func TestReportHoldsLiveTheDeclarationADeclaredEdgeToAnUnreadLanguageNames(t *te
 				envelope.Findings[i].Code, got)
 		}
 	}
-	if len(envelope.EdgeEvaluations) != 0 || envelope.Totals.Pending != 0 {
-		t.Errorf("the report holds %d edge evaluations and %d pending findings, want none",
-			len(envelope.EdgeEvaluations), envelope.Totals.Pending)
-	}
 }
 
 func TestReportOfNamesTheDependencyADeletionOrphans(t *testing.T) {

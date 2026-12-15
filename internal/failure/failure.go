@@ -53,7 +53,6 @@ var fixes = map[string]string{
 	vocab.RunMissingFrontend:      "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
 	vocab.RunFrontendVersion:      "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
 	vocab.RunFrontendFailed:       "reinstall deadset and its worker, and report the fault to the maintainers where a reinstalled pair fails the same way",
-	vocab.RunUnresolvedEdge:       "run the analyzer of that side's language, or remove the edge from " + vocab.EdgesFileName,
 	vocab.RunInterruptedRun:       "run it again without interrupting it",
 	vocab.RunProductFault:         "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",
 }

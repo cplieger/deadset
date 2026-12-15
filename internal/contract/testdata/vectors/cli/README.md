@@ -23,7 +23,7 @@ The `census-` cases pin the print-languages verb: it prints the plan analyze mak
 
 | Case | What it pins |
 | --- | --- |
-| `cascade-full-edge-evaluation` | An analyzer's report under reporters.cascade full is an instance of the report schema: a finding an edge evaluation carries lists no component members, and its component is listed in the report's components. |
+| `cascade-full-declared-edge` | A report under reporters.cascade full over a target declaring a cross-language edge is an instance of the report schema, every component a finding names listed in the report's components. |
 | `census-central-path-holding-a-line-feed` | A provenance names the file that supplied the setting by its path, whatever characters it holds: a central configuration whose path holds a line feed gives the census that path, line feed included, after `central:` and a space. |
 | `census-configured-languages-replace-detection` | A language analysis.languages names in the repository configuration replaces detection: the census names that language alone, with the provenance the resolved configuration gives analysis.languages, and only the entry claiming it. |
 | `census-configured-schema-language-read-in-process` | A schema language analysis.languages names is analyzed, read in process: analysis.languages naming proto replaces detection, so the census names proto alone, with the provenance the resolved configuration gives analysis.languages, and no analyzer. |

@@ -1,45 +1,13 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset",
     "version": "2.0.0",
     "languages": [
       "proto"
-    ],
-    "schema_versions_accepted": [
-      "10.0.0"
     ]
   },
-  "merged_from": [
-    {
-      "name": "deadset-proto",
-      "version": "2.0.0",
-      "digest": "sha256:5dd3e1732383cfe94a1f33f99f664f52822a393e7cc416a3ea2d153095504f40",
-      "languages": [
-        "proto"
-      ],
-      "totals": {
-        "findings": 0,
-        "by_severity": {
-          "allow": 0,
-          "warn": 0,
-          "deny": 0
-        },
-        "deletable_lines": 0,
-        "suppressions_in_effect": 0,
-        "reasons_recorded": 0,
-        "stale_suppressions": 0,
-        "pending": 0,
-        "omitted": 0,
-        "withheld": {
-          "certain": 0,
-          "probable": 0,
-          "possible": 0
-        }
-      }
-    }
-  ],
   "target": {
     "root": ".",
     "identity": "example.com/app"
@@ -52,9 +20,7 @@
     "unavailable": []
   },
   "findings": [],
-  "edge_evaluations": [],
   "stale_suppressions": [],
-  "declared_gaps": [],
   "excluded_by_cgo": [],
   "test_file_rules": [],
   "type_error_skips": [],
@@ -79,7 +45,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 0,
     "stale_suppressions": 0,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

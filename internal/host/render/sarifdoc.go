@@ -9,18 +9,10 @@ import (
 // two renderings of one report are one byte sequence. A property the mapping
 // never emits has no field.
 
-//nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes
 type sarifLog struct {
-	Schema     string              `json:"$schema"`
-	Version    string              `json:"version"`
-	Runs       []sarifRun          `json:"runs"`
-	Properties *sarifLogProperties `json:"properties,omitempty"`
-}
-
-//nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes
-type sarifLogProperties struct {
-	Totals   report.Totals `json:"totals"`
-	Withheld string        `json:"withheld,omitzero"`
+	Schema  string     `json:"$schema"`
+	Version string     `json:"version"`
+	Runs    []sarifRun `json:"runs"`
 }
 
 //nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes

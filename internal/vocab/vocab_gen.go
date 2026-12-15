@@ -4,12 +4,12 @@ package vocab
 
 // The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
-	ContractVersion = "8.1.0"
-	SchemaVersion   = "10.0.0"
+	ContractVersion = "8.2.0"
+	SchemaVersion   = "11.0.0"
 	Prefix          = "DS"
 )
 
-var schemaVersions = []string{"10.0.0"}
+var schemaVersions = []string{"11.0.0"}
 
 // The languages the vocabularies name.
 const (
@@ -639,7 +639,7 @@ var kinds = []Kind{
 		Languages:       []Language{Go, TS},
 		Subject:         SubjectRecord,
 		HoldsLive:       false,
-		Rule:            "A declared cross-language edge with a side that at least one analyzer evaluated and every evaluation of that side reports absent, so no analyzer that ran enumerates that side's symbol. Emitted by the merge, once per edge, never by an analyzer, so a stale edge is visible rather than silently inert. A dead side paired with an absent side drops its pending finding, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion.",
+		Rule:            "A declared cross-language edge with a side that is absent: the front end of its language read the package the reference names completely, in every configuration that applies, and no declaration carries the reference. Emitted by the host, once per edge, so a stale edge is visible rather than silently inert. The other side is held live, and the edge is the reported defect: a misspelled reference must not turn a live pairing into a deletion.",
 		Details:         []Detail{{Member: "edge", Presence: Presence{Required: true}}, {Member: "sides", Presence: Presence{Required: true}}},
 		DefaultSeverity: Deny,
 		MaxClass:        Certain,
@@ -770,7 +770,6 @@ const (
 	ExitFindings = 1
 	ExitUsage    = 2
 	ExitFailure  = 3
-	ExitPending  = 4
 )
 
 // The setup-failure classes.
@@ -798,7 +797,6 @@ const (
 	RunFrontendVersion  = "frontend-version"
 	RunFrontendFailed   = "frontend-failed"
 	RunBaselineConflict = "baseline-conflict"
-	RunUnresolvedEdge   = "unresolved-edge"
 	RunInterruptedRun   = "interrupted-run"
 	RunProductFault     = "product-fault"
 )
@@ -832,7 +830,6 @@ var runClasses = []RunClass{
 	{Name: RunFrontendVersion, Products: []string{"deadset"}},
 	{Name: RunFrontendFailed, Products: []string{"deadset"}},
 	{Name: RunBaselineConflict, Products: []string{"deadset"}},
-	{Name: RunUnresolvedEdge, Products: []string{"deadset"}},
 	{Name: RunInterruptedRun, Products: []string{"deadset", "deadset-go"}},
 	{Name: RunProductFault, Products: []string{"deadset", "deadset-go", "deadset-ts"}},
 }

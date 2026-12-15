@@ -1,5 +1,5 @@
 {
-  "description": "An analyzer's report under reporters.cascade full is an instance of the report schema: a finding an edge evaluation carries lists no component members, and its component is listed in the report's components.",
+  "description": "A report under reporters.cascade full over a target declaring a cross-language edge is an instance of the report schema, every component a finding names listed in the report's components.",
   "products": ["deadset"],
   "rename": {
     "go.mod.txt": "go.mod",

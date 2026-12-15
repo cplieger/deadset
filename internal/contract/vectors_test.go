@@ -138,7 +138,7 @@ func TestVectorCasesReproduceFromTheirInputs(t *testing.T) {
 			t.Run(family.name+"/"+dir, func(t *testing.T) {
 				if update && family.render != nil {
 					if file, data, renders := family.render(t, dir); renders {
-						if err := os.WriteFile(path.Join("vectors", family.name, dir, file), data, 0o644); err != nil {
+						if err := os.WriteFile(path.Join("testdata", "vectors", family.name, dir, file), data, 0o644); err != nil {
 							t.Fatalf("write %s: %v", file, err)
 						}
 					}
