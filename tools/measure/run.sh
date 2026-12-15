@@ -223,6 +223,9 @@ run_repo_leg() {
       "$here/ci-steps.sh" analyze --side "$(side_dir "$s")" --form "$(side_form "$s")" --root "$root" --target "$target" --leg "$leg" --out "$dir/$s.d" \
       >"$dir/$s.log" 2>&1 || true
     flatten "$dir" "$s"
+    # The census's or the analysis's setup or run failure class, which a
+    # repository target is compared by as a corpus fixture is.
+    { grep -oE '^(setup|run) failure: [a-z0-9-]+' "$dir/$s.log" || echo none; } | head -1 >"$dir/$s.class"
     effective=default
     if [ -n "$key" ]; then
       effective="$(jq -c "$key" "$dir/$s.d/print-config.json" 2>/dev/null || echo unread)"

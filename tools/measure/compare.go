@@ -310,10 +310,7 @@ func compareOutputs(c *collector, before, after *side) {
 // report, so sides that all refused it alike block until a ledger accepts it.
 func compareExpect(c *collector, expect string, before, after *side) {
 	switch expect {
-	case "":
-		compareReportExpected(c, before, after)
-		return
-	case expectReport:
+	case "", expectReport:
 		compareReportExpected(c, before, after)
 	default:
 		for _, one := range []struct {
