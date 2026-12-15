@@ -25,7 +25,7 @@ const (
 )
 
 // leftOutAnswers is every Go kind with an emitter and how it answers for a
-// left-out package. A kind added to [Emitters] has to say which; the core
+// left-out package. A kind added to [emitters] has to say which; the core
 // answers for every other kind from the classes the graph states.
 var leftOutAnswers = map[vocab.Code]leftOutAnswer{
 	vocab.UnusedResult:          withheld,
@@ -41,13 +41,13 @@ var leftOutAnswers = map[vocab.Code]leftOutAnswer{
 
 func TestEveryKindSaysHowItAnswersForALeftOutPackage(t *testing.T) {
 	t.Parallel()
-	for code := range Emitters {
+	for code := range emitters {
 		if leftOutAnswers[code] == 0 {
 			t.Errorf("%s has an emitter and does not say how it answers for a package the run leaves out", code)
 		}
 	}
 	for code := range leftOutAnswers {
-		if _, wired := Emitters[code]; !wired {
+		if _, wired := emitters[code]; !wired {
 			t.Errorf("%s says how it answers for a left-out package and has no emitter", code)
 		}
 	}

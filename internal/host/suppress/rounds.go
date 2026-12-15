@@ -30,8 +30,8 @@ type Rounds struct {
 	Ignore []Record
 }
 
-// Rows is the rows the write records: [Fixpoint] over the rounds.
-func (rs *Rounds) Rows() ([]Recorded, error) { return Fixpoint(rs.round) }
+// Rows is the rows the write records: [fixpoint] over the rounds.
+func (rs *Rounds) Rows() ([]Recorded, error) { return fixpoint(rs.round) }
 
 // round solves a copy of the core with the rows read so far. It records
 // every finding the marked view publishes and no dial withholds, whose

@@ -302,14 +302,14 @@ type Input struct {
 	Mode facts.Mode
 }
 
-// Emitter is one kind's rule: it returns the drafts of its own code.
-type Emitter func(in *pass) ([]draft, error)
+// emitter is one kind's rule: it returns the drafts of its own code.
+type emitter func(in *pass) ([]draft, error)
 
-// Emitters is every kind whose findings the pass states as facts, mapped to its
+// emitters is every kind whose findings the pass states as facts, mapped to its
 // rule: the part codes, whose candidates the graph sends per part, and the
 // artifact codes, whose subjects the graph sends as dead nodes. The core decides
 // every other code.
-var Emitters = map[vocab.Code]Emitter{
+var emitters = map[vocab.Code]emitter{
 	vocab.FileNeverBuilt:        fileNeverBuilt,
 	vocab.UnusedDependency:      unusedDependency,
 	vocab.UnusedModuleDirective: unusedReplace,
@@ -408,11 +408,11 @@ func Facts(in *Input) (Result, error) {
 	var kinds []vocab.Kind
 	rows := vocabularyKinds()
 	for i := range rows {
-		if Emitters[rows[i].Code] != nil {
+		if emitters[rows[i].Code] != nil {
 			kinds = append(kinds, rows[i])
 		}
 	}
-	found, err := a.phase(kinds, Emitters)
+	found, err := a.phase(kinds, emitters)
 	if err != nil {
 		return Result{}, err
 	}
@@ -427,7 +427,7 @@ func Facts(in *Input) (Result, error) {
 // phase runs the emitters of the published kinds in the vocabulary's order, over
 // every kind of the language this front end has an emitter for, and returns the
 // findings, leaving out those a type error skips ([pass.skips]).
-func (in *pass) phase(published []vocab.Kind, emitters map[vocab.Code]Emitter) ([]Finding, error) {
+func (in *pass) phase(published []vocab.Kind, emitters map[vocab.Code]emitter) ([]Finding, error) {
 	var findings []Finding
 	reported := make(map[string]string)
 	for i := range published {
@@ -447,7 +447,7 @@ func (in *pass) phase(published []vocab.Kind, emitters map[vocab.Code]Emitter) (
 
 // runKind runs one kind's emitter and completes every draft it returned, in the
 // order the emitter returned them, dropping each a type error skips.
-func (in *pass) runKind(emit Emitter, row *vocab.Kind, reported map[string]string) ([]Finding, error) {
+func (in *pass) runKind(emit emitter, row *vocab.Kind, reported map[string]string) ([]Finding, error) {
 	produced, err := emit(in)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %w", errEmitter, row.Code, err)
@@ -624,12 +624,12 @@ var (
 	colonSpaces = regexp.MustCompile(`: +`)
 )
 
-// DisplayName is a declaration's name as a finding spells it. A file's name is
+// displayName is a declaration's name as a finding spells it. A file's name is
 // spelled as a source-path segment (symbol-ref.md, Path segments): every byte the
 // segment does not keep, `%` and whitespace among them, is `%` and two hexadecimal
 // digits, so two files never share a spelling and none holds a line break or a
 // colon and a space. Any other name is source text, spelled by [displayText].
-func DisplayName(kind inventory.SymbolKind, name string) string {
+func displayName(kind inventory.SymbolKind, name string) string {
 	if kind == inventory.KindFile {
 		return segment.Spell(segment.SourcePath, name)
 	}
@@ -682,7 +682,7 @@ func afterArticle(text string) bool {
 
 // spelled is the draft's subject and message as a finding carries them: the
 // inventory's word for the declaration where the emitter left the kind empty,
-// and the name, wherever the message holds it, as [DisplayName] spells it. Every
+// and the name, wherever the message holds it, as [displayName] spells it. Every
 // kind's finding passes through here, so no emitter spells a name itself and the
 // message names the subject as its name field does.
 func (in *pass) spelled(d *draft) (subject Subject, message string) {
@@ -695,7 +695,7 @@ func (in *pass) spelled(d *draft) (subject Subject, message string) {
 	if subject.Kind == fileSubject {
 		kind = inventory.KindFile // a file no configuration builds is in no inventory
 	}
-	if name := DisplayName(kind, subject.Name); name != subject.Name {
+	if name := displayName(kind, subject.Name); name != subject.Name {
 		message = strings.ReplaceAll(message, subject.Name, name)
 		subject.Name = name
 	}
@@ -828,7 +828,7 @@ func namedSymbol(symbol *inventory.Symbol) string {
 	if !held {
 		word = symbol.Kind.String()
 	}
-	return word + " " + DisplayName(symbol.Kind, symbol.Name)
+	return word + " " + displayName(symbol.Kind, symbol.Name)
 }
 
 // word is the reader's word for the kind of one declaration, and the vocabulary's

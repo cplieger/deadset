@@ -90,7 +90,7 @@ func TestEveryKindOfDeclarationMapsOntoTheContractsSubjectVocabulary(t *testing.
 	}
 }
 
-// Emitters holds every live Go part and artifact code, the codes the graph
+// emitters holds every live Go part and artifact code, the codes the graph
 // sends per part or as dead nodes, and no other: the core decides every other
 // code from the facts.
 func TestEmittersHoldEveryGoPartAndArtifactCodeAndNoOther(t *testing.T) {
@@ -100,12 +100,12 @@ func TestEmittersHoldEveryGoPartAndArtifactCodeAndNoOther(t *testing.T) {
 		if !row.AppliesTo(vocab.Go) {
 			continue
 		}
-		_, wired := Emitters[row.Code]
+		_, wired := emitters[row.Code]
 		if want := partCode(row.Code) || artifactCode(row.Code); wired != want {
 			t.Errorf("Emitters holds %s = %t, want %t: the front end emits exactly the part and artifact codes", row.Code, wired, want)
 		}
 	}
-	for code := range Emitters {
+	for code := range emitters {
 		if _, live := vocab.KindOf(code); !live {
 			t.Errorf("the table registers an emitter under %s, which names no live kind", code)
 		}

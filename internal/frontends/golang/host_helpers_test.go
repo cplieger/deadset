@@ -450,5 +450,5 @@ func requestOf(t *testing.T, dir string) *run.Request {
 	if err != nil {
 		t.Fatalf("Setup: the scope of %s: %v", dir, err)
 	}
-	return &run.Request{Config: resolved.Config, Provenance: resolved.Provenance, Scope: doc, RunDir: dir}
+	return &run.Request{Config: resolved.Config, Scope: doc, RunDir: dir}
 }

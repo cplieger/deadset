@@ -21,14 +21,14 @@ func (*FrontEnd) Language() vocab.Language { return vocab.Proto }
 // Analyze reads every schema file of in's target under its configuration
 // document's proto settings, defaults with no document, and writes the graph
 // to out, ending with the coverage and End; a plugin's output is read for
-// the languages the run analyzes. A reading [Read] refuses fails with its
+// the languages the run analyzes. A reading [readTarget] refuses fails with its
 // error.
 func (*FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.Sink) error {
 	document := in.Config
 	if len(document) == 0 {
 		document = []byte("{}")
 	}
-	settings, err := ParseSettings(document)
+	settings, err := parseSettings(document)
 	if err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ func (*FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.Sink
 	if err != nil {
 		return err
 	}
-	result, err := Read(ctx, &Input{Target: root, Settings: settings, Analyzed: in.Languages})
+	result, err := readTarget(ctx, &readInput{Target: root, Settings: settings, Analyzed: in.Languages})
 	if err != nil {
 		return err
 	}

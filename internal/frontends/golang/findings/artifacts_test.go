@@ -133,10 +133,10 @@ func withModuleFile(t *testing.T, archive string, resolved config.Config,
 // emitter completes its own finding: a pass over a table holding that one kind is
 // what a kind's own test measures. It fails the test where the pass refuses, because
 // a refusal is a defect in the emitter rather than an answer.
-func emitted(t *testing.T, name, code vocab.Code, emit Emitter, in *Input) []Finding {
+func emitted(t *testing.T, name, code vocab.Code, emit emitter, in *Input) []Finding {
 	t.Helper()
 
-	result, err := computeOf(in, map[vocab.Code]Emitter{code: emit})
+	result, err := computeOf(in, map[vocab.Code]emitter{code: emit})
 	if err != nil {
 		t.Fatalf("%s() = error %v, want the findings of the kind", name, err)
 	}

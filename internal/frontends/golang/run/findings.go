@@ -12,7 +12,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
-// Findings is the facts stage: every kind of [findings.Emitters] over the
+// Findings is the facts stage: every kind of [findings.emitters] over the
 // facts, as [findings.Facts] states them.
 type Findings struct {
 	*Swept

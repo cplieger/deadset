@@ -31,14 +31,14 @@ func writeTree(t *testing.T, files map[string]string) string {
 }
 
 // readTreeOrError reads files as a target.
-func readTreeOrError(t *testing.T, files map[string]string, settings Settings) (*Result, error) {
+func readTreeOrError(t *testing.T, files map[string]string, settings settings) (*readResult, error) {
 	t.Helper()
-	return Read(t.Context(), &Input{Target: writeTree(t, files), Settings: settings, Analyzed: []vocab.Language{vocab.Go, vocab.TS}})
+	return readTarget(t.Context(), &readInput{Target: writeTree(t, files), Settings: settings, Analyzed: []vocab.Language{vocab.Go, vocab.TS}})
 }
 
 // readTree reads files as a target and holds its graph to the builder's
 // checks.
-func readTree(t *testing.T, files map[string]string, settings Settings) *Result {
+func readTree(t *testing.T, files map[string]string, settings settings) *readResult {
 	t.Helper()
 	result, err := readTreeOrError(t, files, settings)
 	if err != nil {
@@ -49,7 +49,7 @@ func readTree(t *testing.T, files map[string]string, settings Settings) *Result 
 }
 
 // emitted is every fragment result's graph sends, through the builder.
-func emitted(t *testing.T, r *Result) []*graph.Built {
+func emitted(t *testing.T, r *readResult) []*graph.Built {
 	t.Helper()
 	var out []*graph.Built
 	b := graph.NewBuilder(Name, func(f *graph.Built) error { out = append(out, f); return nil })
@@ -77,7 +77,7 @@ type binding struct {
 	Finding            struct{ Confidence vocab.Class }
 }
 
-func bindingOf(r *Result, d *decl) binding {
+func bindingOf(r *readResult, d *decl) binding {
 	b := binding{Symbol: d.ref, SchemaFile: d.file.importPath, State: stateDead, Uses: d.uses}
 	if r.reading.rooted[d] != "" || len(r.reading.unclean) > 0 {
 		b.State = stateLive
@@ -87,7 +87,7 @@ func bindingOf(r *Result, d *decl) binding {
 }
 
 // bindings is every declaration of the reading.
-func bindings(r *Result) []binding {
+func bindings(r *readResult) []binding {
 	out := make([]binding, 0, len(r.reading.decls))
 	for _, d := range r.reading.decls {
 		out = append(out, bindingOf(r, d))
@@ -95,7 +95,7 @@ func bindings(r *Result) []binding {
 	return out
 }
 
-func record(t *testing.T, r *Result, ref string) binding {
+func record(t *testing.T, r *readResult, ref string) binding {
 	t.Helper()
 	for _, d := range r.reading.decls {
 		if d.ref == ref {
@@ -108,7 +108,7 @@ func record(t *testing.T, r *Result, ref string) binding {
 
 // marks is every mark the reading's graph writes, spelled as code, record
 // line, text, reason, the refs it binds and whether it is exact.
-func marks(t *testing.T, r *Result) []string {
+func marks(t *testing.T, r *readResult) []string {
 	t.Helper()
 	var out []string
 	for _, f := range emitted(t, r) {
@@ -130,7 +130,7 @@ func marks(t *testing.T, r *Result) []string {
 // names; and one with no reason, binding nothing, where it carries none.
 func TestDirectivesAreMarks(t *testing.T) {
 	r := readTree(t, map[string]string{"v1/a.proto": "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\nmessage A {\n" +
-		"  int32 n = 1; // deadset:ignore DS1802\n  // deadset:ignore DS1801 -- wanted\n  int32 m = 2;\n  // deadset:ignore DS1601 -- wanted\n  int32 k = 3;\n}\n"}, Settings{})
+		"  int32 n = 1; // deadset:ignore DS1802\n  // deadset:ignore DS1801 -- wanted\n  int32 m = 2;\n  // deadset:ignore DS1601 -- wanted\n  int32 k = 3;\n}\n"}, settings{})
 	want := []string{
 		`DS1802 v1/a.proto:4 "" "bound to nothing" [] false`,
 		`DS1802 v1/a.proto:7 "" "" [] false`,
@@ -162,7 +162,7 @@ func TestASchemaFileReferenceSpellsItsImportPathByTheFileOperandSet(t *testing.T
 		files[c.path] = fmt.Sprintf("syntax = \"proto3\";\npackage v1;\n\nmessage M%d {}\n", i)
 	}
 	got := map[string]string{}
-	for _, f := range emitted(t, readTree(t, files, Settings{})) {
+	for _, f := range emitted(t, readTree(t, files, settings{})) {
 		for _, n := range f.Nodes {
 			if f.Names[n.Kind].Value == kindFile {
 				got[f.Names[n.Spans[0].Path].Value] = f.Names[n.Ref].Value
@@ -183,7 +183,7 @@ func TestBufModuleRootsNameTheSchemaFile(t *testing.T) {
 		"buf.yaml":         "version: v2\nmodules:\n  - path: proto\n",
 		"proto/v1/a.proto": "syntax = \"proto3\";\npackage v1;\nimport \"v1/b.proto\";\nmessage A { B b = 1; }\n",
 		"proto/v1/b.proto": "syntax = \"proto3\";\npackage v1;\nmessage B {}\n",
-	}, Settings{})
+	}, settings{})
 	if got := record(t, r, "proto://v1#A.b"); got.SchemaFile != "v1/a.proto" || len(got.Uses) != 1 || got.Uses[0] != "proto://v1#B" {
 		t.Errorf("A.b = %+v, want schema_file v1/a.proto using proto://v1#B", got)
 	}
@@ -281,7 +281,7 @@ func TestBufModuleFileSets(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := readTree(t, tc.files, Settings{})
+			r := readTree(t, tc.files, settings{})
 			refs := map[string]bool{}
 			for _, b := range bindings(r) {
 				refs[b.Symbol] = true
@@ -318,14 +318,14 @@ func TestClassRules(t *testing.T) {
 		"v1/a.proto":     "syntax = \"proto3\";\npackage v1;\nmessage Req { int32 n = 1; }\nmessage Other { int32 m = 1; }\nservice S { rpc Do(Req) returns (Req); }\n",
 		"gen/a.pb.gw.go": "package gen\n",
 	}
-	r := readTree(t, files, Settings{})
+	r := readTree(t, files, settings{})
 	if got := record(t, r, "proto://v1#Req.n").Finding.Confidence; got != vocab.Possible {
 		t.Errorf("Req.n = %s, want possible: the gateway serves its service", got)
 	}
 	if got := record(t, r, "proto://v1#Other").Finding.Confidence; got != vocab.Probable || len(r.reading.notes) != 0 {
 		t.Errorf("Other = %s, notes %+v; want probable and no note: no service reaches it", got, r.reading.notes)
 	}
-	closed := readTree(t, files, Settings{Closed: true})
+	closed := readTree(t, files, settings{Closed: true})
 	if got := record(t, closed, "proto://v1#Other").Finding.Confidence; got != vocab.Certain {
 		t.Errorf("Other under proto.closed = %s, want certain", got)
 	}
@@ -436,7 +436,7 @@ func TestUnreadBufYAMLLeavesGenerationUnknown(t *testing.T) {
 		"buf.yaml":       "version: v2\nmodules:\n  - path: &root .\n",
 		"other/buf.yaml": "version: v2\n",
 	}
-	r := readTree(t, files, Settings{})
+	r := readTree(t, files, settings{})
 	if got := record(t, r, "proto://v1#A.n").Finding.Confidence; got != vocab.Possible {
 		t.Errorf("A.n = %s, want possible: the module's buf.yaml is not read", got)
 	}
@@ -448,7 +448,7 @@ func TestUnreadBufYAMLLeavesGenerationUnknown(t *testing.T) {
 		t.Errorf("notes = %q, want one generation-config-unread note at buf.yaml", notes)
 	}
 	delete(files, "buf.yaml")
-	if got := record(t, readTree(t, files, Settings{}), "proto://v1#A.n").Finding.Confidence; got != vocab.Probable {
+	if got := record(t, readTree(t, files, settings{}), "proto://v1#A.n").Finding.Confidence; got != vocab.Probable {
 		t.Errorf("A.n with no buf.yaml = %s, want probable: the generation is known", got)
 	}
 }
@@ -460,7 +460,7 @@ func TestUnknownBufWorkVersionIsUnread(t *testing.T) {
 		"buf.work.yaml":    "version: v99\ndirectories: [proto]\n",
 		"proto/v1/a.proto": "syntax = \"proto3\";\npackage v1;\nmessage A { int32 n = 1; }\n",
 	}
-	r := readTree(t, files, Settings{})
+	r := readTree(t, files, settings{})
 	if got := record(t, r, "proto://v1#A.n"); got.SchemaFile != "proto/v1/a.proto" || got.Finding.Confidence != vocab.Possible {
 		t.Errorf("A.n = %s at %s, want possible at proto/v1/a.proto: the work file is not read", got.Finding.Confidence, got.SchemaFile)
 	}
@@ -472,7 +472,7 @@ func TestUnknownBufWorkVersionIsUnread(t *testing.T) {
 		t.Errorf("notes = %q, want one generation-config-unread note at buf.work.yaml", notes)
 	}
 	files["buf.work.yaml"] = "version: v1\ndirectories: [proto]\n"
-	if got := record(t, readTree(t, files, Settings{}), "proto://v1#A.n"); got.SchemaFile != "v1/a.proto" || got.Finding.Confidence != vocab.Probable {
+	if got := record(t, readTree(t, files, settings{}), "proto://v1#A.n"); got.SchemaFile != "v1/a.proto" || got.Finding.Confidence != vocab.Probable {
 		t.Errorf("A.n under a v1 work file = %s at %s, want probable at v1/a.proto", got.Finding.Confidence, got.SchemaFile)
 	}
 }
@@ -488,7 +488,7 @@ func TestShadowedSchemaFilePublishesNothing(t *testing.T) {
 		"c/x.proto":    "syntax = \"proto3\";\npackage v2;\n\n\nmessage C {}\n",
 		"a/v1/y.proto": "syntax = \"proto3\";\npackage v1;\nmessage Y {}\n",
 		"v1/y.proto":   "syntax = \"proto3\";\npackage v9;\nmessage Z {}\n",
-	}, Settings{ImportPaths: []string{"a", "a/b", "c", "."}})
+	}, settings{ImportPaths: []string{"a", "a/b", "c", "."}})
 	seen := map[string]int{}
 	for _, b := range bindings(r) {
 		seen[b.Symbol]++
@@ -514,7 +514,7 @@ func TestShadowedSchemaFilePublishesNothing(t *testing.T) {
 type rootsCase struct {
 	name        string
 	files       map[string]string
-	settings    Settings
+	settings    settings
 	notes       map[string]string // note kind by path, every note of the report
 	messages    map[string]string // the end of the note's message by path
 	schemaFiles map[string]string // schema_file by record
@@ -581,7 +581,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 		embedded = " in the compiler's own include directory, so the compiler reads that file and none of this file's declarations is published"
 		httpCopy = "syntax = \"proto3\";\npackage google.api;\nmessage Http { string x = 1; }\n"
 	)
-	importPaths := Settings{ImportPaths: []string{"api"}}
+	importPaths := settings{ImportPaths: []string{"api"}}
 	embeddedSrc := func(name string) string {
 		src, err := os.ReadFile(filepath.Join("proto", "include", name))
 		if err != nil {
@@ -589,7 +589,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 		}
 		return string(src)
 	}
-	belowADirectory := func(name string, files map[string]string, settings Settings) rootsCase {
+	belowADirectory := func(name string, files map[string]string, settings settings) rootsCase {
 		files["api/v1/a.proto"] = event
 		files["third_party/google/protobuf/timestamp.proto"] = embeddedSrc("google/protobuf/timestamp.proto")
 		return rootsCase{
@@ -602,7 +602,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 			absent:      []string{"proto://google.protobuf#Timestamp"},
 		}
 	}
-	strayCopy := func(name string, files map[string]string, settings Settings) rootsCase {
+	strayCopy := func(name string, files map[string]string, settings settings) rootsCase {
 		files["api/v1/a.proto"] = event
 		notes, messages := map[string]string{".": string(report.NoteKindSchemaFindingsWithheld)}, map[string]string{}
 		for _, stray := range []string{"google/protobuf/timestamp.proto", "google/protobuf/duration.proto", "google/protobuf/compiler/plugin.proto"} {
@@ -664,9 +664,9 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 			notes:       map[string]string{"old/a.proto": string(report.NoteKindSchemaUnparsed), ".": string(report.NoteKindSchemaFindingsWithheld)},
 			schemaFiles: map[string]string{"proto://api#A": "v1/a.proto"},
 		},
-		strayCopy("a copy of an embedded file outside the buf module", map[string]string{"buf.yaml": v2Module}, Settings{}),
+		strayCopy("a copy of an embedded file outside the buf module", map[string]string{"buf.yaml": v2Module}, settings{}),
 		strayCopy("a copy of an embedded file outside proto.import_paths", map[string]string{}, importPaths),
-		belowADirectory("a copy of an embedded file below a directory outside the buf module", map[string]string{"buf.yaml": v2Module}, Settings{}),
+		belowADirectory("a copy of an embedded file below a directory outside the buf module", map[string]string{"buf.yaml": v2Module}, settings{}),
 		belowADirectory("a copy of an embedded file below a directory outside proto.import_paths", map[string]string{}, importPaths),
 		{
 			name: "a copy below a directory outside the buf module of an upstream path the module holds",
@@ -686,7 +686,7 @@ func TestFileOutsideTheImportRoots(t *testing.T) {
 				"proto/x/google/type/date.proto": "syntax = \"proto3\";\npackage google.type;\nmessage Date { int32 year = 1; }\n",
 				"x/google/type/date.proto":       "syntax = \"proto3\";\npackage google.type;\nmessage Other { int32 year = 1; }\n",
 			},
-			settings:    Settings{ImportPaths: []string{"proto"}},
+			settings:    settings{ImportPaths: []string{"proto"}},
 			notes:       map[string]string{"x/google/type/date.proto": string(report.NoteKindSchemaUnparsed), ".": string(report.NoteKindSchemaFindingsWithheld)},
 			messages:    map[string]string{"x/google/type/date.proto": "the import path x/google/type/date.proto of the schema file names proto/x/google/type/date.proto under an import root, so the compiler reads that file and none of this file's declarations is published"},
 			schemaFiles: map[string]string{"proto://google.type#Date": "x/google/type/date.proto"},
@@ -1022,7 +1022,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 		return src + body + "service Pinger { rpc Ping(PingRequest) returns (PingResponse); }\n"
 	}
 	ping := map[string]state{"proto://v1#PingRequest": stateLive, "proto://v1#PingResponse": stateLive, "proto://v1#PingResponse.number": stateLive}
-	importPaths := Settings{ImportPaths: []string{dot}}
+	importPaths := settings{ImportPaths: []string{dot}}
 	const (
 		pingImport  = "proto/v1/rpc.proto (the import v1/service.proto names no file of the import roots)."
 		pingCompile = "proto/v1/rpc.proto (it does not compile)."
@@ -1056,7 +1056,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 		{
 			name:     "a type name no scope resolves under proto.import_paths",
 			files:    map[string]string{"proto/v1/service.proto": service, "proto/v1/rpc.proto": rpc("")},
-			settings: Settings{ImportPaths: []string{"proto"}},
+			settings: settings{ImportPaths: []string{"proto"}},
 			notes:    map[string]string{"proto/v1/rpc.proto": unparsed, dot: withheld},
 			messages: map[string]string{"proto/v1/rpc.proto": notDefined, dot: withheldOne + pingCompile + remedyOwn},
 			states:   ping,
@@ -1073,14 +1073,14 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 		{
 			name:     "the import present under proto.import_paths",
 			files:    map[string]string{"proto/v1/service.proto": service, "proto/v1/rpc.proto": rpc("", "v1/service.proto")},
-			settings: Settings{ImportPaths: []string{"proto"}},
+			settings: settings{ImportPaths: []string{"proto"}},
 			notes:    map[string]string{},
 			states:   map[string]state{"proto://v1#PingResponse": stateDead, "proto://v1#PingResponse.number": stateDead, "proto://v1#Pinger": stateDead},
 		},
 		{
 			name:     "an own schema file shadowed by another root's file of its import path",
 			files:    shadowed,
-			settings: Settings{ImportPaths: []string{"a", "b"}},
+			settings: settings{ImportPaths: []string{"a", "b"}},
 			notes:    map[string]string{"b/v1/types.proto": unparsed, dot: withheld},
 			messages: map[string]string{
 				dot: withheldOne + "b/v1/types.proto (shadowed by a/v1/types.proto under an earlier import root)." + remedyOwn,
@@ -1210,7 +1210,7 @@ func TestUnreadFileWithholdsTheTargetsFindings(t *testing.T) {
 var uncleanTrees = []struct {
 	name     string
 	files    map[string]string
-	settings Settings
+	settings settings
 }{
 	{
 		name:  "an import no root resolves",
@@ -1219,7 +1219,7 @@ var uncleanTrees = []struct {
 	{
 		name:     "a type name no scope resolves under proto.import_paths",
 		files:    map[string]string{"a.proto": "syntax = \"proto3\";\npackage p;\nmessage A { Gone g = 1; }\n"},
-		settings: Settings{ImportPaths: []string{"."}},
+		settings: settings{ImportPaths: []string{"."}},
 	},
 	{
 		name: "a shadowed own file",
@@ -1227,12 +1227,12 @@ var uncleanTrees = []struct {
 			"x/a.proto": "syntax = \"proto3\";\npackage q;\nmessage Q {}\n",
 			"a.proto":   "syntax = \"proto3\";\npackage p;\nmessage A {}\n",
 		},
-		settings: Settings{ImportPaths: []string{"x", "."}},
+		settings: settings{ImportPaths: []string{"x", "."}},
 	},
 }
 
 // readUnclean reads one of uncleanTrees with b.proto and the extra files.
-func readUnclean(t *testing.T, tree int, extra map[string]string, settings Settings) *Result {
+func readUnclean(t *testing.T, tree int, extra map[string]string, settings settings) *readResult {
 	t.Helper()
 	files := maps.Clone(uncleanTrees[tree].files)
 	files["b.proto"] = "syntax = \"proto3\";\npackage p;\nmessage B {}\n"
@@ -1247,7 +1247,7 @@ func TestEveryCodeTheReaderEmitsAppliesToProto(t *testing.T) {
 	r := readTree(t, map[string]string{
 		"v1/a.proto": "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1802 -- bound to nothing\n\nmessage A {\n  int32 n = 1; // deadset:ignore DS1802\n}\n" +
 			"enum E { E_UNSPECIFIED = 0; E_ONE = 1; }\nservice S { rpc Do(A) returns (A); }\n",
-	}, Settings{})
+	}, settings{})
 	var codes []vocab.Code
 	for _, f := range emitted(t, r) {
 		for _, k := range f.Candidates {

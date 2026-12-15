@@ -14,17 +14,17 @@ import (
 	"github.com/cplieger/deadset/v2/internal/document"
 )
 
-// ErrInvalid reports a document that is no report the schemas admit, or a
+// errInvalid reports a document that is no report the schemas admit, or a
 // report Encode refuses to write. The error wraps the [*document.Error] naming
 // the value at fault, or [document.ErrMalformed].
-var ErrInvalid = errors.New("report: not a report the report schema admits")
+var errInvalid = errors.New("report: not a report the report schema admits")
 
 // schema is the report schema, compiled from the Contract this module embeds.
 var schema = sync.OnceValues(func() (*document.Schema, error) {
 	return document.Compile(contract.FS, "contract/report.schema.json")
 })
 
-// Decode reads one report document. It refuses, wrapping [ErrInvalid], a
+// Decode reads one report document. It refuses, wrapping [errInvalid], a
 // document that is not strict JSON, every value the report and finding
 // schemas refuse, a schema_version contract.json does not list among them,
 // and a components listing that is not one entry for each component a finding
@@ -35,7 +35,7 @@ func Decode(data []byte) (*Report, error) {
 	}
 	var read Report
 	if err := json.Unmarshal(data, &read); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: %w", errInvalid, err)
 	}
 	if err := read.listsEveryComponent(); err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func Encode(w io.Writer, r *Report) error {
 	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(r); err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalid, err)
+		return fmt.Errorf("%w: %w", errInvalid, err)
 	}
 	if err := check(written.Bytes()); err != nil {
 		return err
@@ -75,7 +75,7 @@ func check(data []byte) error {
 	}
 	value, err := document.Decode(data)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalid, err)
+		return fmt.Errorf("%w: %w", errInvalid, err)
 	}
 	found := compiled.CheckValue(value)
 	if found.Len() == 0 {
@@ -89,7 +89,7 @@ func check(data []byte) error {
 			at = i
 		}
 	}
-	return fmt.Errorf("%w: %w", ErrInvalid, found.At(at))
+	return fmt.Errorf("%w: %w", errInvalid, found.At(at))
 }
 
 // listsEveryComponent holds a report that lists components to one listing per
@@ -142,7 +142,7 @@ func (r *Report) componentsNamed() iter.Seq2[string, string] {
 }
 
 func refused(pointer, reason string) error {
-	return fmt.Errorf("%w: %w", ErrInvalid, &document.Error{Pointer: pointer, Keyword: "components", Reason: reason})
+	return fmt.Errorf("%w: %w", errInvalid, &document.Error{Pointer: pointer, Keyword: "components", Reason: reason})
 }
 
 // marshal is v's compact encoding, escaping only what strict JSON requires.

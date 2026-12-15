@@ -13,11 +13,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// Self is what the analyzer states about itself in every document it writes.
-type Self struct {
-	Analyzer report.Analyzer
-}
-
 // target is what a report says was analyzed: the declared kind, the target's
 // directory as a reader resolves it, and the name the target publishes itself under.
 func (l *Loaded) target() (report.Target, error) {

@@ -18,8 +18,8 @@ type Cap uint8
 // The caps, the zero Cap none, ordered so that the greater is the one a binding
 // with both carries: both lower a finding alike, and the facts document holds one.
 const (
-	DescriptorExposure Cap = iota + 1
-	Persistence
+	descriptorExposure Cap = iota + 1
+	persistence
 )
 
 // generatedFile is one generated file of the target as the schema scan reads it:
@@ -173,9 +173,9 @@ func (s *schemaScan) capsOf(bindings []Binding, program []*packages.Package) map
 		switch {
 		case b.Role != consumerRole:
 		case persistedSchemas[[2]string{b.SchemaFile, b.Schema}]:
-			caps[b.Symbol] = Persistence
+			caps[b.Symbol] = persistence
 		case linked[pkgOf[b.GeneratedFile]] || exposedSchemaFiles[b.SchemaFile]:
-			caps[b.Symbol] = DescriptorExposure
+			caps[b.Symbol] = descriptorExposure
 		}
 	}
 	return caps

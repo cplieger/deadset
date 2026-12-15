@@ -21,10 +21,10 @@ func (m Mechanism) Written() string {
 	return string(m)
 }
 
-// StaleSites is the records [StaleRecords] returns grouped by the mechanism and
+// staleSites is the records [StaleRecords] returns grouped by the mechanism and
 // the site they were written at, in reading order: one stale-suppression
 // finding each, since a maintainer edits one line.
-func StaleSites(stale []Record) [][]Record {
+func staleSites(stale []Record) [][]Record {
 	var sites [][]Record
 	at := map[string]int{}
 	for i := range stale {
@@ -42,16 +42,16 @@ func StaleSites(stale []Record) [][]Record {
 
 // StaleMessage is the message of the stale-suppression finding of the records
 // one site holds, against would, the findings the run would produce were no
-// record there, which ledger decided: the codes the site names, then [Beside].
+// record there, which ledger decided: the codes the site names, then [besideClause].
 func StaleMessage(site []Record, ref string, would []Finding, ledger *Ledger) string {
-	return site[0].Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " on " + ref + " matches no current finding" + Unnameable(site) + Beside(site, would, ledger)
+	return site[0].Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " on " + ref + " matches no current finding" + unnameable(site) + besideClause(site, would, ledger)
 }
 
-// Unnameable is why no record of the site's mechanism can match the codes it
+// unnameable is why no record of the site's mechanism can match the codes it
 // names, one clause per subject, in kinds.json's subject order, whose remedy
 // row lets no record of that mechanism name its findings, and empty where
 // every code can be named (suppression.md "Staleness").
-func Unnameable(site []Record) string {
+func unnameable(site []Record) string {
 	named := namedAt(site)
 	mechanism := site[0].Mechanism
 	var clauses []string
@@ -103,13 +103,13 @@ func spellOr(items []string) string {
 	return strings.Join(items, "")
 }
 
-// Beside is how the message of the stale-suppression finding of the records one
+// besideClause is how the message of the stale-suppression finding of the records one
 // site holds ends: every other code a finding in would about a declaration one
 // of them bound carries, with that finding's confidence and what withholds it,
 // the record ledger says matched it among them, so the maintainer corrects the
 // code rather than hunting for it, and empty where there is none
 // (suppression.md "Staleness").
-func Beside(site []Record, would []Finding, ledger *Ledger) string {
+func besideClause(site []Record, would []Finding, ledger *Ledger) string {
 	named := namedAt(site)
 	var entries []beside
 	for i := range would {
@@ -137,7 +137,7 @@ func Beside(site []Record, would []Finding, ledger *Ledger) string {
 	return ", and its declaration reports " + strings.Join(spelled, "; ")
 }
 
-// beside is one entry [Beside] names.
+// beside is one entry [besideClause] names.
 type beside struct {
 	code       vocab.Code
 	confidence vocab.Class
@@ -146,7 +146,7 @@ type beside struct {
 
 // withholdings is every withholding a finding can carry, nothing first.
 var withholdings = []Withholding{
-	"", WithheldByTypeError, WithheldByRoots, WithheldBySeverity, WithheldByMinConfidence,
+	"", withheldByTypeError, WithheldByRoots, WithheldBySeverity, WithheldByMinConfidence,
 	withheldByInline, withheldByIgnore, withheldByBaseline,
 }
 

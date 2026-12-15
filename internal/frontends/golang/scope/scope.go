@@ -28,13 +28,13 @@ var (
 	// errNotDirectory reports a target path that exists and is not a directory.
 	errNotDirectory = errors.New("not a directory")
 
-	// ErrNamed reports a target or a scope document the invocation names that cannot
+	// errNamed reports a target or a scope document the invocation names that cannot
 	// be read: absent, not a directory or a file as its role needs, or refused by the
 	// scope schema. The fix is to the invocation, whatever the platform's wording.
-	ErrNamed = errors.New("scope: an input the invocation names cannot be read")
+	errNamed = errors.New("scope: an input the invocation names cannot be read")
 )
 
-// namedError is one [ErrNamed] failure, which keeps the message and the cause it
+// namedError is one [errNamed] failure, which keeps the message and the cause it
 // wraps.
 type namedError struct{ err error }
 
@@ -42,7 +42,7 @@ func (e namedError) Error() string { return e.err.Error() }
 
 func (e namedError) Unwrap() error { return e.err }
 
-func (namedError) Is(target error) bool { return target == ErrNamed }
+func (namedError) Is(target error) bool { return target == errNamed }
 
 // Module is one module the run loads: the target or a declared consumer.
 //
@@ -106,7 +106,7 @@ func Parse(body []byte, label, dir string) (Document, error) {
 }
 
 // ForDir is the scope of a run given no scope document and no workspace: dir is
-// the target and nothing else is loaded. It returns an [ErrNamed] error naming dir
+// the target and nothing else is loaded. It returns an [errNamed] error naming dir
 // when dir is not an existing directory.
 func ForDir(dir string) (Document, error) {
 	abs, err := existingDir(dir)

@@ -41,49 +41,48 @@ func TestResolveAppliesTheHighestRankedSource(t *testing.T) {
 		central    string
 		key        string
 		want       string
-		origin     string
 	}{
 		{
 			name:       "a_flag_outranks_both_documents",
 			flags:      map[vocab.Key]string{vocab.KeyAnalysisMinConfidence: `"possible"`},
 			repository: `{"target": {"kind": "library"}, "analysis": {"min_confidence": "certain"}}`,
 			central:    `{"analysis": {"min_confidence": "probable"}}`,
-			key:        "analysis.min_confidence", want: `"possible"`, origin: "flag: --min-confidence",
+			key:        "analysis.min_confidence", want: `"possible"`,
 		},
 		{
 			name:       "the_repository_outranks_the_central_document",
 			repository: `{"target": {"kind": "library"}, "reporters": {"sort": "size"}}`,
 			central:    `{"reporters": {"sort": "position"}}`,
-			key:        "reporters.sort", want: `"size"`, origin: "repository: deadset.json",
+			key:        "reporters.sort", want: `"size"`,
 		},
 		{
 			name:       "the_central_document_supplies_what_the_repository_omits",
 			repository: `{"target": {"kind": "library"}}`,
 			central:    `{"reporters": {"fail_on": "warn"}}`,
-			key:        "reporters.fail_on", want: `"warn"`, origin: "central: central.json",
+			key:        "reporters.fail_on", want: `"warn"`,
 		},
 		{
 			name:       "the_default_stands_where_no_source_supplies_one",
 			repository: `{"target": {"kind": "library"}}`,
-			key:        "reporters.max_findings", want: `0`, origin: "default",
+			key:        "reporters.max_findings", want: `0`,
 		},
 		{
 			name:       "an_array_from_the_higher_source_replaces_rather_than_merges",
 			repository: `{"target": {"kind": "library"}, "roots": {"patterns": ["go://a#A"]}}`,
 			central:    `{"roots": {"patterns": ["go://b#B", "go://c#C"]}}`,
-			key:        "roots.patterns", want: `["go://a#A"]`, origin: "repository: deadset.json",
+			key:        "roots.patterns", want: `["go://a#A"]`,
 		},
 		{
 			name:       "a_false_the_repository_names_outranks_a_central_true",
 			repository: `{"target": {"kind": "library"}, "consumers": {"complete": false}}`,
 			central:    `{"consumers": {"complete": true}}`,
-			key:        "consumers.complete", want: `false`, origin: "repository: deadset.json",
+			key:        "consumers.complete", want: `false`,
 		},
 		{
 			name:       "a_string_target_kind_replaces_an_object_whole",
 			repository: `{"target": {"kind": "application"}}`,
 			central:    `{"target": {"kind": {"go": "library", "ts": "library"}}}`,
-			key:        "target.kind", want: `"application"`, origin: "repository: deadset.json",
+			key:        "target.kind", want: `"application"`,
 		},
 	}
 
@@ -95,9 +94,6 @@ func TestResolveAppliesTheHighestRankedSource(t *testing.T) {
 			_, document := printedDocument(t, r)
 			if got, _ := valueAt(document, vocab.Key(tc.key)); !reflect.DeepEqual(got, decoded(t, tc.want)) {
 				t.Errorf("the resolved %s = %#v, want %s", tc.key, got, tc.want)
-			}
-			if got := r.Provenance[tc.key].String(); got != tc.origin {
-				t.Errorf("provenance[%s] = %q, want %q", tc.key, got, tc.origin)
 			}
 		})
 	}
@@ -141,7 +137,7 @@ func TestResolveReadsTheSettingsTheGoAnalysisReads(t *testing.T) {
 			ConsumerTestsProduction: true,
 		},
 		Reporters: config.Reporters{
-			FailOn: vocab.Warn, Formats: []vocab.Format{vocab.FormatJSON}, MaxFindings: 7, BySize: true, CascadeFull: true,
+			FailOn: vocab.Warn, Formats: []vocab.Format{vocab.FormatJSON}, MaxFindings: 7,
 		},
 		Roots:      config.Roots{Patterns: []string{"go://example.com/app#Run"}},
 		Exemptions: config.Exemptions{Disabled: []vocab.Exemption{vocab.EnumGroup}},
@@ -172,9 +168,6 @@ func TestResolveAcceptsEveryKeyAnotherProductReadsUnread(t *testing.T) {
 			_, printed := printedDocument(t, r)
 			if got, held := valueAt(printed, row.Key); held {
 				t.Errorf("the resolved configuration names %s = %#v, want the key left out", row.Key, got)
-			}
-			if _, held := r.Provenance[string(row.Key)]; held {
-				t.Errorf("provenance names %s, want the key left out", row.Key)
 			}
 		})
 	}
@@ -396,28 +389,20 @@ func TestResolveSeverityPerCode(t *testing.T) {
 	if !reflect.DeepEqual(r.Config.Severity, want) {
 		t.Errorf("Severity = %v, want %v", r.Config.Severity, want)
 	}
-	for code, origin := range map[string]string{"severity.DS1501": "repository: deadset.json", "severity.DS1201": "central: central.json"} {
-		if got := r.Provenance[code].String(); got != origin {
-			t.Errorf("provenance[%s] = %q, want %q", code, got, origin)
-		}
-	}
-	if _, held := r.Provenance["severity"]; held {
-		t.Error("provenance names severity, want one entry per code alone")
-	}
 }
 
 func TestResolveSeverityWhenItResolvesEmpty(t *testing.T) {
 	t.Parallel()
 
-	for name, tc := range map[string]struct{ document, origin string }{
-		"no_source_names_the_object":    {`{"target": {"kind": "library"}}`, "default"},
-		"the_repository_names_it_empty": {`{"target": {"kind": "library"}, "severity": {}}`, "repository: deadset.json"},
+	for name, document := range map[string]string{
+		"no_source_names_the_object":    `{"target": {"kind": "library"}}`,
+		"the_repository_names_it_empty": `{"target": {"kind": "library"}, "severity": {}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := resolved(t, fromRepository(tc.document)).Provenance["severity"].String(); got != tc.origin {
-				t.Errorf("provenance[severity] = %q, want %q", got, tc.origin)
+			if got := resolved(t, fromRepository(document)).Config.Severity; len(got) != 0 {
+				t.Errorf("Severity = %v, want none", got)
 			}
 		})
 	}
@@ -427,8 +412,9 @@ func TestResolveReadsPastProvenanceOnInput(t *testing.T) {
 	t.Parallel()
 
 	r := resolved(t, fromRepository(`{"target": {"kind": "library"}, "provenance": {"target.kind": "central: elsewhere.json", "ts.test_files": "default"}}`))
-	if got := r.Provenance["target.kind"].String(); got != "repository: deadset.json" {
-		t.Errorf("provenance[target.kind] = %q, want the document that supplied it", got)
+	_, printed := printedDocument(t, r)
+	if got, _ := valueAt(printed, vocab.KeyTargetKind); got != "library" {
+		t.Errorf("the resolved target.kind = %#v, want the repository's library", got)
 	}
 }
 

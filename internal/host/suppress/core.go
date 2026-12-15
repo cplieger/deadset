@@ -181,9 +181,9 @@ func wouldOf(res *core.Result, f *core.Finding, withheld Withholding) Finding {
 
 // StaleSuppressions is one stale suppression per site whose every record the
 // ledger found stale, in reading order, naming every stale code of the site
-// and the reference it names, then [Beside] over would.
+// and the reference it names, then [besideClause] over would.
 func StaleSuppressions(records []Record, ledger *Ledger, would []Finding, fileRef func(path string) string) []report.StaleSuppression {
-	sites := StaleSites(StaleRecords(records, ledger))
+	sites := staleSites(StaleRecords(records, ledger))
 	out := make([]report.StaleSuppression, 0, len(sites))
 	for _, site := range sites {
 		first := &site[0]

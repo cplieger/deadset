@@ -49,7 +49,7 @@ func Build(in *Input) (*Report, error) {
 	for i := range in.ConfigurationsNotBuilt {
 		dropped := in.ConfigurationsNotBuilt[i].ID
 		if slices.ContainsFunc(in.Configurations, func(c Configuration) bool { return c.ID == dropped }) {
-			return nil, fmt.Errorf("%w: the configuration %s is named as built and as not built", ErrInvalid, dropped)
+			return nil, fmt.Errorf("%w: the configuration %s is named as built and as not built", errInvalid, dropped)
 		}
 	}
 	r := &Report{
@@ -82,11 +82,11 @@ func Build(in *Input) (*Report, error) {
 	for i := range r.Consumers.Unavailable {
 		r.Consumers.Unavailable[i].Role = consumerRole
 	}
-	Order(r)
+	order(r)
 	if in.Members != nil {
 		r.Components = r.listing(in.Members)
 	}
-	Recount(r)
+	recount(r)
 	r.Totals.SuppressionsInEffect = in.SuppressionsInEffect
 	r.Totals.ReasonsRecorded = in.ReasonsRecorded
 	r.Totals.Withheld = in.Withheld
@@ -110,10 +110,10 @@ func listed[T any](items []T) []T {
 	return slices.Clone(items)
 }
 
-// Recount sets the counts of r's totals its records decide: the findings, the
+// recount sets the counts of r's totals its records decide: the findings, the
 // findings per severity, the deletable lines of every root component a
 // finding names counted once per component, and the stale suppressions.
-func Recount(r *Report) {
+func recount(r *Report) {
 	r.Totals.Findings = len(r.Findings)
 	r.Totals.BySeverity = BySeverity{}
 	r.Totals.DeletableLines = 0
@@ -145,7 +145,7 @@ func BySize(findings []Finding) []Finding {
 		return cmp.Or(
 			cmp.Compare(b.Component.DeletableLines, a.Component.DeletableLines),
 			cmp.Compare(b.Symbol.SizeLines, a.Symbol.SizeLines),
-			CompareFindings(&a, &b),
+			compareFindings(&a, &b),
 		)
 	})
 	return held
@@ -165,7 +165,7 @@ func Cap(r *Report, most int, bySize bool) {
 		kept = BySize(kept)
 	}
 	kept = slices.Clone(kept[:most])
-	SortTotal(kept, CompareFindings)
+	sortTotal(kept, compareFindings)
 	r.Totals.Omitted += len(r.Findings) - most
 	r.Findings = kept
 	if r.Components != nil {

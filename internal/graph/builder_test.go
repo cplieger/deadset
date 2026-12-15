@@ -563,8 +563,8 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			err := run(t)
-			if !errors.Is(err, ErrIncomplete) {
-				t.Fatalf("got %v, want ErrIncomplete", err)
+			if !errors.Is(err, errIncomplete) {
+				t.Fatalf("got %v, want errIncomplete", err)
 			}
 			if !strings.Contains(err.Error(), "front end test") {
 				t.Errorf("%v does not name the front end", err)
@@ -819,8 +819,8 @@ func TestARefusalStaysTheBuildersAnswer(t *testing.T) {
 	b := newBuilder()
 	fb, _ := b.Fragment(new(sample(sampleNames).fragment))
 	first := fb.Names(5, nil)
-	if !errors.Is(first, ErrIncomplete) {
-		t.Fatalf("got %v, want ErrIncomplete", first)
+	if !errors.Is(first, errIncomplete) {
+		t.Fatalf("got %v, want errIncomplete", first)
 	}
 	if err := fb.Names(0, []Str{Text("x")}); err != first {
 		t.Errorf("a later record gives %v, want the first refusal %v", err, first)

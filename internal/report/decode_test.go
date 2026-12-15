@@ -68,8 +68,8 @@ func TestDecodeRefusesAReportOfAnUnlistedSchemaVersion(t *testing.T) {
 		"with-its-shape": strings.Replace(old, `"analyzer": {`, `"analyzer": {"conformance": {"result": "pass"}, `, 1),
 	} {
 		_, err := Decode([]byte(doc))
-		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "/schema_version") || !strings.Contains(err.Error(), `"9.0.0"`) {
-			t.Errorf("Decode(%s) = %v, want %v naming /schema_version and \"9.0.0\"", name, err, ErrInvalid)
+		if !errors.Is(err, errInvalid) || !strings.Contains(err.Error(), "/schema_version") || !strings.Contains(err.Error(), `"9.0.0"`) {
+			t.Errorf("Decode(%s) = %v, want %v naming /schema_version and \"9.0.0\"", name, err, errInvalid)
 		}
 	}
 }

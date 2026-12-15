@@ -50,7 +50,7 @@ type Withholding string
 // The withholdings, in the order a finding two of them withhold is named by the
 // first: a hold, the dials, then the record that matches it.
 const (
-	WithheldByTypeError     Withholding = "a type error"
+	withheldByTypeError     Withholding = "a type error"
 	WithheldByRoots         Withholding = "roots.patterns"
 	WithheldBySeverity      Withholding = "severity allow"
 	WithheldByMinConfidence Withholding = "analysis.min_confidence"

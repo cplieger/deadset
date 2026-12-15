@@ -176,7 +176,7 @@ func (f *interfaceFacts) addImplementation(in *pass, iface, concrete inventory.S
 	}
 	f.implementations[iface][concrete] = positioned{
 		Ref:      cmp.Or(in.Refs[concrete], symbol.Ref),
-		Name:     DisplayName(symbol.Kind, symbol.Name),
+		Name:     displayName(symbol.Kind, symbol.Name),
 		Position: positionOf(symbol),
 	}
 }

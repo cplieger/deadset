@@ -1420,17 +1420,6 @@ func protoName(ns, ref string) string {
 	return pkg + "." + fragment
 }
 
-// Declaration is how today's sweep holds one symbol, for the shadow
-// comparison: its public ref as the graph names it, the tier the mode
-// reaches it at and the tier counting test references does (empty where
-// nothing does), and the root refs of the dead component it is a member of.
-type Declaration struct {
-	Ref       string   `json:"ref"`
-	Tier      string   `json:"tier"`
-	Counting  string   `json:"counting"`
-	Component []string `json:"component,omitempty"`
-}
-
 // artifactsPackage keys the fragment of the module-file artifacts: no import
 // path is a module file's name.
 const artifactsPackage = "go.mod"

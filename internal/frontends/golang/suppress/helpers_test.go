@@ -1,12 +1,10 @@
 package suppress
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
@@ -23,49 +21,6 @@ const (
 	fixtureOS   = "linux"
 	fixtureArch = "amd64"
 )
-
-// corpusPath is the published token corpus every case of this package's grammar
-// tests is drawn from.
-const corpusPath = "contract/grammar/suppression-corpus.json"
-
-// corpusCase is one case of that corpus. The input stays raw until the case's
-// kind is known.
-type corpusCase struct {
-	Input json.RawMessage `json:"input"`
-	Kind  string          `json:"kind"`
-	Rule  string          `json:"rule"`
-
-	// Reports names one code per finding the input produces, in the order the
-	// grammar's rules apply, and is absent on a case that produces at most one.
-	// It is what says how many findings an input is, for the two inputs the count
-	// is not otherwise readable from.
-	Reports  []string `json:"reports"`
-	Reason   string   `json:"reason"`
-	Accepted bool     `json:"accepted"`
-}
-
-// readCorpus returns every case of the published corpus whose kind is kind.
-func readCorpus(t *testing.T, kind string) []corpusCase {
-	t.Helper()
-	body, err := contract.FS.ReadFile(corpusPath)
-	if err != nil {
-		t.Fatalf("Setup: read %s from the contract: %v", corpusPath, err)
-	}
-	var cases []corpusCase
-	if err := json.Unmarshal(body, &cases); err != nil {
-		t.Fatalf("Setup: decode %s: %v", corpusPath, err)
-	}
-	of := make([]corpusCase, 0, len(cases))
-	for _, c := range cases {
-		if c.Kind == kind {
-			of = append(of, c)
-		}
-	}
-	if len(of) == 0 {
-		t.Fatalf("Setup: %s holds no %s case", corpusPath, kind)
-	}
-	return of
-}
 
 // extract writes one txtar archive of testdata into a directory of its own and
 // returns the directory, which is the target root the load resolves.

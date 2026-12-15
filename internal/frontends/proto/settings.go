@@ -8,9 +8,9 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// Settings are the configuration keys the reader reads, the ones
+// settings are the configuration keys the reader reads, the ones
 // settings.json lists as read by proto.
-type Settings struct {
+type settings struct {
 	Disabled      []vocab.Exemption
 	Plugins       []string
 	ImportPaths   []string
@@ -18,10 +18,10 @@ type Settings struct {
 	Closed        bool
 }
 
-// ParseSettings reads the reader's keys from a configuration document, an
+// parseSettings reads the reader's keys from a configuration document, an
 // absent key taking its default. Every other member is ignored, so the
 // document may hold keys other readers read.
-func ParseSettings(data []byte) (Settings, error) {
+func parseSettings(data []byte) (settings, error) {
 	var doc struct {
 		Exemptions struct {
 			Disabled []vocab.Exemption `json:"disabled"`
@@ -34,13 +34,13 @@ func ParseSettings(data []byte) (Settings, error) {
 		} `json:"proto"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return Settings{}, fmt.Errorf("schema: the configuration document: %w", err)
+		return settings{}, fmt.Errorf("schema: the configuration document: %w", err)
 	}
-	s := Settings{
+	s := settings{
 		Disabled: doc.Exemptions.Disabled, Plugins: doc.Proto.Plugins, ImportPaths: doc.Proto.ImportPaths,
 		VendoredPaths: doc.Proto.VendoredPaths, Closed: doc.Proto.Closed,
 	}
 	return s, nil
 }
 
-func (s *Settings) disabled(class vocab.Exemption) bool { return slices.Contains(s.Disabled, class) }
+func (s *settings) disabled(class vocab.Exemption) bool { return slices.Contains(s.Disabled, class) }

@@ -13,8 +13,8 @@ import (
 
 // intraFuncEmitters is the table of the intra-function group, which is what a pass
 // over a fixture of these kinds computes with.
-func intraFuncEmitters() map[vocab.Code]Emitter {
-	return map[vocab.Code]Emitter{
+func intraFuncEmitters() map[vocab.Code]emitter {
+	return map[vocab.Code]emitter{
 		vocab.UnusedParameter:      unusedParameter,
 		vocab.UnusedReceiver:       unusedReceiver,
 		vocab.UnusedResult:         unusedResult,

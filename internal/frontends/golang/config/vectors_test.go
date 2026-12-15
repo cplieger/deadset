@@ -122,19 +122,9 @@ func runCase(t *testing.T, dir string) {
 }
 
 // readByThisAnalyzer narrows a resolved configuration to what the Go analysis
-// reads: the keys the table says it reads, a per-language value's Go member, and
-// the provenance entries of those keys.
+// reads: the keys the table says it reads and a per-language value's Go member.
 func readByThisAnalyzer(resolved map[string]any) map[string]any {
-	narrowed := narrowSection("", resolved)
-	provenance := map[string]any{}
-	held, _ := resolved["provenance"].(map[string]any)
-	for place, origin := range held {
-		if readByGo(place) {
-			provenance[place] = origin
-		}
-	}
-	narrowed["provenance"] = provenance
-	return narrowed
+	return narrowSection("", resolved)
 }
 
 // narrowSection is the members of one section the Go analysis reads.

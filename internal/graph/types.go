@@ -26,8 +26,8 @@ const version = 1
 type Form uint8
 
 const (
-	// FormText is well-formed Unicode, held as UTF-8.
-	FormText Form = iota
+	// formText is well-formed Unicode, held as UTF-8.
+	formText Form = iota
 	// FormUTF16 is a JS string with a lone surrogate, held as its UTF-16 code
 	// units, big-endian.
 	FormUTF16
@@ -80,7 +80,7 @@ var errString = errors.New("graph: string form")
 
 func (s Str) valid() error {
 	switch s.Form {
-	case FormText:
+	case formText:
 		if !utf8.ValidString(s.Value) {
 			return fmt.Errorf("%w: text is not valid UTF-8", errString)
 		}

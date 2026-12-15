@@ -146,10 +146,10 @@ func identifiers(configurations []load.Configuration) []string {
 	return ids
 }
 
-// packageEmitters is a copy of [Emitters] a test may change. The once rule is
+// packageEmitters is a copy of [emitters] a test may change. The once rule is
 // measured over it: one position carries one finding, so the kinds agree on
 // precedence or a pass over any fixture fails.
-func packageEmitters() map[vocab.Code]Emitter { return maps.Clone(Emitters) }
+func packageEmitters() map[vocab.Code]emitter { return maps.Clone(emitters) }
 
 // fixtures is every one-module archive under testdata, which is every fixture of every
 // kind of this package but the archives of testdata/sections, which hold a consumer.
@@ -195,7 +195,7 @@ const (
 )
 
 // emitters is the table one name stands for.
-func (tb table) emitters() map[vocab.Code]Emitter {
+func (tb table) emitters() map[vocab.Code]emitter {
 	if tb == intraFunctionKinds {
 		return intraFuncEmitters()
 	}
@@ -226,7 +226,7 @@ func analysisOf(t *testing.T, archive string, s setup, tb table) passed {
 // computed runs the part and artifact emitters of one table over in, as
 // [Facts] runs them, and fails the test where the pass refuses a finding,
 // because a refusal is a defect in an emitter rather than an answer.
-func computed(t *testing.T, in *Input, emitters map[vocab.Code]Emitter) passed {
+func computed(t *testing.T, in *Input, emitters map[vocab.Code]emitter) passed {
 	t.Helper()
 
 	found, err := computeOf(in, emitters)
@@ -238,7 +238,7 @@ func computed(t *testing.T, in *Input, emitters map[vocab.Code]Emitter) passed {
 
 // computeOf is the findings the emitters of one table return over in, in
 // the vocabulary's order, with the pass's error.
-func computeOf(in *Input, emitters map[vocab.Code]Emitter) (passed, error) {
+func computeOf(in *Input, emitters map[vocab.Code]emitter) (passed, error) {
 	a, err := newPass(in)
 	if err != nil {
 		return passed{}, err

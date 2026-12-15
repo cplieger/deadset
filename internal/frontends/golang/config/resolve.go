@@ -15,29 +15,11 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// Resolved is a resolved configuration: every setting the Go analysis reads,
-// each with the source that supplied it.
+// Resolved is a resolved configuration: every setting the Go analysis reads.
 type Resolved struct {
-	values     map[vocab.Key]any
-	keyed      map[vocab.Key]map[string]any
-	Provenance Provenance
-	Config     Config
-}
-
-// source is one configuration source a resolution reads: what it supplies and
-// where it came from.
-type source struct {
-	*supplied
-	kind  sourceKind
-	label string
-}
-
-// originOf is the origin a setting at key carries when this source supplies it.
-func (s *source) originOf(key vocab.Key) origin {
-	if s.kind == sourceFlag {
-		return origin{source: sourceFlag, Label: flagLabel(key)}
-	}
-	return origin{source: s.kind, Label: s.label}
+	values map[vocab.Key]any
+	keyed  map[vocab.Key]map[string]any
+	Config Config
 }
 
 // flagLabel names the flag that supplies key.
@@ -47,8 +29,7 @@ func flagLabel(key vocab.Key) string {
 }
 
 // Resolve applies the command-line flags over the repository configuration over
-// the central configuration over each key's default, and records the source of
-// every resolved setting. It returns an [*Error] for a document the closed key
+// the central configuration over each key's default. It returns an [*Error] for a document the closed key
 // list refuses, for a flag supplying a key no option names, and for a
 // resolution no source supplied a required setting for, which for the target
 // kind is every resolution no source supplies one for: it is never inferred.
@@ -58,7 +39,7 @@ func Resolve(in *Inputs) (*Resolved, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &Resolved{values: map[vocab.Key]any{}, keyed: map[vocab.Key]map[string]any{}, Provenance: Provenance{}}
+	r := &Resolved{values: map[vocab.Key]any{}, keyed: map[vocab.Key]map[string]any{}}
 	rows := vocab.ConfigKeys()
 	for i := range rows {
 		row := &rows[i]
@@ -84,8 +65,8 @@ func Resolve(in *Inputs) (*Resolved, error) {
 // readSources reads and checks the sources one resolution carries, in the order
 // they outrank each other, skipping each it does not carry. A flag is checked
 // as the one-setting document it supplies.
-func readSources(in *Inputs) ([]source, error) {
-	var sources []source
+func readSources(in *Inputs) ([]*supplied, error) {
+	var sources []*supplied
 	if len(in.Flags) > 0 {
 		flags, err := flagSource(in.Flags)
 		if err != nil {
@@ -107,22 +88,22 @@ func readSources(in *Inputs) ([]source, error) {
 		if err != nil {
 			return nil, err
 		}
-		sources = append(sources, source{supplied: one, kind: held.kind, label: held.document.Path})
+		sources = append(sources, one)
 	}
 	return sources, nil
 }
 
 // flagSource is the command line as a source: each flag checked as the
 // one-setting document it supplies.
-func flagSource(flags map[vocab.Key][]byte) (source, error) {
-	held := source{supplied: &supplied{values: map[vocab.Key]any{}, keyed: map[vocab.Key]map[string]any{}}, kind: sourceFlag}
+func flagSource(flags map[vocab.Key][]byte) (*supplied, error) {
+	held := &supplied{values: map[vocab.Key]any{}, keyed: map[vocab.Key]map[string]any{}}
 	for _, key := range slices.Sorted(maps.Keys(flags)) {
 		if row, _ := vocab.ConfigKeyOf(key); row.Option == "" {
-			return source{}, unimplemented("the command line", string(key), "no flag supplies it")
+			return nil, unimplemented("the command line", string(key), "no flag supplies it")
 		}
 		one, err := check(nested(key, flags[key]), flagLabel(key))
 		if err != nil {
-			return source{}, err
+			return nil, err
 		}
 		maps.Copy(held.values, one.values)
 	}
@@ -140,13 +121,12 @@ func nested(key vocab.Key, value []byte) []byte {
 }
 
 // resolve assigns one setting the value of the highest-ranked source carrying
-// one, or its default, and records where it came from. It reports false for a
-// setting with no default that no source supplies.
-func (r *Resolved) resolve(row *vocab.ConfigKey, sources []source) bool {
-	for i := range sources {
-		if value, held := sources[i].values[row.Key]; held {
+// one, or its default. It reports false for a setting with no default that no
+// source supplies.
+func (r *Resolved) resolve(row *vocab.ConfigKey, sources []*supplied) bool {
+	for _, s := range sources {
+		if value, held := s.values[row.Key]; held {
 			r.values[row.Key] = value
-			r.Provenance[string(row.Key)] = sources[i].originOf(row.Key)
 			return true
 		}
 	}
@@ -154,7 +134,6 @@ func (r *Resolved) resolve(row *vocab.ConfigKey, sources []source) bool {
 		return false
 	}
 	r.values[row.Key] = defaultOf(row)
-	r.Provenance[string(row.Key)] = origin{source: sourceDefault}
 	return true
 }
 
@@ -165,25 +144,11 @@ func defaultOf(row *vocab.ConfigKey) any {
 }
 
 // resolveKeyed resolves a keyed section one member at a time, so a member only a
-// lower-ranked source names keeps that source's value. A section that resolves
-// empty carries one provenance entry for itself, naming the highest-ranked
-// source that wrote one.
-func (r *Resolved) resolveKeyed(key vocab.Key, sources []source) {
+// lower-ranked source names keeps that source's value.
+func (r *Resolved) resolveKeyed(key vocab.Key, sources []*supplied) {
 	resolved := map[string]any{}
-	r.Provenance[string(key)] = origin{source: sourceDefault}
-	for i := len(sources) - 1; i >= 0; i-- {
-		members, held := sources[i].keyed[key]
-		if !held {
-			continue
-		}
-		r.Provenance[string(key)] = sources[i].originOf(key)
-		for name, value := range members {
-			resolved[name] = value
-			r.Provenance[string(key)+"."+name] = sources[i].originOf(key)
-		}
-	}
-	if len(resolved) > 0 {
-		delete(r.Provenance, string(key))
+	for _, s := range slices.Backward(sources) {
+		maps.Copy(resolved, s.keyed[key])
 	}
 	r.keyed[key] = resolved
 }
@@ -207,9 +172,9 @@ func searched(named string, d Document) string {
 // values, a setting no value is held for reading as its zero value.
 func readConfig(values map[vocab.Key]any, keyed map[vocab.Key]map[string]any) (Config, error) {
 	var (
-		c                                       Config
-		generated, consumerTests, sort, cascade vocab.Choice
-		configurations                          []configurationEntry
+		c                        Config
+		generated, consumerTests vocab.Choice
+		configurations           []configurationEntry
 	)
 	read := func(key vocab.Key, into any) error {
 		value, held := values[key]
@@ -231,16 +196,12 @@ func readConfig(values map[vocab.Key]any, keyed map[vocab.Key]map[string]any) (C
 		read(vocab.KeyRootsPatterns, &c.Roots.Patterns),
 		read(vocab.KeyExemptionsDisabled, &c.Exemptions.Disabled),
 		read(vocab.KeyReportersFormats, &c.Reporters.Formats),
-		read(vocab.KeyReportersSort, &sort),
-		read(vocab.KeyReportersCascade, &cascade),
 		read(vocab.KeyReportersMaxFindings, &c.Reporters.MaxFindings),
 		read(vocab.KeyReportersFailOn, &c.Reporters.FailOn),
 		decodeValue(keyed[vocab.KeySeverity], &c.Severity),
 	)
 	c.Analysis.IncludeGenerated = generated == vocab.AnalysisGeneratedFilesInclude
 	c.Analysis.ConsumerTestsProduction = consumerTests == vocab.AnalysisConsumerTestsProduction
-	c.Reporters.BySize = sort == vocab.ReportersSortSize
-	c.Reporters.CascadeFull = cascade == vocab.ReportersCascadeFull
 	for _, entry := range configurations {
 		if entry.Project == nil {
 			c.Analysis.Platforms = append(c.Analysis.Platforms, entry.Platform)

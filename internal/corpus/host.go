@@ -43,9 +43,9 @@ type Answered struct {
 	Code     int
 }
 
-// HostVersion is the version the host answers the corpus at, so a report is
+// hostVersion is the version the host answers the corpus at, so a report is
 // the same at every build.
-const HostVersion = "0.0.0-devel"
+const hostVersion = "0.0.0-devel"
 
 // InProcess is the host answering an invocation in this program, through
 // the registry's front ends, over the invocation's language alone, as a run
@@ -89,7 +89,7 @@ func analyzeInProcess(ctx context.Context, registry *frontend.Registry, in *Invo
 		}
 	}
 	result, err := run.Analyze(ctx, &run.Request{
-		Resolved: resolved, Scope: declared, FrontEnds: registry, Root: in.Target, Version: HostVersion,
+		Resolved: resolved, Scope: declared, FrontEnds: registry, Root: in.Target, Version: hostVersion,
 	})
 	if err != nil {
 		return nil, err

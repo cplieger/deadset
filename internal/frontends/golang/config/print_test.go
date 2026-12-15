@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -54,7 +53,7 @@ func TestPrintWritesTheKeysTheGoAnalysisReadsInTheTablesOrder(t *testing.T) {
 	raw, _ := printedDocument(t, resolved(t, fromRepository(`{"reporters": {"sort": "size"}, "target": {"kind": "library"}}`)))
 	var want []string
 	for _, row := range vocab.ConfigKeys() {
-		if !strings.Contains(string(row.Key), ".") && row.ReadIn(vocab.Go) {
+		if !strings.Contains(string(row.Key), ".") && row.ReadIn(vocab.Go) && row.Role != vocab.RoleIgnored {
 			want = append(want, string(row.Key))
 		}
 	}
@@ -86,35 +85,6 @@ func TestPrintIsDeterministicAndWritesSeverityCodesAscending(t *testing.T) {
 	}
 }
 
-// provenanceValue is the spelling the Contract declares for a provenance value.
-var provenanceValue = regexp.MustCompile(`^(default|(repository|central|flag): .+)$`)
-
-func TestPrintWritesOneProvenanceEntryPerSetting(t *testing.T) {
-	t.Parallel()
-
-	in := fromRepository(`{"target": {"kind": "library"}, "severity": {"DS1501": "warn"}}`)
-	in.Flags = map[vocab.Key][]byte{vocab.KeyReportersSort: []byte(`"size"`)}
-	_, document := printedDocument(t, resolved(t, in))
-	provenance, _ := document["provenance"].(map[string]any)
-	for path, value := range provenance {
-		if spelled, _ := value.(string); !provenanceValue.MatchString(spelled) {
-			t.Errorf("provenance[%q] = %#v, want the Contract's spelling", path, value)
-		}
-	}
-	for _, row := range vocab.ConfigKeys() {
-		if row.ReadIn(vocab.Go) && row.Role == vocab.RoleSetting {
-			if _, held := provenance[string(row.Key)]; !held {
-				t.Errorf("provenance names no %s, want one entry per setting", row.Key)
-			}
-		}
-	}
-	for path, want := range map[string]string{"reporters.sort": "flag: --sort", "severity.DS1501": "repository: deadset.json"} {
-		if got := provenance[path]; got != want {
-			t.Errorf("provenance[%q] = %#v, want %q", path, got, want)
-		}
-	}
-}
-
 func TestPrintWritesTheCharactersAPageEscapesAsThemselves(t *testing.T) {
 	t.Parallel()
 
@@ -138,8 +108,6 @@ func TestPrintedConfigurationReadsBackAsItself(t *testing.T) {
 	raw, document := printedDocument(t, r)
 	back := resolved(t, fromRepository(string(raw)))
 	rawBack, again := printedDocument(t, back)
-	delete(document, "provenance")
-	delete(again, "provenance")
 	if !reflect.DeepEqual(back.Config, r.Config) || !reflect.DeepEqual(again, document) {
 		t.Errorf("the printed configuration read back prints\n%s\nwant\n%s", rawBack, raw)
 	}

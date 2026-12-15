@@ -122,5 +122,5 @@ func request(in *frontend.Input) (*gorun.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &gorun.Request{Config: resolved.Config, Provenance: resolved.Provenance, Scope: doc, ScopeNamed: len(in.Scope) > 0, RunDir: root}, nil
+	return &gorun.Request{Config: resolved.Config, Scope: doc, ScopeNamed: len(in.Scope) > 0, RunDir: root}, nil
 }

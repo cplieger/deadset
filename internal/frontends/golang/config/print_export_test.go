@@ -14,10 +14,8 @@ import (
 
 // Print writes the resolved configuration, every key the Go analysis reads in
 // the closed key list's order and the members of a keyed section in ascending
-// order, then the provenance object naming where each setting came from, as
-// one indented JSON object ending in a newline. Read back as a repository
-// configuration it resolves to the same configuration: resolution reads past
-// the provenance object.
+// order, as one indented JSON object ending in a newline. Read back as a
+// repository configuration it resolves to the same configuration.
 func (r *Resolved) Print(w io.Writer) error {
 	rows := vocab.ConfigKeys()
 	tree := make(object, 0, len(rows))
@@ -44,12 +42,6 @@ func (r *Resolved) Print(w io.Writer) error {
 			*parent = append(*parent, member{name: name, value: r.values[row.Key]})
 		}
 	}
-	provenance := make(object, 0, len(r.Provenance))
-	for _, path := range slices.Sorted(maps.Keys(r.Provenance)) {
-		provenance = append(provenance, member{name: path, value: r.Provenance[path].String()})
-	}
-	tree = append(tree, member{name: string(vocab.KeyProvenance), value: provenance})
-
 	encoded, err := jsondoc.Encode(tree, "  ")
 	if err != nil {
 		return fmt.Errorf("render the resolved configuration: %w", err)
@@ -99,12 +91,3 @@ func (o object) MarshalJSON() ([]byte, error) {
 }
 
 var _ json.Marshaler = object(nil)
-
-// String renders the origin as the provenance value the Contract declares:
-// default, or the source, a colon, a space and the file or flag.
-func (o origin) String() string {
-	if o.source == sourceDefault {
-		return string(sourceDefault)
-	}
-	return string(o.source) + ": " + o.Label
-}

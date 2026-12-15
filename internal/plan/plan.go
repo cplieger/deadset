@@ -211,8 +211,8 @@ func inScope(in *Input, tree Tree) ([]vocab.Language, error) {
 	return found, nil
 }
 
-// Quoted is languages quoted and joined by commas, as a line names them.
-func Quoted(languages []vocab.Language) string {
+// quoted is languages quoted and joined by commas, as a line names them.
+func quoted(languages []vocab.Language) string {
 	quoted := make([]string, len(languages))
 	for i, language := range languages {
 		quoted[i] = strconv.Quote(string(language))
@@ -253,7 +253,7 @@ func claimed(entries []config.Provider, languages []vocab.Language) error {
 		return nil
 	}
 	return &config.Error{Message: fmt.Sprintf("%s holds no entry claiming %s, in scope for this run: "+
-		"add an entry claiming each, or leave them out of scope", vocab.KeyProvidersAnalyzers, Quoted(unclaimed))}
+		"add an entry claiming each, or leave them out of scope", vocab.KeyProvidersAnalyzers, quoted(unclaimed))}
 }
 
 // readers is an entry for each in-process language in scope: its row's

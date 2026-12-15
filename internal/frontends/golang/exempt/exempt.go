@@ -154,10 +154,10 @@ type RetainedLocal struct {
 	Exemption
 }
 
-// Fact is what one exemption states, with the site left out: this class holds this
+// fact is what one exemption states, with the site left out: this class holds this
 // symbol for this reason while these holders are live. A class that finds the same
-// fact at several sites found it once, and the sweep records it once.
-type Fact struct {
+// fact at several sites found it once, and it is kept once.
+type fact struct {
 	id        inventory.SymbolID
 	class     string
 	detail    string
@@ -165,9 +165,9 @@ type Fact struct {
 	coHolders string
 }
 
-// Fact is the fact the exemption states.
-func (e *Exemption) Fact() Fact {
-	return Fact{id: e.ID, class: e.Class, detail: e.Detail, holder: e.Holder, coHolders: joinedIDs(e.CoHolders)}
+// stated is the fact the exemption states.
+func (e *Exemption) stated() fact {
+	return fact{id: e.ID, class: e.Class, detail: e.Detail, holder: e.Holder, coHolders: joinedIDs(e.CoHolders)}
 }
 
 // joinedIDs spells a list of identifiers as one comparable value.
@@ -426,11 +426,11 @@ func testDeclarations(symbols []inventory.Symbol) map[inventory.SymbolID]bool {
 // order given, which after the sort by evidence is the one at the earliest
 // rendered site.
 func firstPerFact(found []Exemption) []Exemption {
-	seen := make(map[Fact]bool, len(found))
+	seen := make(map[fact]bool, len(found))
 	kept := found[:0]
 	for ix := range found {
 		e := &found[ix]
-		stated := e.Fact()
+		stated := e.stated()
 		if seen[stated] {
 			continue
 		}

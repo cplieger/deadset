@@ -12,9 +12,9 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// ErrIncomplete is the error of every refused transfer: the run fails with
+// errIncomplete is the error of every refused transfer: the run fails with
 // frontend-failed naming the front end and the record.
-var ErrIncomplete = errors.New("incomplete graph")
+var errIncomplete = errors.New("incomplete graph")
 
 // maxID is one past the last local id or string index, and the largest count
 // graph.schema.json's count admits, so a fragment's counts fit its complete record.
@@ -100,7 +100,7 @@ func NewBuilder(frontEnd string, fold func(*Built) error) *Builder {
 
 func (b *Builder) refuse(record, format string, args ...any) error {
 	if b.err == nil {
-		b.err = fmt.Errorf("%w: front end %s: %s record: %s", ErrIncomplete, b.frontEnd, record, fmt.Sprintf(format, args...))
+		b.err = fmt.Errorf("%w: front end %s: %s record: %s", errIncomplete, b.frontEnd, record, fmt.Sprintf(format, args...))
 	}
 	return b.err
 }
@@ -642,7 +642,7 @@ var conditions = map[string][]Predicate{
 // in any order, or why a DS1103 candidate names no target; else the empty string.
 func conditionShape(code Str, c *Candidate, names []Str) string {
 	want, ok := conditions[code.Value]
-	if !ok || code.Form != FormText {
+	if !ok || code.Form != formText {
 		return fmt.Sprintf("code %q is no front end's candidate", code.Value)
 	}
 	if !slices.EqualFunc(sortedConjunction(c.Condition), sortedConjunction(want), func(x, y Predicate) bool {

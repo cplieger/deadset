@@ -43,7 +43,7 @@ func TestASchemaFileNameOfEveryClassIsReadAsTheFileNamesIt(t *testing.T) {
 				"plain.proto": "syntax = \"proto3\";\npackage v1;\n\nmessage Kept {}\n",
 				class.name: "syntax = \"proto3\";\npackage v1;\n\n// deadset:ignore DS1801 -- bound to nothing\n\n" +
 					"message Hidden {\n  int32 n = 1; // deadset:ignore DS1802\n}\n",
-			}, Settings{})
+			}, settings{})
 			want := make([]string, len(schemaFileMarks))
 			for i, line := range schemaFileMarks {
 				want[i] = strings.Replace(line, "FILE", class.name, 1)

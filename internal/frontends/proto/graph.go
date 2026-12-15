@@ -33,7 +33,7 @@ var namespaceOf = map[string]string{
 
 // Emit writes the reading's graph to sink: one fragment per schema file
 // that compiled, in path order, then the coverage, its notes and End.
-func (res *Result) Emit(sink graph.Sink) error {
+func (res *readResult) Emit(sink graph.Sink) error {
 	r := res.reading
 	var files []*schemaFile
 	for _, f := range r.files {

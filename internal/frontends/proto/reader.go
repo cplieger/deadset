@@ -1,6 +1,6 @@
 // Package schema is deadset's schema reader, the analysis of the schema
 // languages of languages.json, as grammar/analysis/schemas.md states it:
-// [Read] reads every Protocol Buffers file of a target, and [Result.Emit]
+// [readTarget] reads every Protocol Buffers file of a target, and [readResult.Emit]
 // writes its graph, one node per declaration, for the core to decide against
 // the bindings of the code front ends.
 package schema
@@ -20,8 +20,8 @@ import (
 // names.
 const Name = "deadset-proto"
 
-// Input is one reading of a target.
-type Input struct {
+// readInput is one reading of a target.
+type readInput struct {
 	// Target is the target root, absolute; every file is read inside it.
 	Target string
 
@@ -29,20 +29,20 @@ type Input struct {
 	// whether the run reads a plugin's output.
 	Analyzed []vocab.Language
 
-	Settings Settings
+	Settings settings
 }
 
-// Result is what one reading read.
-type Result struct {
+// readResult is what one reading read.
+type readResult struct {
 	// reading is the reading [Result.Emit] writes the graph of.
 	reading *reading
 }
 
-// Read reads every schema file of the target. A target holding no schema file
+// readTarget reads every schema file of the target. A target holding no schema file
 // and a directory proto.import_paths names that does not exist are each a
 // setup failure of the host's failure vocabulary, a malformed directive a
 // [*suppress.MalformedError], and any other error a failure to read the tree.
-func Read(ctx context.Context, in *Input) (*Result, error) {
+func readTarget(ctx context.Context, in *readInput) (*readResult, error) {
 	root, openErr := os.OpenRoot(in.Target)
 	if openErr != nil {
 		return nil, fmt.Errorf("schema: %w", openErr)
@@ -71,5 +71,5 @@ func Read(ctx context.Context, in *Input) (*Result, error) {
 		return nil, err
 	}
 	slices.SortStableFunc(r.notes, func(a, b report.Note) int { return strings.Compare(a.Path, b.Path) })
-	return &Result{reading: r}, nil
+	return &readResult{reading: r}, nil
 }

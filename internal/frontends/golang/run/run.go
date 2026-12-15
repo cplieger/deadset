@@ -26,8 +26,6 @@ import (
 
 // Request is what a verb asks one analysis for, with the flags already resolved.
 type Request struct {
-	Provenance config.Provenance
-
 	// RunDir is the absolute directory the run was invoked from, which every path
 	// a report names is relative to.
 	RunDir string

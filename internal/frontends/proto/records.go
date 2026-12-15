@@ -77,9 +77,9 @@ type bufDoc struct {
 	err error
 }
 
-// reading is one [Read] in progress.
+// reading is one [readTarget] in progress.
 type reading struct {
-	in   *Input
+	in   *readInput
 	tree fs.FS
 	// built is tree less the schema files no buf module builds, which the
 	// import roots are read from.

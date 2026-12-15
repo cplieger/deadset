@@ -45,8 +45,8 @@ type OneofPart uint8
 
 // The parts of a oneof member.
 const (
-	NotOneof     OneofPart = iota // no part of a oneof member
-	OneofWrapper                  // the member's wrapper type
+	notOneof     OneofPart = iota // no part of a oneof member
+	oneofWrapper                  // the member's wrapper type
 	oneofField                    // the wrapper's one field
 	oneofCase                     // the member's case constant
 )
@@ -221,7 +221,7 @@ func bind(rs *resolve.Resolver, p *packages.Package, f *ast.File, g *Generated, 
 // consumer publishes obj as standing for the schema declaration fragment of pkg,
 // of the boundary namespace ns.
 func (b *binder) consumer(obj types.Object, ns, schemaFile, pkg, fragment string) {
-	b.identity(consumerRole, NotOneof, obj, ns, schemaFile, pkg, fragment)
+	b.identity(consumerRole, notOneof, obj, ns, schemaFile, pkg, fragment)
 }
 
 // identity publishes obj in role, as part of a oneof member or not, as standing
@@ -450,7 +450,7 @@ func (b *binder) message(d *fileDescriptor, obj *types.TypeName, fragment string
 	methods := types.NewMethodSet(types.NewPointer(obj.Type()))
 	for i := range structure.NumFields() {
 		if at, ok := member(structure.Tag(i)); ok {
-			b.field(d, obj, methods, structure.Field(i), at, NotOneof)
+			b.field(d, obj, methods, structure.Field(i), at, notOneof)
 		}
 	}
 	for _, o := range oneofsOf(obj) {
@@ -465,7 +465,7 @@ func (b *binder) message(d *fileDescriptor, obj *types.TypeName, fragment string
 // oneofMember publishes one oneof member of message obj as the schema member at:
 // its wrapper type, the wrapper's field with its accessors, and its case constant.
 func (b *binder) oneofMember(d *fileDescriptor, obj *types.TypeName, methods *types.MethodSet, m oneofMember, at string) {
-	b.identity(consumerRole, OneofWrapper, m.wrapper, nsField, d.name, d.pkg, at)
+	b.identity(consumerRole, oneofWrapper, m.wrapper, nsField, d.name, d.pkg, at)
 	b.field(d, obj, methods, m.field, at, oneofField)
 	if m.caseConst != nil {
 		b.identity(consumerRole, oneofCase, m.caseConst, nsField, d.name, d.pkg, at)
@@ -698,7 +698,7 @@ func (b *binder) registrations(names []string) {
 		if service := r.pkg + "." + r.service; !bound[service] {
 			bound[service] = true
 			for _, name := range names {
-				b.identity(Registration, NotOneof, b.inFile(strings.ReplaceAll(name, "<Svc>", r.service)), nsService, schemaFile, r.pkg, r.service)
+				b.identity(Registration, notOneof, b.inFile(strings.ReplaceAll(name, "<Svc>", r.service)), nsService, schemaFile, r.pkg, r.service)
 			}
 		}
 	}
@@ -743,7 +743,7 @@ func (b *binder) rpcMethod(role bindingRole, obj types.Object, schemaFile string
 	}
 	for method := range iface.ExplicitMethods() {
 		if method.Name() == r.method {
-			b.identity(role, NotOneof, method, nsRPC, schemaFile, r.pkg, r.service+"."+r.method)
+			b.identity(role, notOneof, method, nsRPC, schemaFile, r.pkg, r.service+"."+r.method)
 		}
 	}
 }

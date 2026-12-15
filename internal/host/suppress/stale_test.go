@@ -19,7 +19,7 @@ func TestStaleSitesGroupByMechanismAndSite(t *testing.T) {
 		{Code: "DS1803", Mechanism: Inline, Site: a},
 		{Code: "DS1804", Mechanism: Ignore, Site: a},
 	}
-	sites := StaleSites(records)
+	sites := staleSites(records)
 	if len(sites) != 3 || len(sites[0]) != 2 || sites[0][1].Code != "DS1803" || sites[1][0].Code != "DS1802" || sites[2][0].Code != "DS1804" {
 		t.Errorf("StaleSites = %+v, want the two inline records together, then each ignore record alone", sites)
 	}
@@ -48,7 +48,7 @@ func TestStaleMessageNamesWhatTheDeclarationReports(t *testing.T) {
 		{Code: vocab.StaleSuppression, Confidence: vocab.Certain},
 	}
 	held := []Finding{
-		{Code: "DS1802", Decl: "a.proto:4:3", Confidence: vocab.Probable, Withheld: WithheldByTypeError},
+		{Code: "DS1802", Decl: "a.proto:4:3", Confidence: vocab.Probable, Withheld: withheldByTypeError},
 	}
 	for _, c := range []struct {
 		name  string
@@ -105,7 +105,7 @@ func TestStaleMessageNamesTheRecordThatMatchesAFindingBeside(t *testing.T) {
 	if want := []Verdict{stale, effective, effective, effective, dormant}; !slices.Equal(ledger.Verdicts, want) {
 		t.Fatalf("Decide = %v, want %v", ledger.Verdicts, want)
 	}
-	sites := StaleSites(StaleRecords(records, ledger))
+	sites := staleSites(StaleRecords(records, ledger))
 	want := "inline directive for DS1002 on R matches no current finding, and its declaration reports " +
 		"DS1001 at certain, withheld by an inline directive; DS1101 at certain, withheld by an ignore entry; " +
 		"DS1102 at certain, withheld by a baseline row; DS1104 at certain, withheld by severity allow; and DS1301 at possible"

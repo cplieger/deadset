@@ -1,7 +1,7 @@
 // Package report is the deadset report document as Go values, generated from
 // contract/report.schema.json and contract/finding.schema.json, and the rules
 // every product applies to it: [Decode] and [Encode], which refuse what the
-// schemas refuse; [Order], the canonical order of every array; the counts of
+// schemas refuse; [order], the canonical order of every array; the counts of
 // [Totals]; [Cap]; and the [Build] an analyzer assembles its report with.
 package report
 

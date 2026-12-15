@@ -34,13 +34,13 @@ type Provenance struct {
 	Version  string
 }
 
-// Fixpoint runs the rounds of a baseline write: the first reads no row, each
+// fixpoint runs the rounds of a baseline write: the first reads no row, each
 // later one reads back the rows recorded so far. A round answers the rows it
 // records, in report order, and the rows it reports stale. Each round appends
 // the rows not already held and not removed earlier, and removes the stale
 // ones, and the write ends with the first round that records and removes
 // nothing, so N distinct rows end within 2N + 1 rounds.
-func Fixpoint(round func(read []Recorded) (recorded, stale []Recorded, err error)) ([]Recorded, error) {
+func fixpoint(round func(read []Recorded) (recorded, stale []Recorded, err error)) ([]Recorded, error) {
 	rows := []Recorded{}
 	removed := map[Recorded]bool{}
 	for {
