@@ -27,6 +27,8 @@ go install github.com/cplieger/deadset-go/v2/cmd/deadset-go@latest
 npm install --global @cplieger/deadset-ts
 ```
 
+To install a dev tag built from this repository instead, see [Installing a dev tag](docs/install-dev.md).
+
 ## Usage
 
 Install the analyzer for each language your repository holds, so `deadset-go` or `deadset-ts` is on your `PATH`. Then create a `deadset.json` at the root that names the target kind, `application` or `library`, and run `analyze` there:
