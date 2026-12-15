@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,34 +75,177 @@ func TestAChangedFindingAdvertisesItsWholeComponent(t *testing.T) {
 	}
 	before := map[string]any{"findings": []any{finding("a", "c-1", "certain"), finding("bb", "c-1", "certain"), finding("ccc", "c-2", "certain")}}
 	after := map[string]any{"findings": []any{finding("a", "c-1", "probable"), finding("bb", "c-1", "certain"), finding("ccc", "c-2", "certain")}}
-	if units := changedUnits("defaults", "t", before, before); len(units) != 0 {
+	if units := changedUnits("defaults", "t", before, before, nil); len(units) != 0 {
 		t.Fatalf("units %v, want none for identical reports", units)
 	}
-	units := changedUnits("defaults", "t", before, after)
+	units := changedUnits("defaults", "t", before, after, nil)
 	if len(units) != 1 || units[0].component != "c-1" || units[0].refs() != "a,bb" {
 		t.Fatalf("units %v, want c-1 with a and bb", units)
 	}
 }
 
-func TestDeleteSpansRemovesFromTheLastUpAndAWholeFile(t *testing.T) {
+// deleteIn writes files into a fresh directory, deletes the findings'
+// subjects there, and returns the error and what is left of each file.
+func deleteIn(t *testing.T, files map[string]string, findings ...map[string]any) (map[string]string, error) {
+	t.Helper()
 	dir := t.TempDir()
-	file := filepath.Join(dir, "a.txt")
-	write(t, file, "1\n2\n3\n4\n5\n")
-	if err := deleteSpans(file, [][2]int{{2, 2}, {4, 5}}); err != nil {
+	for name, content := range files {
+		write(t, filepath.Join(dir, name), content)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(file); string(data) != "1\n3\n" {
-		t.Fatalf("left %q, want 1 and 3", data)
+	defer root.Close()
+	err = deleteUnit(root, findings)
+	left := map[string]string{}
+	for name := range files {
+		if data, readErr := os.ReadFile(filepath.Join(dir, name)); readErr == nil {
+			left[name] = string(data)
+		}
 	}
-	if err := deleteSpans(file, [][2]int{{1, 2}}); err != nil {
+	return left, err
+}
+
+func subjectAt(path string, line, column, end int) map[string]any {
+	return map[string]any{
+		"symbol":   map[string]any{"ref": fmt.Sprintf("%s:%d", path, line)},
+		"position": map[string]any{"path": path, "line": json.Number(strconv.Itoa(line)), "column": json.Number(strconv.Itoa(column)), "end_line": json.Number(strconv.Itoa(end))},
+	}
+}
+
+// A Go subject goes by its declaration, so a neighbour on the same line, a
+// grouped spec and a struct field each go alone.
+func TestDeleteUnitRemovesExactlyTheGoDeclarationsNamed(t *testing.T) {
+	src := "package p\n\nimport \"strings\"\n\nfunc A() {}; func B() string { return strings.ToUpper(\"b\") }\n\nvar (\n\tX = 1\n\tY = 2\n)\n\ntype T struct {\n\tKept int\n\tGone int // a comment\n}\n"
+	left, err := deleteIn(t, map[string]string{"p.go": src}, subjectAt("p.go", 5, 19, 5), subjectAt("p.go", 9, 2, 9), subjectAt("p.go", 14, 2, 14))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Fatalf("stat %v, want the file removed", err)
+	got := left["p.go"]
+	for _, kept := range []string{"func A() {}", "X = 1", "Kept int"} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("left %q, want %q kept", got, kept)
+		}
 	}
-	write(t, file, "1\n2\n")
-	if err := deleteSpans(file, [][2]int{{2, 3}}); err == nil || !strings.Contains(err.Error(), "has 2 lines") {
-		t.Fatalf("err %v, want a span past the file's end refused", err)
+	for _, gone := range []string{"func B", "Y = 2", "Gone", "strings"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("left %q, want %q gone", got, gone)
+		}
+	}
+	left, err = deleteIn(t, map[string]string{"p.go": src}, subjectAt("p.go", 8, 2, 8), subjectAt("p.go", 9, 2, 9))
+	if err != nil || strings.Contains(left["p.go"], "var") {
+		t.Fatalf("left %q, %v, want the whole group gone", left["p.go"], err)
+	}
+}
+
+// A file subject holding a member subject removes the file; a span past the
+// end, a position naming no declaration, one name of several and a shared
+// line of another language judge nothing.
+func TestDeleteUnitMergesNestedSpansAndRefusesWhatItCannotEditExactly(t *testing.T) {
+	left, err := deleteIn(t, map[string]string{"a.ts": "export const a = 1;\nexport function f() {}\n"}, subjectAt("a.ts", 2, 17, 2), subjectAt("a.ts", 1, 1, 2))
+	if err != nil || len(left) != 0 {
+		t.Fatalf("left %v, %v, want the file removed", left, err)
+	}
+	left, err = deleteIn(t, map[string]string{"a.ts": "const a = 1;\nexport function f() {\n}\nconst b = 2;\n"}, subjectAt("a.ts", 2, 17, 3), subjectAt("a.ts", 3, 1, 3))
+	if err != nil || left["a.ts"] != "const a = 1;\nconst b = 2;\n" {
+		t.Fatalf("left %q, %v, want the overlapping spans merged", left["a.ts"], err)
+	}
+	for name, c := range map[string]struct {
+		file    map[string]string
+		finding map[string]any
+	}{
+		"past the end":         {map[string]string{"a.ts": "x\n"}, subjectAt("a.ts", 1, 1, 3)},
+		"no declaration":       {map[string]string{"p.go": "package p\n\nfunc A() {}\n"}, subjectAt("p.go", 3, 1, 3)},
+		"one of several names": {map[string]string{"p.go": "package p\n\nvar X, Y = 1, 2\n"}, subjectAt("p.go", 3, 5, 3)},
+		"shared line":          {map[string]string{"a.ts": "const a = 1; export function f() {}\nconst b = 2;\n"}, subjectAt("a.ts", 1, 21, 1)},
+		"outside the target":   {map[string]string{"a.ts": "x\n"}, subjectAt("../a.ts", 1, 1, 1)},
+	} {
+		if _, err := deleteIn(t, c.file, c.finding); !errors.Is(err, errNoEdit) {
+			t.Errorf("%s: err %v, want no exact edit", name, err)
+		}
+	}
+}
+
+// A copy keeps a link inside the tree and refuses one that leaves it.
+func TestCopyTreeRefusesALinkOutOfTheTree(t *testing.T) {
+	from := t.TempDir()
+	write(t, filepath.Join(from, "a.txt"), "a")
+	if err := os.Symlink("a.txt", filepath.Join(from, "inside")); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyTree(context.Background(), from, filepath.Join(t.TempDir(), "copy")); err != nil {
+		t.Fatalf("copy with an inward link: %v", err)
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(from, "outside")); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyTree(context.Background(), from, filepath.Join(t.TempDir(), "copy")); !errors.Is(err, errOutwardLink) {
+		t.Fatalf("err %v, want the outward link refused", err)
+	}
+}
+
+// A tree with a link out of it, and a tree whose only check fails unmodified,
+// leave their unit unjudged, which fails the oracle.
+func TestAnUnjudgedUnitFailsTheOracle(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the go tool")
+	}
+	linked := seedOracle(t, "chain")
+	if err := os.Symlink(t.TempDir(), filepath.Join(linked, "tree", "out")); err != nil {
+		t.Fatal(err)
+	}
+	broken := seedOracle(t, "chain")
+	write(t, filepath.Join(broken, "tree", "broken.go"), "package main\n\nvar _ int = \"no\"\n")
+	for name, out := range map[string]string{"outward link": linked, "failing control": broken} {
+		results, err := runOracle(context.Background(), out, []string{"trio"})
+		if err != nil || len(results) != 1 || results[0].verdict != verdictUnjudged {
+			t.Fatalf("%s: results %v, err %v, want one unjudged unit", name, results, err)
+		}
+	}
+}
+
+// A capped report's unit is completed from the full leg's report, and is
+// unjudged where no report lists every member.
+func TestACappedUnitTakesItsMembersFromTheFullLeg(t *testing.T) {
+	member := func(ref string) map[string]any {
+		return map[string]any{
+			"symbol": map[string]any{"ref": ref}, "fixability": fixabilityDeletable, "configurations": []any{"linux-amd64"},
+			"component": map[string]any{"id": "deadset/c-1", "symbol_count": json.Number("2")},
+		}
+	}
+	capped := map[string]any{"findings": []any{member("a")}}
+	full := map[string]any{"findings": []any{member("a"), member("b")}}
+	none := map[string]any{"findings": []any{}}
+	if units := changedUnits("cap1", "t", none, capped, full); len(units) != 1 || units[0].refs() != "a,b" || units[0].missing != "" {
+		t.Fatalf("units %+v, want one unit of a and b", units)
+	}
+	if units := changedUnits("cap1", "t", none, capped, nil); len(units) != 1 || units[0].missing == "" {
+		t.Fatalf("units %+v, want one unit missing a member", units)
+	}
+}
+
+// A unit held in a configuration other than the native build vets the
+// module under it, and two legs giving one edit judge it once.
+func TestConfigurationsReplayAndOneEditJudgesOnce(t *testing.T) {
+	commands := goCommands(".", []configuration{{ID: "linux-amd64", OS: "linux", Arch: "amd64"}, {ID: "windows-amd64", OS: "windows", Arch: "amd64"}})
+	if len(commands) != 4 || commands[3].name != "go vet windows-amd64" || !slices.Contains(commands[3].env, "GOOS=windows") {
+		t.Fatalf("commands %+v, want the windows vet added", commands)
+	}
+	u := unit{target: "t", findings: []map[string]any{subjectAt("a.go", 1, 6, 1)}}
+	v := unit{target: "t", leg: "possible", findings: []map[string]any{subjectAt("a.go", 1, 6, 1)}}
+	if u.edit() != v.edit() {
+		t.Fatalf("edits %q and %q, want one", u.edit(), v.edit())
+	}
+}
+
+// An npm package runs only the scripts its package.json names.
+func TestNpmCommandsRunOnlyTheNamedScripts(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "package.json"), `{"scripts": {"test": "node test.js"}}`)
+	commands, err := npmCommands(filepath.Join(dir, "package.json"), ".")
+	if err != nil || len(commands) != 1 || commands[0].name != "npm test" {
+		t.Fatalf("commands %+v, %v, want npm test alone", commands, err)
 	}
 }
 

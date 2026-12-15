@@ -6,7 +6,7 @@
       "position": {
         "path": "main.go",
         "line": 5,
-        "column": 1,
+        "column": 6,
         "end_line": 5
       },
       "symbol": {
@@ -17,9 +17,13 @@
       "confidence": "certain",
       "component": {
         "id": "c-1",
-        "root": true
+        "root": true,
+        "symbol_count": 3
       },
-      "fixability": "deletable"
+      "fixability": "deletable",
+      "configurations": [
+        "linux-amd64"
+      ]
     },
     {
       "code": "DS1001",
@@ -27,7 +31,7 @@
       "position": {
         "path": "main.go",
         "line": 7,
-        "column": 1,
+        "column": 6,
         "end_line": 7
       },
       "symbol": {
@@ -38,9 +42,13 @@
       "confidence": "certain",
       "component": {
         "id": "c-1",
-        "root": true
+        "root": true,
+        "symbol_count": 3
       },
-      "fixability": "deletable"
+      "fixability": "deletable",
+      "configurations": [
+        "linux-amd64"
+      ]
     },
     {
       "code": "DS1001",
@@ -48,7 +56,7 @@
       "position": {
         "path": "main.go",
         "line": 9,
-        "column": 1,
+        "column": 6,
         "end_line": 9
       },
       "symbol": {
@@ -59,9 +67,21 @@
       "confidence": "certain",
       "component": {
         "id": "c-1",
-        "root": false
+        "root": false,
+        "symbol_count": 3
       },
-      "fixability": "deletable"
+      "fixability": "deletable",
+      "configurations": [
+        "linux-amd64"
+      ]
+    }
+  ],
+  "configurations": [
+    {
+      "id": "linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "tags": []
     }
   ]
 }

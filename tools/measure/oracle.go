@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -13,8 +14,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"golang.org/x/tools/imports"
 )
 
 // fixabilityDeletable is the fixability of a finding whose subject the report
@@ -45,6 +44,10 @@ const (
 	allPackages = "./..."
 )
 
+// fullLeg is the leg whose head report lists every member of a component the
+// other legs may leave out: no cap, and the lowest minimum confidence.
+const fullLeg = "possible"
+
 // targetTree is where run.sh recorded a target's analyzed tree: the tree to
 // copy, the target's path inside it (report paths are relative to it), and
 // whether it runs as a corpus fixture or a repository.
@@ -65,10 +68,21 @@ func readTargetTree(dir string) (*targetTree, error) {
 }
 
 // unit is one advertised deletion: every deletable finding of one component
-// of the head's report, its joint deletions among them.
+// of the head's report, its joint deletions among them, and the build
+// configurations those findings hold in. missing names why the reports do
+// not list every member of the component, empty where they do.
 type unit struct {
-	leg, target, component string
-	findings               []map[string]any
+	leg, target, component, missing string
+	findings                        []map[string]any
+	configurations                  []configuration
+}
+
+// configuration is one build configuration of a report.
+type configuration struct {
+	ID   string   `json:"id"`
+	OS   string   `json:"os"`
+	Arch string   `json:"arch"`
+	Tags []string `json:"tags"`
 }
 
 func (u *unit) refs() string {
@@ -80,25 +94,118 @@ func (u *unit) refs() string {
 	return strings.Join(refs, ",")
 }
 
+// edit is the unit's identity for judging once: the subjects it deletes, by
+// file and position, and the configurations it is checked under.
+func (u *unit) edit() string {
+	parts := make([]string, 0, len(u.findings)+len(u.configurations))
+	for _, f := range u.findings {
+		pos := asObject(f["position"])
+		parts = append(parts, fmt.Sprintf("%v:%v:%v-%v", field(pos, "path"), field(pos, "line"), field(pos, "column"), field(pos, "end_line")))
+	}
+	slices.Sort(parts)
+	for _, c := range u.configurations {
+		parts = append(parts, "@"+c.ID)
+	}
+	return u.target + " " + strings.Join(parts, " ")
+}
+
 // changedUnits is, for one leg and target, each component of the head's
 // report holding a deletable finding that no finding of the side against
 // matches field for field: a new finding, or one whose membership,
-// fixability, confidence or component changed.
-func changedUnits(leg, target string, before, after map[string]any) []unit {
-	head := objects(after["findings"])
+// fixability, confidence or component changed. Each unit holds every member
+// the head lists, from full (the full leg's head report, nil where absent)
+// where after leaves members out.
+func changedUnits(leg, target string, before, after, full map[string]any) []unit {
 	var units []unit
-	for _, id := range changedComponents(objects(before["findings"]), head) {
-		u := unit{leg: leg, target: target, component: id}
-		for _, f := range head {
-			if componentOf(f) == id && f["fixability"] == fixabilityDeletable {
-				u.findings = append(u.findings, f)
-			}
-		}
-		if len(u.findings) > 0 {
+	for _, id := range changedComponents(objects(before["findings"]), objects(after["findings"])) {
+		u := completeUnit(leg, target, id, after, full)
+		if len(u.findings) > 0 || u.missing != "" {
 			units = append(units, u)
 		}
 	}
 	return units
+}
+
+// completeUnit is component id of report as a unit, read from full instead
+// where report lists fewer members than the component counts.
+func completeUnit(leg, target, id string, report, full map[string]any) unit {
+	u := unit{leg: leg, target: target, component: id}
+	members, count := componentMembers(report, id)
+	if len(members) != count && full != nil {
+		if fullID, ok := sameComponent(members, full); ok {
+			report = full
+			members, count = componentMembers(full, fullID)
+		}
+	}
+	if len(members) != count {
+		u.missing = fmt.Sprintf("the reports list %d of the %d members of component %s", len(members), count, id)
+	}
+	for _, f := range members {
+		if f["fixability"] == fixabilityDeletable {
+			u.findings = append(u.findings, f)
+		}
+	}
+	u.configurations = configurationsOf(report, u.findings)
+	return u
+}
+
+// sameComponent is the id full gives the component one of members is in.
+func sameComponent(members []map[string]any, full map[string]any) (string, bool) {
+	refs := map[any]bool{}
+	for _, f := range members {
+		refs[field(asObject(f["symbol"]), "ref")] = true
+	}
+	for _, f := range objects(full["findings"]) {
+		if refs[field(asObject(f["symbol"]), "ref")] {
+			return componentOf(f), true
+		}
+	}
+	return "", false
+}
+
+// configurationsOf is, in id order, each configuration of report some of
+// findings holds in.
+func configurationsOf(report map[string]any, findings []map[string]any) []configuration {
+	configs := map[string]configuration{}
+	for _, c := range objects(report["configurations"]) {
+		var one configuration
+		if data, err := json.Marshal(c); err == nil && json.Unmarshal(data, &one) == nil {
+			configs[one.ID] = one
+		}
+	}
+	held := map[string]configuration{}
+	for _, f := range findings {
+		list, _ := f["configurations"].([]any)
+		for _, c := range list {
+			if id, ok := c.(string); ok {
+				held[id] = configs[id]
+			}
+		}
+	}
+	out := make([]configuration, 0, len(held))
+	for _, id := range slices.Sorted(maps.Keys(held)) {
+		out = append(out, held[id])
+	}
+	return out
+}
+
+// componentMembers is every finding of component id in report, and the
+// member count the component states (the members' count where none does).
+func componentMembers(report map[string]any, id string) (members []map[string]any, count int) {
+	count = -1
+	for _, f := range objects(report["findings"]) {
+		if componentOf(f) != id {
+			continue
+		}
+		members = append(members, f)
+		if n := lineOf(field(asObject(f["component"]), "symbol_count")); n > 0 {
+			count = n
+		}
+	}
+	if count < 0 {
+		count = len(members)
+	}
+	return members, count
 }
 
 // changedComponents is, sorted once each, the component of every finding of
@@ -129,177 +236,36 @@ type oracleResult struct {
 	unit    unit
 }
 
-// judgeUnit deletes the unit in a scratch copy of the tree and runs every
-// check command the copy holds; a command that passes on an unmodified copy
-// and fails with the unit deleted makes the unit a false dead. control holds
-// whether each command passes unmodified, by its directory and name, filled
-// on first use.
-func judgeUnit(ctx context.Context, tree *targetTree, u *unit, control map[string]bool) (oracleResult, error) {
-	scratch, err := os.MkdirTemp("", "measure-oracle-")
-	if err != nil {
-		return oracleResult{}, err
-	}
-	defer os.RemoveAll(scratch)
-	copyRoot := filepath.Join(scratch, "tree")
-	err = copyTree(ctx, tree.root, copyRoot)
-	if err != nil {
-		return oracleResult{}, err
-	}
-	if err = deleteUnit(filepath.Join(copyRoot, tree.target), u.findings); err != nil {
-		return oracleResult{unit: *u, verdict: verdictUnjudged, detail: err.Error()}, nil
-	}
-	checks, err := checkCommands(copyRoot)
-	if err != nil {
-		return oracleResult{}, err
-	}
-	var judged int
-	for _, c := range checks {
-		key := c.rel + " " + c.name
-		passes, seen := control[key]
-		if !seen {
-			passes, err = controlPasses(ctx, tree.root, c)
-			if err != nil {
-				return oracleResult{}, err
-			}
-			control[key] = passes
-		}
-		if !passes {
-			continue
-		}
-		judged++
-		if out, runErr := c.run(ctx, filepath.Join(copyRoot, c.rel)); runErr != nil {
-			return oracleResult{unit: *u, verdict: verdictFalseDead, detail: fmt.Sprintf("%s in %s: %v\n%s", c.name, c.rel, runErr, tail(out, 20))}, nil
-		}
-	}
-	if judged == 0 {
-		return oracleResult{unit: *u, verdict: verdictUnjudged, detail: "no check command passes on the unmodified tree"}, nil
-	}
-	return oracleResult{unit: *u, verdict: verdictPass, detail: fmt.Sprintf("%d check commands", judged)}, nil
-}
-
-// controlPasses runs one check command on its own unmodified copy of the tree,
-// since a command may write into the tree it runs in.
-func controlPasses(ctx context.Context, root string, c checkCommand) (bool, error) {
-	scratch, err := os.MkdirTemp("", "measure-oracle-control-")
-	if err != nil {
-		return false, err
-	}
-	defer os.RemoveAll(scratch)
-	copyRoot := filepath.Join(scratch, "tree")
-	err = copyTree(ctx, root, copyRoot)
-	if err != nil {
-		return false, err
-	}
-	_, runErr := c.run(ctx, filepath.Join(copyRoot, c.rel))
-	return runErr == nil, nil
-}
-
-func copyTree(ctx context.Context, from, to string) error {
-	if out, err := exec.CommandContext(ctx, "cp", "-a", from, to).CombinedOutput(); err != nil {
-		return fmt.Errorf("cp -a %s: %w: %s", from, err, out)
-	}
-	return nil
-}
-
-func tail(out []byte, n int) string {
-	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
-	return strings.Join(lines[max(0, len(lines)-n):], "\n")
-}
-
-// deleteUnit removes each finding's declaration lines, position.line through
-// position.end_line, from its file below target, the lines of each file
-// removed from the last up, then drops the imports a removal left unused in
-// each Go file. A finding whose file is the whole subject (its span covers
-// every line) removes the file.
-func deleteUnit(target string, findings []map[string]any) error {
-	spans := map[string][][2]int{}
-	for _, f := range findings {
-		pos := asObject(f["position"])
-		path, _ := field(pos, "path").(string)
-		line, end := lineOf(field(pos, "line")), lineOf(field(pos, "end_line"))
-		if path == "" || line < 1 {
-			return fmt.Errorf("a finding of %s names no position", field(asObject(f["symbol"]), "ref"))
-		}
-		spans[path] = append(spans[path], [2]int{line, max(end, line)})
-	}
-	for _, path := range slices.Sorted(maps.Keys(spans)) {
-		if err := deleteSpans(filepath.Join(target, filepath.FromSlash(path)), spans[path]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// lineOf is a report's line number, decoded as a json.Number; zero where the
-// value is no positive integer.
-func lineOf(v any) int {
-	n, ok := v.(json.Number)
-	if !ok {
-		return 0
-	}
-	i, err := n.Int64()
-	if err != nil || i < 1 {
-		return 0
-	}
-	return int(i)
-}
-
-func deleteSpans(file string, spans [][2]int) error {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return err
-	}
-	lines := strings.SplitAfter(string(data), "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	slices.SortFunc(spans, func(a, b [2]int) int { return b[0] - a[0] })
-	if len(spans) == 1 && spans[0][0] == 1 && spans[0][1] >= len(lines) {
-		return os.Remove(file)
-	}
-	for _, s := range spans {
-		if s[1] > len(lines) {
-			return fmt.Errorf("%s has %d lines, and a finding spans %d to %d", file, len(lines), s[0], s[1])
-		}
-		lines = slices.Delete(lines, s[0]-1, s[1])
-	}
-	out := []byte(strings.Join(lines, ""))
-	if strings.HasSuffix(file, ".go") {
-		if fixed, err := imports.Process(file, out, &imports.Options{Comments: true, TabIndent: true, TabWidth: 8}); err == nil {
-			out = fixed
-		}
-	}
-	return os.WriteFile(file, out, 0o600) //nolint:gosec // G703: a file of the oracle's own scratch copy
-}
-
-// checkCommand is one build or test command of a module or package in a
-// tree: every Go module builds, vets and tests; every npm package with a
-// package.json runs its build and test scripts where it names them, after its
-// type check where it has a tsconfig.json.
+// checkCommand is one build or test command of a module or package of a
+// tree, run in its directory under env added to the sandbox.
 type checkCommand struct {
 	rel, name string
-	argv      [][]string
+	argv      []string
+	env       []string
 }
 
-func (c checkCommand) run(ctx context.Context, dir string) ([]byte, error) {
-	var all bytes.Buffer
-	for _, argv := range c.argv {
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // the oracle's own fixed commands
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "CI=true")
-		out, err := cmd.CombinedOutput()
-		all.Write(out)
-		if err != nil {
-			return all.Bytes(), fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
-		}
+func (c *checkCommand) key() string { return c.rel + ": " + c.name }
+
+func (c *checkCommand) run(ctx context.Context, root string, sandbox []string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, c.argv[0], c.argv[1:]...) //nolint:gosec // the oracle's own fixed commands
+	cmd.Dir = filepath.Join(root, c.rel)
+	cmd.Env = append(slices.Clone(sandbox), c.env...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return out, fmt.Errorf("%s: %w", strings.Join(c.argv, " "), err)
 	}
-	return all.Bytes(), nil
+	return out, nil
 }
 
 // skippedDirs are the directories below a tree that hold no module of its own.
 var skippedDirs = []string{".git", "node_modules", "vendor", "testdata", "dist"}
 
-func checkCommands(root string) ([]checkCommand, error) {
+// checkCommands is every check command of the tree at root, in the order
+// they run: each Go module builds, vets and tests natively and vets under
+// each of configurations that is not the native build; each npm package
+// type-checks where it has a tsconfig.json and runs its build and test
+// scripts where its package.json names them.
+func checkCommands(root string, configurations []configuration) ([]checkCommand, error) {
 	var out []checkCommand
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -317,20 +283,211 @@ func checkCommands(root string) ([]checkCommand, error) {
 		}
 		switch d.Name() {
 		case "go.mod":
-			out = append(out, checkCommand{rel: rel, name: "go", argv: [][]string{
-				{"go", "build", allPackages}, {"go", "vet", allPackages}, {"go", "test", "-count=1", allPackages},
-			}})
+			out = append(out, goCommands(rel, configurations)...)
 		case "package.json":
-			argv := [][]string{}
-			if _, statErr := os.Stat(filepath.Join(filepath.Dir(p), "tsconfig.json")); statErr == nil {
-				argv = append(argv, []string{"npx", "--no-install", "tsc", "--noEmit", "-p", "."})
+			commands, err := npmCommands(p, rel)
+			if err != nil {
+				return err
 			}
-			argv = append(argv, []string{npmTool, "run", "--if-present", "build"}, []string{npmTool, "test", "--if-present"})
-			out = append(out, checkCommand{rel: rel, name: npmTool, argv: argv})
+			out = append(out, commands...)
 		}
 		return nil
 	})
 	return out, err
+}
+
+func goCommands(rel string, configurations []configuration) []checkCommand {
+	out := []checkCommand{
+		{rel: rel, name: "go build", argv: []string{"go", "build", allPackages}},
+		{rel: rel, name: "go vet", argv: []string{"go", "vet", allPackages}},
+		{rel: rel, name: "go test", argv: []string{"go", "test", "-count=1", allPackages}},
+	}
+	for _, c := range configurations {
+		if c.ID == "" || c.OS == nativeOS && c.Arch == nativeArch && len(c.Tags) == 0 {
+			continue
+		}
+		out = append(out, checkCommand{
+			rel: rel, name: "go vet " + c.ID, argv: []string{"go", "vet", "-tags=" + strings.Join(c.Tags, ","), allPackages},
+			env: []string{"GOOS=" + c.OS, "GOARCH=" + c.Arch},
+		})
+	}
+	return out
+}
+
+// The configuration the oracle's go commands build natively, the one run.sh
+// analyzes a corpus fixture under.
+const (
+	nativeOS   = "linux"
+	nativeArch = "amd64"
+)
+
+func npmCommands(manifest, rel string) ([]checkCommand, error) {
+	data, err := os.ReadFile(manifest)
+	if err != nil {
+		return nil, err
+	}
+	var pkg struct {
+		Scripts map[string]string `json:"scripts"`
+	}
+	if err := json.Unmarshal(data, &pkg); err != nil {
+		return nil, fmt.Errorf("%s: %w", manifest, err)
+	}
+	var out []checkCommand
+	if _, err := os.Stat(filepath.Join(filepath.Dir(manifest), "tsconfig.json")); err == nil {
+		out = append(out, checkCommand{rel: rel, name: "tsc", argv: []string{"npx", "--no-install", "tsc", "--noEmit", "-p", "."}})
+	}
+	for _, script := range []string{"build", "test"} {
+		if _, ok := pkg.Scripts[script]; ok {
+			out = append(out, checkCommand{rel: rel, name: "npm " + script, argv: []string{npmTool, "run", script}})
+		}
+	}
+	return out, nil
+}
+
+// targetJudge judges the units of one target: its tree, its check commands,
+// which of them pass on both control runs of an unmodified copy, and the
+// scratch directory the sandbox writes in.
+type targetJudge struct {
+	tree     *targetTree
+	refused  error
+	stable   map[string]bool
+	scratch  string
+	sandbox  []string
+	commands []checkCommand
+}
+
+// newTargetJudge copies the tree twice and runs every check command in
+// order in each copy: a command is judged only where both runs pass. A tree
+// the oracle cannot copy whole is refused, and every unit of it unjudged.
+func newTargetJudge(ctx context.Context, tree *targetTree, units []unit) (*targetJudge, error) {
+	scratch, err := os.MkdirTemp("", "measure-oracle-")
+	if err != nil {
+		return nil, err
+	}
+	j := &targetJudge{tree: tree, scratch: scratch, stable: map[string]bool{}}
+	if j.sandbox, err = sandbox(ctx, scratch); err != nil {
+		return j, err
+	}
+	if j.commands, err = checkCommands(tree.root, unitConfigurations(units)); err != nil {
+		return j, err
+	}
+	passed := map[string]int{}
+	for round := range 2 {
+		if err := j.control(ctx, filepath.Join(scratch, fmt.Sprintf("control-%d", round)), passed); err != nil || j.refused != nil {
+			return j, err
+		}
+	}
+	for key, n := range passed {
+		j.stable[key] = n == 2
+	}
+	return j, nil
+}
+
+// unitConfigurations is, in id order, every configuration a unit holds in.
+func unitConfigurations(units []unit) []configuration {
+	configs := map[string]configuration{}
+	for _, u := range units {
+		for _, c := range u.configurations {
+			configs[c.ID] = c
+		}
+	}
+	out := make([]configuration, 0, len(configs))
+	for _, id := range slices.Sorted(maps.Keys(configs)) {
+		out = append(out, configs[id])
+	}
+	return out
+}
+
+// control runs every check command in order in one unmodified copy at
+// copyRoot, counting each that passes in passed.
+func (j *targetJudge) control(ctx context.Context, copyRoot string, passed map[string]int) error {
+	if err := copyTree(ctx, j.tree.root, copyRoot); err != nil {
+		if errors.Is(err, errOutwardLink) {
+			j.refused = err
+			return nil
+		}
+		return err
+	}
+	for i := range j.commands {
+		if _, runErr := j.commands[i].run(ctx, copyRoot, j.sandbox); runErr == nil {
+			passed[j.commands[i].key()]++
+		}
+	}
+	return os.RemoveAll(copyRoot)
+}
+
+func (j *targetJudge) close() { _ = os.RemoveAll(j.scratch) }
+
+// judge deletes the unit in a fresh copy and runs the check commands in
+// order: a stable command that fails makes the unit a false dead. A unit
+// the oracle cannot delete exactly, or that no stable command checks, is
+// unjudged.
+func (j *targetJudge) judge(ctx context.Context, u *unit) (oracleResult, error) {
+	unjudged := func(detail string) (oracleResult, error) {
+		return oracleResult{unit: *u, verdict: verdictUnjudged, detail: detail}, nil
+	}
+	switch {
+	case j.refused != nil:
+		return unjudged(j.refused.Error())
+	case u.missing != "":
+		return unjudged(u.missing)
+	}
+	copyRoot := filepath.Join(j.scratch, "unit")
+	defer os.RemoveAll(copyRoot)
+	if err := copyTree(ctx, j.tree.root, copyRoot); err != nil {
+		return oracleResult{}, err
+	}
+	root, err := os.OpenRoot(filepath.Join(copyRoot, j.tree.target))
+	if err != nil {
+		return oracleResult{}, err
+	}
+	err = deleteUnit(root, u.findings)
+	root.Close()
+	if errors.Is(err, errNoEdit) {
+		return unjudged(err.Error())
+	}
+	if err != nil {
+		return oracleResult{}, err
+	}
+	var judged, unstable []string
+	for i := range j.commands {
+		c := &j.commands[i]
+		if !j.stable[c.key()] {
+			unstable = append(unstable, c.key())
+			continue
+		}
+		judged = append(judged, c.key())
+		if out, runErr := c.run(ctx, copyRoot, j.sandbox); runErr != nil {
+			return oracleResult{unit: *u, verdict: verdictFalseDead, detail: fmt.Sprintf("%s: %v\n%s", c.key(), runErr, tail(out, 20))}, nil
+		}
+	}
+	if len(judged) == 0 {
+		return unjudged("no check command passes twice on the unmodified tree: " + strings.Join(unstable, ", "))
+	}
+	detail := "passed " + strings.Join(judged, ", ")
+	if len(unstable) > 0 {
+		detail += "; not judged, failing on the unmodified tree: " + strings.Join(unstable, ", ")
+	}
+	return oracleResult{unit: *u, verdict: verdictPass, detail: detail}, nil
+}
+
+func tail(out []byte, n int) string {
+	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+	return strings.Join(lines[max(0, len(lines)-n):], "\n")
+}
+
+// lineOf is a report's line number, decoded as a json.Number; zero where the
+// value is no positive integer.
+func lineOf(v any) int {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0
+	}
+	i, err := n.Int64()
+	if err != nil || i < 1 {
+		return 0
+	}
+	return int(i)
 }
 
 func cmdOracle(args []string) (int, error) {
@@ -347,21 +504,22 @@ func cmdOracle(args []string) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	falseDead := 0
-	for _, r := range results {
-		fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\n", r.verdict, r.unit.leg, r.unit.target, r.unit.component, r.unit.refs(), strings.ReplaceAll(r.detail, "\n", " | "))
-		if r.verdict == verdictFalseDead {
-			falseDead++
-		}
+	counts := map[string]int{}
+	var listing bytes.Buffer
+	for i := range results {
+		r := &results[i]
+		counts[r.verdict]++
+		fmt.Fprintf(&listing, "%s\t%s\t%s\t%s\t%s\t%s\n", r.verdict, r.unit.leg, r.unit.target, r.unit.component, r.unit.refs(), strings.ReplaceAll(r.detail, "\n", " | "))
 	}
-	fmt.Printf("oracle: %d units, %d false dead\n", len(results), falseDead)
-	if falseDead > 0 {
+	fmt.Print(listing.String())
+	fmt.Printf("oracle: %d units, %d pass, %d false dead, %d unjudged\n", len(results), counts[verdictPass], counts[verdictFalseDead], counts[verdictUnjudged])
+	if counts[verdictFalseDead]+counts[verdictUnjudged] > 0 {
 		return 1, nil
 	}
 	return 0, nil
 }
 
-// runOracle judges every unit a side against changed, each unit once though
+// runOracle judges every unit a side against changed, each edit once though
 // several legs or sides change it.
 func runOracle(ctx context.Context, out string, against []string) ([]oracleResult, error) {
 	var results []oracleResult
@@ -372,8 +530,7 @@ func runOracle(ctx context.Context, out string, against []string) ([]oracleResul
 			return nil, err
 		}
 		for _, target := range dirs {
-			dir := filepath.Join(out, leg, filepath.FromSlash(target))
-			found, err := judgeTarget(ctx, dir, leg, target, against, seen)
+			found, err := judgeTarget(ctx, out, leg, target, against, seen)
 			if err != nil {
 				return nil, fmt.Errorf("%s %s: %w", leg, target, err)
 			}
@@ -383,12 +540,21 @@ func runOracle(ctx context.Context, out string, against []string) ([]oracleResul
 	return results, nil
 }
 
-func judgeTarget(ctx context.Context, dir, leg, target string, against []string, seen map[string]bool) ([]oracleResult, error) {
+func judgeTarget(ctx context.Context, out, leg, target string, against []string, seen map[string]bool) ([]oracleResult, error) {
+	dir := filepath.Join(out, leg, filepath.FromSlash(target))
 	head, ok, err := readSide(dir, headSide)
 	if err != nil || !ok || head.report == nil {
 		return nil, err
 	}
-	units, err := unitsOf(dir, leg, target, against, head.report, seen)
+	var full map[string]any
+	fullHead, hasFull, err := readSide(filepath.Join(out, fullLeg, filepath.FromSlash(target)), headSide)
+	if err != nil {
+		return nil, err
+	}
+	if hasFull {
+		full = fullHead.report
+	}
+	units, err := unitsOf(dir, leg, target, against, head.report, full, seen)
 	if err != nil || len(units) == 0 {
 		return nil, err
 	}
@@ -396,10 +562,16 @@ func judgeTarget(ctx context.Context, dir, leg, target string, against []string,
 	if err != nil {
 		return nil, err
 	}
-	control := map[string]bool{}
+	judge, err := newTargetJudge(ctx, tree, units)
+	if judge != nil {
+		defer judge.close()
+	}
+	if err != nil {
+		return nil, err
+	}
 	results := make([]oracleResult, 0, len(units))
 	for i := range units {
-		r, judgeErr := judgeUnit(ctx, tree, &units[i], control)
+		r, judgeErr := judge.judge(ctx, &units[i])
 		if judgeErr != nil {
 			return nil, judgeErr
 		}
@@ -409,8 +581,8 @@ func judgeTarget(ctx context.Context, dir, leg, target string, against []string,
 }
 
 // unitsOf is each unit of the head's report that a side against changed and
-// that no earlier target or leg already gave, marked in seen.
-func unitsOf(dir, leg, target string, against []string, head map[string]any, seen map[string]bool) ([]unit, error) {
+// whose edit no earlier target or leg already gave, marked in seen.
+func unitsOf(dir, leg, target string, against []string, head, full map[string]any, seen map[string]bool) ([]unit, error) {
 	var units []unit
 	for _, name := range against {
 		other, ok, err := readSide(dir, name)
@@ -422,9 +594,8 @@ func unitsOf(dir, leg, target string, against []string, head map[string]any, see
 		if !ok || other.report == nil {
 			continue
 		}
-		for _, u := range changedUnits(leg, target, other.report, head) {
-			key := target + " " + u.refs()
-			if !seen[key] {
+		for _, u := range changedUnits(leg, target, other.report, head, full) {
+			if key := u.edit(); !seen[key] {
 				seen[key] = true
 				units = append(units, u)
 			}
