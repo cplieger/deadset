@@ -52,7 +52,7 @@ func add(in *report.Input, item *graph.ReportItem, keepUnsupported bool) {
 	case item.TypeErrorSkip != nil:
 		in.TypeErrorSkips = append(in.TypeErrorSkips, *item.TypeErrorSkip)
 	case item.Note != nil && item.Note.Kind == report.NoteKindBindingUnsupported && !keepUnsupported:
-		// merge.md: no binding fact is read where no schema language is.
+		// bindings.20: the note is kept only where a schema language is analyzed.
 	case item.Note != nil:
 		in.Notes = append(in.Notes, *item.Note)
 	case item.Question != nil:

@@ -134,7 +134,7 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 	return items, nil
 }
 
-// bindingUnsupportedMessage is merge.md's text of a binding-unsupported note.
+// bindingUnsupportedMessage is bindings.20's text of a binding-unsupported note.
 const bindingUnsupportedMessage = "the generator of this file is outside every supported version or option set, so no declaration of it binds"
 
 // unsupportedNotes is one binding-unsupported note per generated file any

@@ -8,7 +8,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// order puts every array of r in the order contract/grammar/merge.md fixes for
+// order puts every array of r in the order contract/grammar/graph.md fixes for
 // it, each tie broken by the bytewise order of the records' compact encodings,
 // so the arrays do not depend on the order they were built in. The arrays the
 // grammar holds to one entry per distinct entry lose their repeats, and the

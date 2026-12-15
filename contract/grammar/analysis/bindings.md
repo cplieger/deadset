@@ -1,6 +1,6 @@
 # Schema bindings
 
-Rules `bindings.1` to `bindings.20` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule. These rules are followed by the analyzed languages of [`languages.json`](../../languages.json), the rows of `kind` `analyzed`: they state what a language analyzer publishes about code a schema generator wrote, which [the schema reader's rules](schemas.md) and [the merge](../merge.md) then read. Each generator's own identity rules are on the references page of its language.
+Rules `bindings.1` to `bindings.20` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule. These rules are followed by the analyzed languages of [`languages.json`](../../languages.json), the rows of `kind` `analyzed`: they state what a language analyzer publishes about code a schema generator wrote, which [the schema reader's rules](schemas.md) and [the boundary linking](../boundary.md) then read. Each generator's own identity rules are on the references page of its language.
 
 ## The facts document
 
@@ -14,7 +14,7 @@ Rules `bindings.1` to `bindings.20` of [the analysis](../analysis.md). A rule is
 
 ## Records
 
-**bindings.5** A binding record names, by its `schema` and `schema_file`, the schema declaration it binds as the generator wrote it: `schema` is the declaration's `proto://` reference, which [the reference grammar](../symbol-ref.md) spells from the package and the dotted name the output carries, and `schema_file` is the import path the output names, never rewritten against any root. The merge matches a record to a schema record by both, as [the merge](../merge.md) states.
+**bindings.5** A binding record names, by its `schema` and `schema_file`, the schema declaration it binds as the generator wrote it: `schema` is the declaration's `proto://` reference, which [the reference grammar](../symbol-ref.md) spells from the package and the dotted name the output carries, and `schema_file` is the import path the output names, never rewritten against any root. The core matches a record to a schema declaration by both, as [`boundary.md`](../boundary.md) states: equal names, and files equal or one the other preceded by whole path segments.
 
 **bindings.6** A `consumer` record is published for each generated declaration the role column of its file's row lists as a consumer, its `symbol` the declaration's reference in the analyzer's language, its `generated_file` the entry it was read from. A consumer of a service is each declaration the row names as standing for the whole service; a consumer of an RPC is the client's method for that RPC. A declaration the output declares more than once, as overload signatures, is one record.
 
@@ -46,4 +46,4 @@ Rules `bindings.1` to `bindings.20` of [the analysis](../analysis.md). A rule is
 
 **bindings.19** A binding record is written once per role, symbol, schema file and generated file, in the canonical order of [`graph.md`](../graph.md), and a reference in a `via` names a record of the same front end's graph and never the record's own `symbol`.
 
-**bindings.20** A file whose row's cell is `unsupported` is a `generated` entry like any other and publishes no record. The merge, not the analyzer, writes the `binding-unsupported` note it makes, so the analyzer's report stays the same.
+**bindings.20** A file whose row's cell is `unsupported` is a `generated` entry like any other and publishes no record. The front end sends one `binding-unsupported` note per such file ([`graph.md`](../graph.md), Report): its `path` the entry's `path`, no `key`, and its `message` `the generator of this file is outside every supported version or option set, so no declaration of it binds`. The host keeps the note only where the run analyzes a schema language.

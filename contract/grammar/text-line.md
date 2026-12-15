@@ -75,7 +75,7 @@ catalog.go:213:1: suppression go://example.com/app#Catalog.ResolveAlias: inline 
 
 ## Order, and the lines around the findings
 
-The text reporter writes the report's `findings` in their report order, which is the canonical key `merge.md` defines, `(path, line, column, code, symbol.ref, analyzer.name)`; then the report's `stale_suppressions` in their report order. Where a sort by size is configured, the reporter orders findings by `component.deletable_lines` descending, then `symbol.size_lines` descending, then the canonical key, and stale suppressions follow unchanged. Where a maximum finding count is configured, the reporter writes the first lines in that order up to the maximum and then reports the number omitted.
+The text reporter writes the report's `findings` in their report order, which is the key [`graph.md`](graph.md) defines under Order, `(path, line, column, code, symbol.ref)`; then the report's `stale_suppressions` in their report order. Where a sort by size is configured, the reporter orders findings by `component.deletable_lines` descending, then `symbol.size_lines` descending, then the canonical key, and stale suppressions follow unchanged. Where a maximum finding count is configured, the reporter writes the first lines in that order up to the maximum and then reports the number omitted.
 
 Where a count of the report's `totals.withheld` is not 0, the reporter writes one line after the finding lines and the stale suppressions, naming each such count with its confidence, from `probable` to `possible`, and the setting that shows them all, the minimum set to the lowest confidence the line names:
 
@@ -159,6 +159,6 @@ grep -E '^.+:[1-9][0-9]*:[1-9][0-9]*: .+ \[(certain|probable|possible)\] \(DS[0-
 - [`finding.schema.json`](../finding.schema.json): the `position` object and the unit `column` counts, the `symbol.kind` vocabulary, `symbol.name` and `symbol.size_lines`, and `confidence`.
 - [`report.schema.json`](../report.schema.json): the stale-suppression record and the fields it supplies to `kind`, `name`, `message` and the position; the fixed position of a document-level finding.
 - [`kinds.json`](../kinds.json): the live codes and each kind's confidence ceiling.
-- [`merge.md`](merge.md): the canonical key that orders the lines.
+- [`graph.md`](graph.md): the report order that orders the lines.
 - [`exit-codes.json`](../exit-codes.json): the code a run returns alongside the lines, including code 4 for a report that holds a pending finding.
 - [`contract.json`](../contract.json): the platform set the LF terminator rests on.

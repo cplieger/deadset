@@ -31,6 +31,6 @@ The contract is versioned as one unit, apart from every analyzer's version and f
 - The SARIF mapping, `contract/grammar/sarif.md`, with vectors under `vectors/sarif/`.
 - The GitHub annotations, `contract/grammar/annotations.md`. It states the workflow command each finding, stale suppression, type-error skip and note is written as, by its severity alone.
 - The template rendering, `contract/grammar/template.md`. It states the template language and the data model a user's template renders a report through, with vectors under `vectors/template/`.
-- The merge of several reports into one, `contract/grammar/merge.md`, stated as an algorithm with a deterministic order. The vectors under `vectors/merge/` test a merge implementation against declared data rather than against another implementation. [Cross-language edges](edges.md) explains the part of the merge that pairs symbols across languages.
+- The graph every front end sends and the one pass the core runs over it, `contract/grammar/graph.md`, with the boundary identities of `contract/grammar/boundary.md` and the report's order. [Cross-language edges](edges.md) explains how a declared edge holds symbols across languages.
 
 Three case files in `contract/grammar/` hold accepted and refused inputs, each with its reason. `suppression-corpus.json` covers the suppression grammar, `symbol-ref-corpus.json` the symbol references, and `pattern-corpus.json` the patterns a configured root may use.

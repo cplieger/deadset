@@ -262,7 +262,7 @@ func listed(items []string) []string {
 	return items
 }
 
-// unboundSchemaMessage is merge.md's text of an unbound-schema note.
+// unboundSchemaMessage is schemas.19's text of an unbound-schema note.
 const unboundSchemaMessage = "no analyzed language binds a declaration of this schema file; proto.plugins names the generators that do"
 
 // unboundNotes is one unbound-schema note per schema file no analyzed

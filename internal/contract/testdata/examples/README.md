@@ -82,9 +82,3 @@ Each document is refused by the schema `index.json` names for it, at the instanc
 the constraint that row names, and by nothing else. A document that stops being refused, or that
 is refused somewhere else, is a document whose defect has drifted away from the constraint it
 exists to exercise.
-
-Two refusals of the contract are outside a schema's reach and are not here. A report whose
-`analyzer.conformance.result` is `fail` is a valid instance that a merge refuses before it runs, and
-a report whose `schema_version` falls outside the range a caller accepts is a valid instance a merge
-refuses on admission. Both are decisions of the merge, which
-[`../contract/grammar/merge.md`](../../../../contract/grammar/merge.md) states.

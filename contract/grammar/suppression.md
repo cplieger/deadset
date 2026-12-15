@@ -2,7 +2,7 @@
 
 One suppression grammar, implemented identically by every analyzer, in two mechanisms and no third: an inline directive in the source, and a committed ignore file at the target root. A third document, the baseline, records a finding set so a run fails only on what is new; it uses the same row shape but adjudicates nothing. Every suppression carries a reason, is scoped to one code at one site, acts before the sweep rather than filtering the report after it, marking its symbol live unless its code reports a part of a declaration or a dependency row, and is itself a finding when it stops matching. This page states the grammar formally enough to implement from, then the semantics, for an implementer who has no access to any existing implementation. The token corpus in [`suppression-corpus.json`](suppression-corpus.json) holds every accepted and refused string with the rule it exercises; the grammar self-test in this repository reads it, and a product's conformance suite reads it too.
 
-Nothing here is applied by the merge. An analyzer reads the three documents and applies them before it writes its report; the merge sees findings, stale-suppression records and totals, and reads no document of its own ([`merge.md`](merge.md)).
+The host applies all three in one ledger over the one graph ([`graph.md`](graph.md)): a front end binds each inline directive it reads to its node as a mark, and the host reads the ignore file and the baseline and resolves each row to a node or a candidate before the core runs.
 
 ## Vocabulary
 
@@ -356,4 +356,4 @@ The refused entries and rows are in the corpus under `reason-required` (no `reas
 - [`exit-codes.json`](../exit-codes.json): code 1 for a run with a stale suppression, code 2 for a malformed directive or document.
 - [`text-line.md`](text-line.md): how a stale suppression renders, and the path form the `path` key shares.
 - [`sarif.md`](sarif.md): the omitted suppressed finding and the never-emitted `suppressions` property.
-- [`merge.md`](merge.md): the merge reads no suppression document; it carries the stale-suppression records the analyzers wrote.
+- [`graph.md`](graph.md): the marks a front end sends for the inline directives it binds.
