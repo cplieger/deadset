@@ -93,8 +93,7 @@ func check(data []byte) error {
 }
 
 // listsEveryComponent holds a report that lists components to one listing per
-// component a finding or an edge evaluation's finding names, and none other,
-// which no schema keyword can state.
+// component a finding names, and none other, which no schema keyword can state.
 func (r *Report) listsEveryComponent() error {
 	if r.Components == nil {
 		return nil
