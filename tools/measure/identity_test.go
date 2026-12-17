@@ -916,24 +916,25 @@ func TestTheCrossCheckNamesEitherHalfOfACapSwap(t *testing.T) {
 // reference wrote no report, a cap1 listing edit is a malformed report or a
 // disagreement of the head's runs, never its companions' unit, so the lines
 // that accepted the rows before the edit clear no row after it, and the
-// cross-check names the old rows.
+// cross-check names the old arrival as a row it does not derive.
 func TestAListingEditKeepsNoOldAcceptance(t *testing.T) {
 	members := func(d map[string]any) []any { return obj(d, "components", 0)["members"].([]any) }
 	for _, tc := range []struct {
-		name string
-		edit func(d map[string]any)
+		name           string
+		edit           func(d map[string]any)
+		subject, class string
 	}{
-		{"a shortened listing", func(d map[string]any) { obj(d, "components", 0)["members"] = members(d)[:1] }},
+		{"a shortened listing", func(d map[string]any) { obj(d, "components", 0)["members"] = members(d)[:1] }, "report", classCrash},
 		{"a duplicated member", func(d map[string]any) {
 			obj(d, "components", 0)["members"] = []any{members(d)[0], members(d)[0]}
-		}},
-		{"the listing removed", func(d map[string]any) { delete(d, "components") }},
+		}, "report", classCrash},
+		{"the listing removed", func(d map[string]any) { delete(d, "components") }, rowContradiction, classUnresolved},
 		{"the members reordered", func(d map[string]any) {
 			obj(d, "components", 0)["members"] = []any{members(d)[1], members(d)[0]}
-		}},
+		}, rowContradiction, classUnresolved},
 		{"a member swapped for another", func(d map[string]any) {
 			members(d)[1] = map[string]any{"ref": otherRef, "name": "LambdaProcessor.other", "position": map[string]any{"path": "main.ts", "line": 30, "column": 3, "end_line": 32}}
-		}},
+		}, rowContradiction, classUnresolved},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legDefaults, legPossible, legCap1)
@@ -967,11 +968,11 @@ func TestAListingEditKeepsNoOldAcceptance(t *testing.T) {
 				t.Fatalf("report-diff.py --check before the edit:\n%s", got)
 			}
 			editJSON(t, filepath.Join(dirs[legCap1], "head.json"), tc.edit)
-			if after := diffRows(t, out, nil); !blocks(after) {
-				t.Errorf("rows %v: the lines accepted before the edit clear every cap1 row after it", after)
+			if after := diffRows(t, out, nil); !blocks(after) || !exact(after, legCap1, tc.subject, tc.class) {
+				t.Errorf("rows %v: want a %s %s row at cap1 that the lines accepted before the edit do not clear", after, tc.subject, tc.class)
 			}
-			if got := crossCheck(t, out, rows); agrees(got) {
-				t.Errorf("report-diff.py --check takes the rows of before the edit:\n%s", got)
+			if got := crossCheck(t, out, rows); !names(got, "a row this check does not derive", " appeared") {
+				t.Errorf("report-diff.py --check:\n%s\nwant the old arrival named as a row it does not derive", got)
 			}
 		})
 	}
