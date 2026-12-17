@@ -314,16 +314,22 @@ func TestBreakPackageSkipsAConstrainedFile(t *testing.T) {
 	}
 }
 
-// A side that wrote no report gives no unit: its blocking row is the diff's.
-func TestASideWithoutAReportGivesNoUnit(t *testing.T) {
-	out := seedOracle(t, "chain")
-	dir := filepath.Join(out, "defaults", "seeded", "chain")
+// A side that wrote no report holds no finding: every unit of the head's
+// report is judged against it, so a report that follows a refusal cannot
+// advertise a false dead unchecked.
+func TestAReportAfterARefusalHasEveryUnitJudged(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and tests one module")
+	}
+	out := seedOracle(t, "false-dead")
+	dir := filepath.Join(out, "defaults", "seeded", "false-dead")
 	if err := os.Remove(filepath.Join(dir, "trio.json")); err != nil {
 		t.Fatal(err)
 	}
+	write(t, filepath.Join(dir, "trio.exit"), "3\n")
 	results, err := runOracle(context.Background(), out, []string{"trio"})
-	if err != nil || len(results) != 0 {
-		t.Fatalf("results %v, err %v, want none", results, err)
+	if err != nil || len(results) != 1 || results[0].verdict != verdictFalseDead {
+		t.Fatalf("results %v, err %v, want the seeded false dead", results, err)
 	}
 }
 

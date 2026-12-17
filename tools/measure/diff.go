@@ -187,8 +187,7 @@ func listed(name string) (map[string]string, error) {
 var blockedClasses = []string{classRaised, classCrash, classHang, classRefused}
 
 // reconcile sets each row's status against the side against: a row of a
-// blocked class, or the row standing for rows past the cap, always blocks; any
-// other row an identical expectation line names takes that line's rule, and so
+// blocked class always blocks; any other row an identical expectation line names takes that line's rule, and so
 // does one an identical acceptance line names, which against prev only a row
 // of a fixture both sides answer alike can be, since accepted rows are the
 // head's change against the trio; every other row blocks.
@@ -196,7 +195,7 @@ func reconcile(rows []row, against string, accepted, expected map[string]string)
 	for i := range rows {
 		r := &rows[i]
 		r.Status = statusBlocking
-		if slices.Contains(blockedClasses, r.Class) || r.Subject == capSubject {
+		if slices.Contains(blockedClasses, r.Class) {
 			continue
 		}
 		if rule, ok := accepted[r.identity()]; ok && (against == trioSide || r.Subject == bothAnsweredAlike) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -110,6 +111,11 @@ var seededCases = []struct {
 	{"severity", report(func(d map[string]any) { finding(d)["severity"] = "warn" }), classChanged, " severity"},
 	{"message", report(func(d map[string]any) { finding(d)["message"] = "another message" }), classChanged, " message"},
 	{"withheld finding", report(func(d map[string]any) { d["withheld"] = []any{cloneObject(finding(d))} }), classNew, "withheld "},
+	{"withheld finding published", report(func(map[string]any) {}), classRaised, " section"},
+	{"published finding withheld", report(func(d map[string]any) {
+		d["withheld"] = []any{finding(d)}
+		d["findings"] = []any{}
+	}), classLostTrue, " section"},
 	{"withheld count", report(func(d map[string]any) { obj(d, "totals", "withheld")["possible"] = 3 }), classChanged, "report.totals.withheld.possible"},
 	{"stale record", report(func(d map[string]any) {
 		d["stale_suppressions"] = []any{map[string]any{"code": "DS1003", "path": "main.ts"}}
@@ -167,6 +173,10 @@ var seededCases = []struct {
 var trioEdits = map[string]func(d map[string]any){
 	"raised confidence": func(d map[string]any) { finding(d)["confidence"] = "probable" },
 	"finding order":     func(d map[string]any) { d["findings"] = []any{finding(d), earlier(d)} },
+	"withheld finding published": func(d map[string]any) {
+		d["withheld"] = []any{finding(d)}
+		d["findings"] = []any{}
+	},
 }
 
 func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
@@ -305,28 +315,87 @@ func TestAnAcceptedRowPassesAndARaisedRowNever(t *testing.T) {
 }
 
 // Against prev, an acceptance line matches only a fixture both sides answered
-// alike, and no ledger line matches the row standing for rows past the cap.
+// alike.
 func TestAgainstPrevOnlyAFixtureBothSidesAnsweredAlikeIsAccepted(t *testing.T) {
 	rows := []row{
 		{Leg: "defaults", Target: "corpus/f/proto", Subject: bothAnsweredAlike, Class: classMissing, Before: "report", After: "no report on either side"},
 		{Leg: "defaults", Target: "own/t", Subject: "s", Class: classChanged, Before: "a", After: "b"},
-		{Leg: "defaults", Target: "own/t", Subject: capSubject, Class: classChanged, After: "more than 200 rows"},
 	}
-	ledger := map[string]string{rows[0].identity(): "one", rows[1].identity(): "two", rows[2].identity(): "three"}
+	ledger := map[string]string{rows[0].identity(): "one", rows[1].identity(): "two"}
 	for _, c := range []struct {
 		against            string
 		accepted, expected map[string]string
 		want               []string
 	}{
-		{against: prevSide, accepted: ledger, want: []string{statusAccepted, statusBlocking, statusBlocking}},
-		{against: prevSide, expected: ledger, want: []string{statusExpected, statusExpected, statusBlocking}},
-		{against: trioSide, accepted: ledger, want: []string{statusAccepted, statusAccepted, statusBlocking}},
+		{against: prevSide, accepted: ledger, want: []string{statusAccepted, statusBlocking}},
+		{against: prevSide, expected: ledger, want: []string{statusExpected, statusExpected}},
+		{against: trioSide, accepted: ledger, want: []string{statusAccepted, statusAccepted}},
 	} {
 		held := slices.Clone(rows)
 		reconcile(held, c.against, c.accepted, c.expected)
-		if got := []string{held[0].Status, held[1].Status, held[2].Status}; !slices.Equal(got, c.want) {
+		if got := []string{held[0].Status, held[1].Status}; !slices.Equal(got, c.want) {
 			t.Errorf("against %s, statuses %v, want %v", c.against, got, c.want)
 		}
+	}
+}
+
+// A target gives every one of its rows, however many: no cap stands in for a
+// tail no one classes.
+func TestATargetGivesEveryRow(t *testing.T) {
+	c := &collector{leg: "defaults", target: "own/t"}
+	for i := range 250 {
+		c.add(fmt.Sprintf("s%d", i), classChanged, "a", "b")
+	}
+	if len(c.rows) != 250 || slices.ContainsFunc(c.rows, func(r row) bool { return strings.HasPrefix(r.After, "more than") }) {
+		t.Fatalf("%d rows, want the 250 added", len(c.rows))
+	}
+}
+
+// Two identical rows of one target are two occurrences: the second carries
+// its number, so a ledger line accepts one occurrence only.
+func TestEachIdenticalRowNeedsItsOwnLedgerLine(t *testing.T) {
+	c := &collector{leg: "defaults", target: "own/t"}
+	for range 2 {
+		c.add("findings k", classNew, absent, `"certain"`)
+	}
+	if len(c.rows) != 2 || c.rows[1].Subject != "findings k #2" {
+		t.Fatalf("rows %v, want the second numbered", c.rows)
+	}
+	for _, tc := range []struct {
+		ledger []int
+		want   []string
+	}{
+		{[]int{0}, []string{statusAccepted, statusBlocking}},
+		{[]int{0, 1}, []string{statusAccepted, statusAccepted}},
+	} {
+		ledger := map[string]string{}
+		for _, i := range tc.ledger {
+			ledger[c.rows[i].identity()] = "a rule"
+		}
+		rows := slices.Clone(c.rows)
+		reconcile(rows, trioSide, ledger, nil)
+		if got := []string{rows[0].Status, rows[1].Status}; !slices.Equal(got, tc.want) {
+			t.Errorf("ledger lines %v: statuses %v, want %v", tc.ledger, got, tc.want)
+		}
+	}
+}
+
+// A report where the before side published none gives each of its findings
+// a new row, so each needs its own adjudication.
+func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
+	out, dir := seed(t)
+	for _, ext := range []string{"json", "sarif"} {
+		if err := os.Remove(filepath.Join(dir, "trio."+ext)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(dir, "trio.exit"), "3\n")
+	rows, err := compareOut(out, "trio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rows, func(r row) bool { return r.Class == classNew && strings.HasPrefix(r.Subject, "findings ") }) {
+		t.Fatalf("no new finding row among %v", rows)
 	}
 }
 

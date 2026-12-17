@@ -45,17 +45,9 @@ const (
 	hangFloorSec = 10
 )
 
-// maxRowsPerTarget caps the rows one target contributes; a capped target ends
-// on one more row, which always blocks.
-const maxRowsPerTarget = 200
-
-// capSubject is the subject of the row standing for every row past
-// maxRowsPerTarget, and bothAnsweredAlike the subject of a corpus fixture
-// both sides answered with no report and the same exit and class.
-const (
-	capSubject        = "rows"
-	bothAnsweredAlike = "expect"
-)
+// bothAnsweredAlike is the subject of a corpus fixture both sides answered
+// with no report and the same exit and class.
+const bothAnsweredAlike = "expect"
 
 // row is one difference between two sides of one leg and target.
 type row struct {
@@ -192,23 +184,26 @@ func canon(v any) string {
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
-// collector gathers one target's rows up to the cap.
+// collector gathers every row of one target. A row equal to an earlier row of
+// the target carries its occurrence number in its subject, so a ledger line
+// accepts one occurrence only.
 type collector struct {
 	leg, target string
 	rows        []row
-	capped      bool
+	seen        map[string]int
 }
 
 func (c *collector) add(subject, class, before, after string) {
-	if c.capped {
-		return
+	r := row{Leg: c.leg, Target: c.target, Subject: subject, Class: class, Before: before, After: after}
+	if c.seen == nil {
+		c.seen = map[string]int{}
 	}
-	if len(c.rows) == maxRowsPerTarget {
-		c.capped = true
-		c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: capSubject, Class: classChanged, Before: "", After: fmt.Sprintf("more than %d rows", maxRowsPerTarget)})
-		return
+	id := r.identity()
+	c.seen[id]++
+	if n := c.seen[id]; n > 1 {
+		r.Subject = fmt.Sprintf("%s #%d", subject, n)
 	}
-	c.rows = append(c.rows, row{Leg: c.leg, Target: c.target, Subject: subject, Class: class, Before: before, After: after})
+	c.rows = append(c.rows, r)
 }
 
 // compareTarget is every row between the before and after sides of one leg
@@ -218,8 +213,17 @@ func compareTarget(leg, target, expect string, before, after *side) []row {
 	c := &collector{leg: leg, target: target}
 	compareOutcome(c, before, after)
 	compareExpect(c, expect, before, after)
-	if before.report != nil && after.report != nil {
+	switch {
+	case before.report != nil && after.report != nil:
 		compareReports(c, "", before.report, after.report)
+	case after.report != nil:
+		// The before side published no report, so every finding of the
+		// after side is new, each a row of its own.
+		report := normalizeReport(after.report)
+		for _, section := range findingSections {
+			list := objects(report[section])
+			compareFindings(c, section, pairFindings(nil, list, canonFinding, pairOrder), nil, list)
+		}
 	}
 	compareAnalyzers(c, before, after)
 	compareSARIF(c, before, after)
@@ -443,8 +447,13 @@ func memberClass(member string) string {
 // after prefix.
 func compareReports(c *collector, prefix string, beforeDoc, afterDoc map[string]any) {
 	before, after := normalizeReport(beforeDoc), normalizeReport(afterDoc)
-	for _, section := range findingSections {
-		compareFindings(c, prefix+section, objects(before[section]), objects(after[section]))
+	pairings := make([][]pairing, len(findingSections))
+	for i, section := range findingSections {
+		pairings[i] = pairFindings(objects(before[section]), objects(after[section]), canonFinding, pairOrder)
+	}
+	compareMoves(c, prefix, pairings[0], pairings[1])
+	for i, section := range findingSections {
+		compareFindings(c, prefix+section, pairings[i], objects(before[section]), objects(after[section]))
 		delete(before, section)
 		delete(after, section)
 	}
@@ -605,8 +614,35 @@ func sharedOrder(a, b map[string]any) int {
 
 func sharedCanon(f map[string]any) string { return canon(sharedAttrs(f)) }
 
-func compareFindings(c *collector, section string, before, after []map[string]any) {
-	for _, p := range pairFindings(before, after, canonFinding, pairOrder) {
+// compareMoves rows each finding that moved between the published and the
+// withheld section, matched by key, and takes it out of both sections' new and
+// lost findings: one that became published is raised, so nothing clears it,
+// and one that became withheld is a lost true finding.
+func compareMoves(c *collector, prefix string, published, withheld []pairing) {
+	held := make(map[string]*pairing, len(withheld))
+	for i := range withheld {
+		held[withheld[i].key] = &withheld[i]
+	}
+	for i := range published {
+		p, w := &published[i], held[published[i].key]
+		if w == nil {
+			continue
+		}
+		subject := prefix + "findings " + p.key
+		for ; len(p.onlyAfter) > 0 && len(w.onlyBefore) > 0; p.onlyAfter, w.onlyBefore = p.onlyAfter[1:], w.onlyBefore[1:] {
+			c.add(subject+" section", classRaised, "withheld", "findings")
+			compareFinding(c, subject, w.onlyBefore[0], p.onlyAfter[0])
+		}
+		for ; len(p.onlyBefore) > 0 && len(w.onlyAfter) > 0; p.onlyBefore, w.onlyAfter = p.onlyBefore[1:], w.onlyAfter[1:] {
+			c.add(subject+" section", classLostTrue, "findings", "withheld")
+			compareFinding(c, subject, p.onlyBefore[0], w.onlyAfter[0])
+		}
+	}
+}
+
+// compareFindings rows one section's pairings, then the section's order.
+func compareFindings(c *collector, section string, pairings []pairing, before, after []map[string]any) {
+	for _, p := range pairings {
 		subject := section + " " + p.key
 		for _, pair := range p.pairs {
 			compareFinding(c, subject, pair[0], pair[1])

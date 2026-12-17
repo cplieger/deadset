@@ -686,12 +686,16 @@ func unitsOf(dir, leg, target string, against []string, head, full map[string]an
 		if err != nil {
 			return nil, err
 		}
-		// A side that wrote no report already gives a blocking row, and
-		// nothing of the head's report is checked against it here.
-		if !ok || other.report == nil {
+		if !ok {
 			continue
 		}
-		for _, u := range changedUnits(leg, target, other.report, head, full) {
+		// A side that wrote no report holds no finding, so every unit of
+		// the head's report is new against it.
+		before := other.report
+		if before == nil {
+			before = map[string]any{}
+		}
+		for _, u := range changedUnits(leg, target, before, head, full) {
 			if key := u.edit(); !seen[key] {
 				seen[key] = true
 				units = append(units, u)
