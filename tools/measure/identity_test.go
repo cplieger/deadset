@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -186,8 +187,10 @@ func TestAnArrivalBesideARefusedPossibleRunIsUnresolved(t *testing.T) {
 	rows := diffRows(t, out, nil)
 	if !slices.ContainsFunc(rows, func(r row) bool {
 		return r.Leg == legDefaults && r.Subject == keyed(added, "appeared") && r.Class == classUnresolved && r.Before == "no publication evidence"
+	}) || !slices.ContainsFunc(rows, func(r row) bool {
+		return r.Leg == legPossible && r.Subject == keyed(added, "appeared") && r.Class == classUnresolved && r.Before == noReportHere
 	}) {
-		t.Fatalf("rows %v, want the arrival unresolved for want of evidence", rows)
+		t.Fatalf("rows %v, want the arrival unresolved at defaults for want of evidence and at possible for want of a report", rows)
 	}
 }
 
@@ -239,9 +242,10 @@ func TestTheCrossCheckHoldsEachRowToItsEndpoints(t *testing.T) {
 		publish(d, finding(d), o)
 	}
 	for _, tc := range []struct {
-		name   string
-		seed   func(t *testing.T, dir string)
-		tamper func(rows []row) []row
+		name       string
+		seed       func(t *testing.T, dir string)
+		tamper     func(rows []row) []row
+		kind, part string
 	}{
 		{"an after state", func(t *testing.T, dir string) {
 			editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) { publish(d) })
@@ -252,7 +256,7 @@ func TestTheCrossCheckHoldsEachRowToItsEndpoints(t *testing.T) {
 				}
 			}
 			return rows
-		}},
+		}, "a row this check does not derive", " vanished"},
 		{"a number", func(t *testing.T, dir string) {
 			editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) { publish(d) })
 		}, func(rows []row) []row {
@@ -262,13 +266,13 @@ func TestTheCrossCheckHoldsEachRowToItsEndpoints(t *testing.T) {
 				}
 			}
 			return rows
-		}},
+		}, "a row this check does not derive", " vanished"},
 		{"a co-member's end line", func(t *testing.T, dir string) {
 			both(t, dir, member)
 			editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) { obj(d, "findings", 1, "position")["end_line"] = 40 })
 		}, func(rows []row) []row {
 			return slices.DeleteFunc(rows, func(r row) bool { return strings.HasSuffix(r.Subject, " component.members") })
-		}},
+		}, "no row", " component.members"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legPossible)
@@ -278,8 +282,8 @@ func TestTheCrossCheckHoldsEachRowToItsEndpoints(t *testing.T) {
 			if got := crossCheck(t, out, rows); !agrees(got) {
 				t.Fatalf("report-diff.py --check disagrees with the rows:\n%s", got)
 			}
-			if got := crossCheck(t, out, tc.tamper(slices.Clone(rows))); agrees(got) {
-				t.Fatalf("report-diff.py --check agrees with the tampered rows:\n%s", got)
+			if got := crossCheck(t, out, tc.tamper(slices.Clone(rows))); !names(got, tc.kind, tc.part) {
+				t.Fatalf("report-diff.py --check:\n%s\nwant %q about a%s row", got, tc.kind, tc.part)
 			}
 		})
 	}
@@ -350,6 +354,20 @@ func TestRecordsUnderOneKeyAreComparedAsABucket(t *testing.T) {
 			if tc.ambiguous && (len(findings) != 1 || !exact(rows, legPossible, subject, classUnresolved)) || !tc.ambiguous && len(findings) != 0 {
 				t.Fatalf("finding rows %v, want ambiguous %v", findings, tc.ambiguous)
 			}
+			// The ambiguous row carries both original buckets, every record in
+			// its state.
+			for _, r := range findings {
+				for _, end := range []struct {
+					text string
+					file string
+				}{{r.Before, "trio.json"}, {r.After, "head.json"}} {
+					var n int
+					editJSON(t, filepath.Join(dirs[legPossible], end.file), func(d map[string]any) { n = len(d["findings"].([]any)) })
+					if got := strings.Count(end.text, `["published",`); got != n {
+						t.Errorf("an endpoint %s holds %d published records, want %d", end.text, got, n)
+					}
+				}
+			}
 		})
 	}
 }
@@ -373,8 +391,8 @@ func TestACap1ChainIsReadWithItsFullMembers(t *testing.T) {
 		t.Fatalf("rows %v, want no finding row for equal chains", rows)
 	}
 	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) { obj(d, "findings", 1, "component")["id"] = "deadset-ts/c-0002" })
-	if rows := diffRows(t, out, nil); !exact(rows, legDefaults, "findings publication evidence", classUnresolved) {
-		t.Fatalf("rows %v, want the split chain named at defaults", rows)
+	if rows := diffRows(t, out, nil); !exact(rows, legDefaults, "findings publication evidence", classUnresolved) || !exact(rows, legCap1, "findings publication evidence", classUnresolved) {
+		t.Fatalf("rows %v, want the split chain named at defaults and at cap1", rows)
 	}
 }
 
@@ -488,7 +506,7 @@ func TestMissingHeadEvidenceIsARowThatBlocks(t *testing.T) {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	problems, err := checkTSV(out, trioSide, &ledgers{}, map[string]bool{})
+	problems, _, err := checkTSV(out, trioSide, &ledgers{}, map[string]bool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -526,5 +544,312 @@ func TestTheCrossCheckWritesANameAsGoDoes(t *testing.T) {
 	}
 	if got := crossCheck(t, out, rows); !agrees(got) {
 		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
+
+// ledgerHeader is accepted.tsv's header line.
+const ledgerHeader = "leg\ttarget\tsubject\tn\tclass\tbefore\tafter\trule\tinput\tpr\n"
+
+// names is whether the cross-check's output names a problem of kind about a
+// row whose subject holds fragment.
+func names(output, kind, fragment string) bool {
+	for line := range strings.SplitSeq(output, "\n") {
+		cols := strings.SplitN(line, "\t", 4)
+		if len(cols) == 4 && cols[2] == kind && strings.Contains(cols[3], fragment) {
+			return true
+		}
+	}
+	return false
+}
+
+// A run whose listing names a member its possible run places elsewhere
+// disagrees with it: the possible run's record would stand for another
+// deletion.
+func TestAListedMemberThePossibleRunPlacesElsewhereIsAContradiction(t *testing.T) {
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	both(t, dirs[legDefaults], listing("helper.ts"))
+	both(t, dirs[legPossible], listing("helper.ts"))
+	editJSON(t, filepath.Join(dirs[legDefaults], "head.json"), listing("helper_grown.ts"))
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !exact(rows, legDefaults, rowContradiction, classUnresolved) {
+		t.Fatalf("rows %v, want the head's runs named as disagreeing at defaults", rows)
+	}
+	if got := crossCheck(t, out, rows); !agrees(got) {
+		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
+
+// A published record two possible-run records of other units could each
+// stand for has no twin: the runs do not say which deletion it advertises.
+func TestARecordTwoUnitsCouldHoldIsAContradiction(t *testing.T) {
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	var confidence any
+	both(t, dirs[legPossible], func(d map[string]any) {
+		a := finding(d)
+		confidence = a["confidence"]
+		obj(a, "component")["symbol_count"] = 2
+		twin := cloneObject(a)
+		obj(twin, "component")["id"] = "deadset-ts/c-0002"
+		member := refAt(placed(d, "other", 30, fmt.Sprint(confidence)), otherRef)
+		obj(member, "component")["id"], obj(member, "component")["symbol_count"] = "deadset-ts/c-0002", 2
+		publish(d, a, twin, member)
+	})
+	both(t, dirs[legDefaults], func(d map[string]any) {
+		obj(finding(d), "component")["symbol_count"] = 2
+		obj(d, "totals", "withheld")[fmt.Sprint(confidence)] = 2
+	})
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !exact(rows, legDefaults, rowContradiction, classUnresolved) {
+		t.Fatalf("rows %v, want the head's runs named as disagreeing at defaults", rows)
+	}
+	if got := crossCheck(t, out, rows); !agrees(got) {
+		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
+
+// A report whose finding lacks its component is malformed, at its own leg
+// and as another leg's evidence.
+func TestAFindingWithoutItsComponentIsAMalformedReport(t *testing.T) {
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) { delete(finding(d), "component") })
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !exact(rows, legPossible, "report", classCrash) || !exact(rows, legDefaults, rowHeadEvidence, classMissing) {
+		t.Fatalf("rows %v, want a crash at possible and the defaults run's evidence missing", rows)
+	}
+}
+
+// A ledger line must give its rule: one with an empty or blank rule is
+// refused, so it clears no row, and a line with a rule clears a new row
+// against prev.
+func TestALedgerLineWithoutARuleIsRefused(t *testing.T) {
+	out, dirs := seedLegs(t, legPossible)
+	editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), func(d map[string]any) { publish(d) })
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	i := slices.IndexFunc(rows, func(r row) bool { return r.Class == classNew })
+	if i < 0 {
+		t.Fatalf("rows %v, want a new row", rows)
+	}
+	input := inputLine(t, dirs[legPossible])
+	for _, rule := range []string{"", " "} {
+		name := filepath.Join(t.TempDir(), "accepted.tsv")
+		write(t, name, ledgerHeader+rows[i].identity()+"\t"+rule+"\t"+input+"\t#1\n")
+		if _, err := listed(name, true); err == nil {
+			t.Errorf("a rule %q: the ledger was read", rule)
+		}
+	}
+	name := filepath.Join(t.TempDir(), "accepted.tsv")
+	write(t, name, ledgerHeader+rows[i].identity()+"\tjudged\t"+input+"\t#1\n")
+	accepted, err := listed(name, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := slices.Clone(rows)
+	reconcile(held, prevSide, accepted, nil)
+	if held[i].Status != statusAccepted {
+		t.Errorf("the new row against prev with a rule: status %s, want accepted", held[i].Status)
+	}
+}
+
+// The head evidence row takes only an acceptance on its input, against
+// either side: an expectation against prev never clears it.
+func TestMissingHeadEvidenceClearsOnlyByItsAcceptance(t *testing.T) {
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	refuse(t, dirs[legPossible], "head", "3")
+	identify(t, out)
+	rows := slices.DeleteFunc(diffRows(t, out, nil), func(r row) bool { return r.Subject != rowHeadEvidence })
+	if len(rows) != 1 {
+		t.Fatalf("rows %v, want one head evidence row", rows)
+	}
+	input := inputLine(t, dirs[legDefaults])
+	prev := func(acceptOn string, expect bool) string {
+		dir := t.TempDir()
+		accepted, expected := filepath.Join(dir, "accepted.tsv"), ""
+		lines := ledgerHeader
+		if acceptOn != "" {
+			lines += rows[0].identity() + "\tjudged\t" + acceptOn + "\t#1\n"
+		}
+		write(t, accepted, lines)
+		if expect {
+			expected = filepath.Join(dir, "expect-prev.tsv")
+			write(t, expected, rows[0].identity()+"\texpected\t#1\n")
+		}
+		l, _, err := readLedgers(accepted, expected)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held := slices.Clone(rows)
+		reconcile(held, prevSide, l.accepted, l.expected)
+		return held[0].Status
+	}
+	for _, tc := range []struct {
+		name     string
+		acceptOn string
+		expect   bool
+		want     string
+	}{
+		{"no line", "", false, statusBlocking},
+		{"an expectation", "", true, statusBlocking},
+		{"an acceptance on another input", strings.Replace(input, "target t", "target u", 1), false, statusBlocking},
+		{"an acceptance on its input", input, false, statusAccepted},
+	} {
+		if got := prev(tc.acceptOn, tc.expect); got != tc.want {
+			t.Errorf("against prev with %s: status %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The verdict names an accepted head evidence row too, as a note beside
+// the problems.
+func TestTheVerdictNamesAnAcceptedHeadEvidenceRow(t *testing.T) {
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	refuse(t, dirs[legPossible], "head", "3")
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	i := slices.IndexFunc(rows, func(r row) bool { return r.Subject == rowHeadEvidence })
+	if i < 0 {
+		t.Fatalf("rows %v, want the head evidence row", rows)
+	}
+	name := filepath.Join(t.TempDir(), "accepted.tsv")
+	write(t, name, ledgerHeader+rows[i].identity()+"\tjudged\t"+inputLine(t, dirs[legDefaults])+"\t#1\n")
+	l, _, err := readLedgers(name, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcile(rows, trioSide, l.accepted, nil)
+	f, err := os.Create(filepath.Join(out, "trio.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeTSV(f, rows); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, notes, err := checkTSV(out, trioSide, l, map[string]bool{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, rowHeadEvidence) }) {
+		t.Errorf("notes %q, want the accepted head evidence row named", notes)
+	}
+}
+
+// A cap1 run's possible run must hold as many findings as the run counts:
+// with no defaults run, a floor that holds a finding the cap1 run neither
+// omits nor withholds disagrees with it.
+func TestACap1RunThatCountsLessThanItsPossibleRunHoldsIsAContradiction(t *testing.T) {
+	out, dirs := capSides(t)
+	editJSON(t, filepath.Join(dirs[legCap1], "trio.json"), keep(0))
+	editJSON(t, filepath.Join(dirs[legCap1], "head.json"), func(d map[string]any) {
+		keep(0)(d)
+		obj(d, "totals")["findings"], obj(d, "totals")["omitted"] = 1, 0
+	})
+	refuse(t, dirs[legDefaults], "head", "2")
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !exact(rows, legCap1, rowContradiction, classUnresolved) {
+		t.Fatalf("rows %v, want the head's runs named as disagreeing at cap1", rows)
+	}
+	if got := crossCheck(t, out, rows); !agrees(got) {
+		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
+
+// A cap swap rows the unit it rests on in both directions: a departing
+// record whose unit has members no report names is unresolved too.
+func TestACapSwapOfAnUnnamedUnitIsUnresolved(t *testing.T) {
+	out, dirs := capSides(t)
+	var other map[string]any
+	for _, leg := range []string{legDefaults, legPossible, legCap1} {
+		both(t, dirs[leg], func(d map[string]any) {
+			other = obj(d, "findings", 1)
+			obj(other, "component")["id"], obj(other, "component")["symbol_count"] = "deadset-ts/c-0002", 2
+		})
+	}
+	editJSON(t, filepath.Join(dirs[legCap1], "trio.json"), keep(1))
+	editJSON(t, filepath.Join(dirs[legCap1], "head.json"), keep(0))
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !exact(rows, legCap1, keyed(other, "cap"), classChanged) || !exact(rows, legCap1, keyed(other, "component unit"), classUnresolved) {
+		t.Fatalf("rows %v, want the departing cap row and its unit unresolved", rows)
+	}
+	if got := crossCheck(t, out, rows); !agrees(got) {
+		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
+
+// Two claims under one key that change places are an order change, though
+// both sides hold the same records.
+func TestClaimsUnderOneKeyThatSwapPlacesAreAnOrderChange(t *testing.T) {
+	copyOf := func(d map[string]any, confidence, message string) map[string]any {
+		f := cloneObject(finding(d))
+		f["confidence"], f["message"] = confidence, message
+		return f
+	}
+	out, dirs := seedLegs(t, legPossible)
+	editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), func(d map[string]any) {
+		publish(d, copyOf(d, "probable", "one"), copyOf(d, "certain", "two"))
+	})
+	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) {
+		publish(d, copyOf(d, "certain", "two"), copyOf(d, "probable", "one"))
+	})
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !exact(rows, legPossible, "findings order", classChanged) {
+		t.Fatalf("rows %v, want the order change", rows)
+	}
+	if got := crossCheck(t, out, rows); !agrees(got) {
+		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
+
+// The cross-check names a run that exited with a report and wrote none
+// where no row stands for it: both sides' reports missing.
+func TestTheCrossCheckNamesAReportExitWithNoReport(t *testing.T) {
+	out, dirs := seedLegs(t, legPossible)
+	for _, s := range []string{"trio", "head"} {
+		if err := os.Remove(filepath.Join(dirs[legPossible], s+".json")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	got := crossCheck(t, out, rows)
+	if !strings.Contains(got, "\tthe head run exited ") || !strings.Contains(got, " and wrote no report") {
+		t.Fatalf("report-diff.py --check:\n%s\nwant the missing report named", got)
+	}
+}
+
+// The cross-check derives both halves of a cap swap: either row left out is
+// a problem it names.
+func TestTheCrossCheckNamesEitherHalfOfACapSwap(t *testing.T) {
+	for _, tc := range []struct{ name, before, after string }{
+		{"the arrival", stateOmitted, ""},
+		{"the departure", "", stateOmitted},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, dirs := capSides(t)
+			editJSON(t, filepath.Join(dirs[legCap1], "trio.json"), keep(1))
+			editJSON(t, filepath.Join(dirs[legCap1], "head.json"), keep(0))
+			identify(t, out)
+			rows := diffRows(t, out, nil)
+			if got := crossCheck(t, out, rows); !agrees(got) {
+				t.Fatalf("report-diff.py --check disagrees with the rows:\n%s", got)
+			}
+			left := slices.DeleteFunc(slices.Clone(rows), func(r row) bool {
+				return strings.HasSuffix(r.Subject, " cap") && (tc.before == "" || r.Before == tc.before) && (tc.after == "" || r.After == tc.after)
+			})
+			if len(left) != len(rows)-1 {
+				t.Fatalf("rows %v, want one %s cap row", rows, tc.name)
+			}
+			if got := crossCheck(t, out, left); !names(got, "no row", " cap") {
+				t.Fatalf("report-diff.py --check:\n%s\nwant the left-out cap row named", got)
+			}
+		})
 	}
 }

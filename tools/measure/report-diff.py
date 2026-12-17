@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""The second check of `measure diff`'s finding rows.
-
-report-diff.py --check OUT --against trio|prev reads OUT/<against>.tsv and,
-for each leg and target, both sides' reports there. It reads each report and
-its side's possible and defaults runs on its own, rebuilds both sides'
-inventories (what each run published, withheld and omitted), and derives by
-full key every finding row those give, the order and evidence rows, and the
-report rows of a malformed or missing report. The TSV's rows of those
-subjects must be that multiset exactly. It prints each problem, then one
-line:
+"""The second check of `measure diff`: report-diff.py --check OUT --against
+trio|prev rebuilds, from each leg and target's reports and companion runs,
+the finding, evidence and report rows OUT/<against>.tsv must hold exactly,
+and prints each problem, then one line:
 
 report-diff check: <against> sha256:<the TSV's digest> <n> keys, <p> problems
 """
@@ -142,14 +136,13 @@ def valid_report(doc):
             return False
         if "severity" in f and not text(f["severity"]):
             return False
-        if "component" in f:
-            comp = f["component"]
-            if not isinstance(comp, dict) or len(comp) != 4 or not text(comp.get("id")) or not integer(comp.get("symbol_count"), 1):
-                return False
-            if not integer(comp.get("deletable_lines"), 0) or not isinstance(comp.get("root"), bool):
-                return False
-            if listed is not None and comp["id"] not in listed:
-                return False
+        comp = f.get("component")
+        if not isinstance(comp, dict) or len(comp) != 4 or not text(comp.get("id")) or not integer(comp.get("symbol_count"), 1):
+            return False
+        if not integer(comp.get("deletable_lines"), 0) or not isinstance(comp.get("root"), bool):
+            return False
+        if listed is not None and comp["id"] not in listed:
+            return False
     return toint(totals["findings"]) == len(doc["findings"]) + toint(totals["omitted"])
 
 
@@ -187,43 +180,57 @@ class Record:
     pass
 
 
+class Unit:
+    """One member list, canonical, shared by every record that names it."""
+
+    def __init__(self, text, members):
+        self.text, self.members, self.names = text, members, frozenset(canon(m) for m in members)
+
+
+UNITS = {}
+
+
+def unit_of(members):
+    text = canon(members)
+    if text not in UNITS:
+        UNITS[text] = Unit(text, members)
+    return UNITS[text]
+
+
+def unit_text(r):
+    return ABSENT if r.unit is None else r.unit.text
+
+
 def member_lists(doc):
     sets = {}
     if "components" in doc:
         for entry in doc["components"]:
-            if isinstance(entry, dict):
-                eid = word(entry.get("id"))
-                sets[eid] = {}
-                for m in entry.get("members") if isinstance(entry.get("members"), list) else []:
-                    if isinstance(m, dict):
-                        sets[eid][canon(m)] = m
+            sets[word(entry["id"])] = {canon(m): m for m in entry["members"]}
     else:
         for f in doc["findings"]:
-            comp = f.get("component")
-            if not isinstance(comp, dict) or f.get("code") == "DS1701":
+            if f.get("code") == "DS1701":
                 continue
-            sym = obj(f.get("symbol"))
-            m = {"ref": sym.get("ref"), "name": sym.get("name"), "position": f.get("position")}
-            sets.setdefault(word(comp.get("id")), {})[canon(m)] = m
+            sym = f["symbol"]
+            m = {"ref": sym["ref"], "name": sym["name"], "position": f["position"]}
+            sets.setdefault(word(f["component"]["id"]), {})[canon(m)] = m
     return {k: [v[c] for c in sorted(v)] for k, v in sets.items()}
 
 
 def records(doc, state):
     if doc is None:
         return []
-    members = member_lists(doc)
-    units = {k: canon(v) for k, v in members.items()}
+    units = {k: unit_of(v) for k, v in member_lists(doc).items()}
     out = []
     for i, finding in enumerate(doc["findings"]):
         r = Record()
         r.f, r.state, r.index, r.rank = dict(finding), state, i, RANK.get(finding.get("confidence"), 0)
-        r.comp, r.unit, r.members, r.unnamed = "", ABSENT, None, False
+        r.comp, r.unit, r.unnamed = "", None, False
         comp = finding.get("component")
         if isinstance(comp, dict):
             r.comp = word(comp.get("id"))
             r.f["component"] = {k: v for k, v in comp.items() if k != "id"}
-            r.members, r.unit = members.get(r.comp, []), units.get(r.comp, "[]")
-            r.unnamed = toint(comp.get("symbol_count")) > len(r.members)
+            r.unit = units.get(r.comp) or unit_of([])
+            r.unnamed = toint(comp.get("symbol_count")) > len(r.unit.members)
         r.raw = canon(r.f)
         sym, pos = obj(r.f.get("symbol")), obj(r.f.get("position"))
         r.key = canon([r.f.get("language"), sym.get("ref"), sym.get("kind"), sym.get("name"), r.f.get("code"), pos.get("path"), pos.get("line"), pos.get("column")])
@@ -232,10 +239,10 @@ def records(doc, state):
 
 
 def claim(r):
-    if r.members is None:
+    if r.unit is None:
         return canon(r.f)
     f = dict(r.f)
-    f["component"] = dict(f["component"], members=r.members)
+    f["component"] = dict(f["component"], members=r.unit.members)
     return canon(f)
 
 
@@ -304,24 +311,49 @@ class Inventory:
         return not self.missing and not self.contradiction
 
 
+def holds(memo, a, b):
+    if a is b or b is None:
+        return a is b
+    if a is None:
+        return False
+    if (id(a), id(b)) not in memo:
+        memo[(id(a), id(b))] = b.names <= a.names
+    return memo[(id(a), id(b))]
+
+
 def split(comp, lst):
-    """(twins, rest, ok): each record of lst's twin in comp, by equal finding,
-    in its state and place, and comp's records left over."""
+    """(twins, rest, ok): each record of lst's twin in comp, an equal finding
+    whose unit names every member the record names, where no twin of another
+    unit fits too, in its state and place; and comp's records left over."""
     free = collections.defaultdict(list)
     for r in comp:
         free[r.raw].append(r)
-    taken = collections.Counter()
-    twins = []
+    taken, memo, twins = set(), {}, []
     for r in lst:
-        queue = free[r.raw]
-        if taken[r.raw] >= len(queue):
+        twin = None
+        for c in free[r.raw]:
+            if id(c) in taken or not holds(memo, c.unit, r.unit):
+                continue
+            if twin is not None and twin.unit is not c.unit:
+                return None, None, False
+            if twin is None:
+                twin = c
+        if twin is None:
             return None, None, False
-        twin = copy.copy(queue[taken[r.raw]])
+        taken.add(id(twin))
+        twin = copy.copy(twin)
         twin.state, twin.index = r.state, r.index
         twins.append(twin)
-        taken[r.raw] += 1
-    used = {id(free[raw][i]) for raw in taken for i in range(taken[raw])}
-    return twins, [r for r in comp if id(r) not in used], True
+    return twins, [r for r in comp if id(r) not in taken], True
+
+
+def covers(rest, totals):
+    """Whether a floor's records beside a cap1 run's one are what it omits
+    and withholds: as many, and at each confidence at least its withheld."""
+    got = collections.Counter(word(r.f.get("confidence")) for r in rest)
+    w = obj(totals.get("withheld"))
+    want = toint(totals.get("omitted")) + sum(toint(w.get(l)) for l in LEVELS)
+    return len(rest) == want and all(got[l] >= toint(w.get(l)) for l in LEVELS)
 
 
 def same_partition(a, b):
@@ -359,11 +391,11 @@ def capped(inv, ev, totals):
     if ev.uncapped is None:
         inv.missing = ev.capped_why
         if ev.floor is not None:
-            twins, _rest, ok = split(records(ev.floor, "withheld"), inv.published)
-            if ok:
+            twins, rest, ok = split(records(ev.floor, "withheld"), inv.published)
+            if ok and covers(rest, totals):
                 inv.published = twins
             else:
-                inv.contradiction = "the possible run does not hold what this run publishes"
+                inv.contradiction = "the possible run does not hold what this run publishes and counts"
         return
     uncapped = records(ev.uncapped, "omitted")
     twins, omitted, ok = split(uncapped, inv.published)
@@ -448,7 +480,7 @@ class Rows:
             return
         self.add(path, klass, canon(a), canon(b))
 
-    def compare_claims(self, key, b, a):
+    def compare_claims(self, key, b, a, moved=False):
         subject = "finding " + key
         bc, ac = b.f.get("confidence"), a.f.get("confidence")
         br, ar = RANK.get(bc, 0), RANK.get(ac, 0)
@@ -457,10 +489,13 @@ class Rows:
         for m in sorted(set(b.f) | set(a.f)):
             if m != "confidence":
                 self.diff_value(subject + " " + member_name(m), "changed", b.f.get(m), a.f.get(m), m in b.f, m in a.f)
-        if b.unit != a.unit:
-            self.add(subject + " component.members", "changed", b.unit, a.unit)
-        if (b.unit != a.unit or canon(b.f.get("component")) != canon(a.f.get("component"))) and (a.unnamed or b.unnamed):
-            self.add(subject + " component unit", "unresolved", "", UNNAMED)
+        if b.unit is not a.unit:
+            self.add(subject + " component.members", "changed", unit_text(b), unit_text(a))
+        self.unit_row(key, b, a, moved or b.unit is not a.unit or canon(b.f.get("component")) != canon(a.f.get("component")))
+
+    def unit_row(self, key, b, a, applies):
+        if applies and (a.unnamed or b.unnamed):
+            self.add("finding " + key + " component unit", "unresolved", "", UNNAMED)
 
 
 def by_key(inv):
@@ -490,9 +525,11 @@ def derive(rows, before, after):
     for k in sorted(set(gb) | set(ga)):
         rb, ra = gb.get(k, []), ga.get(k, [])
         if collections.Counter((r.state, r.raw, r.unit) for r in rb) == collections.Counter((r.state, r.raw, r.unit) for r in ra):
-            pb = sorted((r for r in rb if r.state == "published"), key=lambda r: r.index)
-            pa = sorted((r for r in ra if r.state == "published"), key=lambda r: r.index)
-            pairs.extend(zip(pa, pb))
+            copies = collections.defaultdict(list)
+            for r in sorted((r for r in rb if r.state == "published"), key=lambda r: r.index):
+                copies[(r.state, r.raw, r.unit)].append(r)
+            for r in sorted((r for r in ra if r.state == "published"), key=lambda r: r.index):
+                pairs.append((r, copies[(r.state, r.raw, r.unit)].pop(0)))
         elif len(rb) > 1 or len(ra) > 1:
             rows.add(sub(k, "ambiguous"), "unresolved", stated(rb), stated(ra))
         elif rb and ra:
@@ -503,9 +540,9 @@ def derive(rows, before, after):
             elif a.state == "published" and b.state == "withheld":
                 rows.add(sub(k, "promoted"), "raised", "withheld", claim(a))
                 rows.compare_claims(k, b, a)
-            elif a.state == "published" and both and not a.unnamed and not b.unnamed:
+            elif a.state == "published" and both:
                 rows.add(sub(k, "cap"), "changed", "omitted", claim(a))
-                rows.compare_claims(k, b, a)
+                rows.compare_claims(k, b, a, True)
             elif a.state == "published":
                 rows.add(sub(k, "publication evidence"), "unresolved", b.state, claim(a))
             elif b.state != "published":
@@ -514,6 +551,7 @@ def derive(rows, before, after):
                 rows.add(sub(k, "demoted"), "lost-true", claim(b), "withheld")
             elif both:
                 rows.add(sub(k, "cap"), "changed", claim(b), "omitted")
+                rows.unit_row(k, b, a, True)
             else:
                 rows.add(sub(k, "publication evidence"), "unresolved", claim(b), a.state)
         elif rb:
@@ -593,6 +631,10 @@ def check_target(problems, out, against, leg, target, held):
         if inv_a.missing:
             rows.add("findings head evidence", "missing", None, None)
         keys = derive(rows, inv_b, inv_a)
+    if not any(s == "report" for s, _k in rows.by_class):
+        for side, run in ((against, before), ("head", after)):
+            if run.ran and run.exit in REPORT_EXITS and run.report is None and not run.bad:
+                problems.append(f"{leg}\t{target}\tthe {side} run exited {run.exit} and wrote no report, and no row names it")
     count = collections.Counter()
     want = collections.Counter()
     for subject, klass, b, a in rows.exact:

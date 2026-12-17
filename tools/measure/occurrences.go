@@ -60,9 +60,8 @@ const (
 // shared by the records of one component.
 type record struct {
 	f       map[string]any
-	members []any
+	unit    *unitList
 	raw     string
-	unit    string
 	comp    string
 	key     string
 	state   string
@@ -78,33 +77,66 @@ func (r *record) claim() string {
 		return canon(r.f)
 	}
 	f, withMembers := maps.Clone(r.f), maps.Clone(comp)
-	withMembers["members"] = r.members
+	withMembers["members"] = r.unit.members
 	f["component"] = withMembers
 	return canon(f)
 }
 
+// unitList is one member list, canonical, shared by every record whose
+// component names those members in any report of one comparison.
+type unitList struct {
+	text    string
+	members []any
+	names   map[string]bool
+}
+
+// unitLists interns the member lists of one comparison by their text.
+type unitLists map[string]*unitList
+
+// of is the unit of members, made once per distinct list.
+func (u unitLists) of(members []any) *unitList {
+	text := canon(members)
+	if known := u[text]; known != nil {
+		return known
+	}
+	made := &unitList{text: text, members: members, names: make(map[string]bool, len(members))}
+	for _, m := range members {
+		made.names[canon(m)] = true
+	}
+	u[text] = made
+	return made
+}
+
+// unitText is a record's unit as a row writes it.
+func (r *record) unitText() string {
+	if r.unit == nil {
+		return absent
+	}
+	return r.unit.text
+}
+
 // newRecords reads the findings of one report as records in state.
-func newRecords(report map[string]any, state string) []*record {
+func newRecords(report map[string]any, state string, u unitLists) []*record {
 	members := memberLists(report)
-	units := make(map[string]string, len(members))
+	byID := make(map[string]*unitList, len(members))
 	for id, list := range members {
-		units[id] = canon(list)
+		byID[id] = u.of(list)
 	}
 	list := objects(report["findings"])
 	out := make([]*record, 0, len(list))
 	for i, finding := range list {
-		r := &record{f: maps.Clone(finding), unit: absent, state: state, index: i, rank: confidenceRank(finding["confidence"])}
+		r := &record{f: maps.Clone(finding), state: state, index: i, rank: confidenceRank(finding["confidence"])}
 		if comp := asObject(finding["component"]); comp != nil {
 			r.comp = fmt.Sprint(comp["id"])
 			short := maps.Clone(comp)
 			delete(short, "id")
 			r.f["component"] = short
-			r.members, r.unit = members[r.comp], units[r.comp]
-			if r.members == nil {
-				r.members, r.unit = []any{}, "[]"
+			r.unit = byID[r.comp]
+			if r.unit == nil {
+				r.unit = u.of([]any{})
 			}
 			n, _ := strconv.Atoi(number(comp["symbol_count"]))
-			r.unnamed = n > len(r.members)
+			r.unnamed = n > len(r.unit.members)
 		}
 		r.raw = canon(r.f)
 		sym, pos := asObject(r.f["symbol"]), asObject(r.f["position"])
@@ -288,16 +320,18 @@ type inventory struct {
 	published, hidden      []*record
 	missing, contradiction string
 	noReport, none         bool
+	units                  unitLists
 }
 
 func (inv *inventory) complete() bool { return inv.missing == "" && inv.contradiction == "" }
 
-// inventoryOf is the inventory of report, read with its evidence.
-func inventoryOf(report map[string]any, ev *evidence) *inventory {
+// inventoryOf is the inventory of report, read with its evidence, its units
+// interned in u.
+func inventoryOf(report map[string]any, ev *evidence, u unitLists) *inventory {
 	if ev.noReport {
-		return &inventory{missing: noReportHere, noReport: true, none: ev.none}
+		return &inventory{missing: noReportHere, noReport: true, none: ev.none, units: u}
 	}
-	inv := &inventory{published: newRecords(report, statePublished)}
+	inv := &inventory{published: newRecords(report, statePublished, u), units: u}
 	totals := asObject(report["totals"])
 	switch {
 	case ev.leg == legPossible:
@@ -328,19 +362,23 @@ func (inv *inventory) capped(ev *evidence, totals map[string]any) {
 	if ev.uncapped == nil {
 		inv.missing = ev.cappedWhy
 		if ev.floor != nil {
-			if twins, _, ok := split(newRecords(ev.floor, stateWithheld), inv.published); ok {
-				inv.published = twins
-			} else {
-				inv.contradiction = "the possible run does not hold every finding this run publishes"
+			twins, rest, why := split(newRecords(ev.floor, stateWithheld, inv.units), inv.published, "this run")
+			if why == "" {
+				why = coverCounts(rest, totals)
 			}
+			if why != "" {
+				inv.contradiction = "the possible run " + why
+				return
+			}
+			inv.published = twins
 		}
 		return
 	}
-	uncapped := newRecords(ev.uncapped, stateOmitted)
-	twins, omitted, ok := split(uncapped, inv.published)
+	uncapped := newRecords(ev.uncapped, stateOmitted, inv.units)
+	twins, omitted, why := split(uncapped, inv.published, "this run")
 	switch {
-	case !ok:
-		inv.contradiction = "the defaults run does not hold every finding this run publishes"
+	case why != "":
+		inv.contradiction = "the defaults run " + why
 	case len(inv.published) != min(1, len(uncapped)):
 		inv.contradiction = fmt.Sprintf("this run publishes %d findings, and its defaults run publishes %d", len(inv.published), len(uncapped))
 	case number(totals["omitted"]) != strconv.Itoa(len(omitted)):
@@ -359,10 +397,10 @@ func (inv *inventory) capped(ev *evidence, totals map[string]any) {
 // withheld counts of totals. The inventory then holds the floor's records,
 // each shown one in its state and place.
 func (inv *inventory) fromFloor(floor map[string]any, shown []*record, totals map[string]any, run string) {
-	twins, withheld, ok := split(newRecords(floor, stateWithheld), shown)
+	twins, withheld, why := split(newRecords(floor, stateWithheld, inv.units), shown, run)
 	switch {
-	case !ok:
-		inv.contradiction = "the possible run does not hold every finding " + run + " publishes"
+	case why != "":
+		inv.contradiction = "the possible run " + why
 	case !samePartition(shown, twins):
 		inv.contradiction = "the possible run groups the findings " + run + " publishes into other components"
 	default:
@@ -381,31 +419,90 @@ func (inv *inventory) fromFloor(floor map[string]any, shown []*record, totals ma
 	}
 }
 
-// split is the twin in companion of each record of list, taken record for
-// record by equal finding, in list's state and place, and the records of
-// companion left over; ok is false where list holds a record companion lacks.
-func split(companion, list []*record) (twins, rest []*record, ok bool) {
+// split is the twin in companion of each record of list, in list's state and
+// place: a record of the same finding whose unit holds every member run names
+// for it, where no record of another unit could stand for it too. rest is
+// companion's records left over; why says which record no twin stands for.
+func split(companion, list []*record, run string) (twins, rest []*record, why string) {
 	free := map[string][]*record{}
 	for _, r := range companion {
 		free[r.raw] = append(free[r.raw], r)
 	}
+	taken := map[*record]bool{}
+	held := map[[2]*unitList]bool{}
 	for _, r := range list {
-		queue := free[r.raw]
-		if len(queue) == 0 {
-			return nil, nil, false
+		var twin *record
+		for _, c := range free[r.raw] {
+			if taken[c] || !holds(held, c.unit, r.unit) {
+				continue
+			}
+			if twin != nil && twin.unit != c.unit {
+				return nil, nil, "holds two findings in other units that could each be one " + run + " publishes"
+			}
+			if twin == nil {
+				twin = c
+			}
 		}
-		twin := *queue[0]
-		twin.state, twin.index = r.state, r.index
-		twins = append(twins, &twin)
-		free[r.raw] = queue[1:]
+		if twin == nil {
+			return nil, nil, "does not hold every finding " + run + " publishes with the members it names"
+		}
+		taken[twin] = true
+		copied := *twin
+		copied.state, copied.index = r.state, r.index
+		twins = append(twins, &copied)
 	}
 	for _, r := range companion {
-		if queue := free[r.raw]; len(queue) > 0 && queue[0] == r {
+		if !taken[r] {
 			rest = append(rest, r)
-			free[r.raw] = queue[1:]
 		}
 	}
-	return twins, rest, true
+	return twins, rest, ""
+}
+
+// holds is whether unit a names every member of unit b, memoized in held.
+func holds(held map[[2]*unitList]bool, a, b *unitList) bool {
+	if a == b || b == nil {
+		return a == b
+	}
+	if a == nil {
+		return false
+	}
+	pair := [2]*unitList{a, b}
+	if v, ok := held[pair]; ok {
+		return v
+	}
+	v := true
+	for name := range b.names {
+		if !a.names[name] {
+			v = false
+			break
+		}
+	}
+	held[pair] = v
+	return v
+}
+
+// coverCounts is why a floor run's records beside the one a cap1 run
+// publishes are not the findings it omits and withholds: as many in all, and
+// at each confidence at least as many as it withholds.
+func coverCounts(rest []*record, totals map[string]any) string {
+	got, want := map[string]int{}, 0
+	for _, r := range rest {
+		got[fmt.Sprint(r.f["confidence"])]++
+	}
+	n, _ := strconv.Atoi(number(totals["omitted"]))
+	want += n
+	for _, level := range confidenceLevels {
+		w, _ := strconv.Atoi(number(asObject(totals["withheld"])[level]))
+		if got[level] < w {
+			return fmt.Sprintf("holds %d %s findings, and this run withholds %d", got[level], level, w)
+		}
+		want += w
+	}
+	if len(rest) != want {
+		return fmt.Sprintf("holds %d findings beside the one this run publishes, and this run omits and withholds %d", len(rest), want)
+	}
+	return ""
 }
 
 // samePartition is whether two runs' records, twin for twin, fall into
@@ -522,15 +619,23 @@ func byKey(inv *inventory) map[string][]*record {
 	return out
 }
 
+// stated is a record's state and claim, as buckets compare them.
+type stated struct {
+	state, raw string
+	unit       *unitList
+}
+
+func (r *record) stated() stated { return stated{r.state, r.raw, r.unit} }
+
 // sameBucket is whether two buckets hold the same records in the same
 // states, copy for copy.
 func sameBucket(a, b []*record) bool {
-	count := map[string]int{}
+	count := map[stated]int{}
 	for _, r := range a {
-		count[r.state+"\x00"+r.raw+"\x00"+r.unit]++
+		count[r.stated()]++
 	}
 	for _, r := range b {
-		count[r.state+"\x00"+r.raw+"\x00"+r.unit]--
+		count[r.stated()]--
 	}
 	for _, n := range count {
 		if n != 0 {
@@ -540,17 +645,22 @@ func sameBucket(a, b []*record) bool {
 	return true
 }
 
-// pairBucket keeps the published records of two equal buckets, paired in
-// their reports' order, for the order check.
+// pairBucket keeps the published records of two equal buckets for the order
+// check, each paired with a copy of its own claim, in their reports' order.
 func (o *occurrences) pairBucket(b, a []*record) {
 	published := func(list []*record) []*record {
 		out := slices.DeleteFunc(slices.Clone(list), func(r *record) bool { return r.state != statePublished })
 		slices.SortFunc(out, func(x, y *record) int { return x.index - y.index })
 		return out
 	}
-	pb, pa := published(b), published(a)
-	for i := range pa {
-		o.pairs = append(o.pairs, [2]*record{pa[i], pb[i]})
+	copies := map[stated][]*record{}
+	for _, r := range published(b) {
+		copies[r.stated()] = append(copies[r.stated()], r)
+	}
+	for _, r := range published(a) {
+		k := r.stated()
+		o.pairs = append(o.pairs, [2]*record{r, copies[k][0]})
+		copies[k] = copies[k][1:]
 	}
 }
 
@@ -561,13 +671,13 @@ func (o *occurrences) transition(key string, b, a *record) {
 	switch {
 	case b.state == statePublished && a.state == statePublished:
 		o.pairs = append(o.pairs, [2]*record{a, b})
-		o.compareClaims(key, b, a)
+		o.compareClaims(key, b, a, false)
 	case a.state == statePublished && b.state == stateWithheld:
 		o.c.add(o.subject(key, "promoted"), classRaised, stateWithheld, a.claim())
-		o.compareClaims(key, b, a)
-	case a.state == statePublished && both && !a.unnamed && !b.unnamed:
+		o.compareClaims(key, b, a, false)
+	case a.state == statePublished && both:
 		o.c.add(o.subject(key, "cap"), classChanged, stateOmitted, a.claim())
-		o.compareClaims(key, b, a)
+		o.compareClaims(key, b, a, true)
 	case a.state == statePublished:
 		o.c.add(o.subject(key, eventEvidence), classUnresolved, b.state, a.claim())
 	case b.state != statePublished:
@@ -575,22 +685,30 @@ func (o *occurrences) transition(key string, b, a *record) {
 		o.c.add(o.subject(key, "demoted"), classLostTrue, b.claim(), stateWithheld)
 	case both:
 		o.c.add(o.subject(key, "cap"), classChanged, b.claim(), stateOmitted)
+		o.unitRow(key, b, a, true)
 	default:
 		o.c.add(o.subject(key, eventEvidence), classUnresolved, b.claim(), a.state)
 	}
 }
 
 // compareClaims rows each difference between two records of one key: their
-// findings member by member, their units' members, and a changed unit whose
-// members no report names in full.
-func (o *occurrences) compareClaims(key string, b, a *record) {
+// findings member by member, their units' members, and a unit whose members
+// no report names in full where it changed or where moved says the row's
+// deletion rests on it.
+func (o *occurrences) compareClaims(key string, b, a *record, moved bool) {
 	subject := o.prefix + "finding " + key
 	compareFinding(o.c, subject, b.f, a.f)
 	if b.unit != a.unit {
-		o.c.add(subject+" component.members", classChanged, b.unit, a.unit)
+		o.c.add(subject+" component.members", classChanged, b.unitText(), a.unitText())
 	}
-	if (b.unit != a.unit || canon(b.f["component"]) != canon(a.f["component"])) && (a.unnamed || b.unnamed) {
-		o.c.add(subject+" component unit", classUnresolved, "", unnamedUnit)
+	o.unitRow(key, b, a, moved || b.unit != a.unit || canon(b.f["component"]) != canon(a.f["component"]))
+}
+
+// unitRow rows, where it applies, a unit of either record whose members no
+// report names in full.
+func (o *occurrences) unitRow(key string, b, a *record, applies bool) {
+	if applies && (a.unnamed || b.unnamed) {
+		o.c.add(o.prefix+"finding "+key+" component unit", classUnresolved, "", unnamedUnit)
 	}
 }
 

@@ -171,12 +171,13 @@ func TestTheCrossCheckNamesAnEventTheRowsLeaveOut(t *testing.T) {
 		name       string
 		trio, head func(d map[string]any)
 		tamper     func([]row) []row
+		kind, part string
 	}{
 		{"a raise beside a new part", func(d map[string]any) { finding(d)["confidence"] = "probable" }, func(d map[string]any) {
 			publish(d, finding(d), part(d, "g", 30, "certain"))
 		}, func(rows []row) []row {
 			return slices.DeleteFunc(rows, func(r row) bool { return strings.HasSuffix(r.Subject, " appeared") })
-		}},
+		}, "no row", " appeared"},
 		{"a new finding written as a cap row", func(map[string]any) {}, func(d map[string]any) {
 			o := cloneObject(finding(d))
 			obj(o, "symbol")["ref"] = otherRef
@@ -190,7 +191,7 @@ func TestTheCrossCheckNamesAnEventTheRowsLeaveOut(t *testing.T) {
 				}
 			}
 			return rows
-		}},
+		}, "a row this check does not derive", " cap"},
 		{"a raise of one of two findings of a part written as a change", func(d map[string]any) {
 			publish(d, part(d, "LambdaProcessor.spare", 16, "probable"), part(d, "LambdaProcessor.spare", 20, "certain"))
 		}, func(d map[string]any) {
@@ -202,7 +203,7 @@ func TestTheCrossCheckNamesAnEventTheRowsLeaveOut(t *testing.T) {
 				}
 			}
 			return rows
-		}},
+		}, "a row this check does not derive", " confidence"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legPossible)
@@ -212,8 +213,11 @@ func TestTheCrossCheckNamesAnEventTheRowsLeaveOut(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := crossCheck(t, out, tc.tamper(rows)); agrees(got) {
-				t.Fatalf("report-diff.py --check agrees with the tampered rows:\n%s", got)
+			if got := crossCheck(t, out, rows); !agrees(got) {
+				t.Fatalf("report-diff.py --check disagrees with the rows:\n%s", got)
+			}
+			if got := crossCheck(t, out, tc.tamper(rows)); !names(got, tc.kind, tc.part) {
+				t.Fatalf("report-diff.py --check:\n%s\nwant %q about a%s row", got, tc.kind, tc.part)
 			}
 		})
 	}

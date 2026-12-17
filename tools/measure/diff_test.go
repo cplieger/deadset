@@ -678,7 +678,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	matched := map[string]bool{}
-	found, err := checkTSV(out, "trio", l, matched)
+	found, _, err := checkTSV(out, "trio", l, matched)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -712,7 +712,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	pf.Close()
-	prevFound, err := checkTSV(out, "prev", l, map[string]bool{})
+	prevFound, _, err := checkTSV(out, "prev", l, map[string]bool{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -73,11 +73,11 @@ func cmdVerdict(args []string) (int, error) {
 		}
 		in.candidate = strings.TrimSpace(string(head))
 	}
-	problems, missing, err := verdict(&in)
+	problems, missing, notes, err := verdict(&in)
 	if err != nil {
 		return 1, err
 	}
-	for _, p := range slices.Concat(problems, missing) {
+	for _, p := range slices.Concat(notes, problems, missing) {
 		fmt.Println(p)
 	}
 	switch {
@@ -93,24 +93,25 @@ func cmdVerdict(args []string) (int, error) {
 }
 
 // verdict is every reason the measurement does not pass for the candidate,
-// and apart from them every run of the expected matrix it does not hold.
-func verdict(in *verdictInput) (problems, missing []string, err error) {
+// apart from them every run of the expected matrix it does not hold, and the
+// accepted rows it names without failing on them.
+func verdict(in *verdictInput) (problems, missing, notes []string, err error) {
 	expected, err := expectedTargets(in.targets, in.sets)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	problems, err = checkRecords(in.out, in.candidate)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	found, missing, err := checkMatrix(in, expected)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	problems = append(problems, found...)
 	ledgers, found, err := readLedgers(in.accepted, in.expect)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	problems = append(problems, found...)
 	// Each ledger line must match a row of a measured target: an acceptance
@@ -120,11 +121,12 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 		if against == headSide {
 			continue
 		}
-		found, err = checkTSV(in.out, against, ledgers, matched)
+		var named []string
+		found, named, err = checkTSV(in.out, against, ledgers, matched)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
-		problems = append(problems, found...)
+		problems, notes = append(problems, found...), append(notes, named...)
 	}
 	problems = append(problems, unmatched(ledgers, matched, expected)...)
 	for _, against := range in.sides {
@@ -133,11 +135,11 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 		}
 		found, err = checkCrossCheck(in.out, against)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		problems = append(problems, found...)
 	}
-	return problems, missing, nil
+	return problems, missing, notes, nil
 }
 
 // expectedTargets is every target a measurement of sets runs: for corpus each
@@ -361,23 +363,23 @@ func readLedgers(accepted, expect string) (*ledgers, []string, error) {
 
 // checkTSV names every row of $OUT/<against>.tsv that is unclassified or
 // blocks, and a TSV that is missing or differs from the rows and statuses
-// the outputs and ledgers now give. It marks in matched each ledger line a
+// the outputs and ledgers now give; notes are the accepted head evidence
+// rows, named whatever their status. It marks in matched each ledger line a
 // row took its status from.
-func checkTSV(out, against string, l *ledgers, matched map[string]bool) ([]string, error) {
+func checkTSV(out, against string, l *ledgers, matched map[string]bool) (problems, notes []string, err error) {
 	name := filepath.Join(out, against+".tsv")
 	held, err := readTSV(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return []string{"no " + name}, nil
+		return []string{"no " + name}, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	rows, err := compareOut(out, against)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	reconcile(rows, against, l.accepted, l.expected)
-	var problems []string
 	now := make([]string, len(rows))
 	for i := range rows {
 		now[i] = rows[i].line()
@@ -392,12 +394,14 @@ func checkTSV(out, against string, l *ledgers, matched map[string]bool) ([]strin
 			problems = append(problems, fmt.Sprintf("%s: unclassified row %q", against, now[i]))
 		case rows[i].Status == statusBlocking:
 			problems = append(problems, fmt.Sprintf("%s: blocking row %q", against, now[i]))
+		case rows[i].Subject == rowHeadEvidence:
+			notes = append(notes, fmt.Sprintf("%s: accepted row %q", against, now[i]))
 		}
 	}
 	if !slices.Equal(held, now) {
 		problems = append(problems, fmt.Sprintf("%s holds %d rows and the outputs now give %d, or other statuses: rerun diff", name, len(held), len(now)))
 	}
-	return problems, nil
+	return problems, notes, nil
 }
 
 // unmatched names each ledger line of a target of targets that no row took
@@ -440,9 +444,10 @@ func readTSV(name string) ([]string, error) {
 }
 
 // checkCrossCheck names a cross-check of $OUT/<against>.tsv that is missing,
-// found a problem, or checked another TSV: report-diff.py --check counts each
-// side's findings by declaration on its own and holds the TSV's finding rows
-// to those counts, and its last line names the digest of the TSV it read.
+// found a problem, or checked another TSV: report-diff.py --check derives
+// the finding, evidence and report rows on its own and holds the TSV's rows
+// of those subjects to them, and its last line names the digest of the TSV
+// it read.
 func checkCrossCheck(out, against string) ([]string, error) {
 	name := filepath.Join(out, "report-diff."+against+".txt")
 	data, err := os.ReadFile(name)

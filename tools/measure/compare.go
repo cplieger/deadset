@@ -332,7 +332,7 @@ func validFinding(f map[string]any, listed map[string]bool) error {
 		return errors.New("the severity is not a string")
 	}
 	if !has(f, "component") {
-		return nil
+		return errors.New("the finding has no component")
 	}
 	comp, ok := f["component"].(map[string]any)
 	if !ok || len(comp) != 4 || !text(comp["id"]) || !integer(comp["symbol_count"], 1) || !integer(comp["deletable_lines"], 0) {
@@ -429,12 +429,12 @@ func compareTarget(leg, target, expect string, before, after *side, evBefore, ev
 		if before.report != nil {
 			b = normalizeReport(before.report)
 		}
-		a := normalizeReport(after.report)
-		invAfter := inventoryOf(a, evAfter)
+		a, u := normalizeReport(after.report), unitLists{}
+		invAfter := inventoryOf(a, evAfter, u)
 		if invAfter.missing != "" {
 			c.add(rowHeadEvidence, classMissing, "", invAfter.missing)
 		}
-		compareOccurrences(c, "", inventoryOf(b, evBefore), invAfter)
+		compareOccurrences(c, "", inventoryOf(b, evBefore, u), invAfter)
 		if b != nil {
 			compareMembers(c, "", b, a)
 		}
@@ -582,7 +582,8 @@ func compareAnalyzers(c *collector, leg string, before, after *side) {
 		switch {
 		case hasB && hasA:
 			b, a = normalizeReport(withoutConformance(b)), normalizeReport(withoutConformance(a))
-			compareOccurrences(c, "analyzer "+name+" ", inventoryOf(b, none), inventoryOf(a, none))
+			u := unitLists{}
+			compareOccurrences(c, "analyzer "+name+" ", inventoryOf(b, none, u), inventoryOf(a, none, u))
 			compareMembers(c, "analyzer "+name+" ", b, a)
 		case hasB:
 			c.add("analyzer "+name, classMissing, "present", absent)

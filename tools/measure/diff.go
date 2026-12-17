@@ -232,6 +232,9 @@ func ledgerLines(name string, bound bool) ([]ledgerLine, error) {
 		if k, err := strconv.Atoi(cols[3]); err != nil || k < 1 {
 			return nil, fmt.Errorf("%s:%d: the occurrence %q is not a number from 1", name, n, cols[3])
 		}
+		if strings.TrimSpace(cols[identityColumns]) == "" {
+			return nil, fmt.Errorf("%s:%d: the line gives no rule", name, n)
+		}
 		id := strings.Join(cols[:identityColumns], "\t")
 		if bound {
 			id += "\t" + cols[identityColumns+1]
@@ -271,9 +274,10 @@ func reconcile(rows []row, against string, accepted, expected map[string]string)
 		if slices.Contains(blockedClasses, r.Class) {
 			continue
 		}
-		if rule, ok := accepted[r.accepted()]; ok && (against == trioSide || r.Class == classNew || r.Subject == bothAnsweredAlike) {
+		bound := r.Class == classNew || r.Subject == rowHeadEvidence
+		if rule, ok := accepted[r.accepted()]; ok && (against == trioSide || bound || r.Subject == bothAnsweredAlike) {
 			r.Status, r.Rule = statusAccepted, rule
-		} else if rule, ok := expected[r.identity()]; ok && against == prevSide && r.Class != classNew {
+		} else if rule, ok := expected[r.identity()]; ok && against == prevSide && !bound {
 			r.Status, r.Rule = statusExpected, rule
 		}
 	}
