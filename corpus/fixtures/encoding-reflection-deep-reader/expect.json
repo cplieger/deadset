@@ -1,0 +1,37 @@
+{
+  "name": "encoding-reflection-deep-reader",
+  "description": "A field a reader the analysis cannot follow may read is not reported as written and never read. reflect.DeepEqual compares every field of its arguments, exported or not, at any depth, so a field reachable from the type of one of its arguments is read. A value a function literal returns where its result holds interface values, and a value a function assigns to a named result holding interface values, may reach whatever the caller hands it to, an encoder among them, so a field reachable from its type is read too. A field written where no such reader reaches stays write-only.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "pair.a",
+      "report": "none"
+    },
+    {
+      "symbol": "pair.b",
+      "report": "none"
+    },
+    {
+      "symbol": "answer.ID",
+      "report": "none"
+    },
+    {
+      "symbol": "alternate.Body.ID",
+      "report": "none"
+    },
+    {
+      "symbol": "made.ID",
+      "report": "none"
+    },
+    {
+      "symbol": "ledger.note",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    }
+  ]
+}

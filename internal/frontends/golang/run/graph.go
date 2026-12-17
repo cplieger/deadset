@@ -1092,8 +1092,8 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 
 // candidatesOf is the candidates of declaration s, node id of fo, at site:
 // its dead code, DS1103 for a test that references production code, and for
-// production code DS1102, DS1301 for a variable or a field and DS1501 for a
-// narrowable export.
+// production code DS1102, DS1301 for a variable or a field no unseen reader may
+// read ([exempt.MayRead]) and DS1501 for a narrowable export.
 func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, site graph.Site, test bool) ([]graph.Candidate, error) {
 	var out []graph.Candidate
 	var failed error
@@ -1133,7 +1133,7 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 		return out, failed
 	}
 	cand(vocab.TestOnlyUse, nil, graph.Predicate{Op: graph.OpTestOnly})
-	if findings.Writable(s) {
+	if e.writeOnlyJudged(s) {
 		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: readUses}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
 	}
 	if sh.Narrowable {
@@ -1143,6 +1143,12 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse, Module: true})
 	}
 	return out, failed
+}
+
+// writeOnlyJudged is whether s takes a DS1301 candidate: a variable or a field
+// that no reader the reference graph does not see may read ([exempt.MayRead]).
+func (e *emission) writeOnlyJudged(s *inventory.Symbol) bool {
+	return findings.Writable(s) && !e.f.mayRead[s.ID]
 }
 
 // readUses is every use but a write: any of them reads a variable or a

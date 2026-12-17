@@ -1,0 +1,82 @@
+A command compares two values of a struct with unexported fields with
+reflect.DeepEqual, encodes what a function literal of a route table returns
+as any, encodes the nested struct a function literal assigned to a function
+variable returns as any, and encodes what a function assigns to its named
+result of type any. A last struct's field is written and nothing reads it.
+
+-- fixture.json --
+{
+  "symbols": {
+    "pair.a": { "file": "target/main.go", "line": 10 },
+    "pair.b": { "file": "target/main.go", "line": 11 },
+    "answer.ID": { "file": "target/main.go", "line": 15 },
+    "alternate.Body.ID": { "file": "target/main.go", "line": 20 },
+    "made.ID": { "file": "target/main.go", "line": 25 },
+    "ledger.note": { "file": "target/main.go", "line": 29 }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+)
+
+type pair struct {
+	a []int
+	b []string
+}
+
+type answer struct {
+	ID string `json:"id"`
+}
+
+type alternate struct {
+	Body struct {
+		ID string
+	}
+}
+
+type made struct {
+	ID string `json:"id"`
+}
+
+type ledger struct {
+	note string
+}
+
+func load(n int) pair { return pair{a: []int{n}, b: []string{"x"}} }
+
+func reply(id string) (answer, error) { return answer{ID: id}, nil }
+
+var routes = map[string]func(string) (any, error){
+	"get": func(id string) (any, error) { return reply(id) },
+}
+
+func build() (out any) {
+	out = made{ID: "m"}
+	return
+}
+
+func keep(l *ledger) { l.note = "kept" }
+
+func main() {
+	before, now := load(1), load(len(os.Args))
+	_ = json.NewEncoder(os.Stdout).Encode(reflect.DeepEqual(before, now))
+	out, _ := routes["get"](os.Args[0])
+	_ = json.NewEncoder(os.Stdout).Encode(out)
+	f := func() any {
+		var v alternate
+		v.Body.ID = "alternate"
+		return v.Body
+	}
+	_, _ = json.Marshal(f())
+	_, _ = json.Marshal(build())
+	keep(&ledger{})
+}
