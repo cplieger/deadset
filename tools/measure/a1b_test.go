@@ -511,3 +511,20 @@ func TestMissingHeadEvidenceIsARowThatBlocks(t *testing.T) {
 		t.Errorf("acceptance on the input: status %s, want accepted", got)
 	}
 }
+
+// The cross-check writes a name as Go's encoder does: a backspace and a form
+// feed as \b and \f, a line and a paragraph separator as \u escapes, and <,
+// > and & as they are.
+func TestTheCrossCheckWritesANameAsGoDoes(t *testing.T) {
+	out, dirs := seedLegs(t, legPossible)
+	both(t, dirs[legPossible], func(d map[string]any) { publish(d, placed(d, "a\b\f\u2028\u2029<>&\u00e9", 16, "probable")) })
+	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) { finding(d)["severity"] = "error" })
+	identify(t, out)
+	rows := diffRows(t, out, nil)
+	if !slices.ContainsFunc(rows, func(r row) bool { return strings.Contains(r.Subject, `"a\b\f\u2028\u2029<>&`+"\u00e9\"") }) {
+		t.Fatalf("rows %v, want a row on the name as Go writes it", rows)
+	}
+	if got := crossCheck(t, out, rows); !agrees(got) {
+		t.Fatalf("report-diff.py --check:\n%s", got)
+	}
+}
