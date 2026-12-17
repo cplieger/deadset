@@ -300,22 +300,62 @@ func goSources(target string) ([]string, error) {
 // importPathOf is the import path of the package in dir, read from the
 // go.mod file of the nearest directory at or above it below target.
 func importPathOf(target, dir string) (string, error) {
+	mod, data, err := goModAbove(target, dir)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(mod, dir)
+	if err != nil {
+		return "", err
+	}
+	return path.Join(modfile.ModulePath(data), filepath.ToSlash(rel)), nil
+}
+
+// goModAbove is the nearest directory at or above dir, below target, that
+// holds a go.mod file, and that file.
+func goModAbove(target, dir string) (string, []byte, error) {
 	for mod := dir; ; mod = filepath.Dir(mod) {
 		data, err := os.ReadFile(filepath.Join(mod, "go.mod"))
 		if err == nil {
-			rel, relErr := filepath.Rel(mod, dir)
-			if relErr != nil {
-				return "", relErr
-			}
-			return path.Join(modfile.ModulePath(data), filepath.ToSlash(rel)), nil
+			return mod, data, nil
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
+			return "", nil, err
 		}
 		if mod == target || mod == filepath.Dir(mod) {
-			return "", fmt.Errorf("%s: no go.mod at or above it below the target", dir)
+			return "", nil, fmt.Errorf("%s: no go.mod at or above it below the target", dir)
 		}
 	}
+}
+
+// droppedAllows is whether the rule of a module the run dropped, each named by
+// its directory below target, makes finding f possible: an export of a module
+// a dropped module requires, or any export of the target where a dropped
+// module is the target's root or its go.mod cannot be read.
+func droppedAllows(target string, dropped []string, f map[string]any) bool {
+	name := fmt.Sprint(field(asObject(f["symbol"]), "name"))
+	if f["confidence"] != confidencePossible || !token.IsExported(name[strings.LastIndex(name, ".")+1:]) {
+		return false
+	}
+	file := filepath.Join(target, filepath.FromSlash(fmt.Sprint(field(asObject(f["position"]), "path"))))
+	_, data, err := goModAbove(target, filepath.Dir(file))
+	if err != nil {
+		return false
+	}
+	declaring := modfile.ModulePath(data)
+	for _, dir := range dropped {
+		gomod, readErr := os.ReadFile(filepath.Join(target, filepath.FromSlash(dir), "go.mod"))
+		parsed, parseErr := modfile.ParseLax("go.mod", gomod, nil)
+		if dir == "." || readErr != nil || parseErr != nil {
+			return true
+		}
+		for _, r := range parsed.Require {
+			if r.Mod.Path == declaring {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // exportedNames is every exported package-level name of file, methods aside.

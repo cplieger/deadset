@@ -47,6 +47,9 @@ func readKnown(path, tool string) ([]knownEntry, error) {
 		if len(fields) < 6 || fields[len(fields)-1] == "" {
 			return nil, fmt.Errorf("%s:%d: want the tool, the key and a reason, tab-separated", path, n)
 		}
+		if fields[0] == toolOracle && fields[1] == verdictFalseDead {
+			return nil, fmt.Errorf("%s:%d: an oracle false dead blocks, and no line of the list holds one", path, n)
+		}
 		if fields[0] != tool {
 			if fields[0] != toolOracle && fields[0] != toolMetamorphic {
 				return nil, fmt.Errorf("%s:%d: %q is neither tool", path, n, fields[0])

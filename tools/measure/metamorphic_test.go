@@ -41,15 +41,17 @@ func seedMetamorphic(t *testing.T, responses map[string]string) *metamorphic {
 	out := t.TempDir()
 	tree := filepath.Join(out, "tree")
 	files := map[string]string{
-		"options":        "--target=t\n--config=" + filepath.Join(tree, "deadset.json") + "\n--scope=" + filepath.Join(tree, "scope.json") + "\n",
-		"deadset.json":   `{"analysis": {"configurations": ["a", "b"]}}`,
-		"scope.json":     `{"consumers": [{"path": "c"}]}`,
-		"t/go.mod":       "module example.com/t\n",
-		"t/main.go":      "package main\n\nimport \"example.com/t/lib\"\n\nfunc dead() {}\n\nfunc main() { lib.Live() }\n",
-		"t/lib/lib.go":   "package lib\n\nfunc Live() {}\n\nfunc Unused() {}\n",
-		"c/go.mod":       "module example.com/c\n",
-		"c/c.go":         "package c\n\nimport \"example.com/t/lib\"\n\nvar _ = lib.Unused\n",
-		"responses/base": "1\n" + fakeBase,
+		"options":           "--target=t\n--config=" + filepath.Join(tree, "deadset.json") + "\n--scope=" + filepath.Join(tree, "scope.json") + "\n",
+		"deadset.json":      `{"analysis": {"configurations": ["a", "b"]}}`,
+		"scope.json":        `{"consumers": [{"path": "c"}]}`,
+		"t/go.mod":          "module example.com/t\n",
+		"t/main.go":         "package main\n\nimport \"example.com/t/lib\"\n\nfunc dead() {}\n\nfunc main() { lib.Live() }\n",
+		"t/lib/lib.go":      "package lib\n\nfunc Live() {}\n\nfunc Unused() {}\n",
+		"c/go.mod":          "module example.com/c\n",
+		"t/examples/go.mod": "module example.com/t/examples\n\nrequire example.com/t v0.0.0\n",
+		"t/other/go.mod":    "module example.com/t/other\n",
+		"c/c.go":            "package c\n\nimport \"example.com/t/lib\"\n\nvar _ = lib.Unused\n",
+		"responses/base":    "1\n" + fakeBase,
 	}
 	for state, body := range responses {
 		files["responses/"+state] = body
@@ -92,8 +94,8 @@ func TestTheMetamorphicJudgesCatchCrashesAndSilentLosses(t *testing.T) {
 		`"certain", "fixability": "deletable",
   "symbol": {"ref": "go://example.com/t/lib#Unused"`, `"probable", "fixability": "deletable",
   "symbol": {"ref": "go://example.com/t/lib#Unused"`, 1)
-	dropped := func(confidence string) string {
-		return "1\n" + strings.Replace(strings.Replace(fakeBase, `"notes": []`, `"notes": [{"kind": "module-not-loaded", "path": "examples", "message": "m"}]`, 1),
+	dropped := func(module, confidence string) string {
+		return "1\n" + strings.Replace(strings.Replace(fakeBase, `"notes": []`, `"notes": [{"kind": "module-not-loaded", "path": "`+module+`", "message": "m"}]`, 1),
 			`"findings": [`, `"findings": [
  {"code": "DS1001", "language": "go", "confidence": "`+confidence+`", "fixability": "deletable",
   "symbol": {"ref": "go://example.com/t/lib#Live", "kind": "function", "name": "Live"}, "position": {"path": "lib/lib.go", "line": 3, "column": 6}},`, 1)
@@ -124,11 +126,15 @@ func TestTheMetamorphicJudgesCatchCrashesAndSilentLosses(t *testing.T) {
 			map[string]string{"order configurations": verdictFail, checkCaller: verdictFail, checkUnread: verdictFail, checkConsumer: verdictFail},
 		},
 		"dropping a module": {
-			map[string]string{"unread": dropped("possible")},
+			map[string]string{"unread": dropped("examples", "possible")},
 			map[string]string{checkUnread: verdictPass},
 		},
 		"dropping a module and adding a certain finding": {
-			map[string]string{"unread": dropped("certain")},
+			map[string]string{"unread": dropped("examples", "certain")},
+			map[string]string{checkUnread: verdictFail},
+		},
+		"dropping a module and adding what it does not build against": {
+			map[string]string{"unread": dropped("other", "possible")},
 			map[string]string{checkUnread: verdictFail},
 		},
 		"losing a consumer and adding what it does not name": {
@@ -202,6 +208,15 @@ func TestEveryPropertyNeedsAWitnessAndEachOrderIsItsOwn(t *testing.T) {
 	analysis := asObject(config["analysis"])
 	if err != nil || !reversed || analysis["languages"].([]any)[0] != "ts" || analysis["configurations"].([]any)[0] != "a" {
 		t.Fatalf("config %v, %v, %v, want the languages alone reversed", config, reversed, err)
+	}
+}
+
+// An oracle false dead blocks: no line of the list holds one.
+func TestTheKnownFailureListRefusesAFalseDead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "known-failures.tsv")
+	write(t, path, "oracle\tfalse-dead\tdefaults\tcorpus/a/go\tc-1\tr\tledger row z\n")
+	if _, err := readKnown(path, toolOracle); err == nil || !strings.Contains(err.Error(), "false dead") {
+		t.Fatalf("err %v, want the false dead refused", err)
 	}
 }
 

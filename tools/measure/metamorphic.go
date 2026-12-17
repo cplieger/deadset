@@ -636,8 +636,9 @@ func breakPackage(ctx context.Context, tree *targetTree, dir string) error {
 // unreadCheck makes unreadable a package that alone calls some live
 // declaration: the run must show the lost reading (a type-error skip in the
 // package, a dropped module, or a refusal naming a setup failure), add no
-// finding and raise none. A dropped module makes what it builds against
-// possible, so a possible finding it adds is the rule.
+// finding and raise none. A dropped module makes possible the exports of the
+// modules it builds against, or every export where its go.mod cannot be read,
+// so a possible finding of such an export is the rule.
 func (m *metamorphic) unreadCheck(ctx context.Context, tree *targetTree, target string, before map[string]any, pkg string) (metamorphicResult, error) {
 	copied, cleanup, err := scratchCopy(ctx, tree)
 	if err != nil {
@@ -668,8 +669,9 @@ func (m *metamorphic) unreadCheck(ctx context.Context, tree *targetTree, target 
 		return metamorphicResult{verdict: verdictFail, detail: detail + ": the report shows no lost reading"}, nil
 	}
 	problems := risen(before, after.report)
+	base := filepath.Join(copied.root, copied.target)
 	for _, f := range added(before, after.report) {
-		if len(dropped) == 0 || f["confidence"] != confidencePossible {
+		if !droppedAllows(base, dropped, f) {
 			problems = append(problems, fmt.Sprintf("added %s at %v", findingKey(f), f["confidence"]))
 		}
 	}
