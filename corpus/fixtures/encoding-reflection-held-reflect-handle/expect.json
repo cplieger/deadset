@@ -1,0 +1,37 @@
+{
+  "name": "encoding-reflection-held-reflect-handle",
+  "description": "A reflect.Type of a type of the program, held in a field of a struct literal the program hands to a dependency, is a handle the dependency may read: the dependency's reflection may assert its own interfaces on the type and on the type of each of its fields, so the methods those interfaces name are kept on the type and on its field types, and what those methods read stays live. A type the program only names, whose handle no dependency is handed, keeps nothing, so its method is reported unused.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "answer.Count",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "tally.Range",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "maxAnswers",
+      "report": "none"
+    },
+    {
+      "symbol": "unhanded.Count",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain"
+    }
+  ],
+  "witnesses": [
+    { "live": "answer.Count", "dead": "unhanded.Count", "reason": { "exemption": "encoding-reflection" } }
+  ]
+}

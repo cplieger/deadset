@@ -1,0 +1,106 @@
+The Go rendering: a command builds a dependency's table as a struct literal
+whose field holds the reflect.Type of its answer, and hands the table to the
+dependency, which asserts its own unexported interfaces on the zero value of
+the answer type and of each field type. A second type is only named.
+
+-- fixture.json --
+{
+  "symbols": {
+    "answer.Count": { "file": "target/main.go", "line": 17 },
+    "tally.Range": { "file": "target/main.go", "line": 26 },
+    "maxAnswers": { "file": "target/main.go", "line": 20 },
+    "unhanded.Count": { "file": "target/main.go", "line": 32 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+
+require example.com/dep v0.0.0
+
+replace example.com/dep v0.0.0 => ../dep
+-- target/main.go --
+// Command target describes its answer to a dependency as a reflect.Type held
+// in a field of a struct literal, as an API table does.
+package main
+
+import (
+	"reflect"
+
+	"example.com/dep"
+)
+
+// answer is the response type the dependency's table describes.
+type answer struct {
+	Total tally
+}
+
+// Count bounds the answers one table lists.
+func (answer) Count() (lo, hi int) { return 1, maxAnswers }
+
+// maxAnswers is read by answer.Count alone.
+const maxAnswers = 16
+
+// tally is the type of answer's field.
+type tally int
+
+// Range bounds a tally.
+func (tally) Range() (lo, hi int64) { return 0, 9 }
+
+// unhanded is only named: no handle of it reaches the dependency.
+type unhanded struct{}
+
+// Count is never asserted.
+func (unhanded) Count() (lo, hi int) { return 1, 2 }
+
+func main() {
+	table := dep.Table{Rows: []dep.Row{{Name: "answer", Response: reflect.TypeFor[answer]()}}}
+	sample := answer{Total: 2}
+	println(dep.Describe(&table), sample.Total, reflect.TypeFor[unhanded]().Name())
+}
+-- dep/go.mod --
+module example.com/dep
+
+go 1.27.0
+-- dep/dep.go --
+// Package dep describes the rows of a table by reflection on the response
+// type of each row and on the type of each of its fields, as an API table
+// library does.
+package dep
+
+import "reflect"
+
+type (
+	counted interface{ Count() (lo, hi int) }
+	ranged  interface{ Range() (lo, hi int64) }
+)
+
+// Row is one row of a table: its name and the type it answers.
+type Row struct {
+	Name     string
+	Response reflect.Type
+}
+
+// Table holds the rows.
+type Table struct{ Rows []Row }
+
+// Describe counts the bounds the response type of each row and the types of
+// its fields declare.
+func Describe(t *Table) int {
+	n := 0
+	for _, r := range t.Rows {
+		if _, ok := reflect.TypeAssert[counted](reflect.Zero(r.Response)); ok {
+			n++
+		}
+		if r.Response.Kind() != reflect.Struct {
+			continue
+		}
+		for f := range r.Response.Fields() {
+			if _, ok := reflect.TypeAssert[ranged](reflect.Zero(f.Type)); ok {
+				n++
+			}
+		}
+	}
+	return n
+}
