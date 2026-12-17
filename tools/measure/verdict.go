@@ -363,9 +363,9 @@ func readLedgers(accepted, expect string) (*ledgers, []string, error) {
 
 // checkTSV names every row of $OUT/<against>.tsv that is unclassified or
 // blocks, and a TSV that is missing or differs from the rows and statuses
-// the outputs and ledgers now give; notes are the accepted head evidence
-// rows, named whatever their status. It marks in matched each ledger line a
-// row took its status from.
+// the outputs and ledgers now give. A head evidence row an acceptance clears
+// is a note, so the verdict still names it; a blocking one is a problem. It
+// marks in matched each ledger line a row took its status from.
 func checkTSV(out, against string, l *ledgers, matched map[string]bool) (problems, notes []string, err error) {
 	name := filepath.Join(out, against+".tsv")
 	held, err := readTSV(name)

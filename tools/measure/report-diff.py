@@ -113,7 +113,7 @@ def valid_report(doc):
     if "components" in doc:
         if not isinstance(doc["components"], list):
             return False
-        listed = set()
+        listed = {}
         for entry in doc["components"]:
             entry = obj(entry)
             eid, members = entry.get("id"), entry.get("members")
@@ -123,7 +123,9 @@ def valid_report(doc):
                 m = obj(m)
                 if not (text(m.get("ref")) and text(m.get("name")) and valid_position(m.get("position"))):
                     return False
-            listed.add(eid)
+            if len({canon(m) for m in members}) != len(members):
+                return False
+            listed[eid] = len(members)
     for f in doc["findings"]:
         if not isinstance(f, dict):
             return False
@@ -141,7 +143,7 @@ def valid_report(doc):
             return False
         if not integer(comp.get("deletable_lines"), 0) or not isinstance(comp.get("root"), bool):
             return False
-        if listed is not None and comp["id"] not in listed:
+        if listed is not None and (comp["id"] not in listed or int(comp["symbol_count"]) != listed[comp["id"]]):
             return False
     return toint(totals["findings"]) == len(doc["findings"]) + toint(totals["omitted"])
 
@@ -187,14 +189,12 @@ class Unit:
         self.text, self.members, self.names = text, members, frozenset(canon(m) for m in members)
 
 
-UNITS = {}
-
-
-def unit_of(members):
+def unit_of(units, members):
+    """The one Unit of members in the interner units of one comparison."""
     text = canon(members)
-    if text not in UNITS:
-        UNITS[text] = Unit(text, members)
-    return UNITS[text]
+    if text not in units:
+        units[text] = Unit(text, members)
+    return units[text]
 
 
 def unit_text(r):
@@ -202,34 +202,33 @@ def unit_text(r):
 
 
 def member_lists(doc):
-    sets = {}
+    """Each unit's members: its listing's, in order, else its findings', sorted."""
     if "components" in doc:
-        for entry in doc["components"]:
-            sets[word(entry["id"])] = {canon(m): m for m in entry["members"]}
-    else:
-        for f in doc["findings"]:
-            if f.get("code") == "DS1701":
-                continue
-            sym = f["symbol"]
-            m = {"ref": sym["ref"], "name": sym["name"], "position": f["position"]}
-            sets.setdefault(word(f["component"]["id"]), {})[canon(m)] = m
+        return {word(entry["id"]): entry["members"] for entry in doc["components"]}
+    sets = {}
+    for f in doc["findings"]:
+        if f.get("code") == "DS1701":
+            continue
+        sym = f["symbol"]
+        m = {"ref": sym["ref"], "name": sym["name"], "position": f["position"]}
+        sets.setdefault(word(f["component"]["id"]), {})[canon(m)] = m
     return {k: [v[c] for c in sorted(v)] for k, v in sets.items()}
 
 
-def records(doc, state):
+def records(doc, state, interner):
     if doc is None:
         return []
-    units = {k: unit_of(v) for k, v in member_lists(doc).items()}
+    units = {k: unit_of(interner, v) for k, v in member_lists(doc).items()}
     out = []
     for i, finding in enumerate(doc["findings"]):
         r = Record()
         r.f, r.state, r.index, r.rank = dict(finding), state, i, RANK.get(finding.get("confidence"), 0)
-        r.comp, r.unit, r.unnamed = "", None, False
+        r.comp, r.unit, r.unnamed, r.listed = "", None, False, "components" in doc
         comp = finding.get("component")
         if isinstance(comp, dict):
             r.comp = word(comp.get("id"))
             r.f["component"] = {k: v for k, v in comp.items() if k != "id"}
-            r.unit = units.get(r.comp) or unit_of([])
+            r.unit = units.get(r.comp) or unit_of(interner, [])
             r.unnamed = toint(comp.get("symbol_count")) > len(r.unit.members)
         r.raw = canon(r.f)
         sym, pos = obj(r.f.get("symbol")), obj(r.f.get("position"))
@@ -303,9 +302,10 @@ def read_evidence(out, leg, target, side, run):
 
 
 class Inventory:
-    def __init__(self, published):
+    def __init__(self, published, units):
         self.published, self.hidden, self.missing, self.contradiction = published, [], "", ""
         self.no_report = self.none = False
+        self.units = units
 
     def complete(self):
         return not self.missing and not self.contradiction
@@ -321,25 +321,28 @@ def holds(memo, a, b):
     return memo[(id(a), id(b))]
 
 
+def fits(memo, u, r):
+    """Whether u can be r's unit: r's own where its run lists it, else one
+    naming every member r's findings name."""
+    return u is r.unit if r.listed else holds(memo, u, r.unit)
+
+
 def split(comp, lst):
-    """(twins, rest, ok): each record of lst's twin in comp, an equal finding
-    whose unit names every member the record names, where no twin of another
-    unit fits too, in its state and place; and comp's records left over."""
-    free = collections.defaultdict(list)
-    for r in comp:
-        free[r.raw].append(r)
+    """(twins, rest, ok): each record of lst's twin in comp, the next equal
+    finding in the one unit of comp's copies that fits it, in its state and
+    place, whatever either order; and comp's records left over."""
+    units, queues = collections.defaultdict(list), collections.defaultdict(dict)
+    for c in comp:
+        if id(c.unit) not in queues[c.raw]:
+            units[c.raw].append(c.unit)
+            queues[c.raw][id(c.unit)] = collections.deque()
+        queues[c.raw][id(c.unit)].append(c)
     taken, memo, twins = set(), {}, []
     for r in lst:
-        twin = None
-        for c in free[r.raw]:
-            if id(c) in taken or not holds(memo, c.unit, r.unit):
-                continue
-            if twin is not None and twin.unit is not c.unit:
-                return None, None, False
-            if twin is None:
-                twin = c
-        if twin is None:
+        fit = [u for u in units.get(r.raw, []) if fits(memo, u, r)]
+        if len(fit) != 1 or not queues[r.raw][id(fit[0])]:
             return None, None, False
+        twin = queues[r.raw][id(fit[0])].popleft()
         taken.add(id(twin))
         twin = copy.copy(twin)
         twin.state, twin.index = r.state, r.index
@@ -376,7 +379,7 @@ def withheld_matches(withheld, totals):
 
 
 def from_floor(inv, floor, shown, totals):
-    twins, withheld, ok = split(records(floor, "withheld"), shown)
+    twins, withheld, ok = split(records(floor, "withheld", inv.units), shown)
     if not ok or not same_partition(shown, twins) or not withheld_matches(withheld, totals):
         inv.contradiction = "the possible run does not reconcile"
         return
@@ -391,13 +394,13 @@ def capped(inv, ev, totals):
     if ev.uncapped is None:
         inv.missing = ev.capped_why
         if ev.floor is not None:
-            twins, rest, ok = split(records(ev.floor, "withheld"), inv.published)
+            twins, rest, ok = split(records(ev.floor, "withheld", inv.units), inv.published)
             if ok and covers(rest, totals):
                 inv.published = twins
             else:
                 inv.contradiction = "the possible run does not hold what this run publishes and counts"
         return
-    uncapped = records(ev.uncapped, "omitted")
+    uncapped = records(ev.uncapped, "omitted", inv.units)
     twins, omitted, ok = split(uncapped, inv.published)
     if not ok or len(inv.published) != min(1, len(uncapped)) or word(totals.get("omitted")) != str(len(omitted)) \
             or canon(obj(ev.uncapped["totals"]).get("withheld")) != canon(totals.get("withheld")):
@@ -408,14 +411,16 @@ def capped(inv, ev, totals):
         from_floor(inv, ev.floor, twins + omitted, ev.uncapped["totals"])
 
 
-def inventory_of(doc, ev):
+def inventory_of(doc, ev, units):
     if ev.no_report:
-        inv = Inventory([])
+        inv = Inventory([], units)
         inv.missing, inv.no_report, inv.none = NO_REPORT_HERE, True, ev.none
         return inv
-    inv = Inventory(records(doc, "published"))
+    inv = Inventory(records(doc, "published", units), units)
     totals = doc["totals"]
-    if ev.leg == "possible":
+    if any(c is not None and ("components" in c) != ("components" in doc) for c in (ev.floor, ev.uncapped)):
+        inv.contradiction = "a companion run lists components where this run does not, or the reverse"
+    elif ev.leg == "possible":
         if unlisted(totals):
             inv.missing = "the run withheld or omitted findings no run lists"
     elif ev.leg == "cap1":
@@ -525,11 +530,11 @@ def derive(rows, before, after):
     for k in sorted(set(gb) | set(ga)):
         rb, ra = gb.get(k, []), ga.get(k, [])
         if collections.Counter((r.state, r.raw, r.unit) for r in rb) == collections.Counter((r.state, r.raw, r.unit) for r in ra):
-            copies = collections.defaultdict(list)
+            copies = collections.defaultdict(collections.deque)
             for r in sorted((r for r in rb if r.state == "published"), key=lambda r: r.index):
                 copies[(r.state, r.raw, r.unit)].append(r)
             for r in sorted((r for r in ra if r.state == "published"), key=lambda r: r.index):
-                pairs.append((r, copies[(r.state, r.raw, r.unit)].pop(0)))
+                pairs.append((r, copies[(r.state, r.raw, r.unit)].popleft()))
         elif len(rb) > 1 or len(ra) > 1:
             rows.add(sub(k, "ambiguous"), "unresolved", stated(rb), stated(ra))
         elif rb and ra:
@@ -615,7 +620,7 @@ def rows_of(data, tsv):
 def check_target(problems, out, against, leg, target, held):
     here = os.path.join(out, leg, target)
     before, after = Run(here, against), Run(here, "head")
-    rows, keys = Rows(), set()
+    rows, keys, units, told = Rows(), set(), {}, set()
     if before.ran and after.ran and after.exit != "timeout":
         if after.bad:
             rows.add("report", "crash", None, None)
@@ -623,18 +628,19 @@ def check_target(problems, out, against, leg, target, held):
             rows.add("report", "missing", None, None)
         if before.report is not None and after.report is None and not after.bad:
             rows.add("report", "missing", None, None)
+            told.add("head")
         if before.report is None and after.report is not None and not before.bad:
             rows.add("report", "changed", None, None)
+            told.add(against)
     if before.ran and after.ran and after.report is not None:
-        inv_b = inventory_of(before.report, read_evidence(out, leg, target, against, before))
-        inv_a = inventory_of(after.report, read_evidence(out, leg, target, "head", after))
+        inv_b = inventory_of(before.report, read_evidence(out, leg, target, against, before), units)
+        inv_a = inventory_of(after.report, read_evidence(out, leg, target, "head", after), units)
         if inv_a.missing:
             rows.add("findings head evidence", "missing", None, None)
         keys = derive(rows, inv_b, inv_a)
-    if not any(s == "report" for s, _k in rows.by_class):
-        for side, run in ((against, before), ("head", after)):
-            if run.ran and run.exit in REPORT_EXITS and run.report is None and not run.bad:
-                problems.append(f"{leg}\t{target}\tthe {side} run exited {run.exit} and wrote no report, and no row names it")
+    for side, run in ((against, before), ("head", after)):
+        if side not in told and run.ran and run.exit in REPORT_EXITS and run.report is None and not run.bad:
+            problems.append(f"{leg}\t{target}\tthe {side} run exited {run.exit} and wrote no report, and no row names it")
     count = collections.Counter()
     want = collections.Counter()
     for subject, klass, b, a in rows.exact:

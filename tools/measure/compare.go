@@ -252,8 +252,9 @@ var (
 // validReport is why a report does not hold what every reading of it relies
 // on: findings with typed keys, positions and units and a confidence and
 // fixability the contract names; counts from 0, the published and omitted
-// findings adding up to the total; a listing naming each unit once and every
-// unit a finding names.
+// findings adding up to the total; a listing naming each unit once, every
+// unit a finding names, and each unit's members once and as many as its
+// findings count.
 func validReport(doc map[string]any) error {
 	list, ok := doc["findings"].([]any)
 	if !ok {
@@ -288,9 +289,9 @@ func validReport(doc map[string]any) error {
 	return nil
 }
 
-// listedUnits is each unit identifier a report's component listing names,
-// nil where it lists none.
-func listedUnits(doc map[string]any) (map[string]bool, error) {
+// listedUnits is the number of members of each unit a report's component
+// listing names, nil where it lists none.
+func listedUnits(doc map[string]any) (map[string]int, error) {
 	if !has(doc, "components") {
 		return nil, nil
 	}
@@ -298,27 +299,33 @@ func listedUnits(doc map[string]any) (map[string]bool, error) {
 	if !ok {
 		return nil, errors.New("components is not an array")
 	}
-	ids := map[string]bool{}
+	ids := map[string]int{}
 	for i, one := range entries {
 		entry := asObject(one)
 		id, _ := field(entry, "id").(string)
 		members, ok := field(entry, "members").([]any)
-		if id == "" || ids[id] || !ok {
+		if _, before := ids[id]; id == "" || before || !ok {
 			return nil, fmt.Errorf("components[%d] has no members or an identifier that is empty or listed before", i)
 		}
+		seen := make(map[string]bool, len(members))
 		for _, m := range members {
 			if member := asObject(m); !text(field(member, "ref")) || !text(field(member, "name")) || !validPosition(field(member, "position")) {
 				return nil, fmt.Errorf("components[%d] lists a member without a ref, a name or a position", i)
 			}
+			if seen[canon(m)] {
+				return nil, fmt.Errorf("components[%d] lists a member twice", i)
+			}
+			seen[canon(m)] = true
 		}
-		ids[id] = true
+		ids[id] = len(members)
 	}
 	return ids, nil
 }
 
 // validFinding is why a finding lacks a typed key, position, confidence,
-// fixability or unit, or names a unit the listing does not.
-func validFinding(f map[string]any, listed map[string]bool) error {
+// fixability or unit, or names a unit the listing does not list with as many
+// members as the finding counts.
+func validFinding(f map[string]any, listed map[string]int) error {
 	sym := asObject(f["symbol"])
 	switch {
 	case !text(f["language"]) || !text(f["code"]) || !text(field(sym, "ref")) || !text(field(sym, "kind")) || !text(field(sym, "name")):
@@ -341,8 +348,19 @@ func validFinding(f map[string]any, listed map[string]bool) error {
 	if _, ok := comp["root"].(bool); !ok {
 		return errors.New("the component's root is not a boolean")
 	}
-	if listed != nil && !listed[comp["id"].(string)] {
+	return listedAs(comp, listed)
+}
+
+// listedAs is why a listing, where the report has one, does not list the
+// finding's component with as many members as the finding counts.
+func listedAs(comp map[string]any, listed map[string]int) error {
+	n, ok := listed[comp["id"].(string)]
+	switch {
+	case listed == nil:
+	case !ok:
 		return fmt.Errorf("the component %v is not listed", comp["id"])
+	case number(comp["symbol_count"]) != strconv.Itoa(n):
+		return fmt.Errorf("the component %v counts %v members, and the listing names %d", comp["id"], comp["symbol_count"], n)
 	}
 	return nil
 }

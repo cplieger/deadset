@@ -57,7 +57,8 @@ const (
 
 // record is one finding of one run. f is the finding without its
 // component's identifier; unit is the component's members as canonical JSON,
-// shared by the records of one component.
+// shared by the records of one component; listed is whether the run's
+// listing names them.
 type record struct {
 	f       map[string]any
 	unit    *unitList
@@ -68,6 +69,7 @@ type record struct {
 	rank    int
 	index   int
 	unnamed bool
+	listed  bool
 }
 
 // claim is the finding with its component's members, as canonical JSON.
@@ -122,10 +124,10 @@ func newRecords(report map[string]any, state string, u unitLists) []*record {
 	for id, list := range members {
 		byID[id] = u.of(list)
 	}
-	list := objects(report["findings"])
+	list, listed := objects(report["findings"]), has(report, "components")
 	out := make([]*record, 0, len(list))
 	for i, finding := range list {
-		r := &record{f: maps.Clone(finding), state: state, index: i, rank: confidenceRank(finding["confidence"])}
+		r := &record{f: maps.Clone(finding), state: state, index: i, rank: confidenceRank(finding["confidence"]), listed: listed}
 		if comp := asObject(finding["component"]); comp != nil {
 			r.comp = fmt.Sprint(comp["id"])
 			short := maps.Clone(comp)
@@ -147,33 +149,31 @@ func newRecords(report map[string]any, state string, u unitLists) []*record {
 }
 
 // memberLists is each component's members as positioned symbols (ref, name,
-// position), sorted: those the report's listing names where it lists
-// components, else the subjects of its findings naming the component, a
-// dependency finding left out, since it is no member of what it names.
+// position): those the report's listing names, in its order, where it lists
+// components, else the subjects of its findings naming the component,
+// sorted, a dependency finding left out, since it is no member of what it
+// names.
 func memberLists(report map[string]any) map[string][]any {
+	if has(report, "components") {
+		out := map[string][]any{}
+		for _, entry := range objects(report["components"]) {
+			members, _ := entry["members"].([]any)
+			out[fmt.Sprint(entry["id"])] = members
+		}
+		return out
+	}
 	sets := map[string]map[string]any{}
-	add := func(id string, member any) {
+	for _, f := range objects(report["findings"]) {
+		comp := asObject(f["component"])
+		if comp == nil || f["code"] == codeDependency {
+			continue
+		}
+		id, sym := fmt.Sprint(comp["id"]), asObject(f["symbol"])
 		if sets[id] == nil {
 			sets[id] = map[string]any{}
 		}
+		member := map[string]any{"ref": field(sym, "ref"), "name": field(sym, "name"), "position": f["position"]}
 		sets[id][canon(member)] = member
-	}
-	if has(report, "components") {
-		for _, entry := range objects(report["components"]) {
-			sets[fmt.Sprint(entry["id"])] = map[string]any{}
-			for _, m := range objects(entry["members"]) {
-				add(fmt.Sprint(entry["id"]), m)
-			}
-		}
-	} else {
-		for _, f := range objects(report["findings"]) {
-			comp := asObject(f["component"])
-			if comp == nil || f["code"] == codeDependency {
-				continue
-			}
-			sym := asObject(f["symbol"])
-			add(fmt.Sprint(comp["id"]), map[string]any{"ref": field(sym, "ref"), "name": field(sym, "name"), "position": f["position"]})
-		}
 	}
 	out := make(map[string][]any, len(sets))
 	for id, set := range sets {
@@ -333,6 +333,9 @@ func inventoryOf(report map[string]any, ev *evidence, u unitLists) *inventory {
 	}
 	inv := &inventory{published: newRecords(report, statePublished, u), units: u}
 	totals := asObject(report["totals"])
+	if inv.contradiction = listsAlike(report, ev); inv.contradiction != "" {
+		return inv
+	}
 	switch {
 	case ev.leg == legPossible:
 		if unlisted(totals) {
@@ -348,6 +351,26 @@ func inventoryOf(report map[string]any, ev *evidence, u unitLists) *inventory {
 		inv.fromFloor(ev.floor, inv.published, totals, "this run")
 	}
 	return inv
+}
+
+// listsAlike is why a companion run of report lists components where report
+// does not, or the reverse: the runs of a side differ only in the leg's
+// setting, so where one lists its units and another not, they disagree on
+// what a finding advertises.
+func listsAlike(report map[string]any, ev *evidence) string {
+	for _, c := range []struct {
+		report map[string]any
+		leg    string
+	}{{ev.floor, legPossible}, {ev.uncapped, legDefaults}} {
+		switch {
+		case c.report == nil || has(c.report, "components") == has(report, "components"):
+		case has(report, "components"):
+			return "the " + c.leg + " run lists no components, and this run lists them"
+		default:
+			return "the " + c.leg + " run lists components, and this run lists none"
+		}
+	}
+	return ""
 }
 
 // capped reads the inventory of a cap1 run: it publishes one finding where
@@ -420,32 +443,42 @@ func (inv *inventory) fromFloor(floor map[string]any, shown []*record, totals ma
 }
 
 // split is the twin in companion of each record of list, in list's state and
-// place: a record of the same finding whose unit holds every member run names
-// for it, where no record of another unit could stand for it too. rest is
-// companion's records left over; why says which record no twin stands for.
+// place: the next unused record of the same finding in the one unit among
+// companion's records of that finding that fits it (see fits), whatever the
+// order of either list. rest is companion's records left over; why names the
+// finding no twin stands for and how the runs disagree on it.
 func split(companion, list []*record, run string) (twins, rest []*record, why string) {
-	free := map[string][]*record{}
-	for _, r := range companion {
-		free[r.raw] = append(free[r.raw], r)
+	units := map[string][]*unitList{}
+	queues := map[string]map[*unitList][]*record{}
+	for _, c := range companion {
+		q := queues[c.raw]
+		if q == nil {
+			q = map[*unitList][]*record{}
+			queues[c.raw] = q
+		}
+		if _, seen := q[c.unit]; !seen {
+			units[c.raw] = append(units[c.raw], c.unit)
+		}
+		q[c.unit] = append(q[c.unit], c)
 	}
 	taken := map[*record]bool{}
 	held := map[[2]*unitList]bool{}
 	for _, r := range list {
-		var twin *record
-		for _, c := range free[r.raw] {
-			if taken[c] || !holds(held, c.unit, r.unit) {
-				continue
-			}
-			if twin != nil && twin.unit != c.unit {
-				return nil, nil, "holds two findings in other units that could each be one " + run + " publishes"
-			}
-			if twin == nil {
-				twin = c
+		var fit []*unitList
+		for _, u := range units[r.raw] {
+			if fits(held, u, r) {
+				fit = append(fit, u)
 			}
 		}
-		if twin == nil {
-			return nil, nil, "does not hold every finding " + run + " publishes with the members it names"
+		if len(fit) > 1 {
+			return nil, nil, "holds the finding " + r.key + " in two units that could each be the one " + run + " publishes"
 		}
+		if len(fit) == 0 || len(queues[r.raw][fit[0]]) == 0 {
+			return nil, nil, "does not hold the finding " + r.key + " " + run + " publishes with the members it names"
+		}
+		q := queues[r.raw]
+		twin := q[fit[0]][0]
+		q[fit[0]] = q[fit[0]][1:]
 		taken[twin] = true
 		copied := *twin
 		copied.state, copied.index = r.state, r.index
@@ -457,6 +490,16 @@ func split(companion, list []*record, run string) (twins, rest []*record, why st
 		}
 	}
 	return twins, rest, ""
+}
+
+// fits is whether unit u can be record r's: the unit itself where r's run
+// lists its members, since the listing is the deletion r advertises, and a
+// unit naming every member r's findings name where it lists none.
+func fits(held map[[2]*unitList]bool, u *unitList, r *record) bool {
+	if r.listed {
+		return u == r.unit
+	}
+	return holds(held, u, r.unit)
 }
 
 // holds is whether unit a names every member of unit b, memoized in held.

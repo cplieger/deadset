@@ -263,9 +263,10 @@ var blockedClasses = []string{classRaised, classUnresolved, classCrash, classHan
 
 // reconcile sets each row's status against the side against. A row of a
 // blocked class always blocks. An acceptance line for the row's identity and
-// input gives its rule to a trio row, to a new row against either side (an
-// independent judgment, which no expectation stands for), and to a fixture
-// both sides answer alike. Against prev an expectation line gives its rule
+// input gives its rule to a trio row, to a bound row against either side,
+// and to a fixture both sides answer alike. A bound row is a new row or the
+// head evidence row: each needs an independent judgment on its input, which
+// no expectation stands for. Against prev an expectation line gives its rule
 // to any other row. Every other row blocks.
 func reconcile(rows []row, against string, accepted, expected map[string]string) {
 	for i := range rows {
