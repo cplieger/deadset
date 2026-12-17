@@ -1,0 +1,140 @@
+{
+  "schema_version": "9.0.0",
+  "contract_version": "8.0.0",
+  "analyzer": {
+    "name": "deadset",
+    "version": "2.0.0-dev.59",
+    "languages": [
+      "go"
+    ],
+    "schema_versions_accepted": [
+      "9.0.0"
+    ],
+    "conformance": {
+      "corpus_version": "7.0.0",
+      "result": "pass",
+      "digest": "sha256:88a08d2bbb4ff59991f2567ba7ae12fedd7b1d28d82c2be57e7fa263d07b9651"
+    }
+  },
+  "merged_from": [
+    {
+      "name": "deadset-go",
+      "version": "2.0.0-dev.66",
+      "digest": "sha256:308657adb119766ae8b62ce922d149de46b3c98d5d1b8e4ce1f664248725b561",
+      "languages": [
+        "go"
+      ],
+      "totals": {
+        "findings": 1,
+        "by_severity": {
+          "allow": 0,
+          "warn": 0,
+          "deny": 1
+        },
+        "deletable_lines": 1,
+        "suppressions_in_effect": 0,
+        "reasons_recorded": 0,
+        "stale_suppressions": 0,
+        "pending": 0,
+        "omitted": 0,
+        "withheld": {
+          "certain": 0,
+          "probable": 0,
+          "possible": 0
+        }
+      }
+    }
+  ],
+  "target": {
+    "kind": "library",
+    "root": ".",
+    "identity": "example.com/service"
+  },
+  "configurations": [
+    {
+      "id": "linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "tags": []
+    }
+  ],
+  "configurations_not_built": [],
+  "consumers": {
+    "declared": 0,
+    "loaded": [],
+    "unavailable": []
+  },
+  "findings": [
+    {
+      "code": "DS1001",
+      "kind": "unused-exported",
+      "language": "go",
+      "position": {
+        "path": "client/client.go",
+        "line": 4,
+        "column": 6,
+        "end_line": 4
+      },
+      "symbol": {
+        "ref": "go://example.com/service/client#Fetch",
+        "kind": "function",
+        "name": "Fetch",
+        "size_lines": 1
+      },
+      "reachability_class": "possible",
+      "confidence": "possible",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-go/c-1",
+        "root": true,
+        "symbol_count": 1,
+        "deletable_lines": 1
+      },
+      "retained_by": [],
+      "configurations": [
+        "linux-amd64"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "exported function Fetch has no reference in the target and none from any loaded consumer",
+      "analyzer": "deadset-go",
+      "details": {}
+    }
+  ],
+  "edge_evaluations": [],
+  "stale_suppressions": [],
+  "declared_gaps": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [
+    {
+      "rule": "go-test-suffix",
+      "matched": 0
+    }
+  ],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 1,
+    "by_severity": {
+      "allow": 0,
+      "warn": 0,
+      "deny": 1
+    },
+    "deletable_lines": 1,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "pending": 0,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

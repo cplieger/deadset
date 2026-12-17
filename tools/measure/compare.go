@@ -18,19 +18,24 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// The classes a row takes. Every class but identical blocks
-// unless an acceptance or an expectation names the row.
+// The classes a row takes. Every class blocks unless an acceptance or an
+// expectation names the row, and raised, unresolved, crash, hang and refused
+// block always. An unresolved row is a difference the outputs cannot settle:
+// findings no pairing matches where some reading raises a confidence or
+// publishes what the reference withheld, or an appearance whose reference
+// side has no run to tell whether it withheld the finding.
 const (
-	classNew      = "new"
-	classRaised   = "raised"
-	classLostTrue = "lost-true"
-	classChanged  = "changed"
-	classStale    = "stale"
-	classNote     = "note"
-	classMissing  = "missing"
-	classCrash    = "crash"
-	classHang     = "hang"
-	classRefused  = "refused"
+	classNew        = "new"
+	classRaised     = "raised"
+	classLostTrue   = "lost-true"
+	classChanged    = "changed"
+	classStale      = "stale"
+	classNote       = "note"
+	classMissing    = "missing"
+	classCrash      = "crash"
+	classHang       = "hang"
+	classRefused    = "refused"
+	classUnresolved = "unresolved"
 )
 
 // absent is a row's before or after state where that side has no such value.
@@ -49,9 +54,12 @@ const (
 // with no report and the same exit and class.
 const bothAnsweredAlike = "expect"
 
-// row is one difference between two sides of one leg and target.
+// row is one difference between two sides of one leg and target. N is its
+// occurrence: 1, or for a row equal to an earlier row of the target in every
+// other column, one more than that row's.
 type row struct {
 	Leg, Target, Subject, Class, Before, After, Rule, Status string
+	N                                                        int
 }
 
 // side is what one side wrote for one leg and target.
@@ -185,8 +193,8 @@ func canon(v any) string {
 }
 
 // collector gathers every row of one target. A row equal to an earlier row of
-// the target carries its occurrence number in its subject, so a ledger line
-// accepts one occurrence only.
+// the target carries the next occurrence number, so a ledger line accepts one
+// occurrence only.
 type collector struct {
 	leg, target string
 	rows        []row
@@ -194,38 +202,33 @@ type collector struct {
 }
 
 func (c *collector) add(subject, class, before, after string) {
-	r := row{Leg: c.leg, Target: c.target, Subject: subject, Class: class, Before: before, After: after}
+	r := row{Leg: c.leg, Target: c.target, Subject: subject, Class: class, Before: before, After: after, N: 1}
 	if c.seen == nil {
 		c.seen = map[string]int{}
 	}
 	id := r.identity()
 	c.seen[id]++
-	if n := c.seen[id]; n > 1 {
-		r.Subject = fmt.Sprintf("%s #%d", subject, n)
-	}
+	r.N = c.seen[id]
 	c.rows = append(c.rows, r)
 }
 
 // compareTarget is every row between the before and after sides of one leg
 // and target; expect is what a corpus fixture declares a run answers ("report"
-// or its setup failure class), empty for a repository target.
-func compareTarget(leg, target, expect string, before, after *side) []row {
+// or its setup failure class), empty for a repository target. evBefore and
+// evAfter are each side's publication evidence at the leg.
+func compareTarget(leg, target, expect string, before, after *side, evBefore, evAfter *evidence) []row {
 	c := &collector{leg: leg, target: target}
 	compareOutcome(c, before, after)
 	compareExpect(c, expect, before, after)
 	switch {
 	case before.report != nil && after.report != nil:
-		compareReports(c, "", before.report, after.report)
+		compareReports(c, "", before.report, after.report, evBefore, evAfter)
 	case after.report != nil:
-		// The before side published no report, so every finding of the
-		// after side is new, each a row of its own.
-		report := normalizeReport(after.report)
-		for _, section := range findingSections {
-			list := objects(report[section])
-			compareFindings(c, section, pairFindings(nil, list, canonFinding, pairOrder), nil, list)
-		}
+		// The before side published no report, at this leg or any, so
+		// every finding of the after side is new, each a row of its own.
+		compareOccurrences(c, "", nil, objects(normalizeReport(after.report)["findings"]), nil, nil)
 	}
-	compareAnalyzers(c, before, after)
+	compareAnalyzers(c, leg, before, after)
 	compareSARIF(c, before, after)
 	compareText(c, before, after)
 	return c.rows
@@ -348,8 +351,14 @@ func compareReportExpected(c *collector, before, after *side) {
 	}
 }
 
-// compareAnalyzers compares each analyzer's own report the two sides kept.
-func compareAnalyzers(c *collector, before, after *side) {
+// compareAnalyzers compares each analyzer's own report the two sides kept. No
+// other run holds an analyzer's own findings, so at a leg that withholds or
+// omits, a finding only the after side's report holds is unresolved.
+func compareAnalyzers(c *collector, leg string, before, after *side) {
+	var none *evidence
+	if leg != legPossible {
+		none = &evidence{floor: &inventory{incomplete: "an analyzer's own report has no run at the possible leg"}}
+	}
 	names := map[string]bool{}
 	for name := range before.analyzers {
 		names[name] = true
@@ -362,7 +371,7 @@ func compareAnalyzers(c *collector, before, after *side) {
 		a, hasA := after.analyzers[name]
 		switch {
 		case hasB && hasA:
-			compareReports(c, "analyzer "+name+" ", withoutConformance(b), withoutConformance(a))
+			compareReports(c, "analyzer "+name+" ", withoutConformance(b), withoutConformance(a), none, none)
 		case hasB:
 			c.add("analyzer "+name, classMissing, "present", absent)
 		default:
@@ -429,9 +438,6 @@ func cloneObject(doc map[string]any) map[string]any {
 	return out
 }
 
-// The report members holding findings, each compared as a multiset.
-var findingSections = []string{"findings", "withheld"}
-
 // The class a difference in a report member takes.
 func memberClass(member string) string {
 	switch member {
@@ -444,19 +450,14 @@ func memberClass(member string) string {
 }
 
 // compareReports rows every difference between two reports, each subject
-// after prefix.
-func compareReports(c *collector, prefix string, beforeDoc, afterDoc map[string]any) {
+// after prefix: their findings as occurrences, with each component as its
+// members, then every other member.
+func compareReports(c *collector, prefix string, beforeDoc, afterDoc map[string]any, evBefore, evAfter *evidence) {
 	before, after := normalizeReport(beforeDoc), normalizeReport(afterDoc)
-	pairings := make([][]pairing, len(findingSections))
-	for i, section := range findingSections {
-		pairings[i] = pairFindings(objects(before[section]), objects(after[section]), canonFinding, pairOrder)
-	}
-	compareMoves(c, prefix, pairings[0], pairings[1])
-	for i, section := range findingSections {
-		compareFindings(c, prefix+section, pairings[i], objects(before[section]), objects(after[section]))
-		delete(before, section)
-		delete(after, section)
-	}
+	componentsAsMembers(before, after)
+	compareOccurrences(c, prefix, objects(before["findings"]), objects(after["findings"]), evBefore, evAfter)
+	delete(before, "findings")
+	delete(after, "findings")
 	for _, member := range unionKeys(before, after) {
 		diffValue(c, prefix+"report."+member, memberClass(member), before[member], after[member], has(before, member), has(after, member))
 	}
@@ -614,59 +615,6 @@ func sharedOrder(a, b map[string]any) int {
 
 func sharedCanon(f map[string]any) string { return canon(sharedAttrs(f)) }
 
-// compareMoves rows each finding that moved between the published and the
-// withheld section, matched by key, and takes it out of both sections' new and
-// lost findings: one that became published is raised, so nothing clears it,
-// and one that became withheld is a lost true finding.
-func compareMoves(c *collector, prefix string, published, withheld []pairing) {
-	held := make(map[string]*pairing, len(withheld))
-	for i := range withheld {
-		held[withheld[i].key] = &withheld[i]
-	}
-	for i := range published {
-		p, w := &published[i], held[published[i].key]
-		if w == nil {
-			continue
-		}
-		subject := prefix + "findings " + p.key
-		for ; len(p.onlyAfter) > 0 && len(w.onlyBefore) > 0; p.onlyAfter, w.onlyBefore = p.onlyAfter[1:], w.onlyBefore[1:] {
-			c.add(subject+" section", classRaised, "withheld", "findings")
-			compareFinding(c, subject, w.onlyBefore[0], p.onlyAfter[0])
-		}
-		for ; len(p.onlyBefore) > 0 && len(w.onlyAfter) > 0; p.onlyBefore, w.onlyAfter = p.onlyBefore[1:], w.onlyAfter[1:] {
-			c.add(subject+" section", classLostTrue, "findings", "withheld")
-			compareFinding(c, subject, p.onlyBefore[0], w.onlyAfter[0])
-		}
-	}
-}
-
-// compareFindings rows one section's pairings, then the section's order.
-func compareFindings(c *collector, section string, pairings []pairing, before, after []map[string]any) {
-	for _, p := range pairings {
-		subject := section + " " + p.key
-		for _, pair := range p.pairs {
-			compareFinding(c, subject, pair[0], pair[1])
-		}
-		for _, f := range p.onlyAfter {
-			c.add(subject, classNew, absent, canon(f["confidence"]))
-		}
-		for _, f := range p.onlyBefore {
-			c.add(subject, classLostTrue, canon(f["confidence"]), absent)
-		}
-	}
-	order := func(list []map[string]any) []string {
-		out := make([]string, len(list))
-		for i, f := range list {
-			out[i] = canon(f)
-		}
-		return out
-	}
-	bo, ao := order(before), order(after)
-	if !slices.Equal(bo, ao) && slices.Equal(slices.Sorted(slices.Values(bo)), slices.Sorted(slices.Values(ao))) {
-		c.add(section+" order", classChanged, "", "the same findings in another order")
-	}
-}
-
 func compareFinding(c *collector, subject string, before, after map[string]any) {
 	if br, ar := confidenceRank(before["confidence"]), confidenceRank(after["confidence"]); br != ar || canon(before["confidence"]) != canon(after["confidence"]) {
 		class := classLostTrue
@@ -679,7 +627,7 @@ func compareFinding(c *collector, subject string, before, after map[string]any) 
 		if member == "confidence" {
 			continue
 		}
-		diffValue(c, subject+" "+member, classChanged, before[member], after[member], has(before, member), has(after, member))
+		diffValue(c, subject+" "+memberName(member), classChanged, before[member], after[member], has(before, member), has(after, member))
 	}
 }
 
@@ -697,7 +645,7 @@ func diffValue(c *collector, path, class string, a, b any, hasA, hasB bool) {
 	case map[string]any:
 		if bv, ok := b.(map[string]any); ok {
 			for _, k := range unionKeys(av, bv) {
-				diffValue(c, path+"."+k, class, av[k], bv[k], has(av, k), has(bv, k))
+				diffValue(c, path+"."+memberName(k), class, av[k], bv[k], has(av, k), has(bv, k))
 			}
 			return
 		}

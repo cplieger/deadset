@@ -1,7 +1,8 @@
 // Command measure compares what two builds of deadset publish for the same
-// targets in run.sh's output layout: diff and shared write the rows between the
-// head and another side, verdict exits 1 unless every output is present, no
-// row blocks, both comparators agree and every run measured the head;
+// targets in run.sh's output layout: diff writes the rows between the head and
+// another side, verdict exits 1 unless every output is present, no row blocks,
+// report-diff.py's check of each side's rows found no problem and every run
+// measured the head;
 // render-corpus writes the corpus renderings, exec runs and times one side's
 // command, pair builds or checks a tag's executables, and oracle and
 // metamorphic delete or transform what the head reports and rerun it.
@@ -22,12 +23,11 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: measure diff|shared|verdict|render-corpus|exec|pair|oracle|metamorphic [options]")
+		fmt.Fprintln(os.Stderr, "usage: measure diff|verdict|render-corpus|exec|pair|oracle|metamorphic [options]")
 		return 2
 	}
 	commands := map[string]func([]string) (int, error){
 		"diff":          cmdDiff,
-		"shared":        cmdShared,
 		"verdict":       cmdVerdict,
 		"render-corpus": cmdRenderCorpus,
 		"exec":          cmdExec,

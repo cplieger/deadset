@@ -1,102 +1,47 @@
 #!/usr/bin/env python3
-"""Published-report differential. ROOT mode: ROOT/<target>/{dev66,head}.json, the
-previous tag's report and the candidate's; findings are compared as a multiset by
-code, symbol ref and name, path, line and column, a raised confidence rank
-(possible < probable < certain) and a changed root, component size or severity named.
---shared OUT [--against trio|prev] prints, for run.sh's OUT/<leg>/<target>/<side>.json,
-the rows `measure shared` prints, one sorted line each; --self-test checks it.
+"""The second check of `measure diff`'s finding rows.
 
-Usage: report-diff.py ROOT | --shared OUT [--against trio|prev] | --self-test
+report-diff.py --check OUT --against trio|prev reads OUT/<against>.tsv and,
+for each leg and target, the findings both sides' reports publish there. It
+pairs no finding: it counts each side's findings by declaration (symbol ref)
+and holds the TSV's finding rows to those counts.
+
+1. A declaration both sides publish alike (the same multiset of language,
+   code, path, line, column, confidence, severity, fixability, component root
+   and size) has no new, lost-true, raised or unresolved row.
+2. A declaration they publish otherwise has a row; one the head publishes
+   more of has that many new, raised or cap rows, or an unresolved row; one
+   the reference publishes more of has that many lost-true or cap rows, or
+   an unresolved row.
+3. A declaration each side publishes once, at a higher confidence on the
+   head, has a raised or unresolved row.
+4. A declaration the head alone publishes once at the defaults or cap1 leg
+   while the reference's possible run publishes it has a raised or
+   unresolved row, or at cap1 a cap row where the reference's defaults run
+   publishes it.
+5. Every finding row names a declaration one of the two sides publishes, and
+   after a reference that published no report each head finding is new.
+
+It prints each problem, then one line:
+report-diff check: <against> sha256:<the TSV's digest> <n> declarations, <p> problems
 """
 
 import collections
+import hashlib
 import json
 import os
 import sys
 
 RANK = {"possible": 1, "probable": 2, "certain": 3}
-
-
-def rank(value, where):
-    if value not in RANK:
-        raise SystemExit(f"{where}: unknown confidence {value!r}")
-    return RANK[value]
-
-
-def load(path):
-    """The findings of one report, or None where the report is absent or malformed."""
-    try:
-        with open(path) as f:
-            doc = json.load(f)
-    except (OSError, ValueError):
-        return None
-    found = []
-    for section in ("findings", "withheld"):
-        for f in doc.get(section) or []:
-            sym = f.get("symbol") or {}
-            pos = f.get("position") or {}
-            comp = f.get("component") or {}
-            key = (
-                f.get("code"),
-                sym.get("ref"),
-                sym.get("name"),
-                pos.get("path"),
-                pos.get("line"),
-                pos.get("column"),
-            )
-            found.append(
-                (
-                    key,
-                    {
-                        "confidence": f.get("confidence"),
-                        "root": comp.get("root"),
-                        "component_size": comp.get("symbol_count"),
-                        "severity": f.get("severity"),
-                    },
-                )
-            )
-    return found
-
-
-def compare(old, new, where):
-    rows = []
-    by_key_old = collections.defaultdict(list)
-    for key, attrs in old:
-        by_key_old[key].append(attrs)
-    by_key_new = collections.defaultdict(list)
-    for key, attrs in new:
-        by_key_new[key].append(attrs)
-    for key, new_list in by_key_new.items():
-        old_list = sorted(
-            by_key_old.get(key, []), key=lambda a: rank(a["confidence"], where)
-        )
-        new_sorted = sorted(new_list, key=lambda a: rank(a["confidence"], where))
-        for i, attrs in enumerate(new_sorted):
-            if i >= len(old_list):
-                rows.append(("new", key, attrs["confidence"], None))
-                continue
-            before = old_list[i]
-            if rank(attrs["confidence"], where) > rank(before["confidence"], where):
-                rows.append(("raised", key, attrs["confidence"], before["confidence"]))
-            for field in ("root", "component_size", "severity"):
-                if attrs[field] != before[field]:
-                    rows.append((f"{field}-changed", key, attrs[field], before[field]))
-    return rows
-
-
 LEGS = ("defaults", "possible", "cap1")
-SECTIONS = ("findings", "withheld")
+EVENTS = ("new", "lost-true", "raised", "unresolved")
 
 
-def canon(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+def rank(value):
+    return RANK.get(value, 4) if isinstance(value, str) else 4
 
 
-def shared_rank(value):
-    return RANK.get(value, 0) if isinstance(value, str) else 0
-
-
-def shared_report(path):
+def report(path):
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
@@ -105,221 +50,158 @@ def shared_report(path):
     return doc if isinstance(doc, dict) else None
 
 
-def shared_attrs(f):
-    comp = f.get("component") if isinstance(f.get("component"), dict) else {}
-    return {
-        "confidence": f.get("confidence"),
-        "root": comp.get("root"),
-        "component_size": comp.get("symbol_count"),
-        "severity": f.get("severity"),
-    }
-
-
-def shared_key(f):
-    sym = f.get("symbol") if isinstance(f.get("symbol"), dict) else {}
-    pos = f.get("position") if isinstance(f.get("position"), dict) else {}
-    return canon(
-        [
-            f.get("code"),
-            sym.get("ref"),
-            sym.get("name"),
-            pos.get("path"),
-            pos.get("line"),
-            pos.get("column"),
-        ]
-    )
-
-
-def shared_section(doc, section):
-    found = doc.get(section)
+def findings(doc):
+    found = doc.get("findings") if doc else None
     return [f for f in found if isinstance(f, dict)] if isinstance(found, list) else []
 
 
-def shared_pair(old, new):
-    """Pairs one key's findings: equal answers first, then the rest by index in order."""
+def ref_of(f):
+    sym = f.get("symbol") if isinstance(f.get("symbol"), dict) else {}
+    pos = f.get("position") if isinstance(f.get("position"), dict) else {}
+    if isinstance(sym.get("ref"), str) and sym["ref"]:
+        return sym["ref"]
+    return json.dumps([None, f.get("code"), pos.get("path"), pos.get("line"), pos.get("column")], separators=(",", ":"), ensure_ascii=False)
 
-    def order(a):
-        return (shared_rank(a["confidence"]), canon(a))
 
-    left = sorted(old, key=order)
-    pairs, rest = [], []
-    for a in sorted(new, key=order):
-        at = next((i for i, b in enumerate(left) if canon(b) == canon(a)), None)
-        if at is None:
-            rest.append(a)
+def projection(f):
+    pos = f.get("position") if isinstance(f.get("position"), dict) else {}
+    comp = f.get("component") if isinstance(f.get("component"), dict) else {}
+    return json.dumps(
+        [
+            f.get("language"),
+            f.get("code"),
+            pos.get("path"),
+            pos.get("line"),
+            pos.get("column"),
+            f.get("confidence"),
+            f.get("severity"),
+            f.get("fixability"),
+            comp.get("root"),
+            comp.get("symbol_count"),
+        ],
+        sort_keys=True,
+    )
+
+
+def by_ref(doc):
+    out = collections.defaultdict(list)
+    for f in findings(doc):
+        out[ref_of(f)].append(f)
+    return out
+
+
+def unescape(field):
+    out, i = [], 0
+    while i < len(field):
+        if field[i] == "\\" and i + 1 < len(field):
+            out.append({"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}.get(field[i + 1], field[i + 1]))
+            i += 2
             continue
-        pairs.append((left.pop(at), a))
-    n = min(len(left), len(rest))
-    pairs.extend(zip(left[:n], rest[:n], strict=True))
-    return pairs, left[n:], rest[n:]
+        out.append(field[i])
+        i += 1
+    return "".join(out)
 
 
-def target_dirs(leg_dir):
-    out = []
-    for here, _dirs, files in os.walk(leg_dir):
-        if any(name.endswith(".exit") for name in files):
-            out.append(os.path.relpath(here, leg_dir).replace(os.sep, "/"))
-    return sorted(out)
+def rows_of(tsv):
+    """The finding rows of the TSV by leg and target: (ref, event, class)."""
+    rows = collections.defaultdict(list)
+    with open(tsv, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    if not lines or not lines[0].startswith("leg\ttarget\tsubject\tn\tclass\t"):
+        raise SystemExit(f"{tsv}: not a diff TSV")
+    decoder = json.JSONDecoder()
+    for line in lines[1:]:
+        if not line:
+            continue
+        cols = [unescape(c) for c in line.split("\t")]
+        leg, target, subject, klass = cols[0], cols[1], cols[2], cols[4]
+        if not subject.startswith("finding "):
+            continue
+        try:
+            ident, end = decoder.raw_decode(subject, len("finding "))
+        except ValueError:
+            rows[(leg, target)].append((None, subject, klass))
+            continue
+        rows[(leg, target)].append((ident[0], subject[end:].strip(), klass))
+    return rows
 
 
-def shared_lines(out, against):
-    lines = []
+def check_target(problems, out, against, leg, target, rows):
+    here = os.path.join(out, leg, target)
+    before, after = report(os.path.join(here, against + ".json")), report(os.path.join(here, "head.json"))
+    b, a = by_ref(before), by_ref(after)
+    by = collections.defaultdict(list)
+    for ref, event, klass in rows:
+        by[ref].append((event, klass))
+
+    def say(ref, text):
+        problems.append(f"{leg}\t{target}\t{ref}\t{text}")
+
+    for ref in by:
+        if ref is None or ref not in b and ref not in a:
+            say(ref, "a finding row names no published declaration")
+    if after is None:
+        return 0
+    if before is None:
+        for ref, list_ in a.items():
+            if sum(1 for e, k in by.get(ref, []) if k == "new") != len(list_):
+                say(ref, f"after a reference with no report, {len(list_)} findings need as many new rows")
+        return len(a)
+    floor = report(os.path.join(out, "possible", target, against + ".json")) if leg != "possible" else None
+    uncapped = report(os.path.join(out, "defaults", target, against + ".json")) if leg == "cap1" else None
+    held = by_ref(floor)
+    unc = by_ref(uncapped)
+    for ref in set(b) | set(a):
+        old, new = b.get(ref, []), a.get(ref, [])
+        got = by.get(ref, [])
+        classes = collections.Counter(k for _e, k in got)
+        cap = sum(1 for e, k in got if e == "cap")
+        if sorted(map(projection, old)) == sorted(map(projection, new)):
+            if any(k in EVENTS for k in classes):
+                say(ref, "both sides publish it alike, yet it has a " + ", ".join(sorted(k for k in classes if k in EVENTS)) + " row")
+            continue
+        if not got:
+            say(ref, "the sides publish it otherwise and no row names it")
+            continue
+        unresolved = classes["unresolved"] > 0
+        if len(new) > len(old) and not unresolved and classes["new"] + classes["raised"] + cap < len(new) - len(old):
+            say(ref, f"the head publishes {len(new) - len(old)} more and fewer new, raised or cap rows name it")
+        if len(old) > len(new) and not unresolved and classes["lost-true"] + cap < len(old) - len(new):
+            say(ref, f"the reference publishes {len(old) - len(new)} more and fewer lost-true or cap rows name it")
+        if len(old) == 1 and len(new) == 1 and rank(new[0].get("confidence")) > rank(old[0].get("confidence")) and not (classes["raised"] or unresolved):
+            say(ref, "a raised confidence has no raised row")
+        if leg != "possible" and not old and len(new) == 1 and len(held.get(ref, [])) > 0 and not (classes["raised"] or unresolved):
+            if not (leg == "cap1" and len(unc.get(ref, [])) > 0 and cap > 0):
+                say(ref, "the reference's possible run publishes it, yet no raised row names it")
+    return len(set(b) | set(a))
+
+
+def check(out, against):
+    tsv = os.path.join(out, against + ".tsv")
+    with open(tsv, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    rows = rows_of(tsv)
+    problems, declarations = [], 0
     for leg in LEGS:
         leg_dir = os.path.join(out, leg)
-        for target in target_dirs(leg_dir):
-            d = os.path.join(leg_dir, target)
-            before = shared_report(os.path.join(d, against + ".json"))
-            after = shared_report(os.path.join(d, "head.json"))
-
-            def add(kind, key, b, a, leg=leg, target=target):
-                lines.append(f"{leg}\t{target}\t{kind}\t{key}\t{b}\t{a}")
-
-            if before is None and after is None:
+        for here, _dirs, files in sorted(os.walk(leg_dir)):
+            if not any(name.endswith(".exit") for name in files):
                 continue
-            if before is None or after is None:
-                add("missing", against if before is None else "head", "", "")
-                continue
-            for section in SECTIONS:
-                groups = collections.defaultdict(lambda: ([], []))
-                for f in shared_section(before, section):
-                    groups[shared_key(f)][0].append(shared_attrs(f))
-                for f in shared_section(after, section):
-                    groups[shared_key(f)][1].append(shared_attrs(f))
-                for key, (old, new) in groups.items():
-                    subject = section + " " + key
-                    pairs, only_old, only_new = shared_pair(old, new)
-                    for b, a in pairs:
-                        rb, ra = (
-                            shared_rank(b["confidence"]),
-                            shared_rank(a["confidence"]),
-                        )
-                        if ra > rb:
-                            add(
-                                "raised",
-                                subject,
-                                canon(b["confidence"]),
-                                canon(a["confidence"]),
-                            )
-                        elif ra < rb:
-                            add(
-                                "lowered",
-                                subject,
-                                canon(b["confidence"]),
-                                canon(a["confidence"]),
-                            )
-                        for name in ("root", "component_size", "severity"):
-                            if canon(b[name]) != canon(a[name]):
-                                add(name, subject, canon(b[name]), canon(a[name]))
-                    for a in only_new:
-                        add("new", subject, "", canon(a["confidence"]))
-                    for b in only_old:
-                        add("gone", subject, canon(b["confidence"]), "")
-    return sorted(lines)
-
-
-def write(path, text):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-
-
-def self_test():
-    import tempfile
-
-    def finding(conf="certain", root=True, size=1, severity="warning", line=3):
-        return {
-            "code": "DS1001",
-            "symbol": {"ref": "go:x.F", "name": "F"},
-            "position": {"path": "x.go", "line": line, "column": 6},
-            "confidence": conf,
-            "severity": severity,
-            "component": {"root": root, "symbol_count": size},
-        }
-
-    cases = {
-        "same": ([finding()], [finding()], []),
-        "new": ([], [finding()], ["new"]),
-        "gone": ([finding()], [], ["gone"]),
-        "raised": ([finding("probable")], [finding("certain")], ["raised"]),
-        "lowered": ([finding("certain")], [finding("possible")], ["lowered"]),
-        "root": ([finding()], [finding(root=False)], ["root"]),
-        "size": ([finding()], [finding(size=2)], ["component_size"]),
-        "severity": ([finding()], [finding(severity="error")], ["severity"]),
-        "two-on-a-line": ([finding(), finding("possible")], [finding()], ["gone"]),
-    }
-    failed = 0
-    with tempfile.TemporaryDirectory() as out:
-        for name, (old, new, want) in cases.items():
-            d = os.path.join(out, "defaults", "seeded", name)
-            os.makedirs(d)
-            for side, found in (("trio", old), ("head", new)):
-                with open(os.path.join(d, side + ".json"), "w", encoding="utf-8") as f:
-                    json.dump({"findings": found}, f)
-                write(os.path.join(d, side + ".exit"), "1\n")
-        for name, exit_record in (
-            ("missing", "3"),
-            ("crash", "139"),
-            ("timeout", "timeout"),
-        ):
-            d = os.path.join(out, "defaults", "seeded", name)
-            os.makedirs(d)
-            with open(os.path.join(d, "trio.json"), "w", encoding="utf-8") as f:
-                json.dump({"findings": []}, f)
-            write(os.path.join(d, "trio.exit"), "0\n")
-            write(os.path.join(d, "head.exit"), exit_record + "\n")
-            cases[name] = ([], [], ["missing"])
-        got = collections.defaultdict(list)
-        for line in shared_lines(out, "trio"):
-            cols = line.split("\t")
-            got[cols[1].split("/")[-1]].append(cols[2])
-        for name, (_old, _new, want) in cases.items():
-            if sorted(got.get(name, [])) != sorted(want):
-                print(f"self-test {name}: got {got.get(name, [])}, want {want}")
-                failed += 1
-    if failed:
-        return 1
-    print(f"self-test: {len(cases)} cases pass")
-    return 0
+            target = os.path.relpath(here, leg_dir).replace(os.sep, "/")
+            declarations += check_target(problems, out, against, leg, target, rows.pop((leg, target), []))
+    for (leg, target), left in sorted(rows.items()):
+        problems.append(f"{leg}\t{target}\t{len(left)} finding rows of a target no side ran")
+    for p in problems:
+        print(p)
+    print(f"report-diff check: {against} sha256:{digest} {declarations} declarations, {len(problems)} problems")
+    return 1 if problems else 0
 
 
 def main():
-    if sys.argv[1:2] == ["--self-test"]:
-        return self_test()
-    if sys.argv[1:2] == ["--shared"]:
-        if len(sys.argv) not in (3, 5) or (
-            len(sys.argv) == 5
-            and (sys.argv[3] != "--against" or sys.argv[4] not in ("trio", "prev"))
-        ):
-            raise SystemExit("usage: report-diff.py --shared OUT [--against trio|prev]")
-        against = sys.argv[4] if len(sys.argv) == 5 else "trio"
-        for line in shared_lines(sys.argv[2], against):
-            print(line)
-        return 0
-    root = sys.argv[1]
-    compared = both_missing = 0
-    one_sided = []
-    rows = []
-    for d in sorted(os.listdir(root)):
-        old = load(os.path.join(root, d, "dev66.json"))
-        new = load(os.path.join(root, d, "head.json"))
-        if old is None and new is None:
-            both_missing += 1
-            continue
-        if old is None or new is None:
-            one_sided.append((d, "dev66" if old is None else "head"))
-            continue
-        compared += 1
-        rows.extend((d,) + row for row in compare(old, new, d))
-    counts = collections.Counter(row[1] for row in rows)
-    print(
-        f"runs compared {compared}, both sides without a report {both_missing}, "
-        f"one side without a report {len(one_sided)}, "
-        + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
-    )
-    for d, side in one_sided:
-        print(("missing", d, side))
-    for row in rows:
-        print(row)
-    return 1 if one_sided else 0
+    args = sys.argv[1:]
+    if len(args) != 4 or args[0] != "--check" or args[2] != "--against" or args[3] not in ("trio", "prev"):
+        raise SystemExit("usage: report-diff.py --check OUT --against trio|prev")
+    return check(args[1], args[3])
 
 
 if __name__ == "__main__":

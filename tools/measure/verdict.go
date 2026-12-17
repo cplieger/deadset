@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -27,7 +27,7 @@ type runRecord struct {
 }
 
 // knownClasses are the classes a diff row may take.
-var knownClasses = []string{classNew, classRaised, classLostTrue, classChanged, classStale, classNote, classMissing, classCrash, classHang, classRefused}
+var knownClasses = []string{classNew, classRaised, classLostTrue, classChanged, classStale, classNote, classMissing, classCrash, classHang, classRefused, classUnresolved}
 
 // outputsOf are the files a side that answered writes beside its exit record.
 var outputsOf = []string{".json", ".sarif", ".text", ".time", ".identity"}
@@ -122,8 +122,11 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 		}
 		problems = append(problems, found...)
 	}
-	if slices.Contains(in.sides, trioSide) {
-		found, err = checkShared(in.out)
+	for _, against := range in.sides {
+		if against == headSide {
+			continue
+		}
+		found, err = checkCrossCheck(in.out, against)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -333,7 +336,7 @@ func readLedgers(accepted, expect string) (*ledgers, []string, error) {
 			if _, dup := held[l.id]; dup {
 				problems = append(problems, fmt.Sprintf("%s:%d: a duplicate line", name, l.n))
 			}
-			if class := strings.Split(l.id, "\t")[3]; slices.Contains(blockedClasses, class) {
+			if class := strings.Split(l.id, "\t")[4]; slices.Contains(blockedClasses, class) {
 				problems = append(problems, fmt.Sprintf("%s:%d: a %s row, which nothing accepts", name, l.n, class))
 			}
 			held[l.id] = l.rule
@@ -422,10 +425,12 @@ func readTSV(name string) ([]string, error) {
 	return lines, scanner.Err()
 }
 
-// checkShared names every line on which report-diff.py --shared and this
-// program's shared rows disagree, for the trio comparison.
-func checkShared(out string) ([]string, error) {
-	name := filepath.Join(out, "report-diff.txt")
+// checkCrossCheck names a cross-check of $OUT/<against>.tsv that is missing,
+// found a problem, or checked another TSV: report-diff.py --check counts each
+// side's findings by declaration on its own and holds the TSV's finding rows
+// to those counts, and its last line names the digest of the TSV it read.
+func checkCrossCheck(out, against string) ([]string, error) {
+	name := filepath.Join(out, "report-diff."+against+".txt")
 	data, err := os.ReadFile(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return []string{"no " + name}, nil
@@ -433,79 +438,21 @@ func checkShared(out string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var theirs []string
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if line != "" {
-			theirs = append(theirs, line)
-		}
+	tsv, err := os.ReadFile(filepath.Join(out, against+".tsv"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil // checkTSV names the missing TSV
 	}
-	slices.Sort(theirs)
-	ours, err := sharedLines(out, trioSide)
 	if err != nil {
 		return nil, err
 	}
-	var problems []string
-	for _, line := range theirs {
-		if _, found := slices.BinarySearch(ours, line); !found {
-			problems = append(problems, "report-diff.py alone: "+line)
-		}
+	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	last := lines[len(lines)-1]
+	want := fmt.Sprintf("report-diff check: %s sha256:%x ", against, sha256.Sum256(tsv))
+	switch {
+	case !strings.HasPrefix(last, want):
+		return []string{fmt.Sprintf("%s does not end with the check of %s.tsv as it is now (%q)", name, against, last)}, nil
+	case !strings.HasSuffix(last, ", 0 problems"):
+		return append([]string{name + ": " + last}, lines[:len(lines)-1]...), nil
 	}
-	for _, line := range ours {
-		if _, found := slices.BinarySearch(theirs, line); !found {
-			problems = append(problems, "measure alone: "+line)
-		}
-	}
-	rows, err := compareOut(out, trioSide)
-	if err != nil {
-		return nil, err
-	}
-	return append(problems, sharedAgainstRows(ours, rows)...), nil
-}
-
-// occurrence is the number a repeated row carries at the end of its subject.
-var occurrence = regexp.MustCompile(` #[0-9]+$`)
-
-// sharedAgainstRows names every shared finding line no full-comparison row of
-// its leg and target names, and every full-comparison row of a published
-// report adding, losing or raising a finding that no shared line names. A
-// withheld line is also named by the row of a finding that moved between the
-// sections, and a target whose reference side published no report has only
-// its missing line, so its rows need none.
-func sharedAgainstRows(shared []string, rows []row) []string {
-	var problems []string
-	named := func(leg, target, key string) bool {
-		moved := ""
-		if rest, ok := strings.CutPrefix(key, "withheld "); ok {
-			moved = "findings " + rest + " section"
-		}
-		return slices.ContainsFunc(rows, func(r row) bool {
-			return r.Leg == leg && r.Target == target && (r.Subject == key || strings.HasPrefix(r.Subject, key+" ") ||
-				moved != "" && (r.Subject == moved || strings.HasPrefix(r.Subject, moved+" ")))
-		})
-	}
-	keys := map[string]bool{}
-	unanswered := map[string]bool{}
-	for _, line := range shared {
-		cols := strings.Split(line, "\t")
-		if cols[2] == classMissing {
-			unanswered[strings.Join(cols[:2], "\t")] = true
-			continue
-		}
-		keys[strings.Join(cols[:2], "\t")+"\t"+cols[3]] = true
-		if !named(cols[0], cols[1], cols[3]) {
-			problems = append(problems, "no full-comparison row for the shared line: "+line)
-		}
-	}
-	for i := range rows {
-		r := &rows[i]
-		if r.Class != classNew && r.Class != classLostTrue && r.Class != classRaised || strings.HasPrefix(r.Subject, "analyzer ") ||
-			unanswered[r.Leg+"\t"+r.Target] {
-			continue
-		}
-		key := strings.TrimSuffix(strings.TrimSuffix(occurrence.ReplaceAllString(r.Subject, ""), " confidence"), " section")
-		if !keys[r.Leg+"\t"+r.Target+"\t"+key] {
-			problems = append(problems, "no shared line for the row: "+r.line())
-		}
-	}
-	return problems
+	return nil, nil
 }

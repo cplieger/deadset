@@ -100,22 +100,20 @@ var seededCases = []struct {
 		f := cloneObject(finding(d))
 		obj(f, "position")["line"] = 40
 		d["findings"] = append(d["findings"].([]any), f)
-	}), classNew, "findings "},
-	{"lost finding", report(func(d map[string]any) { d["findings"] = []any{} }), classLostTrue, "findings "},
+	}), classNew, "finding "},
+	{"lost finding", report(func(d map[string]any) { d["findings"] = []any{} }), classLostTrue, "finding "},
 	{"raised confidence", report(func(d map[string]any) { finding(d)["confidence"] = "certain" }), classRaised, " confidence"},
 	{"lowered confidence", report(func(d map[string]any) { finding(d)["confidence"] = "possible" }), classLostTrue, " confidence"},
 	{"fixability", report(func(d map[string]any) { finding(d)["fixability"] = "needs-review" }), classChanged, " fixability"},
-	{"component membership", report(func(d map[string]any) { obj(finding(d), "component")["id"] = "deadset-ts/c-0002" }), classChanged, " component.id"},
+	{"component membership", report(func(d map[string]any) {
+		f := cloneObject(finding(d))
+		obj(f, "symbol")["ref"] = "ts://@example/target/main.ts#LambdaProcessor.other"
+		d["findings"] = append(d["findings"].([]any), f)
+	}), classChanged, " component.members"},
 	{"component size", report(func(d map[string]any) { obj(finding(d), "component")["symbol_count"] = 2 }), classChanged, " component.symbol_count"},
 	{"root status", report(func(d map[string]any) { obj(finding(d), "component")["root"] = false }), classChanged, " component.root"},
 	{"severity", report(func(d map[string]any) { finding(d)["severity"] = "warn" }), classChanged, " severity"},
 	{"message", report(func(d map[string]any) { finding(d)["message"] = "another message" }), classChanged, " message"},
-	{"withheld finding", report(func(d map[string]any) { d["withheld"] = []any{cloneObject(finding(d))} }), classNew, "withheld "},
-	{"withheld finding published", report(func(map[string]any) {}), classRaised, " section"},
-	{"published finding withheld", report(func(d map[string]any) {
-		d["withheld"] = []any{finding(d)}
-		d["findings"] = []any{}
-	}), classLostTrue, " section"},
 	{"withheld count", report(func(d map[string]any) { obj(d, "totals", "withheld")["possible"] = 3 }), classChanged, "report.totals.withheld.possible"},
 	{"stale record", report(func(d map[string]any) {
 		d["stale_suppressions"] = []any{map[string]any{"code": "DS1003", "path": "main.ts"}}
@@ -173,21 +171,26 @@ var seededCases = []struct {
 var trioEdits = map[string]func(d map[string]any){
 	"raised confidence": func(d map[string]any) { finding(d)["confidence"] = "probable" },
 	"finding order":     func(d map[string]any) { d["findings"] = []any{finding(d), earlier(d)} },
-	"withheld finding published": func(d map[string]any) {
-		d["withheld"] = []any{finding(d)}
-		d["findings"] = []any{}
-	},
+}
+
+// seedCase lays one seeded case out at the defaults leg, beside the unedited
+// sides at the possible leg, which are the defaults leg's publication
+// evidence.
+func seedCase(t *testing.T, name string, edit func(t *testing.T, dir string)) (out string) {
+	t.Helper()
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	if trio, ok := trioEdits[name]; ok {
+		editJSON(t, filepath.Join(dirs[legDefaults], "trio.json"), trio)
+	}
+	edit(t, dirs[legDefaults])
+	return out
 }
 
 func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
 	for _, tc := range seededCases {
 		t.Run(tc.name, func(t *testing.T) {
-			out, dir := seed(t)
+			out := seedCase(t, tc.name, tc.edit)
 			class, subject := tc.class, tc.subject
-			if edit, ok := trioEdits[tc.name]; ok {
-				editJSON(t, filepath.Join(dir, "trio.json"), edit)
-			}
-			tc.edit(t, dir)
 			rows, err := compareOut(out, "trio")
 			if err != nil {
 				t.Fatal(err)
@@ -352,15 +355,18 @@ func TestATargetGivesEveryRow(t *testing.T) {
 }
 
 // Two identical rows of one target are two occurrences: the second carries
-// its number, so a ledger line accepts one occurrence only.
+// its number in its own column, so a ledger line accepts one occurrence only,
+// and no subject can read as another's number.
 func TestEachIdenticalRowNeedsItsOwnLedgerLine(t *testing.T) {
 	c := &collector{leg: "defaults", target: "own/t"}
 	for range 2 {
-		c.add("findings k", classNew, absent, `"certain"`)
+		c.add("finding k", classNew, absent, `"certain"`)
 	}
-	if len(c.rows) != 2 || c.rows[1].Subject != "findings k #2" {
-		t.Fatalf("rows %v, want the second numbered", c.rows)
+	c.add("finding k #2", classNew, absent, `"certain"`)
+	if len(c.rows) != 3 || c.rows[1].N != 2 || c.rows[1].Subject != "finding k" || c.rows[2].N != 1 || c.rows[1].identity() == c.rows[2].identity() {
+		t.Fatalf("rows %v, want the second numbered and the literal subject apart", c.rows)
 	}
+	c.rows = c.rows[:2]
 	for _, tc := range []struct {
 		ledger []int
 		want   []string
@@ -394,58 +400,8 @@ func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rows, func(r row) bool { return r.Class == classNew && strings.HasPrefix(r.Subject, "findings ") }) {
+	if !slices.ContainsFunc(rows, func(r row) bool { return r.Class == classNew && strings.HasPrefix(r.Subject, "finding ") }) {
 		t.Fatalf("no new finding row among %v", rows)
-	}
-}
-
-// Each form a finding row takes, numbered, moved between sections or after a
-// side that published no report, matches its shared lines both ways.
-func TestSharedLinesAndEveryFindingRowFormMatch(t *testing.T) {
-	k := `["DS1002","go://m#f","f","f.go",1,6]`
-	shared := []string{
-		"defaults\tt\tnew\tfindings " + k + "\t\t\"certain\"",
-		"defaults\tt\tnew\tfindings " + k + "\t\t\"certain\"",
-		"defaults\tm\tnew\tfindings " + k + "\t\t\"possible\"",
-		"defaults\tm\tgone\twithheld " + k + "\t\"possible\"\t",
-		"defaults\tr\tmissing\ttrio\t\t",
-	}
-	rows := []row{
-		{Leg: "defaults", Target: "t", Subject: "findings " + k, Class: classNew},
-		{Leg: "defaults", Target: "t", Subject: "findings " + k + " #2", Class: classNew},
-		{Leg: "defaults", Target: "m", Subject: "findings " + k + " section", Class: classRaised},
-		{Leg: "defaults", Target: "r", Subject: "findings " + k, Class: classNew},
-	}
-	if problems := sharedAgainstRows(shared, rows); len(problems) != 0 {
-		t.Fatalf("problems %v, want none", problems)
-	}
-	if problems := sharedAgainstRows(shared[:1], rows[:2]); len(problems) != 0 {
-		t.Fatalf("one shared line for two numbered rows: problems %v, want none", problems)
-	}
-	if problems := sharedAgainstRows(nil, rows[2:3]); len(problems) != 1 {
-		t.Fatalf("a moved row with no shared line: problems %v, want one", problems)
-	}
-}
-
-func TestSharedRowsMatchTheFullComparison(t *testing.T) {
-	out, dir := seed(t)
-	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
-		obj(finding(d), "component")["root"] = false
-		finding(d)["severity"] = "warn"
-	})
-	lines, err := sharedLines(out, "trio")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(lines) != 2 {
-		t.Fatalf("shared lines %q, want the root and the severity", lines)
-	}
-	rows, err := compareOut(out, "trio")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if problems := sharedAgainstRows(lines, rows); len(problems) > 0 {
-		t.Fatal(problems)
 	}
 }
 
@@ -586,7 +542,7 @@ func TestAnAnalyzerReportIsCompared(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(rows, func(r row) bool {
-		return r.Class == classLostTrue && strings.HasPrefix(r.Subject, "analyzer deadset-ts findings ")
+		return r.Class == classLostTrue && strings.HasPrefix(r.Subject, "analyzer deadset-ts finding ")
 	}) {
 		t.Fatalf("rows %v, want a lost finding in the analyzer report", rows)
 	}
@@ -692,7 +648,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 	}
 	f.Close()
 	ledger := filepath.Join(out, "accepted.tsv")
-	crash := "defaults\tseeded/target\texit\tcrash\t1\t3\ta rule"
+	crash := "defaults\tseeded/target\texit\t1\tcrash\t1\t3\ta rule"
 	write(t, ledger, tsvHeader+"\n"+rows[0].identity()+"\tthe rule\n"+rows[0].identity()+"\tthe rule\n"+crash+"\n")
 	l, problems, err := readLedgers(ledger, "")
 	if err != nil {

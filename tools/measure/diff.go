@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -22,7 +23,7 @@ const (
 )
 
 // legs are the settings legs run.sh writes, each a directory of $OUT.
-var legs = []string{"defaults", "possible", "cap1"}
+var legs = []string{legDefaults, legPossible, legCap1}
 
 // The status column of a TSV row.
 const (
@@ -31,8 +32,9 @@ const (
 	statusExpected = "expected"
 )
 
-// tsvHeader names the TSV columns diff writes.
-const tsvHeader = "leg\ttarget\tsubject\tclass\tbefore\tafter\trule\tstatus"
+// tsvHeader names the TSV columns diff writes: n is the row's occurrence
+// among the target's rows equal in every other identity column.
+const tsvHeader = "leg\ttarget\tsubject\tn\tclass\tbefore\tafter\trule\tstatus"
 
 // targetDirs is every directory below leg that a side wrote an exit record in,
 // by its slash path from the leg's directory.
@@ -99,11 +101,19 @@ func compareDir(out, leg, target, against string) ([]row, error) {
 	case !okBefore && !okAfter:
 		return nil, nil
 	case !okBefore:
-		return []row{{Leg: leg, Target: target, Subject: "side " + against, Class: classMissing, Before: absent, After: "ran"}}, nil
+		return []row{{Leg: leg, Target: target, Subject: "side " + against, N: 1, Class: classMissing, Before: absent, After: "ran"}}, nil
 	case !okAfter:
-		return []row{{Leg: leg, Target: target, Subject: "side head", Class: classMissing, Before: "ran", After: absent}}, nil
+		return []row{{Leg: leg, Target: target, Subject: "side head", N: 1, Class: classMissing, Before: "ran", After: absent}}, nil
 	}
-	return compareTarget(leg, target, expect, before, after), nil
+	evBefore, err := readEvidence(out, leg, target, against, before)
+	if err != nil {
+		return nil, err
+	}
+	evAfter, err := readEvidence(out, leg, target, headSide, after)
+	if err != nil {
+		return nil, err
+	}
+	return compareTarget(leg, target, expect, before, after, evBefore, evAfter), nil
 }
 
 // expectOf is what render-corpus wrote a corpus target declares, empty for
@@ -125,22 +135,26 @@ func tsvField(s string) string {
 }
 
 func (r *row) identity() string {
-	return strings.Join([]string{tsvField(r.Leg), tsvField(r.Target), tsvField(r.Subject), tsvField(r.Class), tsvField(r.Before), tsvField(r.After)}, "\t")
+	return strings.Join([]string{tsvField(r.Leg), tsvField(r.Target), tsvField(r.Subject), strconv.Itoa(r.N), tsvField(r.Class), tsvField(r.Before), tsvField(r.After)}, "\t")
 }
 
 func (r *row) line() string {
 	return r.identity() + "\t" + tsvField(r.Rule) + "\t" + r.Status
 }
 
-// ledgerLine is one row line of a ledger: its line number, the row's first
-// six columns and its rule.
+// identityColumns is how many leading columns of a row line are its identity:
+// leg, target, subject, n, class, before and after.
+const identityColumns = 7
+
+// ledgerLine is one row line of a ledger: its line number, the row's identity
+// columns and its rule.
 type ledgerLine struct {
 	id, rule string
 	n        int
 }
 
 // ledgerLines reads a TSV of rows (accepted.tsv, expect-prev.tsv): leg,
-// target, subject, class, before, after, then the rule and any further
+// target, subject, n, class, before, after, then the rule and any further
 // columns. A line starting with # is a comment, and the first line may be the
 // header. An empty name is an empty ledger.
 func ledgerLines(name string) ([]ledgerLine, error) {
@@ -161,15 +175,18 @@ func ledgerLines(name string) ([]ledgerLine, error) {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		if len(cols) < 7 {
-			return nil, fmt.Errorf("%s:%d: %d columns, want at least 7 (leg, target, subject, class, before, after, rule)", name, n, len(cols))
+		if len(cols) <= identityColumns {
+			return nil, fmt.Errorf("%s:%d: %d columns, want at least 8 (leg, target, subject, n, class, before, after, rule)", name, n, len(cols))
 		}
-		lines = append(lines, ledgerLine{id: strings.Join(cols[:6], "\t"), rule: cols[6], n: n})
+		if k, err := strconv.Atoi(cols[3]); err != nil || k < 1 {
+			return nil, fmt.Errorf("%s:%d: the occurrence %q is not a number from 1", name, n, cols[3])
+		}
+		lines = append(lines, ledgerLine{id: strings.Join(cols[:identityColumns], "\t"), rule: cols[identityColumns], n: n})
 	}
 	return lines, scanner.Err()
 }
 
-// listed is each ledger row's rule by the row's first six columns.
+// listed is each ledger row's rule by the row's identity columns.
 func listed(name string) (map[string]string, error) {
 	lines, err := ledgerLines(name)
 	if err != nil {
@@ -184,7 +201,7 @@ func listed(name string) (map[string]string, error) {
 
 // blockedClasses are the classes no ledger line accepts or expects: an added
 // risk to a user, which a change must remove rather than record.
-var blockedClasses = []string{classRaised, classCrash, classHang, classRefused}
+var blockedClasses = []string{classRaised, classUnresolved, classCrash, classHang, classRefused}
 
 // reconcile sets each row's status against the side against: a row of a
 // blocked class always blocks; any other row an identical expectation line names takes that line's rule, and so
