@@ -30,6 +30,7 @@ func seed(t *testing.T) (out, dir string) {
 	for _, s := range []string{"trio", "head"} {
 		write(t, filepath.Join(dir, s+".exit"), "1\n")
 		write(t, filepath.Join(dir, s+".time"), "2.0\n")
+		write(t, filepath.Join(dir, s+".identity"), "candidate c\ntarget t\ncentral c0\nconfig none\nleg default\nsha256 deadset "+s+"\n")
 	}
 	return out, dir
 }
@@ -98,17 +99,17 @@ var seededCases = []struct {
 }{
 	{"new finding", report(func(d map[string]any) {
 		f := cloneObject(finding(d))
-		obj(f, "position")["line"] = 40
-		d["findings"] = append(d["findings"].([]any), f)
+		obj(f, "position")["line"], obj(f, "position")["end_line"] = 40, 42
+		publish(d, finding(d), f)
 	}), classNew, "finding "},
-	{"lost finding", report(func(d map[string]any) { d["findings"] = []any{} }), classLostTrue, "finding "},
+	{"lost finding", report(func(d map[string]any) { publish(d) }), classLostTrue, "finding "},
 	{"raised confidence", report(func(d map[string]any) { finding(d)["confidence"] = "certain" }), classRaised, " confidence"},
 	{"lowered confidence", report(func(d map[string]any) { finding(d)["confidence"] = "possible" }), classLostTrue, " confidence"},
-	{"fixability", report(func(d map[string]any) { finding(d)["fixability"] = "needs-review" }), classChanged, " fixability"},
+	{"fixability", report(func(d map[string]any) { finding(d)["fixability"] = "manual" }), classChanged, " fixability"},
 	{"component membership", report(func(d map[string]any) {
 		f := cloneObject(finding(d))
 		obj(f, "symbol")["ref"] = "ts://@example/target/main.ts#LambdaProcessor.other"
-		d["findings"] = append(d["findings"].([]any), f)
+		publish(d, finding(d), f)
 	}), classChanged, " component.members"},
 	{"component size", report(func(d map[string]any) { obj(finding(d), "component")["symbol_count"] = 2 }), classChanged, " component.symbol_count"},
 	{"root status", report(func(d map[string]any) { obj(finding(d), "component")["root"] = false }), classChanged, " component.root"},
@@ -119,9 +120,11 @@ var seededCases = []struct {
 		d["stale_suppressions"] = []any{map[string]any{"code": "DS1003", "path": "main.ts"}}
 	}), classStale, "report.stale_suppressions"},
 	{"note", report(func(d map[string]any) { d["notes"] = []any{"a note"} }), classNote, "report.notes"},
-	{"omissions", report(func(d map[string]any) { obj(d, "totals")["omitted"] = 1 }), classChanged, "report.totals.omitted"},
-	{"totals", report(func(d map[string]any) { obj(d, "totals")["findings"] = 2 }), classChanged, "report.totals.findings"},
-	{"finding order", report(func(d map[string]any) { d["findings"] = []any{earlier(d), finding(d)} }), classChanged, "findings order"},
+	{"omissions", report(func(d map[string]any) {
+		obj(d, "totals")["omitted"], obj(d, "totals")["findings"] = 1, 2
+	}), classChanged, "report.totals.omitted"},
+	{"totals", report(func(d map[string]any) { obj(d, "totals")["deletable_lines"] = 4 }), classChanged, "report.totals.deletable_lines"},
+	{"finding order", report(func(d map[string]any) { publish(d, earlier(d), finding(d)) }), classChanged, "findings order"},
 	{"sarif result", sarif(func(d map[string]any) { obj(d, "runs", 0)["results"] = []any{} }), classChanged, "sarif.runs[0].results "},
 	{"sarif fingerprint", sarif(func(d map[string]any) {
 		obj(d, "runs", 0, "results", 0, "partialFingerprints")["deadsetSymbolRef/v1"] = "0"
@@ -170,7 +173,7 @@ var seededCases = []struct {
 // trioEdits are the cases that also change the trio side's report first.
 var trioEdits = map[string]func(d map[string]any){
 	"raised confidence": func(d map[string]any) { finding(d)["confidence"] = "probable" },
-	"finding order":     func(d map[string]any) { d["findings"] = []any{finding(d), earlier(d)} },
+	"finding order":     func(d map[string]any) { publish(d, finding(d), earlier(d)) },
 }
 
 // seedCase lays one seeded case out at the defaults leg, beside the unedited
@@ -209,7 +212,8 @@ func TestSeededDifferencesEachGiveTheirBlockingRow(t *testing.T) {
 // reads the dev set's contract and schema versions as the head's: changing
 // every one of them gives no row.
 func TestTheIdentityAllowanceGivesNoRow(t *testing.T) {
-	out, dir := seed(t)
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	dir := dirs[legDefaults]
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
 		obj(d, "analyzer")["version"] = "9.9.9"
 		d["generated_at"] = "2026-12-06T00:00:00Z"
@@ -291,7 +295,8 @@ func TestAMovedVersionAgainstThePreviousTagBlocks(t *testing.T) {
 // A head run past 20 minutes is no hang where the trio's run passed them too
 // and the head took under three times as long.
 func TestASlowReferenceRunIsNoHang(t *testing.T) {
-	out, dir := seed(t)
+	out, dirs := seedLegs(t, legDefaults, legPossible)
+	dir := dirs[legDefaults]
 	write(t, filepath.Join(dir, "trio.time"), "1300.0\n")
 	write(t, filepath.Join(dir, "head.time"), "1400.0\n")
 	rows, err := compareOut(out, "trio")
@@ -309,7 +314,7 @@ func TestAnAcceptedRowPassesAndARaisedRowNever(t *testing.T) {
 		{Leg: "defaults", Target: "t", Subject: "s confidence", Class: classRaised, Before: `"probable"`, After: `"certain"`},
 		{Leg: "defaults", Target: "t", Subject: "s", Class: classChanged, Before: "a", After: "c"},
 	}
-	accepted := map[string]string{rows[0].identity(): "rule one", rows[1].identity(): "rule two"}
+	accepted := map[string]string{rows[0].accepted(): "rule one", rows[1].accepted(): "rule two"}
 	reconcile(rows, trioSide, accepted, nil)
 	got := []string{rows[0].Status, rows[1].Status, rows[2].Status}
 	if want := []string{statusAccepted, statusBlocking, statusBlocking}; !slices.Equal(got, want) {
@@ -318,21 +323,24 @@ func TestAnAcceptedRowPassesAndARaisedRowNever(t *testing.T) {
 }
 
 // Against prev, an acceptance line matches only a fixture both sides answered
-// alike.
+// alike or a new row, and an expectation any other row; against the trio no
+// expectation matches.
 func TestAgainstPrevOnlyAFixtureBothSidesAnsweredAlikeIsAccepted(t *testing.T) {
 	rows := []row{
 		{Leg: "defaults", Target: "corpus/f/proto", Subject: bothAnsweredAlike, Class: classMissing, Before: "report", After: "no report on either side"},
 		{Leg: "defaults", Target: "own/t", Subject: "s", Class: classChanged, Before: "a", After: "b"},
 	}
 	ledger := map[string]string{rows[0].identity(): "one", rows[1].identity(): "two"}
+	bound := map[string]string{rows[0].accepted(): "one", rows[1].accepted(): "two"}
 	for _, c := range []struct {
 		against            string
 		accepted, expected map[string]string
 		want               []string
 	}{
-		{against: prevSide, accepted: ledger, want: []string{statusAccepted, statusBlocking}},
+		{against: prevSide, accepted: bound, want: []string{statusAccepted, statusBlocking}},
 		{against: prevSide, expected: ledger, want: []string{statusExpected, statusExpected}},
-		{against: trioSide, accepted: ledger, want: []string{statusAccepted, statusAccepted}},
+		{against: trioSide, accepted: bound, want: []string{statusAccepted, statusAccepted}},
+		{against: trioSide, expected: ledger, want: []string{statusBlocking, statusBlocking}},
 	} {
 		held := slices.Clone(rows)
 		reconcile(held, c.against, c.accepted, c.expected)
@@ -376,7 +384,7 @@ func TestEachIdenticalRowNeedsItsOwnLedgerLine(t *testing.T) {
 	} {
 		ledger := map[string]string{}
 		for _, i := range tc.ledger {
-			ledger[c.rows[i].identity()] = "a rule"
+			ledger[c.rows[i].accepted()] = "a rule"
 		}
 		rows := slices.Clone(c.rows)
 		reconcile(rows, trioSide, ledger, nil)
@@ -386,21 +394,18 @@ func TestEachIdenticalRowNeedsItsOwnLedgerLine(t *testing.T) {
 	}
 }
 
-// A report where the before side answered no leg gives each of its findings
-// a new row, a finding twice two rows numbered apart, so each needs its own
-// adjudication.
+// A report where the before side answered no leg gives each finding of it a
+// new row of its own, and a finding it reports twice one ambiguous row, so
+// each needs its own adjudication.
 func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
-	out, dir := seed(t)
-	for _, ext := range []string{"json", "sarif"} {
-		if err := os.Remove(filepath.Join(dir, "trio."+ext)); err != nil {
-			t.Fatal(err)
-		}
+	out, dirs := seedLegs(t, legDefaults, legPossible, legCap1)
+	for _, dir := range dirs {
+		refuse(t, dir, "trio", "3")
 	}
-	write(t, filepath.Join(dir, "trio.exit"), "3\n")
-	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
+	editJSON(t, filepath.Join(dirs[legDefaults], "head.json"), func(d map[string]any) {
 		other := cloneObject(finding(d))
 		obj(other, "symbol")["ref"] = "ts://@example/target/main.ts#LambdaProcessor.other"
-		d["findings"] = []any{finding(d), other, cloneObject(finding(d))}
+		publish(d, finding(d), other, cloneObject(finding(d)))
 	})
 	rows, err := compareOut(out, "trio")
 	if err != nil {
@@ -408,13 +413,13 @@ func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
 	}
 	var got []string
 	for _, r := range rows {
-		if strings.HasPrefix(r.Subject, "finding ") {
+		if r.Leg == legDefaults && strings.HasPrefix(r.Subject, "finding ") {
 			member, _, _ := strings.Cut(r.Subject[strings.Index(r.Subject, "#")+1:], `"`)
-			got = append(got, fmt.Sprintf("%s %s %d", r.Class, member, r.N))
+			got = append(got, fmt.Sprintf("%s %s %s", r.Class, member, r.Subject[strings.LastIndex(r.Subject, " ")+1:]))
 		}
 	}
 	slices.Sort(got)
-	if want := []string{"new LambdaProcessor.other 1", "new LambdaProcessor.spare 1", "new LambdaProcessor.spare 2"}; !slices.Equal(got, want) {
+	if want := []string{"new LambdaProcessor.other appeared", "unresolved LambdaProcessor.spare ambiguous"}; !slices.Equal(got, want) {
 		t.Fatalf("finding rows %v, want %v", got, want)
 	}
 }
@@ -548,7 +553,7 @@ func TestAnAnalyzerReportIsCompared(t *testing.T) {
 		write(t, filepath.Join(dir, s+".analyzer.deadset-ts.json"), string(data))
 	}
 	editJSON(t, filepath.Join(dir, "head.analyzer.deadset-ts.json"), func(d map[string]any) {
-		d["findings"] = []any{}
+		publish(d)
 		obj(d, "analyzer")["conformance"] = map[string]any{"corpus_version": "0.0.1", "result": "pass", "digest": "sha256:" + strings.Repeat("0", 64)}
 	})
 	rows, err := compareOut(out, "trio")
@@ -649,8 +654,8 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 	out, dir := seed(t)
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) { finding(d)["message"] = "another message" })
 	rows, err := compareOut(out, "trio")
-	if err != nil || len(rows) != 1 {
-		t.Fatalf("rows %v, err %v, want one", rows, err)
+	if err != nil || !slices.ContainsFunc(rows, func(r row) bool { return strings.HasSuffix(r.Subject, " message") }) {
+		t.Fatalf("rows %v, err %v, want the message row", rows, err)
 	}
 	reconcile(rows, trioSide, nil, nil)
 	f, err := os.Create(filepath.Join(out, "trio.tsv"))
@@ -662,17 +667,23 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 	}
 	f.Close()
 	ledger := filepath.Join(out, "accepted.tsv")
-	crash := "defaults\tseeded/target\texit\t1\tcrash\t1\t3\ta rule"
-	write(t, ledger, tsvHeader+"\n"+rows[0].identity()+"\tthe rule\n"+rows[0].identity()+"\tthe rule\n"+crash+"\n")
+	crash := "defaults\tseeded/target\texit\t1\tcrash\t1\t3\ta rule\t" + rows[0].Input
+	lines := "leg\ttarget\tsubject\tn\tclass\tbefore\tafter\trule\tinput\tpr\n"
+	for i := range rows {
+		lines += rows[i].identity() + "\tthe rule\t" + rows[i].Input + "\t#1\n"
+	}
+	write(t, ledger, lines+rows[0].identity()+"\tthe rule\t"+rows[0].Input+"\n"+crash+"\n")
 	l, problems, err := readLedgers(ledger, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := checkTSV(out, "trio", l, []string{"seeded/target"})
+	matched := map[string]bool{}
+	found, err := checkTSV(out, "trio", l, matched)
 	if err != nil {
 		t.Fatal(err)
 	}
 	problems = append(problems, found...)
+	problems = append(problems, unmatched(l, matched, []string{"seeded/target"})...)
 	for _, want := range []string{"a duplicate line", "a crash row, which nothing accepts", "matches no row", "rerun diff"} {
 		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, want) }) {
 			t.Errorf("problems %v, want one naming %q", problems, want)
@@ -689,8 +700,8 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		write(t, filepath.Join(dir, "prev."+ext), string(data))
 	}
 	prevRows, err := compareOut(out, "prev")
-	if err != nil || len(prevRows) != 1 {
-		t.Fatalf("prev rows %v, err %v, want one", prevRows, err)
+	if err != nil || len(prevRows) != len(rows) {
+		t.Fatalf("prev rows %v, err %v, want the trio's", prevRows, err)
 	}
 	reconcile(prevRows, prevSide, l.accepted, l.expected)
 	pf, err := os.Create(filepath.Join(out, "prev.tsv"))
@@ -701,7 +712,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	pf.Close()
-	prevFound, err := checkTSV(out, "prev", l, []string{"seeded/target"})
+	prevFound, err := checkTSV(out, "prev", l, map[string]bool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -709,11 +720,7 @@ func TestALedgerRefusesBlockedClassesDuplicatesAndUnmatchedLines(t *testing.T) {
 		!slices.ContainsFunc(prevFound, func(p string) bool { return strings.Contains(p, "blocking row") }) {
 		t.Errorf("prev problems %v, want the trio-accepted row blocking and no unmatched trio ledger line", prevFound)
 	}
-	unrun, err := checkTSV(out, "trio", l, []string{"other/target"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.ContainsFunc(unrun, func(p string) bool { return strings.Contains(p, "matches no row") }) {
+	if unrun := unmatched(l, map[string]bool{}, []string{"other/target"}); slices.ContainsFunc(unrun, func(p string) bool { return strings.Contains(p, "matches no row") }) {
 		t.Errorf("problems %v, want no unmatched line of an unmeasured target", unrun)
 	}
 	if slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "blocking row") }) {

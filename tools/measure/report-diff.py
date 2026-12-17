@@ -2,213 +2,543 @@
 """The second check of `measure diff`'s finding rows.
 
 report-diff.py --check OUT --against trio|prev reads OUT/<against>.tsv and,
-for each leg and target, both sides' reports there. It rebuilds each side's
-inventory on its own: the findings the run published, and those it withheld
-or omitted, read from the same side's possible run (and, at cap1, its
-defaults run) as the findings those runs list and this one does not. It
-pairs findings only where identity settles it (an equal finding, the same
-part at the same place, the one finding of a part on each side) and holds
-the TSV's finding rows to what each head finding is:
+for each leg and target, both sides' reports there. It reads each report and
+its side's possible and defaults runs on its own, rebuilds both sides'
+inventories (what each run published, withheld and omitted), and derives by
+full key every finding row those give, the order and evidence rows, and the
+report rows of a malformed or missing report. The TSV's rows of those
+subjects must be that multiset exactly. It prints each problem, then one
+line:
 
-1. A head finding equal to one the reference published needs no row.
-2. One equal to a finding the reference withheld has a raised or unresolved
-   row; one the reference's cap omitted has a cap, raised or unresolved row;
-   one the reference may have published at a leg it wrote no report for has
-   an unresolved row.
-3. One whose part the reference reported once at a lower confidence, or
-   withheld, has a raised or unresolved row.
-4. One of a part the reference reported more than once, where some reading
-   raises a confidence or publishes more, has an unresolved row.
-5. One no reference finding of its part or place stands for has a new or
-   unresolved row of its own, and an unresolved one where the reference
-   reported a lower-ranked, withheld or omitted finding in its file or its
-   evidence is incomplete.
-6. Every other head finding that differs from the reference has a row, and
-   so has every reference finding the head does not publish alike.
-7. A cap row is at the cap1 leg, where the other side omitted a finding of
-   its part. Every finding row names a finding of one side, and a target
-   whose two sides are equal has no new, lost-true, raised or unresolved row.
-
-It prints each problem, then one line:
-report-diff check: <against> sha256:<the TSV's digest> <n> declarations, <p> problems
+report-diff check: <against> sha256:<the TSV's digest> <n> keys, <p> problems
 """
 
 import collections
+import copy
 import hashlib
 import json
 import os
+import re
 import sys
 
-RANK = {"possible": 1, "probable": 2, "certain": 3}
-LEVELS = ("certain", "probable", "possible")
 LEGS = ("defaults", "possible", "cap1")
-EXITS = ("0", "1", "4")
-EVENTS = ("new", "lost-true", "raised", "unresolved")
+LEVELS = ("certain", "probable", "possible")
+RANK = {"possible": 1, "probable": 2, "certain": 3}
+REPORT_EXITS = ("0", "1", "4")
+NO_REPORT_EXITS = ("2", "3", "no-program")
+FIXABILITIES = ("deletable", "narrowable", "manual", "none")
+HEADER = "leg\ttarget\tsubject\tn\tclass\tbefore\tafter\trule\tstatus\tinput"
+ABSENT = "<absent>"
+NO_REPORT_HERE = "no report at this leg"
+NO_EVIDENCE = "no publication evidence"
+MAY_BE_PREDECESSOR = "may be a lower or unpublished reference record"
+UNNAMED = "the unit has members no report names"
+# Rows whose before and after name a diagnostic, compared by class alone.
+BY_CLASS = ("findings publication evidence", "findings head evidence", "report")
+
+
+class Num(str):
+    """A JSON number as written."""
+
+
+def unique(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"the member {k!r} appears twice in one object")
+        out[k] = v
+    return out
+
+
+def refuse(name):
+    raise ValueError(f"{name} is not JSON")
+
+
+def load(data):
+    return json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_int=Num, parse_float=Num, parse_constant=refuse)
+
+
+def text(v):
+    return isinstance(v, str) and not isinstance(v, Num) and v != ""
+
+
+def enc(s):
+    """A string as Go's encoder writes it without HTML escaping."""
+    return json.dumps(s, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
 def canon(v):
-    return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    """v as Go's canon writes it: compact, keys sorted, numbers as written."""
+    if isinstance(v, Num):
+        return str(v)
+    if isinstance(v, str):
+        return enc(v)
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    if v is None:
+        return "null"
+    if isinstance(v, list):
+        return "[" + ",".join(canon(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ",".join(enc(k) + ":" + canon(v[k]) for k in sorted(v)) + "}"
+    raise TypeError(type(v))
 
 
 def obj(v):
     return v if isinstance(v, dict) else {}
 
 
-def read_run(here, side):
-    """The side's run in here: (ran, report, exit), report None where it wrote
-    none or one whose findings are not objects."""
-    try:
-        with open(os.path.join(here, side + ".exit"), encoding="utf-8") as f:
-            code = f.read().strip()
-    except OSError:
-        return False, None, None
-    try:
-        with open(os.path.join(here, side + ".json"), encoding="utf-8") as f:
-            doc = json.load(f)
-    except (OSError, ValueError):
-        return True, None, code
-    if not isinstance(doc, dict) or not isinstance(doc.get("findings"), list) or not isinstance(doc.get("totals", {}), dict):
-        return True, None, code
-    doc.setdefault("totals", {})
-    if not all(isinstance(f, dict) for f in doc["findings"]):
-        return True, None, code
-    return True, doc, code
+def word(v):
+    """v as Go's fmt.Sprint writes a decoded value: the counts compare so."""
+    return "<nil>" if v is None else str(v)
+
+
+def integer(v, low):
+    return isinstance(v, Num) and re.fullmatch(r"-?[0-9]+", v) is not None and int(v) >= low
+
+
+def toint(v):
+    return int(v) if integer(v, -(1 << 62)) else 0
+
+
+def valid_position(p):
+    return isinstance(p, dict) and text(p.get("path")) and all(integer(p.get(k), 1) for k in ("line", "column", "end_line")) and int(p["end_line"]) >= int(p["line"])
+
+
+def valid_report(doc):
+    """Whether a report holds what every reading of it relies on."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("findings"), list) or not isinstance(doc.get("totals"), dict):
+        return False
+    totals = doc["totals"]
+    withheld = obj(totals.get("withheld"))
+    if not all(integer(n, 0) for n in (totals.get("findings"), totals.get("omitted"), withheld.get("certain"), withheld.get("probable"), withheld.get("possible"))):
+        return False
+    listed = None
+    if "components" in doc:
+        if not isinstance(doc["components"], list):
+            return False
+        listed = set()
+        for entry in doc["components"]:
+            entry = obj(entry)
+            eid, members = entry.get("id"), entry.get("members")
+            if not text(eid) or eid in listed or not isinstance(members, list):
+                return False
+            for m in members:
+                m = obj(m)
+                if not (text(m.get("ref")) and text(m.get("name")) and valid_position(m.get("position"))):
+                    return False
+            listed.add(eid)
+    for f in doc["findings"]:
+        if not isinstance(f, dict):
+            return False
+        sym = obj(f.get("symbol"))
+        if not all(text(v) for v in (f.get("language"), f.get("code"), sym.get("ref"), sym.get("kind"), sym.get("name"))):
+            return False
+        if not valid_position(f.get("position")) or f.get("confidence") not in LEVELS or f.get("fixability") not in FIXABILITIES:
+            return False
+        if isinstance(f.get("confidence"), Num) or isinstance(f.get("fixability"), Num):
+            return False
+        if "severity" in f and not text(f["severity"]):
+            return False
+        if "component" in f:
+            comp = f["component"]
+            if not isinstance(comp, dict) or len(comp) != 4 or not text(comp.get("id")) or not integer(comp.get("symbol_count"), 1):
+                return False
+            if not integer(comp.get("deletable_lines"), 0) or not isinstance(comp.get("root"), bool):
+                return False
+            if listed is not None and comp["id"] not in listed:
+                return False
+    return toint(totals["findings"]) == len(doc["findings"]) + toint(totals["omitted"])
+
+
+class Run:
+    """One side's run in one directory: ran, exit, report (valid, else
+    None), bad (a report file that is not valid), analyzers (own reports)."""
+
+    def __init__(self, here, side):
+        self.ran, self.exit, self.report, self.bad, self.analyzers = False, None, None, False, False
+        try:
+            with open(os.path.join(here, side + ".exit"), encoding="utf-8") as f:
+                self.exit = f.read().strip()
+        except FileNotFoundError:
+            return
+        self.ran = True
+        self.analyzers = any(n.startswith(side + ".analyzer.") and n.endswith(".json") for n in os.listdir(here))
+        try:
+            with open(os.path.join(here, side + ".json"), "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            return
+        try:
+            doc = load(data)
+        except ValueError:
+            doc = None
+        if valid_report(doc):
+            for f in doc["findings"]:
+                f.pop("analyzer", None)
+            self.report = doc
+        else:
+            self.bad = True
 
 
 class Record:
-    def __init__(self, f, state, index):
-        f = json.loads(json.dumps(f))
-        if isinstance(f.get("component"), dict):
-            f["component"].pop("id", None)
-        f.pop("analyzer", None)
-        self.raw = canon(f)
-        sym, pos = obj(f.get("symbol")), obj(f.get("position"))
-        at = [f.get("code"), pos.get("path"), pos.get("line"), pos.get("column")]
-        self.part = [f.get("language"), sym.get("ref"), sym.get("kind"), sym.get("name")]
-        if not (isinstance(sym.get("ref"), str) and sym.get("ref")):
-            self.part += at
-        self.anchor = canon(self.part + at)
-        self.site = canon([f.get("language")] + at)
-        self.file = canon([f.get("language"), pos.get("path")])
-        self.name = canon([f.get("language"), sym.get("ref"), sym.get("kind"), sym.get("name")] + at)
-        self.group = self.name if len(self.part) > 4 else canon(self.part + [None, None, None, None])
-        conf = f.get("confidence")
-        self.rank = RANK.get(conf, 4) if isinstance(conf, str) else 4
-        self.confidence = conf
-        self.state = state
-        self.index = index
+    pass
+
+
+def member_lists(doc):
+    sets = {}
+    if "components" in doc:
+        for entry in doc["components"]:
+            if isinstance(entry, dict):
+                eid = word(entry.get("id"))
+                sets[eid] = {}
+                for m in entry.get("members") if isinstance(entry.get("members"), list) else []:
+                    if isinstance(m, dict):
+                        sets[eid][canon(m)] = m
+    else:
+        for f in doc["findings"]:
+            comp = f.get("component")
+            if not isinstance(comp, dict) or f.get("code") == "DS1701":
+                continue
+            sym = obj(f.get("symbol"))
+            m = {"ref": sym.get("ref"), "name": sym.get("name"), "position": f.get("position")}
+            sets.setdefault(word(comp.get("id")), {})[canon(m)] = m
+    return {k: [v[c] for c in sorted(v)] for k, v in sets.items()}
 
 
 def records(doc, state):
-    return [Record(f, state, i) for i, f in enumerate(doc["findings"])] if doc else []
-
-
-def rest(companion, published):
-    want = collections.Counter(r.raw for r in published)
+    if doc is None:
+        return []
+    members = member_lists(doc)
+    units = {k: canon(v) for k, v in members.items()}
     out = []
-    for r in companion:
-        if want[r.raw] > 0:
-            want[r.raw] -= 1
-        else:
-            out.append(r)
-    return (out, True) if not +want else (None, False)
+    for i, finding in enumerate(doc["findings"]):
+        r = Record()
+        r.f, r.state, r.index, r.rank = dict(finding), state, i, RANK.get(finding.get("confidence"), 0)
+        r.comp, r.unit, r.members, r.unnamed = "", ABSENT, None, False
+        comp = finding.get("component")
+        if isinstance(comp, dict):
+            r.comp = word(comp.get("id"))
+            r.f["component"] = {k: v for k, v in comp.items() if k != "id"}
+            r.members, r.unit = members.get(r.comp, []), units.get(r.comp, "[]")
+            r.unnamed = toint(comp.get("symbol_count")) > len(r.members)
+        r.raw = canon(r.f)
+        sym, pos = obj(r.f.get("symbol")), obj(r.f.get("position"))
+        r.key = canon([r.f.get("language"), sym.get("ref"), sym.get("kind"), sym.get("name"), r.f.get("code"), pos.get("path"), pos.get("line"), pos.get("column")])
+        out.append(r)
+    return out
 
 
-def number(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) else None
-
-
-def unlisted(totals):
-    return number(totals.get("omitted")) != 0 or any(number(obj(totals.get("withheld")).get(l)) != 0 for l in LEVELS)
+def claim(r):
+    if r.members is None:
+        return canon(r.f)
+    f = dict(r.f)
+    f["component"] = dict(f["component"], members=r.members)
+    return canon(f)
 
 
 def same_run(a, b):
     def lines(name):
-        try:
-            with open(name, encoding="utf-8") as f:
-                return [l for l in f.read().split("\n") if not l.startswith(("leg ", "central ", "config "))]
-        except OSError:
-            return None
-    return lines(a) == lines(b)
+        with open(name, encoding="utf-8") as f:
+            return [l for l in f.read().split("\n") if not l.startswith(("leg ", "central ", "config "))]
+    try:
+        return lines(a) == lines(b)
+    except FileNotFoundError:
+        return False
 
 
-def companion(out, leg, target, side, here, floor):
-    """The side's run at leg as evidence: (report, absent, why)."""
+def unlisted(totals):
+    return word(totals.get("omitted")) != "0" or any(word(obj(totals.get("withheld")).get(l)) != "0" for l in LEVELS)
+
+
+class Evidence:
+    def __init__(self, leg):
+        self.leg, self.floor, self.uncapped, self.floor_why, self.capped_why = leg, None, None, "", ""
+        self.no_report = self.none = False
+
+
+def companion(out, leg, target, side, here):
+    """The side's run at leg as evidence: (report, why it cannot serve)."""
     there = os.path.join(out, leg, target)
-    ran, doc, code = read_run(there, side)
-    if not ran:
-        return None, True, f"no {leg} run"
-    if doc is None:
-        return None, not os.path.exists(os.path.join(there, side + ".json")), f"no readable {leg} report"
-    if code not in EXITS:
-        return None, False, f"the {leg} run exited {code}"
+    run = Run(there, side)
+    if not run.ran or run.report is None or run.exit not in REPORT_EXITS:
+        return None, f"the {leg} run wrote no valid report or exited otherwise"
     if not same_run(os.path.join(here, side + ".identity"), os.path.join(there, side + ".identity")):
-        return None, False, f"the {leg} run records another build"
-    totals = doc["totals"]
-    if number(totals.get("omitted")) != 0:
-        return None, False, f"the {leg} run omitted findings"
-    if floor and unlisted(totals):
-        return None, False, f"the {leg} run withheld findings"
-    return doc, False, ""
+        return None, f"the {leg} run records no identity or another build or target"
+    totals = run.report["totals"]
+    if word(totals.get("omitted")) != "0" or leg == "possible" and unlisted(totals):
+        return None, f"the {leg} run withheld or omitted findings"
+    return run.report, ""
+
+
+def answered_nowhere(out, target, side):
+    for leg in LEGS:
+        run = Run(os.path.join(out, leg, target), side)
+        if not run.ran or run.report is not None or run.bad or run.analyzers or run.exit not in NO_REPORT_EXITS:
+            return False
+    return True
+
+
+def read_evidence(out, leg, target, side, run):
+    ev = Evidence(leg)
+    if run.report is None:
+        ev.no_report, ev.none = True, answered_nowhere(out, target, side)
+        return ev
+    if leg == "possible":
+        return ev
+    here = os.path.join(out, leg, target)
+    ev.floor, ev.floor_why = companion(out, "possible", target, side, here)
+    if leg == "cap1":
+        ev.uncapped, ev.capped_why = companion(out, "defaults", target, side, here)
+    return ev
+
+
+class Inventory:
+    def __init__(self, published):
+        self.published, self.hidden, self.missing, self.contradiction = published, [], "", ""
+        self.no_report = self.none = False
+
+    def complete(self):
+        return not self.missing and not self.contradiction
+
+
+def split(comp, lst):
+    """(twins, rest, ok): each record of lst's twin in comp, by equal finding,
+    in its state and place, and comp's records left over."""
+    free = collections.defaultdict(list)
+    for r in comp:
+        free[r.raw].append(r)
+    taken = collections.Counter()
+    twins = []
+    for r in lst:
+        queue = free[r.raw]
+        if taken[r.raw] >= len(queue):
+            return None, None, False
+        twin = copy.copy(queue[taken[r.raw]])
+        twin.state, twin.index = r.state, r.index
+        twins.append(twin)
+        taken[r.raw] += 1
+    used = {id(free[raw][i]) for raw in taken for i in range(taken[raw])}
+    return twins, [r for r in comp if id(r) not in used], True
+
+
+def same_partition(a, b):
+    ab, ba = {}, {}
+    for x, y in zip((r.comp for r in a), (r.comp for r in b)):
+        if not x or not y:
+            if x != y:
+                return False
+            continue
+        if ab.get(x, y) != y or ba.get(y, x) != x:
+            return False
+        ab[x], ba[y] = y, x
+    return True
 
 
 def withheld_matches(withheld, totals):
-    got = collections.Counter(r.confidence for r in withheld)
+    got = collections.Counter(word(r.f.get("confidence")) for r in withheld)
     w = obj(totals.get("withheld"))
-    return all(number(w.get(l)) == got.pop(l, 0) for l in LEVELS) and not +got
+    return all(word(w.get(l)) == str(got[l]) for l in LEVELS)
 
 
-def inventory(out, leg, target, side, here, doc):
-    """(published, hidden, incomplete) of the side's run in here."""
-    published = records(doc, "published")
-    if leg == "possible":
-        if doc is not None and unlisted(doc["totals"]):
-            return published, [], "withheld or omitted"
-        return published, [], ""
-    floor, absent, why = companion(out, "possible", target, side, here, True)
-    if doc is None:
-        if absent:
-            return [], [], ""
-        return [], ([] if why else records(floor, "unknown")), why
-    if why:
-        return published, [], why
+def from_floor(inv, floor, shown, totals):
+    twins, withheld, ok = split(records(floor, "withheld"), shown)
+    if not ok or not same_partition(shown, twins) or not withheld_matches(withheld, totals):
+        inv.contradiction = "the possible run does not reconcile"
+        return
+    inv.published = [r for r in twins if r.state == "published"]
+    inv.hidden = withheld + [r for r in twins if r.state != "published"]
+
+
+def capped(inv, ev, totals):
+    if len(inv.published) != min(1, toint(totals.get("findings"))):
+        inv.contradiction = "the cap of one does not hold"
+        return
+    if ev.uncapped is None:
+        inv.missing = ev.capped_why
+        if ev.floor is not None:
+            twins, _rest, ok = split(records(ev.floor, "withheld"), inv.published)
+            if ok:
+                inv.published = twins
+            else:
+                inv.contradiction = "the possible run does not hold what this run publishes"
+        return
+    uncapped = records(ev.uncapped, "omitted")
+    twins, omitted, ok = split(uncapped, inv.published)
+    if not ok or len(inv.published) != min(1, len(uncapped)) or word(totals.get("omitted")) != str(len(omitted)) \
+            or canon(obj(ev.uncapped["totals"]).get("withheld")) != canon(totals.get("withheld")):
+        inv.contradiction = "the defaults run does not reconcile"
+    elif ev.floor is None:
+        inv.missing = ev.floor_why
+    else:
+        from_floor(inv, ev.floor, twins + omitted, ev.uncapped["totals"])
+
+
+def inventory_of(doc, ev):
+    if ev.no_report:
+        inv = Inventory([])
+        inv.missing, inv.no_report, inv.none = NO_REPORT_HERE, True, ev.none
+        return inv
+    inv = Inventory(records(doc, "published"))
     totals = doc["totals"]
-    if leg == "defaults":
-        if number(totals.get("omitted")) != 0:
-            return published, [], "omitted"
-        withheld, ok = rest(records(floor, "withheld"), published)
-        if not ok or not withheld_matches(withheld, totals):
-            return published, [], "the possible run does not reconcile"
-        return published, withheld, ""
-    uncapped_doc, _absent, why = companion(out, "defaults", target, side, here, False)
-    if why:
-        return published, [], why
-    uncapped = records(uncapped_doc, "omitted")
-    omitted, ok = rest(uncapped, published)
-    if not ok or number(totals.get("omitted")) != len(omitted) or canon(uncapped_doc["totals"].get("withheld")) != canon(totals.get("withheld")):
-        return published, [], "the defaults run does not reconcile"
-    withheld, ok = rest(records(floor, "withheld"), uncapped)
-    if not ok or not withheld_matches(withheld, uncapped_doc["totals"]):
-        return published, [], "the possible run does not reconcile"
-    return published, omitted + withheld, ""
+    if ev.leg == "possible":
+        if unlisted(totals):
+            inv.missing = "the run withheld or omitted findings no run lists"
+    elif ev.leg == "cap1":
+        capped(inv, ev, totals)
+    elif word(totals.get("omitted")) != "0":
+        inv.missing = "the run omitted findings no run lists"
+    elif ev.floor is None:
+        inv.missing = ev.floor_why
+    else:
+        from_floor(inv, ev.floor, inv.published, totals)
+    return inv
 
 
-def match(left, right, key, unique):
-    by = collections.defaultdict(list)
-    for r in right:
-        by[key(r)].append(r)
-    count = collections.Counter(key(l) for l in left)
-    pairs, rest_left, used = [], [], set()
-    for l in left:
-        k = key(l)
-        cands = by.get(k, [])
-        if not cands or unique and (count[k] != 1 or len(cands) != 1):
-            rest_left.append(l)
-            continue
-        pairs.append((l, cands[0]))
-        used.add(id(cands[0]))
-        by[k] = cands[1:]
-    return pairs, rest_left, [r for r in right if id(r) not in used]
+def quote(k):
+    """k as Go's strconv.Quote writes it."""
+    out = []
+    for c in k:
+        if c in "\"\\":
+            out.append("\\" + c)
+        elif c in "\a\b\f\n\r\t\v":
+            out.append({"\a": "\\a", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\v": "\\v"}[c])
+        elif c.isprintable():
+            out.append(c)
+        elif ord(c) < 0x80:
+            out.append(f"\\x{ord(c):02x}")
+        elif ord(c) < 0x10000:
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(f"\\U{ord(c):08x}")
+    return '"' + "".join(out) + '"'
+
+
+def member_name(k):
+    return quote(k) if any(c in k for c in '.[] #"') else k
+
+
+class Rows:
+    """The rows this check derives for one leg and target."""
+
+    def __init__(self):
+        self.exact, self.by_class = [], []
+
+    def add(self, subject, klass, before, after):
+        if subject in BY_CLASS:
+            self.by_class.append((subject, klass))
+        else:
+            self.exact.append((subject, klass, before, after))
+
+    def diff_value(self, path, klass, a, b, has_a, has_b):
+        if has_a != has_b:
+            self.add(path, klass, canon(a) if has_a else ABSENT, canon(b) if has_b else ABSENT)
+            return
+        if canon(a) == canon(b):
+            return
+        if isinstance(a, dict) and isinstance(b, dict):
+            for k in sorted(set(a) | set(b)):
+                self.diff_value(path + "." + member_name(k), klass, a.get(k), b.get(k), k in a, k in b)
+            return
+        if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            for i in range(len(a)):
+                self.diff_value(f"{path}[{i}]", klass, a[i], b[i], True, True)
+            return
+        self.add(path, klass, canon(a), canon(b))
+
+    def compare_claims(self, key, b, a):
+        subject = "finding " + key
+        bc, ac = b.f.get("confidence"), a.f.get("confidence")
+        br, ar = RANK.get(bc, 0), RANK.get(ac, 0)
+        if br != ar or canon(bc) != canon(ac):
+            self.add(subject + " confidence", "raised" if ar > br or ar == 0 else "lost-true", canon(bc), canon(ac))
+        for m in sorted(set(b.f) | set(a.f)):
+            if m != "confidence":
+                self.diff_value(subject + " " + member_name(m), "changed", b.f.get(m), a.f.get(m), m in b.f, m in a.f)
+        if b.unit != a.unit:
+            self.add(subject + " component.members", "changed", b.unit, a.unit)
+        if (b.unit != a.unit or canon(b.f.get("component")) != canon(a.f.get("component"))) and (a.unnamed or b.unnamed):
+            self.add(subject + " component unit", "unresolved", "", UNNAMED)
+
+
+def by_key(inv):
+    out = collections.defaultdict(list)
+    for r in inv.published + inv.hidden:
+        out[r.key].append(r)
+    return out
+
+
+def stated(lst):
+    return "[" + ",".join(sorted("[" + canon(r.state) + "," + claim(r) + "]" for r in lst)) + "]"
+
+
+def derive(rows, before, after):
+    """Derives the finding rows of two inventories; returns their keys."""
+    if after.contradiction:
+        rows.add("findings publication evidence", "unresolved", None, None)
+    lowest = min([r.rank for r in before.published], default=4)
+    hides = bool(before.hidden)
+    both = before.complete() and after.complete()
+    gb, ga = by_key(before), by_key(after)
+    pairs = []
+
+    def sub(k, event):
+        return "finding " + k + " " + event
+
+    for k in sorted(set(gb) | set(ga)):
+        rb, ra = gb.get(k, []), ga.get(k, [])
+        if collections.Counter((r.state, r.raw, r.unit) for r in rb) == collections.Counter((r.state, r.raw, r.unit) for r in ra):
+            pb = sorted((r for r in rb if r.state == "published"), key=lambda r: r.index)
+            pa = sorted((r for r in ra if r.state == "published"), key=lambda r: r.index)
+            pairs.extend(zip(pa, pb))
+        elif len(rb) > 1 or len(ra) > 1:
+            rows.add(sub(k, "ambiguous"), "unresolved", stated(rb), stated(ra))
+        elif rb and ra:
+            b, a = rb[0], ra[0]
+            if b.state == "published" and a.state == "published":
+                pairs.append((a, b))
+                rows.compare_claims(k, b, a)
+            elif a.state == "published" and b.state == "withheld":
+                rows.add(sub(k, "promoted"), "raised", "withheld", claim(a))
+                rows.compare_claims(k, b, a)
+            elif a.state == "published" and both and not a.unnamed and not b.unnamed:
+                rows.add(sub(k, "cap"), "changed", "omitted", claim(a))
+                rows.compare_claims(k, b, a)
+            elif a.state == "published":
+                rows.add(sub(k, "publication evidence"), "unresolved", b.state, claim(a))
+            elif b.state != "published":
+                pass
+            elif a.state == "withheld":
+                rows.add(sub(k, "demoted"), "lost-true", claim(b), "withheld")
+            elif both:
+                rows.add(sub(k, "cap"), "changed", claim(b), "omitted")
+            else:
+                rows.add(sub(k, "publication evidence"), "unresolved", claim(b), a.state)
+        elif rb:
+            if rb[0].state == "published":
+                rows.add(sub(k, "vanished"), "lost-true", claim(rb[0]), ABSENT)
+        elif ra[0].state == "published":
+            a, why = ra[0], None
+            if before.none:
+                pass
+            elif before.no_report:
+                why = NO_REPORT_HERE
+            elif not before.complete():
+                why = NO_EVIDENCE
+            elif hides or lowest < a.rank:
+                why = MAY_BE_PREDECESSOR
+            if why is None and a.unnamed:
+                why = UNNAMED
+            if why is None:
+                rows.add(sub(k, "appeared"), "new", ABSENT, claim(a))
+            else:
+                rows.add(sub(k, "appeared"), "unresolved", why, claim(a))
+    pairs.sort(key=lambda p: p[0].index)
+    if any(pairs[i][1].index < pairs[i - 1][1].index for i in range(1, len(pairs))):
+        rows.add("findings order", "changed", "", "the findings both sides publish in another order")
+    return set(gb) | set(ga)
 
 
 def unescape(field):
@@ -223,157 +553,58 @@ def unescape(field):
     return "".join(out)
 
 
+def checked(subject):
+    return subject.startswith("finding ") or subject in BY_CLASS or subject == "findings order"
+
+
 def rows_of(data, tsv):
-    """The finding rows of the TSV by leg and target: (name, event, class)."""
+    """The TSV's checked rows by leg and target: (subject, n, class, before, after)."""
     rows = collections.defaultdict(list)
     lines = data.decode("utf-8").split("\n")
-    if not lines or not lines[0].startswith("leg\ttarget\tsubject\tn\tclass\t"):
+    if lines[0] != HEADER:
         raise SystemExit(f"{tsv}: not a diff TSV")
-    decoder = json.JSONDecoder()
     for line in lines[1:]:
         if not line:
             continue
         cols = [unescape(c) for c in line.split("\t")]
-        leg, target, subject, klass = cols[0], cols[1], cols[2], cols[4]
-        if not subject.startswith("finding "):
-            continue
-        try:
-            name, end = decoder.raw_decode(subject, len("finding "))
-        except ValueError:
-            rows[(leg, target)].append((None, subject, klass))
-            continue
-        rows[(leg, target)].append((canon(name), subject[end:].strip(), klass))
+        if len(cols) != 10:
+            raise SystemExit(f"{tsv}: a row of {len(cols)} columns")
+        if checked(cols[2]):
+            rows[(cols[0], cols[1])].append((cols[2], cols[3], cols[4], cols[5], cols[6]))
     return rows
 
 
-class Target:
-    def __init__(self, leg, target, rows, problems):
-        self.leg, self.target, self.problems = leg, target, problems
-        self.rows = rows
-        self.by_name = collections.defaultdict(list)
-        for i, (name, event, klass) in enumerate(rows):
-            self.by_name[name].append(i)
-        self.taken = set()
-
-    def say(self, name, text):
-        self.problems.append(f"{self.leg}\t{self.target}\t{name}\t{text}")
-
-    def has(self, names):
-        return any(self.by_name.get(n) for n in names)
-
-    def take(self, name, group, classes, events=None):
-        """Takes one row of the given classes naming name, or a group row of
-        the part; false where there is none."""
-        for i in self.by_name.get(name, []):
-            n, event, klass = self.rows[i]
-            if i not in self.taken and klass in classes and (events is None or event in events):
-                self.taken.add(i)
-                return True
-        return any(self.rows[i][2] == "unresolved" for i in self.by_name.get(group, []))
-
-
-def check_target(problems, out, against, leg, target, rows):
+def check_target(problems, out, against, leg, target, held):
     here = os.path.join(out, leg, target)
-    t = Target(leg, target, rows, problems)
-    ran_b, before, _ = read_run(here, against)
-    ran_a, after, _ = read_run(here, "head")
-    if not ran_b or not ran_a or after is None:
-        for name, _e, _k in rows:
-            t.say(name, "a finding row where a side wrote no report to compare")
-        return 0
-    pb, hb, incomplete = inventory(out, leg, target, against, here, before)
-    pa, ha, _ = inventory(out, leg, target, "head", here, after)
-    every = pb + hb + pa + ha
-    names = {r.name for r in every} | {r.group for r in every}
-    for name, _e, _k in rows:
-        if name not in names:
-            t.say(name, "a finding row names no finding of either side")
-    for name, event, klass in rows:
-        if event == "cap" and (leg != "cap1" or not any(r.state == "omitted" for r in hb + ha)):
-            t.say(name, "a cap row where neither side's cap omitted a finding")
-    if sorted(r.raw for r in pb) == sorted(r.raw for r in pa) and sorted(r.raw + r.state for r in hb) == sorted(r.raw + r.state for r in ha):
-        for name, event, klass in rows:
-            if klass in EVENTS:
-                t.say(name, f"both sides are equal, yet a {klass} row names it")
-        return len({canon(r.part) for r in pb + pa})
-
-    def need(r, classes, text, events=None):
-        if not t.take(r.name, r.group, classes, events):
-            t.say(r.name, text)
-
-    def raise_needed(a, text):
-        need(a, ("raised", "unresolved"), text)
-
-    # Equal findings are the same claim.
-    _pairs, ua, ub = match(pa, pb, lambda r: r.raw, False)
-    pairs, ua, hb = match(ua, hb, lambda r: r.raw, False)
-    for a, b in pairs:
-        if b.state == "withheld":
-            raise_needed(a, "the reference withheld it, and no raised or unresolved row names it")
-        elif b.state == "omitted":
-            need(a, ("changed", "raised", "unresolved"), "the reference's cap omitted it, and no cap row names it", {"cap", "promoted", "appeared"})
-        else:
-            need(a, ("unresolved",), "the reference's possible run holds it, and no unresolved row names it")
-    _pairs, ub, ha = match(ub, ha, lambda r: r.raw, False)
-    # The same part at the same place.
-    pairs, ua, pool = match(ua, ub + hb, lambda r: r.anchor, True)
-    for a, b in pairs:
-        if b.state == "omitted" and a.rank <= b.rank:
-            need(a, ("changed", "raised", "unresolved"), "the reference's cap omitted it, and no cap row names it", {"cap", "promoted", "appeared"})
-        elif b.state != "published" or a.rank > b.rank:
-            raise_needed(a, "a raise of the same part at the same place has no raised or unresolved row")
-        elif not t.has([a.name]):
-            t.say(a.name, "the same part at the same place differs, and no row names it")
-    ub = [r for r in pool if r.state == "published"]
-    hb = [r for r in pool if r.state != "published"]
-    _pairs, ub, _ha = match(ub, ha, lambda r: r.anchor, True)
-    # Each part on its own.
-    theirs_by_part = collections.defaultdict(list)
-    for r in ub + hb:
-        theirs_by_part[canon(r.part)].append(r)
-    mine_by_part = collections.defaultdict(list)
-    for r in ua:
-        mine_by_part[canon(r.part)].append(r)
-    alone = []
-    for part, mine in mine_by_part.items():
-        theirs = theirs_by_part.pop(part, [])
-        published = [r for r in theirs if r.state == "published"]
-        hidden = [r for r in theirs if r.state != "published"]
-        if not theirs:
-            alone.extend(mine)
-        elif len(mine) == 1 and len(theirs) == 1:
-            a, b = mine[0], theirs[0]
-            if b.state == "omitted" and a.rank <= b.rank:
-                need(a, ("changed", "raised", "unresolved"), "the reference's cap omitted the part, and no cap row names it", {"cap", "promoted", "appeared"})
-            elif b.state != "published" or a.rank > b.rank:
-                raise_needed(a, "a raised confidence of the part has no raised or unresolved row")
-            elif not t.has([a.name]):
-                t.say(a.name, "the part's finding differs, and no row names it")
-        elif incomplete or hidden or len(mine) > len(published) or max(r.rank for r in mine) > min(r.rank for r in published):
-            if not t.take(mine[0].group, mine[0].group, ("unresolved",)):
-                t.say(mine[0].group, "a part some reading of which raises or publishes more has no unresolved row")
-        elif not t.has([r.name for r in mine] + [mine[0].group]):
-            t.say(mine[0].group, "the part's findings differ, and no row names them")
-    # Another identity at the same place, then what is left.
-    others = [r for group in theirs_by_part.values() for r in group]
-    pairs, alone, others = match(alone, others, lambda r: r.site, True)
-    for a, b in pairs:
-        if b.state == "omitted" and a.rank <= b.rank:
-            need(a, ("changed", "raised", "unresolved"), "the reference's cap omitted it, and no cap row names it", {"cap", "promoted", "appeared"})
-        elif b.state != "published" or a.rank > b.rank:
-            raise_needed(a, "a raise under another identity at the same place has no raised or unresolved row")
-        elif not t.has([a.name]):
-            t.say(a.name, "a finding under another identity at the same place has no row")
-    for a in alone:
-        if incomplete or any(o.file == a.file and (o.state != "published" or o.rank < a.rank) for o in others):
-            need(a, ("unresolved",), "a finding the reference's evidence cannot tell from a raise has no unresolved row")
-        else:
-            need(a, ("new", "unresolved"), "a finding only the head publishes has no new row of its own")
-    heads = {r.site for r in pa}
-    for r in others:
-        if r.state == "published" and not t.has([r.name, r.group]) and r.site not in heads:
-            t.say(r.name, "a finding the head does not publish alike has no row")
-    return len({canon(r.part) for r in pb + pa})
+    before, after = Run(here, against), Run(here, "head")
+    rows, keys = Rows(), set()
+    if before.ran and after.ran and after.exit != "timeout":
+        if after.bad:
+            rows.add("report", "crash", None, None)
+        if before.bad:
+            rows.add("report", "missing", None, None)
+        if before.report is not None and after.report is None and not after.bad:
+            rows.add("report", "missing", None, None)
+        if before.report is None and after.report is not None and not before.bad:
+            rows.add("report", "changed", None, None)
+    if before.ran and after.ran and after.report is not None:
+        inv_b = inventory_of(before.report, read_evidence(out, leg, target, against, before))
+        inv_a = inventory_of(after.report, read_evidence(out, leg, target, "head", after))
+        if inv_a.missing:
+            rows.add("findings head evidence", "missing", None, None)
+        keys = derive(rows, inv_b, inv_a)
+    count = collections.Counter()
+    want = collections.Counter()
+    for subject, klass, b, a in rows.exact:
+        count[(subject, klass, b, a)] += 1
+        want[(subject, str(count[(subject, klass, b, a)]), klass, b, a)] += 1
+    want.update(rows.by_class)
+    got = collections.Counter((s, k) if s in BY_CLASS else (s, n, k, b, a) for s, n, k, b, a in held)
+    for row in sorted((want - got).elements()):
+        problems.append(f"{leg}\t{target}\tno row\t{json.dumps(row, ensure_ascii=False)}")
+    for row in sorted((got - want).elements()):
+        problems.append(f"{leg}\t{target}\ta row this check does not derive\t{json.dumps(row, ensure_ascii=False)}")
+    return len(keys)
 
 
 def check(out, against):
@@ -382,19 +613,20 @@ def check(out, against):
         data = f.read()
     digest = hashlib.sha256(data).hexdigest()
     rows = rows_of(data, tsv)
-    problems, declarations = [], 0
+    problems, keys = [], 0
     for leg in LEGS:
         leg_dir = os.path.join(out, leg)
-        for here, _dirs, files in sorted(os.walk(leg_dir)):
+        for here, dirs, files in os.walk(leg_dir):
+            dirs.sort()
             if not any(name.endswith(".exit") for name in files):
                 continue
             target = os.path.relpath(here, leg_dir).replace(os.sep, "/")
-            declarations += check_target(problems, out, against, leg, target, rows.pop((leg, target), []))
+            keys += check_target(problems, out, against, leg, target, rows.pop((leg, target), []))
     for (leg, target), left in sorted(rows.items()):
-        problems.append(f"{leg}\t{target}\t{len(left)} finding rows of a target no side ran")
+        problems.append(f"{leg}\t{target}\t{len(left)} checked rows of a target no side ran")
     for p in problems:
         print(p)
-    print(f"report-diff check: {against} sha256:{digest} {declarations} declarations, {len(problems)} problems")
+    print(f"report-diff check: {against} sha256:{digest} {keys} keys, {len(problems)} problems")
     return 1 if problems else 0
 
 

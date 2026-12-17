@@ -1,9 +1,7 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -12,22 +10,12 @@ import (
 	"strings"
 )
 
-// A finding is about one part of one declaration: the declaration its symbol
-// ref names, and the part its symbol kind and name name, since the parts of a
-// declaration (a local, a store, a result) share its ref and differ in name
-// and position. Two reports' findings are matched as the same claim only where
-// the evidence settles it: a finding equal in every member, the same part
-// reported at the same place, or the one finding of a part each side
-// publishes. Anything else that could hide a raise or a publication is
-// unresolved, and no ledger line clears it.
-//
-// A report lists only what it publishes and counts what its minimum withheld
-// and its cap omitted (totals.withheld, totals.omitted). Each side's runs of
-// one target at the three legs hold the same findings record for record, so
-// what a side withheld at the defaults leg is what its possible run lists and
-// the defaults run does not, and what its cap omitted at the cap1 leg is what
-// its defaults run lists and the cap1 run does not: its inventory, each
-// finding published, withheld or omitted.
+// A finding is the claim its full key names: language, symbol ref, kind and
+// name, code, path, line and column. Two sides' records are one claim only
+// under one key, so a changed key departs and arrives and never pairs. What
+// a side withheld or omitted at a leg is what its possible and defaults runs
+// of the target publish and that run does not; an arrival is new only where
+// no reference record could be the same subject unpublished or lower.
 
 // The legs whose runs are another leg's publication evidence.
 const (
@@ -37,97 +25,112 @@ const (
 )
 
 // reportExits are the exits of a run that wrote its report: the contract's
-// 0 and 1, and the dev set's pending 4.
-var reportExits = []string{"0", "1", "4"}
+// 0 and 1, and the dev set's pending 4. noReportExits are those of a run that
+// answered without one: a refusal, a setup failure, no program to run.
+var (
+	reportExits   = []string{"0", "1", "4"}
+	noReportExits = []string{"2", "3", "no-program"}
+)
 
 // The states of a finding in a side's inventory at one leg.
 const (
 	statePublished = "published"
 	stateWithheld  = "withheld"
 	stateOmitted   = "omitted"
-	// stateUnknown is a finding of the possible run of a side that wrote no
-	// report at the compared leg: it may have published it there.
-	stateUnknown = "unknown"
 )
 
 // codeDependency is the code of a finding about a dependency, which names the
 // component of the code holding it and is no member of it.
 const codeDependency = "DS1701"
 
-// record is one finding of one run, read once.
+// The before states of an appearance no evidence can tell from a raise or a
+// publication, and the subjects of a target's evidence rows.
+const (
+	noReportHere     = "no report at this leg"
+	noEvidence       = "no publication evidence"
+	mayBePredecessor = "may be a lower or unpublished reference record"
+	unnamedUnit      = "the unit has members no report names"
+	eventEvidence    = "publication evidence"
+	rowContradiction = "findings " + eventEvidence
+	rowHeadEvidence  = "findings head evidence"
+)
+
+// record is one finding of one run. f is the finding without its
+// component's identifier; unit is the component's members as canonical JSON,
+// shared by the records of one component.
 type record struct {
-	// f is the finding with its component's identifier, which each build
-	// numbers its own way, written as the component's members.
-	f map[string]any
-	// raw is the finding without its component's identifier, as compact
-	// JSON: the form that is equal across a side's runs at its three legs.
-	raw string
-	// part is the declaration and part the finding is about: language, ref,
-	// symbol kind and name; for a finding with no ref, also its code and
-	// position.
-	part []any
-	// anchor is the part, the code and the position; site is the language,
-	// code and position; file is the language and path.
-	anchor, site, file string
-	// name is the finding in a row's subject, after "finding ".
-	name       string
-	projection string
-	rank       int
-	state      string
-	index      int
+	f       map[string]any
+	members []any
+	raw     string
+	unit    string
+	comp    string
+	key     string
+	state   string
+	rank    int
+	index   int
+	unnamed bool
+}
+
+// claim is the finding with its component's members, as canonical JSON.
+func (r *record) claim() string {
+	comp := asObject(r.f["component"])
+	if comp == nil {
+		return canon(r.f)
+	}
+	f, withMembers := maps.Clone(r.f), maps.Clone(comp)
+	withMembers["members"] = r.members
+	f["component"] = withMembers
+	return canon(f)
 }
 
 // newRecords reads the findings of one report as records in state.
 func newRecords(report map[string]any, state string) []*record {
 	members := memberLists(report)
+	units := make(map[string]string, len(members))
+	for id, list := range members {
+		units[id] = canon(list)
+	}
 	list := objects(report["findings"])
 	out := make([]*record, 0, len(list))
 	for i, finding := range list {
-		f := cloneObject(finding)
-		comp := asObject(f["component"])
-		id := ""
-		if comp != nil {
-			id = fmt.Sprint(comp["id"])
-			delete(comp, "id")
+		r := &record{f: maps.Clone(finding), unit: absent, state: state, index: i, rank: confidenceRank(finding["confidence"])}
+		if comp := asObject(finding["component"]); comp != nil {
+			r.comp = fmt.Sprint(comp["id"])
+			short := maps.Clone(comp)
+			delete(short, "id")
+			r.f["component"] = short
+			r.members, r.unit = members[r.comp], units[r.comp]
+			if r.members == nil {
+				r.members, r.unit = []any{}, "[]"
+			}
+			n, _ := strconv.Atoi(number(comp["symbol_count"]))
+			r.unnamed = n > len(r.members)
 		}
-		r := &record{f: f, raw: canon(f), state: state, index: i}
-		if comp != nil {
-			comp["members"] = members[id]
-		}
-		sym, pos := asObject(f["symbol"]), asObject(f["position"])
-		at := []any{f["code"], field(pos, "path"), field(pos, "line"), field(pos, "column")}
-		r.part = []any{f["language"], field(sym, "ref"), field(sym, "kind"), field(sym, "name")}
-		if ref, ok := field(sym, "ref").(string); !ok || ref == "" {
-			r.part = append(r.part, at...)
-		}
-		r.anchor = canon(append(slices.Clone(r.part), at...))
-		r.site = canon(append([]any{f["language"]}, at...))
-		r.file = canon([]any{f["language"], field(pos, "path")})
-		r.name = canon(append([]any{f["language"], field(sym, "ref"), field(sym, "kind"), field(sym, "name")}, at...))
-		r.projection = projection(f)
-		r.rank = rankOf(f)
+		r.raw = canon(r.f)
+		sym, pos := asObject(r.f["symbol"]), asObject(r.f["position"])
+		r.key = canon([]any{r.f["language"], field(sym, "ref"), field(sym, "kind"), field(sym, "name"), r.f["code"], field(pos, "path"), field(pos, "line"), field(pos, "column")})
 		out = append(out, r)
 	}
 	return out
 }
 
-// memberLists is each component's members as [ref, name] pairs, sorted:
-// those the report's component listing names where it lists components, and
-// otherwise the subjects of the report's findings naming the component, a
-// dependency finding left out, since it is no member of the component it
-// names.
+// memberLists is each component's members as positioned symbols (ref, name,
+// position), sorted: those the report's listing names where it lists
+// components, else the subjects of its findings naming the component, a
+// dependency finding left out, since it is no member of what it names.
 func memberLists(report map[string]any) map[string][]any {
-	sets := map[string]map[string]bool{}
-	add := func(id string, ref, name any) {
+	sets := map[string]map[string]any{}
+	add := func(id string, member any) {
 		if sets[id] == nil {
-			sets[id] = map[string]bool{}
+			sets[id] = map[string]any{}
 		}
-		sets[id][canon([]any{ref, name})] = true
+		sets[id][canon(member)] = member
 	}
 	if has(report, "components") {
 		for _, entry := range objects(report["components"]) {
+			sets[fmt.Sprint(entry["id"])] = map[string]any{}
 			for _, m := range objects(entry["members"]) {
-				add(fmt.Sprint(entry["id"]), m["ref"], m["name"])
+				add(fmt.Sprint(entry["id"]), m)
 			}
 		}
 	} else {
@@ -137,15 +140,14 @@ func memberLists(report map[string]any) map[string][]any {
 				continue
 			}
 			sym := asObject(f["symbol"])
-			add(fmt.Sprint(comp["id"]), field(sym, "ref"), field(sym, "name"))
+			add(fmt.Sprint(comp["id"]), map[string]any{"ref": field(sym, "ref"), "name": field(sym, "name"), "position": f["position"]})
 		}
 	}
 	out := make(map[string][]any, len(sets))
 	for id, set := range sets {
 		list := make([]any, 0, len(set))
-		for _, key := range slices.Sorted(maps.Keys(set)) {
-			v, _ := decodeValue([]byte(key))
-			list = append(list, v)
+		for _, k := range slices.Sorted(maps.Keys(set)) {
+			list = append(list, set[k])
 		}
 		out[id] = list
 	}
@@ -170,169 +172,264 @@ func listingMembers(v any) any {
 	return out
 }
 
-// projection is what a reader of a finding compares first: its language,
-// code, path, line, column, confidence, severity, fixability, and its
-// component's root and size.
-func projection(f map[string]any) string {
-	pos, comp := asObject(f["position"]), asObject(f["component"])
-	return canon([]any{
-		f["language"], f["code"], field(pos, "path"), field(pos, "line"), field(pos, "column"), f["confidence"],
-		f["severity"], f["fixability"], field(comp, "root"), field(comp, "symbol_count"),
-	})
-}
-
-// rankOf is a finding's confidence rank, a value the contract does not name
-// ranking above every other, so it can never pass as lowered.
-func rankOf(f map[string]any) int {
-	if r := confidenceRank(f["confidence"]); r > 0 {
-		return r
-	}
-	return 4
-}
-
-// evidence is what one side's other runs of a target say about its run at
-// leg: the reports of its possible run (floor) and, at the cap1 leg, of its
-// defaults run (uncapped). refused is set where the side wrote no report at
-// leg, and incomplete where its runs cannot tell what it withheld or omitted.
+// evidence is what one side's runs of a target say about its run at leg: the
+// reports of its possible run (floor) and, at the cap1 leg, of its defaults
+// run (uncapped), each with why it cannot serve where it cannot. noReport is
+// set where the run at leg wrote no report, and none where no run of the
+// side at any leg wrote one, each answering without.
 type evidence struct {
-	leg             string
-	floor, uncapped map[string]any
-	refused         bool
-	incomplete      string
+	floor, uncapped          map[string]any
+	leg, floorWhy, cappedWhy string
+	noReport, none           bool
 }
 
 // readEvidence reads the publication evidence of side name at leg for
 // target, where s is that side's run at leg.
 func readEvidence(out, leg, target, name string, s *side) (*evidence, error) {
-	e := &evidence{leg: leg, refused: s.report == nil}
+	e := &evidence{leg: leg}
+	if s.report == nil {
+		none, err := answeredNowhere(out, target, name)
+		e.noReport, e.none = true, none
+		return e, err
+	}
 	if leg == legPossible {
 		return e, nil
 	}
 	dir := filepath.Join(out, leg, filepath.FromSlash(target))
-	floor, absent, why, err := readCompanion(out, legPossible, target, name, dir, true)
-	if err != nil {
+	var err error
+	if e.floor, e.floorWhy, err = readCompanion(out, legPossible, target, name, dir); err != nil {
 		return nil, err
 	}
-	if e.refused {
-		// A side that answered no leg holds nothing: the head's findings are
-		// new against it.
-		if !absent {
-			e.floor, e.incomplete = floor, why
-		}
-		return e, nil
-	}
-	e.floor, e.incomplete = floor, why
-	if e.incomplete == "" && leg == legCap1 {
-		e.uncapped, _, e.incomplete, err = readCompanion(out, legDefaults, target, name, dir, false)
+	if leg == legCap1 {
+		e.uncapped, e.cappedWhy, err = readCompanion(out, legDefaults, target, name, dir)
 	}
 	return e, err
 }
 
-// readCompanion reads side name's run at leg as evidence for its run in dir:
-// its report, normalized; absent where it wrote none; why where it cannot
-// serve: it ended without its report's exit, was read from another build or
-// target than the run it stands for, omitted findings, or, as the floor,
-// withheld any.
-func readCompanion(out, leg, target, name, dir string, floor bool) (report map[string]any, absent bool, why string, err error) {
-	at := filepath.Join(out, leg, filepath.FromSlash(target))
-	s, ok, err := readSide(at, name)
-	switch {
-	case err != nil:
-		return nil, false, "", err
-	case !ok:
-		return nil, true, "no " + leg + " run of " + name, nil
-	case s.reportErr != nil:
-		return nil, false, "the " + leg + " run of " + name + " wrote a malformed report: " + s.reportErr.Error(), nil
-	case s.report == nil:
-		return nil, true, "the " + leg + " run of " + name + " wrote no report", nil
-	case !slices.Contains(reportExits, s.exit):
-		return nil, false, "the " + leg + " run of " + name + " exited " + s.exit, nil
-	}
-	if same, err := sameRun(filepath.Join(dir, name+".identity"), filepath.Join(at, name+".identity")); err != nil || !same {
-		return nil, false, "the " + leg + " run of " + name + " records another build or target", err
-	}
-	report = normalizeReport(s.report)
-	totals := asObject(report["totals"])
-	if n := number(totals["omitted"]); n != "0" {
-		return nil, false, "the " + leg + " run of " + name + " omitted " + n + " findings", nil
-	}
-	if floor {
-		for _, level := range confidenceLevels {
-			if n := number(field(asObject(totals["withheld"]), level)); n != "0" {
-				return nil, false, "the " + leg + " run of " + name + " withheld " + n + " " + level + " findings", nil
-			}
+// answeredNowhere is whether side name ran target at every leg and each run
+// answered without a report.
+func answeredNowhere(out, target, name string) (bool, error) {
+	for _, leg := range legs {
+		s, ok, err := readSide(filepath.Join(out, leg, filepath.FromSlash(target)), name)
+		if err != nil || !ok || s.report != nil || s.reportErr != nil || len(s.analyzers) > 0 || !slices.Contains(noReportExits, s.exit) {
+			return false, err
 		}
 	}
-	return report, false, "", nil
+	return true, nil
+}
+
+// readCompanion reads side name's run at leg as evidence for its run in dir:
+// its report, normalized; or why it cannot serve: no run or no valid report,
+// an exit no report run ends with, an identity record missing or naming
+// another build or target, or findings it withheld or omitted itself.
+func readCompanion(out, leg, target, name, dir string) (report map[string]any, why string, err error) {
+	at := filepath.Join(out, leg, filepath.FromSlash(target))
+	s, ok, err := readSide(at, name)
+	if err == nil && ok {
+		err = validated(s)
+	}
+	switch {
+	case err != nil:
+		return nil, "", err
+	case !ok:
+		return nil, "no " + leg + " run", nil
+	case s.reportErr != nil:
+		return nil, "the " + leg + " run wrote a malformed report: " + s.reportErr.Error(), nil
+	case s.report == nil:
+		return nil, "the " + leg + " run wrote no report", nil
+	case !slices.Contains(reportExits, s.exit):
+		return nil, "the " + leg + " run exited " + s.exit, nil
+	}
+	if same, err := sameRun(filepath.Join(dir, name+".identity"), filepath.Join(at, name+".identity")); err != nil || !same {
+		return nil, "the " + leg + " run records no identity or another build or target", err
+	}
+	report = normalizeReport(s.report)
+	if n := number(asObject(report["totals"])["omitted"]); n != "0" {
+		return nil, "the " + leg + " run omitted " + n + " findings", nil
+	}
+	if leg == legPossible && unlisted(asObject(report["totals"])) {
+		return nil, "the " + leg + " run withheld findings", nil
+	}
+	return report, "", nil
 }
 
 // confidenceLevels are the confidences totals.withheld counts.
-var confidenceLevels = []string{"certain", "probable", confidencePossible}
+var confidenceLevels = []string{"certain", confidenceProbable, confidencePossible}
 
 // sameRun is whether two identity records name the same build and target:
-// equal but for the leg, the central file and the repository configuration
-// the leg sets. Records that are both absent say nothing either way.
+// both present and equal but for the leg, the central file and the
+// repository configuration the leg sets.
 func sameRun(a, b string) (bool, error) {
-	read := func(name string) ([]string, bool, error) {
+	var lines [2][]string
+	for i, name := range []string{a, b} {
 		data, err := os.ReadFile(name)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, false, nil
+		if os.IsNotExist(err) {
+			return false, nil
 		}
 		if err != nil {
-			return nil, false, err
+			return false, err
 		}
-		var lines []string
 		for line := range strings.SplitSeq(string(data), "\n") {
 			if !strings.HasPrefix(line, "leg ") && !strings.HasPrefix(line, "central ") && !strings.HasPrefix(line, "config ") {
-				lines = append(lines, line)
+				lines[i] = append(lines[i], line)
 			}
 		}
-		return lines, true, nil
 	}
-	la, hasA, err := read(a)
-	if err != nil {
-		return false, err
-	}
-	lb, hasB, err := read(b)
-	if err != nil {
-		return false, err
-	}
-	return hasA == hasB && slices.Equal(la, lb), nil
+	return slices.Equal(lines[0], lines[1]), nil
 }
 
 func number(v any) string { return fmt.Sprint(v) }
 
 // inventory is one side's findings at one leg: those it published, in its
-// report's order, and those it withheld or omitted; incomplete is why the
-// latter cannot be told, empty where they can.
+// report's order, and those it withheld or omitted, each as its possible run
+// shows it where that run serves. missing is why the hidden ones cannot be
+// told, and contradiction why the side's own runs disagree on them.
 type inventory struct {
-	published, hidden []*record
-	incomplete        string
+	published, hidden      []*record
+	missing, contradiction string
+	noReport, none         bool
 }
 
-// inventoryOf is the inventory of report, nil where the side wrote none,
-// read with its evidence.
+func (inv *inventory) complete() bool { return inv.missing == "" && inv.contradiction == "" }
+
+// inventoryOf is the inventory of report, read with its evidence.
 func inventoryOf(report map[string]any, ev *evidence) *inventory {
-	inv := &inventory{}
-	if report != nil {
-		inv.published = newRecords(report, statePublished)
+	if ev.noReport {
+		return &inventory{missing: noReportHere, noReport: true, none: ev.none}
 	}
+	inv := &inventory{published: newRecords(report, statePublished)}
+	totals := asObject(report["totals"])
 	switch {
-	case ev == nil:
-	case ev.incomplete != "":
-		inv.incomplete = ev.incomplete
-	case ev.refused:
-		if ev.floor != nil {
-			inv.hidden = newRecords(ev.floor, stateUnknown)
-		}
 	case ev.leg == legPossible:
-		if unlisted(asObject(report["totals"])) {
-			inv.incomplete = "the run withheld or omitted findings no run lists"
+		if unlisted(totals) {
+			inv.missing = "the run withheld or omitted findings no run lists"
 		}
+	case ev.leg == legCap1:
+		inv.capped(ev, totals)
+	case number(totals["omitted"]) != "0":
+		inv.missing = "the run omitted " + number(totals["omitted"]) + " findings no run lists"
+	case ev.floor == nil:
+		inv.missing = ev.floorWhy
 	default:
-		inv.hidden, inv.incomplete = hiddenOf(report, inv.published, ev)
+		inv.fromFloor(ev.floor, inv.published, totals, "this run")
 	}
 	return inv
+}
+
+// capped reads the inventory of a cap1 run: it publishes one finding where
+// it has any, and omits the rest, which its defaults run publishes. Each
+// companion that serves is held to the run on its own.
+func (inv *inventory) capped(ev *evidence, totals map[string]any) {
+	eligible, _ := strconv.Atoi(number(totals["findings"]))
+	if len(inv.published) != min(1, eligible) {
+		inv.contradiction = fmt.Sprintf("this run publishes %d of %d findings under a cap of one", len(inv.published), eligible)
+		return
+	}
+	if ev.uncapped == nil {
+		inv.missing = ev.cappedWhy
+		if ev.floor != nil {
+			if twins, _, ok := split(newRecords(ev.floor, stateWithheld), inv.published); ok {
+				inv.published = twins
+			} else {
+				inv.contradiction = "the possible run does not hold every finding this run publishes"
+			}
+		}
+		return
+	}
+	uncapped := newRecords(ev.uncapped, stateOmitted)
+	twins, omitted, ok := split(uncapped, inv.published)
+	switch {
+	case !ok:
+		inv.contradiction = "the defaults run does not hold every finding this run publishes"
+	case len(inv.published) != min(1, len(uncapped)):
+		inv.contradiction = fmt.Sprintf("this run publishes %d findings, and its defaults run publishes %d", len(inv.published), len(uncapped))
+	case number(totals["omitted"]) != strconv.Itoa(len(omitted)):
+		inv.contradiction = fmt.Sprintf("this run counts %s omitted findings, and its defaults run holds %d more", number(totals["omitted"]), len(omitted))
+	case canon(asObject(ev.uncapped["totals"])["withheld"]) != canon(totals["withheld"]):
+		inv.contradiction = "this run and its defaults run count other withheld findings"
+	case ev.floor == nil:
+		inv.missing = ev.floorWhy
+	default:
+		inv.fromFloor(ev.floor, append(twins, omitted...), asObject(ev.uncapped["totals"]), "the defaults run")
+	}
+}
+
+// fromFloor holds the records shown to the floor run's report: each must be
+// one of its records, and the rest of its records are withheld and match the
+// withheld counts of totals. The inventory then holds the floor's records,
+// each shown one in its state and place.
+func (inv *inventory) fromFloor(floor map[string]any, shown []*record, totals map[string]any, run string) {
+	twins, withheld, ok := split(newRecords(floor, stateWithheld), shown)
+	switch {
+	case !ok:
+		inv.contradiction = "the possible run does not hold every finding " + run + " publishes"
+	case !samePartition(shown, twins):
+		inv.contradiction = "the possible run groups the findings " + run + " publishes into other components"
+	default:
+		inv.contradiction = reconcileWithheld(withheld, totals, run)
+	}
+	if inv.contradiction != "" {
+		return
+	}
+	inv.published, inv.hidden = nil, withheld
+	for _, r := range twins {
+		if r.state == statePublished {
+			inv.published = append(inv.published, r)
+		} else {
+			inv.hidden = append(inv.hidden, r)
+		}
+	}
+}
+
+// split is the twin in companion of each record of list, taken record for
+// record by equal finding, in list's state and place, and the records of
+// companion left over; ok is false where list holds a record companion lacks.
+func split(companion, list []*record) (twins, rest []*record, ok bool) {
+	free := map[string][]*record{}
+	for _, r := range companion {
+		free[r.raw] = append(free[r.raw], r)
+	}
+	for _, r := range list {
+		queue := free[r.raw]
+		if len(queue) == 0 {
+			return nil, nil, false
+		}
+		twin := *queue[0]
+		twin.state, twin.index = r.state, r.index
+		twins = append(twins, &twin)
+		free[r.raw] = queue[1:]
+	}
+	for _, r := range companion {
+		if queue := free[r.raw]; len(queue) > 0 && queue[0] == r {
+			rest = append(rest, r)
+			free[r.raw] = queue[1:]
+		}
+	}
+	return twins, rest, true
+}
+
+// samePartition is whether two runs' records, twin for twin, fall into
+// components alike: two records share a component in one run exactly where
+// they share one in the other.
+func samePartition(a, b []*record) bool {
+	ab, ba := map[string]string{}, map[string]string{}
+	for i := range a {
+		x, y := a[i].comp, b[i].comp
+		if x == "" || y == "" {
+			if x != y {
+				return false
+			}
+			continue
+		}
+		if v, ok := ab[x]; ok && v != y {
+			return false
+		}
+		if v, ok := ba[y]; ok && v != x {
+			return false
+		}
+		ab[x], ba[y] = y, x
+	}
+	return true
 }
 
 // unlisted is whether totals count a finding withheld or omitted.
@@ -341,67 +438,11 @@ func unlisted(totals map[string]any) bool {
 		return true
 	}
 	for _, level := range confidenceLevels {
-		if number(field(asObject(totals["withheld"]), level)) != "0" {
+		if number(asObject(totals["withheld"])[level]) != "0" {
 			return true
 		}
 	}
 	return false
-}
-
-// hiddenOf is what the run of report withheld and omitted, read from its
-// side's other runs and held to the run's own counts.
-func hiddenOf(report map[string]any, published []*record, ev *evidence) ([]*record, string) {
-	totals := asObject(report["totals"])
-	if ev.leg != legCap1 {
-		if n := number(totals["omitted"]); n != "0" {
-			return nil, "the run omitted " + n + " findings no run lists"
-		}
-		withheld, ok := rest(newRecords(ev.floor, stateWithheld), published)
-		if !ok {
-			return nil, "the possible run does not hold every finding this run published"
-		}
-		return withheld, reconcileWithheld(withheld, totals, "this run")
-	}
-	uncapped := newRecords(ev.uncapped, stateOmitted)
-	omitted, ok := rest(uncapped, published)
-	switch {
-	case !ok:
-		return nil, "the defaults run does not hold every finding this run published"
-	case number(totals["omitted"]) != strconv.Itoa(len(omitted)):
-		return nil, fmt.Sprintf("this run counts %s omitted findings, and its defaults run holds %d more", number(totals["omitted"]), len(omitted))
-	case canon(field(asObject(ev.uncapped["totals"]), "withheld")) != canon(totals["withheld"]):
-		return nil, "this run and its defaults run count other withheld findings"
-	}
-	withheld, ok := rest(newRecords(ev.floor, stateWithheld), uncapped)
-	if !ok {
-		return nil, "the possible run does not hold every finding the defaults run published"
-	}
-	if why := reconcileWithheld(withheld, asObject(ev.uncapped["totals"]), "the defaults run"); why != "" {
-		return nil, why
-	}
-	return append(omitted, withheld...), ""
-}
-
-// rest is the records of companion that published does not hold, record for
-// record; ok is false where published holds a record companion lacks.
-func rest(companion, published []*record) (out []*record, ok bool) {
-	want := map[string]int{}
-	for _, r := range published {
-		want[r.raw]++
-	}
-	for _, r := range companion {
-		if want[r.raw] > 0 {
-			want[r.raw]--
-			continue
-		}
-		out = append(out, r)
-	}
-	for _, n := range want {
-		if n > 0 {
-			return nil, false
-		}
-	}
-	return out, true
 }
 
 // reconcileWithheld is why withheld is not what totals count at each
@@ -412,280 +453,174 @@ func reconcileWithheld(withheld []*record, totals map[string]any, run string) st
 		got[fmt.Sprint(r.f["confidence"])]++
 	}
 	for _, level := range confidenceLevels {
-		if n := number(field(asObject(totals["withheld"]), level)); n != strconv.Itoa(got[level]) {
-			return fmt.Sprintf("%s counts %s withheld %s findings, and its possible run holds %d more", run, n, level, got[level])
+		if n := number(asObject(totals["withheld"])[level]); n != strconv.Itoa(got[level]) {
+			return fmt.Sprintf("%s counts %s withheld %s findings, and its possible run holds %d", run, n, level, got[level])
 		}
-		delete(got, level)
-	}
-	if len(got) > 0 {
-		return run + " withholds findings of a confidence the contract does not name"
 	}
 	return ""
 }
 
-// occurrences compares the findings of two inventories at one leg.
+// occurrences compares the findings of two inventories at one leg. lowest is
+// the lowest rank the reference publishes, and hides whether it withholds or
+// omits anything, both read before any pairing.
 type occurrences struct {
 	c             *collector
-	prefix        string
 	before, after *inventory
+	prefix        string
 	pairs         [][2]*record
+	lowest        int
+	hides         bool
 }
 
-func (o *occurrences) subject(r *record) string { return o.prefix + "finding " + r.name }
-
-// group names the findings of one part no pairing settles.
-func (o *occurrences) group(r *record) string {
-	if len(r.part) > 4 {
-		return o.subject(r)
-	}
-	return o.prefix + "finding " + canon(append(slices.Clone(r.part), nil, nil, nil, nil))
+func (o *occurrences) subject(key, event string) string {
+	return o.prefix + "finding " + key + " " + event
 }
 
 // compareOccurrences rows every difference between the findings of two
-// sides' inventories at one leg.
+// sides' inventories at one leg, key by key.
 func compareOccurrences(c *collector, prefix string, before, after *inventory) {
-	o := &occurrences{c: c, prefix: prefix, before: before, after: after}
-	// Equal records are the same claim.
-	pairs, ua, ub := match(after.published, before.published, rawOf, false)
-	for _, p := range pairs {
-		o.same(p[0], p[1])
+	o := &occurrences{c: c, prefix: prefix, before: before, after: after, lowest: len(confidenceLevels) + 1, hides: len(before.hidden) > 0}
+	if after.contradiction != "" {
+		c.add(prefix+rowContradiction, classUnresolved, "", "the head's own runs disagree: "+after.contradiction)
 	}
-	pairs, ua, hb := match(ua, before.hidden, rawOf, false)
-	for _, p := range pairs {
-		o.published(p[0], p[1], false)
+	for _, r := range before.published {
+		o.lowest = min(o.lowest, r.rank)
 	}
-	pairs, ub, ha := match(ub, after.hidden, rawOf, false)
-	for _, p := range pairs {
-		o.unpublished(p[0], p[1])
+	gb, ga := byKey(before), byKey(after)
+	keys := slices.Collect(maps.Keys(gb))
+	for k := range ga {
+		if _, ok := gb[k]; !ok {
+			keys = append(keys, k)
+		}
 	}
-	// The same part reported at the same place.
-	pairs, ua, rest := match(ua, append(slices.Clone(ub), hb...), anchorOf, true)
-	for _, p := range pairs {
-		o.paired(p[0], p[1])
+	slices.Sort(keys)
+	for _, k := range keys {
+		rb, ra := gb[k], ga[k]
+		switch {
+		case sameBucket(rb, ra):
+			o.pairBucket(rb, ra)
+		case len(rb) > 1 || len(ra) > 1:
+			c.add(o.subject(k, "ambiguous"), classUnresolved, statedClaims(rb), statedClaims(ra))
+		case len(rb) == 1 && len(ra) == 1:
+			o.transition(k, rb[0], ra[0])
+		case len(rb) == 1:
+			if rb[0].state == statePublished {
+				c.add(o.subject(k, "vanished"), classLostTrue, rb[0].claim(), absent)
+			}
+		case ra[0].state == statePublished:
+			o.addition(k, ra[0])
+		}
 	}
-	ub, hb = byState(rest)
-	pairs, ub, _ = match(ub, ha, anchorOf, true)
-	for _, p := range pairs {
-		o.unpublished(p[0], p[1])
-	}
-	appear, lost := o.parts(ua, ub, hb)
-	o.elsewhere(appear, lost)
 	o.order()
 }
 
-func rawOf(r *record) string    { return r.raw }
-func anchorOf(r *record) string { return r.anchor }
-func siteOf(r *record) string   { return r.site }
-
-// byState splits records into the published and the rest.
-func byState(list []*record) (published, hidden []*record) {
-	for _, r := range list {
-		if r.state == statePublished {
-			published = append(published, r)
-		} else {
-			hidden = append(hidden, r)
-		}
+func byKey(inv *inventory) map[string][]*record {
+	out := map[string][]*record{}
+	for _, r := range slices.Concat(inv.published, inv.hidden) {
+		out[r.key] = append(out[r.key], r)
 	}
-	return published, hidden
-}
-
-// match pairs each record of left with a record of right of the same key, in
-// order; where unique is set, only a key exactly one record of each holds.
-func match(left, right []*record, key func(*record) string, unique bool) (pairs [][2]*record, restLeft, restRight []*record) {
-	byKey := map[string][]*record{}
-	for _, r := range right {
-		byKey[key(r)] = append(byKey[key(r)], r)
-	}
-	leftCount := map[string]int{}
-	if unique {
-		for _, l := range left {
-			leftCount[key(l)]++
-		}
-	}
-	used := map[*record]bool{}
-	for _, l := range left {
-		k := key(l)
-		candidates := byKey[k]
-		if len(candidates) == 0 || unique && (leftCount[k] != 1 || len(candidates) != 1) {
-			restLeft = append(restLeft, l)
-			continue
-		}
-		pairs = append(pairs, [2]*record{l, candidates[0]})
-		used[candidates[0]] = true
-		byKey[k] = candidates[1:]
-	}
-	for _, r := range right {
-		if !used[r] {
-			restRight = append(restRight, r)
-		}
-	}
-	return pairs, restLeft, restRight
-}
-
-// same rows two equal findings whose components' members differ: the
-// members are read from each report, which the findings leave out.
-func (o *occurrences) same(a, b *record) {
-	o.pairs = append(o.pairs, [2]*record{a, b})
-	if canon(a.f["component"]) != canon(b.f["component"]) {
-		diffValue(o.c, o.subject(a)+" component", classChanged, b.f["component"], a.f["component"], true, true)
-	}
-}
-
-// paired rows a finding the head published against the reference's finding
-// of the same identity: compared member by member where the reference
-// published it too, and otherwise read as the publication it is.
-func (o *occurrences) paired(a, b *record) {
-	if b.state == statePublished {
-		o.pairs = append(o.pairs, [2]*record{a, b})
-		compareFinding(o.c, o.subject(a), b.f, a.f)
-		return
-	}
-	o.published(a, b, true)
-}
-
-// published rows a finding the head published that the reference withheld,
-// omitted, or may have published at a leg it wrote no report for; where the
-// two differ, their members are compared as well, their components aside,
-// which each leg's run counts its own way.
-func (o *occurrences) published(a, b *record, differs bool) {
-	subject := o.subject(a)
-	switch b.state {
-	case stateWithheld:
-		o.c.add(subject+" promoted", classRaised, stateWithheld, a.projection)
-	case stateOmitted:
-		o.c.add(subject+" cap", classChanged, stateOmitted, a.projection)
-	default:
-		o.c.add(subject+" appeared", classUnresolved, "the reference wrote no report at this leg, and its possible run holds this finding", a.projection)
-	}
-	if differs {
-		compareFinding(o.c, subject, withoutComponent(b.f), withoutComponent(a.f))
-	}
-}
-
-// unpublished rows a finding the reference published that the head withheld
-// or omitted.
-func (o *occurrences) unpublished(b, a *record) {
-	if a.state == stateOmitted {
-		o.c.add(o.subject(b)+" cap", classChanged, b.projection, stateOmitted)
-		return
-	}
-	o.c.add(o.subject(b)+" demoted", classLostTrue, b.projection, stateWithheld)
-}
-
-func withoutComponent(f map[string]any) map[string]any {
-	out := maps.Clone(f)
-	delete(out, "component")
 	return out
 }
 
-// parts rows the findings left of each part both sides report: one finding
-// of a part on each side, published or not, is that part; more, where some reading of them
-// raises a confidence or publishes what the reference did not, are
-// unresolved; otherwise they are paired as their places allow, and a finding
-// the reference publishes more of is lost. It returns the findings of a part
-// only the head reports, and the reference's findings of a part the head does
-// not report.
-func (o *occurrences) parts(ua, ub, hb []*record) (appear, lost []*record) {
-	group := func(list []*record) map[string][]*record {
-		out := map[string][]*record{}
-		for _, r := range list {
-			out[canon(r.part)] = append(out[canon(r.part)], r)
+// sameBucket is whether two buckets hold the same records in the same
+// states, copy for copy.
+func sameBucket(a, b []*record) bool {
+	count := map[string]int{}
+	for _, r := range a {
+		count[r.state+"\x00"+r.raw+"\x00"+r.unit]++
+	}
+	for _, r := range b {
+		count[r.state+"\x00"+r.raw+"\x00"+r.unit]--
+	}
+	for _, n := range count {
+		if n != 0 {
+			return false
 		}
+	}
+	return true
+}
+
+// pairBucket keeps the published records of two equal buckets, paired in
+// their reports' order, for the order check.
+func (o *occurrences) pairBucket(b, a []*record) {
+	published := func(list []*record) []*record {
+		out := slices.DeleteFunc(slices.Clone(list), func(r *record) bool { return r.state != statePublished })
+		slices.SortFunc(out, func(x, y *record) int { return x.index - y.index })
 		return out
 	}
-	ga, gb, gh := group(ua), group(ub), group(hb)
-	keys := map[string]bool{}
-	for _, g := range []map[string][]*record{ga, gb, gh} {
-		for k := range g {
-			keys[k] = true
-		}
+	pb, pa := published(b), published(a)
+	for i := range pa {
+		o.pairs = append(o.pairs, [2]*record{pa[i], pb[i]})
 	}
-	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		a, b, h := ga[k], gb[k], gh[k]
-		switch {
-		case len(a) == 0:
-			lost = append(append(lost, b...), h...)
-		case len(b) == 0 && len(h) == 0:
-			appear = append(appear, a...)
-		case len(a) == 1 && len(b)+len(h) == 1:
-			o.paired(a[0], slices.Concat(b, h)[0])
-		case o.before.incomplete != "" || len(h) > 0 || len(a) > len(b) || maxRank(a) > minRank(b):
-			o.c.add(o.group(a[0])+" ambiguous", classUnresolved, projections(append(slices.Clone(b), h...)), projections(a))
-		default:
-			o.loose(a, b)
-		}
-	}
-	return appear, lost
 }
 
-// loose pairs the findings of one part where no reading of them raises a
-// confidence or publishes more: by path, then code, then position, then what
-// a reader compares first. A remainder is one row, lost where some reading of
-// it lowers a confidence or drops a finding, and a finding of the reference
-// no head finding is left for is lost.
-func (o *occurrences) loose(a, b []*record) {
-	for _, key := range []func(*record) string{
-		func(r *record) string { return canon(field(asObject(r.f["position"]), "path")) },
-		func(r *record) string { return canon([]any{field(asObject(r.f["position"]), "path"), r.f["code"]}) },
-		siteOf,
-		func(r *record) string { return r.projection },
-	} {
-		var pairs [][2]*record
-		pairs, a, b = match(a, b, key, true)
-		for _, p := range pairs {
-			compareFinding(o.c, o.subject(p[0]), p[1].f, p[0].f)
-		}
-	}
+// transition rows the one record of a key on each side by their states.
+// Records both sides hide raise no row: neither publishes them.
+func (o *occurrences) transition(key string, b, a *record) {
+	both := o.before.complete() && o.after.complete()
 	switch {
-	case len(a) == 1 && len(b) == 1:
-		compareFinding(o.c, o.subject(a[0]), b[0].f, a[0].f)
-	case len(a) > 0:
-		class := classChanged
-		if len(b) > len(a) || maxRank(b) > minRank(a) {
-			class = classLostTrue
-		}
-		o.c.add(o.group(a[0])+" ambiguous", class, projections(b), projections(a))
+	case b.state == statePublished && a.state == statePublished:
+		o.pairs = append(o.pairs, [2]*record{a, b})
+		o.compareClaims(key, b, a)
+	case a.state == statePublished && b.state == stateWithheld:
+		o.c.add(o.subject(key, "promoted"), classRaised, stateWithheld, a.claim())
+		o.compareClaims(key, b, a)
+	case a.state == statePublished && both && !a.unnamed && !b.unnamed:
+		o.c.add(o.subject(key, "cap"), classChanged, stateOmitted, a.claim())
+		o.compareClaims(key, b, a)
+	case a.state == statePublished:
+		o.c.add(o.subject(key, eventEvidence), classUnresolved, b.state, a.claim())
+	case b.state != statePublished:
+	case a.state == stateWithheld:
+		o.c.add(o.subject(key, "demoted"), classLostTrue, b.claim(), stateWithheld)
+	case both:
+		o.c.add(o.subject(key, "cap"), classChanged, b.claim(), stateOmitted)
 	default:
-		for _, r := range b {
-			o.c.add(o.subject(r)+" vanished", classLostTrue, r.projection, absent)
-		}
+		o.c.add(o.subject(key, eventEvidence), classUnresolved, b.claim(), a.state)
 	}
 }
 
-// elsewhere rows the findings of a part only one side reports. One the head
-// reports where the reference reported another part, at the same place, is
-// that finding under another identity. Otherwise one the head reports is new,
-// unless the reference's evidence cannot tell, or the reference reported a
-// finding in the same file this one may be under another identity at a lower
-// confidence, or withheld or omitted one there: then it is unresolved.
-func (o *occurrences) elsewhere(appear, lost []*record) {
-	pairs, appear, lost := match(appear, lost, siteOf, true)
-	for _, p := range pairs {
-		o.paired(p[0], p[1])
+// compareClaims rows each difference between two records of one key: their
+// findings member by member, their units' members, and a changed unit whose
+// members no report names in full.
+func (o *occurrences) compareClaims(key string, b, a *record) {
+	subject := o.prefix + "finding " + key
+	compareFinding(o.c, subject, b.f, a.f)
+	if b.unit != a.unit {
+		o.c.add(subject+" component.members", classChanged, b.unit, a.unit)
 	}
-	for _, a := range appear {
-		subject := o.subject(a)
-		at := slices.IndexFunc(lost, func(l *record) bool {
-			return l.file == a.file && (l.state != statePublished || l.rank < a.rank)
-		})
-		switch {
-		case o.before.incomplete != "":
-			o.c.add(subject+" appeared", classUnresolved, "no publication evidence: "+o.before.incomplete, a.projection)
-		case at >= 0:
-			o.c.add(subject+" appeared", classUnresolved, "may be "+lost[at].state+" "+lost[at].name+" under another identity", a.projection)
-		default:
-			o.c.add(subject+" appeared", classNew, absent, a.projection)
-		}
-	}
-	for _, r := range lost {
-		if r.state == statePublished {
-			o.c.add(o.subject(r)+" vanished", classLostTrue, r.projection, absent)
-		}
+	if (b.unit != a.unit || canon(b.f["component"]) != canon(a.f["component"])) && (a.unnamed || b.unnamed) {
+		o.c.add(subject+" component unit", classUnresolved, "", unnamedUnit)
 	}
 }
 
-// order rows a change in the order of the findings both sides publish that
-// identity pairs, whatever else changed beside them.
+// addition rows a finding the head publishes under a key the reference
+// holds no record of: new only where the reference answered no leg with a
+// report, or its evidence is complete and none of its records is hidden or
+// ranked below this one, and where every member of its unit is named.
+func (o *occurrences) addition(key string, a *record) {
+	b, why := o.before, absent
+	switch {
+	case b.none:
+	case b.noReport:
+		why = noReportHere
+	case !b.complete():
+		why = noEvidence
+	case o.hides || o.lowest < a.rank:
+		why = mayBePredecessor
+	}
+	if why == absent && a.unnamed {
+		why = unnamedUnit
+	}
+	if why == absent {
+		o.c.add(o.subject(key, "appeared"), classNew, absent, a.claim())
+		return
+	}
+	o.c.add(o.subject(key, "appeared"), classUnresolved, why, a.claim())
+}
+
+// order rows a change in the order of the findings both sides publish under
+// one key, whatever else changed beside them.
 func (o *occurrences) order() {
 	slices.SortFunc(o.pairs, func(x, y [2]*record) int { return x[0].index - y[0].index })
 	for i := 1; i < len(o.pairs); i++ {
@@ -696,36 +631,14 @@ func (o *occurrences) order() {
 	}
 }
 
-// projections is records as their projections, sorted, a record the side did
-// not publish marked with its state.
-func projections(list []*record) string {
+// statedClaims is records as [state, claim] pairs, sorted.
+func statedClaims(list []*record) string {
 	out := make([]string, len(list))
 	for i, r := range list {
-		out[i] = r.projection
-		if r.state != statePublished {
-			out[i] = canon(r.state) + ":" + r.projection
-		}
+		out[i] = "[" + canon(r.state) + "," + r.claim() + "]"
 	}
 	slices.Sort(out)
 	return "[" + strings.Join(out, ",") + "]"
-}
-
-func maxRank(list []*record) int {
-	m := 0
-	for _, r := range list {
-		m = max(m, r.rank)
-	}
-	return m
-}
-
-func minRank(list []*record) int {
-	m := 0
-	for i, r := range list {
-		if i == 0 || r.rank < m {
-			m = r.rank
-		}
-	}
-	return m
 }
 
 // memberName writes a member name that holds a separator of a row's subject

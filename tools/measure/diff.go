@@ -33,8 +33,9 @@ const (
 )
 
 // tsvHeader names the TSV columns diff writes: n is the row's occurrence
-// among the target's rows equal in every other identity column.
-const tsvHeader = "leg\ttarget\tsubject\tn\tclass\tbefore\tafter\trule\tstatus"
+// among the target's rows equal in every other identity column, and input
+// what the head analyzed (inputOf).
+const tsvHeader = "leg\ttarget\tsubject\tn\tclass\tbefore\tafter\trule\tstatus\tinput"
 
 // targetDirs is every directory below leg that a side wrote an exit record in,
 // by its slash path from the leg's directory.
@@ -97,23 +98,64 @@ func compareDir(out, leg, target, against string) ([]row, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, s := range []*side{before, after} {
+		if s != nil {
+			if err := validated(s); err != nil {
+				return nil, fmt.Errorf("%s %s: %w", leg, target, err)
+			}
+		}
+	}
+	input, err := inputOf(filepath.Join(dir, headSide+".identity"))
+	if err != nil {
+		return nil, err
+	}
+	var rows []row
 	switch {
 	case !okBefore && !okAfter:
 		return nil, nil
 	case !okBefore:
-		return []row{{Leg: leg, Target: target, Subject: "side " + against, N: 1, Class: classMissing, Before: absent, After: "ran"}}, nil
+		rows = []row{{Leg: leg, Target: target, Subject: "side " + against, N: 1, Class: classMissing, Before: absent, After: "ran"}}
 	case !okAfter:
-		return []row{{Leg: leg, Target: target, Subject: "side head", N: 1, Class: classMissing, Before: "ran", After: absent}}, nil
+		rows = []row{{Leg: leg, Target: target, Subject: "side head", N: 1, Class: classMissing, Before: "ran", After: absent}}
+	default:
+		evBefore, err := readEvidence(out, leg, target, against, before)
+		if err != nil {
+			return nil, err
+		}
+		evAfter, err := readEvidence(out, leg, target, headSide, after)
+		if err != nil {
+			return nil, err
+		}
+		rows = compareTarget(leg, target, expect, before, after, evBefore, evAfter)
 	}
-	evBefore, err := readEvidence(out, leg, target, against, before)
+	for i := range rows {
+		rows[i].Input = input
+	}
+	return rows, nil
+}
+
+// inputOf is what the head analyzed, as its identity record names it: every
+// line before the leg's but the candidate's, today the target, the central
+// file and the repository configuration. An acceptance holds for this input
+// only.
+func inputOf(name string) (string, error) {
+	data, err := os.ReadFile(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return absent, nil
+	}
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	evAfter, err := readEvidence(out, leg, target, headSide, after)
-	if err != nil {
-		return nil, err
+	var lines []string
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if strings.HasPrefix(line, "leg ") {
+			break
+		}
+		if !strings.HasPrefix(line, "candidate ") {
+			lines = append(lines, line)
+		}
 	}
-	return compareTarget(leg, target, expect, before, after, evBefore, evAfter), nil
+	return strings.Join(lines, "; "), nil
 }
 
 // expectOf is what render-corpus wrote a corpus target declares, empty for
@@ -139,25 +181,30 @@ func (r *row) identity() string {
 }
 
 func (r *row) line() string {
-	return r.identity() + "\t" + tsvField(r.Rule) + "\t" + r.Status
+	return r.identity() + "\t" + tsvField(r.Rule) + "\t" + r.Status + "\t" + tsvField(r.Input)
 }
+
+// accepted is the key an acceptance of the row is held under: its identity
+// and the input it was judged on.
+func (r *row) accepted() string { return r.identity() + "\t" + tsvField(r.Input) }
 
 // identityColumns is how many leading columns of a row line are its identity:
 // leg, target, subject, n, class, before and after.
 const identityColumns = 7
 
-// ledgerLine is one row line of a ledger: its line number, the row's identity
-// columns and its rule.
+// ledgerLine is one row line of a ledger: its line number, the key it holds
+// rows under (the identity columns, and in accepted.tsv the input) and its
+// rule.
 type ledgerLine struct {
 	id, rule string
 	n        int
 }
 
-// ledgerLines reads a TSV of rows (accepted.tsv, expect-prev.tsv): leg,
-// target, subject, n, class, before, after, then the rule and any further
+// ledgerLines reads a TSV of rows: leg, target, subject, n, class, before,
+// after, the rule, in accepted.tsv (bound) the input, then any further
 // columns. A line starting with # is a comment, and the first line may be the
 // header. An empty name is an empty ledger.
-func ledgerLines(name string) ([]ledgerLine, error) {
+func ledgerLines(name string, bound bool) ([]ledgerLine, error) {
 	if name == "" {
 		return nil, nil
 	}
@@ -175,20 +222,28 @@ func ledgerLines(name string) ([]ledgerLine, error) {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		if len(cols) <= identityColumns {
-			return nil, fmt.Errorf("%s:%d: %d columns, want at least 8 (leg, target, subject, n, class, before, after, rule)", name, n, len(cols))
+		want := identityColumns + 1
+		if bound {
+			want++
+		}
+		if len(cols) < want {
+			return nil, fmt.Errorf("%s:%d: %d columns, want at least %d (leg, target, subject, n, class, before, after, rule, and in accepted.tsv input)", name, n, len(cols), want)
 		}
 		if k, err := strconv.Atoi(cols[3]); err != nil || k < 1 {
 			return nil, fmt.Errorf("%s:%d: the occurrence %q is not a number from 1", name, n, cols[3])
 		}
-		lines = append(lines, ledgerLine{id: strings.Join(cols[:identityColumns], "\t"), rule: cols[identityColumns], n: n})
+		id := strings.Join(cols[:identityColumns], "\t")
+		if bound {
+			id += "\t" + cols[identityColumns+1]
+		}
+		lines = append(lines, ledgerLine{id: id, rule: cols[identityColumns], n: n})
 	}
 	return lines, scanner.Err()
 }
 
-// listed is each ledger row's rule by the row's identity columns.
-func listed(name string) (map[string]string, error) {
-	lines, err := ledgerLines(name)
+// listed is each ledger row's rule by the key it holds rows under.
+func listed(name string, bound bool) (map[string]string, error) {
+	lines, err := ledgerLines(name, bound)
 	if err != nil {
 		return nil, err
 	}
@@ -203,11 +258,12 @@ func listed(name string) (map[string]string, error) {
 // risk to a user, which a change must remove rather than record.
 var blockedClasses = []string{classRaised, classUnresolved, classCrash, classHang, classRefused}
 
-// reconcile sets each row's status against the side against: a row of a
-// blocked class always blocks; any other row an identical expectation line names takes that line's rule, and so
-// does one an identical acceptance line names, which against prev only a row
-// of a fixture both sides answer alike can be, since accepted rows are the
-// head's change against the trio; every other row blocks.
+// reconcile sets each row's status against the side against. A row of a
+// blocked class always blocks. An acceptance line for the row's identity and
+// input gives its rule to a trio row, to a new row against either side (an
+// independent judgment, which no expectation stands for), and to a fixture
+// both sides answer alike. Against prev an expectation line gives its rule
+// to any other row. Every other row blocks.
 func reconcile(rows []row, against string, accepted, expected map[string]string) {
 	for i := range rows {
 		r := &rows[i]
@@ -215,9 +271,9 @@ func reconcile(rows []row, against string, accepted, expected map[string]string)
 		if slices.Contains(blockedClasses, r.Class) {
 			continue
 		}
-		if rule, ok := accepted[r.identity()]; ok && (against == trioSide || r.Subject == bothAnsweredAlike) {
+		if rule, ok := accepted[r.accepted()]; ok && (against == trioSide || r.Class == classNew || r.Subject == bothAnsweredAlike) {
 			r.Status, r.Rule = statusAccepted, rule
-		} else if rule, ok := expected[r.identity()]; ok {
+		} else if rule, ok := expected[r.identity()]; ok && against == prevSide && r.Class != classNew {
 			r.Status, r.Rule = statusExpected, rule
 		}
 	}
@@ -247,11 +303,11 @@ func cmdDiff(args []string) (int, error) {
 	if *out == "" || (*against != trioSide && *against != prevSide) {
 		return 2, fmt.Errorf("%w: diff needs --out and --against trio|prev", errUsage)
 	}
-	accepted, err := listed(*acceptedFile)
+	accepted, err := listed(*acceptedFile, true)
 	if err != nil {
 		return 1, err
 	}
-	expected, err := listed(*expectFile)
+	expected, err := listed(*expectFile, false)
 	if err != nil {
 		return 1, err
 	}

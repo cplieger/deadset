@@ -75,7 +75,7 @@ func TestTheCrossCheckAgreesWithTheRows(t *testing.T) {
 
 // A row the comparison got wrong is a problem of the cross-check: a raise
 // written as a change, a publication across the minimum written as new, a
-// difference with no row, and a row naming no finding.
+// difference with no row, and a row the reports do not give.
 func TestTheCrossCheckNamesAWrongRow(t *testing.T) {
 	retag := func(from, to string) func([]row) []row {
 		return func(rows []row) []row {
@@ -95,7 +95,7 @@ func TestTheCrossCheckNamesAWrongRow(t *testing.T) {
 	}{
 		{"a raise written as a change", func(t *testing.T) string {
 			return seedCase(t, "raised confidence", seededEdit(t, "raised confidence"))
-		}, retag(classRaised, classChanged), "no raised or unresolved row"},
+		}, retag(classRaised, classChanged), "no row"},
 		{"a promotion written as new", func(t *testing.T) string {
 			out, dirs := seedLegs(t, legDefaults, legPossible)
 			editJSON(t, filepath.Join(dirs[legDefaults], "trio.json"), func(d map[string]any) { atPossible(d); withhold(d) })
@@ -104,18 +104,18 @@ func TestTheCrossCheckNamesAWrongRow(t *testing.T) {
 			}
 			editJSON(t, filepath.Join(dirs[legDefaults], "head.json"), atPossible)
 			return out
-		}, retag(classRaised, classNew), "no raised or unresolved row"},
+		}, retag(classRaised, classNew), "no row"},
 		{"a difference with no row", func(t *testing.T) string {
 			return seedCase(t, "severity", seededEdit(t, "severity"))
 		}, func(rows []row) []row {
 			return slices.DeleteFunc(rows, func(r row) bool { return strings.HasPrefix(r.Subject, "finding ") })
-		}, "no row names it"},
+		}, "no row"},
 		{"a row naming no finding", func(t *testing.T) string {
 			out, _ := seedLegs(t, legDefaults, legPossible)
 			return out
 		}, func(rows []row) []row {
 			return append(rows, row{Leg: legDefaults, Target: "seeded/target", Subject: `finding ["ts","ts://x#y","function","y","DS1002","x.ts",1,1] appeared`, N: 1, Class: classNew})
-		}, "names no finding of either side"},
+		}, "a row this check does not derive"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := tc.seed(t)
@@ -175,12 +175,12 @@ func TestTheCrossCheckNamesAnEventTheRowsLeaveOut(t *testing.T) {
 		{"a raise beside a new part", func(d map[string]any) { finding(d)["confidence"] = "probable" }, func(d map[string]any) {
 			publish(d, finding(d), part(d, "g", 30, "certain"))
 		}, func(rows []row) []row {
-			return slices.DeleteFunc(rows, func(r row) bool { return r.Class == classNew })
+			return slices.DeleteFunc(rows, func(r row) bool { return strings.HasSuffix(r.Subject, " appeared") })
 		}},
 		{"a new finding written as a cap row", func(map[string]any) {}, func(d map[string]any) {
 			o := cloneObject(finding(d))
 			obj(o, "symbol")["ref"] = otherRef
-			obj(o, "position")["line"] = 30
+			obj(o, "position")["line"], obj(o, "position")["end_line"] = 30, 32
 			publish(d, finding(d), o)
 		}, func(rows []row) []row {
 			for i := range rows {

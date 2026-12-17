@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -21,9 +22,9 @@ import (
 // The classes a row takes. Every class blocks unless an acceptance or an
 // expectation names the row, and raised, unresolved, crash, hang and refused
 // block always. An unresolved row is a difference the outputs cannot settle:
-// findings no pairing matches where some reading raises a confidence or
-// publishes what the reference withheld, or an appearance whose reference
-// side has no run to tell whether it withheld the finding.
+// an arrival the reference's evidence cannot tell from a raise or a hidden
+// record, records of one key no pairing tells apart, runs of one side that
+// disagree, or a changed unit whose members no report names.
 const (
 	classNew        = "new"
 	classRaised     = "raised"
@@ -58,8 +59,8 @@ const bothAnsweredAlike = "expect"
 // occurrence: 1, or for a row equal to an earlier row of the target in every
 // other column, one more than that row's.
 type row struct {
-	Leg, Target, Subject, Class, Before, After, Rule, Status string
-	N                                                        int
+	Leg, Target, Subject, Class, Before, After, Rule, Status, Input string
+	N                                                               int
 }
 
 // side is what one side wrote for one leg and target.
@@ -155,22 +156,59 @@ func readExtras(s *side, dir, name string) error {
 	return nil
 }
 
+// decodeValue decodes the one JSON value data holds, numbers as written. An
+// object naming a member twice is an error, since a decoder keeps only one
+// of the two, and so is anything after the value.
 func decodeValue(data []byte) (any, error) {
+	if err := uniqueMembers(data); err != nil {
+		return nil, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
 		return nil, err
 	}
-	if dec.More() {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("trailing data after the document")
 	}
 	return v, nil
 }
 
+// uniqueMembers is an error where an object in data names a member twice.
+func uniqueMembers(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var open []map[string]bool // each open object's members; nil for an array
+	key := false
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		switch {
+		case tok == json.Delim('}') || tok == json.Delim(']'):
+			open = open[:len(open)-1]
+		case key:
+			if open[len(open)-1][tok.(string)] {
+				return fmt.Errorf("the member %q appears twice in one object", tok)
+			}
+			open[len(open)-1][tok.(string)] = true
+			key = false
+			continue
+		case tok == json.Delim('{'):
+			open = append(open, map[string]bool{})
+		case tok == json.Delim('['):
+			open = append(open, nil)
+		}
+		key = len(open) > 0 && open[len(open)-1] != nil
+	}
+}
+
 // decodeReport decodes a report whose findings are an array of objects, the
-// shape every reading of it relies on. A report without totals counts
-// nothing, so it tells nothing of what it withheld or omitted.
+// shape every reading of it relies on.
 func decodeReport(data []byte) (map[string]any, error) {
 	doc, err := decodeObject(data)
 	if err != nil {
@@ -185,12 +223,153 @@ func decodeReport(data []byte) (map[string]any, error) {
 			return nil, fmt.Errorf("findings[%d] is not an object", i)
 		}
 	}
-	if totals, ok := doc["totals"]; ok {
-		if _, ok := totals.(map[string]any); !ok {
-			return nil, errors.New("totals is not an object")
+	return doc, nil
+}
+
+// validated holds a side's reports to validReport, as the differential
+// reads them: a published report that fails is malformed, and an analyzer's
+// own report that fails stops the comparison.
+func validated(s *side) error {
+	if s.report != nil {
+		if err := validReport(s.report); err != nil {
+			s.report, s.reportErr = nil, err
 		}
 	}
-	return doc, nil
+	for name, doc := range s.analyzers {
+		if err := validReport(doc); err != nil {
+			return fmt.Errorf("the analyzer report %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// The confidences and fixabilities the contract names.
+var (
+	confidences  = []any{"certain", confidenceProbable, confidencePossible}
+	fixabilities = []any{"deletable", "narrowable", "manual", "none"}
+)
+
+// validReport is why a report does not hold what every reading of it relies
+// on: findings with typed keys, positions and units and a confidence and
+// fixability the contract names; counts from 0, the published and omitted
+// findings adding up to the total; a listing naming each unit once and every
+// unit a finding names.
+func validReport(doc map[string]any) error {
+	list, ok := doc["findings"].([]any)
+	if !ok {
+		return errors.New("findings is not an array")
+	}
+	totals, ok := doc["totals"].(map[string]any)
+	if !ok {
+		return errors.New("totals is not an object")
+	}
+	withheld := asObject(totals["withheld"])
+	for _, n := range []any{totals["findings"], totals["omitted"], field(withheld, "certain"), field(withheld, confidenceProbable), field(withheld, confidencePossible)} {
+		if !integer(n, 0) {
+			return errors.New("totals hold a count that is not an integer from 0")
+		}
+	}
+	listed, err := listedUnits(doc)
+	if err != nil {
+		return err
+	}
+	for i, one := range list {
+		f, ok := one.(map[string]any)
+		if !ok {
+			return fmt.Errorf("findings[%d] is not an object", i)
+		}
+		if err := validFinding(f, listed); err != nil {
+			return fmt.Errorf("findings[%d]: %w", i, err)
+		}
+	}
+	if total, _ := strconv.Atoi(number(totals["findings"])); total != len(list)+atoi(totals["omitted"]) {
+		return fmt.Errorf("totals count %d findings, and the report publishes %d and omits %s", total, len(list), number(totals["omitted"]))
+	}
+	return nil
+}
+
+// listedUnits is each unit identifier a report's component listing names,
+// nil where it lists none.
+func listedUnits(doc map[string]any) (map[string]bool, error) {
+	if !has(doc, "components") {
+		return nil, nil
+	}
+	entries, ok := doc["components"].([]any)
+	if !ok {
+		return nil, errors.New("components is not an array")
+	}
+	ids := map[string]bool{}
+	for i, one := range entries {
+		entry := asObject(one)
+		id, _ := field(entry, "id").(string)
+		members, ok := field(entry, "members").([]any)
+		if id == "" || ids[id] || !ok {
+			return nil, fmt.Errorf("components[%d] has no members or an identifier that is empty or listed before", i)
+		}
+		for _, m := range members {
+			if member := asObject(m); !text(field(member, "ref")) || !text(field(member, "name")) || !validPosition(field(member, "position")) {
+				return nil, fmt.Errorf("components[%d] lists a member without a ref, a name or a position", i)
+			}
+		}
+		ids[id] = true
+	}
+	return ids, nil
+}
+
+// validFinding is why a finding lacks a typed key, position, confidence,
+// fixability or unit, or names a unit the listing does not.
+func validFinding(f map[string]any, listed map[string]bool) error {
+	sym := asObject(f["symbol"])
+	switch {
+	case !text(f["language"]) || !text(f["code"]) || !text(field(sym, "ref")) || !text(field(sym, "kind")) || !text(field(sym, "name")):
+		return errors.New("a key member is not a non-empty string")
+	case !validPosition(f["position"]):
+		return errors.New("the position is not a path and lines and a column from 1")
+	case !slices.Contains(confidences, f["confidence"]) || !slices.Contains(fixabilities, f["fixability"]):
+		return errors.New("a confidence or fixability the contract does not name")
+	}
+	if _, ok := f["severity"]; ok && !text(f["severity"]) {
+		return errors.New("the severity is not a string")
+	}
+	if !has(f, "component") {
+		return nil
+	}
+	comp, ok := f["component"].(map[string]any)
+	if !ok || len(comp) != 4 || !text(comp["id"]) || !integer(comp["symbol_count"], 1) || !integer(comp["deletable_lines"], 0) {
+		return errors.New("the component is not an identifier, root, symbol_count and deletable_lines")
+	}
+	if _, ok := comp["root"].(bool); !ok {
+		return errors.New("the component's root is not a boolean")
+	}
+	if listed != nil && !listed[comp["id"].(string)] {
+		return fmt.Errorf("the component %v is not listed", comp["id"])
+	}
+	return nil
+}
+
+func validPosition(v any) bool {
+	pos, ok := v.(map[string]any)
+	return ok && text(pos["path"]) && integer(pos["line"], 1) && integer(pos["column"], 1) && integer(pos["end_line"], 1) && atoi(pos["end_line"]) >= atoi(pos["line"])
+}
+
+func text(v any) bool {
+	s, ok := v.(string)
+	return ok && s != ""
+}
+
+// integer is whether v is an integer of at least from.
+func integer(v any, from int) bool {
+	n, ok := v.(json.Number)
+	if !ok {
+		return false
+	}
+	i, err := strconv.Atoi(string(n))
+	return err == nil && i >= from
+}
+
+func atoi(v any) int {
+	i, _ := strconv.Atoi(number(v))
+	return i
 }
 
 func decodeObject(data []byte) (map[string]any, error) {
@@ -245,14 +424,20 @@ func compareTarget(leg, target, expect string, before, after *side, evBefore, ev
 	c := &collector{leg: leg, target: target}
 	compareOutcome(c, before, after)
 	compareExpect(c, expect, before, after)
-	switch {
-	case before.report != nil && after.report != nil:
-		compareReports(c, "", before.report, after.report, evBefore, evAfter)
-	case after.report != nil:
-		// The before side wrote no report at this leg: each finding of the
-		// after side is new, a row of its own, unless the before side's
-		// possible run holds it.
-		compareOccurrences(c, "", inventoryOf(nil, evBefore), inventoryOf(normalizeReport(after.report), evAfter))
+	if after.report != nil {
+		var b map[string]any
+		if before.report != nil {
+			b = normalizeReport(before.report)
+		}
+		a := normalizeReport(after.report)
+		invAfter := inventoryOf(a, evAfter)
+		if invAfter.missing != "" {
+			c.add(rowHeadEvidence, classMissing, "", invAfter.missing)
+		}
+		compareOccurrences(c, "", inventoryOf(b, evBefore), invAfter)
+		if b != nil {
+			compareMembers(c, "", b, a)
+		}
 	}
 	compareAnalyzers(c, leg, before, after)
 	compareSARIF(c, before, after)
@@ -379,12 +564,11 @@ func compareReportExpected(c *collector, before, after *side) {
 
 // compareAnalyzers compares each analyzer's own report the two sides kept. No
 // other run holds an analyzer's own findings, so at a leg that withholds or
-// omits, a finding only the after side's report holds is unresolved.
+// omits, a finding only the after side's report holds is unresolved; the
+// published report's evidence row covers what they withhold.
 func compareAnalyzers(c *collector, leg string, before, after *side) {
-	none := &evidence{leg: leg}
-	if leg != legPossible {
-		none.incomplete = "an analyzer's own report is read at no other leg"
-	}
+	const why = "an analyzer's own report is read at no other leg"
+	none := &evidence{leg: leg, floorWhy: why, cappedWhy: why}
 	names := map[string]bool{}
 	for name := range before.analyzers {
 		names[name] = true
@@ -397,7 +581,9 @@ func compareAnalyzers(c *collector, leg string, before, after *side) {
 		a, hasA := after.analyzers[name]
 		switch {
 		case hasB && hasA:
-			compareReports(c, "analyzer "+name+" ", withoutConformance(b), withoutConformance(a), none, none)
+			b, a = normalizeReport(withoutConformance(b)), normalizeReport(withoutConformance(a))
+			compareOccurrences(c, "analyzer "+name+" ", inventoryOf(b, none), inventoryOf(a, none))
+			compareMembers(c, "analyzer "+name+" ", b, a)
 		case hasB:
 			c.add("analyzer "+name, classMissing, "present", absent)
 		default:
@@ -475,13 +661,11 @@ func memberClass(member string) string {
 	return classChanged
 }
 
-// compareReports rows every difference between two reports, each subject
-// after prefix: their findings as occurrences, each read with its side's
-// evidence, then every other member, a component listing as its entries'
-// members.
-func compareReports(c *collector, prefix string, beforeDoc, afterDoc map[string]any, evBefore, evAfter *evidence) {
-	before, after := normalizeReport(beforeDoc), normalizeReport(afterDoc)
-	compareOccurrences(c, prefix, inventoryOf(before, evBefore), inventoryOf(after, evAfter))
+// compareMembers rows every difference between two normalized reports'
+// members other than their findings, each subject after prefix, a component
+// listing as its entries' members.
+func compareMembers(c *collector, prefix string, before, after map[string]any) {
+	before, after = maps.Clone(before), maps.Clone(after)
 	for _, doc := range []map[string]any{before, after} {
 		delete(doc, "findings")
 		if has(doc, "components") {

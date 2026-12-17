@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -112,16 +113,20 @@ func verdict(in *verdictInput) (problems, missing []string, err error) {
 		return nil, nil, err
 	}
 	problems = append(problems, found...)
+	// Each ledger line must match a row of a measured target: an acceptance
+	// one of any side, an expectation one of prev.
+	matched := map[string]bool{}
 	for _, against := range in.sides {
 		if against == headSide {
 			continue
 		}
-		found, err = checkTSV(in.out, against, ledgers, expected)
+		found, err = checkTSV(in.out, against, ledgers, matched)
 		if err != nil {
 			return nil, nil, err
 		}
 		problems = append(problems, found...)
 	}
+	problems = append(problems, unmatched(ledgers, matched, expected)...)
 	for _, against := range in.sides {
 		if against == headSide {
 			continue
@@ -326,8 +331,8 @@ type ledgers struct {
 // duplicate, or a row of a class nothing accepts.
 func readLedgers(accepted, expect string) (*ledgers, []string, error) {
 	var problems []string
-	read := func(name string) (map[string]string, error) {
-		lines, err := ledgerLines(name)
+	read := func(name string, bound bool) (map[string]string, error) {
+		lines, err := ledgerLines(name, bound)
 		if err != nil {
 			return nil, err
 		}
@@ -343,11 +348,11 @@ func readLedgers(accepted, expect string) (*ledgers, []string, error) {
 		}
 		return held, nil
 	}
-	a, err := read(accepted)
+	a, err := read(accepted, true)
 	if err != nil {
 		return nil, nil, err
 	}
-	e, err := read(expect)
+	e, err := read(expect, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -355,10 +360,10 @@ func readLedgers(accepted, expect string) (*ledgers, []string, error) {
 }
 
 // checkTSV names every row of $OUT/<against>.tsv that is unclassified or
-// blocks, every line of the side's ledger that no row of a measured target
-// matches, and a TSV that is missing or
-// differs from the rows and statuses the outputs and ledgers now give.
-func checkTSV(out, against string, l *ledgers, targets []string) ([]string, error) {
+// blocks, and a TSV that is missing or differs from the rows and statuses
+// the outputs and ledgers now give. It marks in matched each ledger line a
+// row took its status from.
+func checkTSV(out, against string, l *ledgers, matched map[string]bool) ([]string, error) {
 	name := filepath.Join(out, against+".tsv")
 	held, err := readTSV(name)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -374,10 +379,14 @@ func checkTSV(out, against string, l *ledgers, targets []string) ([]string, erro
 	reconcile(rows, against, l.accepted, l.expected)
 	var problems []string
 	now := make([]string, len(rows))
-	matched := map[string]bool{}
 	for i := range rows {
 		now[i] = rows[i].line()
-		matched[rows[i].identity()] = true
+		switch rows[i].Status {
+		case statusAccepted:
+			matched["accepted\t"+rows[i].accepted()] = true
+		case statusExpected:
+			matched["expected\t"+rows[i].identity()] = true
+		}
 		switch {
 		case !slices.Contains(knownClasses, rows[i].Class):
 			problems = append(problems, fmt.Sprintf("%s: unclassified row %q", against, now[i]))
@@ -385,22 +394,27 @@ func checkTSV(out, against string, l *ledgers, targets []string) ([]string, erro
 			problems = append(problems, fmt.Sprintf("%s: blocking row %q", against, now[i]))
 		}
 	}
-	// The accepted rows are the head's cumulative change against the trio,
-	// and the expected rows its change against the previous tag, so each
-	// ledger must match only its own side's rows, of the targets measured.
-	ledger := l.accepted
-	if against != trioSide {
-		ledger = l.expected
-	}
-	for id := range ledger {
-		if target := strings.Split(id, "\t")[1]; !matched[id] && slices.Contains(targets, target) {
-			problems = append(problems, fmt.Sprintf("%s: the ledger line %q matches no row", against, id))
-		}
-	}
 	if !slices.Equal(held, now) {
 		problems = append(problems, fmt.Sprintf("%s holds %d rows and the outputs now give %d, or other statuses: rerun diff", name, len(held), len(now)))
 	}
 	return problems, nil
+}
+
+// unmatched names each ledger line of a target of targets that no row took
+// its status from, as checkTSV marked them in matched.
+func unmatched(l *ledgers, matched map[string]bool, targets []string) []string {
+	var problems []string
+	for _, ledger := range []struct {
+		name string
+		held map[string]string
+	}{{"accepted", l.accepted}, {"expected", l.expected}} {
+		for _, id := range slices.Sorted(maps.Keys(ledger.held)) {
+			if target := strings.Split(id, "\t")[1]; !matched[ledger.name+"\t"+id] && slices.Contains(targets, target) {
+				problems = append(problems, fmt.Sprintf("the %s line %q matches no row", ledger.name, id))
+			}
+		}
+	}
+	return problems
 }
 
 // readTSV is every row line of a TSV diff wrote, after its header.

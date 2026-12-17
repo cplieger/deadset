@@ -23,7 +23,7 @@ func seedLegs(t *testing.T, legs ...string) (out string, dirs map[string]string)
 			t.Fatal(err)
 		}
 		for _, s := range []string{"trio", "head"} {
-			for _, ext := range []string{"json", "exit"} {
+			for _, ext := range []string{"json", "exit", "identity"} {
 				data, err := os.ReadFile(filepath.Join(base, s+"."+ext))
 				if err != nil {
 					t.Fatal(err)
@@ -68,20 +68,22 @@ func anyRow(rows []row, class, subject string) bool {
 const seededRef = "ts://@example/target/main.ts#LambdaProcessor.spare"
 
 // A finding the trio withheld at a leg, which the trio's possible run
-// publishes, and the head publishes there is raised: nothing clears it,
-// whatever else changed with it. No report lists what it withheld, so the
-// possible run is the only evidence of it.
+// publishes, and the head publishes there is raised: nothing clears it. No
+// report lists what it withheld, so the possible run is the only evidence of
+// it. Under another code and column it is another claim, unresolved beside
+// the withheld one.
 func TestAPublicationAcrossTheMinimumIsRaised(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		head func(d map[string]any)
+		name  string
+		head  func(d map[string]any)
+		class string
 	}{
-		{"at the same confidence", atPossible},
+		{"at the same confidence", atPossible, classRaised},
 		{"with another code and column", func(d map[string]any) {
 			finding(d)["confidence"] = "probable"
 			finding(d)["code"] = "DS1002"
 			obj(finding(d), "position")["column"] = 4
-		}},
+		}, classUnresolved},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legDefaults, legPossible)
@@ -95,8 +97,8 @@ func TestAPublicationAcrossTheMinimumIsRaised(t *testing.T) {
 				t.Fatal(err)
 			}
 			reconcile(rows, trioSide, nil, nil)
-			if !blockingRow(rows, classRaised, seededRef) || anyRow(rows, classNew, seededRef) {
-				t.Fatalf("rows %v, want the publication raised and not new", rows)
+			if !blockingRow(rows, tc.class, seededRef) || anyRow(rows, classNew, seededRef) {
+				t.Fatalf("rows %v, want the publication %s and not new", rows, tc.class)
 			}
 		})
 	}
@@ -152,7 +154,7 @@ func TestAnAppearanceWithNoPossibleRunIsUnresolved(t *testing.T) {
 	editJSON(t, filepath.Join(dirs[legDefaults], "head.json"), func(d map[string]any) {
 		f := cloneObject(finding(d))
 		obj(f, "symbol")["ref"] = "ts://@example/target/main.ts#LambdaProcessor.other"
-		d["findings"] = append(d["findings"].([]any), f)
+		publish(d, finding(d), f)
 	})
 	rows, err := compareOut(out, "trio")
 	if err != nil {
@@ -164,9 +166,10 @@ func TestAnAppearanceWithNoPossibleRunIsUnresolved(t *testing.T) {
 	}
 }
 
-// A finding whose confidence rose while its code and column changed is one
-// raised finding, not a lost finding beside a new one.
-func TestARaiseUnderAnotherCodeIsRaised(t *testing.T) {
+// A finding whose confidence rose while its code and column changed is
+// another claim: the old one departs, and the new one is unresolved beside
+// the trio's lower record, never new.
+func TestARaiseUnderAnotherCodeIsNeverNew(t *testing.T) {
 	out, dirs := seedLegs(t, legPossible)
 	editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), atPossible)
 	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) {
@@ -179,8 +182,8 @@ func TestARaiseUnderAnotherCodeIsRaised(t *testing.T) {
 		t.Fatal(err)
 	}
 	reconcile(rows, trioSide, nil, nil)
-	if !blockingRow(rows, classRaised, seededRef) || anyRow(rows, classNew, seededRef) || anyRow(rows, classLostTrue, seededRef) {
-		t.Fatalf("rows %v, want one raised finding", rows)
+	if !blockingRow(rows, classUnresolved, seededRef) || anyRow(rows, classNew, seededRef) || !anyRow(rows, classLostTrue, seededRef) {
+		t.Fatalf("rows %v, want a departure and an unresolved arrival", rows)
 	}
 }
 
@@ -191,21 +194,23 @@ func two(c3, c5 string, lines ...int) func(d map[string]any) {
 		a, b := cloneObject(finding(d)), cloneObject(finding(d))
 		a["confidence"], b["confidence"] = c3, c5
 		obj(a, "position")["line"], obj(b, "position")["line"] = lines[0], lines[1]
-		d["findings"] = []any{a, b}
+		publish(d, a, b)
 	}
 }
 
-// Two findings of one declaration that no position pairs are unresolved
-// where some pairing of them raises a confidence; where every pairing lowers
-// one, they are one lost row, and no finding of them is new.
-func TestFindingsNoPositionPairsAreJudgedAsAGroup(t *testing.T) {
+// Two findings of one declaration at other positions are other claims: each
+// old one departs, and each arrival ranked above the trio's lowest record is
+// unresolved, the others new.
+func TestFindingsAtOtherPositionsAreOtherClaims(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		before, after func(d map[string]any)
-		class         string
+		want          []string
 	}{
-		{"a raise is possible", two("certain", "possible", 3, 5), two("possible", "certain", 4, 6), classUnresolved},
-		{"every pairing lowers", two("certain", "certain", 3, 5), two("possible", "possible", 4, 6), classLostTrue},
+		{"a raise is possible", two("certain", "possible", 3, 5), two("possible", "certain", 4, 6),
+			[]string{"lost-true 3 vanished", "lost-true 5 vanished", "new 4 appeared", "unresolved 6 appeared"}},
+		{"every pairing lowers", two("certain", "certain", 3, 5), two("possible", "possible", 4, 6),
+			[]string{"lost-true 3 vanished", "lost-true 5 vanished", "new 4 appeared", "new 6 appeared"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legPossible)
@@ -215,8 +220,16 @@ func TestFindingsNoPositionPairsAreJudgedAsAGroup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !anyRow(rows, tc.class, seededRef) || anyRow(rows, classNew, seededRef) {
-				t.Fatalf("rows %v, want one %s group and no new finding", rows, tc.class)
+			var got []string
+			for _, r := range rows {
+				if strings.HasPrefix(r.Subject, "finding ") {
+					fields := strings.Split(r.Subject, ",")
+					got = append(got, r.Class+" "+fields[6]+" "+r.Subject[strings.LastIndex(r.Subject, " ")+1:])
+				}
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("finding rows %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -256,7 +269,7 @@ func TestAComponentIsComparedByItsMembers(t *testing.T) {
 	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) {
 		f := cloneObject(finding(d))
 		obj(f, "symbol")["ref"] = "ts://@example/target/main.ts#LambdaProcessor.other"
-		d["findings"] = append(d["findings"].([]any), f)
+		publish(d, finding(d), f)
 	})
 	rows, err = compareOut(out, "trio")
 	if err != nil {
@@ -280,6 +293,7 @@ func TestASavedReportPublishedAcrossTheMinimumIsRaised(t *testing.T) {
 			if err := copyTree(t.Context(), filepath.Join("testdata", "replay", "promotion"), out); err != nil {
 				t.Fatal(err)
 			}
+			identify(t, out)
 			data, err := os.ReadFile(filepath.Join(out, legPossible, target, "head.json"))
 			if err != nil {
 				t.Fatal(err)
@@ -324,7 +338,7 @@ func diffRows(t *testing.T, out string, accepted map[string]string) []row {
 func part(d map[string]any, name string, line int, confidence string) map[string]any {
 	f := cloneObject(finding(d))
 	obj(f, "symbol")["name"] = name
-	obj(f, "position")["line"] = line
+	obj(f, "position")["line"], obj(f, "position")["end_line"] = line, line+2
 	f["confidence"] = confidence
 	return f
 }
@@ -339,17 +353,16 @@ func publish(d map[string]any, findings ...map[string]any) {
 	obj(d, "totals")["findings"] = len(findings)
 }
 
-// A finding the head reports under another ref is the same finding where it
-// is reported at the same place, so a raise under a new ref is raised. Where
-// it is reported elsewhere in the file, nothing tells it from a new finding,
-// and the raise is unresolved: never a new finding beside a lost one.
+// A finding the head reports under another ref is another claim, at the
+// same place or elsewhere: its raise is unresolved beside the trio's lower
+// record, never a new finding beside a lost one.
 func TestARaiseUnderAnotherRefIsNeverNew(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		line  int
 		class string
 	}{
-		{"at the same place", 16, classRaised},
+		{"at the same place", 16, classUnresolved},
 		{"elsewhere in the file", 40, classUnresolved},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -357,7 +370,7 @@ func TestARaiseUnderAnotherRefIsNeverNew(t *testing.T) {
 			editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), func(d map[string]any) { finding(d)["confidence"] = "probable" })
 			editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) {
 				obj(finding(d), "symbol")["ref"] = otherRef
-				obj(finding(d), "position")["line"] = tc.line
+				obj(finding(d), "position")["line"], obj(finding(d), "position")["end_line"] = tc.line, tc.line+2
 			})
 			rows := diffRows(t, out, nil)
 			if !blockingRow(rows, tc.class, otherRef) || anyRow(rows, classNew, "LambdaProcessor") {
@@ -368,19 +381,21 @@ func TestARaiseUnderAnotherRefIsNeverNew(t *testing.T) {
 }
 
 // Two parts of one declaration share its ref and differ in name and
-// position. Parts that swap positions and confidences are each raised or
-// lowered, never two pairs whose names changed.
-func TestPartsThatSwapConfidencesAreRaised(t *testing.T) {
+// position. Parts that swap positions are other claims: part a's arrival
+// above the trio's lowest record is unresolved, never two renamed pairs.
+func TestPartsThatSwapPlacesAreOtherClaims(t *testing.T) {
 	out, dirs := seedLegs(t, legPossible)
 	editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), func(d map[string]any) {
 		publish(d, part(d, "a", 16, "probable"), part(d, "b", 20, "certain"))
 	})
+	var a map[string]any
 	editJSON(t, filepath.Join(dirs[legPossible], "head.json"), func(d map[string]any) {
-		publish(d, part(d, "b", 16, "probable"), part(d, "a", 20, "certain"))
+		a = part(d, "a", 20, "certain")
+		publish(d, part(d, "b", 16, "probable"), a)
 	})
 	rows := diffRows(t, out, nil)
-	if !blockingRow(rows, classRaised, seededRef) && !blockingRow(rows, classUnresolved, seededRef) {
-		t.Fatalf("rows %v, want part a raised", rows)
+	if !exact(rows, legPossible, keyed(a, "appeared"), classUnresolved) {
+		t.Fatalf("rows %v, want part a's arrival unresolved", rows)
 	}
 }
 
@@ -393,7 +408,7 @@ func capLegs(t *testing.T, trio, head func(d map[string]any)) string {
 	both := func(d map[string]any) {
 		o := cloneObject(finding(d))
 		obj(o, "symbol")["ref"] = otherRef
-		obj(o, "position")["line"] = 30
+		obj(o, "position")["line"], obj(o, "position")["end_line"] = 30, 32
 		o["confidence"] = "probable"
 		publish(d, finding(d), o)
 	}
@@ -415,7 +430,7 @@ func capLegs(t *testing.T, trio, head func(d map[string]any)) string {
 
 // A cap row is the same finding at the same confidence the other side's cap
 // left out. A head whose cap keeps the other finding at a higher confidence
-// than the trio's uncapped run gave it has raised it.
+// than its own uncapped run gives it disagrees with that run: no cap row.
 func TestACapRowNeedsTheFindingTheCapLeftOut(t *testing.T) {
 	out := capLegs(t, func(d map[string]any) { d["findings"] = d["findings"].([]any)[:1] }, func(d map[string]any) {
 		o := d["findings"].([]any)[1].(map[string]any)
@@ -423,8 +438,8 @@ func TestACapRowNeedsTheFindingTheCapLeftOut(t *testing.T) {
 		d["findings"] = []any{o}
 	})
 	rows := diffRows(t, out, nil)
-	if !blockingRow(rows, classRaised, otherRef) {
-		t.Fatalf("rows %v, want the other finding raised at cap1", rows)
+	if !blockingRow(rows, classUnresolved, otherRef) || !exact(rows, legCap1, "findings publication evidence", classUnresolved) || anyRow(rows, classChanged, otherRef) {
+		t.Fatalf("rows %v, want the other finding unresolved at cap1", rows)
 	}
 }
 
@@ -549,7 +564,7 @@ func TestAnAcceptedNewFindingAcceptsNoOtherFinding(t *testing.T) {
 	ledger := map[string]string{}
 	for _, r := range diffRows(t, out, nil) {
 		if r.Class == classNew {
-			ledger[r.identity()] = "x was adjudicated dead"
+			ledger[r.accepted()] = "x was adjudicated dead"
 		}
 	}
 	if len(ledger) != 1 {
@@ -563,10 +578,10 @@ func TestAnAcceptedNewFindingAcceptsNoOtherFinding(t *testing.T) {
 	}
 }
 
-// A head publishing more findings of one part than the trio, where no
-// position tells which are new, is unresolved: no row stands for a new
-// finding no one can name.
-func TestMoreFindingsOfOnePartThanPositionsTellAreUnresolved(t *testing.T) {
+// Each position of a part is its own claim: a head publishing three findings
+// of a part at other positions than the trio's two gives two departures and
+// three arrivals, none ranked above the trio's.
+func TestEachPositionOfAPartIsItsOwnClaim(t *testing.T) {
 	out, dirs := seedLegs(t, legPossible)
 	name := "LambdaProcessor.spare"
 	editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), func(d map[string]any) {
@@ -576,8 +591,12 @@ func TestMoreFindingsOfOnePartThanPositionsTellAreUnresolved(t *testing.T) {
 		publish(d, part(d, name, 11, "probable"), part(d, name, 21, "probable"), part(d, name, 31, "probable"))
 	})
 	rows := diffRows(t, out, nil)
-	if !blockingRow(rows, classUnresolved, seededRef) || anyRow(rows, classNew, seededRef) {
-		t.Fatalf("rows %v, want the part unresolved", rows)
+	count := map[string]int{}
+	for _, r := range rows {
+		count[r.Class]++
+	}
+	if count[classLostTrue] != 2 || count[classNew] != 3 || count[classUnresolved] != 0 {
+		t.Fatalf("rows %v, want two departures and three new arrivals", rows)
 	}
 }
 
@@ -590,7 +609,7 @@ func TestAnOrderChangeBesideAnEditIsARow(t *testing.T) {
 		for i, ref := range []string{seededRef, otherRef, "ts://@example/target/main.ts#LambdaProcessor.third"} {
 			f := cloneObject(finding(d))
 			obj(f, "symbol")["ref"] = ref
-			obj(f, "position")["line"] = 10 * (i + 1)
+			obj(f, "position")["line"], obj(f, "position")["end_line"] = 10*(i+1), 10*(i+1)+2
 			out = append(out, f)
 		}
 		return out
