@@ -386,8 +386,9 @@ func TestEachIdenticalRowNeedsItsOwnLedgerLine(t *testing.T) {
 	}
 }
 
-// A report where the before side published none gives each of its findings
-// a new row, so each needs its own adjudication.
+// A report where the before side answered no leg gives each of its findings
+// a new row, a finding twice two rows numbered apart, so each needs its own
+// adjudication.
 func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
 	out, dir := seed(t)
 	for _, ext := range []string{"json", "sarif"} {
@@ -396,12 +397,25 @@ func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
 		}
 	}
 	write(t, filepath.Join(dir, "trio.exit"), "3\n")
+	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {
+		other := cloneObject(finding(d))
+		obj(other, "symbol")["ref"] = "ts://@example/target/main.ts#LambdaProcessor.other"
+		d["findings"] = []any{finding(d), other, cloneObject(finding(d))}
+	})
 	rows, err := compareOut(out, "trio")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rows, func(r row) bool { return r.Class == classNew && strings.HasPrefix(r.Subject, "finding ") }) {
-		t.Fatalf("no new finding row among %v", rows)
+	var got []string
+	for _, r := range rows {
+		if strings.HasPrefix(r.Subject, "finding ") {
+			member, _, _ := strings.Cut(r.Subject[strings.Index(r.Subject, "#")+1:], `"`)
+			got = append(got, fmt.Sprintf("%s %s %d", r.Class, member, r.N))
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"new LambdaProcessor.other 1", "new LambdaProcessor.spare 1", "new LambdaProcessor.spare 2"}; !slices.Equal(got, want) {
+		t.Fatalf("finding rows %v, want %v", got, want)
 	}
 }
 

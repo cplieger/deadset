@@ -55,8 +55,8 @@ func agrees(output string) bool {
 	return strings.HasPrefix(last, "report-diff check: trio sha256:") && strings.HasSuffix(last, ", 0 problems")
 }
 
-// report-diff.py --check, which pairs no finding, agrees with the rows of
-// every seeded case and of a publication across the minimum.
+// report-diff.py --check, which rebuilds each side's inventory on its own,
+// agrees with the rows of every seeded case.
 func TestTheCrossCheckAgreesWithTheRows(t *testing.T) {
 	for _, tc := range seededCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestTheCrossCheckNamesAWrongRow(t *testing.T) {
 	}{
 		{"a raise written as a change", func(t *testing.T) string {
 			return seedCase(t, "raised confidence", seededEdit(t, "raised confidence"))
-		}, retag(classRaised, classChanged), "a raised confidence has no raised row"},
+		}, retag(classRaised, classChanged), "no raised or unresolved row"},
 		{"a promotion written as new", func(t *testing.T) string {
 			out, dirs := seedLegs(t, legDefaults, legPossible)
 			editJSON(t, filepath.Join(dirs[legDefaults], "trio.json"), func(d map[string]any) { atPossible(d); withhold(d) })
@@ -104,7 +104,7 @@ func TestTheCrossCheckNamesAWrongRow(t *testing.T) {
 			}
 			editJSON(t, filepath.Join(dirs[legDefaults], "head.json"), atPossible)
 			return out
-		}, retag(classRaised, classNew), "no raised row names it"},
+		}, retag(classRaised, classNew), "no raised or unresolved row"},
 		{"a difference with no row", func(t *testing.T) string {
 			return seedCase(t, "severity", seededEdit(t, "severity"))
 		}, func(rows []row) []row {
@@ -114,8 +114,8 @@ func TestTheCrossCheckNamesAWrongRow(t *testing.T) {
 			out, _ := seedLegs(t, legDefaults, legPossible)
 			return out
 		}, func(rows []row) []row {
-			return append(rows, row{Leg: legDefaults, Target: "seeded/target", Subject: `finding ["ts://x#y","DS1002","x.ts"] appeared`, N: 1, Class: classNew})
-		}, "names no published declaration"},
+			return append(rows, row{Leg: legDefaults, Target: "seeded/target", Subject: `finding ["ts","ts://x#y","function","y","DS1002","x.ts",1,1] appeared`, N: 1, Class: classNew})
+		}, "names no finding of either side"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := tc.seed(t)
@@ -158,6 +158,62 @@ func TestAVerdictTakesOnlyTheCrossCheckOfItsTSV(t *testing.T) {
 			}
 			if (len(problems) == 0) != tc.pass {
 				t.Fatalf("problems %v, want pass %v", problems, tc.pass)
+			}
+		})
+	}
+}
+
+// The cross-check holds each event to the finding it is about: a raise pays
+// for no new finding beside it, a cap row stands for no new finding, and a
+// generic change stands for no raise of one of two findings of one part.
+func TestTheCrossCheckNamesAnEventTheRowsLeaveOut(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		trio, head func(d map[string]any)
+		tamper     func([]row) []row
+	}{
+		{"a raise beside a new part", func(d map[string]any) { finding(d)["confidence"] = "probable" }, func(d map[string]any) {
+			publish(d, finding(d), part(d, "g", 30, "certain"))
+		}, func(rows []row) []row {
+			return slices.DeleteFunc(rows, func(r row) bool { return r.Class == classNew })
+		}},
+		{"a new finding written as a cap row", func(map[string]any) {}, func(d map[string]any) {
+			o := cloneObject(finding(d))
+			obj(o, "symbol")["ref"] = otherRef
+			obj(o, "position")["line"] = 30
+			publish(d, finding(d), o)
+		}, func(rows []row) []row {
+			for i := range rows {
+				if rows[i].Class == classNew {
+					rows[i].Class = classChanged
+					rows[i].Subject = strings.TrimSuffix(rows[i].Subject, " appeared") + " cap"
+				}
+			}
+			return rows
+		}},
+		{"a raise of one of two findings of a part written as a change", func(d map[string]any) {
+			publish(d, part(d, "LambdaProcessor.spare", 16, "probable"), part(d, "LambdaProcessor.spare", 20, "certain"))
+		}, func(d map[string]any) {
+			publish(d, part(d, "LambdaProcessor.spare", 16, "certain"), part(d, "LambdaProcessor.spare", 21, "certain"))
+		}, func(rows []row) []row {
+			for i := range rows {
+				if rows[i].Class == classRaised {
+					rows[i].Class = classChanged
+				}
+			}
+			return rows
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, dirs := seedLegs(t, legPossible)
+			editJSON(t, filepath.Join(dirs[legPossible], "trio.json"), tc.trio)
+			editJSON(t, filepath.Join(dirs[legPossible], "head.json"), tc.head)
+			rows, err := compareOut(out, "trio")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := crossCheck(t, out, tc.tamper(rows)); agrees(got) {
+				t.Fatalf("report-diff.py --check agrees with the tampered rows:\n%s", got)
 			}
 		})
 	}

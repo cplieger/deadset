@@ -92,7 +92,7 @@ func readSide(dir, name string) (*side, bool, error) {
 	}
 	s := &side{exit: strings.TrimSpace(string(exit))}
 	if data, err := os.ReadFile(filepath.Join(dir, name+".json")); err == nil {
-		s.report, s.reportErr = decodeObject(data)
+		s.report, s.reportErr = decodeReport(data)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, false, err
 	}
@@ -133,7 +133,7 @@ func readExtras(s *side, dir, name string) error {
 		if err != nil {
 			return err
 		}
-		doc, err := decodeObject(data)
+		doc, err := decodeReport(data)
 		if err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
@@ -166,6 +166,31 @@ func decodeValue(data []byte) (any, error) {
 		return nil, errors.New("trailing data after the document")
 	}
 	return v, nil
+}
+
+// decodeReport decodes a report whose findings are an array of objects, the
+// shape every reading of it relies on. A report without totals counts
+// nothing, so it tells nothing of what it withheld or omitted.
+func decodeReport(data []byte) (map[string]any, error) {
+	doc, err := decodeObject(data)
+	if err != nil {
+		return nil, err
+	}
+	list, ok := doc["findings"].([]any)
+	if !ok {
+		return nil, errors.New("findings is not an array")
+	}
+	for i, f := range list {
+		if _, ok := f.(map[string]any); !ok {
+			return nil, fmt.Errorf("findings[%d] is not an object", i)
+		}
+	}
+	if totals, ok := doc["totals"]; ok {
+		if _, ok := totals.(map[string]any); !ok {
+			return nil, errors.New("totals is not an object")
+		}
+	}
+	return doc, nil
 }
 
 func decodeObject(data []byte) (map[string]any, error) {
@@ -224,9 +249,10 @@ func compareTarget(leg, target, expect string, before, after *side, evBefore, ev
 	case before.report != nil && after.report != nil:
 		compareReports(c, "", before.report, after.report, evBefore, evAfter)
 	case after.report != nil:
-		// The before side published no report, at this leg or any, so
-		// every finding of the after side is new, each a row of its own.
-		compareOccurrences(c, "", nil, objects(normalizeReport(after.report)["findings"]), nil, nil)
+		// The before side wrote no report at this leg: each finding of the
+		// after side is new, a row of its own, unless the before side's
+		// possible run holds it.
+		compareOccurrences(c, "", inventoryOf(nil, evBefore), inventoryOf(normalizeReport(after.report), evAfter))
 	}
 	compareAnalyzers(c, leg, before, after)
 	compareSARIF(c, before, after)
@@ -355,9 +381,9 @@ func compareReportExpected(c *collector, before, after *side) {
 // other run holds an analyzer's own findings, so at a leg that withholds or
 // omits, a finding only the after side's report holds is unresolved.
 func compareAnalyzers(c *collector, leg string, before, after *side) {
-	var none *evidence
+	none := &evidence{leg: leg}
 	if leg != legPossible {
-		none = &evidence{floor: &inventory{incomplete: "an analyzer's own report has no run at the possible leg"}}
+		none.incomplete = "an analyzer's own report is read at no other leg"
 	}
 	names := map[string]bool{}
 	for name := range before.analyzers {
@@ -450,14 +476,18 @@ func memberClass(member string) string {
 }
 
 // compareReports rows every difference between two reports, each subject
-// after prefix: their findings as occurrences, with each component as its
-// members, then every other member.
+// after prefix: their findings as occurrences, each read with its side's
+// evidence, then every other member, a component listing as its entries'
+// members.
 func compareReports(c *collector, prefix string, beforeDoc, afterDoc map[string]any, evBefore, evAfter *evidence) {
 	before, after := normalizeReport(beforeDoc), normalizeReport(afterDoc)
-	componentsAsMembers(before, after)
-	compareOccurrences(c, prefix, objects(before["findings"]), objects(after["findings"]), evBefore, evAfter)
-	delete(before, "findings")
-	delete(after, "findings")
+	compareOccurrences(c, prefix, inventoryOf(before, evBefore), inventoryOf(after, evAfter))
+	for _, doc := range []map[string]any{before, after} {
+		delete(doc, "findings")
+		if has(doc, "components") {
+			doc["components"] = listingMembers(doc["components"])
+		}
+	}
 	for _, member := range unionKeys(before, after) {
 		diffValue(c, prefix+"report."+member, memberClass(member), before[member], after[member], has(before, member), has(after, member))
 	}

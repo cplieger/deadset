@@ -412,14 +412,14 @@ func readTSV(name string) ([]string, error) {
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 1<<20), 1<<24)
-	var lines []string
-	for n := 1; scanner.Scan(); n++ {
-		if n == 1 {
-			if scanner.Text() != tsvHeader {
-				return nil, fmt.Errorf("%s: the first line is not the header", name)
-			}
-			continue
+	if !scanner.Scan() || scanner.Text() != tsvHeader {
+		if err := scanner.Err(); err != nil {
+			return nil, err
 		}
+		return nil, fmt.Errorf("%s: the first line is not the header, so diff did not finish", name)
+	}
+	var lines []string
+	for scanner.Scan() {
 		lines = append(lines, scanner.Text())
 	}
 	return lines, scanner.Err()

@@ -140,9 +140,12 @@ jobs:
         if: matrix.set != 'fleet'
         run: |
           set -euo pipefail
-          go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv"
+          # diff exits 1 where a row blocks. verdict computes every row again and
+          # refuses a TSV diff did not finish, so each step below runs whatever
+          # the one before it found, and verdict alone decides.
+          go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv" || true
           go run ./tools/measure diff --out "$OUT" --against prev --accepted tools/measure/accepted.tsv \
-            --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv"
+            --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv" || true
           # verdict judges each check by its last line, which names the TSV it read.
           for side in trio prev; do
             python3 -I tools/measure/report-diff.py --check "$OUT" --against "$side" > "$OUT/report-diff.$side.txt" || true
@@ -258,9 +261,12 @@ jobs:
       - name: Compare
         run: |
           set -euo pipefail
-          go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv"
+          # diff exits 1 where a row blocks. verdict computes every row again and
+          # refuses a TSV diff did not finish, so each step below runs whatever
+          # the one before it found, and verdict alone decides.
+          go run ./tools/measure diff --out "$OUT" --against trio --accepted tools/measure/accepted.tsv > "$OUT/trio.tsv" || true
           go run ./tools/measure diff --out "$OUT" --against prev --accepted tools/measure/accepted.tsv \
-            --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv"
+            --expect tools/measure/expect-prev.tsv > "$OUT/prev.tsv" || true
           # verdict judges each check by its last line, which names the TSV it read.
           for side in trio prev; do
             python3 -I tools/measure/report-diff.py --check "$OUT" --against "$side" > "$OUT/report-diff.$side.txt" || true
