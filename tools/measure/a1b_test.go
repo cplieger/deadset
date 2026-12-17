@@ -468,8 +468,8 @@ func TestAnAcceptanceHoldsForItsInputOnly(t *testing.T) {
 }
 
 // A head whose possible run refused leaves its defaults run's withheld
-// findings untold: one missing row names it, which blocks until an
-// acceptance on the same input names it too.
+// findings untold: one missing row names it, the verdict fails on it by
+// name, and it blocks until an acceptance on the same input names it too.
 func TestMissingHeadEvidenceIsARowThatBlocks(t *testing.T) {
 	out, dirs := seedLegs(t, legDefaults, legPossible)
 	refuse(t, dirs[legPossible], "head", "3")
@@ -477,6 +477,25 @@ func TestMissingHeadEvidenceIsARowThatBlocks(t *testing.T) {
 	rows := diffRows(t, out, nil)
 	if !blockingRow(rows, classMissing, "findings head evidence") {
 		t.Fatalf("rows %v, want the head evidence row blocking", rows)
+	}
+	f, err := os.Create(filepath.Join(out, "trio.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeTSV(f, rows); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	problems, err := checkTSV(out, trioSide, &ledgers{}, map[string]bool{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(problems, func(p string) bool {
+		return strings.HasPrefix(p, "trio: blocking row ") && strings.Contains(p, "findings head evidence")
+	}) {
+		t.Errorf("verdict problems %q, want the head evidence row named", problems)
 	}
 	var evidence []row
 	for _, r := range rows {
