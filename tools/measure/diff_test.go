@@ -399,6 +399,34 @@ func TestAReportAfterARefusalRowsEachFinding(t *testing.T) {
 	}
 }
 
+// Each form a finding row takes, numbered, moved between sections or after a
+// side that published no report, matches its shared lines both ways.
+func TestSharedLinesAndEveryFindingRowFormMatch(t *testing.T) {
+	k := `["DS1002","go://m#f","f","f.go",1,6]`
+	shared := []string{
+		"defaults\tt\tnew\tfindings " + k + "\t\t\"certain\"",
+		"defaults\tt\tnew\tfindings " + k + "\t\t\"certain\"",
+		"defaults\tm\tnew\tfindings " + k + "\t\t\"possible\"",
+		"defaults\tm\tgone\twithheld " + k + "\t\"possible\"\t",
+		"defaults\tr\tmissing\ttrio\t\t",
+	}
+	rows := []row{
+		{Leg: "defaults", Target: "t", Subject: "findings " + k, Class: classNew},
+		{Leg: "defaults", Target: "t", Subject: "findings " + k + " #2", Class: classNew},
+		{Leg: "defaults", Target: "m", Subject: "findings " + k + " section", Class: classRaised},
+		{Leg: "defaults", Target: "r", Subject: "findings " + k, Class: classNew},
+	}
+	if problems := sharedAgainstRows(shared, rows); len(problems) != 0 {
+		t.Fatalf("problems %v, want none", problems)
+	}
+	if problems := sharedAgainstRows(shared[:1], rows[:2]); len(problems) != 0 {
+		t.Fatalf("one shared line for two numbered rows: problems %v, want none", problems)
+	}
+	if problems := sharedAgainstRows(nil, rows[2:3]); len(problems) != 1 {
+		t.Fatalf("a moved row with no shared line: problems %v, want one", problems)
+	}
+}
+
 func TestSharedRowsMatchTheFullComparison(t *testing.T) {
 	out, dir := seed(t)
 	editJSON(t, filepath.Join(dir, "head.json"), func(d map[string]any) {

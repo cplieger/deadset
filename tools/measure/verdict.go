@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -461,20 +462,33 @@ func checkShared(out string) ([]string, error) {
 	return append(problems, sharedAgainstRows(ours, rows)...), nil
 }
 
+// occurrence is the number a repeated row carries at the end of its subject.
+var occurrence = regexp.MustCompile(` #[0-9]+$`)
+
 // sharedAgainstRows names every shared finding line no full-comparison row of
 // its leg and target names, and every full-comparison row of a published
-// report adding, losing or raising a finding that no shared line names.
+// report adding, losing or raising a finding that no shared line names. A
+// withheld line is also named by the row of a finding that moved between the
+// sections, and a target whose reference side published no report has only
+// its missing line, so its rows need none.
 func sharedAgainstRows(shared []string, rows []row) []string {
 	var problems []string
 	named := func(leg, target, key string) bool {
+		moved := ""
+		if rest, ok := strings.CutPrefix(key, "withheld "); ok {
+			moved = "findings " + rest + " section"
+		}
 		return slices.ContainsFunc(rows, func(r row) bool {
-			return r.Leg == leg && r.Target == target && (r.Subject == key || strings.HasPrefix(r.Subject, key+" "))
+			return r.Leg == leg && r.Target == target && (r.Subject == key || strings.HasPrefix(r.Subject, key+" ") ||
+				moved != "" && (r.Subject == moved || strings.HasPrefix(r.Subject, moved+" ")))
 		})
 	}
 	keys := map[string]bool{}
+	unanswered := map[string]bool{}
 	for _, line := range shared {
 		cols := strings.Split(line, "\t")
 		if cols[2] == classMissing {
+			unanswered[strings.Join(cols[:2], "\t")] = true
 			continue
 		}
 		keys[strings.Join(cols[:2], "\t")+"\t"+cols[3]] = true
@@ -484,10 +498,11 @@ func sharedAgainstRows(shared []string, rows []row) []string {
 	}
 	for i := range rows {
 		r := &rows[i]
-		if r.Class != classNew && r.Class != classLostTrue && r.Class != classRaised || strings.HasPrefix(r.Subject, "analyzer ") {
+		if r.Class != classNew && r.Class != classLostTrue && r.Class != classRaised || strings.HasPrefix(r.Subject, "analyzer ") ||
+			unanswered[r.Leg+"\t"+r.Target] {
 			continue
 		}
-		key := strings.TrimSuffix(r.Subject, " confidence")
+		key := strings.TrimSuffix(strings.TrimSuffix(occurrence.ReplaceAllString(r.Subject, ""), " confidence"), " section")
 		if !keys[r.Leg+"\t"+r.Target+"\t"+key] {
 			problems = append(problems, "no shared line for the row: "+r.line())
 		}
