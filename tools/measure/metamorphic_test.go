@@ -133,6 +133,10 @@ func TestTheMetamorphicJudgesCatchCrashesAndSilentLosses(t *testing.T) {
 			map[string]string{"unread": dropped("examples", "certain")},
 			map[string]string{checkUnread: verdictFail},
 		},
+		"a note naming a module directory with no go.mod": {
+			map[string]string{"unread": dropped("missing", "possible")},
+			map[string]string{checkUnread: verdictFail},
+		},
 		"dropping a module and adding what it does not build against": {
 			map[string]string{"unread": dropped("other", "possible")},
 			map[string]string{checkUnread: verdictFail},

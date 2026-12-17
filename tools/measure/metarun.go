@@ -329,24 +329,28 @@ func goModAbove(target, dir string) (string, []byte, error) {
 }
 
 // droppedAllows is whether the rule of a module the run dropped, each named by
-// its directory below target, makes finding f possible: an export of a module
-// a dropped module requires, or any export of the target where a dropped
-// module is the target's root or its go.mod cannot be read.
+// its directory below target, makes Go finding f possible: an export of a
+// module a dropped module requires, or any export where a dropped module's
+// go.mod is in the tree and cannot be read. A note naming a directory with no
+// go.mod allows nothing, and neither does any case the harness cannot check.
 func droppedAllows(target string, dropped []string, f map[string]any) bool {
-	name := fmt.Sprint(field(asObject(f["symbol"]), "name"))
-	if f["confidence"] != confidencePossible || !token.IsExported(name[strings.LastIndex(name, ".")+1:]) {
+	name, _ := field(asObject(f["symbol"]), "name").(string)
+	at, _ := field(asObject(f["position"]), "path").(string)
+	if f["language"] != "go" || at == "" || f["confidence"] != confidencePossible || !token.IsExported(name[strings.LastIndex(name, ".")+1:]) {
 		return false
 	}
-	file := filepath.Join(target, filepath.FromSlash(fmt.Sprint(field(asObject(f["position"]), "path"))))
-	_, data, err := goModAbove(target, filepath.Dir(file))
+	_, data, err := goModAbove(target, filepath.Dir(filepath.Join(target, filepath.FromSlash(at))))
 	if err != nil {
 		return false
 	}
 	declaring := modfile.ModulePath(data)
 	for _, dir := range dropped {
-		gomod, readErr := os.ReadFile(filepath.Join(target, filepath.FromSlash(dir), "go.mod"))
+		gomod, err := os.ReadFile(filepath.Join(target, filepath.FromSlash(dir), "go.mod"))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		parsed, parseErr := modfile.ParseLax("go.mod", gomod, nil)
-		if dir == "." || readErr != nil || parseErr != nil {
+		if err != nil || parseErr != nil {
 			return true
 		}
 		for _, r := range parsed.Require {
