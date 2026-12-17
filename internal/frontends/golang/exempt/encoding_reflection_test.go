@@ -883,8 +883,10 @@ func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 
 // A type passed as a type argument to a generic of a package outside the program
 // whose own imports name a decoder keeps its decoding methods, through the program's
-// own generics, a generic method and a generic type; a generic of a package naming
-// no decoder keeps nothing. A generic function of a destination package keeps what
+// own generics, a generic method and a generic type, and the methods by which it
+// satisfies an interface of that package's import closure, which the generic can
+// read through reflect; a generic of a package naming no decoder keeps nothing, nor
+// does a type with the same method that no such generic receives. A generic function of a destination package keeps what
 // that destination reads of its type argument, and a value of a type parameter's
 // type reaching a destination is a value of each type argument the program gives it.
 func TestEncodingReflectionReadsTheTypeArgumentsADestinationReaches(t *testing.T) {
@@ -905,6 +907,8 @@ func TestEncodingReflectionReadsTheTypeArgumentsADestinationReaches(t *testing.T
 		{typeName: "flexG", want: qualify("example.com/typeargs", "flexG", "UnmarshalJSON")},
 		{typeName: "flexH", want: qualify("example.com/typeargs", "flexH", "UnmarshalJSON")},
 		{typeName: "shadow", want: qualify("example.com/typeargs", "shadow", "Tagged")},
+		{typeName: "id", want: qualify("example.com/typeargs", "id", "Range")},
+		{typeName: "bound", want: nil},
 	} {
 		t.Run(test.typeName, func(t *testing.T) {
 			if got := membersOf(refs, test.typeName); !slices.Equal(got, test.want) {
@@ -1007,6 +1011,59 @@ func TestEncodingReflectionFollowsAValueIntoAnInterfaceTypedField(t *testing.T) 
 			if got := membersOf(refs, test.typeName); !slices.Equal(got, test.want) {
 				t.Errorf("EncodingReflectionDetector(encoding-reflection-interface-field-flow.txtar) retained, for %s stored through %s,\ngot  %v\nwant %v",
 					test.typeName, test.how, got, test.want)
+			}
+		})
+	}
+}
+
+// A value a method takes as any and forwards to a generic function of the program,
+// whose type parameter is then any, reaches the interface-typed field the generic
+// stores the parameter in, as the generic's own type argument does. One forwarded the
+// same way into a struct nothing encodes reaches no encoder.
+func TestEncodingReflectionFollowsAValueForwardedThroughATypeParameter(t *testing.T) {
+	t.Parallel()
+	refs := retainedRefs(t, analysisOf(t, "encoding-reflection-type-parameter-forward.txtar", Options{}), vocab.EncodingReflection)
+
+	for _, test := range []struct {
+		how      string
+		typeName string
+		want     []string
+	}{
+		{how: "an any parameter forwarded to a type parameter", typeName: "Forwarded", want: anyFlowRefs("Forwarded", "A")},
+		{how: "the type argument itself", typeName: "Direct", want: anyFlowRefs("Direct", "B")},
+		{how: "a struct nothing encodes", typeName: "Unsent"},
+	} {
+		t.Run(strings.ReplaceAll(test.how, " ", "_"), func(t *testing.T) {
+			if got := membersOf(refs, test.typeName); !slices.Equal(got, test.want) {
+				t.Errorf("EncodingReflectionDetector(encoding-reflection-type-parameter-forward.txtar) retained, for %s stored through %s,\ngot  %v\nwant %v",
+					test.typeName, test.how, got, test.want)
+			}
+		})
+	}
+}
+
+// A value of type-parameter type a generic hands to reflection, whose first field it
+// then asserts to an interface, reaches every type the program defines: the
+// arguments its callers pass for the parameter include ones no store records, such
+// as an index of a map of any or the parameter of an inline function literal.
+func TestEncodingReflectionReachesEveryTypeFromATypeParameterValueReflectionHolds(t *testing.T) {
+	t.Parallel()
+	refs := retainedRefs(t, analysisOf(t, "encoding-reflection-type-parameter-reflect.txtar", Options{}), vocab.EncodingReflection)
+
+	for _, test := range []struct {
+		how      string
+		typeName string
+	}{
+		{how: "a direct call", typeName: "inDirect"},
+		{how: "an instantiation taken as a value", typeName: "inValued"},
+		{how: "an index of a map of any", typeName: "inIndexed"},
+		{how: "the any parameter of an inline function literal", typeName: "inClosured"},
+	} {
+		t.Run(strings.ReplaceAll(test.how, " ", "_"), func(t *testing.T) {
+			want := anyFlowRefs(test.typeName, "Name")
+			if got := membersOf(refs, test.typeName); !slices.Equal(got, want) {
+				t.Errorf("EncodingReflectionDetector(encoding-reflection-type-parameter-reflect.txtar) retained, for %s held by the first field of a value passed through %s,\ngot  %v\nwant %v",
+					test.typeName, test.how, got, want)
 			}
 		})
 	}
