@@ -3,7 +3,7 @@ module github.com/cplieger/deadset/v2
 go 1.27.5
 
 require (
-	github.com/cplieger/go/filesafe v1.2.0
+	github.com/cplieger/go/filesafe v1.3.0-dev.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	golang.org/x/mod v0.44.0
 	golang.org/x/sync v0.25.0
