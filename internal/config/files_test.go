@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/go/filesafe"
 )
 
 // isRefusal reports whether err is a configuration the product refuses.
@@ -65,6 +66,29 @@ func TestReadDocuments(t *testing.T) {
 
 	if _, _, err := config.ReadDocuments(t.Context(), target, filepath.Join(elsewhere, "missing.json")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("ReadDocuments(a central configuration that does not exist) = error %v, want one wrapping fs.ErrNotExist", err)
+	}
+}
+
+// An unreadable configuration's error names its file exactly once, as the
+// invocation spelled it, and still wraps the reason.
+func TestReadDocuments_namesTheUnreadableFileOnce(t *testing.T) {
+	t.Parallel()
+
+	const central = "./missing-central.json"
+	_, _, err := config.ReadDocuments(t.Context(), t.TempDir(), central)
+	if !errors.Is(err, fs.ErrNotExist) || strings.Count(err.Error(), "missing-central.json") != 1 || !strings.Contains(err.Error(), central) {
+		t.Errorf("ReadDocuments(central %s, absent) = error %v, want one that wraps fs.ErrNotExist and names %s once", central, err, central)
+	}
+
+	target := t.TempDir()
+	if err := os.Mkdir(filepath.Join(target, config.RepositoryFile), 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	_, _, err = config.ReadDocuments(t.Context(), target, "")
+	if !errors.Is(err, filesafe.ErrNotRegular) || strings.Count(err.Error(), config.RepositoryFile) != 1 ||
+		!strings.Contains(err.Error(), filepath.Join(target, config.RepositoryFile)) {
+		t.Errorf("ReadDocuments(a repository configuration that is a directory) = error %v, want one that wraps filesafe.ErrNotRegular and names %s once",
+			err, filepath.Join(target, config.RepositoryFile))
 	}
 }
 
