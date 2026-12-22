@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
@@ -157,7 +157,7 @@ function projectOf(declarations: readonly Drawn[]): Record<string, string> {
  * else is reported, because every anchor is referenced.
  */
 describe("an unreferenced declaration with no exemption", () => {
-  it("is reported, under the code its place selects", () => {
+  it("is reported, under the code its place selects", async () => {
     const { config } = resolve({
       repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
     });
@@ -166,7 +166,7 @@ describe("an unreferenced declaration with no exemption", () => {
     const client = openEngine({ collectTiming: false });
     const shared: Engine = { ...client, close: () => undefined };
     try {
-      fc.assert(
+      await fc.assert(
         fc.property(fc.array(drawn, { minLength: 1, maxLength: 6 }), (declarations) => {
           const root = writeProject(projectOf(declarations));
           try {

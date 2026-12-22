@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { PATH_EXPRESSION } from "../suppression/records.ts";
@@ -91,13 +91,13 @@ describe("expression", () => {
 
   it.each(PATTERNS.map((source) => [source.slice(0, 60), source]))(
     "answers what RegExp with the u flag answers for every string the Contract holds, and each one-character edit of it: %s",
-    (_, source) => {
+    async (_, source) => {
       const ours = new Expression(source);
       const theirs = new RegExp(source, "u");
       for (const sample of SAMPLES) {
         expect(ours.test(sample), JSON.stringify(sample)).toBe(theirs.test(sample));
       }
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.constantFrom(...SAMPLES),
           fc.nat(),

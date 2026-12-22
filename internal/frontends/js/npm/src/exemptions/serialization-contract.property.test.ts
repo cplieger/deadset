@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../../bin/node-host.ts";
@@ -1886,9 +1886,9 @@ describe("a member serialized when the program runs", () => {
 
   it(
     "is never reported dead in a drawn program",
-    () => {
+    async () => {
       oracleDead = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(oracleUses, (uses) => {
           expect(oracleViolations(uses)).toEqual([]);
         }),

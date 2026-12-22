@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { sha256Hex, utf8Bytes } from "./sha256.ts";
 
@@ -15,16 +15,16 @@ describe("sha256Hex", () => {
     expect(sha256Hex(input)).toBe(digest);
   });
 
-  it("digests the UTF-8 encoding of any string as the platform's SHA-256 does", () => {
-    fc.assert(
+  it("digests the UTF-8 encoding of any string as the platform's SHA-256 does", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "grapheme", maxLength: 200 }), (text) => {
         expect(sha256Hex(text)).toBe(createHash("sha256").update(text, "utf8").digest("hex"));
       }),
     );
   });
 
-  it("digests a message of any length across several blocks as the platform does", () => {
-    fc.assert(
+  it("digests a message of any length across several blocks as the platform does", async () => {
+    await fc.assert(
       fc.property(fc.nat({ max: 300 }), (length) => {
         const text = "x".repeat(length);
         expect(sha256Hex(text)).toBe(createHash("sha256").update(text).digest("hex"));
@@ -34,8 +34,8 @@ describe("sha256Hex", () => {
 });
 
 describe("utf8Bytes", () => {
-  it("encodes every code point as the platform's encoder does", () => {
-    fc.assert(
+  it("encodes every code point as the platform's encoder does", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "grapheme", maxLength: 50 }), (text) => {
         expect(utf8Bytes(text)).toEqual([...Buffer.from(text, "utf8")]);
       }),

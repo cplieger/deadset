@@ -1,5 +1,5 @@
 import { CODE } from "../contract/contract.generated.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../finding.ts";
 import type { Host } from "../host.ts";
@@ -133,8 +133,8 @@ function withheldBy(
 describe("an ignore entry over same-named declarations", () => {
   const reason = "Reached through a generated table.";
 
-  it("naming one code, symbol and path withholds that finding alone", () => {
-    fc.assert(
+  it("naming one code, symbol and path withholds that finding alone", async () => {
+    await fc.assert(
       fc.property(
         declarations.chain((declared) =>
           fc.tuple(fc.constant(declared), fc.integer({ min: 0, max: declared.length - 1 })),
@@ -154,8 +154,8 @@ describe("an ignore entry over same-named declarations", () => {
     );
   });
 
-  it("naming its symbol under another declaration's path withholds nothing", () => {
-    fc.assert(
+  it("naming its symbol under another declaration's path withholds nothing", async () => {
+    await fc.assert(
       fc.property(
         declarations.chain((declared) =>
           fc.tuple(
@@ -177,8 +177,8 @@ describe("an ignore entry over same-named declarations", () => {
     );
   });
 
-  it("naming a symbol with no path is reported and withholds nothing", () => {
-    fc.assert(
+  it("naming a symbol with no path is reported and withholds nothing", async () => {
+    await fc.assert(
       fc.property(
         declarations.chain((declared) =>
           fc.tuple(fc.constant(declared), fc.integer({ min: 0, max: declared.length - 1 })),

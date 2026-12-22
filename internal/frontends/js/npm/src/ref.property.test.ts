@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { analyzeProject } from "../__test-helpers__/projects.ts";
 import { isRef, readPathSegment, renderRef, type Module } from "./ref.ts";
@@ -49,8 +49,8 @@ function above(lines: readonly Above[]): string {
  * what forty draws cost, so another process's load cannot interrupt it.
  */
 describe("the stable symbol reference", () => {
-  it("survives any edit above the declaration, while the position does not", () => {
-    fc.assert(
+  it("survives any edit above the declaration, while the position does not", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom<Above>("blank", "line", "block", "declaration"), {
           maxLength: 12,
@@ -105,8 +105,8 @@ describe("the package component", () => {
   const spelled = (name: string): string =>
     dependency(name).slice("ts://@example/app/package.json#".length, -":dependency".length);
 
-  it("spells every name the grammar accepts, two names apart, and as RFC 3986 encodes it", () => {
-    fc.assert(
+  it("spells every name the grammar accepts, two names apart, and as RFC 3986 encodes it", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: "binary", minLength: 1, maxLength: 12 }),
         fc.string({ unit: "binary", minLength: 1, maxLength: 12 }),
@@ -186,8 +186,8 @@ describe("the path of a scope", () => {
   const spelledPath = (path: string): readonly string[] =>
     renderRef({ package: ".", path }, MODULE).slice("ts://./".length, -"#".length).split("/");
 
-  it("spells every segment as RFC 3986 encodes the bytes outside its set, and reads it back", () => {
-    fc.assert(
+  it("spells every segment as RFC 3986 encodes the bytes outside its set, and reads it back", async () => {
+    await fc.assert(
       fc.property(fc.array(segment, { minLength: 1, maxLength: 4 }), (segments) => {
         const raw = [...segments.slice(0, -1), `${segments.at(-1) ?? ""}.ts`];
         const path = raw.join("/");
@@ -203,7 +203,7 @@ describe("the path of a scope", () => {
     );
   });
 
-  it("keeps two paths apart, a lone surrogate's included, and spells each as a reference", () => {
+  it("keeps two paths apart, a lone surrogate's included, and spells each as a reference", async () => {
     const unit = fc.oneof(
       { weight: 4, arbitrary: fc.string({ unit: "binary", minLength: 1, maxLength: 1 }) },
       fc.integer({ min: 0xd800, max: 0xdfff }).map((code) => String.fromCharCode(code)),
@@ -211,7 +211,7 @@ describe("the path of a scope", () => {
     const name = fc
       .string({ unit, minLength: 1, maxLength: 6 })
       .filter((one) => !one.includes("/"));
-    fc.assert(
+    await fc.assert(
       fc.property(name, name, (one, other) => {
         const ref = renderRef({ package: ".", path: `${one}.ts` }, MODULE);
 
@@ -249,8 +249,8 @@ describe("language namespacing", () => {
    */
   const SHARED: Module = { package: "example.com", path: "app/src/wire.ts" };
 
-  it("keeps identically named symbols of the two languages distinct", () => {
-    fc.assert(
+  it("keeps identically named symbols of the two languages distinct", async () => {
+    await fc.assert(
       fc.property(
         fc.array(identifier, { minLength: 1, maxLength: 2 }),
         fc.option(identifier, { nil: undefined }),

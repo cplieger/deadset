@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
 import { CHUNK_LENGTH, coalesced, jsonChunks } from "./json-chunks.ts";
@@ -20,8 +20,8 @@ function largeDocument(length: number): { findings: Record<string, unknown>[] } 
 }
 
 describe("a document written in pieces", () => {
-  it("joins back to the document JSON.stringify writes, for any plain value", () => {
-    fc.assert(
+  it("joins back to the document JSON.stringify writes, for any plain value", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), fc.integer({ min: 0, max: 4 }), (value, indent) => {
         expect([...jsonChunks(value, indent)].join("")).toBe(
           `${JSON.stringify(value, null, indent)}\n`,

@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emitterInputOf } from "../__test-helpers__/emitter-input.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
@@ -258,7 +258,7 @@ function projectOf(rows: readonly Row[]): Record<string, string> {
  * beside the exported ones, so it is the transitive surface the rule reads.
  */
 describe("a type a published declaration's surface names", () => {
-  it("is narrowed exactly where the declaration output does not name it", () => {
+  it("is narrowed exactly where the declaration output does not name it", async () => {
     const { config } = resolve({
       repository: {
         text: JSON.stringify({ target: { kind: "library" }, consumers: { complete: true } }),
@@ -270,7 +270,7 @@ describe("a type a published declaration's surface names", () => {
     const client = openEngine({ collectTiming: false });
     const shared: Engine = { ...client, close: () => undefined };
     try {
-      fc.assert(
+      await fc.assert(
         fc.property(fc.array(row, { minLength: 1, maxLength: 6 }), (rows) => {
           const root = writeProject(projectOf(rows));
           try {

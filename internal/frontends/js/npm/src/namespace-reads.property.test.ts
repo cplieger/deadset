@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
 import { analyzeRoot, TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
@@ -825,8 +825,8 @@ describe("a namespace object read through a chain of re-exports", () => {
   // and exposed (.34), and a whole use nothing reaches exposes without keeping (bindings.11). A
   // whole read of a hand-written nested, merged class, enum or function namespace reads every
   // member, answered or not, so no finding names one; a failed question drops no read.
-  it("leaves live every export a drawn read can reach, and only the export a read by name names", () => {
-    fc.assert(
+  it("leaves live every export a drawn read can reach, and only the export a read by name names", async () => {
+    await fc.assert(
       fc.property(
         fc.array(drawn, { minLength: 1, maxLength: 6 }),
         fc.boolean(),

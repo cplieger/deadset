@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
@@ -320,8 +320,8 @@ describe("a question the checker does not answer", () => {
    * findings under the default cascade are the answered run's or fewer, each under the
    * same code and severity, so no component's reported root moves.
    */
-  it("withholds findings and never adds or recodes one, for any set of failing questions", () => {
-    fc.assert(
+  it("withholds findings and never adds or recodes one, for any set of failing questions", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 31 - 1 }),
         fc.integer({ min: 1, max: 50 }),

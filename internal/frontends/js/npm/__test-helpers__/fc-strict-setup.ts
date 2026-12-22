@@ -7,7 +7,7 @@
 // endOnFailure false: always shrink to the minimal counter-example.
 // No fixed seed: a newly-discovered counter-example is a bug report, not flake.
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 fc.configureGlobal({
   numRuns: 1000,
