@@ -67,8 +67,7 @@ func readError(path string, err error) error {
 	if errors.Is(err, filesafe.ErrFileTooLarge) {
 		return &Error{Message: fmt.Sprintf("%s: the configuration is larger than the %d bytes one may hold", path, vocab.DocumentMaxBytes)}
 	}
-	var pathErr *fs.PathError
-	if errors.As(err, &pathErr) {
+	if pathErr, held := errors.AsType[*fs.PathError](err); held {
 		err = pathErr.Err
 	}
 	return fmt.Errorf("read the configuration %s: %w", path, err)
