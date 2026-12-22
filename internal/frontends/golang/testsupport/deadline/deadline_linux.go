@@ -196,8 +196,8 @@ func Reap(cmd *exec.Cmd) {
 
 // killTree stops root and every process descending from it, so none forks or
 // exits and orphans a child meanwhile, then kills the process group of each. The
-// descendants are read from ps, which Linux and macOS both ship; where ps cannot
-// be read, root's own group is still killed.
+// descendants are read from ps; where ps cannot be read, root's own group is
+// still killed.
 func killTree(root int) error {
 	groups, stopped := stopTree(root)
 	err := killGroup(root)
