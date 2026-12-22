@@ -60,11 +60,12 @@ type wireModule struct {
 
 // Read reads the scope document at path, resolving a relative path inside it
 // against the directory that holds it. A document larger than
-// [vocab.DocumentMaxBytes], one that is not strict JSON and one the scope
-// schema refuses are errors that name the file, and the JSON Pointer at fault
-// where the decoder names one;
-// an unreadable document is an error that names the file and wraps the read's
-// error, so an absent one satisfies errors.Is(err, fs.ErrNotExist).
+// [vocab.DocumentMaxBytes] is an error that names the file. A document that is
+// not strict JSON, or that the scope schema refuses, is an error that names the
+// file and wraps the decoder's, which names the JSON Pointer at fault where it
+// can. A path the run cannot resolve, open or read is an error that names the
+// file as path spells it and wraps the cause, so an absent document satisfies
+// errors.Is(err, fs.ErrNotExist).
 func Read(ctx context.Context, path string) (*Document, error) {
 	compiled, err := schema()
 	if err != nil {

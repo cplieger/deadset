@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strings"
 	"testing"
 )
 
@@ -21,7 +20,8 @@ func TestReadError_reducesOnlyATopLevelPathError(t *testing.T) {
 
 	sentinel := errors.New("a sentinel the wrapper holds")
 	held := readError("deadset.json", fmt.Errorf("%w: the scope root: %w", sentinel, &fs.PathError{Op: "openat", Path: "/target", Err: reason}))
-	if !errors.Is(held, sentinel) || !errors.Is(held, reason) || !strings.Contains(held.Error(), "the scope root: openat /target") {
-		t.Errorf("readError(a wrapped path error) = %v, want one that keeps the wrapper's sentinel and text and the path error's", held)
+	want := "read the configuration deadset.json: " + sentinel.Error() + ": the scope root: openat /target: " + reason.Error()
+	if !errors.Is(held, sentinel) || !errors.Is(held, reason) || held.Error() != want {
+		t.Errorf("readError(a wrapped path error) = %v, want %q, wrapping the wrapper's sentinel and %v", held, want, reason)
 	}
 }

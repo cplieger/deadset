@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/go/filesafe"
 )
 
 // isRefusal reports whether err is a configuration the product refuses.
@@ -84,8 +85,10 @@ func TestReadDocuments_namesTheUnreadableFileOnce(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	_, _, err = config.ReadDocuments(t.Context(), target, "")
-	if err == nil || strings.Count(err.Error(), config.RepositoryFile) != 1 || !strings.Contains(err.Error(), filepath.Join(target, config.RepositoryFile)) {
-		t.Errorf("ReadDocuments(a repository configuration that is a directory) = error %v, want one that names %s once", err, filepath.Join(target, config.RepositoryFile))
+	if !errors.Is(err, filesafe.ErrNotRegular) || strings.Count(err.Error(), config.RepositoryFile) != 1 ||
+		!strings.Contains(err.Error(), filepath.Join(target, config.RepositoryFile)) {
+		t.Errorf("ReadDocuments(a repository configuration that is a directory) = error %v, want one that wraps filesafe.ErrNotRegular and names %s once",
+			err, filepath.Join(target, config.RepositoryFile))
 	}
 }
 
