@@ -43,12 +43,8 @@ var (
 	analyzer *host.Host
 )
 
-// TestMain runs none of this package's tests on Windows, where deadset is not supported.
+// TestMain builds the command and the host this package's tests share.
 func TestMain(m *testing.M) {
-	if runtime.GOOS == "windows" {
-		fmt.Println("skip: this package's tests run on Linux and macOS")
-		os.Exit(0)
-	}
 	os.Exit(run(m))
 }
 
