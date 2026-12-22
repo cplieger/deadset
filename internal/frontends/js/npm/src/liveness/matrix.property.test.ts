@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { InventorySymbol } from "../inventory.ts";
 import { matrixOf, type Configured } from "./matrix.ts";
@@ -153,8 +153,8 @@ describe("the matrix intersection", () => {
    * configuration holding the file only for its references still keeps what it uses
    * live, and a declaration no other configuration holds is not reported.
    */
-  it("reports only what is dead in every configuration that holds it", () => {
-    fc.assert(
+  it("reports only what is dead in every configuration that holds it", async () => {
+    await fc.assert(
       fc.property(matrix, (drawn) => {
         const swept = sweep(
           matrixOf(drawn.map(configured)),

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { analyzeProject, type Analyzed, type ReferenceCase } from "../__test-helpers__/projects.ts";
 import type { InventorySymbol } from "./inventory.ts";
@@ -71,8 +71,8 @@ function declaredAt(analyzed: Analyzed, path: string, name: string): InventorySy
  * and the count stops rising as the cap falls.
  */
 describe("batching", () => {
-  it("bounds the round trips by the batches and the fallbacks, whatever the names cost", () => {
-    fc.assert(
+  it("bounds the round trips by the batches and the fallbacks, whatever the names cost", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 24 }), fc.integer({ min: 1, max: 8 }), (reads, cap) => {
         const body = Array.from({ length: reads }, () => "    seed").join(" +\n");
         const analyzed = analyze(
@@ -114,8 +114,8 @@ describe("batching", () => {
  * file that made it, or by losing the moved reference.
  */
 describe("the production and test split", () => {
-  it("marks a reference by the file that made it, so moving one changes the split", () => {
-    fc.assert(
+  it("marks a reference by the file that made it, so moving one changes the split", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 2, max: 5 }), (uses) => {
         const subject = "export function subject(): number {\n  return 0;\n}\n";
         const calls = (count: number): string =>
@@ -192,8 +192,8 @@ function written(operation: Operation): { binding: string; member: string } {
 }
 
 describe("reads and writes", () => {
-  it("records every write with its position, and a read only where one is written", () => {
-    fc.assert(
+  it("records every write with its position, and a read only where one is written", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom<Operation>("assign", "compound", "increment", "read"), {
           minLength: 1,

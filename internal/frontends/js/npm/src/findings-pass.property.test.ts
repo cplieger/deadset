@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
@@ -99,7 +99,7 @@ function named(result: PassResult): string[] {
 describe("a suppression document written from a run's findings", () => {
   it.each<Mechanism>(["inline", "ignore", "baseline"])(
     "as %s suppresses exactly those findings and what only they reach, with no stale entry",
-    (mechanism) => {
+    async (mechanism) => {
       const { config, provenance } = resolve({
         repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
       });
@@ -113,7 +113,7 @@ describe("a suppression document written from a run's findings", () => {
           production: true,
         }).result;
       try {
-        fc.assert(
+        await fc.assert(
           fc.property(
             graph,
             fc.array(fc.boolean(), { minLength: 6, maxLength: 6 }),

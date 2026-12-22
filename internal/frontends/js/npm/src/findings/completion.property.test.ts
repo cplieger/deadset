@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
@@ -105,8 +105,8 @@ describe("the confidence of a finding", () => {
    * shipped kind declares a ceiling below `certain`, so the ceiling is drawn into the
    * vocabulary the completion reads.
    */
-  it("is the derived class capped by the kind's ceiling", () => {
-    fc.assert(
+  it("is the derived class capped by the kind's ceiling", async () => {
+    await fc.assert(
       fc.property(draw, ({ kind, pick, consumers, code, ceiling }) => {
         const swept = SWEPT[kind];
         const held = subjects(swept);

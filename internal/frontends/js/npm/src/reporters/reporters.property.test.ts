@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readFixture } from "../../__test-helpers__/fixtures.ts";
 import { FIXED_SEVERITY_CODES } from "../kinds.ts";
@@ -235,8 +235,8 @@ describe("every reporter", () => {
    * codes, and the code string is byte-identical across the text line, the ignore entry, the
    * configuration key and the SARIF rule identifier.
    */
-  it("renders the same records with the same codes in every format", () => {
-    fc.assert(
+  it("renders the same records with the same codes in every format", async () => {
+    await fc.assert(
       fc.property(
         fc.array(findingArb, { maxLength: 8 }),
         fc.array(staleArb, { maxLength: 3 }),
@@ -261,8 +261,8 @@ describe("every reporter", () => {
     );
   });
 
-  it("spells each code in an ignore entry and a configuration key exactly as the reports do", () => {
-    fc.assert(
+  it("spells each code in an ignore entry and a configuration key exactly as the reports do", async () => {
+    await fc.assert(
       fc.property(fc.array(findingArb, { minLength: 1, maxLength: 8 }), (findings) => {
         const rows = (
           JSON.parse(

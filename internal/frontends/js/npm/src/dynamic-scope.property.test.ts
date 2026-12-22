@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { nodeHost } from "../bin/node-host.ts";
 import { TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
@@ -306,8 +306,8 @@ describe("a direct eval that can see a namespace binding, and a with statement i
   // functions are called. An indirect eval, a local call, or an eval out of the binding's scope
   // leaves it precise, so the unread export is reported, a CommonJS module's as an ES module's. A
   // function callback binds nothing, so its import reads every export.
-  it("reads whole every namespace binding a drawn direct eval can see, under both relations", () => {
-    fc.assert(
+  it("reads whole every namespace binding a drawn direct eval can see, under both relations", async () => {
+    await fc.assert(
       fc.property(fc.array(drawn, { minLength: 1, maxLength: 5 }), (draws) => {
         const files: Record<string, string> = {
           "deadset.json": JSON.stringify({
@@ -352,8 +352,8 @@ describe("a direct eval that can see a namespace binding, and a with statement i
   // under both relations; a direct eval at any depth of nested functions in the binding's scope
   // reads it whole, and no other site, an `arguments` read or a reflecting program's, leaves it
   // anything but precise.
-  it("binds a namespace object in every file that holds no with statement, under both relations", () => {
-    fc.assert(
+  it("binds a namespace object in every file that holds no with statement, under both relations", async () => {
+    await fc.assert(
       fc.property(fc.array(drawnScript, { minLength: 1, maxLength: 5 }), (draws) => {
         const files: Record<string, string> = {
           "deadset.json": JSON.stringify({
