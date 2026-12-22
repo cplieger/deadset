@@ -40,9 +40,10 @@ func resolvedModule(t *testing.T, files map[string]string) string {
 
 // A declared consumer whose module is a directory above the target holds none of
 // the target's files, however either is spelled: with the consumer's directory
-// spelled longer than the target's, through a link or as macOS spells /private/var
-// beside a target below /var, the target's evidence still renders against the
-// target root and names no consumer, so the literal in its lib.go lowers Forgotten.
+// spelled through a link longer than the target's, or where it resolves beside a
+// target spelled through a shorter link, the target's evidence still renders
+// against the target root and names no consumer, so the literal in its lib.go
+// lowers Forgotten.
 // Each run starts in the consumer's directory, which holds both.
 func TestAnalyzeKeepsTheTargetsFilesFromAConsumerAboveIt(t *testing.T) {
 	t.Parallel()

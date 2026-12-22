@@ -4,10 +4,31 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
+
+// TestProcElsewhereHoldsOnlyForADirectoryOffTheProcMount pins that ProcElsewhere
+// accepts a temporary root, which is on another device than the procfs mount, and
+// refuses a regular file in that root and a directory on the mount itself.
+func TestProcElsewhereHoldsOnlyForADirectoryOffTheProcMount(t *testing.T) {
+	root := sandbox.Dir(t)
+	if err := sandbox.ProcElsewhere(root); err != nil {
+		t.Errorf("ProcElsewhere(a temporary root) = %v, want nil", err)
+	}
+	file := filepath.Join(root, "file")
+	if err := sandbox.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if err := sandbox.ProcElsewhere(file); err == nil {
+		t.Error("ProcElsewhere(a regular file) = nil, want an error: it is no directory")
+	}
+	if err := sandbox.ProcElsewhere("/proc/self"); err == nil {
+		t.Error("ProcElsewhere(/proc/self) = nil, want an error: it is on the procfs mount")
+	}
+}
 
 // TestRefusesEveryPathOutsideItsRoots pins that no call makes anything outside a
 // temporary root a test made: not at a path outside every root, not through a link
@@ -28,13 +49,7 @@ func TestRefusesEveryPathOutsideItsRoots(t *testing.T) {
 		{name: "a_file", make: func(path string) error { return sandbox.WriteFile(path, []byte("x"), 0o600) }},
 		{name: "a_directory", make: func(path string) error { return sandbox.MkdirAll(path, 0o700) }},
 		{name: "a_link", make: func(path string) error { return sandbox.Symlink("/dev/zero", path) }},
-		{name: "a_socket", make: func(path string) error {
-			l, err := sandbox.ListenUnix(path)
-			if err == nil {
-				_ = l.Close()
-			}
-			return err
-		}},
+		{name: "a_socket", make: func(path string) error { return sandbox.Mknod(path, syscall.S_IFSOCK|0o600) }},
 	}
 	for _, tc := range tests {
 		for _, at := range []struct{ how, path string }{
@@ -55,11 +70,7 @@ func TestRefusesEveryPathOutsideItsRoots(t *testing.T) {
 			})
 		}
 		t.Run(tc.name+"_inside_the_root", func(t *testing.T) {
-			err := tc.make(filepath.Join(root, tc.name))
-			if err != nil && tc.name == "a_socket" && !errors.Is(err, sandbox.ErrOutside) {
-				t.Skipf("Setup: this host makes no Unix socket at %s: %v", filepath.Join(root, tc.name), err)
-			}
-			if err != nil {
+			if err := tc.make(filepath.Join(root, tc.name)); err != nil {
 				t.Errorf("making %s inside the root = %v, want no error", tc.name, err)
 			}
 		})

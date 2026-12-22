@@ -31,11 +31,11 @@ func analyzedFrom(t *testing.T, run string, args ...string) string {
 	return reportPath
 }
 
-// A directory spelled through a symbolic link is the directory it resolves to:
-// macOS's temporary directories sit below /var, a link to /private/var, and the
-// working directory a process reads back there is the resolved spelling. Each
-// case spells the run directory and the target two different ways, so only
-// resolving both decides that one holds the other.
+// A run directory or target spelled through a symbolic link is placed where it
+// resolves, so the report places the target against the run directory however
+// either is spelled, except that a target which is itself a link inside the run
+// directory keeps the link's name there. The rows spell the run directory, the
+// target, or both through links.
 func TestAReportNamesATargetSpelledThroughASymbolicLinkWhereItResolves(t *testing.T) {
 	t.Parallel()
 	base := sandbox.Dir(t)

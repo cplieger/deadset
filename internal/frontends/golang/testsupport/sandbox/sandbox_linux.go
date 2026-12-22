@@ -1,8 +1,7 @@
 package sandbox
 
 import (
-	"context"
-	"net"
+	"fmt"
 	"syscall"
 	"testing"
 )
@@ -15,8 +14,7 @@ func Mkfifo(path string, mode uint32) error {
 	return syscall.Mkfifo(path, mode)
 }
 
-// Mknod is [syscall.Mknod] inside a root, of device number 0. The device number is
-// an int on Linux and macOS and a uint64 on FreeBSD, and only the untyped 0 is both.
+// Mknod is [syscall.Mknod] inside a root, of device number 0.
 func Mknod(path string, mode uint32) error {
 	if err := inside(path, false); err != nil {
 		return err
@@ -24,29 +22,53 @@ func Mknod(path string, mode uint32) error {
 	return syscall.Mknod(path, mode, 0)
 }
 
-// ListenUnix is a Unix socket listener at path inside a root.
-func ListenUnix(path string) (net.Listener, error) {
-	if err := inside(path, false); err != nil {
-		return nil, err
-	}
-	return (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
-}
-
-// Fifo makes a named pipe at path inside a root, skipping t where the host makes
-// none, and when t ends opens it for writing, so no reader stays blocked on it, and
-// removes it.
+// Fifo makes a named pipe at path inside a root, failing t where it cannot, and
+// when t ends opens it for writing, so no reader stays blocked on it, and removes
+// it.
 func Fifo(t *testing.T, path string) {
 	t.Helper()
 	if err := inside(path, false); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	if err := syscall.Mkfifo(path, 0o600); err != nil {
-		t.Skipf("Setup: this host makes no named pipe: %v", err)
+		t.Fatalf("Setup: make a named pipe at %s: %v", path, err)
 	}
 	t.Cleanup(func() {
 		Unblock(path)
 		_ = syscall.Unlink(path)
 	})
+}
+
+// Socket makes a Unix socket inode no listener holds at path inside a root,
+// failing t where it cannot, an existing entry at path included.
+func Socket(t *testing.T, path string) {
+	t.Helper()
+	if err := Mknod(path, syscall.S_IFSOCK|0o600); err != nil {
+		t.Fatalf("Setup: make a Unix socket at %s: %v", path, err)
+	}
+}
+
+// ProcElsewhere is nil where /proc is a directory on another device than dir, as
+// the procfs mount of a Linux host is, so that a link from dir into /proc leaves
+// dir's device. A test of such a link checks it first: where /proc is absent, the
+// link names nothing, and a test that expects the link to be ignored passes for
+// that reason alone.
+func ProcElsewhere(dir string) error {
+	var proc, tree syscall.Stat_t
+	if err := syscall.Stat(dir, &tree); err != nil {
+		return fmt.Errorf("stat %s: %w", dir, err)
+	}
+	if err := syscall.Stat("/proc", &proc); err != nil {
+		return fmt.Errorf("stat /proc: %w", err)
+	}
+	if tree.Mode&syscall.S_IFMT != syscall.S_IFDIR {
+		return fmt.Errorf("%s (mode %#o) is no directory", dir, tree.Mode)
+	}
+	if proc.Mode&syscall.S_IFMT != syscall.S_IFDIR || proc.Dev == tree.Dev {
+		return fmt.Errorf("/proc (mode %#o, device %d) is no directory on another device than %s (device %d), as a procfs mount is",
+			proc.Mode, proc.Dev, dir, tree.Dev)
+	}
+	return nil
 }
 
 // Unblock opens the named pipe at path for writing without waiting and closes it

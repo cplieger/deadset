@@ -30,7 +30,7 @@ const (
 // extract writes one txtar archive of testdata into a directory of its own and
 // returns the directory, which is the target root the load resolves. A file whose
 // name ends in linkSuffix is written as a symbolic link, named without the suffix,
-// to the path its text holds; a host that cannot make one skips the test.
+// to the path its text holds.
 func extract(t *testing.T, archive string) string {
 	t.Helper()
 	parsed, err := txtar.ParseFile(filepath.Join("testdata", archive))
@@ -45,7 +45,7 @@ func extract(t *testing.T, archive string) string {
 		}
 		if link, isLink := strings.CutSuffix(path, linkSuffix); isLink {
 			if err := sandbox.Symlink(filepath.FromSlash(strings.TrimSpace(string(f.Data))), link); err != nil {
-				t.Skipf("Setup: this host makes no symbolic link %s: %v", link, err)
+				t.Fatalf("Setup: link %s: %v", link, err)
 			}
 			continue
 		}

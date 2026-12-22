@@ -252,7 +252,7 @@ func TestLoadMeetsAFileTheToolchainWouldBlockOnBeforeItRuns(t *testing.T) {
 		},
 		{
 			name: "a_socket_named_a_go_file_in_a_package", tree: moduleTree,
-			entries: map[string]func(*testing.T, string){"p/s.go": socket},
+			entries: map[string]func(*testing.T, string){"p/s.go": sandbox.Socket},
 			units:   []string{"."}, nested: []string{"example.com/m", "example.com/sub"}, hidden: []string{"p/s.go"},
 		},
 		{
@@ -697,7 +697,7 @@ func linkRows() []toolchainRow {
 		},
 		{
 			name: "a_target_holding_a_link_into_proc_nothing_imports_through", tree: importing("p"), target: "m",
-			entries: map[string]func(*testing.T, string){"m/p/sys": linkTo("/proc")},
+			entries: map[string]func(*testing.T, string){"m/p/sys": linkToProc},
 			units:   []string{"m"},
 		},
 		{
@@ -744,7 +744,7 @@ func linkRows() []toolchainRow {
 		},
 		{
 			name: "a_target_importing_a_missing_package_through_a_link_into_proc", tree: missing("l"), target: "m",
-			entries: map[string]func(*testing.T, string){"m/l": linkTo("/proc")},
+			entries: map[string]func(*testing.T, string){"m/l": linkToProc},
 			refusal: vocab.SetupMissingModule,
 		},
 		{

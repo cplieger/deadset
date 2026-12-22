@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -59,6 +58,16 @@ func linkTo(target string) func(*testing.T, string) {
 	}
 }
 
+// linkToProc makes path a symbolic link to /proc, which leaves the device of the
+// tree path is in ([sandbox.ProcElsewhere]).
+func linkToProc(t *testing.T, path string) {
+	t.Helper()
+	if err := sandbox.ProcElsewhere(filepath.Dir(path)); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	linkTo("/proc")(t, path)
+}
+
 // entryRow is one row of the entry-kind table: an entry, the tree it is made in,
 // and how Discover sorts it.
 type entryRow struct {
@@ -107,7 +116,7 @@ func TestDiscoverSortsEveryEntryKindBeforeOpeningIt(t *testing.T) {
 		{name: "a_pipe_in_a_package_named_objects_beside_a_head_file_and_refs", entry: "store/objects/x.go", make: inRepository(sandbox.Fifo), want: leftOut, hidden: true},
 		{name: "a_pipe_in_a_directory_named_objects_beside_no_repository", entry: ".data/objects/x.go", make: inNewDir(sandbox.Fifo), hidden: true},
 		{name: "a_link_to_a_device_in_a_package", entry: "p/z.go", make: linkTo("/dev/zero"), want: leftOut, hidden: true},
-		{name: "a_socket_named_a_go_file", entry: "data/s.go", make: socket, want: leftOut, hidden: true},
+		{name: "a_socket_named_a_go_file", entry: "data/s.go", make: sandbox.Socket, want: leftOut, hidden: true},
 		{name: "a_link_to_a_device", entry: "data/z.go", make: linkTo("/dev/zero"), want: leftOut, hidden: true},
 		{name: "a_link_that_loops", entry: "data/loop.go", make: linkTo("loop.go"), want: leftOut},
 		{name: "a_link_through_a_file", entry: "p/through.go", make: linkTo("p.go/x.go"), want: leftOut},
@@ -240,18 +249,4 @@ func inRepository(make func(*testing.T, string)) func(*testing.T, string) {
 		}
 		make(t, path)
 	}
-}
-
-// socket makes a Unix socket at path, an inode no listener holds, else one a
-// listener holds until the test ends.
-func socket(t *testing.T, path string) {
-	t.Helper()
-	if err := sandbox.Mknod(path, syscall.S_IFSOCK|0o600); err == nil {
-		return
-	}
-	listener, err := sandbox.ListenUnix(path)
-	if err != nil {
-		t.Skipf("Setup: this host makes no Unix socket at %s: %v", path, err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
 }

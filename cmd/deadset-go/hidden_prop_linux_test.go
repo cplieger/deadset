@@ -426,7 +426,13 @@ func TestAnalyzeReportsATreeOfLinksWithNoSpecialFileAsTheReference(t *testing.T)
 			delete(bounded.links, d.unbounded)
 			bounded.unbounded = ""
 			wantCode, wantStderr, wantFindings := bounded.checked(t, reference)
-			code, stderr, findings, notes := d.analyzedBy(t, commandBinary(t), d.written(t, true))
+			dir := d.written(t, true)
+			if d.links[d.unbounded] == "/proc" {
+				if err := sandbox.ProcElsewhere(dir); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+			}
+			code, stderr, findings, notes := d.analyzedBy(t, commandBinary(t), dir)
 			if code != wantCode || stderr != wantStderr {
 				t.Fatalf("analyze over %v = %d writing %q, want what it reports with no link %s, %d writing %q", d, code, stderr, d.unbounded, wantCode, wantStderr)
 			}

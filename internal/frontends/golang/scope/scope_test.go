@@ -7,7 +7,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -81,9 +80,9 @@ func TestReadResolvesTheWorkspaceTheDocumentNames(t *testing.T) {
 			declared: "../go.work",
 			want:     func(dir string) string { return filepath.Join(filepath.Dir(dir), "go.work") },
 		},
-		"a rooted path, on the volume of the document": {
+		"an absolute workspace path": {
 			declared: "/src/go.work",
-			want:     func(dir string) string { return filepath.VolumeName(dir) + filepath.FromSlash("/src/go.work") },
+			want:     func(string) string { return "/src/go.work" },
 		},
 		"no workspace at all": {
 			declared: "",
@@ -338,7 +337,7 @@ func TestReadResolvesThePublishedDocumentNamingEveryMember(t *testing.T) {
 		Target:    Module{ID: "example.com/app", Path: filepath.Join(dir, "app")},
 		Consumers: []Module{
 			{ID: "example.com/consumer", Path: filepath.Join(dir, "consumer")},
-			{Path: filepath.VolumeName(dir) + filepath.FromSlash("/src/example.com/tool")},
+			{Path: "/src/example.com/tool"},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -601,10 +600,8 @@ func TestSameIsOneDirectoryWhereBothResolve(t *testing.T) {
 }
 
 // The directory a run accepts as the target's is the directory it renames the
-// target's files into: where Same holds two spellings one directory, Respell gives
-// both one name, through a link outside the root, a link inside it to the root, and
-// a case variant on a volume that folds case. The bind-mount case follows by
-// construction: Same and Respell place a path through the one resolver.
+// target's files into: Same and Respell agree for spellings of the root through a
+// link outside it, a link inside it, or both.
 func TestSameDirectoriesAreRespelledAlike(t *testing.T) {
 	base := sandbox.Dir(t)
 	app := filepath.Join(base, "real", "app")
@@ -619,11 +616,6 @@ func TestSameDirectoriesAreRespelledAlike(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	spellings := []string{filepath.Join(alias, "app"), filepath.Join(app, "link"), filepath.Join(alias, "app", "link", "sub", "..")}
-	if folded := filepath.Join(base, "REAL", "APP"); foldsCase(base) {
-		spellings = append(spellings, folded)
-	} else {
-		t.Logf("%s keeps the case of a name, so no case variant of %s names it", base, app)
-	}
 	root := RootOf(app)
 	for _, a := range spellings {
 		if Same(a, app) && root.Respell(a) != root.Respell(app) {
@@ -633,13 +625,6 @@ func TestSameDirectoriesAreRespelledAlike(t *testing.T) {
 			t.Errorf("Same(%s, %s) fails, but Respell names both %q", a, app, root.Respell(app))
 		}
 	}
-}
-
-// foldsCase reports whether the volume holding dir finds an entry by a name that
-// differs from it only in case.
-func foldsCase(dir string) bool {
-	_, err := os.Stat(strings.ToUpper(dir))
-	return err == nil && strings.ToUpper(dir) != dir
 }
 
 // A slash name is below another by whole elements, and names nothing to resolve.

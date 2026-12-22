@@ -94,7 +94,8 @@ func analyzedUnplacedEnv(t *testing.T, dir string, env []string, args ...string)
 
 // unplacedTree writes files below a directory whose name is longer than the link
 // the row reaches it through, makes each of links there, and returns the target
-// app spelled through that link, as macOS spells a temporary directory below /var.
+// app spelled through that link, so the run spells its target shorter than where
+// it resolves.
 func unplacedTree(t *testing.T, files, links map[string]string) string {
 	t.Helper()
 	base := sandbox.Dir(t)
@@ -122,8 +123,8 @@ func unplacedTree(t *testing.T, files, links map[string]string) string {
 // leaves out, is left out, and so is a module whose build resolves the target that
 // the run does not load: the report names its directory in an unread-entry note, a
 // package or a module it imports is imported, every export it may use is possible
-// and no result it may read is unused. Each row reaches its target through a link,
-// as macOS spells a temporary directory.
+// and no result it may read is unused. Each row reaches its target through a link
+// ([unplacedTree]).
 func TestAnalyzeLeavesOutAPackageABuildCompilesOutsideItsModulesPackages(t *testing.T) {
 	t.Parallel()
 	possibleCore := []string{"DS1001 core/core.go Helper possible", "DS1001 core/core.go Lonely possible"}
@@ -651,7 +652,7 @@ func TestAnalyzeReadsTheTargetAConsumerReplacesThroughALinkAsTheTarget(t *testin
 // the target itself, a walked unit, a module below the target, a workspace reader,
 // a declared consumer or a module root a link reaches. The report names it in an
 // unread-entry note, and no declaration it may use is certain. Each row reaches its
-// target through a link, as macOS spells a temporary directory.
+// target through a link ([unplacedTree]).
 func TestAnalyzeFailsSafeOnEveryModuleWhoseReferencesTheRunCannotCount(t *testing.T) {
 	t.Parallel()
 	const (

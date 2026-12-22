@@ -5,10 +5,9 @@ import (
 	"testing"
 )
 
-// A file base name holding a colon and a space, which only a Unix file system can
-// carry, is found by the name its finding spells it as, a source-path segment
-// (symbol-ref.md, Path segments), and by its own, and explain spells it as the
-// report does.
+// A file base name holding a colon and a space is found by the name its finding
+// spells it as, a source-path segment (symbol-ref.md, Path segments), and by its
+// own, and explain spells it as the report does.
 func TestExplainFindsAFileByTheNameItsFindingSpellsItAs(t *testing.T) {
 	t.Parallel()
 	const ref = "go://example.com/app/tool#tool%3A%20gen.go:file"

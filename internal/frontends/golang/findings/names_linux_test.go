@@ -8,10 +8,9 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// spelledFile is a file base name holding a colon and a space, which only a
-// Unix file system can carry; spelledName is the name a finding spells it as, a
-// source-path segment (symbol-ref.md, Path segments), and spelledOperand the
-// file operand its reference spells it as.
+// spelledFile is a file base name holding a colon and a space; spelledName is
+// the name a finding spells it as, a source-path segment (symbol-ref.md, Path
+// segments), and spelledOperand the file operand its reference spells it as.
 const (
 	spelledFile    = "tool: gen.go"
 	spelledName    = "tool:%20gen.go"
