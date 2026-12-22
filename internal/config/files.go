@@ -60,10 +60,10 @@ func readNamed(ctx context.Context, path string) ([]byte, error) {
 	return filesafe.ReadBoundedFile(ctx, file, vocab.DocumentMaxBytes)
 }
 
-// readError is the error reading the configuration at path failed with. It
-// names the file once, itself: a cause that is itself an [*fs.PathError], as
-// an open's is, is reduced to its reason, and filesafe's causes name no file.
-// A path error a wrapper holds keeps the wrapper's text.
+// readError is the error reading the configuration at path failed with, naming
+// path. A cause that is itself an [*fs.PathError], as an open's is, is reduced
+// to its reason, so the file is named once; filesafe's causes name no file. A
+// cause that wraps a path error keeps its whole text.
 func readError(path string, err error) error {
 	if errors.Is(err, filesafe.ErrFileTooLarge) {
 		return &Error{Message: fmt.Sprintf("%s: the configuration is larger than the %d bytes one may hold", path, vocab.DocumentMaxBytes)}

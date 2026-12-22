@@ -15,8 +15,8 @@ func TestReadError_reducesOnlyATopLevelPathError(t *testing.T) {
 
 	reason := fs.ErrPermission
 	top := readError("deadset.json", &fs.PathError{Op: "open", Path: "deadset.json", Err: reason})
-	if !errors.Is(top, reason) || strings.Count(top.Error(), "deadset.json") != 1 {
-		t.Errorf("readError(a path error) = %v, want one that wraps %v and names deadset.json once", top, reason)
+	if want := "read the configuration deadset.json: " + reason.Error(); !errors.Is(top, reason) || top.Error() != want {
+		t.Errorf("readError(a path error) = %v, want %q, wrapping %v", top, want, reason)
 	}
 
 	sentinel := errors.New("a sentinel the wrapper holds")
