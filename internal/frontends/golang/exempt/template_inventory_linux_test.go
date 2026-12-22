@@ -20,7 +20,7 @@ func TestTemplateFilesOpensNoPipeOrDevice(t *testing.T) {
 		sandbox.Fifo(t, pipe)
 		device := filepath.Join(dir, "zero.tmpl")
 		if err := sandbox.Symlink("/dev/zero", device); err != nil {
-			t.Skipf("Setup: this host makes no symbolic link: %v", err)
+			t.Fatalf("Setup: link %s to /dev/zero: %v", device, err)
 		}
 		for _, path := range []string{pipe, device} {
 			inv := &templateSet{complete: true}

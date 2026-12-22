@@ -4,7 +4,7 @@
 
 deadset finds dead code in repositories that mix Go and TypeScript, and counts a Go type as used while the TypeScript generated from it is in use.
 
-It runs the [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) analyzers and merges their reports into one result and one exit code. The deadset-go analyzer supports Linux only, and deadset-ts needs Node.js 24 or later. The deadset command uses only the standard library, builds as a static binary with no C toolchain, needs Go 1.27.3 or later and is licensed under GPL-3.0-or-later.
+It runs the [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) analyzers and merges their reports into one result and one exit code. deadset and its deadset-go analyzer support Linux only, and deadset-ts needs Node.js 24 or later. The deadset command builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later.
 
 ## Why use it
 

@@ -45,7 +45,7 @@ func extract(t *testing.T, archive string) string {
 		}
 		if link, isLink := strings.CutSuffix(path, linkSuffix); isLink {
 			if err := sandbox.Symlink(filepath.FromSlash(strings.TrimSpace(string(f.Data))), link); err != nil {
-				t.Skipf("Setup: this host makes no symbolic link %s: %v", link, err)
+				t.Fatalf("Setup: link %s: %v", link, err)
 			}
 			continue
 		}

@@ -362,8 +362,8 @@ func TestRebasedNamesEveryPositionFromTheTargetRoot(t *testing.T) {
 	cache := filepath.Join(base, "cache", "example.com", "dep@v1.2.0")
 	dep := &packages.Module{Path: "example.com/dep", Version: "v1.2.0", Dir: cache}
 	local := &packages.Module{Path: "example.com/lib", Dir: filepath.Join(base, "lib")}
-	// Two spellings of the tree, as macOS spells /private/var through /var: a link
-	// to the base and one to the root, and a module cache below the root.
+	// Two spellings of the tree: a link to the base and one to the root, and a
+	// module cache below the root.
 	aliasBase, aliasRoot := filepath.Join(sandbox.Dir(t), "base"), filepath.Join(sandbox.Dir(t), "target")
 	if err := sandbox.MkdirAll(root, 0o750); err != nil {
 		t.Fatalf("Setup: %v", err)

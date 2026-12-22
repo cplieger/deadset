@@ -421,6 +421,9 @@ func TestAnalyzeReportsATreeOfLinksWithNoSpecialFileAsTheReference(t *testing.T)
 				d.checked(t, reference)
 				return
 			}
+			if d.links[d.unbounded] == "/proc" {
+				needProcElsewhere(t)
+			}
 			bounded := d
 			bounded.links = maps.Clone(d.links)
 			delete(bounded.links, d.unbounded)

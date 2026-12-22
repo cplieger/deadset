@@ -252,7 +252,7 @@ func TestLoadMeetsAFileTheToolchainWouldBlockOnBeforeItRuns(t *testing.T) {
 		},
 		{
 			name: "a_socket_named_a_go_file_in_a_package", tree: moduleTree,
-			entries: map[string]func(*testing.T, string){"p/s.go": socket},
+			entries: map[string]func(*testing.T, string){"p/s.go": sandbox.Socket},
 			units:   []string{"."}, nested: []string{"example.com/m", "example.com/sub"}, hidden: []string{"p/s.go"},
 		},
 		{

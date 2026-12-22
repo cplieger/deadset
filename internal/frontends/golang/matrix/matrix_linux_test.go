@@ -61,7 +61,7 @@ func link(target string) func(*testing.T, string) {
 	return func(t *testing.T, path string) {
 		t.Helper()
 		if err := sandbox.Symlink(target, path); err != nil {
-			t.Skipf("Setup: this host makes no symbolic link: %v", err)
+			t.Fatalf("Setup: link %s to %s: %v", path, target, err)
 		}
 	}
 }

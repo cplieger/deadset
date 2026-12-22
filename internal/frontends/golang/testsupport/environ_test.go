@@ -21,8 +21,8 @@ const environBase = "internal/frontends/golang/load/load.go:loadEnv"
 // TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand refuses os.Environ()
 // in any Go file of the module but [environBase]: a child built on it with a
 // directory of its own inherits the caller's PWD, so its working directory reads as
-// the path with no link where the caller spells it through one, as macOS spells
-// TMPDIR. A command's Environ() names its directory in PWD.
+// the path with no link where the caller spells it through one. A command's
+// Environ() names its directory in PWD.
 func TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand(t *testing.T) {
 	root := moduleRoot(t)
 	read := 0

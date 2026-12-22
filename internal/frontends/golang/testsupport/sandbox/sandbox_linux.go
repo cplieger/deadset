@@ -3,6 +3,8 @@ package sandbox
 import (
 	"context"
 	"net"
+	"os"
+	"path/filepath"
 	"syscall"
 	"testing"
 )
@@ -15,8 +17,7 @@ func Mkfifo(path string, mode uint32) error {
 	return syscall.Mkfifo(path, mode)
 }
 
-// Mknod is [syscall.Mknod] inside a root, of device number 0. The device number is
-// an int on Linux and macOS and a uint64 on FreeBSD, and only the untyped 0 is both.
+// Mknod is [syscall.Mknod] inside a root, of device number 0.
 func Mknod(path string, mode uint32) error {
 	if err := inside(path, false); err != nil {
 		return err
@@ -32,21 +33,47 @@ func ListenUnix(path string) (net.Listener, error) {
 	return (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
 }
 
-// Fifo makes a named pipe at path inside a root, skipping t where the host makes
-// none, and when t ends opens it for writing, so no reader stays blocked on it, and
-// removes it.
+// Fifo makes a named pipe at path inside a root, failing t where it cannot, and
+// when t ends opens it for writing, so no reader stays blocked on it, and removes
+// it.
 func Fifo(t *testing.T, path string) {
 	t.Helper()
 	if err := inside(path, false); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	if err := syscall.Mkfifo(path, 0o600); err != nil {
-		t.Skipf("Setup: this host makes no named pipe: %v", err)
+		t.Fatalf("Setup: make a named pipe at %s: %v", path, err)
 	}
 	t.Cleanup(func() {
 		Unblock(path)
 		_ = syscall.Unlink(path)
 	})
+}
+
+// Socket makes a Unix socket at path inside a root, failing t where it cannot: an
+// inode no listener holds, else one a listener holds until t ends. The listener
+// binds at a short path and the socket is renamed to path, since a socket address
+// holds at most 107 bytes and a test's own directories are longer.
+func Socket(t *testing.T, path string) {
+	t.Helper()
+	err := Mknod(path, syscall.S_IFSOCK|0o600)
+	if err == nil {
+		return
+	}
+	short, shortErr := MkdirTemp("", "s")
+	if shortErr != nil {
+		t.Fatalf("Setup: make a Unix socket at %s: %v; make a directory to listen in: %v", path, err, shortErr)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(short) })
+	bound := filepath.Join(short, "s")
+	listener, listenErr := ListenUnix(bound)
+	if listenErr != nil {
+		t.Fatalf("Setup: make a Unix socket at %s: %v; listen at %s: %v", path, err, bound, listenErr)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	if renameErr := Rename(bound, path); renameErr != nil {
+		t.Fatalf("Setup: make a Unix socket at %s: %v; move the one listening at %s there: %v", path, err, bound, renameErr)
+	}
 }
 
 // Unblock opens the named pipe at path for writing without waiting and closes it

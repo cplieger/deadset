@@ -80,7 +80,7 @@ func TestAnalyzeSortsEveryEntryKindOfTheTree(t *testing.T) {
 		{name: "a_pipe_named_a_test_file_in_an_ignored_directory", entry: "data/foo_test.go", make: sandbox.Fifo, code: "findings", findings: certain},
 		{name: "a_pipe_named_a_go_file_in_an_underscore_directory", entry: "_x/y.go", make: sandbox.Fifo, code: "findings", findings: certain},
 		{name: "a_pipe_named_a_c_header", entry: "testdata/p.h", make: sandbox.Fifo, code: "findings", findings: certain},
-		{name: "a_socket_named_a_go_file", entry: "data/s.go", make: makeSocket, code: "findings", findings: certain},
+		{name: "a_socket_named_a_go_file", entry: "data/s.go", make: sandbox.Socket, code: "findings", findings: certain},
 		{name: "a_link_to_a_device", entry: "data/z.go", make: symlinkTo("/dev/zero"), code: "findings", findings: certain},
 		{name: "a_link_that_loops", entry: "data/loop.go", make: symlinkTo("loop.go"), code: "findings", findings: certain},
 		{name: "a_c_header_linked_through_a_file", entry: "p/a.h", make: symlinkTo("p.go/nothing.h"), code: "findings", findings: certain},
@@ -116,7 +116,7 @@ func TestAnalyzeSortsEveryEntryKindOfTheTree(t *testing.T) {
 			notes: []string{"p/z.go"}, findings: map[string]vocab.Class{"unused": vocab.Certain, "Limit": vocab.Possible, "helper": vocab.Possible},
 		},
 		{
-			name: "a_socket_named_a_go_file_in_a_package", entry: "p/s.go", tree: withHelper, make: makeSocket, code: "findings",
+			name: "a_socket_named_a_go_file_in_a_package", entry: "p/s.go", tree: withHelper, make: sandbox.Socket, code: "findings",
 			notes: []string{"p/s.go"}, findings: map[string]vocab.Class{"unused": vocab.Certain, "Limit": vocab.Possible, "helper": vocab.Possible},
 		},
 		{
@@ -194,27 +194,37 @@ func makeDir(t *testing.T, path string) {
 	}
 }
 
-// makeSocket makes a Unix socket at path, an inode no listener holds, else one a
-// listener holds until the test ends.
-func makeSocket(t *testing.T, path string) {
-	t.Helper()
-	if err := sandbox.Mknod(path, syscall.S_IFSOCK|0o600); err == nil {
-		return
-	}
-	listener, err := sandbox.ListenUnix(path)
-	if err != nil {
-		t.Skipf("Setup: this host makes no Unix socket at %s: %v", path, err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-}
-
 // symlinkTo makes path a symbolic link to target.
 func symlinkTo(target string) func(*testing.T, string) {
 	return func(t *testing.T, path string) {
 		t.Helper()
-		if err := sandbox.Symlink(target, path); err != nil {
-			t.Skipf("Setup: this host makes no such symbolic link: %v", err)
-		}
+		symlink(t, target, path)
+	}
+}
+
+// symlinkToProc makes path a symbolic link to /proc, which leaves the tree's
+// device ([needProcElsewhere]).
+func symlinkToProc(t *testing.T, path string) {
+	t.Helper()
+	needProcElsewhere(t)
+	symlink(t, "/proc", path)
+}
+
+// needProcElsewhere skips t unless /proc is a directory on a device other than
+// the temporary directory's, where every fixture tree is made, as a procfs mount
+// is. A chroot that mounts no procfs, or puts some other file at /proc, cannot
+// make the link that leaves the tree's device.
+func needProcElsewhere(t *testing.T) {
+	t.Helper()
+	var proc, temp syscall.Stat_t
+	if err := syscall.Stat("/proc", &proc); err != nil || proc.Mode&syscall.S_IFMT != syscall.S_IFDIR {
+		t.Skipf("Setup: /proc is no directory here (mode %#o, %v)", proc.Mode, err)
+	}
+	if err := syscall.Stat(os.TempDir(), &temp); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if proc.Dev == temp.Dev {
+		t.Skipf("Setup: /proc is on the device of %s here", os.TempDir())
 	}
 }
 
@@ -381,13 +391,6 @@ func TestAnalyzeMeetsAFileTheToolchainWouldBlockOn(t *testing.T) {
 	outside := maps.Clone(linked)
 	outside["m/main.go"] = "package main\n\nimport _ \"example.com/m/shared/q\"\n\nfunc main() {}\n\nfunc unused() {}\n"
 	outside["ext/q/q.go"] = "package q\n"
-	// A link into /proc leaves the device, so the packages below it are noted as not
-	// loaded; where the system has no /proc, as on macOS, the link names nothing and
-	// changes nothing.
-	var procLink []string
-	if info, err := os.Stat("/proc"); err == nil && info.IsDir() {
-		procLink = []string{"p/sys link p/sys"}
-	}
 	tests := []struct {
 		name, entry string
 		tree        map[string]string
@@ -489,7 +492,11 @@ func TestAnalyzeMeetsAFileTheToolchainWouldBlockOn(t *testing.T) {
 		},
 		{
 			name: "a_link_into_proc_nothing_imports_through", entry: "m/p/sys", tree: linked, target: "m",
-			make: symlinkTo("/proc"), code: "findings", findings: unused, hidden: procLink,
+			make: symlinkToProc, code: "findings", findings: unused, hidden: []string{"p/sys link p/sys"},
+		},
+		{
+			name: "a_link_to_nothing_nothing_imports_through", entry: "m/p/sys", tree: linked, target: "m",
+			make: symlinkTo("missing"), code: "findings", findings: unused,
 		},
 		{
 			name: "a_link_to_the_file_system_root_nothing_imports_through", entry: "m/up", tree: linked, target: "m",

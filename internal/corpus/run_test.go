@@ -428,14 +428,14 @@ func TestRunCasesGivesTheRunTheCaseEnvironment(t *testing.T) {
 }
 
 // TestRunCasesGivesTheRunItsDirectoryAsTheCaseSpellsIt runs a case under a
-// temporary directory reached through a link, as macOS spells TMPDIR, and pins
+// temporary directory reached through a link, and pins
 // that the run's PWD names its directory as @TARGET@ does: a child given an
 // environment of its own and no PWD inherits the caller's, and resolves its
 // directory to the path with no link.
 func TestRunCasesGivesTheRunItsDirectoryAsTheCaseSpellsIt(t *testing.T) {
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(t.TempDir(), link); err != nil {
-		t.Skipf("Setup: this host makes no link: %v", err)
+		t.Fatalf("Setup: link %s: %v", link, err)
 	}
 	t.Setenv("TMPDIR", link)
 	vectors := fstest.MapFS{
@@ -501,7 +501,7 @@ func TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand(t *testing.T) {
 	}
 }
 
-func TestRunCasesGivesTheRunTheCorpusHostWhateverTheCallersPlatform(t *testing.T) {
+func TestRunCasesGivesTheRunTheCorpusHostWhateverTheCallersGOOSAndGOARCH(t *testing.T) {
 	t.Setenv("GOOS", "darwin")
 	t.Setenv("GOARCH", "arm64")
 	vectors := fstest.MapFS{
@@ -511,7 +511,7 @@ func TestRunCasesGivesTheRunTheCorpusHostWhateverTheCallersPlatform(t *testing.T
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$GOOS-$GOARCH" = linux-amd64 ] || exit 9`, "sh"}}
 	got, err := RunCases(t.Context(), vectors, "p", reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
-		t.Errorf("RunCases(a caller on darwin-arm64) = %+v, %v, want the run to see GOOS=linux GOARCH=amd64", got, err)
+		t.Errorf("RunCases(a caller with GOOS=darwin GOARCH=arm64) = %+v, %v, want the run to see GOOS=linux GOARCH=amd64", got, err)
 	}
 }
 
@@ -524,7 +524,7 @@ func TestHostEnvironmentFollowsTheCallersAndPrecedesTheAnalyzersEnv(t *testing.T
 	reading := Analyzer{Env: []string{"GOARCH=386"}, Command: []string{"/bin/sh", "-c", `[ "$GOOS-$GOARCH" = linux-386 ] || exit 9`, "sh"}}
 	_, _, code, err := invoke(t.Context(), reading, t.TempDir(), "")
 	if err != nil || code != 0 {
-		t.Errorf("invoke(a caller on darwin-arm64, Env GOARCH=386) = exit %d, %v, want the run to see GOOS=linux GOARCH=386", code, err)
+		t.Errorf("invoke(a caller with GOOS=darwin GOARCH=arm64, Env GOARCH=386) = exit %d, %v, want the run to see GOOS=linux GOARCH=386", code, err)
 	}
 }
 
