@@ -12,6 +12,8 @@ import {
   isJsxElement,
   isJsxFragment,
   isJsxSelfClosingElement,
+  isModuleBlock,
+  isModuleDeclaration,
   isNamedExports,
   isNamespaceImport,
   SyntaxKind,
@@ -20,6 +22,7 @@ import {
   type ImportEqualsDeclaration,
   type Node,
   type SourceFile,
+  type Statement,
 } from "@typescript/native/ast";
 
 /** The extensions of the files whose import bindings are judged: no markup can read them. */
@@ -104,6 +107,35 @@ export function bindingsOf(file: SourceFile): readonly ImportBinding[] {
       : [],
   );
   bindingsCache.set(file, found);
+  return found;
+}
+
+/**
+ * The names one file's exported import assignments bind, at its top level and in the body of
+ * every namespace it declares. The inventory declares nothing for an import assignment, so each
+ * name forwards a value whose target the analysis does not record.
+ */
+export function forwardedNames(file: SourceFile): readonly string[] {
+  const found: string[] = [];
+  const visit = (statements: readonly Statement[]): void => {
+    for (const statement of statements) {
+      if (
+        isImportEqualsDeclaration(statement) &&
+        (statement.modifiers ?? []).some((modifier) => modifier.kind === SyntaxKind.ExportKeyword)
+      ) {
+        found.push(statement.name.text);
+      } else if (isModuleDeclaration(statement)) {
+        let body = statement.body;
+        while (body !== undefined && isModuleDeclaration(body)) {
+          body = body.body;
+        }
+        if (body !== undefined && isModuleBlock(body)) {
+          visit(body.statements);
+        }
+      }
+    }
+  };
+  visit(file.statements);
   return found;
 }
 

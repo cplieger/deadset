@@ -341,7 +341,10 @@ export function references<Brand>(
     for (const namespace of queue) {
       const table = project.queries.exportsOfModule(namespace);
       if (table === UNANSWERED) {
+        // The inventory's declarations stand for the table, except a value an import
+        // assignment exports, which it records no target for.
         add(inventoryRead(chains.declarationsOf(namespace)));
+        anyModule ||= chains.forwards(namespace);
         continue;
       }
       for (const exported of table) {
@@ -460,10 +463,10 @@ export function references<Brand>(
   };
 
   /**
-   * Every declaration bearing the name one node spells, or the name an import of its file
-   * binds that name to, which is what a reference the checker could not resolve is counted
-   * as (program.33): it may be a use of any of them. A name a namespace import binds may be
-   * a use of any file.
+   * Every declaration `heldNamed` gives for the name one node spells, or for the name an import
+   * of its file binds that name to, which is what a reference the checker could not resolve is
+   * counted as (program.33): it may be a use of any of them. A name a namespace import binds may
+   * be a use of any file.
    */
   const named = (node: Node): readonly ChainTarget[] => {
     const text = heldName(node);
@@ -472,9 +475,9 @@ export function references<Brand>(
     );
     return [
       ...new Set([
-        ...(held.byName.get(text) ?? []),
+        ...chains.heldNamed(text),
         ...imported.flatMap((binding) =>
-          binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
+          binding.imported === undefined ? [...fileIds] : chains.heldNamed(binding.imported),
         ),
       ]),
     ].map((id) => ({ id, stepped: false, guessed: true }));
@@ -496,7 +499,7 @@ export function references<Brand>(
       aliased.set(
         id,
         symbol === UNANSWERED
-          ? (held.byName.get(alias.name) ?? []).map((one) => ({
+          ? chains.heldNamed(alias.name).map((one) => ({
               id: one,
               stepped: true,
               guessed: true,

@@ -121,8 +121,9 @@ export interface Pass<Brand> {
   readonly shorthandValue: (assignment: Node) => Answer<TSSymbol | undefined>;
   /**
    * The declarations a name the checker left unanswered may stand for where one may be a namespace
-   * value (a file, a namespace import, a value `namespace`, an alias, or a namespace binding its
-   * file declares under that name), and undefined where none may.
+   * value (a file, a namespace import, a value `namespace`, an alias, a name an exported import
+   * assignment binds, or a namespace binding its file declares under that name), and undefined
+   * where none may. A file among them stands for any module or `namespace`.
    */
   readonly candidates: (node: Node) => readonly string[] | undefined;
   /** Whether one declaration's name binds a namespace value (`AliasChains.namespaceOf`). */
@@ -732,11 +733,12 @@ const markup: ReferenceSource = {
 /**
  * A pattern names a property of the value it destructures, which no name node of the pattern
  * resolves to: a shorthand's name is the local it binds. A namespace value an inventory
- * declaration binds is read by that declaration, which holds it.
+ * declaration binds is read by that declaration, which holds it. A property the checker leaves
+ * unanswered names what its name may stand for, and is read whole where that may be a namespace.
  */
 const patterns: ReferenceSource = {
   emit({ file, reads }, _answered, pass) {
-    const { sink, held, chains, destructured, targetsOf } = pass;
+    const { sink, held, chains, destructured, targetsOf, candidates } = pass;
     const wholeUses: WholeUse[] = [];
     destructured.resolve(reads).forEach((symbol, index) => {
       const read = reads[index];
@@ -751,14 +753,14 @@ const patterns: ReferenceSource = {
       const { namespace } = namespaceRead(
         chains,
         symbol,
-        undefined,
+        symbol === UNANSWERED ? candidates(read.key) : undefined,
         () => judgedProperty(read),
         from,
         wholeUses,
       );
       const targets: readonly Target[] =
         symbol === UNANSWERED
-          ? (held.byName.get(read.name) ?? []).map((id) => ({ id, guessed: true }))
+          ? chains.heldNamed(read.name).map((id) => ({ id, guessed: true }))
           : marked(
               targetsOf(symbol).map((target) => ({ ...target, stepped: false })),
               namespace,
@@ -816,15 +818,18 @@ const names: ReferenceSource = {
       const symbol = symbolFor(pass, site, answered);
       if (receiver !== undefined && (symbol === undefined || symbol === UNANSWERED)) {
         const through = site.through;
-        const candidates =
-          receiver === UNANSWERED && through !== undefined && answered.get(through) === UNANSWERED
-            ? named(through).map(({ id }) => id)
-            : undefined;
+        // A receiver the checker failed on may stand for what `candidates` names; one it
+        // answered with a step left unanswered may be any module.
+        const failed = through !== undefined && answered.get(through) === UNANSWERED;
+        const guessed = failed ? candidates(through) : undefined;
+        if (failed && guessed === undefined) {
+          continue;
+        }
         wholeUses.push({
           namespace: receiver,
           at: site.node,
           from: site.from,
-          ...(candidates === undefined ? {} : { candidates }),
+          ...(guessed === undefined ? {} : { candidates: guessed }),
         });
         continue;
       }
