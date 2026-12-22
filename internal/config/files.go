@@ -50,20 +50,26 @@ func ReadDocuments(ctx context.Context, target, central string) (repository, cen
 }
 
 // readNamed reads the document at a path the invocation names, relative paths
-// included, which [filesafe.ReadBounded] refuses.
+// included, which [filesafe.ReadBounded] refuses. A failed open answers the
+// cause without its path, since [readError] names the file.
 func readNamed(ctx context.Context, path string) ([]byte, error) {
 	file, err := os.Open(path)
 	if err != nil {
+		var pathErr *fs.PathError
+		if errors.As(err, &pathErr) {
+			return nil, pathErr.Err
+		}
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
 	return filesafe.ReadBoundedFile(ctx, file, vocab.DocumentMaxBytes)
 }
 
-// readError is the error reading the configuration at path failed with.
+// readError is the error reading the configuration at path failed with. It
+// names the file itself: the read's cause does not.
 func readError(path string, err error) error {
 	if errors.Is(err, filesafe.ErrFileTooLarge) {
 		return &Error{Message: fmt.Sprintf("%s: the configuration is larger than the %d bytes one may hold", path, vocab.DocumentMaxBytes)}
 	}
-	return fmt.Errorf("read the configuration: %w", err)
+	return fmt.Errorf("read the configuration %s: %w", path, err)
 }

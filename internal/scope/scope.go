@@ -62,8 +62,8 @@ type wireModule struct {
 // against the directory that holds it. A document larger than
 // [vocab.DocumentMaxBytes], one that is not strict JSON and one the scope
 // schema refuses are errors that name the file and the JSON Pointer at fault;
-// an unreadable document wraps the read's error, so an absent one satisfies
-// errors.Is(err, fs.ErrNotExist).
+// an unreadable document is an error that names the file and wraps the read's
+// error, so an absent one satisfies errors.Is(err, fs.ErrNotExist).
 func Read(ctx context.Context, path string) (*Document, error) {
 	compiled, err := schema()
 	if err != nil {
@@ -78,7 +78,7 @@ func Read(ctx context.Context, path string) (*Document, error) {
 		return nil, fmt.Errorf("scope: %s: the document is larger than the %d bytes one may hold", path, vocab.DocumentMaxBytes)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("scope: %w", err)
+		return nil, fmt.Errorf("scope: %s: %w", path, err)
 	}
 	var read wire
 	if err := compiled.Unmarshal(data, &read); err != nil {
