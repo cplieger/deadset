@@ -67,6 +67,27 @@ func TestReadDocuments(t *testing.T) {
 	}
 }
 
+// An unreadable configuration's error names its file exactly once, as the
+// invocation spelled it, and still wraps the reason.
+func TestReadDocuments_namesTheUnreadableFileOnce(t *testing.T) {
+	t.Parallel()
+
+	const central = "./missing-central.json"
+	_, _, err := config.ReadDocuments(t.Context(), t.TempDir(), central)
+	if !errors.Is(err, fs.ErrNotExist) || strings.Count(err.Error(), "missing-central.json") != 1 || !strings.Contains(err.Error(), central) {
+		t.Errorf("ReadDocuments(central %s, absent) = error %v, want one that wraps fs.ErrNotExist and names %s once", central, err, central)
+	}
+
+	target := t.TempDir()
+	if err := os.Mkdir(filepath.Join(target, config.RepositoryFile), 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	_, _, err = config.ReadDocuments(t.Context(), target, "")
+	if err == nil || strings.Count(err.Error(), config.RepositoryFile) != 1 || !strings.Contains(err.Error(), filepath.Join(target, config.RepositoryFile)) {
+		t.Errorf("ReadDocuments(a repository configuration that is a directory) = error %v, want one that names %s once", err, filepath.Join(target, config.RepositoryFile))
+	}
+}
+
 // The repository and the central configuration are each read at the
 // Contract's bound of 16 MiB and refused one byte above it, naming the bound.
 func TestReadDocuments_holdsEachConfigurationToTheContractsBound(t *testing.T) {
