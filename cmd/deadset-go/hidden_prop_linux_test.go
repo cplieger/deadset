@@ -428,7 +428,9 @@ func TestAnalyzeReportsATreeOfLinksWithNoSpecialFileAsTheReference(t *testing.T)
 			wantCode, wantStderr, wantFindings := bounded.checked(t, reference)
 			dir := d.written(t, true)
 			if d.links[d.unbounded] == "/proc" {
-				needProcElsewhere(t, dir)
+				if err := sandbox.ProcElsewhere(dir); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
 			}
 			code, stderr, findings, notes := d.analyzedBy(t, commandBinary(t), dir)
 			if code != wantCode || stderr != wantStderr {

@@ -431,8 +431,8 @@ func TestRunCasesGivesTheRunTheCaseEnvironment(t *testing.T) {
 // temporary directory reached through a link, and pins that the run's PWD names
 // its directory as @TARGET@ does. An environment built on os.Environ() alone
 // holds the caller's PWD, and where that names another directory, the child's
-// shell sets PWD to its directory resolved past the link; Cmd.Environ(), with Dir
-// set and Env nil, sets PWD to Dir made absolute.
+// shell sets PWD to its directory resolved past the link; Cmd.Environ(), with Env
+// nil and Dir set, sets PWD to Dir made absolute where filepath.Abs(Dir) succeeds.
 func TestRunCasesGivesTheRunItsDirectoryAsTheCaseSpellsIt(t *testing.T) {
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(t.TempDir(), link); err != nil {

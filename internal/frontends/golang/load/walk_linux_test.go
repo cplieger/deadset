@@ -58,6 +58,16 @@ func linkTo(target string) func(*testing.T, string) {
 	}
 }
 
+// linkToProc makes path a symbolic link to /proc, which leaves the device of the
+// tree path is in ([sandbox.ProcElsewhere]).
+func linkToProc(t *testing.T, path string) {
+	t.Helper()
+	if err := sandbox.ProcElsewhere(filepath.Dir(path)); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	linkTo("/proc")(t, path)
+}
+
 // entryRow is one row of the entry-kind table: an entry, the tree it is made in,
 // and how Discover sorts it.
 type entryRow struct {

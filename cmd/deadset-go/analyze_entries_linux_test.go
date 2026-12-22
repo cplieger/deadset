@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -203,29 +202,13 @@ func symlinkTo(target string) func(*testing.T, string) {
 }
 
 // symlinkToProc makes path a symbolic link to /proc, which leaves the device of
-// the tree path is in ([needProcElsewhere]).
+// the tree path is in ([sandbox.ProcElsewhere]).
 func symlinkToProc(t *testing.T, path string) {
 	t.Helper()
-	needProcElsewhere(t, filepath.Dir(path))
+	if err := sandbox.ProcElsewhere(filepath.Dir(path)); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
 	symlink(t, "/proc", path)
-}
-
-// needProcElsewhere fails t unless /proc is a directory on another device than
-// dir, as the procfs mount of a Linux host is, so that a link from dir into /proc
-// leaves dir's device.
-func needProcElsewhere(t *testing.T, dir string) {
-	t.Helper()
-	var proc, tree syscall.Stat_t
-	if err := syscall.Stat(dir, &tree); err != nil {
-		t.Fatalf("Setup: stat %s: %v", dir, err)
-	}
-	if err := syscall.Stat("/proc", &proc); err != nil {
-		t.Fatalf("Setup: stat /proc: %v", err)
-	}
-	if proc.Mode&syscall.S_IFMT != syscall.S_IFDIR || proc.Dev == tree.Dev {
-		t.Fatalf("Setup: /proc (mode %#o, device %d) is no directory on another device than %s (device %d), as a procfs mount is",
-			proc.Mode, proc.Dev, dir, tree.Dev)
-	}
 }
 
 // unlistable makes path a directory the user cannot list until the test ends,
@@ -528,7 +511,7 @@ func TestAnalyzeMeetsAFileTheToolchainWouldBlockOn(t *testing.T) {
 		},
 		{
 			name: "an_import_of_a_missing_package_through_a_link_into_proc", entry: "m/l", tree: missingThroughLink, target: "m",
-			make: symlinkTo("/proc"), code: "failure",
+			make: symlinkToProc, code: "failure",
 			stderr: "setup failure: missing-module: main.go:3:8: the import example.com/m/l/zz names a package nothing provides; run the generator, the build or the install that writes it\n",
 		},
 		{

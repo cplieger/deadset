@@ -215,7 +215,7 @@ func TestLoadKeysOnePositionAcrossVariantsAndReportsEveryDiagnostic(t *testing.T
 	}
 	files := make([]string, 0, len(loadErr.Diagnostics))
 	for _, d := range loadErr.Diagnostics {
-		// The position ends ":line:col", and its file may hold a volume's colon.
+		// The position ends ":line:col", and its file name may hold a colon itself.
 		file, ok := d.Position, true
 		for range 2 {
 			i := strings.LastIndexByte(file, ':')

@@ -10,6 +10,26 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 )
 
+// TestProcElsewhereHoldsOnlyForADirectoryOffTheProcMount pins that ProcElsewhere
+// accepts a temporary root, which is on another device than the procfs mount, and
+// refuses a regular file in that root and a directory on the mount itself.
+func TestProcElsewhereHoldsOnlyForADirectoryOffTheProcMount(t *testing.T) {
+	root := sandbox.Dir(t)
+	if err := sandbox.ProcElsewhere(root); err != nil {
+		t.Errorf("ProcElsewhere(a temporary root) = %v, want nil", err)
+	}
+	file := filepath.Join(root, "file")
+	if err := sandbox.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if err := sandbox.ProcElsewhere(file); err == nil {
+		t.Error("ProcElsewhere(a regular file) = nil, want an error: it is no directory")
+	}
+	if err := sandbox.ProcElsewhere("/proc/self"); err == nil {
+		t.Error("ProcElsewhere(/proc/self) = nil, want an error: it is on the procfs mount")
+	}
+}
+
 // TestRefusesEveryPathOutsideItsRoots pins that no call makes anything outside a
 // temporary root a test made: not at a path outside every root, not through a link
 // inside a root that leads out, not through a .. that climbs out, and not through a

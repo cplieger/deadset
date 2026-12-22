@@ -52,9 +52,8 @@ func TestDroppedNotesNameAReaderWhoseModuleFileCannotBeReadAtTheRoot(t *testing.
 	}
 }
 
-// discoveredTarget is the topology of a module at app below a temporary
-// directory, and that directory with every link resolved, the spelling the tests
-// give the target root.
+// discoveredTarget is the topology of a module at base/app, and base, a
+// temporary directory with every link resolved.
 func discoveredTarget(t *testing.T) (*load.Topology, string) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(sandbox.Dir(t))

@@ -16,9 +16,8 @@ import (
 )
 
 // linkedTree writes files below a temporary directory and returns that directory
-// with every link resolved, the spelling the tests give the target root, and a
-// link to it in another temporary directory, the spelling a scope document, GOENV
-// or an absolute directive gives the same tree.
+// with every link resolved, and a symbolic link to it in another temporary
+// directory.
 func linkedTree(t *testing.T, files map[string]string) (base, alias string) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(writeTree(t, files))
