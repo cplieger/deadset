@@ -57,6 +57,17 @@ func envelopeAt(t *testing.T, path string) *report.Report {
 	return envelope
 }
 
+// exportedFindings is the symbol of every DS1001 finding of a report.
+func exportedFindings(envelope *report.Report) []string {
+	var exported []string
+	for i := range envelope.Findings {
+		if envelope.Findings[i].Code == "DS1001" {
+			exported = append(exported, envelope.Findings[i].Symbol.Ref)
+		}
+	}
+	return exported
+}
+
 // liveModule is a module the analysis reports nothing about: the entry point
 // reaches every declaration.
 func liveModule(t *testing.T) string {

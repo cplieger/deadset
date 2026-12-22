@@ -20,9 +20,10 @@ const environBase = "internal/frontends/golang/load/load.go:loadEnv"
 
 // TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand refuses os.Environ()
 // in any Go file of the module but [environBase]: a child built on it with a
-// directory of its own inherits the caller's PWD, so its working directory reads as
-// the path with no link where the caller spells it through one. A command's
-// Environ() names its directory in PWD.
+// directory of its own inherits the caller's PWD, and where that names another
+// directory, the child reads its working directory resolved past every link the
+// caller spells it through. Cmd.Environ(), with Dir set and Env nil, sets PWD to
+// Dir made absolute.
 func TestEveryChildOfTheModuleTakesItsEnvironmentFromItsCommand(t *testing.T) {
 	root := moduleRoot(t)
 	read := 0

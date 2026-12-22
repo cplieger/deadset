@@ -1,10 +1,6 @@
 package sandbox
 
 import (
-	"context"
-	"net"
-	"os"
-	"path/filepath"
 	"syscall"
 	"testing"
 )
@@ -25,14 +21,6 @@ func Mknod(path string, mode uint32) error {
 	return syscall.Mknod(path, mode, 0)
 }
 
-// ListenUnix is a Unix socket listener at path inside a root.
-func ListenUnix(path string) (net.Listener, error) {
-	if err := inside(path, false); err != nil {
-		return nil, err
-	}
-	return (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
-}
-
 // Fifo makes a named pipe at path inside a root, failing t where it cannot, and
 // when t ends opens it for writing, so no reader stays blocked on it, and removes
 // it.
@@ -50,29 +38,12 @@ func Fifo(t *testing.T, path string) {
 	})
 }
 
-// Socket makes a Unix socket at path inside a root, failing t where it cannot: an
-// inode no listener holds, else one a listener holds until t ends. The listener
-// binds at a short path and the socket is renamed to path, since a socket address
-// holds at most 107 bytes and a test's own directories are longer.
+// Socket makes a Unix socket inode no listener holds at path inside a root,
+// failing t where it cannot, an existing entry at path included.
 func Socket(t *testing.T, path string) {
 	t.Helper()
-	err := Mknod(path, syscall.S_IFSOCK|0o600)
-	if err == nil {
-		return
-	}
-	short, shortErr := MkdirTemp("", "s")
-	if shortErr != nil {
-		t.Fatalf("Setup: make a Unix socket at %s: %v; make a directory to listen in: %v", path, err, shortErr)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(short) })
-	bound := filepath.Join(short, "s")
-	listener, listenErr := ListenUnix(bound)
-	if listenErr != nil {
-		t.Fatalf("Setup: make a Unix socket at %s: %v; listen at %s: %v", path, err, bound, listenErr)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-	if renameErr := Rename(bound, path); renameErr != nil {
-		t.Fatalf("Setup: make a Unix socket at %s: %v; move the one listening at %s there: %v", path, err, bound, renameErr)
+	if err := Mknod(path, syscall.S_IFSOCK|0o600); err != nil {
+		t.Fatalf("Setup: make a Unix socket at %s: %v", path, err)
 	}
 }
 

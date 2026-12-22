@@ -31,10 +31,11 @@ func analyzedFrom(t *testing.T, run string, args ...string) string {
 	return reportPath
 }
 
-// A directory spelled through a symbolic link is the directory it resolves to:
-// the report places the target against the run directory where either is spelled
-// through a link. Each case spells the run directory and the target two different
-// ways, so only resolving both decides that one holds the other.
+// A run directory or target spelled through a symbolic link is placed where it
+// resolves, so the report places the target against the run directory however
+// either is spelled, except that a target which is itself a link inside the run
+// directory keeps the link's name there. Each case spells the run directory and
+// the target in two different ways.
 func TestAReportNamesATargetSpelledThroughASymbolicLinkWhereItResolves(t *testing.T) {
 	t.Parallel()
 	base := sandbox.Dir(t)

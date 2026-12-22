@@ -202,29 +202,29 @@ func symlinkTo(target string) func(*testing.T, string) {
 	}
 }
 
-// symlinkToProc makes path a symbolic link to /proc, which leaves the tree's
-// device ([needProcElsewhere]).
+// symlinkToProc makes path a symbolic link to /proc, which leaves the device of
+// the tree path is in ([needProcElsewhere]).
 func symlinkToProc(t *testing.T, path string) {
 	t.Helper()
-	needProcElsewhere(t)
+	needProcElsewhere(t, filepath.Dir(path))
 	symlink(t, "/proc", path)
 }
 
-// needProcElsewhere skips t unless /proc is a directory on a device other than
-// the temporary directory's, where every fixture tree is made, as a procfs mount
-// is. A chroot that mounts no procfs, or puts some other file at /proc, cannot
-// make the link that leaves the tree's device.
-func needProcElsewhere(t *testing.T) {
+// needProcElsewhere fails t unless /proc is a directory on another device than
+// dir, as the procfs mount of a Linux host is, so that a link from dir into /proc
+// leaves dir's device.
+func needProcElsewhere(t *testing.T, dir string) {
 	t.Helper()
-	var proc, temp syscall.Stat_t
-	if err := syscall.Stat("/proc", &proc); err != nil || proc.Mode&syscall.S_IFMT != syscall.S_IFDIR {
-		t.Skipf("Setup: /proc is no directory here (mode %#o, %v)", proc.Mode, err)
+	var proc, tree syscall.Stat_t
+	if err := syscall.Stat(dir, &tree); err != nil {
+		t.Fatalf("Setup: stat %s: %v", dir, err)
 	}
-	if err := syscall.Stat(os.TempDir(), &temp); err != nil {
-		t.Fatalf("Setup: %v", err)
+	if err := syscall.Stat("/proc", &proc); err != nil {
+		t.Fatalf("Setup: stat /proc: %v", err)
 	}
-	if proc.Dev == temp.Dev {
-		t.Skipf("Setup: /proc is on the device of %s here", os.TempDir())
+	if proc.Mode&syscall.S_IFMT != syscall.S_IFDIR || proc.Dev == tree.Dev {
+		t.Fatalf("Setup: /proc (mode %#o, device %d) is no directory on another device than %s (device %d), as a procfs mount is",
+			proc.Mode, proc.Dev, dir, tree.Dev)
 	}
 }
 

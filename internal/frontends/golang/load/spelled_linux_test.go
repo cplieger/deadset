@@ -15,10 +15,10 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// linkedTree is files written below a resolved temporary directory, that
-// directory, and a link to it in another one: the target root a run spells as
-// os.Getwd resolves it, and the spelling a scope document, GOENV or an absolute
-// directive gives the same tree.
+// linkedTree writes files below a temporary directory and returns that directory
+// with every link resolved, the spelling the tests give the target root, and a
+// link to it in another temporary directory, the spelling a scope document, GOENV
+// or an absolute directive gives the same tree.
 func linkedTree(t *testing.T, files map[string]string) (base, alias string) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(writeTree(t, files))

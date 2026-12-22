@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
@@ -28,13 +29,7 @@ func TestRefusesEveryPathOutsideItsRoots(t *testing.T) {
 		{name: "a_file", make: func(path string) error { return sandbox.WriteFile(path, []byte("x"), 0o600) }},
 		{name: "a_directory", make: func(path string) error { return sandbox.MkdirAll(path, 0o700) }},
 		{name: "a_link", make: func(path string) error { return sandbox.Symlink("/dev/zero", path) }},
-		{name: "a_socket", make: func(path string) error {
-			l, err := sandbox.ListenUnix(path)
-			if err == nil {
-				_ = l.Close()
-			}
-			return err
-		}},
+		{name: "a_socket", make: func(path string) error { return sandbox.Mknod(path, syscall.S_IFSOCK|0o600) }},
 	}
 	for _, tc := range tests {
 		for _, at := range []struct{ how, path string }{

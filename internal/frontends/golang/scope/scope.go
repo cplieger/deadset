@@ -170,14 +170,12 @@ func resolveModule(w wireModule, base string) (Module, error) {
 	return Module{ID: w.ID, Path: abs}, nil
 }
 
-// Root is a directory paths are placed against, as the run spells it and as it
-// resolves, resolved once. It is the run's one placement: every path compared
-// with a directory, named relative to one or tested for being one is resolved by
-// [resolvePath] and compared with the resolved directory by its names
-// ([Root.Place], [Root.PlaceEntry]). A path whose
-// resolved names are not the root's, a bind mount or a case variant, is outside
-// it. The zero Root is no root, and its methods place nothing below it: make one
-// with [RootOf].
+// Root is a directory paths are placed against, kept as the run spells it and as
+// it resolves, resolved once. It is the run's one placement, which compares
+// resolved names ([Root.Place], [Root.PlaceEntry]): a path whose resolved names are
+// not the root's, as through a bind mount or a case variant, is outside it. The
+// zero Root is no root, and its methods place nothing below it: make one with
+// [RootOf].
 type Root struct{ at *placed }
 
 // placed is one root: its directory as the run spells it and as it resolves, each

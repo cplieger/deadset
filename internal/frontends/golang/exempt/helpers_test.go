@@ -30,7 +30,7 @@ const (
 // extract writes one txtar archive of testdata into a directory of its own and
 // returns the directory, which is the target root the load resolves. A file whose
 // name ends in linkSuffix is written as a symbolic link, named without the suffix,
-// to the path its text holds; a host that cannot make one skips the test.
+// to the path its text holds.
 func extract(t *testing.T, archive string) string {
 	t.Helper()
 	parsed, err := txtar.ParseFile(filepath.Join("testdata", archive))
