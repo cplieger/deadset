@@ -113,7 +113,8 @@ func listed[T any](items []T) []T {
 
 // Recount sets the counts of r's totals its records decide: the findings, the
 // findings per severity, the deletable lines of every root component a
-// finding names counted once per component, and the stale suppressions.
+// finding names counted once per component, the stale suppressions and the
+// checker failures.
 func Recount(r *Report) {
 	r.Totals.Findings = len(r.Findings)
 	r.Totals.BySeverity = BySeverity{}

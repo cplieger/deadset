@@ -13,14 +13,14 @@ import (
 // envelope members derived from the inputs, in merged_from's order, with the
 // caller's facts and each input's digest, in canonical order, its counts
 // recomputed over the merged arrays but those of records no merged array
-// holds, which sum over the inputs. No input omitted a finding and resolution
-// left none pending. Admission has passed, so every input names one target,
-// one analyzer name, and one entry under each id across each pair of id-keyed
-// arrays.
-func envelope(ordered []Input, caller *Caller, carried *records, target report.Target) *report.Report {
+// holds, which sum over the inputs, or are 0 where partial. No input omitted
+// a finding and no merged evaluation carries one. Admission has passed, so
+// every input names one target, one analyzer name, and one entry under each
+// id across each pair of id-keyed arrays.
+func envelope(ordered []Input, caller *Caller, carried *records, partial bool, target report.Target) *report.Report {
 	// Non-nil, because omitzero drops a nil merged_from and a report without
 	// one reads as an analyzer's own.
-	held := gathered{mergedFrom: []report.InputReport{}, partial: partial(ordered)}
+	held := gathered{mergedFrom: []report.InputReport{}, partial: partial}
 	for i := range ordered {
 		held.add(&ordered[i])
 	}

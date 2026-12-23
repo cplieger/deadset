@@ -226,13 +226,16 @@ merge(reports, caller) -> (report, exit_code)
                 canonical key; carry live and absent evaluations only;
                 build the envelope from the inputs and the caller's facts,
                 one entry per id in each id-keyed array, the entry of the
-                first report in merged_from that carries the id
+                first report in merged_from that carries the id;
+                checker_failures the distinct union of the inputs' entries
                 list the members of each component a merged finding names
                 once, where an input report lists components
-                add one unbound-schema note per schema file whose
-                every dead schema record has no binding, one
-                binding-unsupported note per generated entry of an
+                off the partial path, add one unbound-schema note per
+                schema file whose every dead schema record has no binding,
+                one binding-unsupported note per generated entry of an
                 unsupported row
+                totals over the merged arrays; on the partial path every
+                count 0 but checker_failures, in totals and in merged_from
 7. Verdict.     partial path -> 5; any finding at or above caller.fail_on
                 or any stale suppression -> 1, else 0
 ```

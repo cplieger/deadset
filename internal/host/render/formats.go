@@ -58,10 +58,10 @@ func Render(w io.Writer, format vocab.Format, r *report.Report, opts *Options) e
 }
 
 // Verdict is the exit code the Contract's table gives a report whose totals
-// are t under the failing severity failOn: a pending finding outranks
-// everything, and a stale suppression or a failing finding yields the
-// findings code. The totals describe the whole run, so a maximum finding
-// count cannot change the verdict.
+// are t under the failing severity failOn: a stop outranks everything, a
+// pending finding everything else, and a stale suppression or a failing
+// finding yields the findings code. The totals describe the whole run, so a
+// maximum finding count cannot change the verdict.
 func Verdict(t *report.Totals, failOn vocab.Severity) int {
 	switch {
 	case t.CheckerFailures > 0:

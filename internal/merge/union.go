@@ -39,18 +39,24 @@ type records struct {
 	withheld report.Withheld
 }
 
-// gapsOnly is the working set of a partial merge: the declared gaps, which
-// state what a provider declines rather than a verdict, and no finding,
-// stale suppression, edge evaluation or binding record. A components listing
-// stays present where an input lists one, empty since no finding is merged.
-func (r *records) gapsOnly() *records {
-	return &records{
+// gapsOf is the working set of a partial merge: every declared gap under its
+// analyzer's name, since a gap states what a provider declines rather than a
+// verdict, and no finding, stale suppression, edge evaluation or binding
+// record. A components listing stays present where an input lists one, empty
+// since no finding is merged.
+func gapsOf(inputs []Input) *records {
+	carried := &records{
 		findings:    []report.Finding{},
 		stale:       []report.StaleSuppression{},
-		gaps:        r.gaps,
+		gaps:        []report.DeclaredGap{},
 		evaluations: []report.EdgeEvaluation{},
-		lists:       r.lists,
 	}
+	for i := range inputs {
+		r := inputs[i].Report
+		carried.gaps = carry(carried.gaps, r.DeclaredGaps, func(g *report.DeclaredGap) { g.Analyzer = r.Analyzer.Name })
+		carried.lists = carried.lists || r.Components != nil
+	}
+	return carried
 }
 
 // union carries every finding, stale suppression, declared gap and edge
@@ -60,20 +66,13 @@ func (r *records) gapsOnly() *records {
 // they were.
 func union(inputs []Input) *records {
 	matched := matchedRoots(inputs)
-	carried := &records{
-		findings:    []report.Finding{},
-		stale:       []report.StaleSuppression{},
-		gaps:        []report.DeclaredGap{},
-		evaluations: []report.EdgeEvaluation{},
-	}
+	carried := gapsOf(inputs)
 	for i := range inputs {
 		r := inputs[i].Report
 		name := r.Analyzer.Name
 		carried.findings = carry(carried.findings, r.Findings, func(f *report.Finding) { f.Analyzer = name })
 		carried.stale = carry(carried.stale, r.StaleSuppressions, func(s *report.StaleSuppression) { s.Analyzer = name })
-		carried.gaps = carry(carried.gaps, r.DeclaredGaps, func(g *report.DeclaredGap) { g.Analyzer = name })
 		carried.evaluations = carry(carried.evaluations, r.EdgeEvaluations, func(e *report.EdgeEvaluation) { e.Analyzer = name })
-		carried.lists = carried.lists || r.Components != nil
 		if facts := inputs[i].Facts; facts != nil {
 			library := r.Target.KindOf(facts.Language) == report.TargetKindLibrary
 			for j := range facts.Bindings {

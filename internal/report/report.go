@@ -171,3 +171,10 @@ func DistinctLines(positions []Position) int {
 	}
 	return lines
 }
+
+// Partial reports whether r is partial: an analysis it holds stopped on a
+// failed type-checker question, which checker_failures names, so r holds no
+// verdict (grammar/analysis/program.md program.33).
+func Partial(r *Report) bool {
+	return len(r.CheckerFailures) > 0
+}

@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -272,15 +271,19 @@ func TestMergeRefusesNoInput(t *testing.T) {
 }
 
 // The report merged from none is the caller's product over the target it is
-// handed, naming no language, no input report and no finding, and the report
-// schema admits it.
+// handed, naming no language, no input report, no finding and no stop, and
+// the report schema admits it.
 func TestNoneIsAReportMergedFromNone(t *testing.T) {
 	t.Parallel()
 
 	target := report.Target{Root: "app", Identity: "."}
 	r := None(&caller, target)
-	if err := report.Encode(io.Discard, r); err != nil {
+	var written bytes.Buffer
+	if err := report.Encode(&written, r); err != nil {
 		t.Fatalf("Encode(None()) = %v", err)
+	}
+	if !bytes.Contains(written.Bytes(), []byte(`"checker_failures": [],`)) || r.Totals.CheckerFailures != 0 {
+		t.Errorf("None() wrote\n%s\nwant checker_failures [] and its total 0", written.Bytes())
 	}
 	if r.MergedFrom == nil || len(r.MergedFrom) != 0 || len(r.Analyzer.Languages) != 0 || r.Analyzer.Name != caller.Name ||
 		!reflect.DeepEqual(r.Target, target) || len(r.Findings) != 0 || r.Totals.Findings != 0 {

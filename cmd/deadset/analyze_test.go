@@ -116,12 +116,14 @@ func mergedReport(t *testing.T, runDir string) *report.Report {
 	return r
 }
 
-// stub is a source a test states: the published report it writes and returns, what it prints, its exit code and the
-// refusal of its read.
+// stub is a source a test states: the published report it writes and returns,
+// or the report written where it names none, what it prints, its exit code and
+// the refusal of its read.
 type stub struct {
 	err     error
 	report  string
 	printed string
+	written []byte
 	exit    int
 }
 
@@ -153,11 +155,14 @@ func (s *stubSource) Produce(_ context.Context, files source.Files) source.Outco
 		Analyzer: s.name, Languages: s.languages, Printed: []byte(s.printed), Exit: s.exit, Err: s.err,
 		Digest: "sha256:" + strings.Repeat("0", 64),
 	}
+	body := s.written
 	if s.report != "" {
-		body, err := contract.Vectors().ReadFile(s.report)
-		if err != nil {
+		var err error
+		if body, err = contract.Vectors().ReadFile(s.report); err != nil {
 			s.t.Errorf("Setup: read %s: %v", s.report, err)
 		}
+	}
+	if body != nil {
 		if err := os.WriteFile(files.Report, body, 0o600); err != nil {
 			s.t.Errorf("Setup: write %s: %v", files.Report, err)
 		}
@@ -578,6 +583,94 @@ func TestAnalyzeWritesTheFileRenderingsBesideTheMergedReport(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(unreadRun, "report.json")); err != nil {
 		t.Errorf("analyze(sources absent) left no merged report: %v", err)
+	}
+}
+
+// stoppedReport is the published report name as its analyzer writes it once a
+// failed checker question at location stopped the analysis: the stop named,
+// no record, every count 0 but its own.
+func stoppedReport(t *testing.T, name, location string) []byte {
+	t.Helper()
+
+	body, err := contract.Vectors().ReadFile(name)
+	if err != nil {
+		t.Fatalf("Setup: read %s: %v", name, err)
+	}
+	r, err := report.Decode(body)
+	if err != nil {
+		t.Fatalf("Setup: decode %s: %v", name, err)
+	}
+	r.Findings, r.EdgeEvaluations, r.StaleSuppressions = []report.Finding{}, []report.EdgeEvaluation{}, []report.StaleSuppression{}
+	r.CheckerFailures = []report.CheckerFailure{{Configuration: r.Configurations[0].ID, Question: "getSymbolAtLocation", Location: location}}
+	r.Totals = report.Totals{CheckerFailures: 1}
+	var stopped bytes.Buffer
+	if err := report.Encode(&stopped, r); err != nil {
+		t.Fatalf("Setup: encode the stopped %s: %v", name, err)
+	}
+	return stopped.Bytes()
+}
+
+// A partial run, its TypeScript analysis stopped beside a Go analyzer that
+// reports a finding, writes the merged report alone, under a finding maximum
+// too: it exits 5 whatever the exit-code switch says, prints nothing on
+// standard output and writes no rendering beside the report. Standard error
+// holds the stopped analyzer's line once, the line naming what the run
+// withholds, and the renderings asked for that it did not write; json, the
+// merged report itself, is not one of them.
+func TestAnalyzeOfAPartialRunWritesTheMergedReportAlone(t *testing.T) {
+	t.Parallel()
+
+	const (
+		stop     = "deadset-ts: the checker failed a question in default (getSymbolAtLocation at web/src/tabs.ts:310), so the run publishes no verdict\n"
+		withheld = "deadset: the run is partial: no verdict is published, so the findings, pending findings and stale suppressions an analyzer named above are withheld\n"
+		skipped  = "deadset: not written on a partial run: text, github, sarif, template\n"
+	)
+	stopped := stoppedReport(t, tsFindings, "web/src/tabs.ts:310")
+	wanted, err := report.Decode(stopped)
+	if err != nil {
+		t.Fatalf("Setup: decode the stopped report: %v", err)
+	}
+	for _, c := range []struct {
+		name, formats, unwritten string
+		extra                    []string
+	}{
+		{name: "every-format", formats: "json,text,github,sarif,template", unwritten: skipped},
+		{name: "every-format-exit-code-off", formats: "json,text,github,sarif,template", unwritten: skipped, extra: []string{"--exit-code=off"}},
+		{name: "json-alone-exit-code-off", formats: "json", extra: []string{"--exit-code=off"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			target, runDir := goTarget(t, both, `, "reporters": {"max_findings": 1}`)
+			writeFile(t, filepath.Join(target, "tsconfig.json"), []byte("{}\n"))
+			args := append([]string{"--formats=" + c.formats}, c.extra...)
+			if strings.Contains(c.formats, "template") {
+				template := filepath.Join(t.TempDir(), "report.tmpl")
+				writeFile(t, template, []byte("{{range .findings}}{{.code}}\n{{end}}"))
+				args = append(args, "--template="+template)
+			}
+			held := map[string]stub{
+				"deadset-go": {report: goFindings, exit: vocab.ExitFindings},
+				"deadset-ts": {written: stopped, printed: stop, exit: vocab.ExitPartial},
+			}
+			got := analyzeWith(t, stubs(t, held), target, runDir, args...)
+			opened, shown, _ := strings.Cut(got.stderr, "\n")
+			if want := stop + withheld + c.unwritten; got.code != vocab.ExitPartial || got.stdout != "" ||
+				!strings.HasPrefix(opened, "deadset: the run directory is ") || shown != want {
+				t.Errorf("analyze(%s) = %d, stdout %q, stderr\n%s\nwant %d, no stdout and, after the run directory, %q",
+					c.name, got.code, got.stdout, got.stderr, vocab.ExitPartial, want)
+			}
+			merged := mergedReport(t, runDir)
+			if !slices.Equal(merged.CheckerFailures, wanted.CheckerFailures) || len(merged.Findings) != 0 || merged.Totals != (report.Totals{CheckerFailures: 1}) {
+				t.Errorf("the merged report holds the stops %+v, %d findings and totals %+v, want %+v, none, and only the stop counted",
+					merged.CheckerFailures, len(merged.Findings), merged.Totals, wanted.CheckerFailures)
+			}
+			for _, suffix := range []string{".sarif", ".tmpl"} {
+				if _, err := os.Stat(filepath.Join(runDir, "report.json"+suffix)); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("analyze(%s) left report.json%s (%v), want no rendering beside the merged report", c.name, suffix, err)
+				}
+			}
+		})
 	}
 }
 

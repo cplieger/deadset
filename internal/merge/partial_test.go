@@ -1,6 +1,7 @@
 package merge
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 
@@ -53,7 +54,7 @@ func answeredTwin(withPair bool) *report.Report {
 func TestMergeOfThePlantedRunAnsweredPublishesEveryPlantedVerdict(t *testing.T) {
 	t.Parallel()
 
-	merged, _ := mustMerge(t, inputs(planted(true), answeredTwin(true)))
+	merged, written := mustMerge(t, inputs(planted(true), answeredTwin(true)))
 	names := findingNames(merged)
 	for _, want := range []string{"deadset-go:Dead", "deadset-go:ConfiguredRoot", "deadset-go:Pend", "deadset-ts:Pend"} {
 		if !slices.Contains(names, want) {
@@ -63,9 +64,9 @@ func TestMergeOfThePlantedRunAnsweredPublishesEveryPlantedVerdict(t *testing.T) 
 	if !slices.ContainsFunc(merged.Findings, func(f report.Finding) bool { return f.Code == "DS9005" }) {
 		t.Errorf("Merge(answered) findings = %v, want the stale edge of wire/Gone (DS9005)", names)
 	}
-	if len(merged.StaleSuppressions) != 1 || merged.Totals.CheckerFailures != 0 || len(merged.CheckerFailures) != 0 {
-		t.Errorf("Merge(answered) = %d stale suppressions, %d checker failures (total %d), want 1, 0, 0",
-			len(merged.StaleSuppressions), len(merged.CheckerFailures), merged.Totals.CheckerFailures)
+	if len(merged.StaleSuppressions) != 1 || merged.Totals.CheckerFailures != 0 || !bytes.Contains(written, []byte(`"checker_failures": [],`)) {
+		t.Errorf("Merge(answered) = %d stale suppressions, checker failures %v (total %d), want 1, [] and 0",
+			len(merged.StaleSuppressions), merged.CheckerFailures, merged.Totals.CheckerFailures)
 	}
 }
 
@@ -97,14 +98,9 @@ func TestMergeOfAPartialInputPublishesNoVerdict(t *testing.T) {
 			if zero := (report.Totals{CheckerFailures: 1}); merged.Totals != zero {
 				t.Errorf("Merge(partial).totals = %+v, want %+v", merged.Totals, zero)
 			}
-			for _, entry := range merged.MergedFrom {
-				want := report.Totals{}
-				if entry.Name == "deadset-ts" {
-					want.CheckerFailures = 1
-				}
-				if entry.Totals != want {
-					t.Errorf("Merge(partial).merged_from[%s].totals = %+v, want %+v", entry.Name, entry.Totals, want)
-				}
+			entries := []report.InputReport{{Name: "deadset-go"}, {Name: "deadset-ts", Totals: report.Totals{CheckerFailures: 1}}}
+			if !slices.EqualFunc(merged.MergedFrom, entries, func(a, b report.InputReport) bool { return a.Name == b.Name && a.Totals == b.Totals }) {
+				t.Errorf("Merge(partial).merged_from = %+v, want the Go and TypeScript entries, every count 0 but the stop", merged.MergedFrom)
 			}
 		})
 	}
@@ -123,21 +119,43 @@ func TestMergeOfAPartialInputCarriesTheDeclaredGaps(t *testing.T) {
 	}
 }
 
-// Two inputs that stopped on one question give one merged entry, each input's
-// own count staying in its merged_from entry.
-func TestMergeOfTwoIdenticalStopsHoldsOneEntry(t *testing.T) {
+// Two inputs that stopped on one question give one merged entry, and two that
+// stopped on different questions in one configuration give both, in order;
+// each input's own count stays in its merged_from entry.
+func TestMergeHoldsOneEntryPerDistinctStop(t *testing.T) {
 	t.Parallel()
 
-	other := stopped("src/legacy.js:120")
-	other.Analyzer.Name = "deadset-ts-second"
-	merged, _ := mustMerge(t, inputs(stopped("src/legacy.js:120"), other))
-	if len(merged.CheckerFailures) != 1 || merged.Totals.CheckerFailures != 1 {
-		t.Errorf("Merge(two identical stops) = %v (total %d), want one entry", merged.CheckerFailures, merged.Totals.CheckerFailures)
-	}
-	for _, entry := range merged.MergedFrom {
-		if entry.Totals.CheckerFailures != 1 {
-			t.Errorf("Merge(two identical stops).merged_from[%s].totals.checker_failures = %d, want 1", entry.Name, entry.Totals.CheckerFailures)
-		}
+	for _, c := range []struct {
+		name, other string
+		want        []string
+	}{
+		{name: "one-question", other: "src/legacy.js:120", want: []string{"src/legacy.js:120"}},
+		{name: "two-questions-one-configuration", other: "src/app.js:40", want: []string{"src/app.js:40", "src/legacy.js:120"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			second := stopped(c.other)
+			second.Analyzer.Name = "deadset-ts-second"
+			merged, _ := mustMerge(t, inputs(stopped("src/legacy.js:120"), second))
+			locations := make([]string, len(merged.CheckerFailures))
+			for i := range merged.CheckerFailures {
+				locations[i] = merged.CheckerFailures[i].Location
+			}
+			if !slices.Equal(locations, c.want) || merged.Totals.CheckerFailures != len(c.want) {
+				t.Errorf("Merge(%s) = %v (total %d), want the stops at %v", c.name, merged.CheckerFailures, merged.Totals.CheckerFailures, c.want)
+			}
+			names := make([]string, len(merged.MergedFrom))
+			for i, entry := range merged.MergedFrom {
+				names[i] = entry.Name
+				if entry.Totals != (report.Totals{CheckerFailures: 1}) {
+					t.Errorf("Merge(%s).merged_from[%s].totals = %+v, want the one stop it wrote", c.name, entry.Name, entry.Totals)
+				}
+			}
+			if !slices.Equal(names, []string{"deadset-ts", "deadset-ts-second"}) {
+				t.Errorf("Merge(%s).merged_from = %v, want both inputs", c.name, names)
+			}
+		})
 	}
 }
 

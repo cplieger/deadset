@@ -36,8 +36,8 @@ var reportCodes = []int{vocab.ExitClean, vocab.ExitFindings, vocab.ExitPending, 
 
 // The refusals a read makes, each carried by an [*Error].
 var (
-	// ErrExited reports an analyzer whose exit code is not a verdict about a
-	// complete report, so whatever the report path holds is not read.
+	// ErrExited reports an analyzer whose exit code is no verdict about a
+	// report, so whatever the report path holds is not read.
 	ErrExited = errors.New("the exit code carries no report")
 
 	// ErrNoReport reports an analyzer that exited with a verdict and wrote no

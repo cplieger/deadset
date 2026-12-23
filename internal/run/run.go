@@ -45,16 +45,17 @@ var renderings = map[vocab.Format]string{
 	vocab.FormatTemplate: ".tmpl",
 }
 
-// Partial reports whether a merged report is partial: an analysis it merges
-// stopped on a failed type-checker question, so it holds no verdict.
-func Partial(r *report.Report) bool {
-	return r.Totals.CheckerFailures > 0
-}
-
 // Streamed reports whether a format is rendered on standard output.
 func Streamed(format vocab.Format) bool {
 	suffix, rendered := renderings[format]
 	return rendered && suffix == ""
+}
+
+// Rendered reports whether a format is a rendering of the merged report, on
+// standard output or beside it, rather than the merged report itself.
+func Rendered(format vocab.Format) bool {
+	_, rendered := renderings[format]
+	return rendered
 }
 
 // Request is one analysis.
@@ -158,7 +159,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 	if refused := dir.WriteMerged(ctx, result.Merged); refused != nil {
 		return result, refused
 	}
-	if Partial(result.Merged) {
+	if report.Partial(result.Merged) {
 		// No rendering of a partial report is written, so no reader, an upload
 		// of SARIF among them, can take it for a clean scan.
 		return result, nil

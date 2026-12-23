@@ -230,7 +230,7 @@
           "arguments": [],
           "options": ["target", "scope", "central", "run-dir", "template", "exit-code", "languages", "min-confidence", "formats", "fail-on"],
           "stdout": "renderings",
-          "exit_codes": [0, 1, 2, 3, 4, 5]
+          "exit_codes": [0, 1, 2, 3, 5]
         },
         {
           "verb": "print-config",

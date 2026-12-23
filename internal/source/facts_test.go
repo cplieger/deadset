@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/config"
+	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/source"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -45,5 +46,50 @@ func TestProduceReadsTheFactsDocumentItAskedFor(t *testing.T) {
 	}
 	if args, _ := os.ReadFile(analyzer.args); !strings.Contains(string(args), "--facts="+paths.Facts+"\n") {
 		t.Errorf("Produce() ran the analyzer with %q, want --facts=%s", args, paths.Facts)
+	}
+}
+
+// A partial report is read with the identities-only facts document its
+// analyzer writes, evaluated false and holding nothing; with no facts
+// document, or one the facts schema refuses, it leaves no report the run may
+// use.
+func TestProduceReadsTheFactsDocumentOfAPartialReport(t *testing.T) {
+	t.Parallel()
+
+	written := partialOf(t, published(t, goReport), 1)
+	for _, c := range []struct {
+		want  error
+		name  string
+		facts string
+	}{
+		{name: "identities-only", facts: `{"facts_version": "1.0.0", "analyzer": {"name": "deadset-go", "version": "1.0.0"}, "language": "go", "evaluated": false, "generated": [], "bindings": []}`},
+		{name: "absent", want: source.ErrNoFacts},
+		{name: "refused", facts: `{"evaluated": false}`, want: facts.ErrInvalid},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			stopped := filepath.Join(dir, "partial.json")
+			writeFile(t, stopped, written)
+			body := fmt.Sprintf("cp '%s' \"$report\"\n", stopped)
+			if c.facts != "" {
+				document := filepath.Join(dir, "facts-written.json")
+				writeFile(t, document, []byte(c.facts))
+				body += fmt.Sprintf("for argument in \"$@\"; do case \"$argument\" in --facts=*) cp '%s' \"${argument#--facts=}\" ;; esac; done\n", document)
+			}
+			paths := files(t)
+			paths.Facts = filepath.Join(t.TempDir(), "facts.json")
+			out := askedForFacts(t, script(t, dir, body+"exit 5\n").command).Produce(t.Context(), paths)
+			if c.want != nil {
+				if !errors.Is(out.Err, c.want) || out.Report != nil {
+					t.Errorf("Produce(%s) = %v, report %v; want %v and no report", c.name, out.Err, out.Report != nil, c.want)
+				}
+				return
+			}
+			if out.Err != nil || out.Exit != vocab.ExitPartial || out.Report == nil || len(out.Report.CheckerFailures) != 1 || out.Facts == nil || out.Facts.Evaluated {
+				t.Errorf("Produce(%s) = %+v, want the partial report read with exit 5 and its facts evaluated false", c.name, out)
+			}
+		})
 	}
 }

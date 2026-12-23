@@ -46,9 +46,12 @@ type recorder struct {
 	dir   string
 	// consumer is the id its report names the scope's first consumer by where
 	// the scope it is handed names none, as an analyzer names one by its load.
-	consumer  string
-	report    string
-	printed   string
+	consumer string
+	report   string
+	printed  string
+	// stop is where a failed checker question stopped the analysis, which
+	// makes its report partial; empty for an answered one.
+	stop      string
 	languages []vocab.Language
 	runs      []source.Files
 	mu        sync.Mutex
@@ -79,7 +82,21 @@ func (r *recorder) Produce(_ context.Context, files source.Files) source.Outcome
 	if out.Report != nil && answer.consumer != "" {
 		out.Report.Consumers = loadedConsumer(files.Scope, answer.consumer)
 	}
+	if out.Report != nil && answer.stop != "" {
+		out.Report = stoppedAt(out.Report, answer.stop)
+	}
 	return out
+}
+
+// stoppedAt is r as its analyzer writes it once a failed checker question at
+// location stopped the analysis: the stop named, no record, every count 0 but
+// its own.
+func stoppedAt(r *report.Report, location string) *report.Report {
+	stopped := *r
+	stopped.Findings, stopped.EdgeEvaluations, stopped.StaleSuppressions = []report.Finding{}, []report.EdgeEvaluation{}, []report.StaleSuppression{}
+	stopped.CheckerFailures = []report.CheckerFailure{{Configuration: r.Configurations[0].ID, Question: "getSymbolAtLocation", Location: location}}
+	stopped.Totals = report.Totals{CheckerFailures: 1}
+	return &stopped
 }
 
 // loadedConsumer is the consumers of a report that loaded the first consumer
@@ -305,6 +322,56 @@ func TestAnalyzeRunsAgainTheSourcesALeftOutLanguageNamedAModuleFor(t *testing.T)
 			}
 			if !slices.Equal(goRuns, want) || len(recorders["deadset-ts"].runs) != 1 {
 				t.Errorf("the Go analyzer ran with %+v and the TypeScript one %d times, want %+v and once", goRuns, len(recorders["deadset-ts"].runs), want)
+			}
+		})
+	}
+}
+
+// A source run again after a language is left out answers for the run: its
+// second outcome replaces its first, a stop included, since the second run
+// analyzes the final scope in full. A stop the second run answers leaves the
+// merged report complete, and a stop on the second run makes it partial.
+func TestAnalyzeTakesTheStopOfASourceRunAgainFromItsSecondRun(t *testing.T) {
+	t.Parallel()
+
+	const document = `{"target": {"kind": "application"}, "providers": {"analyzers": [
+	{"name": "deadset-go", "command": "deadset-go", "languages": ["go"]},
+	{"name": "deadset-ts", "command": "deadset-ts", "languages": ["ts"]}]}}`
+	const goReport = "vectors/merge/two-reports-no-edges/inputs/00-go.json"
+	for _, c := range []struct {
+		name, first, second   string
+		firstExit, secondExit int
+	}{
+		{name: "stopped-then-answered", first: "main.go:30", firstExit: vocab.ExitPartial},
+		{name: "answered-then-stopped", second: "main.go:30", secondExit: vocab.ExitPartial},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			target := t.TempDir()
+			writeFile(t, filepath.Join(target, "services", "api", "go.mod"), "module example.com/api\n")
+			writeFile(t, filepath.Join(target, "web", "app.js"), "export const x = 1;\n")
+			recorders := map[string]*recorder{
+				"deadset-go": {
+					name: "deadset-go", languages: []vocab.Language{vocab.Go}, report: goReport, stop: c.first, exit: c.firstExit,
+					later: &recorder{report: goReport, stop: c.second, exit: c.secondExit},
+				},
+				"deadset-ts": {name: "deadset-ts", languages: []vocab.Language{vocab.TS}, exit: vocab.ExitFailure, printed: noProgram},
+			}
+			req := request(t, target, document, &scope.Document{Target: scope.Module{Path: target}}, recorders)
+			result, err := run.Analyze(t.Context(), req)
+			if runs := len(recorders["deadset-go"].runs); err != nil || result.Merged == nil || runs != 2 {
+				t.Fatalf("Analyze() = %+v, %v, the Go analyzer ran %d times; want a merged report and two runs", result, err, runs)
+			}
+			var locations, want []string
+			for _, stop := range result.Merged.CheckerFailures {
+				locations = append(locations, stop.Location)
+			}
+			if c.second != "" {
+				want = []string{c.second}
+			}
+			if !slices.Equal(locations, want) || result.Merged.Totals.CheckerFailures != len(want) {
+				t.Errorf("Analyze() merged the stops %v (total %d), want the second run's %v", locations, result.Merged.Totals.CheckerFailures, want)
 			}
 		})
 	}

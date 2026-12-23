@@ -251,12 +251,11 @@ func with(dropped []string) string {
 // printResult writes to stdout every rendering the formats name that is a
 // stream, in their order, then the summary, a line naming each rendering
 // written beside the merged report, and the remediation when a finding fails
-// the run.
+// the run. It writes nothing for a partial report, which holds no verdict.
 func printResult(stdout io.Writer, result *run.Result, opts *render.Options, reporters *config.Reporters) error {
 	var out strings.Builder
 	r := result.Merged
-	if run.Partial(r) {
-		// A partial report holds no verdict, so nothing renders it.
+	if report.Partial(r) {
 		return nil
 	}
 	for _, format := range reporters.Formats {
@@ -320,21 +319,20 @@ func list(items []string) string {
 // it, or the clean code where the exit code is configured off. A partial
 // report exits partial whatever the switch says: the analyzer that stopped
 // named the failure in the lines relayed above, and the host names what the
-// partial run withholds and the renderings it did not write.
+// run withholds and each rendering formats asks for that it did not write.
 func (a *analyzeFlags) verdict(stderr io.Writer, r *report.Report, failOn vocab.Severity, formats []vocab.Format) int {
-	if run.Partial(r) {
+	if report.Partial(r) {
 		fmt.Fprintf(stderr, "%s: the run is partial: no verdict is published, so the findings, pending findings and stale suppressions an analyzer named above are withheld\n", run.Product)
-		if len(formats) > 0 {
-			names := make([]string, len(formats))
-			for i, format := range formats {
-				names[i] = string(format)
+		unwritten := make([]string, 0, len(formats))
+		for _, format := range formats {
+			if run.Rendered(format) {
+				unwritten = append(unwritten, string(format))
 			}
-			fmt.Fprintf(stderr, "%s: not written on a partial run: %s\n", run.Product, strings.Join(names, ", "))
+		}
+		if len(unwritten) > 0 {
+			fmt.Fprintf(stderr, "%s: not written on a partial run: %s\n", run.Product, strings.Join(unwritten, ", "))
 		}
 		return vocab.ExitPartial
-	}
-	if n := r.Totals.Pending; n > 0 {
-		fmt.Fprintf(stderr, "%s: %s\n", run.Product, counted(n, "pending finding", "pending findings"))
 	}
 	if n := r.Totals.StaleSuppressions; n > 0 {
 		fmt.Fprintf(stderr, "%s: %s\n", run.Product, counted(n, "stale suppression", "stale suppressions"))
