@@ -28,10 +28,11 @@ import (
 // interrupts it, before it is killed.
 const interruptGrace = 10 * time.Second
 
-// reportCodes are the exit codes an analyzer returns over a complete report:
-// clean, findings and pending. Every other code ends the analyzer's run with
-// no report a reader may use.
-var reportCodes = []int{vocab.ExitClean, vocab.ExitFindings, vocab.ExitPending}
+// reportCodes are the exit codes an analyzer returns over a schema-valid
+// report: clean, findings and pending over a complete one, and partial over
+// one whose analysis a failed type-checker question stopped. Every other code
+// ends the analyzer's run with no report a reader may use.
+var reportCodes = []int{vocab.ExitClean, vocab.ExitFindings, vocab.ExitPending, vocab.ExitPartial}
 
 // The refusals a read makes, each carried by an [*Error].
 var (
@@ -50,6 +51,11 @@ var (
 	// ErrNoFacts reports an analyzer asked for a facts document that wrote
 	// its report and none.
 	ErrNoFacts = errors.New("the analyzer wrote no facts document")
+
+	// ErrPartial reports a report whose checker_failures disagree with the
+	// exit code or with their own total: an analyzer exits partial exactly
+	// when its report names a stop, so a partial run never merges as clean.
+	ErrPartial = errors.New("the report's checker failures disagree with the exit code")
 
 	// ErrLanguages reports a report that does not claim every language the
 	// run handed its analyzer.
@@ -194,6 +200,9 @@ func (p *Process) Produce(ctx context.Context, files Files) Outcome {
 	if err = p.check(read); err != nil {
 		return refuse(err)
 	}
+	if err = agrees(exit, read); err != nil {
+		return refuse(err)
+	}
 	if files.Facts != "" {
 		if out.Facts, err = readFacts(files.Facts, exit); err != nil {
 			return refuse(err)
@@ -216,6 +225,19 @@ func (p *Process) check(read *report.Report) error {
 	}
 	if read.MergedFrom != nil {
 		return errors.New("the report names merged_from, and a report an analyzer writes omits merged_from")
+	}
+	return nil
+}
+
+// agrees refuses a report whose stop records disagree with the exit code,
+// both ways, or with their total.
+func agrees(exit int, read *report.Report) error {
+	stopped := len(read.CheckerFailures)
+	switch {
+	case (stopped > 0) != (exit == vocab.ExitPartial):
+		return fmt.Errorf("%w: it exited %d and names %d", ErrPartial, exit, stopped)
+	case read.Totals.CheckerFailures != stopped:
+		return fmt.Errorf("%w: totals.checker_failures is %d and checker_failures holds %d", ErrPartial, read.Totals.CheckerFailures, stopped)
 	}
 	return nil
 }

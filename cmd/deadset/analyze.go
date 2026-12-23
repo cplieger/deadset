@@ -105,7 +105,7 @@ func (a *analyzeFlags) analyze(ctx context.Context, stdout, stderr io.Writer) (i
 	if err := printResult(stdout, result, opts, reporters); err != nil {
 		return 0, failure.Wrap(vocab.RunUnwrittenOutput, err)
 	}
-	return a.verdict(stderr, result.Merged, reporters.FailOn), nil
+	return a.verdict(stderr, result.Merged, reporters.FailOn, reporters.Formats), nil
 }
 
 // routed is err, a refusal of the scope document's option where it holds a
@@ -255,6 +255,10 @@ func with(dropped []string) string {
 func printResult(stdout io.Writer, result *run.Result, opts *render.Options, reporters *config.Reporters) error {
 	var out strings.Builder
 	r := result.Merged
+	if run.Partial(r) {
+		// A partial report holds no verdict, so nothing renders it.
+		return nil
+	}
 	for _, format := range reporters.Formats {
 		if run.Streamed(format) {
 			if err := render.Render(&out, format, r, opts); err != nil {
@@ -313,8 +317,22 @@ func list(items []string) string {
 
 // verdict names on stderr what the merged report holds that a reader acts on
 // whatever the exit code says, and returns the code the exit-code table gives
-// it, or the clean code where the exit code is configured off.
-func (a *analyzeFlags) verdict(stderr io.Writer, r *report.Report, failOn vocab.Severity) int {
+// it, or the clean code where the exit code is configured off. A partial
+// report exits partial whatever the switch says: the analyzer that stopped
+// named the failure in the lines relayed above, and the host names what the
+// partial run withholds and the renderings it did not write.
+func (a *analyzeFlags) verdict(stderr io.Writer, r *report.Report, failOn vocab.Severity, formats []vocab.Format) int {
+	if run.Partial(r) {
+		fmt.Fprintf(stderr, "%s: the run is partial: no verdict is published, so the findings, pending findings and stale suppressions an analyzer named above are withheld\n", run.Product)
+		if len(formats) > 0 {
+			names := make([]string, len(formats))
+			for i, format := range formats {
+				names[i] = string(format)
+			}
+			fmt.Fprintf(stderr, "%s: not written on a partial run: %s\n", run.Product, strings.Join(names, ", "))
+		}
+		return vocab.ExitPartial
+	}
 	if n := r.Totals.Pending; n > 0 {
 		fmt.Fprintf(stderr, "%s: %s\n", run.Product, counted(n, "pending finding", "pending findings"))
 	}

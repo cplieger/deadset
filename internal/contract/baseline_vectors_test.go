@@ -408,7 +408,7 @@ func baselineFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadBaselineCase(os.DirFS("."), dir)
+			c, err := loadBaselineCase(os.DirFS("testdata"), dir)
 			if err != nil {
 				t.Fatalf("loadBaselineCase(%s): %v", dir, err)
 			}

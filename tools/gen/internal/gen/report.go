@@ -50,6 +50,7 @@ var reportNames = map[string]string{
 	"report#/properties/notes/items":                                               "Note",
 	"report#/properties/notes/items/properties/kind":                               "enum NoteKind",
 	"report#/properties/unanswered_questions/items":                                "UnansweredQuestion",
+	"report#/properties/checker_failures/items":                                    "CheckerFailure",
 	"report#/properties/conventions_applied/items":                                 "ConventionApplied",
 	"report#/properties/totals":                                                    "Totals",
 	"report#/properties/totals/properties/by_severity":                             "BySeverity",

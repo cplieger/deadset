@@ -1,6 +1,6 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "9.0.0",
   "analyzer": {
     "name": "deadset",
     "version": "1.0.0",
@@ -8,7 +8,7 @@
       "ts"
     ],
     "schema_versions_accepted": [
-      "10.0.0"
+      "11.0.0"
     ]
   },
   "merged_from": [
@@ -36,7 +36,8 @@
           "certain": 0,
           "probable": 0,
           "possible": 0
-        }
+        },
+        "checker_failures": 0
       }
     }
   ],
@@ -120,6 +121,7 @@
   ],
   "notes": [],
   "unanswered_questions": [],
+  "checker_failures": [],
   "conventions_applied": [],
   "totals": {
     "findings": 1,
@@ -138,6 +140,7 @@
       "certain": 0,
       "probable": 0,
       "possible": 0
-    }
+    },
+    "checker_failures": 0
   }
 }

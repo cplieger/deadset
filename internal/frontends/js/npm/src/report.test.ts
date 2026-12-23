@@ -218,6 +218,7 @@ describe("the report", () => {
       pending: 0,
       omitted: 0,
       withheld: { certain: 0, probable: 2, possible: 5 },
+      checker_failures: 0,
     });
   });
 

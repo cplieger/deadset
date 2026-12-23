@@ -156,6 +156,7 @@ export interface Totals {
   readonly pending: number;
   readonly omitted: number;
   readonly withheld: Withheld;
+  readonly checker_failures: number;
 }
 
 /** The object at report.schema.json#/properties/merged_from/items. */
@@ -325,6 +326,14 @@ export interface UnansweredQuestionsEntry {
   readonly declarations: number;
 }
 
+/** The object at report.schema.json#/properties/checker_failures/items. */
+export interface CheckerFailuresEntry {
+  readonly configuration: string;
+  readonly consumer?: string;
+  readonly question: string;
+  readonly location: string;
+}
+
 /** The object at report.schema.json#/properties/conventions_applied/items. */
 export interface ConventionsAppliedEntry {
   readonly name: string;
@@ -335,7 +344,7 @@ export interface ConventionsAppliedEntry {
 
 /** The object at report.schema.json#. */
 export interface Report {
-  readonly schema_version: "10.0.0";
+  readonly schema_version: "11.0.0";
   readonly contract_version: string;
   readonly analyzer: Analyzer;
   readonly merged_from?: readonly MergedFromEntry[];
@@ -355,6 +364,7 @@ export interface Report {
   readonly type_error_skips: readonly TypeErrorSkipsEntry[];
   readonly notes: readonly NotesEntry[];
   readonly unanswered_questions: readonly UnansweredQuestionsEntry[];
+  readonly checker_failures: readonly CheckerFailuresEntry[];
   readonly conventions_applied: readonly ConventionsAppliedEntry[];
   readonly totals: Totals;
 }
@@ -381,6 +391,7 @@ export const REPORT_SCHEMAS = {
       "type_error_skips",
       "notes",
       "unanswered_questions",
+      "checker_failures",
       "conventions_applied",
       "totals",
     ],
@@ -410,7 +421,7 @@ export const REPORT_SCHEMAS = {
       },
     ],
     properties: {
-      schema_version: { type: "string", enum: ["10.0.0"] },
+      schema_version: { type: "string", enum: ["11.0.0"] },
       contract_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
       analyzer: {
         type: "object",
@@ -837,6 +848,21 @@ export const REPORT_SCHEMAS = {
           },
         },
       },
+      checker_failures: {
+        type: "array",
+        uniqueItems: true,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["configuration", "question", "location"],
+          properties: {
+            configuration: { type: "string", minLength: 1 },
+            consumer: { type: "string", minLength: 1 },
+            question: { type: "string", minLength: 1 },
+            location: { type: "string", minLength: 1 },
+          },
+        },
+      },
       conventions_applied: {
         type: "array",
         uniqueItems: true,
@@ -869,6 +895,7 @@ export const REPORT_SCHEMAS = {
           "pending",
           "omitted",
           "withheld",
+          "checker_failures",
         ],
         properties: {
           findings: { type: "integer", minimum: 0 },
@@ -898,6 +925,7 @@ export const REPORT_SCHEMAS = {
               possible: { type: "integer", minimum: 0 },
             },
           },
+          checker_failures: { type: "integer", minimum: 0 },
         },
       },
     },

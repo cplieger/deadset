@@ -64,6 +64,8 @@ func Render(w io.Writer, format vocab.Format, r *report.Report, opts *Options) e
 // count cannot change the verdict.
 func Verdict(t *report.Totals, failOn vocab.Severity) int {
 	switch {
+	case t.CheckerFailures > 0:
+		return vocab.ExitPartial
 	case t.Pending > 0:
 		return vocab.ExitPending
 	case t.StaleSuppressions > 0, Failing(&t.BySeverity, failOn):

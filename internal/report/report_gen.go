@@ -96,6 +96,7 @@ type Totals struct {
 	Pending              int        `json:"pending"`
 	Omitted              int        `json:"omitted"`
 	Withheld             Withheld   `json:"withheld"`
+	CheckerFailures      int        `json:"checker_failures"`
 }
 
 // InputReport is the object at report.schema.json#/properties/merged_from/items.
@@ -304,6 +305,14 @@ type UnansweredQuestion struct {
 	Declarations  int    `json:"declarations"`
 }
 
+// CheckerFailure is the object at report.schema.json#/properties/checker_failures/items.
+type CheckerFailure struct {
+	Configuration string `json:"configuration"`
+	Consumer      string `json:"consumer,omitzero"`
+	Question      string `json:"question"`
+	Location      string `json:"location"`
+}
+
 // ConventionApplied is the object at report.schema.json#/properties/conventions_applied/items.
 type ConventionApplied struct {
 	Name     string `json:"name"`
@@ -332,6 +341,7 @@ type Report struct {
 	TypeErrorSkips         []TypeErrorSkip         `json:"type_error_skips"`
 	Notes                  []Note                  `json:"notes"`
 	UnansweredQuestions    []UnansweredQuestion    `json:"unanswered_questions"`
+	CheckerFailures        []CheckerFailure        `json:"checker_failures"`
 	ConventionsApplied     []ConventionApplied     `json:"conventions_applied"`
 	Totals                 Totals                  `json:"totals"`
 }

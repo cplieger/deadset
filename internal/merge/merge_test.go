@@ -51,6 +51,7 @@ func analyzerReport(name, language string) *report.Report {
 		TypeErrorSkips:         []report.TypeErrorSkip{},
 		Notes:                  []report.Note{},
 		UnansweredQuestions:    []report.UnansweredQuestion{},
+		CheckerFailures:        []report.CheckerFailure{},
 		ConventionsApplied:     []report.ConventionApplied{},
 	}
 }

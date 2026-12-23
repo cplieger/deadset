@@ -28,6 +28,7 @@ func TestVerdict(t *testing.T) {
 		"a deny under warn":            {totals: report.Totals{BySeverity: report.BySeverity{Deny: 1}}, failOn: vocab.Warn, want: vocab.ExitFindings},
 		"an allow under allow":         {totals: report.Totals{BySeverity: report.BySeverity{Allow: 1}}, failOn: vocab.Allow, want: vocab.ExitFindings},
 		"an omitted deny still counts": {totals: report.Totals{BySeverity: report.BySeverity{Deny: 1}, Omitted: 1}, failOn: vocab.Deny, want: vocab.ExitFindings},
+		"a checker failure outranks every other verdict": {totals: report.Totals{CheckerFailures: 1, Pending: 1, StaleSuppressions: 1, BySeverity: report.BySeverity{Deny: 1}}, failOn: vocab.Deny, want: vocab.ExitPartial},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

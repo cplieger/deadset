@@ -246,9 +246,9 @@ func TestAMovedVersionAgainstThePreviousTagBlocks(t *testing.T) {
 		write(t, filepath.Join(dir, "prev."+ext), string(data))
 	}
 	editJSON(t, filepath.Join(dir, "prev.json"), func(d map[string]any) {
-		d["schema_version"] = "11.0.0"
-		d["contract_version"] = "9.0.0"
-		obj(d, "analyzer")["schema_versions_accepted"] = []any{"11.0.0"}
+		d["schema_version"] = "12.0.0"
+		d["contract_version"] = "10.0.0"
+		obj(d, "analyzer")["schema_versions_accepted"] = []any{"12.0.0"}
 	})
 	rows, err := compareOut(out, "prev")
 	if err != nil {

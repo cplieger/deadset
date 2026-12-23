@@ -21,6 +21,7 @@
     "type_error_skips",
     "notes",
     "unanswered_questions",
+    "checker_failures",
     "conventions_applied",
     "totals"
   ],
@@ -182,7 +183,7 @@
             "minItems": 1
           },
           "totals": {
-            "description": "The input report's own totals, as it wrote them, so the counts of each analyzer that ran survive the merge.",
+            "description": "The input report's own totals, as it wrote them, so the counts of each analyzer that ran survive the merge. In a partial merged report, one with an entry of checker_failures, every count is 0 but checker_failures, which is as the input wrote it: a partial merge publishes no count of anything it withheld.",
             "$ref": "#/properties/totals"
           }
         }
@@ -931,7 +932,7 @@
       }
     },
     "unanswered_questions": {
-      "description": "One entry per configuration in which at least one question the analysis asked its type checker went unanswered, ordered by configuration compared bytewise, then by the bytewise comparison of the entries' compact encodings in the property order of this schema. grammar/analysis/program.md states what an unanswered question holds. A merged report holds one entry per distinct entry, so two analyzers that count one configuration differently contribute two entries. Empty for a run whose every question was answered.",
+      "description": "One entry per configuration in which the analysis held declarations for a question it could not answer from the project's own files: a formed program's manifest that does not parse or cannot be read (grammar/analysis/program.md program.35) and a package whose command strings name files the project holds (grammar/analysis/roots.md roots.13), ordered by configuration compared bytewise, then by the bytewise comparison of the entries' compact encodings in the property order of this schema. Those rules state what such a question holds. A merged report holds one entry per distinct entry, so two analyzers that count one configuration differently contribute two entries. Empty for a run with no such question, and in a partial report, one with an entry of checker_failures, whose run holds nothing.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -945,14 +946,46 @@
             "minLength": 1
           },
           "questions": {
-            "description": "How many questions went unanswered in the configuration.",
+            "description": "How many such questions the configuration holds: each unreadable manifest and each package whose command strings name its files counts one.",
             "type": "integer",
             "minimum": 1
           },
           "declarations": {
-            "description": "How many declarations the unanswered questions held, each counted once: a declaration held is reported by no finding in the configuration.",
+            "description": "How many declarations those questions held, each counted once: a declaration held is reported by no finding in the configuration.",
             "type": "integer",
             "minimum": 0
+          }
+        }
+      }
+    },
+    "checker_failures": {
+      "description": "The questions the analysis asked its type checker that the checker failed to answer, one entry per analysis they stopped: grammar/analysis/program.md program.33 states that such a question stops the analysis of its language and that the run then publishes no verdict, as exit code 5 states. A report with an entry is partial: it holds no finding, stale suppression or edge evaluation, every count of totals but checker_failures is 0, and a reader reads this member before findings. Ordered by configuration compared bytewise, then by the bytewise comparison of the entries' compact encodings in the property order of this schema. A merged report holds one entry per distinct entry of its input reports, so two analyzers that stopped on one question contribute one entry. Empty for a run whose every question was answered.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["configuration", "question", "location"],
+        "properties": {
+          "configuration": {
+            "description": "The configuration of the project the question was asked in: for a project of the target, the id of its entry of configurations; for a project of a loaded consumer, the path of the project's compiler configuration file below the consumer's root, or the id program.35 gives a program it forms there.",
+            "type": "string",
+            "minLength": 1
+          },
+          "consumer": {
+            "description": "The id of the loaded consumer, as consumers.loaded spells it, whose project the question was asked in. Absent for a project of the target.",
+            "type": "string",
+            "minLength": 1
+          },
+          "question": {
+            "description": "The checker accessor that failed, as the analyzer names it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "location": {
+            "description": "What the question was asked about, the same on every run and machine: for a node, its file's path relative to the root of the side the question was asked in, the target root or the consumer's root, with / as the separator and .. segments where the file sits outside that root, then a colon and the node's offset; for a symbol, symbol, a space, its name, a space and its first declaration's path, spelled as for a node, a # and the declaration's index in its file, or symbol and its name alone where it has no declaration; type for a type; and type to type for a pair of types.",
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -1002,7 +1035,8 @@
         "stale_suppressions",
         "pending",
         "omitted",
-        "withheld"
+        "withheld",
+        "checker_failures"
       ],
       "properties": {
         "findings": {
@@ -1090,6 +1124,11 @@
               "minimum": 0
             }
           }
+        },
+        "checker_failures": {
+          "description": "How many entries checker_failures holds. A report with one or more is partial: every other count of this object is 0, and the exit code is 5.",
+          "type": "integer",
+          "minimum": 0
         }
       }
     }

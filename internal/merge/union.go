@@ -39,6 +39,20 @@ type records struct {
 	withheld report.Withheld
 }
 
+// gapsOnly is the working set of a partial merge: the declared gaps, which
+// state what a provider declines rather than a verdict, and no finding,
+// stale suppression, edge evaluation or binding record. A components listing
+// stays present where an input lists one, empty since no finding is merged.
+func (r *records) gapsOnly() *records {
+	return &records{
+		findings:    []report.Finding{},
+		stale:       []report.StaleSuppression{},
+		gaps:        r.gaps,
+		evaluations: []report.EdgeEvaluation{},
+		lists:       r.lists,
+	}
+}
+
 // union carries every finding, stale suppression, declared gap and edge
 // evaluation of every input into one working set, stamping each record with
 // its input's analyzer name, but no unmatched-root finding for a configured

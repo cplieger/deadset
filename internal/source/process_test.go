@@ -83,7 +83,7 @@ func TestProduceReadsNoReportAfterAnExitThatCarriesNone(t *testing.T) {
 	t.Parallel()
 
 	written := published(t, goReport)
-	for _, exit := range []int{2, 3, 5} {
+	for _, exit := range []int{2, 3, 6} {
 		t.Run(strconv.Itoa(exit), func(t *testing.T) {
 			t.Parallel()
 
@@ -147,6 +147,70 @@ func TestProduceRefusesAReportItCannotUse(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An analyzer exits partial exactly when its report names a stop, and the stop's total
+// is the length of checker_failures: a report and an exit code that disagree either way
+// are refused, so a partial run never merges as clean and an ordinary one never as partial.
+func TestProduceAdmitsAPartialReportOnlyWithItsExitCode(t *testing.T) {
+	t.Parallel()
+
+	ordinary := published(t, goReport)
+	stopped := partialOf(t, ordinary, 1)
+	for _, c := range []struct {
+		name    string
+		written []byte
+		exit    int
+		admit   bool
+	}{
+		{name: "partial-exit-5", written: stopped, exit: vocab.ExitPartial, admit: true},
+		{name: "ordinary-exit-5", written: ordinary, exit: vocab.ExitPartial},
+		{name: "partial-exit-0", written: stopped, exit: vocab.ExitClean},
+		{name: "partial-exit-1", written: stopped, exit: vocab.ExitFindings},
+		{name: "partial-exit-4", written: stopped, exit: vocab.ExitPending},
+		{name: "total-disagrees", written: partialOf(t, ordinary, 0), exit: vocab.ExitPartial},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			analyzer := fakeAnalyzer(t, c.exit, c.written)
+			got := opened(t, "deadset-go", analyzer.command).Produce(t.Context(), files(t))
+			if c.admit {
+				if got.Err != nil || got.Exit != vocab.ExitPartial || len(got.Report.CheckerFailures) != 1 {
+					t.Errorf("Produce(%s) = %+v, want the partial report admitted with exit 5", c.name, got)
+				}
+				return
+			}
+			if !errors.Is(got.Err, source.ErrPartial) || !strings.Contains(got.Err.Error(), "deadset-go") {
+				t.Errorf("Produce(%s) = %v, want ErrPartial naming the analyzer", c.name, got.Err)
+			}
+		})
+	}
+}
+
+// partialOf is written as a partial report: one stop named, every record gone, every
+// count 0 but checker_failures, which is total.
+func partialOf(t *testing.T, written []byte, total int) []byte {
+	t.Helper()
+
+	var document map[string]any
+	if err := json.Unmarshal(written, &document); err != nil {
+		t.Fatalf("Setup: decode the report: %v", err)
+	}
+	for _, member := range []string{"findings", "edge_evaluations", "stale_suppressions"} {
+		document[member] = []any{}
+	}
+	document["checker_failures"] = []any{map[string]any{"configuration": "linux-amd64", "question": "getSymbolAtLocation", "location": "main.go:12"}}
+	document["totals"] = map[string]any{
+		"findings": 0, "by_severity": map[string]any{"allow": 0, "warn": 0, "deny": 0}, "deletable_lines": 0,
+		"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0,
+		"withheld": map[string]any{"certain": 0, "probable": 0, "possible": 0}, "checker_failures": total,
+	}
+	body, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("Setup: encode the report: %v", err)
+	}
+	return body
 }
 
 // mergedFromNone is written as the report merged from none the report schema

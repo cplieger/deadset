@@ -20,7 +20,7 @@ import (
 func envelope(ordered []Input, caller *Caller, carried *records, target report.Target) *report.Report {
 	// Non-nil, because omitzero drops a nil merged_from and a report without
 	// one reads as an analyzer's own.
-	held := gathered{mergedFrom: []report.InputReport{}}
+	held := gathered{mergedFrom: []report.InputReport{}, partial: partial(ordered)}
 	for i := range ordered {
 		held.add(&ordered[i])
 	}
@@ -52,6 +52,7 @@ func envelope(ordered []Input, caller *Caller, carried *records, target report.T
 		TypeErrorSkips:         held.typeErrorSkips,
 		Notes:                  append(held.notes, carried.notes...),
 		UnansweredQuestions:    held.unanswered,
+		CheckerFailures:        held.checkerFailures,
 		ConventionsApplied:     held.conventions,
 	}
 	report.Order(merged)
@@ -118,6 +119,11 @@ type gathered struct {
 	unanswered     []report.UnansweredQuestion
 	conventions    []report.ConventionApplied
 
+	// checkerFailures is every input's stop records; partial is whether any
+	// input holds one, so no input's verdict counts are carried or summed.
+	checkerFailures []report.CheckerFailure
+	partial         bool
+
 	inEffect int
 	reasons  int
 	withheld report.Withheld
@@ -125,13 +131,18 @@ type gathered struct {
 
 func (g *gathered) add(in *Input) {
 	r := in.Report
+	totals := r.Totals
+	if g.partial {
+		// A partial merge publishes no count of anything it withheld.
+		totals = report.Totals{CheckerFailures: r.Totals.CheckerFailures}
+	}
 	g.languages = append(g.languages, r.Analyzer.Languages...)
 	g.mergedFrom = append(g.mergedFrom, report.InputReport{
 		Name:      r.Analyzer.Name,
 		Version:   r.Analyzer.Version,
 		Digest:    in.Digest,
 		Languages: slices.Clone(r.Analyzer.Languages),
-		Totals:    r.Totals,
+		Totals:    totals,
 	})
 	g.configurations = append(g.configurations, r.Configurations...)
 	g.notBuilt = append(g.notBuilt, r.ConfigurationsNotBuilt...)
@@ -143,6 +154,10 @@ func (g *gathered) add(in *Input) {
 	g.notes = append(g.notes, r.Notes...)
 	g.unanswered = append(g.unanswered, r.UnansweredQuestions...)
 	g.conventions = append(g.conventions, r.ConventionsApplied...)
+	g.checkerFailures = append(g.checkerFailures, r.CheckerFailures...)
+	if g.partial {
+		return
+	}
 	g.inEffect += r.Totals.SuppressionsInEffect
 	g.reasons += r.Totals.ReasonsRecorded
 	g.withheld.Probable += r.Totals.Withheld.Probable

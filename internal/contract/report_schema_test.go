@@ -134,7 +134,7 @@ func TestReportSchemaProperties(t *testing.T) {
 			name: "envelope",
 			at:   "",
 			want: []string{
-				"analyzer", "components", "configurations", "configurations_not_built", "consumers",
+				"analyzer", "checker_failures", "components", "configurations", "configurations_not_built", "consumers",
 				"contract_version", "conventions_applied", "declared_gaps", "edge_evaluations", "excluded_by_cgo",
 				"findings", "merged_from", "notes", "schema_version", "stale_suppressions", "target",
 				"test_file_rules", "totals", "type_error_skips", "unanswered_questions",
@@ -160,12 +160,13 @@ func TestReportSchemaProperties(t *testing.T) {
 		{name: "component", at: "properties/components/items", want: []string{"id", "members"}},
 		{name: "note", at: "properties/notes/items", want: []string{"key", "kind", "message", "path"}},
 		{name: "unanswered_question", at: "properties/unanswered_questions/items", want: []string{"configuration", "declarations", "questions"}},
+		{name: "checker_failure", at: "properties/checker_failures/items", want: []string{"configuration", "consumer", "location", "question"}},
 		{name: "convention_applied", at: "properties/conventions_applied/items", want: []string{"manifest", "name", "package", "version"}},
 		{
 			name: "totals",
 			at:   "properties/totals",
 			want: []string{
-				"by_severity", "deletable_lines", "findings", "omitted", "pending",
+				"by_severity", "checker_failures", "deletable_lines", "findings", "omitted", "pending",
 				"reasons_recorded", "stale_suppressions", "suppressions_in_effect", "withheld",
 			},
 		},
@@ -198,7 +199,7 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 				"schema_version", "contract_version", "analyzer", "target", "configurations",
 				"configurations_not_built", "consumers", "findings", "edge_evaluations",
 				"stale_suppressions", "declared_gaps", "excluded_by_cgo", "test_file_rules",
-				"type_error_skips", "notes", "unanswered_questions", "conventions_applied", "totals",
+				"type_error_skips", "notes", "unanswered_questions", "checker_failures", "conventions_applied", "totals",
 			},
 		},
 		{name: "analyzer", at: "properties/analyzer", want: []string{"name", "version", "languages", "schema_versions_accepted"}},
@@ -218,13 +219,14 @@ func TestReportSchemaRequiredMembers(t *testing.T) {
 		{name: "component", at: "properties/components/items", want: []string{"id", "members"}},
 		{name: "note", at: "properties/notes/items", want: []string{"kind", "path", "message"}},
 		{name: "unanswered_question", at: "properties/unanswered_questions/items", want: []string{"configuration", "questions", "declarations"}},
+		{name: "checker_failure", at: "properties/checker_failures/items", want: []string{"configuration", "question", "location"}},
 		{name: "convention_applied", at: "properties/conventions_applied/items", want: []string{"name", "package", "version", "manifest"}},
 		{
 			name: "totals",
 			at:   "properties/totals",
 			want: []string{
 				"findings", "by_severity", "deletable_lines", "suppressions_in_effect",
-				"reasons_recorded", "stale_suppressions", "pending", "omitted", "withheld",
+				"reasons_recorded", "stale_suppressions", "pending", "omitted", "withheld", "checker_failures",
 			},
 		},
 		{name: "by_severity", at: "properties/totals/properties/by_severity", want: []string{"allow", "warn", "deny"}},

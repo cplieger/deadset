@@ -1,11 +1,11 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "9.0.0",
   "analyzer": {
     "name": "deadset-go",
     "version": "1.0.0",
     "languages": ["go"],
-    "schema_versions_accepted": ["10.0.0"]
+    "schema_versions_accepted": ["11.0.0"]
   },
   "target": { "kind": "application", "root": ".", "identity": "example.com/app" },
   "configurations": [{ "id": "linux-amd64", "os": "linux", "arch": "amd64", "tags": [] }],
@@ -20,6 +20,7 @@
   "type_error_skips": [],
   "notes": [],
   "unanswered_questions": [],
+  "checker_failures": [],
   "conventions_applied": [],
   "totals": {
     "findings": 0,
@@ -34,6 +35,7 @@
       "certain": 0,
       "probable": 0,
       "possible": 0
-    }
+    },
+    "checker_failures": 0
   }
 }

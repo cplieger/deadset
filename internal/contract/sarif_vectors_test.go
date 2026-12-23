@@ -289,7 +289,7 @@ func sarifFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadSARIFCase(os.DirFS("."), dir)
+			c, err := loadSARIFCase(os.DirFS("testdata"), dir)
 			if err != nil {
 				t.Fatalf("loadSARIFCase(%s): %v", dir, err)
 			}

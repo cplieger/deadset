@@ -48,8 +48,9 @@ For each input report, in any order:
 6. If it comes with a facts document whose `analyzer.name` or `analyzer.version` differs from its own, exit with code 3 and name the report and both values.
 7. If its facts document's `language` is not a language its `analyzer.languages` names, exit with code 3 and name the report and the language.
 8. If a finding its facts document carries, as a record's `finding` or in its `carried`, names a `component.id` or a `symbol.ref` that a finding of the report names, exit with code 3 and name the report, the identifier or the reference. A facts finding is by construction one the report does not hold ([`analysis/bindings.md`](analysis/bindings.md), `bindings.18`), so a document that restates, alters or duplicates a reported finding is refused rather than read.
+9. If, once rules 1 to 8 have admitted every input report, an input report's `checker_failures` is non-empty, the merge takes the partial path: steps 2 to 5 do not run, step 6 writes the envelope as it states for that path, and step 7 returns 5. A partial input stopped its analysis ([`analysis/program.md`](analysis/program.md), `program.33`), so its identities are incomplete and no edge evaluation or binding record of the run can be bounded: the merged report holds no finding, stale suppression or edge evaluation, reads no binding record and emits no finding or note of its own.
 
-The identity members of two entries are compared as JSON values: two objects are equal when they hold the same members with equal values, in any order, and two arrays when they hold equal elements in the same order. Admission runs over every report before any other step. A failure here produces no merged report. Exit code: 3.
+The identity members of two entries are compared as JSON values: two objects are equal when they hold the same members with equal values, in any order, and two arrays when they hold equal elements in the same order. Admission runs over every report before any other step. A failure here produces no merged report. Exit code: 3, or none where rule 9 selects the partial path.
 
 ### Step 2: Union
 
@@ -132,22 +133,23 @@ The rest of the envelope, member by member:
 
 - `schema_version` and `contract_version` are the caller's.
 - `analyzer` names the merging product: its `name` and `version` are the caller's, its `languages` is every language an input report's `analyzer.languages` names, each once and ordered bytewise, and its `schema_versions_accepted` is every schema version `contract.json` lists.
-- `merged_from` holds one entry per input report, ordered by name compared bytewise: the report's `analyzer.name` and `analyzer.version`, the digest the caller gave for that report, the report's `analyzer.languages`, and the report's `totals` as it wrote them. No two entries share a name, because step 1 admitted one report per name.
+- `merged_from` holds one entry per input report, ordered by name compared bytewise: the report's `analyzer.name` and `analyzer.version`, the digest the caller gave for that report, the report's `analyzer.languages`, and the report's `totals` as it wrote them, except on the partial path, where every count is 0 but `checker_failures`, which is as the report wrote it. No two entries share a name, because step 1 admitted one report per name.
 - `components` is present where an input report carries it, with one entry per distinct `component.id` the merged `findings` name, in the order of the first merged finding naming it. An entry holds every member an input report lists under that identifier, and the entry of a component the component union joined holds the members of every component it joined; each member appears once, and the members are ordered by the canonical key below, read from each member's `position` and `ref`. The one-member component of a stale-edge finding the merger makes, which no input lists, holds that finding's `symbol.ref`, `symbol.name` and `position` as its member, and a finding a facts document carried, which no report lists, is a member of its component the same way. A component no merged finding names, a dropped one among them, has no entry.
 - `target` names the `root` and the `identity` every input report names, which step 1 made one target. Its `kind` is the kind the input reports claim for every kind-taking language the merged `analyzer.languages` names where they claim one kind for all of them, and `mixed` otherwise, with `language_kinds` then naming the kind claimed for each of those languages, in the order `report.schema.json` lists them. A merge of reports whose languages share one kind therefore writes that kind, as each input report does, and a merge whose languages take no kind writes neither member.
 - `configurations`, `configurations_not_built`, `excluded_by_cgo`, `test_file_rules`, `type_error_skips`, `notes`, `unanswered_questions` and `conventions_applied` are the union of the input reports' entries, an entry two reports carry appearing once, each in the order `report.schema.json` states for it. `test_file_rules` holds one entry per distinct entry, ordered by `rule` compared bytewise, then by the bytewise comparison of the entries' compact JSON encodings in the schema's field order, so two analyzers that count one rule differently contribute two entries under it. The last four arrays hold one entry per distinct entry in the same way: `type_error_skips` ordered by `path` compared bytewise, then by `line`; `notes` by `kind`, then by `path`; `unanswered_questions` by `configuration`, so two analyzers that count one configuration differently contribute two entries under it; and `conventions_applied` by `name`, then by `manifest`; each then by the bytewise comparison of the entries' compact JSON encodings. `configurations` and `configurations_not_built` hold one entry per `id`. Step 1 refused an `id` held in both arrays and two entries under one `id` whose identity members differ, so an `id` appears at most once across the two merged arrays, and the entries the inputs carry under it agree on every identity member. The merged entry is the entry of the input report that comes first in `merged_from`, its `error` included.
-- `notes` gains the merge's own notes, beside the input reports' entries. One `unbound-schema` note per schema file every dead `schema` record of which has no binding, so binding rule 1 drops each: its `path` the `position.path` of those records' findings, its `key` `proto.plugins`, and its `message` `no analyzed language binds a declaration of this schema file; proto.plugins names the generators that do`. One `binding-unsupported` note per `generated` entry of a facts document whose `generator.row` names a row of [`generators.json`](../generators.json) whose `cell` is `unsupported`: its `path` the entry's `path`, no `key`, and its `message` `the generator of this file is outside every supported version or option set, so no declaration of it binds`.
+- `checker_failures` holds one entry per distinct entry of the input reports, ordered by `configuration` compared bytewise, then by the bytewise comparison of the entries' compact JSON encodings.
+- `notes` gains the merge's own notes, beside the input reports' entries, except on the partial path, where it gains none. One `unbound-schema` note per schema file every dead `schema` record of which has no binding, so binding rule 1 drops each: its `path` the `position.path` of those records' findings, its `key` `proto.plugins`, and its `message` `no analyzed language binds a declaration of this schema file; proto.plugins names the generators that do`. One `binding-unsupported` note per `generated` entry of a facts document whose `generator.row` names a row of [`generators.json`](../generators.json) whose `cell` is `unsupported`: its `path` the entry's `path`, no `key`, and its `message` `the generator of this file is outside every supported version or option set, so no declaration of it binds`.
 - No binding record is carried into the merged report, which holds no member for one.
 - `consumers.loaded` and `consumers.unavailable` are the unions of the input reports' entries in the same way: one entry per `id`, a `consumers.unavailable` entry carrying the `reason` of the report that comes first in `merged_from`, ordered by `id`, so an `id` appears at most once across the two lists, and `consumers.declared` is the sum of their two lengths.
-- `totals` are recomputed over the merged arrays, except `suppressions_in_effect`, `reasons_recorded` and each count of `withheld`, which count records no merged array holds and are the sums of the input reports' counts, each `withheld` count with the findings binding rule 3 withholds at that confidence. `deletable_lines` is the sum of `deletable_lines` over the distinct components the root findings name, so a component two root findings name contributes its lines once. `omitted` is 0, because step 1 admitted no report that omitted a finding; a cap the merging product applies to the report it writes is applied after the merge returns.
+- `totals` are recomputed over the merged arrays, except `suppressions_in_effect`, `reasons_recorded` and each count of `withheld`, which count records no merged array holds and are the sums of the input reports' counts, each `withheld` count with the findings binding rule 3 withholds at that confidence. `deletable_lines` is the sum of `deletable_lines` over the distinct components the root findings name, so a component two root findings name contributes its lines once. `omitted` is 0, because step 1 admitted no report that omitted a finding; a cap the merging product applies to the report it writes is applied after the merge returns. `checker_failures` is the length of the merged `checker_failures`. On the partial path `findings`, `stale_suppressions` and `edge_evaluations` are empty, `declared_gaps` holds every row of every input report, and every count of `totals` is 0 but `checker_failures`.
 
 Exit code: none.
 
 ### Step 7: Verdict
 
-Apply the exit-code table to the merged report. Return 1 when at least one finding carries a severity at or above the caller's `fail_on`, `allow` ranking below `warn` and `warn` below `deny`, or when `stale_suppressions` is non-empty. Return 0 otherwise. Under the default `fail_on`, `deny`, a `warn` finding never fails the run. The verdict is always the table's: a switch that turns the exit code off belongs to the merging product, which applies it after the merge returns, as it applies `reporters.max_findings`.
+Apply the exit-code table to the merged report. Return 5 on the partial path (step 1 rule 9). Otherwise return 1 when at least one finding carries a severity at or above the caller's `fail_on`, `allow` ranking below `warn` and `warn` below `deny`, or when `stale_suppressions` is non-empty. Return 0 otherwise. Under the default `fail_on`, `deny`, a `warn` finding never fails the run. The verdict is always the table's: a switch that turns the exit code off belongs to the merging product, which applies it after the merge returns, as it applies `reporters.max_findings`, and which never turns code 5 off.
 
-Codes 2, 3 and 4 cannot arise here. Code 3 is returned in steps 1 and 4 only; code 4 needs a pending finding, and step 6 rules one out; code 2 is a malformed invocation, which the caller reports before any report exists. Exit code: 0 or 1.
+Codes 2, 3 and 4 cannot arise here. Code 3 is returned in steps 1 and 4 only; code 4 needs a pending finding, and step 6 rules one out; code 2 is a malformed invocation, which the caller reports before any report exists. Exit code: 0, 1 or 5.
 
 ## The algorithm in one block
 
@@ -174,6 +176,9 @@ merge(reports, caller) -> (report, exit_code)
                   or a language r does not name                 -> exit 3
                   a finding r's facts carry names a component
                   or a symbol a finding of r names              -> exit 3
+                any r.checker_failures non-empty -> partial path:
+                  skip steps 2 to 5; step 6 carries no verdict;
+                  step 7 -> 5
 2. Union.       carry every finding, stale suppression and declared gap,
                 without deduplication, but no DS9004 for a configured
                 string a report that reads it holds no DS9004 for
@@ -228,7 +233,7 @@ merge(reports, caller) -> (report, exit_code)
                 every dead schema record has no binding, one
                 binding-unsupported note per generated entry of an
                 unsupported row
-7. Verdict.     any finding at or above caller.fail_on
+7. Verdict.     partial path -> 5; any finding at or above caller.fail_on
                 or any stale suppression -> 1, else 0
 ```
 
@@ -253,13 +258,13 @@ The same key orders `stale_suppressions` and `declared_gaps`. Each component is 
 
 | Step | Exit code it can produce |
 | --- | --- |
-| 1. Admission | 3 |
+| 1. Admission | 3 (rule 9 selects the partial path) |
 | 2. Union | none |
 | 3. Index | none |
 | 4. Resolve | 3 |
 | 5. Stale edges | none |
 | 6. Order | none |
-| 7. Verdict | 0 or 1 |
+| 7. Verdict | 0, 1 or 5 |
 
 ## What other documents fix
 

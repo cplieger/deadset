@@ -39,6 +39,9 @@ func Order(r *Report) {
 	r.UnansweredQuestions = Distinct(r.UnansweredQuestions, func(a, b *UnansweredQuestion) int {
 		return strings.Compare(a.Configuration, b.Configuration)
 	})
+	r.CheckerFailures = Distinct(r.CheckerFailures, func(a, b *CheckerFailure) int {
+		return strings.Compare(a.Configuration, b.Configuration)
+	})
 	r.ConventionsApplied = Distinct(r.ConventionsApplied, func(a, b *ConventionApplied) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Manifest, b.Manifest))
 	})

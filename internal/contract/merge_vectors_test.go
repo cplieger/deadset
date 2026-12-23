@@ -514,7 +514,7 @@ func TestMergeCaseChecksRefuse(t *testing.T) {
 		{
 			name: "expected_report_names_a_member_the_schema_does_not_declare",
 			mutate: func(t *testing.T, m fstest.MapFS) {
-				mergeReplace(t, m, mergeExpectedFile, `"schema_version": "10.0.0"`, `"schema_version": "10.0.0", "merged_at": "now"`)
+				mergeReplace(t, m, mergeExpectedFile, `"schema_version": "11.0.0"`, `"schema_version": "11.0.0", "merged_at": "now"`)
 			},
 			wantMsg: `expected.json: the whole document: additional properties 'merged_at' not allowed`,
 		},
@@ -557,7 +557,7 @@ func TestMergeCaseChecksRefuse(t *testing.T) {
 		{
 			name: "expected_totals_report_a_pending_finding",
 			mutate: func(t *testing.T, m fstest.MapFS) {
-				mergeReplace(t, m, mergeExpectedFile, `"pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}`+"\n", `"pending": 1, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}`+"\n")
+				mergeReplace(t, m, mergeExpectedFile, `"pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}, "checker_failures": 0}}`+"\n", `"pending": 1, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}, "checker_failures": 0}}`+"\n")
 			},
 			wantMsg: "totals.pending = 1, want 0",
 		},
@@ -662,31 +662,31 @@ const (
 
 	// mergePlantedGoReport and mergePlantedTSReport are the case's two input reports: one finding
 	// each, and one live evaluation each of the two sides of one declared edge.
-	mergePlantedGoReport = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
+	mergePlantedGoReport = `{"schema_version": "11.0.0", "contract_version": "1.0.0", ` +
 		`"analyzer": {"name": "deadset-go", "version": "1.0.0", "languages": ["go"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		mergePlantedTarget +
 		`"findings": [` + mergePlantedAlphaInput + `], ` +
 		`"edge_evaluations": [{"edge": "wire/ServerEvent", "side": "provides", "symbol": "go://example.com/app#ServerEvent", "state": "live"}], ` +
 		`"stale_suppressions": [], "declared_gaps": [], "excluded_by_cgo": [], ` +
 		`"test_file_rules": [{"rule": "go-test-file", "matched": 0}], ` +
-		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "conventions_applied": [], ` +
+		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "checker_failures": [], "conventions_applied": [], ` +
 		`"totals": {"findings": 1, "by_severity": {"allow": 0, "warn": 0, "deny": 1}, "deletable_lines": 1, ` +
-		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}` + "\n"
-	mergePlantedTSReport = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
+		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}, "checker_failures": 0}}` + "\n"
+	mergePlantedTSReport = `{"schema_version": "11.0.0", "contract_version": "1.0.0", ` +
 		`"analyzer": {"name": "deadset-ts", "version": "1.0.0", "languages": ["ts"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		mergePlantedTarget +
 		`"findings": [` + mergePlantedBetaInput + `], ` +
 		`"edge_evaluations": [{"edge": "wire/ServerEvent", "side": "used_by", "symbol": "ts://@example/app/beta.ts#ServerEvent", "state": "live"}], ` +
 		`"stale_suppressions": [], "declared_gaps": [], "excluded_by_cgo": [], ` +
 		`"test_file_rules": [{"rule": "ts-test-pattern", "matched": 0}], ` +
-		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "conventions_applied": [], ` +
+		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "checker_failures": [], "conventions_applied": [], ` +
 		`"totals": {"findings": 1, "by_severity": {"allow": 0, "warn": 0, "deny": 1}, "deletable_lines": 1, ` +
-		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}` + "\n"
+		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}, "checker_failures": 0}}` + "\n"
 
 	// mergePlantedMergedReport is what the merge returns over those two reports: both findings in
 	// canonical order, both live evaluations ordered by edge and then by side, and recomputed
 	// totals. Two deny findings, so the verdict step returns the findings code.
-	mergePlantedMergedReport = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
+	mergePlantedMergedReport = `{"schema_version": "11.0.0", "contract_version": "1.0.0", ` +
 		`"analyzer": {"name": "deadset", "version": "1.0.0", "languages": ["go", "ts"], "schema_versions_accepted": ["1.0.0"]}, ` +
 		`"merged_from": [{"name": "deadset-go", "version": "1.0.0", "digest": "` + mergePlantedGoDigest + `", "languages": ["go"], ` + mergePlantedInputTotals + `}, ` +
 		`{"name": "deadset-ts", "version": "1.0.0", "digest": "` + mergePlantedTSDigest + `", "languages": ["ts"], ` + mergePlantedInputTotals + `}], ` +
@@ -697,18 +697,18 @@ const (
 		`{"edge": "wire/ServerEvent", "side": "used_by", "symbol": "ts://@example/app/beta.ts#ServerEvent", "state": "live", "analyzer": "deadset-ts"}], ` +
 		`"stale_suppressions": [], "declared_gaps": [], "excluded_by_cgo": [], ` +
 		`"test_file_rules": [{"rule": "go-test-file", "matched": 0}, {"rule": "ts-test-pattern", "matched": 0}], ` +
-		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "conventions_applied": [], ` +
+		`"type_error_skips": [], "notes": [], "unanswered_questions": [], "checker_failures": [], "conventions_applied": [], ` +
 		`"totals": {"findings": 2, "by_severity": {"allow": 0, "warn": 0, "deny": 2}, "deletable_lines": 2, ` +
-		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}}` + "\n"
+		`"suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}, "checker_failures": 0}}` + "\n"
 )
 
 // mergePlantedInputTotals is the totals each planted input writes, which its
 // merged_from entry carries.
-const mergePlantedInputTotals = `"totals": {"findings": 1, "by_severity": {"allow": 0, "warn": 0, "deny": 1}, "deletable_lines": 1, "suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}}`
+const mergePlantedInputTotals = `"totals": {"findings": 1, "by_severity": {"allow": 0, "warn": 0, "deny": 1}, "deletable_lines": 1, "suppressions_in_effect": 0, "reasons_recorded": 0, "stale_suppressions": 0, "pending": 0, "omitted": 0, "withheld": {"certain": 0, "probable": 0, "possible": 0}, "checker_failures": 0}`
 
 // mergePlantedCaller is the planted case's caller.json: the merging product the planted merged
 // report names, and one digest per planted input.
-const mergePlantedCaller = `{"schema_version": "10.0.0", "contract_version": "1.0.0", ` +
+const mergePlantedCaller = `{"schema_version": "11.0.0", "contract_version": "1.0.0", ` +
 	`"analyzer": {"name": "deadset", "version": "1.0.0"}, ` +
 	`"digests": {"00-go.json": "` + mergePlantedGoDigest + `", "01-ts.json": "` + mergePlantedTSDigest + `"}, "fail_on": "deny"}` + "\n"
 

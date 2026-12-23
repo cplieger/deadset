@@ -151,7 +151,7 @@
         "ts": ["target", "config", "central", "scope", "report", "facts", "format", "template", "baseline-write", "exit-code", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "nothing",
-      "exit_codes": [0, 1, 2, 3, 4]
+      "exit_codes": [0, 1, 2, 3, 4, 5]
     },
     {
       "verb": "explain",
@@ -162,7 +162,7 @@
         "ts": ["target", "config", "central", "scope", "why", "why-live", "why-not", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "explanation",
-      "exit_codes": [0, 2, 3]
+      "exit_codes": [0, 2, 3, 5]
     },
     {
       "verb": "print-config",
@@ -184,7 +184,7 @@
         "ts": ["target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "roots",
-      "exit_codes": [0, 2, 3]
+      "exit_codes": [0, 2, 3, 5]
     },
     {
       "verb": "print-retained",
@@ -195,7 +195,7 @@
         "ts": ["target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "retained",
-      "exit_codes": [0, 2, 3]
+      "exit_codes": [0, 2, 3, 5]
     },
     {
       "verb": "version",
@@ -216,7 +216,7 @@
         "ts": ["target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "projects",
-      "exit_codes": [0, 2, 3]
+      "exit_codes": [0, 2, 3, 5]
     }
   ],
   "products": [
@@ -230,7 +230,7 @@
           "arguments": [],
           "options": ["target", "scope", "central", "run-dir", "template", "exit-code", "languages", "min-confidence", "formats", "fail-on"],
           "stdout": "renderings",
-          "exit_codes": [0, 1, 2, 3, 4]
+          "exit_codes": [0, 1, 2, 3, 4, 5]
         },
         {
           "verb": "print-config",

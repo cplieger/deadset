@@ -73,6 +73,7 @@ func Build(in *Input) (*Report, error) {
 		TypeErrorSkips:         listed(in.TypeErrorSkips),
 		Notes:                  listed(in.Notes),
 		UnansweredQuestions:    listed(in.UnansweredQuestions),
+		CheckerFailures:        []CheckerFailure{},
 		ConventionsApplied:     listed(in.ConventionsApplied),
 	}
 	r.Analyzer.SchemaVersionsAccepted = vocab.SchemaVersions()
@@ -134,6 +135,7 @@ func Recount(r *Report) {
 		}
 	}
 	r.Totals.StaleSuppressions = len(r.StaleSuppressions)
+	r.Totals.CheckerFailures = len(r.CheckerFailures)
 }
 
 // BySize is a copy of findings ordered by the lines deleting each one's

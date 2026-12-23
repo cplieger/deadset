@@ -33,7 +33,7 @@
       "enum": ["go", "ts", "proto"]
     },
     "evaluated": {
-      "description": "true when every consumer and implementer record carries a state every rule that can change it computed; false when the writer publishes identities only, and no consumer or implementer carries state, via, cap, finding or carried.",
+      "description": "true when every consumer and implementer record carries a state every rule that can change it computed; false when the writer publishes identities only, and no consumer or implementer carries state, via, cap, finding or carried. A run whose analysis a checker failure stopped (grammar/analysis/program.md program.33) writes false, with an empty generated and an empty bindings.",
       "type": "boolean"
     },
     "generated": {

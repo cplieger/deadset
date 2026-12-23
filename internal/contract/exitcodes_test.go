@@ -75,14 +75,14 @@ func mustLoadExitCodes(t *testing.T) exitCodeTable {
 	return table
 }
 
-func TestExitCodesAreExactlyZeroToFour(t *testing.T) {
+func TestExitCodesAreExactlyZeroToFive(t *testing.T) {
 	table := mustLoadExitCodes(t)
 	codes := make([]int, 0, len(table.ExitCodes))
 	for _, row := range table.ExitCodes {
 		codes = append(codes, row.Code)
 	}
 	slices.Sort(codes)
-	want := []int{0, 1, 2, 3, 4}
+	want := []int{0, 1, 2, 3, 4, 5}
 	if !slices.Equal(codes, want) {
 		t.Errorf("%s codes = %v, want exactly %v, each once", exitCodesPath, codes, want)
 	}
@@ -98,8 +98,8 @@ func TestExitCodesEachCarryADistinctMeaning(t *testing.T) {
 	}
 	for i, row := range table.ExitCodes {
 		t.Run(row.Name, func(t *testing.T) {
-			if row.Code < 0 || row.Code > 4 {
-				t.Errorf("%s[%d].code = %d, want 0 to 4", exitCodesPath, i, row.Code)
+			if row.Code < 0 || row.Code > 5 {
+				t.Errorf("%s[%d].code = %d, want 0 to 5", exitCodesPath, i, row.Code)
 			}
 			if strings.TrimSpace(row.Name) == "" {
 				t.Errorf("%s[%d].name = %q, want a non-empty name", exitCodesPath, i, row.Name)

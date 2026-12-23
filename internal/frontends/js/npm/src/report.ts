@@ -309,6 +309,7 @@ function totalsOf(findings: readonly wire.Finding[], result: PassResult): wire.T
       probable: result.totals.withheld.probable,
       possible: result.totals.withheld.possible,
     },
+    checker_failures: 0,
   };
 }
 
@@ -392,6 +393,7 @@ export function buildReport(input: ReportInput): wire.Report {
         questions: one.questions,
         declarations: one.declarations,
       })),
+    checker_failures: [],
     conventions_applied: input.conventionsApplied.map((one) => ({
       name: one.name,
       package: one.package,

@@ -195,7 +195,7 @@ func templateFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadTemplateCase(os.DirFS("."), dir)
+			c, err := loadTemplateCase(os.DirFS("testdata"), dir)
 			if err != nil {
 				t.Fatalf("loadTemplateCase(%s): %v", dir, err)
 			}
