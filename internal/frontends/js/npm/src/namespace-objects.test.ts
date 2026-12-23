@@ -365,3 +365,29 @@ describe("a module namespace object in a project of its own", () => {
     ).toEqual(["DS1001 calledSpare", "DS1001 calledUsed", "DS1602 called.ts"]);
   });
 });
+
+describe("a module namespace object a top-level const binds", () => {
+  const lib = (main: string): string[] =>
+    reported({
+      "package.json": '{ "name": "@example/app", "type": "module", "main": "./src/main.ts" }\n',
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          noEmit: true,
+        },
+        include: ["src"],
+      }),
+      "src/lib.ts": "export const libUsed = 1;\n\nexport const libSpare = 2;\n",
+      "src/main.ts": `const lib = await import("./lib.js");\nconsole.log(lib.libUsed);\n${main}`,
+    }).filter((line) => line.includes(" lib"));
+
+  it("keeps every export live where a script binds it", () => {
+    expect(lib("")).toEqual([]);
+  });
+
+  it("reports the export no read names where a module binds it", () => {
+    expect(lib("export {};\n")).toEqual(["DS1001 libSpare"]);
+  });
+});

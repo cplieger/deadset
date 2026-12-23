@@ -38,6 +38,13 @@ export interface SweepPolicy {
   /** The declarations a question the checker did not answer could have kept live (program.33). */
   readonly unanswered: readonly string[];
   /**
+   * Each file a command string runs and every declaration its export table names, which the
+   * command may read (roots.13).
+   */
+  readonly commandHeld: readonly string[];
+  /** Each declaration a read only its name answers may be. */
+  readonly byNameHeld: readonly string[];
+  /**
    * The component files of the run, by path. No finding is reported about a top-level
    * declaration of a live one, since the markup may use it (program.20).
    */
@@ -106,7 +113,7 @@ export type Origin =
   | { readonly k: "consumed"; readonly edge: Edge }
   | { readonly k: "exemption"; readonly record: Exemption }
   | { readonly k: "mark"; readonly at: number }
-  | { readonly k: "unanswered"; readonly at: number };
+  | { readonly k: "unanswered" | "command" | "by-name"; readonly at: number };
 
 /** One step of a path: a reference, or one that reads a module and so reaches an export of it. */
 type Hop =
@@ -139,9 +146,10 @@ export interface Sweep {
    */
   readonly retained: readonly Exemption[];
   /**
-   * Every declaration an unanswered question could have kept live, every one that makes a
-   * use only a name answered, and every one only such a question keeps live or decides
-   * otherwise: no candidate, and the run reports none of them (program.33).
+   * Every declaration a hold keeps live (an unanswered question, a command string, a read only
+   * its name answers), every one that makes a use only a name answered, and every one only such
+   * a hold keeps live or decides otherwise: no candidate, and the run reports none of them
+   * (program.33, roots.13).
    */
   readonly held: readonly string[];
   /** The top-level declarations of the live component files, which no finding may name. */
@@ -559,7 +567,7 @@ function seedsOf(
   policy: SweepPolicy,
 ): {
   readonly records: readonly HeldSeed[];
-  readonly unanswered: readonly HeldSeed[];
+  readonly holding: readonly HeldSeed[];
   readonly gated: ReadonlyMap<number, readonly HeldSeed[]>;
 } {
   const files = new Map(
@@ -568,7 +576,7 @@ function seedsOf(
     ),
   );
   const records: HeldSeed[] = [];
-  const unanswered: HeldSeed[] = [];
+  const holding: HeldSeed[] = [];
   const gated = new Map<number, HeldSeed[]>();
   const gate = (path: string, seed: HeldSeed): void => {
     const file = files.get(path);
@@ -585,37 +593,45 @@ function seedsOf(
     if (record.whileLive !== undefined) {
       gate(record.whileLive, seed);
     } else if (record.unanswered === true) {
-      unanswered.push(seed);
+      holding.push(seed);
     } else {
       records.push(seed);
     }
   }
-  for (const id of policy.unanswered) {
-    const at = graph.at(id);
-    if (at !== OUTSIDE) {
-      unanswered.push({ at, origin: { k: "unanswered", at } });
+  const holds = [
+    ["unanswered", policy.unanswered],
+    ["command", policy.commandHeld],
+    ["by-name", policy.byNameHeld],
+  ] as const;
+  for (const [k, ids] of holds) {
+    for (const id of ids) {
+      const at = graph.at(id);
+      if (at !== OUTSIDE) {
+        holding.push({ at, origin: { k, at } });
+      }
     }
   }
-  return { records, unanswered, gated };
+  return { records, holding, gated };
 }
 
 /**
  * Answers which declarations of the run are dead under the policy, once over the union of
  * every configuration's references and roots, so one configuration's code keeps a declaration
- * live in the run (matrix.4, matrix.5). Where a question went unanswered, the view without the
- * guessed tier decides what the gap holds: what it judges dead and the full view judges live,
+ * live in the run (matrix.4, matrix.5). Where a hold keeps a declaration (an unanswered
+ * question, a command string, a read only its name answers), the view without the guessed
+ * tier decides what the gap holds: what it judges dead and the full view judges live,
  * or dead by another rule or test-of-dead-code answer; those are no candidates. A record held
  * a declaration back where the view without any record judges it dead.
  */
 export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
   const graph = matrix.union;
   const sweeping = new Sweeping(graph, policy);
-  const { records, unanswered, gated } = seedsOf(graph, policy);
-  const full: View = { records: [...records, ...unanswered], gated, marks: true, guessed: true };
+  const { records, holding, gated } = seedsOf(graph, policy);
+  const full: View = { records: [...records, ...holding], gated, marks: true, guessed: true };
   const reached = sweeping.reachOf(full);
   const openedSeeds = [...reached.opened].flatMap((file) => gated.get(file) ?? []);
 
-  const held = new Set(policy.unanswered);
+  const held = new Set([...policy.unanswered, ...policy.commandHeld, ...policy.byNameHeld]);
   if (held.size > 0) {
     for (const reference of graph.references) {
       if (reference.guessed === true) {
@@ -667,6 +683,8 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
     ...policy.marked,
     ...exempt.map((record) => record.id),
     ...policy.unanswered,
+    ...policy.commandHeld,
+    ...policy.byNameHeld,
     ...bindings,
   ];
   const testReached = reachedWithTheTests(graph, heldIds);

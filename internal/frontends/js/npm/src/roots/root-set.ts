@@ -130,10 +130,14 @@ export interface Roots {
   /**
    * Every declaration of the project, where the checker left the module or export table
    * of an entry or a published file unanswered, since which of them that file exports is
-   * unknown; otherwise each one an unanswered published type name may name. Beside them, each
-   * file of {@link heldScripts} and every declaration its export table names.
+   * unknown; otherwise each one an unanswered published type name may name.
    */
   readonly unanswered: readonly string[];
+  /**
+   * Each file of {@link heldScripts} and every declaration its export table names: a command
+   * runs the file and may read any of them (roots.13).
+   */
+  readonly commandHeld: readonly string[];
   /** Every manifest entry naming a file to import or run that reads back to no file of this project. */
   readonly unmappedEntries: readonly ManifestEntry[];
   /** Every package whose command strings, in what no command reader understands, name an own file no root enters with all it exports. */
@@ -706,15 +710,14 @@ export function rootSet<Brand>(
       held,
     ),
     unmatched,
-    unanswered: [
-      ...(answered ? [...api.guessed, ...reach.guessed] : held.symbols.map((symbol) => symbol.id)),
-      // A command runs a held file and may read any export of it, so the file, which reaches its
-      // top level, and its exports are held; a declaration neither reaches is still dead.
-      ...heldFiles.flatMap((file) => {
-        const id = fileIds.get(file.fileName);
-        return [...(id === undefined ? [] : [id]), ...(exportsOf.get(file.fileName) ?? [])];
-      }),
-    ],
+    unanswered: answered
+      ? [...api.guessed, ...reach.guessed]
+      : held.symbols.map((symbol) => symbol.id),
+    // The file reaches its top level; a declaration neither it nor an export reaches is still dead.
+    commandHeld: heldFiles.flatMap((file) => {
+      const id = fileIds.get(file.fileName);
+      return [...(id === undefined ? [] : [id]), ...(exportsOf.get(file.fileName) ?? [])];
+    }),
     unmappedEntries,
     heldScripts,
   };

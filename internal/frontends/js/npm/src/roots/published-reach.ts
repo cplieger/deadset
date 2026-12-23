@@ -36,7 +36,7 @@ import { objectLiteralOf } from "../unwrap.ts";
 import { aliasChains } from "../alias-chain.ts";
 import { isGlobalBlock } from "../augmentations.ts";
 import { heldName, nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
-import { UNANSWERED } from "../query.ts";
+import { UNANSWERED, type Queries } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import {
   SymbolFlags,
@@ -329,6 +329,15 @@ function brandsAPrimitive(parts: readonly Type[]): boolean {
   return parts.some((part) => (part.flags & TypeFlags.Primitive) !== 0);
 }
 
+/** Whether one type is a primitive intersected with object types; not where its constituents are unanswered. */
+function isBrand(queries: Queries, type: Type): boolean {
+  if (!type.isIntersectionType()) {
+    return false;
+  }
+  const parts = queries.constituents(type);
+  return parts !== UNANSWERED && brandsAPrimitive(parts);
+}
+
 /**
  * The constituents of a union or an intersection a value of it carries: each of `parts`,
  * but for a primitive intersected with object types, whose object types are type-only.
@@ -367,13 +376,7 @@ function typeOnlyParts<Brand>(
     // A union of literals or `boolean` intersected with an object type is distributed into
     // a union of intersections, one per literal.
     const intersections = type.isUnionType() ? queries.constituents(type) : [type];
-    if (
-      intersections === UNANSWERED ||
-      !intersections.every((one) => {
-        const constituents = one.isIntersectionType() ? queries.constituents(one) : UNANSWERED;
-        return constituents !== UNANSWERED && brandsAPrimitive(constituents);
-      })
-    ) {
+    if (intersections === UNANSWERED || !intersections.every((one) => isBrand(queries, one))) {
       return;
     }
     node.types.forEach((part, at) => {
@@ -592,10 +595,7 @@ function inferredTypeSymbols<Brand>(
   // an intersection merges included, which no type name reaches, but none of the object
   // types a primitive is intersected with, alone or as a union's constituent.
   const members = new Map<number, TSSymbol>();
-  const brand = (one: Type): boolean => {
-    const parts = one.isIntersectionType() ? queries.constituents(one) : UNANSWERED;
-    return parts !== UNANSWERED && brandsAPrimitive(parts);
-  };
+  const brand = (one: Type): boolean => isBrand(queries, one);
   const carriedBy = (type: Type): readonly Type[] => {
     const asked = queries.constituents(type);
     const parts = asked === UNANSWERED ? [] : asked;

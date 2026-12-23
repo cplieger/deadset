@@ -464,6 +464,10 @@ interface SweptProject<Extra> {
   readonly opened: readonly Exemption[];
   /** The declarations of the project an unanswered question could have kept live. */
   readonly unanswered: readonly string[];
+  /** The files and exports of the project a command string holds (`RootSet.commandHeld`). */
+  readonly commandHeld: readonly string[];
+  /** The declarations of the project a read only its name answers may be. */
+  readonly byNameHeld: readonly string[];
   /** The data members a generic declared outside the analysis fills, which it may read. */
   readonly filledOutside: readonly string[];
   /** What its hand-written production code does with its generated declarations. */
@@ -510,6 +514,10 @@ interface ReadRun<Extra> {
   readonly opened: readonly Exemption[];
   /** The declarations of the run an unanswered question could have kept live, each once. */
   readonly unansweredHeld: readonly string[];
+  /** The files and exports of the run a command string holds, each once. */
+  readonly commandHeld: readonly string[];
+  /** The declarations of the run a read only its name answers may be, a consumer's included, each once. */
+  readonly byNameHeld: readonly string[];
   readonly projects: readonly SweptProject<Extra>[];
   /** Every declared consumer, each loaded, in the scope's order. */
   readonly consumers: readonly LoadedConsumer[];
@@ -775,11 +783,14 @@ function readRun<Extra>(
       unanswered: [
         ...projectRead.held.unanswered,
         ...projectRead.rooted.unanswered,
-        ...made.filter((reference) => reference.guessed === true).map((reference) => reference.to),
         ...one.held,
         ...exempt.filter((record) => record.unanswered === true).map((record) => record.id),
         ...one.decoded.unanswered,
       ],
+      commandHeld: projectRead.rooted.commandHeld,
+      byNameHeld: made
+        .filter((reference) => reference.guessed === true)
+        .map((reference) => reference.to),
       filledOutside: one.decoded.filled,
       schema: one.schema,
       possiblyLoaded: one.possiblyLoaded,
@@ -810,10 +821,13 @@ function readRun<Extra>(
     exempt: exemptionsOf(projects.flatMap((one) => one.exempt)),
     opened: projects.flatMap((one) => one.opened),
     unansweredHeld: [
+      ...new Set([...answers.flatMap((one) => one.unanswered), ...read.result.consumerHeld]),
+    ],
+    commandHeld: [...new Set(answers.flatMap((one) => one.commandHeld))],
+    byNameHeld: [
       ...new Set([
-        ...answers.flatMap((one) => one.unanswered),
+        ...answers.flatMap((one) => one.byNameHeld),
         ...consumed.filter((one) => one.guessed === true).map((one) => one.to),
-        ...read.result.consumerHeld,
       ]),
     ],
     projects,
@@ -885,6 +899,8 @@ function sweptOf<Extra>(
     ...input,
     exempt: read.exempt,
     unanswered: read.unansweredHeld,
+    commandHeld: read.commandHeld,
+    byNameHeld: read.byNameHeld,
     componentFiles,
     unseenCallers: !read.declaresConsumers,
     writeOnly,

@@ -16,7 +16,7 @@ import {
 import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
 import type { AliasChains, ChainTarget } from "../alias-chain.ts";
 import { amdPath, amdPlatform } from "../amd.ts";
-import { nameText, type destructuring } from "../destructuring.ts";
+import { BY_NAME, nameText, type destructuring } from "../destructuring.ts";
 import { specifierCandidates } from "../entries/configuration-files.ts";
 import type { RunDirectories } from "../entries/run-directories.ts";
 import { bindingsOf, importedNames } from "../import-bindings.ts";
@@ -743,8 +743,13 @@ const patterns: ReferenceSource = {
       if (symbol === undefined || read === undefined) {
         return;
       }
+      if (symbol === UNANSWERED || symbol === BY_NAME) {
+        const named = (held.byName.get(read.name) ?? []).map((id) => ({ id, guessed: true }));
+        sink.add(file, read.key, read.from, named, "read", "destructured");
+        return;
+      }
       const holding =
-        typeof symbol === "object" && chains.namespaceOf(symbol) !== undefined
+        chains.namespaceOf(symbol) !== undefined
           ? held.declarations.get(nodeKey(file, read.key.parent))
           : undefined;
       const from = holding ?? read.from;
@@ -756,14 +761,11 @@ const patterns: ReferenceSource = {
         from,
         wholeUses,
       );
-      const targets: readonly Target[] =
-        symbol === UNANSWERED
-          ? (held.byName.get(read.name) ?? []).map((id) => ({ id, guessed: true }))
-          : marked(
-              targetsOf(symbol).map((target) => ({ ...target, stepped: false })),
-              namespace,
-              false,
-            );
+      const targets: readonly Target[] = marked(
+        targetsOf(symbol).map((target) => ({ ...target, stepped: false })),
+        namespace,
+        false,
+      );
       sink.add(file, read.key, from, targets, "read", "destructured");
     });
     readWholes(file, wholeUses, pass);

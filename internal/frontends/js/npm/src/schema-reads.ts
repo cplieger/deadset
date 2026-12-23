@@ -1098,27 +1098,29 @@ export function schemaFacts<Brand>(
     return found.size > 0 || named ? [...found] : undefined;
   }
 
-  /** The consumers each expression names, by its symbol, an alias followed; {@link UNANSWERED} where the checker did not answer. */
-  function resolved(expressions: readonly Expression[]): readonly Answer<readonly Bound[]>[] {
-    const named = expressions.map((one) => {
-      const at = parenthesesRemoved(one);
-      return accessedName(at)?.node ?? at;
-    });
-    const symbols = queries.symbolsAt(named);
-    return named.map((_node, at) => {
-      const declared = declarationsOf(symbols[at]);
-      return declared === undefined ? UNANSWERED : boundOf(declared);
-    });
-  }
-
-  /** {@link resolved} over places some of which hold no expression, which name none. */
+  /**
+   * The consumers each place's expression names, by its symbol, an alias followed: none for a
+   * place with no expression, {@link UNANSWERED} where the checker did not answer.
+   */
   function resolvedAt(
     places: readonly (Expression | undefined)[],
   ): readonly Answer<readonly Bound[]>[] {
-    const present = places.flatMap((one) => (one === undefined ? [] : [one]));
-    const answers = resolved(present);
+    const named = places.flatMap((one) => {
+      if (one === undefined) {
+        return [];
+      }
+      const at = parenthesesRemoved(one);
+      return [accessedName(at)?.node ?? at];
+    });
+    const symbols = queries.symbolsAt(named);
     let next = 0;
-    return places.map((one) => (one === undefined ? [] : (answers[next++] ?? UNANSWERED)));
+    return places.map((one) => {
+      if (one === undefined) {
+        return [];
+      }
+      const declared = declarationsOf(symbols[next++]);
+      return declared === undefined ? UNANSWERED : boundOf(declared);
+    });
   }
 
   /** The consumers an answer names, none where the checker did not answer. */
@@ -1411,7 +1413,11 @@ export function schemaFacts<Brand>(
     const receivers = resolvedAt(calls.map((one) => one.receiver));
     const firsts = resolvedAt(calls.map((one) => one.call.arguments[0]));
     const encoders = new Set<CallExpression>();
-    calls.forEach((one, at) => {
+    receivers.forEach((receiver, at) => {
+      const one = calls[at];
+      if (one === undefined) {
+        return;
+      }
       const path = one.declaration?.getSourceFile().fileName;
       // A function names its schema first; a method's receiver holds the message.
       const method =
@@ -1426,7 +1432,6 @@ export function schemaFacts<Brand>(
         encoders.add(one.call);
         return;
       }
-      const receiver = receivers[at] ?? UNANSWERED;
       const found = effectOf(one, receiver);
       if (found === undefined) {
         return;

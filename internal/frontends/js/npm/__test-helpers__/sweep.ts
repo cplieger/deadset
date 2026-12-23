@@ -22,6 +22,8 @@ export function policyOf(
   return {
     exempt: [],
     unanswered: [],
+    commandHeld: [],
+    byNameHeld: [],
     componentFiles: [],
     unseenCallers: false,
     writeOnly: new Set(),

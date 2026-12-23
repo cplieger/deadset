@@ -205,6 +205,7 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
   /**
    * Whether a binding a module's or a namespace's top level holds is exported, by its modifier or
    * by an entry of its container's export table that ends at it; an unanswered table may export it.
+   * A script's top level has no symbol: its bindings are global, so every file may read them.
    */
   const exportedBinding = (symbol: TSSymbol, declaration: Node): boolean => {
     const statement = declaration.parent.parent;
@@ -220,7 +221,10 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
         : undefined;
     const container =
       holder === undefined ? undefined : project.symbolsAt([project.handle(holder)])[0];
-    const ends = typeof container === "object" ? exportedBy(container) : UNANSWERED;
+    if (container === undefined) {
+      return true;
+    }
+    const ends = container === UNANSWERED ? UNANSWERED : exportedBy(container);
     return ends === UNANSWERED || ends.has(symbol.id);
   };
 

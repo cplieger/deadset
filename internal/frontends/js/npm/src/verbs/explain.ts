@@ -125,6 +125,10 @@ function originText(origin: Origin, graph: Graph): string {
       return `suppression of ${id(origin.at)}`;
     case "unanswered":
       return `unanswered question about ${id(origin.at)}`;
+    case "command":
+      return `command string holding ${id(origin.at)}`;
+    case "by-name":
+      return `read by name of ${id(origin.at)}`;
   }
 }
 

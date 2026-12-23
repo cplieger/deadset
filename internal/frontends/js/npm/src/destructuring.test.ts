@@ -5,6 +5,7 @@ import { openFiltered } from "../__test-helpers__/isolated.ts";
 import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { analyzeProject, analyzeRoot, type Analyzed } from "../__test-helpers__/projects.ts";
+import { treeFindings } from "../__test-helpers__/tree-findings.ts";
 import { positionKey } from "./position.ts";
 import { resolve } from "./resolve.ts";
 
@@ -194,6 +195,40 @@ describe("the members a destructuring reads", () => {
       "unit.ts:28:10 Other.key by-name",
       "unit.ts:28:19 Named.[Symbol.iterator] keyed",
     ]);
+  });
+
+  it("keeps live every property a read through two iteration answers or two iterator keys may be", () => {
+    const keys = (declarations: readonly string[], iterated: string): readonly string[] =>
+      treeFindings({
+        "main.ts": [
+          "interface Row {\n  key: string;\n}",
+          "interface Other {\n  key: string;\n}",
+          ...declarations,
+          'let key = "";',
+          `for ({ key } of ${iterated}) {\n}`,
+          "console.log(key);\n",
+        ].join("\n"),
+      }).filter((one) => one.endsWith(".key"));
+
+    expect(
+      keys(
+        [
+          'function* mixed(): Generator<Row, Other> {\n  yield { key: "a" };\n  return { key: "b" };\n}',
+        ],
+        "mixed()",
+      ),
+      "a generator that yields one type and returns another",
+    ).toEqual([]);
+    expect(
+      keys(
+        [
+          "declare const iterator: unique symbol;",
+          'class Named {\n  *[iterator](): Generator<Other> {\n    yield { key: "b" };\n  }\n  *[Symbol.iterator](): Generator<Row> {\n    yield { key: "a" };\n  }\n}',
+        ],
+        "new Named()",
+      ),
+      "a unique symbol named iterator beside the well-known one",
+    ).toEqual([]);
   });
 
   it("reads one property table per destructured type, whatever the patterns over it", () => {
