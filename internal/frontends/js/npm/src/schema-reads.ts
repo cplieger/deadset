@@ -1018,12 +1018,12 @@ export function schemaFacts<Brand>(
    * and a lookup by an index no literal writes, whose record the carrier sweep reads.
    */
   function readLists(lists: readonly EnumList[]): void {
-    const bySymbol = resolvedAt(lists.map((one) => one.source));
-    const unresolved = lists.flatMap((one, at) =>
-      boundIn(bySymbol[at]).some((bound) => bound.kind === "enum") ? [] : [one],
+    const bySymbol = resolvedAt(lists, (one) => one.source);
+    const unresolved = bySymbol.flatMap(([one, bound]) =>
+      boundIn(bound).some((found) => found.kind === "enum") ? [] : [one],
     );
-    lists.forEach((one, at) => {
-      const enums = boundIn(bySymbol[at]).filter((bound) => bound.kind === "enum");
+    bySymbol.forEach(([one, bound]) => {
+      const enums = boundIn(bound).filter((found) => found.kind === "enum");
       readValues(
         one.from,
         enums.map((bound) => bound.name),
@@ -1099,13 +1099,16 @@ export function schemaFacts<Brand>(
   }
 
   /**
-   * The consumers each place's expression names, by its symbol, an alias followed: none for a
-   * place with no expression, {@link UNANSWERED} where the checker did not answer.
+   * Each item with the consumers its place's expression names, by its symbol, an alias
+   * followed: none for a place with no expression, {@link UNANSWERED} where the checker did
+   * not answer.
    */
-  function resolvedAt(
-    places: readonly (Expression | undefined)[],
-  ): readonly Answer<readonly Bound[]>[] {
-    const named = places.flatMap((one) => {
+  function resolvedAt<Item>(
+    items: readonly Item[],
+    placeOf: (item: Item) => Expression | undefined,
+  ): readonly (readonly [Item, Answer<readonly Bound[]>])[] {
+    const named = items.flatMap((item) => {
+      const one = placeOf(item);
       if (one === undefined) {
         return [];
       }
@@ -1114,12 +1117,12 @@ export function schemaFacts<Brand>(
     });
     const symbols = queries.symbolsAt(named);
     let next = 0;
-    return places.map((one) => {
-      if (one === undefined) {
-        return [];
+    return items.map((item) => {
+      if (placeOf(item) === undefined) {
+        return [item, []];
       }
       const declared = declarationsOf(symbols[next++]);
-      return declared === undefined ? UNANSWERED : boundOf(declared);
+      return [item, declared === undefined ? UNANSWERED : boundOf(declared)];
     });
   }
 
@@ -1410,14 +1413,12 @@ export function schemaFacts<Brand>(
     for (const site of unanswered) {
       gathered.serialize(site.from, index.allMessages(), "reads", false);
     }
-    const receivers = resolvedAt(calls.map((one) => one.receiver));
-    const firsts = resolvedAt(calls.map((one) => one.call.arguments[0]));
+    const resolved = resolvedAt(
+      resolvedAt(calls, (one) => one.receiver),
+      ([one]) => one.call.arguments[0],
+    );
     const encoders = new Set<CallExpression>();
-    receivers.forEach((receiver, at) => {
-      const one = calls[at];
-      if (one === undefined) {
-        return;
-      }
+    resolved.forEach(([[one, receiver], first]) => {
       const path = one.declaration?.getSourceFile().fileName;
       // A function names its schema first; a method's receiver holds the message.
       const method =
@@ -1437,7 +1438,7 @@ export function schemaFacts<Brand>(
         return;
       }
       const named = !method
-        ? messageOf(one.call.arguments[0], boundIn(firsts[at]))
+        ? messageOf(one.call.arguments[0], boundIn(first))
         : one.receiver === undefined
           ? messageOfSignature(one, found.effect)
           : messageOf(one.receiver, boundIn(receiver));

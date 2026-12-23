@@ -462,11 +462,11 @@ interface SweptProject<Extra> {
    * findings stage withholds each member's own finding.
    */
   readonly opened: readonly Exemption[];
-  /** The declarations of the project an unanswered question could have kept live. */
+  /** The declarations of the project a failed checker question holds (`SweepPolicy.unanswered`). */
   readonly unanswered: readonly string[];
   /** The files and exports of the project a command string holds (`RootSet.commandHeld`). */
   readonly commandHeld: readonly string[];
-  /** The declarations of the project a read only its name answers may be. */
+  /** The declarations of the project a read only its name answers may be (`SweepPolicy.byNameHeld`). */
   readonly byNameHeld: readonly string[];
   /** The data members a generic declared outside the analysis fills, which it may read. */
   readonly filledOutside: readonly string[];
@@ -512,7 +512,7 @@ interface ReadRun<Extra> {
   readonly exempt: readonly Exemption[];
   /** Every project's open retention records. */
   readonly opened: readonly Exemption[];
-  /** The declarations of the run an unanswered question could have kept live, each once. */
+  /** The declarations of the run a failed checker question holds, each once. */
   readonly unansweredHeld: readonly string[];
   /** The files and exports of the run a command string holds, each once. */
   readonly commandHeld: readonly string[];
@@ -1171,7 +1171,7 @@ export function emitterInputOver(
     intraFunction: intraFunctionFacts(
       projects.map((one) => one.extra.parts),
       projects.flatMap((one) => one.configured.references),
-      new Set([...swept.sweep.exempt.map((one) => one.id), ...swept.sweep.held]),
+      new Set([...swept.sweep.exempt.map((one) => one.id), ...swept.sweep.held.keys()]),
     ),
   };
 }
@@ -1446,7 +1446,7 @@ export function runAnalysis(
  * declarations of its own the run holds for them.
  */
 export function unansweredCounts(analysis: RunAnalysis): readonly UnansweredCount[] {
-  const held = new Set(analysis.swept.sweep.held);
+  const held = analysis.swept.sweep.held;
   return analysis.run.projects.flatMap((project) => {
     const questions =
       analysis.run.unanswered.filter((one) => one.configFile === project.configFile).length +

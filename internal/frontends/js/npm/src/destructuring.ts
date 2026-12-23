@@ -375,7 +375,7 @@ export function destructuring<Brand>(
           (value !== undefined && (value.flags & NO_ELEMENT) === 0),
       );
       const [only, ...more] = carried;
-      found = more.length > 0 ? BY_NAME : only;
+      found = carried.includes(UNANSWERED) ? UNANSWERED : more.length > 0 ? BY_NAME : only;
     }
     iterations.set(type.id, found);
     return found;

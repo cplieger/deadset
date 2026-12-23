@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import type { Hold } from "./liveness/sweep.ts";
 import { componentFilesOf } from "../__test-helpers__/sweep.ts";
 import type { Snapshot } from "@typescript/native/sync";
 import { nodeHost } from "../bin/node-host.ts";
@@ -107,8 +108,8 @@ function holding(detail: string, ...names: readonly string[]): Detector {
 }
 
 /** The reference of every declaration one sweep names by its identifier, in order. */
-function refsOf(swept: RunSweep, ids: readonly string[]): readonly string[] {
-  return ids.map((id) => swept.matrix.union.symbols[swept.matrix.union.at(id)]?.ref ?? id);
+function refsOf(swept: RunSweep, ids: Iterable<string>): readonly string[] {
+  return [...ids].map((id) => swept.matrix.union.symbols[swept.matrix.union.at(id)]?.ref ?? id);
 }
 
 describe("the projects a run composes", () => {
@@ -552,7 +553,7 @@ describe("the gap an unanswered question leaves", () => {
       mode: PRODUCTION,
     });
 
-    expect(refsOf(swept, swept.sweep.held)).toEqual([
+    expect(refsOf(swept, swept.sweep.held.keys())).toEqual([
       "ts://./src/work.ts#helper",
       "ts://./src/work.ts#zed",
       "ts://./src/work.ts#run",
@@ -649,7 +650,7 @@ describe("the gap a detector that could not finish leaves", () => {
       detectors,
     );
 
-    expect(refsOf(swept, swept.sweep.held)).toEqual([
+    expect(refsOf(swept, swept.sweep.held.keys())).toEqual([
       "ts://./src/held.ts#Widget.render",
       "ts://./src/held.ts#paint",
     ]);
@@ -1079,7 +1080,7 @@ describe("the consumers of a run", () => {
       { marked: [], mode: PRODUCTION },
     );
 
-    expect(refsOf(swept, swept.sweep.held)).toContain("ts://@example/target/lib.ts#used");
+    expect(refsOf(swept, swept.sweep.held.keys())).toContain("ts://@example/target/lib.ts#used");
     expect(
       refsOf(
         swept,
@@ -1282,6 +1283,10 @@ describe("a baseline write", () => {
 });
 
 describe("the unanswered-question counts of a run", () => {
+  /** A sweep's held declarations, each held by a failed question, as the fakes below give them. */
+  const heldBy = (ids: readonly string[]): ReadonlyMap<string, readonly Hold[]> =>
+    new Map(ids.map((id): [string, readonly Hold[]] => [id, ["unanswered"]]));
+
   it("are one per configuration the checker failed in, counting its questions and its own held declarations", () => {
     const symbol = (id: string): { id: string } => ({ id });
     // A fake of the slice of a run the counts read: two projects, questions in one of them.
@@ -1298,7 +1303,7 @@ describe("the unanswered-question counts of a run", () => {
           { configFile: "/t/tsconfig.json", accessor: "symbolAt", location: "a.ts:9" },
         ],
       },
-      swept: { sweep: { held: ["a#held", "a#also", "tools#held"] } },
+      swept: { sweep: { held: heldBy(["a#held", "a#also", "tools#held"]) } },
       configured: [
         { configuration: "app", symbols: [symbol("a#held"), symbol("a#also"), symbol("a#free")] },
         { configuration: "tools", symbols: [symbol("tools#held")] },
@@ -1324,7 +1329,7 @@ describe("the unanswered-question counts of a run", () => {
           { configFile: "/t/tools/tsconfig.json", accessor: "typeAt", location: "b.ts:1" },
         ],
       },
-      swept: { sweep: { held: ["a#held", "a#also", "tools#held"] } },
+      swept: { sweep: { held: heldBy(["a#held", "a#also", "tools#held"]) } },
       configured: [
         { configuration: "app", symbols: [symbol("a#held"), symbol("a#also")] },
         { configuration: "tools", symbols: [symbol("tools#held"), symbol("tools#free")] },
@@ -1354,7 +1359,7 @@ describe("the unanswered-question counts of a run", () => {
         heldScripts: [],
         unanswered: [],
       },
-      swept: { sweep: { held: [] } },
+      swept: { sweep: { held: heldBy([]) } },
       configured: [],
     } as unknown as RunAnalysis;
 
@@ -1375,7 +1380,7 @@ describe("the unanswered-question counts of a run", () => {
         heldScripts: [{ dir: "/t", files: ["setup.ts"], configFile: "/t/tsconfig.json" }],
         unanswered: [],
       },
-      swept: { sweep: { held: ["a#setup"] } },
+      swept: { sweep: { held: heldBy(["a#setup"]) } },
       configured: [
         { configuration: "app", symbols: [symbol("a#setup"), symbol("a#free")] },
         { configuration: "tools", symbols: [symbol("tools#free")] },

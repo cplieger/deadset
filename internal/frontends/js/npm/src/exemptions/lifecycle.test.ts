@@ -603,7 +603,7 @@ describe("the framework over a project", () => {
   });
 
   it("holds by the gap nothing a detector found evidence for", () => {
-    expect(sweepFixture(PRODUCTION).sweep.held).toEqual([]);
+    expect([...sweepFixture(PRODUCTION).sweep.held.keys()]).toEqual([]);
   });
 
   it("holds by the gap every production declaration a detector that could not finish holds back", () => {
@@ -619,7 +619,7 @@ describe("the framework over a project", () => {
     const nameOf = (id: string): string =>
       swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 
-    expect(swept.sweep.held.map(nameOf)).toEqual([
+    expect([...swept.sweep.held.keys()].map(nameOf)).toEqual([
       "heldTwice",
       "keptByHeld",
       "liveAnyway",

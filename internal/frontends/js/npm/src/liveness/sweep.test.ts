@@ -12,7 +12,7 @@ import { resolve } from "../resolve.ts";
 import type { Root } from "../roots/root-set.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
-import { reachedWithTheTests, sweep, type Sweep } from "./sweep.ts";
+import { reachedWithTheTests, sweep, type Hold, type Sweep, type SweepPolicy } from "./sweep.ts";
 import type { Mode } from "../tests/file-class.ts";
 
 const PRODUCTION: Mode = { production: true };
@@ -442,6 +442,52 @@ describe("the sweep over an in-memory graph", () => {
       ]),
       "and a member read by name only that member",
     ).toEqual(["other reachability", "held reachability"]);
+  });
+
+  it("holds each declaration a hold names, each reader of a use only a name answered and what only a hold reaches, each by why", () => {
+    const leaf = declared("leaf", 5);
+    const all = [...symbols, leaf];
+    // `head` is unreachable and reads `middle` by its name alone, and `middle` references `leaf`.
+    const graph = matrixFor(
+      all,
+      [{ ...reference(head, middle), guessed: true as const }, reference(middle, leaf)],
+      [],
+      [],
+    );
+    const swept = (policy: Partial<SweepPolicy>): Sweep =>
+      sweep(graph, policyOf({ marked: [], mode: PLAIN, ...policy }));
+    const holds = (result: Sweep): Record<string, readonly Hold[]> =>
+      Object.fromEntries(
+        [...result.held].map(
+          ([id, why]) => [all.find((one) => one.id === id)?.name ?? id, why] as const,
+        ),
+      );
+    const kept = (result: Sweep): string[] =>
+      candidates(result, all).filter((one) => /^(?:head|middle|leaf) /u.test(one));
+
+    expect(holds(swept({})), "with no hold, a read by name holds nothing by itself").toEqual({});
+    for (const [hold, policy] of [
+      ["unanswered", { unanswered: [middle.id] }],
+      ["command", { commandHeld: [middle.id] }],
+      ["by-name", { byNameHeld: [middle.id] }],
+    ] as const) {
+      const result = swept(policy);
+
+      expect(holds(result), hold).toEqual({
+        middle: [hold],
+        head: ["reads-by-name"],
+        leaf: ["reached"],
+      });
+      expect(result.path(leaf.id)?.origin, `${hold}: the path to what only it reaches`).toEqual({
+        k: hold,
+        at: graph.union.at(middle.id),
+      });
+      expect(kept(result), `${hold}: no held declaration is a candidate`).toEqual([]);
+    }
+    expect(
+      holds(swept({ commandHeld: [middle.id], byNameHeld: [middle.id] }))["middle"],
+      "two holds of one declaration, in the order explain names them",
+    ).toEqual(["command", "by-name"]);
   });
 
   it("follows a marked test declaration's references in a production sweep", () => {

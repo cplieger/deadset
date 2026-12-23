@@ -431,3 +431,79 @@ describe("explain's answer for a reported declaration", () => {
     LOAD_TIMEOUT,
   );
 });
+
+/**
+ * An application whose `tools` file only a git hook runs: the hook holds the file and its
+ * exports, a read by name in it holds what it may be, and the rest only the hold reaches.
+ */
+const HELD = {
+  "tsconfig.json":
+    '{ "compilerOptions": { "strict": true, "target": "ESNext", "module": "NodeNext", "moduleResolution": "nodenext", "noEmit": true }, "include": ["src/*.ts", "tools/*.ts"] }\n',
+  "package.json": '{ "name": "@example/app", "private": true, "type": "module" }\n',
+  "deadset.json":
+    '{ "target": { "kind": "application" }, "ts": { "entry_files": ["src/main.ts"] } }\n',
+  ".husky/pre-commit": 'node "$PWD/tools/check.ts"\n',
+  "src/main.ts": "console.log(1);\n",
+  "tools/check.ts": [
+    "export function checkTool(): number {",
+    "  return helper();",
+    "}",
+    "",
+    "function helper(): number {",
+    "  return 1;",
+    "}",
+    "",
+    "interface Line {",
+    "  key: string;",
+    "}",
+    "",
+    "interface Last {",
+    "  key: string;",
+    "}",
+    "",
+    "function* lines(): Generator<Line, Last> {",
+    '  yield { key: "a" };',
+    '  return { key: "b" };',
+    "}",
+    "",
+    "export function checkLines(): string {",
+    '  let key = "";',
+    "  for ({ key } of lines()) {",
+    "  }",
+    "  return key;",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("explain's answer for a declaration a hold keeps out of the findings", () => {
+  it(
+    "names each hold by what it is, in a fixed order where several hold one declaration",
+    () => {
+      const held = (named: string): string => {
+        const got = explain(HELD, "--target=.", `--why=${named}`);
+        const at = got.out.indexOf("answer: ");
+        return at < 0 ? got.out : got.out.slice(at);
+      };
+
+      expect(held("checkTool"), "an export of the file the hook runs").toBe(
+        "answer: held\n  held by: command string holding tools/check.ts:1:17\n",
+      );
+      expect(held("Line.key"), "a member a read through two iteration answers may be").toBe(
+        "answer: held\n  held by: read by name of tools/check.ts:10:3\n",
+      );
+      expect(held("helper"), "what only the hook's hold reaches").toBe(
+        "answer: held\n  held by: reached through a hold, and judged otherwise without the holds\n",
+      );
+      expect(held("checkLines"), "an export of that file making the read by name").toBe(
+        [
+          "answer: held",
+          "  held by: command string holding tools/check.ts:22:17",
+          "  held by: read by name from tools/check.ts:22:17",
+          "",
+        ].join("\n"),
+      );
+    },
+    LOAD_TIMEOUT,
+  );
+});

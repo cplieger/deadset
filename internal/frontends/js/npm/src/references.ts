@@ -52,7 +52,7 @@ export type Use = "read" | "write" | "evaluation" | "decorator";
  * `alias`, a step along an import or export chain; `syntax`, the tree alone; `destructured`,
  * the property a pattern names; `contextual`, the member a literal property writes or a
  * value's position reads; `override`, the override a base call dispatches to; `keyed`, the
- * member a key selects; `by-name`, each declaration so spelled, where the checker failed.
+ * member a key selects; `by-name`, each declaration so spelled ({@link Reference.guessed}).
  */
 export type Resolution =
   | "batch"
@@ -84,8 +84,9 @@ export interface Reference {
   /** Whether a test file made the reference (`tests/file-class.ts`). */
   readonly test: boolean;
   /**
-   * Present where only the name answered, the checker having failed (program.33): the
-   * reference may be a use of any declaration so spelled, so the run holds what it names.
+   * Present where only the name answered: a destructuring's type leaves the read to its name,
+   * or the checker failed (program.33). The reference may be a use of any declaration so
+   * spelled, so the run holds what it names.
    */
   readonly guessed?: true;
   /**

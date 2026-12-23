@@ -391,3 +391,28 @@ describe("a module namespace object a top-level const binds", () => {
     expect(lib("export {};\n")).toEqual(["DS1001 libSpare"]);
   });
 });
+
+describe("a namespace a top-level const binds", () => {
+  const legacy = (main: string): string[] =>
+    reported({
+      "package.json": '{ "name": "@example/app", "type": "module", "main": "./src/main.ts" }\n',
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          noEmit: true,
+        },
+        include: ["src"],
+      }),
+      "src/main.ts": `namespace Legacy {\n  export const used = 1;\n  export const spare = 2;\n}\nconst lib = Legacy;\nconsole.log(lib.used);\n${main}`,
+    }).filter((line) => line.includes(" Legacy"));
+
+  it("keeps every member live where a script binds it, since every file may read the binding", () => {
+    expect(legacy("")).toEqual([]);
+  });
+
+  it("reports the member no read names where a module binds it", () => {
+    expect(legacy("export {};\n")).toEqual(["DS1001 Legacy.spare"]);
+  });
+});

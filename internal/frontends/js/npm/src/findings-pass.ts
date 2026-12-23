@@ -146,9 +146,9 @@ export function decidedFindings(
   const s = subjectsOf(input);
   // A hold is a gap of the analysis, which leaves a record it touches dormant; a live
   // component file's markup is no gap, so a record on one of its bindings stays in effect.
-  const unanswered = keysOf(s, sweep.held);
+  const unanswered = keysOf(s, sweep.held.keys());
   const markup = keysOf(s, sweep.bindings);
-  const heldIds = new Set(sweep.held);
+  const heldIds = new Set(sweep.held.keys());
   const held = (finding: CompletedFinding): boolean =>
     unanswered.has(findingKey(finding)) || insideSkipped(input.swept.skipped, finding.position);
   const judged: Judged<CompletedFinding> = {

@@ -820,6 +820,34 @@ describe("a primitive intersected with object types, which carries only the prim
       "DS1003 Label.text possible",
     ]);
   });
+
+  it("makes no part type-only where a written intersection's type is no intersection", () => {
+    const members = (source: string): string[] =>
+      lines(
+        analyzed({
+          "package.json": JSON.stringify({
+            name: "@example/lib",
+            type: "module",
+            exports: "./src/index.ts",
+          }),
+          "deadset.json": JSON.stringify({ target: { kind: "library" } }),
+          "src/index.ts": source,
+        }),
+      ).filter((line) => line.includes("."));
+
+    expect(
+      members(
+        "export type Public = unknown & { readonly kept?: string };\nexport function make(): Public {\n  return {};\n}\n",
+      ),
+      "the published member keeps its confidence",
+    ).toEqual(["DS1003 Public.kept possible"]);
+    expect(
+      members(
+        "interface Meta {\n  readonly m: 1;\n}\nexport type Public = unknown & { readonly meta?: Meta };\n",
+      ),
+      "the type the member names stays published",
+    ).toEqual(["DS1003 Meta.m possible"]);
+  });
 });
 
 // The cases above isolate their rule from serialization-contract; this one runs the

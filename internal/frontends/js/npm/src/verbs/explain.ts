@@ -4,7 +4,7 @@ import { listing } from "../liveness/components.ts";
 import type { Cascade } from "../config.ts";
 import type { CompletedFinding } from "../finding.ts";
 import { swept as judged, type Edge, type Graph } from "../liveness/graph.ts";
-import type { Origin } from "../liveness/sweep.ts";
+import type { Hold, Origin } from "../liveness/sweep.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { partialNotes } from "../partial.ts";
 import { resolvePath } from "../paths.ts";
@@ -129,6 +129,20 @@ function originText(origin: Origin, graph: Graph): string {
       return `command string holding ${id(origin.at)}`;
     case "by-name":
       return `read by name of ${id(origin.at)}`;
+  }
+}
+
+/** Why the sweep holds the declaration at a position, as a line names it. */
+function holdText(hold: Hold, at: number, graph: Graph): string {
+  switch (hold) {
+    case "reads-by-name":
+      return `read by name from ${graph.symbols[at]?.id ?? ""}`;
+    case "reached":
+      return "reached through a hold, and judged otherwise without the holds";
+    case "unanswered":
+    case "command":
+    case "by-name":
+      return originText({ k: hold, at }, graph);
   }
 }
 
@@ -271,6 +285,7 @@ function explanation(analysis: RunAnalysis, subject: InventorySymbol, cascade: C
   text += `configurations: ${listed(analysis.swept.matrix.heldIn[at] ?? [])}\n`;
   const found = analysis.result.findings.find((one) => positionKey(one.position) === subject.id);
   const retained = analysis.swept.sweep.retained.filter((one) => one.id === subject.id);
+  const holds = analysis.swept.sweep.held.get(subject.id);
   if (found !== undefined) {
     text += reported(found);
   } else if (retained.length > 0) {
@@ -279,9 +294,11 @@ function explanation(analysis: RunAnalysis, subject: InventorySymbol, cascade: C
     for (const one of retained) {
       text += `  class: ${one.class}\t${positionKey(one.site)}\t${one.detail}\n`;
     }
-  } else if (analysis.swept.sweep.held.includes(subject.id)) {
-    text +=
-      "answer: held\n  held by: a question the checker did not answer, which could have kept it live, so no finding names it\n";
+  } else if (holds !== undefined) {
+    text += "answer: held\n";
+    for (const hold of holds) {
+      text += `  held by: ${holdText(hold, at, graph)}\n`;
+    }
   } else {
     text += liveness(analysis, subject, cascade);
   }
@@ -290,11 +307,11 @@ function explanation(analysis: RunAnalysis, subject: InventorySymbol, cascade: C
 
 /**
  * Explains one symbol from the analysis the report is built from: why a reported symbol is
- * reported, which exemption classes held a retained one back, that an unanswered question held
- * a held one, and for any other declaration the relations that hold it live and the path the
- * sweep's strongest tier reaching it follows, or the references it has where no path reaches
- * it. A request naming no one declaration exits with the usage code and names what partially
- * matches it. Where the analysis was partial, the error stream says so.
+ * reported, which exemption classes held a retained one back, what holds a held one, and for
+ * any other declaration the relations that hold it live and the path the sweep's strongest
+ * tier reaching it follows, or the references it has where no path reaches it. A request
+ * naming no one declaration exits with the usage code and names what partially matches it.
+ * Where the analysis was partial, the error stream says so.
  */
 export const explainVerb: Verb = ({ out, err, host, inputs, scope, openClient, option }) => {
   const named = namedSymbol(option);

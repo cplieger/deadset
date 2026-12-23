@@ -128,14 +128,16 @@ export interface Roots {
    */
   readonly unmatched: readonly string[];
   /**
-   * Every declaration of the project, where the checker left the module or export table
-   * of an entry or a published file unanswered, since which of them that file exports is
-   * unknown; otherwise each one an unanswered published type name may name.
+   * Every declaration of the project, where the checker left the module, the export table or
+   * a link of an export's chain unanswered for an entry, a published file or a file of
+   * {@link heldScripts}, since which of them that file exports is unknown; otherwise each one
+   * an unanswered published type name or a type an entry hands out may name.
    */
   readonly unanswered: readonly string[];
   /**
-   * Each file of {@link heldScripts} and every declaration its export table names: a command
-   * runs the file and may read any of them (roots.13).
+   * Each file of {@link heldScripts} and every declaration its export table names, or each of
+   * its top-level declarations where the checker left the table unanswered: a command runs the
+   * file and may read any of them (roots.13).
    */
   readonly commandHeld: readonly string[];
   /** Every manifest entry naming a file to import or run that reads back to no file of this project. */
@@ -713,7 +715,6 @@ export function rootSet<Brand>(
     unanswered: answered
       ? [...api.guessed, ...reach.guessed]
       : held.symbols.map((symbol) => symbol.id),
-    // The file reaches its top level; a declaration neither it nor an export reaches is still dead.
     commandHeld: heldFiles.flatMap((file) => {
       const id = fileIds.get(file.fileName);
       return [...(id === undefined ? [] : [id]), ...(exportsOf.get(file.fileName) ?? [])];

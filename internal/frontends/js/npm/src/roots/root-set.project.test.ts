@@ -8,7 +8,7 @@ const NO_CONFIGURED = { patterns: [], entryFiles: [], testFiles: [], publishedAP
 function rootSet(
   files: Readonly<Record<string, string>>,
   options: AnalyzeOptions,
-): { roots: string[]; unmatched: readonly string[]; unanswered: string[] } {
+): { roots: string[]; unmatched: readonly string[]; unanswered: string[]; commandHeld: string[] } {
   const analyzed = analyzeProject(files, options);
   const refs = new Map(
     (analyzed.inventories[0]?.symbols ?? []).map((symbol) => [
@@ -23,6 +23,7 @@ function rootSet(
     ),
     unmatched: rooted?.unmatched ?? [],
     unanswered: (rooted?.unanswered ?? []).map((id) => refs.get(id) ?? id),
+    commandHeld: (rooted?.commandHeld ?? []).map((id) => refs.get(id) ?? id),
   };
 }
 
@@ -192,6 +193,25 @@ describe("the root set of a project", () => {
         'src/globals.d.ts#global type-query-alias typeof import( "./counter.ts" )["useCount"]',
         'src/globals.d.ts#global.useCount type-query-alias typeof import( "./counter.ts" )["useCount"]',
       ]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "holds a file a git hook runs and its exports as command holds, apart from the unanswered questions",
+    () => {
+      const set = rootSet(
+        {
+          "package.json": manifest(),
+          "src/main.ts": "export const main = 1;\n",
+          "tools/check.ts": "export function checkTool(): number {\n  return 1;\n}\n",
+          ".husky/pre-commit": 'node "$PWD/tools/check.ts"\n',
+        },
+        { roots: NO_CONFIGURED },
+      );
+
+      expect(set.commandHeld).toEqual(["tools/check.ts#", "tools/check.ts#checkTool"]);
+      expect(set.unanswered).toEqual([]);
     },
     LOAD_TIMEOUT,
   );

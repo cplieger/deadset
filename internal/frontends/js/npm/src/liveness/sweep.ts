@@ -3,8 +3,8 @@
  * over the graph of every configuration. Reference counting holds a declaration live when any
  * declaration references it or it is a root that names a caller; reachability holds it live
  * when a path of references reaches it from a root. Reachability is settled by tiers, strongest
- * first: a caller, an exemption or a live component file's markup, a suppression mark, and an
- * unanswered checker question; each Contract rule "live only through" one is a view up to it.
+ * first: a caller, an exemption or a live component file's markup, a suppression mark, and a
+ * hold; each Contract rule "live only through" one is a view up to it.
  */
 
 import { exemptionsOf, type Exemption } from "../exemptions/lifecycle.ts";
@@ -35,14 +35,17 @@ export interface SweepPolicy {
    * that file is live.
    */
   readonly exempt: readonly Exemption[];
-  /** The declarations a question the checker did not answer could have kept live (program.33). */
+  /** Each declaration a failed checker question holds, since its answer could have kept it live (program.33). */
   readonly unanswered: readonly string[];
   /**
    * Each file a command string runs and every declaration its export table names, which the
    * command may read (roots.13).
    */
   readonly commandHeld: readonly string[];
-  /** Each declaration a read only its name answers may be. */
+  /**
+   * Each declaration a read only its name answers may be: one a destructuring's type leaves to
+   * its name, or one a failed checker question leaves to it.
+   */
   readonly byNameHeld: readonly string[];
   /**
    * The component files of the run, by path. No finding is reported about a top-level
@@ -107,13 +110,23 @@ export interface Candidate {
   readonly keptByTests: boolean;
 }
 
+/** A hold that names its declaration: {@link SweepPolicy.unanswered}, `commandHeld` or `byNameHeld`. */
+type NamedHold = "unanswered" | "command" | "by-name";
+
+/**
+ * Why the sweep holds a declaration, in the order explain names them: a hold names it, it
+ * makes a use only a name answered (`reads-by-name`), or, where nothing else holds it, a hold
+ * reaches it and the view without the holds judges it otherwise (`reached`).
+ */
+export type Hold = NamedHold | "reads-by-name" | "reached";
+
 /** Where a path to a declaration starts. */
 export type Origin =
   | { readonly k: "root"; readonly rooted: Rooted }
   | { readonly k: "consumed"; readonly edge: Edge }
   | { readonly k: "exemption"; readonly record: Exemption }
   | { readonly k: "mark"; readonly at: number }
-  | { readonly k: "unanswered" | "command" | "by-name"; readonly at: number };
+  | { readonly k: NamedHold; readonly at: number };
 
 /** One step of a path: a reference, or one that reads a module and so reaches an export of it. */
 type Hop =
@@ -145,13 +158,8 @@ export interface Sweep {
    * declarations' site order.
    */
   readonly retained: readonly Exemption[];
-  /**
-   * Every declaration a hold keeps live (an unanswered question, a command string, a read only
-   * its name answers), every one that makes a use only a name answered, and every one only such
-   * a hold keeps live or decides otherwise: no candidate, and the run reports none of them
-   * (program.33, roots.13).
-   */
-  readonly held: readonly string[];
+  /** Per declaration the sweep holds, why: no candidate, and the run reports none of them (program.33, roots.13). */
+  readonly held: ReadonlyMap<string, readonly Hold[]>;
   /** The top-level declarations of the live component files, which no finding may name. */
   readonly bindings: readonly string[];
   /**
@@ -561,10 +569,20 @@ export function deadComponents(
   );
 }
 
-/** The held seeds of the policy's records, by how they hold. */
+/** The declarations each hold of the policy names, by the hold, in {@link Hold}'s order. */
+function namedHolds(policy: SweepPolicy): readonly (readonly [NamedHold, string])[] {
+  return [
+    ...policy.unanswered.map((id) => ["unanswered", id] as const),
+    ...policy.commandHeld.map((id) => ["command", id] as const),
+    ...policy.byNameHeld.map((id) => ["by-name", id] as const),
+  ];
+}
+
+/** The held seeds of the policy's records and holds, by how they hold. */
 function seedsOf(
   graph: Graph,
   policy: SweepPolicy,
+  named: readonly (readonly [NamedHold, string])[],
 ): {
   readonly records: readonly HeldSeed[];
   readonly holding: readonly HeldSeed[];
@@ -598,17 +616,10 @@ function seedsOf(
       records.push(seed);
     }
   }
-  const holds = [
-    ["unanswered", policy.unanswered],
-    ["command", policy.commandHeld],
-    ["by-name", policy.byNameHeld],
-  ] as const;
-  for (const [k, ids] of holds) {
-    for (const id of ids) {
-      const at = graph.at(id);
-      if (at !== OUTSIDE) {
-        holding.push({ at, origin: { k, at } });
-      }
+  for (const [k, id] of named) {
+    const at = graph.at(id);
+    if (at !== OUTSIDE) {
+      holding.push({ at, origin: { k, at } });
     }
   }
   return { records, holding, gated };
@@ -617,25 +628,33 @@ function seedsOf(
 /**
  * Answers which declarations of the run are dead under the policy, once over the union of
  * every configuration's references and roots, so one configuration's code keeps a declaration
- * live in the run (matrix.4, matrix.5). Where a hold keeps a declaration (an unanswered
- * question, a command string, a read only its name answers), the view without the guessed
- * tier decides what the gap holds: what it judges dead and the full view judges live,
- * or dead by another rule or test-of-dead-code answer; those are no candidates. A record held
- * a declaration back where the view without any record judges it dead.
+ * live in the run (matrix.4, matrix.5). Where a hold names a declaration, the sweep also
+ * holds each reader of a use only a name answered and what the view without the holds judges
+ * otherwise ({@link Hold}).
  */
 export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
   const graph = matrix.union;
   const sweeping = new Sweeping(graph, policy);
-  const { records, holding, gated } = seedsOf(graph, policy);
+  const named = namedHolds(policy);
+  const { records, holding, gated } = seedsOf(graph, policy, named);
   const full: View = { records: [...records, ...holding], gated, marks: true, guessed: true };
   const reached = sweeping.reachOf(full);
   const openedSeeds = [...reached.opened].flatMap((file) => gated.get(file) ?? []);
 
-  const held = new Set([...policy.unanswered, ...policy.commandHeld, ...policy.byNameHeld]);
+  const held = new Map<string, Hold[]>();
+  const hold = (id: string, why: Hold): void => {
+    const holds = held.get(id) ?? [];
+    if (!holds.includes(why)) {
+      held.set(id, [...holds, why]);
+    }
+  };
+  for (const [why, id] of named) {
+    hold(id, why);
+  }
   if (held.size > 0) {
     for (const reference of graph.references) {
       if (reference.guessed === true) {
-        held.add(reference.from);
+        hold(reference.from, "reads-by-name");
       }
     }
     const fullJudged = sweeping.judge(full, reached);
@@ -648,16 +667,17 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
     const bareJudged = sweeping.judge(bare, sweeping.reachOf(bare));
     graph.symbols.forEach((symbol, at) => {
       if (
+        !held.has(symbol.id) &&
         bareJudged.dead[at] === true &&
         (fullJudged.dead[at] !== true ||
           fullJudged.testOfDeadCode[at] !== bareJudged.testOfDeadCode[at] ||
           fullJudged.relation[at] !== bareJudged.relation[at])
       ) {
-        held.add(symbol.id);
+        held.set(symbol.id, ["reached"]);
       }
     });
   }
-  const judged = sweeping.judge(full, reached, flagged(graph, held));
+  const judged = sweeping.judge(full, reached, flagged(graph, held.keys()));
 
   const openedPaths = new Set(
     [...reached.opened].flatMap((file) => graph.symbols[file]?.position.path ?? []),
@@ -682,9 +702,7 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
   const heldIds = [
     ...policy.marked,
     ...exempt.map((record) => record.id),
-    ...policy.unanswered,
-    ...policy.commandHeld,
-    ...policy.byNameHeld,
+    ...named.map(([, id]) => id),
     ...bindings,
   ];
   const testReached = reachedWithTheTests(graph, heldIds);
@@ -785,7 +803,7 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
     components: deadComponents(matrix, sweepAnswer, new Set()),
     exempt,
     retained,
-    held: [...held],
+    held,
     bindings,
     carried: carriedOf(graph, policy.mode),
     path,

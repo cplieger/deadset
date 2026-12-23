@@ -146,7 +146,7 @@ export const intraFunction: Emitter = (input) => {
   const byId = new Map(union.symbols.map((symbol) => [symbol.id, symbol]));
   const reached = reachedWithTheTests(union, [
     ...input.swept.sweep.exempt.map((record) => record.id),
-    ...input.swept.sweep.held,
+    ...input.swept.sweep.held.keys(),
   ]);
   const testsOfDeadCode = new Set(
     input.swept.sweep.candidates.filter((one) => one.testOfDeadCode).map((one) => one.id),

@@ -28,7 +28,7 @@ function evaluated(analysis: RunAnalysis, options: FactsOptions): readonly Bindi
     generated: new Set(run.generated.keys()),
     opaque: run.schema.opaque,
     exempt: swept.sweep.exempt,
-    held: swept.sweep.held,
+    held: [...swept.sweep.held.keys()],
     reads: run.schema.reads,
     members: run.schema.bound.flatMap((one) => one.members),
     memberReads: run.schema.memberReads,

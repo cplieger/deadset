@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Hold } from "../liveness/sweep.ts";
 import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { positionKey } from "../position.ts";
@@ -6,6 +7,11 @@ import { resolve } from "../resolve.ts";
 import type { SuppressionRecord } from "../suppression/records.ts";
 import type { EmitterInput } from "./emitter.ts";
 import { decidedFindings } from "../findings-pass.ts";
+
+/** A sweep's held declarations, each held by a failed question. */
+function heldBy(ids: readonly string[]): ReadonlyMap<string, readonly Hold[]> {
+  return new Map(ids.map((id): [string, readonly Hold[]] => [id, ["unanswered"]]));
+}
 
 describe("decidedFindings", () => {
   /** A library with no consumer declared, decided under the given configuration document. */
@@ -74,7 +80,7 @@ describe("the findings a gap or a component file's markup withholds", () => {
     expect(
       onlyTested({
         ...input,
-        swept: { ...input.swept, sweep: { ...input.swept.sweep, held: [other?.id ?? ""] } },
+        swept: { ...input.swept, sweep: { ...input.swept.sweep, held: heldBy([other?.id ?? ""]) } },
       }),
     ).toEqual(["DS1102 a/catalog.ts"]);
   });
@@ -131,7 +137,7 @@ describe("the findings a gap or a component file's markup withholds", () => {
     expect(
       verdictOver({
         ...input,
-        swept: { ...input.swept, sweep: { ...input.swept.sweep, held } },
+        swept: { ...input.swept, sweep: { ...input.swept.sweep, held: heldBy(held) } },
       }),
     ).toEqual(["dormant"]);
   });
