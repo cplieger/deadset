@@ -1566,7 +1566,7 @@ describe("a component file's markup", () => {
           "package.json": ESM,
           "tsconfig.json": COMPONENTS,
           "gen.ts": "export const Item = 1;\nconst kept = 2;\nconsole.log(kept);\n",
-          "hop.ts": 'import * as m from "./gen.js";\nexport import n0 = m;\n',
+          "hop.ts": "namespace Hidden {\n  export const Item = 1;\n}\nexport import n0 = Hidden;\n",
           "App.vue": app,
           "main.ts": 'import App from "./App.vue";\nconsole.log(App);\n',
         },
@@ -1579,6 +1579,8 @@ describe("a component file's markup", () => {
       "App.vue:2:10 gen.ts",
       "App.vue:2:10 Item",
       "App.vue:2:10 hop.ts",
+      "App.vue:2:10 Hidden",
+      "App.vue:2:10 Hidden.Item",
       "App.vue:2:10 main.ts",
     ]);
   });
@@ -1712,32 +1714,41 @@ describe("a name an exported import assignment forwards, where the checker leave
     ].join("\n");
     const main = "export const keys = Object.keys(aliased);\n";
 
+    const hidden = "namespace Hidden {\n  export const Item = 1;\n}\nexport import n0 = Hidden;\n";
+
     expect(
       referencesOf(
-        { ...FILES, "globals.d.ts": globalsFile, "main.ts": main },
+        { ...FILES, "hop.ts": hidden, "globals.d.ts": globalsFile, "main.ts": main },
         (reference) => reference.position.path === "main.ts" && byName(reference),
         { panicsOn: askingAt("globals.d.ts", globalsFile.indexOf("n0;")) },
       ),
     ).toEqual([
       "main.ts:1:33 gen.ts",
+      "main.ts:1:33 Item",
+      "main.ts:1:33 Envelope",
       "main.ts:1:33 globals.d.ts",
       "main.ts:1:33 hop.ts",
+      "main.ts:1:33 Hidden",
+      "main.ts:1:33 Hidden.Item",
       "main.ts:1:33 main.ts",
+      "main.ts:1:33 keys",
     ]);
   });
 
-  it("reads every export of every file by the property a pattern of names destructures, where the export table is unanswered", () => {
-    const main = 'import * as space from "./hop.js";\nconst { n0 } = space;\nconsole.log(n0);\n';
+  it("reads every export of every file by an annotated pattern's member, where the export table of the module that forwards it is unanswered", () => {
+    const main =
+      'import * as space from "./hop.js";\nconst { n0 }: { n0: unknown } = space;\nconsole.log(n0);\n';
 
     expect(
       referencesOf(
         { ...FILES, "main.ts": main },
         (reference) => read(reference) && byName(reference),
         {
-          panicsOn: (accessor) => accessor === "getExportsOfModule",
+          panicsOn: (accessor, locations) =>
+            accessor === "getExportsOfModule" && locations.some((one) => one.endsWith('/hop"')),
         },
       ),
-      "the pattern's own type answers the property, whose namespace is read where the key is",
+      "the member may be a namespace value whose target the inventory does not record",
     ).toEqual(["main.ts:2:9 Item", "main.ts:2:9 Envelope"]);
   });
 
@@ -1777,12 +1788,118 @@ describe("a name an exported import assignment forwards, where the checker leave
           panicsOn: (accessor) => accessor === "getImmediateAliasedSymbol",
         },
       ),
-      "the namespace import may be any file, and the assignment carries the name Item",
+      "the namespace import and the unrecorded alias may be any file, and the assignment carries the name Item",
     ).toEqual([
       "main.ts:2:15 gen.ts",
       "main.ts:2:15 hop.ts",
       "main.ts:2:15 main.ts",
+      "main.ts:3:22 gen.ts",
       "main.ts:3:22 Item",
+      "main.ts:3:22 hop.ts",
+      "main.ts:3:22 main.ts",
+    ]);
+  });
+
+  it("reads every module where a namespace the use may stand for forwards one and its export table is unanswered", () => {
+    const main = [
+      'import * as m from "./gen.js";',
+      "namespace Known {",
+      "  export import n0 = m;",
+      "}",
+      "export const keys = Object.keys(Known);",
+      "",
+    ].join("\n");
+
+    expect(
+      referencesOf(
+        { ...FILES, "main.ts": main },
+        (reference) => read(reference) && byName(reference),
+        {
+          panicsOn: (accessor, locations) =>
+            (accessor === "getExportsOfModule" &&
+              locations.some((one) => one.endsWith(" Known"))) ||
+            (accessor === "getSymbolAtLocation" &&
+              askingAt("main.ts", main.indexOf("Known);"))(accessor, locations)),
+        },
+      ),
+    ).toEqual([
+      "main.ts:5:33 gen.ts",
+      "main.ts:5:33 Item",
+      "main.ts:5:33 Envelope",
+      "main.ts:5:33 Known",
+      "main.ts:5:33 keys",
+    ]);
+  });
+
+  it("reads every export of every file through a star re-export of the module that forwards it, where the export tables are unanswered", () => {
+    const main = 'import * as space from "./barrel.js";\nconsole.log(space);\n';
+
+    expect(
+      referencesOf(
+        { ...FILES, "barrel.ts": 'export * from "./hop.js";\n', "main.ts": main },
+        (reference) => read(reference) && byName(reference),
+        { panicsOn: (accessor) => accessor === "getExportsOfModule" },
+      ),
+    ).toEqual(["main.ts:2:13 Item", "main.ts:2:13 Envelope"]);
+  });
+
+  it("reads every export of every file at a whole use of an import assignment a namespace body declares", () => {
+    const main = [
+      'import * as m from "./gen.js";',
+      "export namespace Box {",
+      "  import local = m;",
+      "  export const keys = Object.keys(local);",
+      "}",
+      "",
+    ].join("\n");
+
+    expect(
+      referencesOf(
+        { ...FILES, "main.ts": main },
+        (reference) => read(reference) && byName(reference),
+        {
+          panicsOn: askingAt("main.ts", main.indexOf("local)")),
+        },
+      ),
+    ).toEqual([
+      "main.ts:4:35 gen.ts",
+      "main.ts:4:35 gen.ts",
+      "main.ts:4:35 Item",
+      "main.ts:4:35 Envelope",
+      "main.ts:4:35 hop.ts",
+      "main.ts:4:35 main.ts",
+      "main.ts:4:35 Box",
+      "main.ts:4:35 Box.keys",
+    ]);
+  });
+
+  it("keeps an answered target where an unanswered alias step names the same declaration by name", () => {
+    const hop = [
+      'import * as m from "./gen.js";',
+      "export import first = m.Item;",
+      'export { Item as second } from "./gen.js";',
+      "",
+    ].join("\n");
+    const main = 'import * as space from "./hop.js";\nconsole.log(space);\n';
+
+    expect(
+      resolutionsOf(
+        { ...FILES, "hop.ts": hop, "main.ts": main },
+        (reference) => read(reference) && reference.position.path === "main.ts",
+        {
+          panicsOn: (accessor, locations) =>
+            accessor === "getImmediateAliasedSymbol" &&
+            locations.some((one) => one.endsWith(" first")),
+        },
+      ),
+    ).toEqual([
+      "main.ts:2:13 gen.ts by-name",
+      "main.ts:2:13 Item alias",
+      "main.ts:2:13 Envelope by-name",
+      "main.ts:2:13 hop.ts alias",
+      "main.ts:2:13 hop.ts by-name",
+      "main.ts:2:13 second batch",
+      "main.ts:2:13 main.ts by-name",
     ]);
   });
 });

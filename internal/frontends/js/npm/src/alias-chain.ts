@@ -6,6 +6,7 @@
 
 import {
   isExportAssignment,
+  isExportDeclaration,
   isExportSpecifier,
   isExternalModuleReference,
   isIdentifier,
@@ -79,14 +80,16 @@ export interface AliasChains {
   undeclared(answer: Answer<TSSymbol | undefined>): boolean;
   /**
    * The declarations a name the checker left unanswered may stand for, by the text it spells
-   * (program.33): every one the inventory holds under that name, and every file where an exported
-   * import assignment of the project's own files binds that name, since the analysis records no
-   * target for one, so the name may be any module (references-ts.5).
+   * (program.33): every one the inventory holds under that name and, where an import assignment
+   * of one of the project's own files binds that name, every file of the inventory as well, since
+   * the analysis records no target for an import assignment, so the name may be any module
+   * (references-ts.5).
    */
   heldNamed(text: string): readonly string[];
   /**
-   * Whether a module or a `namespace` may export a value through an import assignment, which the
-   * inventory declares nothing for: one of its declarations is in a file that exports one.
+   * Whether the export table of a module or a `namespace` may hold a value the inventory declares
+   * nothing for: one of its declarations is in a file that holds an import assignment, or a star
+   * re-export, whose exports the inventory does not list.
    */
   forwards(symbol: TSSymbol): boolean;
 }
@@ -147,7 +150,10 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
 
   let forwarding:
     { readonly names: ReadonlySet<string>; readonly files: ReadonlySet<SourceFile> } | undefined;
-  /** The names the own files' exported import assignments bind, and the files that hold one. */
+  /**
+   * The names the own files' import assignments bind, and the files that hold an import
+   * assignment or a star re-export.
+   */
   const forwarded = (): NonNullable<typeof forwarding> => {
     if (forwarding === undefined) {
       const names = new Set<string>();
@@ -157,7 +163,12 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
         for (const name of bound) {
           names.add(name);
         }
-        if (bound.length > 0) {
+        if (
+          bound.length > 0 ||
+          file.statements.some(
+            (statement) => isExportDeclaration(statement) && statement.exportClause === undefined,
+          )
+        ) {
           holding.add(file);
         }
       }

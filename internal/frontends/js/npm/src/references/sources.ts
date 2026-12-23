@@ -708,7 +708,7 @@ const markup: ReferenceSource = {
     if (!written) {
       return;
     }
-    const { sink, chains, named, declaredIn } = pass;
+    const { sink, chains, named, declaredIn, candidates, exportsRead } = pass;
     for (const symbol of declaredIn(fileId)) {
       sink.add(file, symbol.position, fileId, [symbol.id], "read", "syntax");
     }
@@ -717,15 +717,24 @@ const markup: ReferenceSource = {
       if (symbol === undefined) {
         continue;
       }
+      // A binding the checker failed on reads whatever it may stand for whole.
+      const guessed = symbol === UNANSWERED ? candidates(binding) : undefined;
       const chained: readonly Target[] =
-        symbol === UNANSWERED ? named(binding) : chains.chainOf(symbol);
-      const targets = chained.flatMap((target) => [
-        target,
-        ...declaredIn(target.id)
-          .filter((one) => one.exported)
-          .map((one) => ({ ...target, id: one.id })),
-      ]);
-      sink.add(file, binding, fileId, targets, "read", "batch");
+        symbol === UNANSWERED
+          ? [...named(binding), ...(guessed === undefined ? [] : exportsRead(UNANSWERED, guessed))]
+          : chains.chainOf(symbol);
+      const targets = new Map<string, Target>();
+      for (const target of chained) {
+        for (const one of [
+          target,
+          ...declaredIn(target.id).filter((declared) => declared.exported),
+        ]) {
+          if (!targets.has(one.id)) {
+            targets.set(one.id, { ...target, id: one.id });
+          }
+        }
+      }
+      sink.add(file, binding, fileId, [...targets.values()], "read", "batch");
     }
   },
 };

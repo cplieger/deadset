@@ -111,18 +111,15 @@ export function bindingsOf(file: SourceFile): readonly ImportBinding[] {
 }
 
 /**
- * The names one file's exported import assignments bind, at its top level and in the body of
- * every namespace it declares. The inventory declares nothing for an import assignment, so each
- * name forwards a value whose target the analysis does not record.
+ * The names one file's import assignments bind, other than a type-only one, at its top level and
+ * in the body of every namespace it declares. The inventory declares nothing for an import
+ * assignment, so each name stands for a value whose target the analysis does not record.
  */
 export function forwardedNames(file: SourceFile): readonly string[] {
   const found: string[] = [];
   const visit = (statements: readonly Statement[]): void => {
     for (const statement of statements) {
-      if (
-        isImportEqualsDeclaration(statement) &&
-        (statement.modifiers ?? []).some((modifier) => modifier.kind === SyntaxKind.ExportKeyword)
-      ) {
+      if (isImportEqualsDeclaration(statement) && !statement.isTypeOnly) {
         found.push(statement.name.text);
       } else if (isModuleDeclaration(statement)) {
         let body = statement.body;
