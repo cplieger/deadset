@@ -38,7 +38,7 @@
     "@typescript/native": "npm:typescript@7.1.2"
   },
   "overrides": {
-    "minimatch": "^11.0.21",
+    "minimatch": "^11.0.22",
     "qs": "^6.17.2"
   },
   "devDependencies": {
