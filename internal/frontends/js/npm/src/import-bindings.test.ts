@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bindingsOf, importedNames } from "./import-bindings.ts";
+import { bindingsOf, forwardedNames, importedNames } from "./import-bindings.ts";
 import { openEngine } from "./session.ts";
 
 const engine = openEngine({ collectTiming: false });
@@ -38,5 +38,37 @@ describe("the export names an import or a re-export reads", () => {
       ["d", undefined],
     ]);
     expect(file.statements.flatMap(importedNames)).toEqual(["default", "b", undefined]);
+  });
+});
+
+describe("the names a file's import assignments bind", () => {
+  it("are every value import assignment's, at the top level and in every namespace body", () => {
+    const file = engine.parseSourceFile(
+      "/project/x.ts",
+      [
+        'import a = require("./a");',
+        'export import type b = require("./b");',
+        "export import c = N;",
+        "namespace M {",
+        "  import d = N.e;",
+        "  namespace Inner {",
+        "    export import f = N;",
+        "  }",
+        "}",
+        "namespace P.Q {",
+        "  import g = N;",
+        "}",
+        "const h = 1;",
+        "",
+      ].join("\n"),
+    );
+
+    expect(forwardedNames(file), "a type-only assignment binds no value").toEqual([
+      "a",
+      "c",
+      "d",
+      "f",
+      "g",
+    ]);
   });
 });

@@ -6,20 +6,26 @@
 
 import {
   isExportAssignment,
+  isExportDeclaration,
   isExportSpecifier,
+  isExternalModuleReference,
   isIdentifier,
   isImportClause,
+  isImportEqualsDeclaration,
   isImportSpecifier,
   isModuleBlock,
   isModuleDeclaration,
   isNamespaceExport,
   isNamespaceImport,
+  isQualifiedName,
   isSourceFile,
   SyntaxKind,
   type Node,
+  type SourceFile,
 } from "@typescript/native/ast";
 import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
 import { isParameterProperty, nodeKey, type Inventory } from "./inventory.ts";
+import { forwardedNames } from "./import-bindings.ts";
 import { boundValue, declaredTypeOnly } from "./namespace-objects.ts";
 import { must, UNANSWERED, type Answer } from "./query.ts";
 import type { ProjectView } from "./session.ts";
@@ -72,6 +78,20 @@ export interface AliasChains {
    * declarations are all in the project's own non-declaration files, does not.
    */
   undeclared(answer: Answer<TSSymbol | undefined>): boolean;
+  /**
+   * The declarations a name the checker left unanswered may stand for, by the text it spells
+   * (program.33): every one the inventory holds under that name and, where an import assignment
+   * of one of the project's own files binds that name, every file of the inventory as well, since
+   * the analysis records no target for an import assignment, so the name may be any module
+   * (references-ts.5).
+   */
+  heldNamed(text: string): readonly string[];
+  /**
+   * Whether the export table of a module or a `namespace` may hold a value the inventory declares
+   * nothing for: one of its declarations is in a file that holds an import assignment, or a star
+   * re-export, whose exports the inventory does not list.
+   */
+  forwards(symbol: TSSymbol): boolean;
 }
 
 /**
@@ -127,6 +147,44 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
   };
 
   const files = held.symbols.filter((one) => one.kind === "file").map((one) => one.id);
+
+  let forwarding:
+    { readonly names: ReadonlySet<string>; readonly files: ReadonlySet<SourceFile> } | undefined;
+  /**
+   * The names the own files' import assignments bind, and the files that hold an import
+   * assignment or a star re-export.
+   */
+  const forwarded = (): NonNullable<typeof forwarding> => {
+    if (forwarding === undefined) {
+      const names = new Set<string>();
+      const holding = new Set<SourceFile>();
+      for (const file of project.ownSourceFiles()) {
+        const bound = forwardedNames(file);
+        for (const name of bound) {
+          names.add(name);
+        }
+        if (
+          bound.length > 0 ||
+          file.statements.some(
+            (statement) => isExportDeclaration(statement) && statement.exportClause === undefined,
+          )
+        ) {
+          holding.add(file);
+        }
+      }
+      forwarding = { names, files: holding };
+    }
+    return forwarding;
+  };
+  const heldNamed = (text: string): readonly string[] => {
+    const ids = held.byName.get(text) ?? [];
+    return forwarded().names.has(text) ? [...new Set([...ids, ...files])] : ids;
+  };
+  const forwards = (symbol: TSSymbol): boolean =>
+    canonicalDeclarations(symbol).some((handle) => {
+      const node = ownFiles.has(handle.path) ? project.declarationAt(handle)?.node : undefined;
+      return node !== undefined && forwarded().files.has(node.getSourceFile());
+    });
 
   const endOf = (symbol: TSSymbol): Answer<TSSymbol | undefined> => {
     const walked = new Set<number>();
@@ -270,8 +328,8 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
   };
 
   /**
-   * The declarations an alias whose step went unanswered may stand for: every one the
-   * inventory holds under its own name or the name it carries forward, and every file
+   * The declarations an alias whose step went unanswered may stand for: every one
+   * `heldNamed` gives for its own name or the name it carries forward, and every file
    * where it carries a module, so a use through it still counts for what it reaches.
    */
   const sameNamed = (alias: TSSymbol): readonly ChainTarget[] => {
@@ -288,12 +346,18 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
         names.add("default");
       } else if (isNamespaceImport(node) || isNamespaceExport(node)) {
         module = true;
+      } else if (isImportEqualsDeclaration(node)) {
+        const reference = node.moduleReference;
+        if (isExternalModuleReference(reference)) {
+          module = true;
+        } else {
+          names.add(isQualifiedName(reference) ? reference.right.text : reference.text);
+        }
       } else if (isExportAssignment(node) && isIdentifier(node.expression)) {
         names.add(node.expression.text);
       }
     }
-    const byName = held.byName;
-    const ids = [...names].flatMap((name) => byName.get(name) ?? []);
+    const ids = [...names].flatMap(heldNamed);
     return [...new Set([...ids, ...(module ? files : [])])].map((id) => ({
       id,
       stepped: true,
@@ -359,6 +423,8 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     nextDeclared,
     namespaceOf,
     undeclared,
+    heldNamed,
+    forwards,
   };
 }
 

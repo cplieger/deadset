@@ -890,6 +890,11 @@ describe("a namespace object read through a chain of re-exports", () => {
         examples: [
           [[{ ...PLAIN, callback: "function" }, PLAIN], false, null],
           [[{ ...PLAIN, imported: "dynamic" }], true, null],
+          // A named import of an exported import assignment of a namespace import, read whole,
+          // with the checker failing at the reader's name and answering it, and read by name.
+          [[{ ...PLAIN, hops: ["alias"], imported: "named", whole: true }], false, 0],
+          [[{ ...PLAIN, hops: ["alias"], imported: "named", whole: true }], false, null],
+          [[{ ...PLAIN, hops: ["alias"], imported: "named" }], false, null],
         ],
         plugins: [fc.interruptAfterTimeLimit(240_000, { failOnInterrupt: true })],
       },

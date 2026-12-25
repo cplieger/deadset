@@ -313,7 +313,10 @@ export function references<Brand>(
   /** One namespace value's read set before an entry the checker left unanswered adds any module's. */
   interface Closure {
     readonly read: readonly ChainTarget[];
-    /** Whether an entry's chain went unanswered, so the read also takes in any module's. */
+    /**
+     * Whether the read also takes in every module and value `namespace`: an entry's chain went
+     * unanswered, or an export table the inventory cannot stand for did (`AliasChains.forwards`).
+     */
     readonly anyModule: boolean;
   }
   const closures = new Map<number, Closure>();
@@ -328,9 +331,11 @@ export function references<Brand>(
       return known;
     }
     const found = new Map<string, ChainTarget>();
+    // An answered target wins over a guessed one for the same declaration.
     const add = (targets: readonly ChainTarget[]): void => {
       for (const target of targets) {
-        if (!found.has(target.id)) {
+        const known = found.get(target.id);
+        if (known === undefined || (known.guessed && !target.guessed)) {
           found.set(target.id, target);
         }
       }
@@ -341,7 +346,10 @@ export function references<Brand>(
     for (const namespace of queue) {
       const table = project.queries.exportsOfModule(namespace);
       if (table === UNANSWERED) {
+        // The inventory's declarations stand for the table, except a value an import
+        // assignment exports, which it records no target for.
         add(inventoryRead(chains.declarationsOf(namespace)));
+        anyModule ||= chains.forwards(namespace);
         continue;
       }
       for (const exported of table) {
@@ -373,9 +381,11 @@ export function references<Brand>(
   const alias = (id: string): boolean =>
     held.symbols[positions.get(id) ?? OUTSIDE]?.kind === "export-alias";
   /** The read set of one value `namespace` of the inventory. */
-  const namespaceSet = (id: string): readonly ChainTarget[] => {
+  const namespaceSet = (id: string): Closure => {
     const symbol = declarationSymbol(id);
-    return typeof symbol === "object" ? closureOf(symbol).read : inventoryRead([id]);
+    return typeof symbol === "object"
+      ? closureOf(symbol)
+      : { read: inventoryRead([id]), anyModule: false };
   };
 
   let everyFile: readonly ChainTarget[] | undefined;
@@ -413,15 +423,39 @@ export function references<Brand>(
         }
       }
     };
-    const any = candidates === undefined || candidates.some((id) => fileIds.has(id) || alias(id));
+    const bounded = candidates?.filter(valueNamespace).map(namespaceSet) ?? [];
+    const any =
+      candidates === undefined ||
+      candidates.some((id) => fileIds.has(id) || alias(id)) ||
+      bounded.some((closure) => closure.anyModule);
     if (any) {
       add(everyFileRead());
+      for (const symbol of held.symbols) {
+        if (valueNamespace(symbol.id)) {
+          add(namespaceSet(symbol.id).read);
+        }
+      }
+    } else {
+      for (const closure of bounded) {
+        add(closure.read);
+      }
     }
-    const namespaces = any
-      ? held.symbols.flatMap((symbol) => (valueNamespace(symbol.id) ? [symbol.id] : []))
-      : candidates.filter(valueNamespace);
-    for (const id of namespaces) {
-      add(namespaceSet(id));
+    return [...found.values()];
+  };
+  /**
+   * What a name the checker left unanswered names by the text it spells (`AliasChains.heldNamed`),
+   * and, where that may be a namespace value, the read set of every one it may be
+   * (`unansweredRead`), each guessed.
+   */
+  const unansweredTargets = (text: string): readonly ChainTarget[] => {
+    const ids = chains.heldNamed(text);
+    const found = new Map(ids.map((id) => [id, { id, stepped: false, guessed: true }]));
+    if (ids.some((id) => fileIds.has(id) || valueNamespace(id) || alias(id))) {
+      for (const target of unansweredRead(ids)) {
+        if (!found.has(target.id)) {
+          found.set(target.id, target);
+        }
+      }
     }
     return [...found.values()];
   };
@@ -432,7 +466,11 @@ export function references<Brand>(
   ): { readonly targets: readonly ChainTarget[]; readonly inner: Answer<TSSymbol | undefined> } => {
     const table = project.queries.exportsOfModule(namespace);
     if (table === UNANSWERED) {
-      return { targets: inventoryRead(chains.declarationsOf(namespace)), inner: undefined };
+      // A member the inventory cannot stand for may be a namespace value whose target it does not record.
+      return {
+        targets: inventoryRead(chains.declarationsOf(namespace)),
+        inner: chains.forwards(namespace) ? UNANSWERED : undefined,
+      };
     }
     const exported = table.find((one) => one.name === name);
     return exported === undefined
@@ -460,10 +498,10 @@ export function references<Brand>(
   };
 
   /**
-   * Every declaration bearing the name one node spells, or the name an import of its file
-   * binds that name to, which is what a reference the checker could not resolve is counted
-   * as (program.33): it may be a use of any of them. A name a namespace import binds may be
-   * a use of any file.
+   * Every declaration `heldNamed` gives for the name one node spells, or for the name an import
+   * of its file binds that name to, which is what a reference the checker could not resolve is
+   * counted as (program.33): it may be a use of any of them. A name a namespace import binds may
+   * be a use of any file.
    */
   const named = (node: Node): readonly ChainTarget[] => {
     const text = heldName(node);
@@ -472,9 +510,9 @@ export function references<Brand>(
     );
     return [
       ...new Set([
-        ...(held.byName.get(text) ?? []),
+        ...chains.heldNamed(text),
         ...imported.flatMap((binding) =>
-          binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
+          binding.imported === undefined ? [...fileIds] : chains.heldNamed(binding.imported),
         ),
       ]),
     ].map((id) => ({ id, stepped: false, guessed: true }));
@@ -496,11 +534,7 @@ export function references<Brand>(
       aliased.set(
         id,
         symbol === UNANSWERED
-          ? (held.byName.get(alias.name) ?? []).map((one) => ({
-              id: one,
-              stepped: true,
-              guessed: true,
-            }))
+          ? unansweredTargets(alias.name).map((target) => ({ ...target, stepped: true }))
           : chains.chainOf(symbol).map((target) => ({ ...target, stepped: true })),
       );
     });
