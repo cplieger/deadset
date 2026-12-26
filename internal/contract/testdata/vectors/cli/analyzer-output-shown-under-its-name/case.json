@@ -12,7 +12,8 @@
   ],
   "argv": [
     "analyze",
-    "--target=@TARGET@"
+    "--target=@TARGET@",
+    "--central=@TARGET@/central.json"
   ],
   "expect": {
     "exit": 3,

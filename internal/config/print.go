@@ -43,7 +43,8 @@ var keyTree = sync.OnceValue(func() *node {
 // order and the members of a keyed section in ascending order, followed by the
 // provenance object that names where each setting came from, as one indented
 // JSON object ending in a newline. The output is an instance of the
-// configuration schema, and read back as a repository configuration it
+// configuration schema, and read back as a repository configuration, or as a
+// central one where the provider list names a command of the caller's own, it
 // resolves to the same configuration: resolution ignores the provenance
 // object.
 func (r *Resolved) Print(w io.Writer) error {

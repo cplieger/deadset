@@ -16,6 +16,7 @@
   "argv": [
     "analyze",
     "--target=@TARGET@",
+    "--central=@TARGET@/central.json",
     "--run-dir=@OUT@/run"
   ],
   "expect": {

@@ -1,0 +1,24 @@
+{
+  "description": "A repository configuration whose provider entry names a command other than a default entry's is refused before anything is started: the run exits with the usage code and names the entry, and the command does not run.",
+  "products": [
+    "deadset"
+  ],
+  "rename": {
+    "go.mod.txt": "go.mod",
+    "main.go.txt": "main.go"
+  },
+  "stubs": [
+    "bin/analyzer"
+  ],
+  "argv": [
+    "analyze",
+    "--target=@TARGET@"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr_contains": [
+      "deadset.json: providers.analyzers[0].command: ",
+      "central configuration"
+    ]
+  }
+}

@@ -17,6 +17,7 @@
   "argv": [
     "analyze",
     "--target=@TARGET@/app",
+    "--central=@TARGET@/central.json",
     "--scope=@TARGET@/scope.json",
     "--run-dir=@OUT@/run"
   ],

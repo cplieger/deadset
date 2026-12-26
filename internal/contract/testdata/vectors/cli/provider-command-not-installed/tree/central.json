@@ -1,0 +1,11 @@
+{
+  "providers": {
+    "analyzers": [
+      {
+        "name": "deadset-go",
+        "command": "deadset-go-not-installed",
+        "languages": ["go"]
+      }
+    ]
+  }
+}

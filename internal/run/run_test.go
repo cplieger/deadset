@@ -325,7 +325,7 @@ func TestAnalyzeRunsAgainTheKeptSourceBesideOneThatClaimedALanguageKept(t *testi
 		"deadset-go": {name: "deadset-go", languages: []vocab.Language{vocab.Go}, report: "vectors/merge/two-reports-no-edges/inputs/00-go.json"},
 	}
 	req := request(t, target, `{"target": {"kind": "application"}, "providers": {"analyzers": [
-	{"name": "go-and-ts", "command": "go-and-ts", "languages": ["go", "ts"]},
+	{"name": "go-and-ts", "command": "deadset-go", "languages": ["go", "ts"]},
 	{"name": "deadset-go", "command": "deadset-go", "languages": ["go"]}]}}`, &scope.Document{Target: scope.Module{Path: target}}, recorders)
 	var shown []source.Outcome
 	req.Print = func(outcomes []source.Outcome) error { shown = outcomes; return nil }
@@ -526,7 +526,7 @@ func TestAnalyzeEndsTheRunWithTheFailureOfASourceRunAgain(t *testing.T) {
 	}
 	req := request(t, target, `{"target": {"kind": "application"}, "providers": {"analyzers": [
 	{"name": "deadset-go", "command": "deadset-go", "languages": ["go"]},
-	{"name": "other-go", "command": "other-go", "languages": ["go"]},
+	{"name": "other-go", "command": "deadset-go", "languages": ["go"]},
 	{"name": "deadset-ts", "command": "deadset-ts", "languages": ["ts"]}]}}`, &scope.Document{Target: scope.Module{Path: target}}, recorders)
 	var shown []source.Outcome
 	req.Print = func(outcomes []source.Outcome) error { shown = outcomes; return nil }

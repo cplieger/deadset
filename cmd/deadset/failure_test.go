@@ -389,7 +389,8 @@ func TestAnAnalyzerEndingAnInterruptedRunWithItsClassLineKeepsIt(t *testing.T) {
 		": > '" + started + "'",
 		`wait "$sleeper"`,
 	}, "\n"))
-	target, runDir := goTarget(t, []provider{{Name: "deadset-go", Command: analyzer, Languages: []string{"go"}}}, "")
+	target, runDir := goTarget(t, nil, "")
+	central := centralList(t, []provider{{Name: "deadset-go", Command: analyzer, Languages: []string{"go"}}})
 	go func() {
 		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 			if _, err := os.Stat(started); err == nil {
@@ -398,7 +399,7 @@ func TestAnAnalyzerEndingAnInterruptedRunWithItsClassLineKeepsIt(t *testing.T) {
 			}
 		}
 	}()
-	got := analyzeWith(t, &command{}, target, runDir)
+	got := analyzeWith(t, &command{}, target, runDir, central)
 	if got.code != vocab.ExitFailure {
 		t.Errorf("analyze(an analyzer ending the interrupt with 3) = %d, want %d\nstderr: %s", got.code, vocab.ExitFailure, got.stderr)
 	}
