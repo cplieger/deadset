@@ -47,8 +47,6 @@ func (s *Schema) Name() string { return s.name }
 
 // node is one compiled schema. A boolean schema is a node holding only never or
 // nothing, and a $ref is a node holding the node it names.
-//
-//nolint:govet // fieldalignment: the fields are grouped by the keyword family that reads them
 type node struct {
 	never bool
 	types []string

@@ -450,8 +450,6 @@ func embeddedPath(from types.Type, index []int) []*types.Var {
 
 // byHeldSymbol orders two exemptions by site, then by the symbol retained, the
 // detail recorded and the holder.
-//
-//nolint:gocritic // slices.SortFunc fixes a comparator's parameters to values.
 func byHeldSymbol(a, b Exemption) int {
 	if c := bySite(&a, &b); c != 0 {
 		return c
@@ -469,8 +467,6 @@ func byHeldSymbol(a, b Exemption) int {
 }
 
 // sameExemption reports whether two exemptions state the same fact.
-//
-//nolint:gocritic // slices.CompactFunc fixes a comparator's parameters to values.
 func sameExemption(a, b Exemption) bool {
 	return a.ID == b.ID && a.Class == b.Class && a.Consumer == b.Consumer && a.Site == b.Site && a.Detail == b.Detail &&
 		a.Holder == b.Holder && slices.Equal(a.CoHolders, b.CoHolders) && a.Via == b.Via

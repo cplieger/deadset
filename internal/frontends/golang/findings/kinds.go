@@ -164,8 +164,6 @@ type draft struct {
 
 // Finding is one row of a report: the Contract's finding object, field for field,
 // as [pass.complete] makes it from a draft.
-//
-//nolint:govet // fieldalignment: the field order is the Contract's field order
 type Finding struct {
 	Code       vocab.Code
 	Kind       string
@@ -954,8 +952,6 @@ func (f *Finding) relation(candidate *liveness.Candidate) {
 
 // compare orders two findings as the report orders them, so explain lists them
 // in the report's order.
-//
-//nolint:gocritic // hugeParam: the standard library's sort takes the element type by value
 func compare(a, b Finding) int {
 	keyA, keyB := a.orderKey(), b.orderKey()
 	return report.CompareFindings(&keyA, &keyB)
