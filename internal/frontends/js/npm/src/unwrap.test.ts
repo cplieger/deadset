@@ -8,11 +8,13 @@ const SOURCE = import.meta.dirname;
 /**
  * The places below `src/` that test a node for an array or object literal's kind and are
  * no question of what a value evaluates to: a destructuring pattern, a parent a walk goes
- * up through, a node a visitor meets, or a bare literal whose contextual type is the
- * position's, where a wrapped one is a value of the wrapper's type. Every other question
+ * up through, a node a visitor meets, the root of a configuration's text, or a bare literal
+ * whose contextual type is the position's, where a wrapped one is a value of the wrapper's
+ * type. Every other question
  * of whether a value is written as a literal goes through `literalOf`.
  */
 const SHAPES: readonly string[] = [
+  "component-layer.ts configurationMembers",
   "contextual-uses.ts contextualUses.carried",
   "contextual-uses.ts contextualUses.literalProperty",
   "destructuring.ts isElement",
