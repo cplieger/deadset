@@ -101,7 +101,7 @@ The census follows the contract's [census schema](../contract/census.schema.json
 ```
 
 - A command is a name deadset looks up on `PATH`, or an absolute path. A relative path is refused.
-- `deadset.json` may name only the commands `deadset-go` and `deadset-ts`, so checking a repository you do not know starts no program it chose. A run exits with 2 on any other command there. To run another analyzer, name it in the central configuration and pass that file with `--central`.
+- `deadset.json` may name only the commands `deadset-go` and `deadset-ts`, so checking a repository you do not know starts no program it chose. A run exits with 2 on any other command there. To run another analyzer, move the whole `providers.analyzers` setting into the central configuration and pass that file with `--central`, since a list left in `deadset.json` outranks it.
 - A run invokes every entry that claims a language in scope, two entries for one language included. A language in scope that no entry claims ends the run with exit code 2.
 - An entry whose command finds no file, or does not start, ends the run with exit code 3 and `run failure: missing-analyzer`. deadset never downloads an analyzer.
 - An analyzer's report must name the analyzer as its entry does and claim every language the run hands it. Any other report ends the run with exit code 3 and `run failure: product-fault`.
