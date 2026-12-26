@@ -15,7 +15,7 @@ deadset is built for a CI gate on dead code where Go and TypeScript meet, such a
 - It also checks the repositories that use a library, so an export they call is not reported as dead.
 - It reads the repository's Protocol Buffers schemas itself and reports a message, field or RPC whose generated Go code nothing uses.
 - It writes one merged report as text, JSON, GitHub annotations, SARIF 2.1.0 or your own template.
-- It only reports, makes no network request and runs only analyzers already installed.
+- It only reports, makes no network request and runs only analyzers already installed. The repository it checks cannot name another program to run.
 
 In a repository with one language, deadset-go or deadset-ts alone gives the same findings. deadset is pre-release, so the report shape, exit codes and configuration keys can still change.
 

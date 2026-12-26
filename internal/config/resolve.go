@@ -81,6 +81,9 @@ func Resolve(in *Inputs) (*Resolved, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkCommands(sources); err != nil {
+		return nil, err
+	}
 	r := &Resolved{
 		values:     map[vocab.Key]json.RawMessage{},
 		keyed:      map[vocab.Key]map[string]json.RawMessage{},

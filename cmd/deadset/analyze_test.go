@@ -54,21 +54,39 @@ type provider struct {
 	Languages []string `json:"languages"`
 }
 
+// centralList is the option naming a central configuration that holds a
+// provider list, the one place a list may name an analyzer a test made.
+func centralList(t *testing.T, providers []provider) string {
+	t.Helper()
+
+	list, err := json.Marshal(providers)
+	if err != nil {
+		t.Fatalf("Setup: encode the provider list: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "central.json")
+	writeFile(t, path, []byte(`{"providers": {"analyzers": `+string(list)+`}}`))
+	return "--central=" + path
+}
+
 // goTarget is a target tree holding a Go module and the repository
-// configuration naming the target kind, the given provider list and any extra
-// members, and the path of a run directory beside it that does not exist yet.
+// configuration naming the target kind, the given provider list where it is
+// not nil, and any extra members, and the path of a run directory beside it
+// that does not exist yet.
 func goTarget(t *testing.T, providers []provider, extra string) (target, runDir string) {
 	t.Helper()
 
 	base := t.TempDir()
 	target = filepath.Join(base, "target")
-	list, err := json.Marshal(providers)
-	if err != nil {
-		t.Fatalf("Setup: encode the provider list: %v", err)
+	if providers != nil {
+		list, err := json.Marshal(providers)
+		if err != nil {
+			t.Fatalf("Setup: encode the provider list: %v", err)
+		}
+		extra = `, "providers": {"analyzers": ` + string(list) + `}` + extra
 	}
 	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n"))
 	writeFile(t, filepath.Join(target, "deadset.json"),
-		[]byte(`{"target": {"kind": "application"}, "providers": {"analyzers": `+string(list)+`}`+extra+`}`))
+		[]byte(`{"target": {"kind": "application"}`+extra+`}`))
 	return target, filepath.Join(base, "run")
 }
 
@@ -845,13 +863,13 @@ func TestAnalyzeRunsEveryAnalyzerAsAProcess(t *testing.T) {
 
 	goCommand, goRanIn := fakeAnalyzer(t, 1, goFindings)
 	tsCommand, tsRanIn := fakeAnalyzer(t, 1, tsFindings)
-	target, runDir := goTarget(t, []provider{
-		{Name: "deadset-go", Command: goCommand, Languages: []string{"go"}},
-		{Name: "deadset-ts", Command: tsCommand, Languages: []string{"ts"}},
-	}, "")
+	target, runDir := goTarget(t, nil, "")
 	writeFile(t, filepath.Join(target, "tsconfig.json"), []byte("{}\n"))
 
-	got := analyze(t, target, runDir)
+	got := analyze(t, target, runDir, centralList(t, []provider{
+		{Name: "deadset-go", Command: goCommand, Languages: []string{"go"}},
+		{Name: "deadset-ts", Command: tsCommand, Languages: []string{"ts"}},
+	}))
 	if got.code != vocab.ExitFindings {
 		t.Fatalf("analyze = %d, want %d\nstderr: %s", got.code, vocab.ExitFindings, got.stderr)
 	}
@@ -910,9 +928,9 @@ func TestAnalyzeAdmitsAGoReportHoldingAnUnreadEntryNote(t *testing.T) {
 		fmt.Sprintf(`cp '%s/written.json' "$report"`, dir),
 		"exit 1",
 	}, "\n"))
-	target, runDir := goTarget(t, []provider{{Name: "deadset-go", Command: command, Languages: []string{"go"}}}, "")
+	target, runDir := goTarget(t, nil, "")
 
-	got := analyze(t, target, runDir)
+	got := analyze(t, target, runDir, centralList(t, []provider{{Name: "deadset-go", Command: command, Languages: []string{"go"}}}))
 	if got.code != vocab.ExitFindings {
 		t.Fatalf("analyze = %d, want %d\nstderr: %s", got.code, vocab.ExitFindings, got.stderr)
 	}

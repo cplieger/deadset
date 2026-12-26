@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -59,12 +60,46 @@ func TestResolve_readsEachProviderEntry(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			r, err := config.Resolve(fromRepository(c.document))
+			r, err := config.Resolve(&config.Inputs{Central: config.Document{Path: "central.json", Data: []byte(c.document)}})
 			if err != nil {
 				t.Fatalf("Resolve(%s) = error %v", c.document, err)
 			}
 			if got := r.Config.Providers; !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Resolve(%s).Config.Providers = %s, want %s", c.document, spellProviders(got), spellProviders(c.want))
+			}
+		})
+	}
+}
+
+// A repository configuration's provider list may name the default entries'
+// commands under any name, and every other command it names is refused,
+// whatever its spelling and its place in the list, naming the entry and the
+// document. The same list in the central configuration is read.
+func TestResolve_refusesACommandTheRepositoryNames(t *testing.T) {
+	t.Parallel()
+
+	list := func(command string) string {
+		return `{"target": {"kind": "library"}, "providers": {"analyzers": [
+			{"name": "deadset-ts", "languages": ["ts"], "command": "deadset-ts"},
+			{"name": "other", "languages": ["go"], "command": ` + command + `}]}}`
+	}
+	if _, err := config.Resolve(fromRepository(list(`"deadset-go"`))); err != nil {
+		t.Errorf("Resolve(a default command under another name) = error %v, want it read", err)
+	}
+	for _, command := range []string{`"sh"`, `"/bin/sh"`, `"/opt/bin/deadset-go"`, `"./deadset-go"`, `"deadset-go "`, `"Deadset-go"`, `"s\u0068"`} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := config.Resolve(fromRepository(list(command)))
+			refusal, isRefusal := errors.AsType[*config.Error](err)
+			if !isRefusal {
+				t.Fatalf("Resolve(command %s in the repository configuration) = error %v, want a *config.Error", command, err)
+			}
+			if want := "deadset.json: providers.analyzers[1].command: "; !strings.HasPrefix(refusal.Message, want) {
+				t.Errorf("Resolve(command %s in the repository configuration) = %q, want it to open with %q", command, refusal, want)
+			}
+			if _, err := config.Resolve(&config.Inputs{Central: config.Document{Path: "central.json", Data: []byte(list(command))}}); err != nil {
+				t.Errorf("Resolve(command %s in the central configuration) = error %v, want it read", command, err)
 			}
 		})
 	}
