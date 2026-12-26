@@ -63,7 +63,7 @@ export function configurationMembers(file: SourceFile):
   }
   const object = isExpressionStatement(statement) ? statement.expression : undefined;
   if (object === undefined || !isObjectLiteralExpression(object)) {
-    throw new Error("its root is not one object");
+    throw new Error("it holds something other than one object");
   }
   const members = object.properties.map((member) => {
     if (
@@ -72,7 +72,8 @@ export function configurationMembers(file: SourceFile):
     ) {
       return [member.name.text, member.initializer] as const;
     }
-    throw new Error("its root object holds something other than names and their values");
+    const line = file.text.slice(0, member.getStart()).split("\n").length;
+    throw new Error(`line ${String(line)} holds something other than a name and its value`);
   });
   return { object, members };
 }
@@ -98,7 +99,11 @@ export function withContentMappers(
     return `${text.slice(0, at)}"contentMappers":${value}${rest}${text.slice(at)}`;
   }
   return declared.reduceRight(
-    (edited, [, held]) => edited.slice(0, held.getStart()) + value + edited.slice(held.end),
+    (edited, [, held]) =>
+      edited.slice(0, held.getStart()) +
+      value +
+      edited.slice(held.getStart(), held.end).replace(/[^\n]+/gu, "") +
+      edited.slice(held.end),
     text,
   );
 }

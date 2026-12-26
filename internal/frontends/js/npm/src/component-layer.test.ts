@@ -96,6 +96,16 @@ describe("the component layer", () => {
     ).toBe(`{ "contentMappers": ${own}, "a": 1, "contentMappers": ${own} }`);
   });
 
+  it("keeps the number of every line after a value that spans several", () => {
+    expect(edited('{\n  "contentMappers": [\n    { "package": "theirs" }\n  ],\n  "a": 1\n}')).toBe(
+      '{\n  "contentMappers": [{"package":"m","extensions":[".vue"]}]\n\n,\n  "a": 1\n}',
+    );
+  });
+
+  it("names the line of a member it refuses", () => {
+    expect(() => edited('{\n  "a": 1,\n  ["contentMappers"]: []\n}')).toThrow("line 3 holds");
+  });
+
   it("refuses a configuration the compiler could read another member out of", () => {
     for (const text of [
       '[{ "contentMappers": [] }]',
@@ -107,7 +117,7 @@ describe("the component layer", () => {
       "[]",
       '"contentMappers"',
     ]) {
-      expect(() => edited(text)).toThrow("its root");
+      expect(() => edited(text)).toThrow("holds something other than");
     }
   });
 

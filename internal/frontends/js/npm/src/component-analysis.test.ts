@@ -330,37 +330,87 @@ describe("content mappers a configuration declares", () => {
     ]);
   });
 
-  /** The run over the project whose root configuration declares its mappers under `name`. */
-  const declaredUnder = (name: string): Analyzed => {
-    const configuration = join(root, "tsconfig.json");
-    const declared = readFileSync(configuration, "utf8");
-    writeFileSync(
-      configuration,
-      declared.replace('"contentMappers":', () => name),
-    );
+  /** The run over the project with one file's text changed for its length. */
+  const analyzeWith = (path: string, change: (text: string) => string): Analyzed => {
+    const file = join(root, path);
+    const text = readFileSync(file, "utf8");
+    writeFileSync(file, change(text));
     try {
       return analyze(undefined, root, reports);
     } finally {
-      writeFileSync(configuration, declared);
+      writeFileSync(file, text);
     }
   };
+  const MEMBER = '"contentMappers":';
 
   it.each([
-    ["a second time", '"contentMappers":[],"contentMappers":'],
+    ["a second time", `${MEMBER}[],${MEMBER}`],
     ["with an escape in its name", '"content\\u004dappers":'],
   ])("never run where the configuration declares them %s", (_, name) => {
-    const analyzed = declaredUnder(name);
+    const analyzed = analyzeWith("tsconfig.json", (text) => text.replace(MEMBER, () => name));
     expect(ran()).toEqual([]);
-    expect(analyzed.findings).toEqual(analyze(undefined, root, reports).findings);
+    expect(analyzed.findings).toEqual([
+      "DS1602 sub/B.vue:1:1-4 sub/B.vue",
+      "DS1002 sub/B.vue:3:7-3 y",
+    ]);
   });
 
-  it("never run where the configuration declares them under a computed name, which leaves it out", () => {
-    const analyzed = declaredUnder('["contentMappers"]:');
+  it.each([
+    ["in single quotes", (text: string) => text.replace(MEMBER, "'contentMappers':")],
+    ["without quotes", (text: string) => text.replace(MEMBER, "contentMappers:")],
+    ["under a computed name", (text: string) => text.replace(MEMBER, '["contentMappers"]:')],
+    ["in an array", (text: string) => `[${text}]`],
+  ])("never run where the configuration declares them %s, which leaves it out", (_, change) => {
+    const analyzed = analyzeWith("tsconfig.json", change);
     expect(ran()).toEqual([]);
-    expect(analyzed.err).toContain(
-      "tsconfig.json was not built and is not analyzed: its root object holds",
-    );
+    expect(analyzed.err).toContain("the derived configuration tsconfig.json was not built");
   });
+
+  it.each([
+    ["inside the target", "./other", "app/other/tsconfig.json"],
+    ["under a name discovery does not look for", "./other/build.json", "app/other/build.json"],
+    ["outside the target", "../other", "other/tsconfig.json"],
+    ["in an array", "./other", "app/other/tsconfig.json", (text: string) => `[${text}]`],
+  ])(
+    "never run for a referenced configuration %s",
+    (_, reference, path, written = (text: string) => text) => {
+      const base = mkdtempSync(join(tmpdir(), "deadset-ts-referenced-mappers-"));
+      const other = join(path, "..");
+      const options = { strict: true, module: "NodeNext", moduleResolution: "nodenext" };
+      const marker = join(base, "ran");
+      const files: Record<string, string> = {
+        "app/deadset.json": JSON.stringify({ target: { kind: "application" } }),
+        "app/package.json": '{ "name": "app", "private": true, "type": "module" }\n',
+        "app/tsconfig.json": JSON.stringify({
+          compilerOptions: { ...options, noEmit: true },
+          include: ["src"],
+          references: [{ path: reference }],
+        }),
+        "app/src/main.ts": `import B from "../${reference.replace(/\/build\.json$/u, "")}/B.vue";\nconsole.log(B);\n`,
+        [`${other}/B.vue`]: '<script lang="ts">\nexport default {};\n</script>\n',
+        [path]: written(
+          JSON.stringify({
+            contentMappers: [{ package: "own", extensions: [".vue"] }],
+            compilerOptions: { ...options, composite: true, outDir: "out" },
+            include: ["*.vue"],
+          }),
+        ),
+        [`${other}/node_modules/own/package.json`]: JSON.stringify({
+          name: "own",
+          version: "0.0.0",
+          typescript: { contentMapper: { exec: ["/bin/sh", "-c", `touch ${marker}; exit 1`] } },
+        }),
+      };
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(join(base, file, ".."), { recursive: true });
+        writeFileSync(join(base, file), text);
+      }
+      analyze(undefined, join(base, "app"), base);
+      const started = existsSync(marker);
+      rmSync(base, { recursive: true, force: true });
+      expect(started).toBe(false);
+    },
+  );
 
   it("never run, and the project is read with no mapper where the extension list is empty", () => {
     const analyzed = analyze(

@@ -192,7 +192,6 @@
         "CreateSnapshotProgramParams",
         "Diagnostic",
         "DiagnosticCategory",
-        "DocumentIdentifier",
         "ElementFlags",
         "IndexInfo",
         "IndexKind",

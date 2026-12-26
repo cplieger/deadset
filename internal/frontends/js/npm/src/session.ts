@@ -16,6 +16,7 @@ import type { Node, SourceFile, StringLiteralLikeNode } from "@typescript/native
 import { componentLayer, configurationMembers, mapperManifest } from "./component-layer.ts";
 import type { Host, TemporaryDirectory } from "./host.ts";
 import { joinPath } from "./paths.ts";
+import { message } from "./product.ts";
 import {
   queriesOf,
   UnansweredLog,
@@ -116,6 +117,20 @@ export interface ComponentReading {
   readonly host: Host;
 }
 
+/** The configuration files the `references` of one configuration, or one program, name. */
+export function referencesOf({
+  projectReferences,
+}: {
+  readonly projectReferences?: readonly { readonly path: string }[] | undefined;
+}): readonly string[] {
+  // The parse answers a directory reference as the directory; the compiler reads a
+  // path not ending `.json` as its `tsconfig.json`:
+  // https://github.com/microsoft/typescript-go/blob/89d5d5b2849a0db0957065889ca58536fa6d2e4a/internal/core/projectreference.go#L18
+  return (projectReferences ?? []).map(({ path }) =>
+    path.endsWith(".json") ? path : joinPath(path, "tsconfig.json"),
+  );
+}
+
 /**
  * Opens the compiler client the analysis reads through.
  *
@@ -161,10 +176,38 @@ export function openEngine(options: EngineOptions): Engine {
   // A configuration may have any name, and the parser reads JSON only under this extension.
   const parseConfiguration = (text: string): SourceFile =>
     parseSourceFile("/configuration.json", text);
+  const referencedBy = new Map<string, readonly string[]>();
+  /**
+   * `configFiles` and every configuration they reference, transitively, each once and each
+   * on disk: the compiler reads a referenced configuration too, and runs the mapper it names
+   * for a file of its project. One whose members cannot be told throws, naming it.
+   */
+  const reachedFrom = (host: Host, configFiles: readonly string[]): readonly string[] => {
+    const reached = new Set<string>();
+    const pending = [...configFiles];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (reached.has(file) || host.kindOf(file) !== "file") {
+        continue;
+      }
+      reached.add(file);
+      let named = referencedBy.get(file);
+      if (named === undefined) {
+        try {
+          configurationMembers(parseConfiguration(host.readFile(file)));
+        } catch (error: unknown) {
+          throw new Error(`${file}: ${message(error)}`, { cause: error });
+        }
+        named = referencesOf(api.parseConfigFile(file));
+        referencedBy.set(file, named);
+      }
+      pending.push(...named);
+    }
+    return [...reached];
+  };
   return {
     parseConfigFile: (file) => {
       if (components !== undefined) {
-        configurationMembers(parseConfiguration(components.host.readFile(file)));
+        reachedFrom(components.host, [file]);
       }
       return api.parseConfigFile(file);
     },
@@ -181,7 +224,20 @@ export function openEngine(options: EngineOptions): Engine {
           : {
               fileSystem: componentLayer(
                 components.host,
-                openProjects,
+                [
+                  ...configurations.keys(),
+                  ...reachedFrom(components.host, [
+                    ...openProjects.filter((file) => !configurations.has(file)),
+                    ...[...configurations].flatMap(([configFileName, text]) =>
+                      referencesOf(
+                        api.parseJsonConfigFileContent(JSON.parse(text), { configFileName }),
+                      ),
+                    ),
+                    ...(createPrograms ?? []).flatMap(({ options: built }) =>
+                      referencesOf({ projectReferences: built?.projectReferences }),
+                    ),
+                  ]),
+                ],
                 mapper === undefined
                   ? undefined
                   : { extensions: components.extensions, packageDirectory: mapper.path },

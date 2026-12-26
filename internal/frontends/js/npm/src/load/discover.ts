@@ -6,7 +6,7 @@ import { packageScope } from "./package-scope.ts";
 import { dirnamePath, joinPath, relativePath, resolvePath } from "../paths.ts";
 import { LANGUAGE, message } from "../product.ts";
 import type { Module, Scope } from "../scope.ts";
-import type { Engine } from "../session.ts";
+import { referencesOf, type Engine } from "../session.ts";
 import { globExpression } from "../text/glob.ts";
 import { failureExit, type Failure, type FailureExit } from "../failure.ts";
 import { MANIFEST } from "../fs/manifest.ts";
@@ -140,16 +140,6 @@ function configFilesUnder(host: Host, root: string): readonly string[] {
 }
 
 export type Parsed = ReturnType<Engine["parseConfigFile"]>;
-
-/** The configuration files one parsed configuration's `references` name. */
-function referencesOf(parsed: Parsed): readonly string[] {
-  // The parse answers a directory reference as the directory; the compiler reads a
-  // path not ending `.json` as its `tsconfig.json`:
-  // https://github.com/microsoft/typescript-go/blob/89d5d5b2849a0db0957065889ca58536fa6d2e4a/internal/core/projectreference.go#L18
-  return (parsed.projectReferences ?? []).map(({ path }) =>
-    path.endsWith(".json") ? path : joinPath(path, "tsconfig.json"),
-  );
-}
 
 /**
  * The code of a configuration whose `extends` chain returns to a configuration it already
