@@ -116,6 +116,8 @@ describe("the component layer", () => {
       '{ ...{ "contentMappers": [] } }',
       "[]",
       '"contentMappers"',
+      '"contentMappers": []',
+      'xcontentMappers: [], "a": 1',
     ]) {
       expect(() => edited(text)).toThrow("holds something other than");
     }
@@ -126,7 +128,7 @@ describe("the component layer", () => {
     expect(edited("// nothing\n")).toBe("// nothing\n");
   });
 
-  it("gives every configuration named the mappers and links the mapper's package beside it", () => {
+  it("gives every configuration named the mapper, by the path of its package", () => {
     const host: Host = { ...nodeHost(), readFile: (path) => `{"files":[${JSON.stringify(path)}]}` };
     expect(
       componentLayer(
@@ -142,18 +144,14 @@ describe("the component layer", () => {
       kind: "layer",
       files: {
         "/r/tsconfig.json":
-          '{"contentMappers":[{"package":"deadset-ts-component-files","extensions":[".vue"]}],"files":["/r/tsconfig.json"]}',
+          '{"contentMappers":[{"package":"/tmp/m","extensions":[".vue"]}],"files":["/r/tsconfig.json"]}',
         "/r/a/tsconfig.json":
-          '{"contentMappers":[{"package":"deadset-ts-component-files","extensions":[".vue"]}],"files":["/r/a/tsconfig.json"]}',
-      },
-      symlinks: {
-        "/r/node_modules/deadset-ts-component-files": { target: "/tmp/m", host: true },
-        "/r/a/node_modules/deadset-ts-component-files": { target: "/tmp/m", host: true },
+          '{"contentMappers":[{"package":"/tmp/m","extensions":[".vue"]}],"files":["/r/a/tsconfig.json"]}',
       },
     });
   });
 
-  it("gives every configuration named no mapper, and links nothing, where no mapper is given", () => {
+  it("gives every configuration named no mapper where no mapper is given", () => {
     const host: Host = {
       ...nodeHost(),
       readFile: () => '{"contentMappers":[{"package":"theirs"}]}',
@@ -161,7 +159,6 @@ describe("the component layer", () => {
     expect(componentLayer(host, ["/r/tsconfig.json"], undefined, parse)).toEqual({
       kind: "layer",
       files: { "/r/tsconfig.json": '{"contentMappers":[]}' },
-      symlinks: {},
     });
   });
 

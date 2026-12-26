@@ -13,7 +13,12 @@ import type {
   TimingInfo,
 } from "@typescript/native/sync";
 import type { Node, SourceFile, StringLiteralLikeNode } from "@typescript/native/ast";
-import { componentLayer, configurationMembers, mapperManifest } from "./component-layer.ts";
+import {
+  componentLayer,
+  configurationMembers,
+  mapperManifest,
+  textOnDisk,
+} from "./component-layer.ts";
 import type { Host, TemporaryDirectory } from "./host.ts";
 import { joinPath } from "./paths.ts";
 import { message } from "./product.ts";
@@ -193,7 +198,7 @@ export function openEngine(options: EngineOptions): Engine {
       let named = referencedBy.get(file);
       if (named === undefined) {
         try {
-          configurationMembers(parseConfiguration(host.readFile(file)));
+          configurationMembers(parseConfiguration(textOnDisk(host, file)));
         } catch (error: unknown) {
           throw new Error(`${file}: ${message(error)}`, { cause: error });
         }

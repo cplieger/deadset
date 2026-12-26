@@ -2,8 +2,8 @@
  * How a snapshot reads component files: a file-system layer that never reaches the disk gives
  * every configuration the snapshot opens a `contentMappers` member naming this analyzer's own
  * mapper, or none, in place of any the configuration declares, because a configuration's own
- * member wins over one it extends. The mapper resolves as a package linked into the
- * `node_modules` beside each configuration, to a directory holding only its manifest.
+ * member wins over one it extends. The member names the mapper's package by the absolute path of
+ * a directory holding only its manifest, because a name is looked up in the project's folders.
  */
 
 import {
@@ -17,12 +17,7 @@ import {
 } from "@typescript/native/ast";
 import type { CreateSnapshotParams } from "@typescript/native/sync";
 import type { Host } from "./host.ts";
-import { INSTALLED_PACKAGES } from "./fs/manifest.ts";
-import { dirnamePath, joinPath } from "./paths.ts";
 import { PRODUCT } from "./product.ts";
-
-/** The name the mapper's manifest declares and every configuration's entry names. */
-const MAPPER_PACKAGE = `${PRODUCT}-component-files`;
 
 /** The file system one snapshot is created with. */
 type SnapshotFileSystem = NonNullable<CreateSnapshotParams["fileSystem"]>;
@@ -31,7 +26,7 @@ type SnapshotFileSystem = NonNullable<CreateSnapshotParams["fileSystem"]>;
 export function mapperManifest(command: readonly string[]): string {
   return `${JSON.stringify(
     {
-      name: MAPPER_PACKAGE,
+      name: `${PRODUCT}-component-files`,
       version: "0.0.0",
       private: true,
       typescript: { contentMapper: { exec: command } },
@@ -39,6 +34,11 @@ export function mapperManifest(command: readonly string[]): string {
     null,
     2,
   )}\n`;
+}
+
+/** One configuration's text on disk, without a byte order mark. */
+export function textOnDisk(host: Host, configFile: string): string {
+  return host.readFile(configFile).replace(/^\uFEFF/u, "");
 }
 
 /** Reads one configuration's text as the compiler's parser reads it. */
@@ -62,7 +62,12 @@ export function configurationMembers(file: SourceFile):
     return undefined;
   }
   const object = isExpressionStatement(statement) ? statement.expression : undefined;
-  if (object === undefined || !isObjectLiteralExpression(object)) {
+  // The parser reads members where the opening brace is missing too.
+  if (
+    object === undefined ||
+    !isObjectLiteralExpression(object) ||
+    file.text[object.getStart()] !== "{"
+  ) {
     throw new Error("it holds something other than one object");
   }
   const members = object.properties.map((member) => {
@@ -115,8 +120,8 @@ interface ComponentMapper {
 }
 
 /**
- * The layer one snapshot is created with: every configuration named carrying `mapper`, its
- * package linked beside it, or no mapper at all where `mapper` is absent. A configuration
+ * The layer one snapshot is created with: every configuration named carrying `mapper`, or no
+ * mapper at all where `mapper` is absent. A configuration
  * `written` holds is that text, which exists nowhere else; any other is read through the host.
  */
 export function componentLayer(
@@ -127,21 +132,16 @@ export function componentLayer(
   written: ReadonlyMap<string, string> = new Map(),
 ): SnapshotFileSystem {
   const mappers =
-    mapper === undefined ? [] : [{ package: MAPPER_PACKAGE, extensions: [...mapper.extensions] }];
+    mapper === undefined
+      ? []
+      : [{ package: mapper.packageDirectory, extensions: [...mapper.extensions] }];
   const files: Record<string, string> = {};
-  const symlinks: Record<string, { target: string; host: boolean }> = {};
   for (const configFile of configFiles) {
     files[configFile] = withContentMappers(
-      written.get(configFile) ?? host.readFile(configFile),
+      written.get(configFile) ?? textOnDisk(host, configFile),
       mappers,
       parse,
     );
-    if (mapper !== undefined) {
-      symlinks[joinPath(dirnamePath(configFile), INSTALLED_PACKAGES, MAPPER_PACKAGE)] = {
-        target: mapper.packageDirectory,
-        host: true,
-      };
-    }
   }
-  return { kind: "layer", files, symlinks };
+  return { kind: "layer", files };
 }

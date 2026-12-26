@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { isolatedDocument, isolatedFiles } from "../__test-helpers__/isolated.ts";
 import { nodeHost } from "../bin/node-host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
@@ -317,6 +317,12 @@ describe("content mappers a configuration declares", () => {
     rmSync(reports, { recursive: true, force: true });
   });
 
+  afterEach(() => {
+    for (const marker of ran()) {
+      rmSync(join(root, marker));
+    }
+  });
+
   /** The markers a mapper the project declares left in the root. */
   const ran = (): string[] => readdirSync(root).filter((name) => name.startsWith("ran-"));
 
@@ -344,10 +350,14 @@ describe("content mappers a configuration declares", () => {
   const MEMBER = '"contentMappers":';
 
   it.each([
-    ["a second time", `${MEMBER}[],${MEMBER}`],
-    ["with an escape in its name", '"content\\u004dappers":'],
-  ])("never run where the configuration declares them %s", (_, name) => {
-    const analyzed = analyzeWith("tsconfig.json", (text) => text.replace(MEMBER, () => name));
+    ["a second time", (text: string) => text.replace(MEMBER, `${MEMBER}[],${MEMBER}`)],
+    [
+      "with an escape in its name",
+      (text: string) => text.replace(MEMBER, '"content\\u004dappers":'),
+    ],
+    ["after a byte order mark", (text: string) => `\uFEFF${text}`],
+  ])("never run where the configuration declares them %s, and it is read", (_, change) => {
+    const analyzed = analyzeWith("tsconfig.json", change);
     expect(ran()).toEqual([]);
     expect(analyzed.findings).toEqual([
       "DS1602 sub/B.vue:1:1-4 sub/B.vue",
@@ -360,6 +370,12 @@ describe("content mappers a configuration declares", () => {
     ["without quotes", (text: string) => text.replace(MEMBER, "contentMappers:")],
     ["under a computed name", (text: string) => text.replace(MEMBER, '["contentMappers"]:')],
     ["in an array", (text: string) => `[${text}]`],
+    ["without the opening brace", (text: string) => text.replace(/^\{"extends"/u, '"extends"')],
+    [
+      "without the opening brace, first",
+      (text: string) =>
+        text.replace(/^\{(.*?),"contentMappers":(\[.*?\])/u, "xcontentMappers:$2,$1"),
+    ],
   ])("never run where the configuration declares them %s, which leaves it out", (_, change) => {
     const analyzed = analyzeWith("tsconfig.json", change);
     expect(ran()).toEqual([]);
@@ -371,6 +387,11 @@ describe("content mappers a configuration declares", () => {
     ["under a name discovery does not look for", "./other/build.json", "app/other/build.json"],
     ["outside the target", "../other", "other/tsconfig.json"],
     ["in an array", "./other", "app/other/tsconfig.json", (text: string) => `[${text}]`],
+    [
+      "in the place of this analyzer's own mapper",
+      "./node_modules/deadset-ts-component-files",
+      "app/node_modules/deadset-ts-component-files/tsconfig.json",
+    ],
   ])(
     "never run for a referenced configuration %s",
     (_, reference, path, written = (text: string) => text) => {
@@ -378,6 +399,11 @@ describe("content mappers a configuration declares", () => {
       const other = join(path, "..");
       const options = { strict: true, module: "NodeNext", moduleResolution: "nodenext" };
       const marker = join(base, "ran");
+      const manifest = JSON.stringify({
+        name: "own",
+        version: "0.0.0",
+        typescript: { contentMapper: { exec: ["/bin/sh", "-c", `touch ${marker}; exit 1`] } },
+      });
       const files: Record<string, string> = {
         "app/deadset.json": JSON.stringify({ target: { kind: "application" } }),
         "app/package.json": '{ "name": "app", "private": true, "type": "module" }\n',
@@ -386,7 +412,8 @@ describe("content mappers a configuration declares", () => {
           include: ["src"],
           references: [{ path: reference }],
         }),
-        "app/src/main.ts": `import B from "../${reference.replace(/\/build\.json$/u, "")}/B.vue";\nconsole.log(B);\n`,
+        "app/src/main.ts": `import A from "./A.vue";\nimport B from "../${reference.replace(/\/build\.json$/u, "")}/B.vue";\nconsole.log(A, B);\n`,
+        "app/src/A.vue": '<script lang="ts">\nexport default {};\n</script>\n',
         [`${other}/B.vue`]: '<script lang="ts">\nexport default {};\n</script>\n',
         [path]: written(
           JSON.stringify({
@@ -395,11 +422,8 @@ describe("content mappers a configuration declares", () => {
             include: ["*.vue"],
           }),
         ),
-        [`${other}/node_modules/own/package.json`]: JSON.stringify({
-          name: "own",
-          version: "0.0.0",
-          typescript: { contentMapper: { exec: ["/bin/sh", "-c", `touch ${marker}; exit 1`] } },
-        }),
+        [`${other}/node_modules/own/package.json`]: manifest,
+        [`${other}/package.json`]: manifest,
       };
       for (const [file, text] of Object.entries(files)) {
         mkdirSync(join(base, file, ".."), { recursive: true });
