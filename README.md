@@ -23,8 +23,23 @@ In a repository with one language, deadset-go or deadset-ts alone gives the same
 
 ```sh
 go install github.com/cplieger/deadset/v2/cmd/deadset@latest
-go install github.com/cplieger/deadset-go/v2/cmd/deadset-go@latest
-npm install --global @cplieger/deadset-ts
+deadset version
+```
+
+The first line it prints names the version. Install every analyzer at that version too, because a run refuses a report written in another version's format:
+
+```sh
+go install github.com/cplieger/deadset/v2/cmd/deadset-go@v<version>
+```
+
+The TypeScript analyzer of this version is not on npm yet. To check TypeScript, build it from a checkout:
+
+```sh
+git clone --depth 1 --branch v<version> https://github.com/cplieger/deadset
+cd deadset/internal/frontends/js/npm
+npm ci
+npm pack
+npm install --global ./cplieger-deadset-ts-*.tgz
 ```
 
 ## Usage
