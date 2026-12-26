@@ -160,7 +160,7 @@ func checkCommands(sources []source) error {
 		command := entries[i].Command
 		if !slices.ContainsFunc(defaults, func(d Provider) bool { return d.Command == command }) {
 			return malformed(sources[at].path, fmt.Sprintf("%s[%d].command", vocab.KeyProvidersAnalyzers, i),
-				fmt.Sprintf("names %q, and the repository configuration may name only the default commands: name another in the central configuration, the file --central names", command))
+				fmt.Sprintf("names %q, and the repository configuration may name only deadset-go and deadset-ts: name another command in the central configuration, the file --central names", command))
 		}
 	}
 	return nil
