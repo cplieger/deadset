@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"reflect"
@@ -102,6 +103,32 @@ func TestResolve_refusesACommandTheRepositoryNames(t *testing.T) {
 				t.Errorf("Resolve(command %s in the central configuration) = error %v, want it read", command, err)
 			}
 		})
+	}
+}
+
+// A printed configuration naming a command of the caller's own reads back as
+// the central configuration, where such a command is named.
+func TestPrint_readsBackItsOwnCommandFromTheCentralConfiguration(t *testing.T) {
+	t.Parallel()
+
+	central := func(document []byte) *config.Inputs {
+		return &config.Inputs{Central: config.Document{Path: "central.json", Data: document}}
+	}
+	r, err := config.Resolve(central([]byte(`{"target": {"kind": "library"}, "providers": {"analyzers": [
+		{"name": "other-go", "languages": ["go"], "command": "/opt/other/bin/other-go"}]}}`)))
+	if err != nil {
+		t.Fatalf("Setup: resolve: %v", err)
+	}
+	var printed bytes.Buffer
+	if err = r.Print(&printed); err != nil {
+		t.Fatalf("Print = error %v", err)
+	}
+	back, err := config.Resolve(central(printed.Bytes()))
+	if err != nil {
+		t.Fatalf("Resolve(the printed configuration as the central one) = error %v, want it read back", err)
+	}
+	if got, want := back.Config.Providers, r.Config.Providers; !reflect.DeepEqual(got, want) {
+		t.Errorf("the provider list read back = %s, want %s", spellProviders(got), spellProviders(want))
 	}
 }
 

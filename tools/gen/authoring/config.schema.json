@@ -554,7 +554,7 @@
       }
     },
     "provenance": {
-      "description": "The source of each resolved setting, as the resolved-configuration printout writes it: a key is a setting's dotted path (target.kind, severity.DS1501) and a value is default, or repository, central or flag followed by a colon, a space and the file or flag that supplied the value. Accepted on input so that a printed resolved configuration reads back as a repository configuration, and ignored by resolution, so its presence in any source changes no resolved value.",
+      "description": "The source of each resolved setting, as the resolved-configuration printout writes it: a key is a setting's dotted path (target.kind, severity.DS1501) and a value is default, or repository, central or flag followed by a colon, a space and the file or flag that supplied the value. Accepted on input so that a printed resolved configuration reads back as a repository configuration, or as a central one where its provider list names a command of the caller's own, and ignored by resolution, so its presence in any source changes no resolved value.",
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {

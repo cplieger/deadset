@@ -853,6 +853,31 @@ func scriptedAnalyzer(t *testing.T, dir, analyze string) string {
 	return command
 }
 
+// Every verb that reads a repository configuration refuses one naming a
+// command of its own, and starts nothing.
+func TestARepositoryConfigurationStartsNoCommandOfItsOwn(t *testing.T) {
+	t.Parallel()
+
+	for _, verb := range []string{"analyze", "print-config", "print-languages"} {
+		t.Run(verb, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			started := filepath.Join(dir, "started")
+			own := scriptedAnalyzer(t, dir, ": > '"+started+"'")
+			target, _ := goTarget(t, []provider{{Name: "deadset-go", Command: own, Languages: []string{"go"}}}, "")
+
+			var stdout, stderr bytes.Buffer
+			if code := invoke([]string{verb, "--target=" + target}, &stdout, &stderr); code != vocab.ExitUsage {
+				t.Errorf("%s = %d, want %d\nstderr: %s", verb, code, vocab.ExitUsage, stderr.String())
+			}
+			if _, err := os.Stat(started); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("%s started the command the repository names (stat = %v)", verb, err)
+			}
+		})
+	}
+}
+
 // The one run through analyzer processes: every file of the evidence keyed by
 // each entry's name, the merged report naming each analyzer's digest, its
 // lines printed with the summary and the remediation, the merged verdict as
