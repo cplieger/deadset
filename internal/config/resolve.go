@@ -81,9 +81,6 @@ func Resolve(in *Inputs) (*Resolved, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkCommands(sources); err != nil {
-		return nil, err
-	}
 	r := &Resolved{
 		values:     map[vocab.Key]json.RawMessage{},
 		keyed:      map[vocab.Key]map[string]json.RawMessage{},
@@ -139,7 +136,7 @@ func readSources(in *Inputs) ([]source, error) {
 		s.values = suppliedBy(held.document.Data)
 		sources = append(sources, s)
 	}
-	return sources, nil
+	return sources, checkCommands(sources)
 }
 
 // nested is the document holding one value at its key's dotted path.
