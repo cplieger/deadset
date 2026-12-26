@@ -19,7 +19,6 @@ type schemaKey struct {
 	PatternProps     map[string]json.RawMessage `json:"patternProperties"`
 	Default          json.RawMessage            `json:"default"`
 	Owner            string                     `json:"x-owner"`
-	Pattern          string                     `json:"pattern"`
 	Setting          bool                       `json:"x-setting"`
 	IgnoredByResolve bool                       `json:"x-ignored-by-resolution"`
 }
