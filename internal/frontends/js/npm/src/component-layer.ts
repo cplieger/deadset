@@ -77,7 +77,7 @@ export function configurationMembers(file: SourceFile):
     ) {
       return [member.name.text, member.initializer] as const;
     }
-    const line = file.text.slice(0, member.getStart()).split("\n").length;
+    const line = file.text.slice(0, member.getStart()).split(/\r\n|\r|\n/u).length;
     throw new Error(`line ${String(line)} holds something other than a name and its value`);
   });
   return { object, members };
@@ -107,7 +107,7 @@ export function withContentMappers(
     (edited, [, held]) =>
       edited.slice(0, held.getStart()) +
       value +
-      edited.slice(held.getStart(), held.end).replace(/[^\n]+/gu, "") +
+      edited.slice(held.getStart(), held.end).replace(/[^\r\n]+/gu, "") +
       edited.slice(held.end),
     text,
   );

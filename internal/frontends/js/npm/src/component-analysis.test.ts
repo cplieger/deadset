@@ -254,7 +254,7 @@ describe("content mappers a configuration declares", () => {
       name,
       version: "0.0.0",
       typescript: {
-        contentMapper: { exec: ["/bin/sh", "-c", `touch ${join(root, `ran-${name}`)}; exit 1`] },
+        contentMapper: { exec: ["/bin/sh", "-c", `touch '${join(root, `ran-${name}`)}'; exit 1`] },
       },
     });
 
@@ -382,59 +382,71 @@ describe("content mappers a configuration declares", () => {
     expect(analyzed.err).toContain("the derived configuration tsconfig.json was not built");
   });
 
+  const READ = "DS1602 src/main.ts:1:1-3 src/main.ts";
   it.each([
-    ["inside the target", "./other", "app/other/tsconfig.json"],
-    ["under a name discovery does not look for", "./other/build.json", "app/other/build.json"],
-    ["outside the target", "../other", "other/tsconfig.json"],
-    ["in an array", "./other", "app/other/tsconfig.json", (text: string) => `[${text}]`],
+    ["inside the target", "./other", "app/other/tsconfig.json", READ],
+    [
+      "under a name discovery does not look for",
+      "./other/build.json",
+      "app/other/build.json",
+      READ,
+    ],
+    ["outside the target", "../other", "other/tsconfig.json", READ],
     [
       "in the place of this analyzer's own mapper",
       "./node_modules/deadset-ts-component-files",
       "app/node_modules/deadset-ts-component-files/tsconfig.json",
+      READ,
     ],
-  ])(
-    "never run for a referenced configuration %s",
-    (_, reference, path, written = (text: string) => text) => {
-      const base = mkdtempSync(join(tmpdir(), "deadset-ts-referenced-mappers-"));
-      const other = join(path, "..");
-      const options = { strict: true, module: "NodeNext", moduleResolution: "nodenext" };
-      const marker = join(base, "ran");
-      const manifest = JSON.stringify({
-        name: "own",
-        version: "0.0.0",
-        typescript: { contentMapper: { exec: ["/bin/sh", "-c", `touch ${marker}; exit 1`] } },
-      });
-      const files: Record<string, string> = {
-        "app/deadset.json": JSON.stringify({ target: { kind: "application" } }),
-        "app/package.json": '{ "name": "app", "private": true, "type": "module" }\n',
-        "app/tsconfig.json": JSON.stringify({
-          compilerOptions: { ...options, noEmit: true },
-          include: ["src"],
-          references: [{ path: reference }],
+    [
+      "in an array",
+      "./other",
+      "app/other/tsconfig.json",
+      "tsconfig.json cannot be read as a compiler configuration: other/tsconfig.json: it holds",
+      (text: string) => `[${text}]`,
+    ],
+  ])("never run for a referenced configuration %s", (...row) => {
+    const [, reference, path, answer, written = (text: string) => text] = row;
+    const base = mkdtempSync(join(tmpdir(), "deadset-ts-referenced-mappers-"));
+    const other = join(path, "..");
+    const options = { strict: true, module: "NodeNext", moduleResolution: "nodenext" };
+    const marker = join(base, "ran");
+    const manifest = JSON.stringify({
+      name: "own",
+      version: "0.0.0",
+      typescript: { contentMapper: { exec: ["/bin/sh", "-c", `touch '${marker}'; exit 1`] } },
+    });
+    const files: Record<string, string> = {
+      "app/deadset.json": JSON.stringify({ target: { kind: "application" } }),
+      "app/package.json": '{ "name": "app", "private": true, "type": "module" }\n',
+      "app/tsconfig.json": JSON.stringify({
+        compilerOptions: { ...options, noEmit: true },
+        include: ["src"],
+        references: [{ path: reference }],
+      }),
+      "app/src/main.ts": `import A from "./A.vue";\nimport B from "../${reference.replace(/\/build\.json$/u, "")}/B.vue";\nconsole.log(A, B);\n`,
+      "app/src/A.vue": '<script lang="ts">\nexport default {};\n</script>\n',
+      [`${other}/B.vue`]: '<script lang="ts">\nexport default {};\n</script>\n',
+      [path]: written(
+        JSON.stringify({
+          contentMappers: [{ package: "own", extensions: [".vue"] }],
+          compilerOptions: { ...options, composite: true, outDir: "out" },
+          include: ["*.vue"],
         }),
-        "app/src/main.ts": `import A from "./A.vue";\nimport B from "../${reference.replace(/\/build\.json$/u, "")}/B.vue";\nconsole.log(A, B);\n`,
-        "app/src/A.vue": '<script lang="ts">\nexport default {};\n</script>\n',
-        [`${other}/B.vue`]: '<script lang="ts">\nexport default {};\n</script>\n',
-        [path]: written(
-          JSON.stringify({
-            contentMappers: [{ package: "own", extensions: [".vue"] }],
-            compilerOptions: { ...options, composite: true, outDir: "out" },
-            include: ["*.vue"],
-          }),
-        ),
-        [`${other}/node_modules/own/package.json`]: manifest,
-        [`${other}/package.json`]: manifest,
-      };
-      for (const [file, text] of Object.entries(files)) {
-        mkdirSync(join(base, file, ".."), { recursive: true });
-        writeFileSync(join(base, file), text);
-      }
-      analyze(undefined, join(base, "app"), base);
-      const started = existsSync(marker);
-      rmSync(base, { recursive: true, force: true });
-      expect(started).toBe(false);
-    },
-  );
+      ),
+      [`${other}/node_modules/own/package.json`]: manifest,
+      [`${other}/package.json`]: manifest,
+    };
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(base, file, ".."), { recursive: true });
+      writeFileSync(join(base, file), text);
+    }
+    const analyzed = analyze(undefined, join(base, "app"), base);
+    const started = existsSync(marker);
+    rmSync(base, { recursive: true, force: true });
+    expect(started).toBe(false);
+    expect([...analyzed.findings, analyzed.err].join("\n")).toContain(answer);
+  });
 
   it("never run, and the project is read with no mapper where the extension list is empty", () => {
     const analyzed = analyze(

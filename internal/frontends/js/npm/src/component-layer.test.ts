@@ -103,7 +103,10 @@ describe("the component layer", () => {
   });
 
   it("names the line of a member it refuses", () => {
-    expect(() => edited('{\n  "a": 1,\n  ["contentMappers"]: []\n}')).toThrow("line 3 holds");
+    for (const end of ["\n", "\r\n", "\r"]) {
+      const text = ["{", '  "a": 1,', '  ["contentMappers"]: []', "}"].join(end);
+      expect(() => edited(text)).toThrow("line 3 holds");
+    }
   });
 
   it("refuses a configuration the compiler could read another member out of", () => {
