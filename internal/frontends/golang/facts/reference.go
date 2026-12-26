@@ -227,8 +227,6 @@ func References(r *load.Result, rs *resolve.Resolver, symbols []inventory.Symbol
 // declaration referencing it, the kind and the rule: a total order, because one
 // identifier never references one symbol twice from one declaration, and a line
 // directive can render two sites at one position but never write them at one byte.
-//
-//nolint:gocritic // slices.SortFunc fixes a comparator's parameters to values.
 func byUse(a, b Reference) int {
 	if c := strings.Compare(a.Consumer, b.Consumer); c != 0 {
 		return c

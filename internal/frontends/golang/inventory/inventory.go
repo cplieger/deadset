@@ -218,8 +218,6 @@ func (inv *Inventory) Positions() *Positions { return inv.pos }
 // BySite orders two symbols by rendered position, then by reference, then by
 // identifier, which no two symbols share, where a line directive renders two at
 // one position.
-//
-//nolint:gocritic // slices.SortFunc fixes a comparator's parameters to values.
 func BySite(a, b Symbol) int {
 	if c := ByPosition(a.Pos, b.Pos); c != 0 {
 		return c
