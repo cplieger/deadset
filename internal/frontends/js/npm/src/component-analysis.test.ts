@@ -330,6 +330,38 @@ describe("content mappers a configuration declares", () => {
     ]);
   });
 
+  /** The run over the project whose root configuration declares its mappers under `name`. */
+  const declaredUnder = (name: string): Analyzed => {
+    const configuration = join(root, "tsconfig.json");
+    const declared = readFileSync(configuration, "utf8");
+    writeFileSync(
+      configuration,
+      declared.replace('"contentMappers":', () => name),
+    );
+    try {
+      return analyze(undefined, root, reports);
+    } finally {
+      writeFileSync(configuration, declared);
+    }
+  };
+
+  it.each([
+    ["a second time", '"contentMappers":[],"contentMappers":'],
+    ["with an escape in its name", '"content\\u004dappers":'],
+  ])("never run where the configuration declares them %s", (_, name) => {
+    const analyzed = declaredUnder(name);
+    expect(ran()).toEqual([]);
+    expect(analyzed.findings).toEqual(analyze(undefined, root, reports).findings);
+  });
+
+  it("never run where the configuration declares them under a computed name, which leaves it out", () => {
+    const analyzed = declaredUnder('["contentMappers"]:');
+    expect(ran()).toEqual([]);
+    expect(analyzed.err).toContain(
+      "tsconfig.json was not built and is not analyzed: its root object holds",
+    );
+  });
+
   it("never run, and the project is read with no mapper where the extension list is empty", () => {
     const analyzed = analyze(
       '{"target":{"kind":"application"},"ts":{"component_extensions":[]}}\n',

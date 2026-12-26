@@ -3,7 +3,6 @@ import type {
   APIRequestGenerator,
   CreateSnapshotProgramParams,
   Diagnostic,
-  DocumentIdentifier,
   ModuleResolutionEntry,
   ModuleResolver,
   NodeHandle,
@@ -14,7 +13,7 @@ import type {
   TimingInfo,
 } from "@typescript/native/sync";
 import type { Node, SourceFile, StringLiteralLikeNode } from "@typescript/native/ast";
-import { componentLayer, mapperManifest } from "./component-layer.ts";
+import { componentLayer, configurationMembers, mapperManifest } from "./component-layer.ts";
 import type { Host, TemporaryDirectory } from "./host.ts";
 import { joinPath } from "./paths.ts";
 import {
@@ -38,7 +37,7 @@ export interface Engine {
    * be read. The result is spelled through the client's own signature: the type the
    * compiler package returns here is not one of its exported names.
    */
-  parseConfigFile(file: DocumentIdentifier): ReturnType<API["parseConfigFile"]>;
+  parseConfigFile(file: string): ReturnType<API["parseConfigFile"]>;
   /** Resolves one configuration's JSON as if `configFile` held it, which no file need. */
   parseConfigJson(json: unknown, configFile: string): ReturnType<API["parseConfigFile"]>;
   /**
@@ -145,8 +144,30 @@ export function openEngine(options: EngineOptions): Engine {
   });
   let closed = false;
   const parsed = new Map<string, { readonly text: string; readonly file: SourceFile }>();
+  const parseSourceFile = (fileName: string, text: string): SourceFile => {
+    // Every project of a run reads the same files outside its program, so one parse serves all.
+    const known = parsed.get(fileName);
+    if (known?.text === text) {
+      return known.file;
+    }
+    const retained = api.createSourceFile(fileName, text);
+    try {
+      parsed.set(fileName, { text, file: retained.sourceFile });
+      return retained.sourceFile;
+    } finally {
+      retained.dispose();
+    }
+  };
+  // A configuration may have any name, and the parser reads JSON only under this extension.
+  const parseConfiguration = (text: string): SourceFile =>
+    parseSourceFile("/configuration.json", text);
   return {
-    parseConfigFile: (file) => api.parseConfigFile(file),
+    parseConfigFile: (file) => {
+      if (components !== undefined) {
+        configurationMembers(parseConfiguration(components.host.readFile(file)));
+      }
+      return api.parseConfigFile(file);
+    },
     parseConfigJson: (json, configFile) =>
       api.parseJsonConfigFileContent(json, { configFileName: configFile }),
     createSnapshot: (openProjects, createPrograms, configurations = new Map()) =>
@@ -164,6 +185,7 @@ export function openEngine(options: EngineOptions): Engine {
                 mapper === undefined
                   ? undefined
                   : { extensions: components.extensions, packageDirectory: mapper.path },
+                parseConfiguration,
                 configurations,
               ),
             }),
@@ -175,20 +197,7 @@ export function openEngine(options: EngineOptions): Engine {
       api.createModuleResolver(options, {
         moduleResolutions: { fallback: "resolve", entries: [...entries] },
       }),
-    parseSourceFile: (fileName, text) => {
-      // Every project of a run reads the same files outside its program, so one parse serves all.
-      const known = parsed.get(fileName);
-      if (known?.text === text) {
-        return known.file;
-      }
-      const retained = api.createSourceFile(fileName, text);
-      try {
-        parsed.set(fileName, { text, file: retained.sourceFile });
-        return retained.sourceFile;
-      } finally {
-        retained.dispose();
-      }
-    },
+    parseSourceFile,
     batch: <T>(questions: readonly APIRequestGenerator<T>[]) =>
       api.batch<readonly APIRequestGenerator<T>[]>(...questions),
     ask: (_accessor, _locations, question) => question(),
