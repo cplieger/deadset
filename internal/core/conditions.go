@@ -229,11 +229,18 @@ func (r *Result) Findings() []Finding {
 	r.testsOfDeadCode(out)
 	r.narrowingYields(out)
 	heads := r.fold(out)
+	// A finding no report holds lowers no other's confidence.
+	aside := make([]bool, len(out))
+	for i := range out {
+		if f := &out[i]; f.UnseenReader {
+			aside[i], f.Published = f.Published, false
+		}
+	}
 	r.confidence(out)
 	r.capTestRead(out, refs)
 	for i := range out {
-		if out[i].UnseenReader {
-			out[i].Class, out[i].Confidence = vocab.Possible, vocab.Possible
+		if f := &out[i]; f.UnseenReader {
+			f.Published, f.Class, f.Confidence = aside[i], vocab.Possible, vocab.Possible
 		}
 	}
 	for i, h := range heads {

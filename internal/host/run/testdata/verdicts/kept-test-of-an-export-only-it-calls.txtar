@@ -1,0 +1,65 @@
+A test of an exported function only it calls, with an ignore entry for the test.
+The entry keeps the test and what only the test needs. The test stays test code,
+so the function is not reported as an export its own package alone uses.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1103",
+   "symbol": "go://example.com/app/internal/side#TestReset",
+   "path": "internal/side/side_test.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/side"
+
+func main() { side.Start() }
+-- target/internal/side/side.go --
+package side
+
+func Start() {}
+
+func Reset() {}
+-- target/internal/side/side_test.go --
+package side
+
+import "testing"
+
+func TestReset(t *testing.T) { Reset() }

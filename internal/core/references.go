@@ -37,7 +37,10 @@ type refIndex struct {
 	// held is every node a live reference, a root or a record reaches itself,
 	// rather than another declaration of its public ref.
 	held map[int]bool
-	uses []refUses
+	// written is every declaration production code writes itself, whatever it
+	// shares its references with: a write-only finding names the writes.
+	written map[declaration]bool
+	uses    []refUses
 }
 
 type declaration struct {
@@ -81,6 +84,9 @@ func (r *Result) references() *refIndex {
 		if src < r.nreal {
 			by = r.readerOf(src, to, dead, tested)
 		}
+		if by != testCode && r.c.edges[r.csrAttr[i]].use == graph.UseWrite {
+			x.written[declaration{r.refOf[to], r.writtenAt(to)}] = true
+		}
 		r.countReference(&x.uses[at], src, i, by)
 	})
 	r.countConsumers(x)
@@ -92,7 +98,7 @@ func (r *Result) references() *refIndex {
 // reference another platform's declaration takes counts where one declaration
 // references both ([Result.joinShared]).
 func (r *Result) judged() *refIndex {
-	x := &refIndex{decls: map[declaration]int{}, unseen: map[int]bool{}, held: map[int]bool{}}
+	x := &refIndex{decls: map[declaration]int{}, unseen: map[int]bool{}, held: map[int]bool{}, written: map[declaration]bool{}}
 	refs := map[int]bool{}
 	for i := range r.c.cands {
 		if k := &r.c.cands[i]; r.byReferences(k) {
@@ -295,7 +301,7 @@ func (r *Result) uncountedReaders() (dead, tested []bool) {
 func (r *Result) referencePredicate(k *cand, p *graph.Predicate, x *refIndex) bool {
 	u := x.of(r, k.node)
 	if p.Op == graph.OpHasUse {
-		return u.writes > 0 && (u.deadReads == 0 || u.liveWrites > 0)
+		return x.written[declaration{r.refOf[k.node], r.writtenAt(k.node)}] && (u.deadReads == 0 || u.liveWrites > 0)
 	}
 	if x.unseen[r.refOf[k.node]] || r.asked(k.node, tierExemption) {
 		return false

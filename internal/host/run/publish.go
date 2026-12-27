@@ -33,7 +33,7 @@ func (s *solved) publish() (*report.Report, []vocab.Subject, []Unlisted, error) 
 	records, would := suppress.FromCore(s.res, s.found, s.withheld, s.external)
 	ledger := suppress.Decide(records, would, &suppress.Dials{Allows: func(code vocab.Code) bool { return s.allows(string(code)) }, Held: s.res.Held, Rooted: s.dials.Gated, Unread: s.res.Unread})
 	inEffect, reasons := suppress.Counts(records, ledger)
-	byRecord := s.withheldByRecords()
+	byRecord := suppress.ByRecords(s.found)
 	comps := s.res.Components(s.found)
 	a := &assembly{s: s, comps: comps, ids: map[int]string{}}
 	var unlisted []Unlisted
@@ -77,29 +77,6 @@ func (s *solved) publish() (*report.Report, []vocab.Subject, []Unlisted, error) 
 	reporters := &s.req.Resolved.Config.Reporters
 	failing := publish.Finish(r, reporters.FailOn, reporters.MaxFindings, reporters.BySize)
 	return r, failing, unlisted, nil
-}
-
-// withheldByRecords is whether a record withholds each finding: the marked
-// view withholds it, or a record withholds a root of its component that no
-// other finding about that root stands for, which withholds what falls with
-// it.
-func (s *solved) withheldByRecords() func(i int) bool {
-	standing := map[int]bool{}
-	for i := range s.found {
-		if f := &s.found[i]; f.Marked {
-			standing[f.Node] = true
-		}
-	}
-	held := map[int]bool{}
-	for i := range s.found {
-		if f := &s.found[i]; f.Published && f.Root && f.Component >= 0 && !f.Marked && !standing[f.Node] {
-			held[f.Component] = true
-		}
-	}
-	return func(i int) bool {
-		f := &s.found[i]
-		return !f.Marked || (f.Component >= 0 && held[f.Component])
-	}
 }
 
 // prefix is the target root relative to the directory the plan names, which

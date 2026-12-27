@@ -34,8 +34,8 @@ type Rounds struct {
 func (rs *Rounds) Rows() ([]Recorded, error) { return fixpoint(rs.round) }
 
 // round solves a copy of the core with the rows read so far. It records
-// every finding the marked view publishes and no dial withholds, whose
-// subject a row can name, and reports its stale rows.
+// every finding the report would hold, whose subject a row can name, and
+// reports its stale rows.
 func (rs *Rounds) round(read []Recorded) (recorded, stale []Recorded, err error) {
 	c := rs.Core.Clone()
 	external := slices.Clone(rs.Ignore)
@@ -51,9 +51,9 @@ func (rs *Rounds) round(read []Recorded) (recorded, stale []Recorded, err error)
 		return nil, nil, err
 	}
 	found := res.Findings()
-	withheld := rs.Withhold(res, found)
+	withheld, byRecord := rs.Withhold(res, found), ByRecords(found)
 	for i := range found {
-		if f := &found[i]; f.Marked && !f.Folded && withheld[i] == "" && names(vocab.Code(f.Code).Subject(), Baseline) {
+		if f := &found[i]; !byRecord(i) && !f.Folded && withheld[i] == "" && names(vocab.Code(f.Code).Subject(), Baseline) {
 			recorded = append(recorded, Recorded{Code: vocab.Code(f.Code), Symbol: cmp.Or(res.PartRef(f.Candidate), f.Ref.Value), Path: f.Path})
 		}
 	}
@@ -66,6 +66,28 @@ func (rs *Rounds) round(read []Recorded) (recorded, stale []Recorded, err error)
 		}
 	}
 	return recorded, stale, nil
+}
+
+// ByRecords is whether a record withholds each finding: the marked view
+// withholds it, or a record withholds a root of its component that no other
+// finding about that root stands for, which withholds what falls with it.
+func ByRecords(found []core.Finding) func(i int) bool {
+	standing := map[int]bool{}
+	for i := range found {
+		if f := &found[i]; f.Marked {
+			standing[f.Node] = true
+		}
+	}
+	held := map[int]bool{}
+	for i := range found {
+		if f := &found[i]; f.Published && f.Root && f.Component >= 0 && !f.Marked && !standing[f.Node] {
+			held[f.Component] = true
+		}
+	}
+	return func(i int) bool {
+		f := &found[i]
+		return !f.Marked || (f.Component >= 0 && held[f.Component])
+	}
 }
 
 // OutOfScope is every row of a baseline the run does not read, a scheme no
