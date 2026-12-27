@@ -1,6 +1,6 @@
-# v2.0.0-dev.67
+# One analysis over one graph
 
-## One analysis over one graph
+## What changes
 
 - deadset reads every language of a run into one graph and decides liveness, confidence and components in one pass over it. The Go and Protocol Buffers front ends run in the `deadset` process. JavaScript and TypeScript are read by the `deadset-ts` worker, which deadset looks up on `PATH` and starts in the target root with a clean environment; the worker sends its graph back to the host and decides nothing itself. A declaration that one language uses and another declares, such as a generated Go type and its schema field, is decided once, in the same component.
 - `deadset-go` is gone, and the `deadset-ts` command is no longer run by hand: it takes no arguments and speaks only to the host. `@cplieger/deadset-ts` has no library API (no `exports` map, no `jsr.json`). The run classes `missing-analyzer` and `unadmitted-analyzer` are replaced by `missing-frontend` (the worker is not found or does not start) and `frontend-version` (the worker is of another build than the host; the line names both builds and the install command). A worker that fails for a cause deadset has no class for ends the run with `run failure: frontend-failed`.
@@ -25,13 +25,21 @@
 
 - `--template` and `--central` are read only from a regular file of at most 16 MiB (16,777,216 bytes): a named pipe, a device or a larger file ends the run with exit code 2 before any analysis, where a template was read whole however large and a named pipe with no writer stalled the run.
 - Checking a JSON document against its schema (`deadset.json`, the other configuration files and the reports deadset reads) takes time and memory in proportion to the document. Before, each value under a member named with a long string copied that name, so a 259 KiB file of one 64 KiB member name over 50,000 list items took 3.4 GiB and about 4 seconds to read; it now takes about 5 MiB.
+- No file of the target fills the memory: a Go source or schema file larger than 128 MiB ends the run with exit code 3 and `run failure: unreadable-source`, naming the file, and a `package.json` larger than 16 MiB names no package.
+- A machine that refuses deadset a file or a process it needs ends the run with exit code 3 and `run failure: unreadable-source`, in the graph's own reads too, so a loaded machine never changes what is reported.
+- `deadset.json` can name no program: the run starts none a repository names, whatever `providers.analyzers` holds.
 - A Go package that only its own tests use stays test-support code when one of its files does not type-check. Before, the declaration the type error skipped made the package production code, so the functions its tests call were reported as exports only tests reference (DS1102) and its tests as tests of dead code (DS1103).
 - With `analysis.generated_files: include`, a finding about a declaration of a generated file carries fixability `none` in every language.
 - An ignore or baseline record of a code its mechanism cannot name binds nothing, and the stale message of such a record in Go and Protocol Buffers says "which no suppression can name", as TypeScript's did.
 
 ## What deadset publishes differently
 
-Measured against deadset v2.0.0-dev.59 with deadset-go v2.0.0-dev.66 and deadset-ts 8.0.0-dev.34, run the way the cplieger CI workflow runs them, and against v2.0.0-dev.62, over the conformance corpus and these repositories, in the default settings, at `analysis.min_confidence: possible` and at `reporters.max_findings: 1`. The comparison leaves out what names the build (`generated_at`, versions, digests) and the report members this release removes, listed above. No finding is added and no confidence rises.
+The differences below are those known so far against deadset v2.0.0-dev.59 with deadset-go v2.0.0-dev.66 and deadset-ts 8.0.0-dev.34. The full comparison over the conformance corpus and other repositories follows in a later release.
+
+### Findings that were wrong
+
+- Go, DS1403: a result a package below `testdata` or `node_modules`, or a loaded consumer, reads is read. Before, a function whose only reader was such a package was reported as having a result every caller drops.
+- Go, DS1101: a method a type assertion finds on a value a test file converts to another interface is used.
 
 ### Findings no longer reported, or reported at a lower confidence
 

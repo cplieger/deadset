@@ -2,11 +2,14 @@ package schema
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 
+	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
+	"github.com/cplieger/go/filesafe"
 )
 
 // FrontEnd is the Protocol Buffers front end as the host runs it, in process.
@@ -37,6 +40,9 @@ func (*FrontEnd) Analyze(ctx context.Context, in *frontend.Input, out graph.Sink
 		return err
 	}
 	result, err := readTarget(ctx, &readInput{Target: root, Settings: settings, Analyzed: in.Languages})
+	if errors.Is(err, filesafe.ErrFileTooLarge) {
+		return failure.New(vocab.RunUnreadableSource, "a source is larger than a run reads, so the run ends rather than answer without it: "+err.Error())
+	}
 	if err != nil {
 		return err
 	}

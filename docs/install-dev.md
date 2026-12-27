@@ -9,7 +9,7 @@ A dev tag that carries this page is one pair: the `deadset` host, which analyzes
 Set `tag` to the dev tag, then build the worker from a clone of the tag, install it, and install the host of the same tag:
 
 ```sh
-tag=v2.0.0-dev.67 # the dev tag to install
+tag=v<version> # the dev tag to install
 git clone --depth 1 --branch "$tag" https://github.com/cplieger/deadset.git deadset-src
 cd deadset-src/internal/frontends/js/npm
 npm ci

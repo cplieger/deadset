@@ -54,6 +54,7 @@ var fixes = map[string]string{
 	vocab.RunFrontendVersion:      "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
 	vocab.RunFrontendFailed:       "reinstall deadset and its worker, and report the fault to the maintainers where a reinstalled pair fails the same way",
 	vocab.RunInterruptedRun:       "run it again without interrupting it",
+	vocab.RunUnreadableSource:     "split the file, or leave it out of the target",
 	vocab.RunProductFault:         "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",
 }
 

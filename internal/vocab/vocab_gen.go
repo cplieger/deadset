@@ -830,7 +830,7 @@ var runClasses = []RunClass{
 	{Name: RunFrontendFailed, Products: []string{"deadset"}},
 	{Name: RunBaselineConflict, Products: []string{"deadset"}},
 	{Name: RunInterruptedRun, Products: []string{"deadset", "deadset-go"}},
-	{Name: RunUnreadableSource, Products: []string{"deadset-go"}},
+	{Name: RunUnreadableSource, Products: []string{"deadset", "deadset-go"}},
 	{Name: RunProductFault, Products: []string{"deadset", "deadset-go", "deadset-ts"}},
 }
 
