@@ -1,0 +1,63 @@
+A deprecated function only its test calls has no production reference, so it is
+reported as deprecated and unused. Once its row keeps it, only its own package
+uses the export.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1103 go://example.com/app/internal/side#TestOld certain internal/side/side_test.go:5",
+   "DS1104 go://example.com/app/internal/side#Old certain internal/side/side.go:8"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1104 go://example.com/app/internal/side#Old internal/side/side.go",
+  "DS1103 go://example.com/app/internal/side#TestOld internal/side/side_test.go",
+  "DS1501 go://example.com/app/internal/side#Old internal/side/side.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/side"
+
+func main() { side.Start() }
+-- target/internal/side/side.go --
+package side
+
+func Start() {}
+
+// Old is old.
+//
+// Deprecated: use Start.
+func Old() {}
+-- target/internal/side/side_test.go --
+package side
+
+import "testing"
+
+func TestOld(t *testing.T) { Old() }

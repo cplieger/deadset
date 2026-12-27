@@ -152,13 +152,19 @@ func (r *Result) testsOwn(k *cand, own []bool) bool {
 // use in a unit, a Go package or a TypeScript file, that no production
 // declaration of reaches and none of whose declarations is exposed to
 // outside programs, and each node of the subgraph a declaration of the set
-// reaches. A file's own node and its import bindings are no declaration of
+// reaches or holds as its container. A file's own node and its import bindings are no declaration of
 // it, and what a file holds is not reached through it; what its top-level
 // code references, an edge with a use, is.
 func (r *Result) testUsed(sg subgraph) []bool {
 	reached := r.reachedUnits()
 	own := make([]bool, r.n())
 	var queue []int
+	held := map[int][]int{}
+	for i := range r.nreal {
+		if o := r.ownerOf(i); o >= 0 && sg.in[i] && r.declaration(o) {
+			held[o] = append(held[o], i)
+		}
+	}
 	for i := range r.n() {
 		if sg.in[i] && !r.Test(i) && r.tier[i*nfacts+factTest] <= tierExemption && !reached[unitOf(r.Ref(i).Value)] {
 			own[i] = true
@@ -168,7 +174,7 @@ func (r *Result) testUsed(sg subgraph) []bool {
 	for len(queue) > 0 {
 		i := queue[0]
 		queue = queue[1:]
-		for _, t := range r.testUsedNext(i) {
+		for _, t := range slices.Concat(r.testUsedNext(i), held[i]) {
 			if sg.in[t] && !r.Test(t) && !own[t] {
 				own[t] = true
 				queue = append(queue, t)
@@ -242,14 +248,22 @@ func (r *Result) reachesUnit(n int) bool {
 // seedOf is the reason of the seed fact item x's predecessor chain starts
 // at.
 func (r *Result) seedOf(x int) string {
+	if at, ok := r.seedAt(x); ok {
+		return r.c.str[r.seeds[at].reason].Value
+	}
+	return ""
+}
+
+// seedAt is the seed fact item x's predecessor chain starts at.
+func (r *Result) seedAt(x int) (int, bool) {
 	for range len(r.tier) {
 		p := r.pred[x]
 		if p < len(r.seeds) {
-			return r.c.str[r.seeds[p].reason].Value
+			return p, true
 		}
 		x = r.predItem[x]
 	}
-	return ""
+	return 0, false
 }
 
 // declaration reports whether node n is a declaration: its kind is one

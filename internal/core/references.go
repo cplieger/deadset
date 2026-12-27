@@ -13,15 +13,15 @@ import (
 type refUses struct {
 	dropped map[uint32]int
 	sites   []int // every reference, per use
-	// reads and writes leave out what test code does to production code.
+	// reads and liveWrites leave out what test code does to production code.
 	// deadReads are the reads of unreferenced dead readers, which are no
 	// reads, and liveWrites the writes of any other writer.
 	// testReads is what test code reads of production code.
-	reads, deadReads   int
-	testReads          int
-	writes, liveWrites int
-	outside            int
-	outsideModule      int
+	reads, deadReads int
+	testReads        int
+	liveWrites       int
+	outside          int
+	outsideModule    int
 }
 
 // refIndex is the references of every declaration a candidate judged by
@@ -34,9 +34,9 @@ type refIndex struct {
 	// an exemption or a convention holds. A record's hold and a configured
 	// root say that a declaration stays, not that anything reads it.
 	unseen map[int]bool
-	// held is every node a live reference, a root or a record reaches itself,
-	// rather than another declaration of its public ref.
-	held map[int]bool
+	// held is every declaration a live reference, a root or a record reaches
+	// itself in some configuration, rather than another one of its public ref.
+	held map[declaration]bool
 	// written is every declaration production code writes itself, whatever it
 	// shares its references with: a write-only finding names the writes.
 	written map[declaration]bool
@@ -71,7 +71,7 @@ func (r *Result) references() *refIndex {
 	}
 	for i := range r.seeds {
 		s := &r.seeds[i]
-		x.held[s.node] = true
+		x.held[declaration{r.refOf[s.node], r.writtenAt(s.node)}] = true
 		if s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierExemption && s.node < r.nreal {
 			x.unseen[r.refOf[s.node]] = true
 		}
@@ -80,12 +80,13 @@ func (r *Result) references() *refIndex {
 	dead, tested := r.uncountedReaders()
 	r.eachReference(x, func(src, i, at int) {
 		to, by := r.csrTo[i], productionReader
-		x.held[to] = x.held[to] || r.fired(src, i, tierMark)
+		d := declaration{r.refOf[to], r.writtenAt(to)}
+		x.held[d] = x.held[d] || r.fired(src, i, tierMark)
 		if src < r.nreal {
 			by = r.readerOf(src, to, dead, tested)
 		}
 		if by != testCode && r.c.edges[r.csrAttr[i]].use == graph.UseWrite {
-			x.written[declaration{r.refOf[to], r.writtenAt(to)}] = true
+			x.written[d] = true
 		}
 		r.countReference(&x.uses[at], src, i, by)
 	})
@@ -98,7 +99,7 @@ func (r *Result) references() *refIndex {
 // reference another platform's declaration takes counts where one declaration
 // references both ([Result.joinShared]).
 func (r *Result) judged() *refIndex {
-	x := &refIndex{decls: map[declaration]int{}, unseen: map[int]bool{}, held: map[int]bool{}, written: map[declaration]bool{}}
+	x := &refIndex{decls: map[declaration]int{}, unseen: map[int]bool{}, held: map[declaration]bool{}, written: map[declaration]bool{}}
 	refs := map[int]bool{}
 	for i := range r.c.cands {
 		if k := &r.c.cands[i]; r.byReferences(k) {
@@ -266,18 +267,16 @@ func (u *refUses) count(use graph.Use, dead bool) {
 		u.deadReads++
 	case use != graph.UseWrite:
 		u.reads++
-	default:
-		u.writes++
-		if !dead {
-			u.liveWrites++
-		}
+	case !dead:
+		u.liveWrites++
 	}
 }
 
 // uncountedReaders is, per declared node, whether what it reads is not read,
 // because no production code references it and its own finding has the class
 // certain: dead is whether it is dead in the marked view, tested whether test
-// code alone uses it there. One found so at a weaker class may be live.
+// code alone uses it there, a kept test's too. One found so at a weaker class
+// may be live.
 func (r *Result) uncountedReaders() (dead, tested []bool) {
 	referenced, g3 := r.referenced(), r.exposure()
 	dead, tested = make([]bool, r.nreal), make([]bool, r.nreal)
@@ -290,7 +289,7 @@ func (r *Result) uncountedReaders() (dead, tested []bool) {
 		case graph.OpDead:
 			dead[k.node] = dead[k.node] || r.dead(k.node, tierMark) && r.classOf(k, g3) == vocab.Certain
 		case graph.OpTestOnly:
-			tested[k.node] = tested[k.node] || r.testOnly(k.node, tierMark) && r.classOf(k, g3) == vocab.Certain
+			tested[k.node] = tested[k.node] || (r.testOnly(k.node, tierMark) || r.keptByTest(k.node)) && r.classOf(k, g3) == vocab.Certain
 		}
 	}
 	return dead, tested
@@ -319,7 +318,24 @@ func (r *Result) referencePredicate(k *cand, p *graph.Predicate, x *refIndex) bo
 // usedInside reports whether node n is live in the marked view through a
 // reference of its own, one of production code where n is.
 func (r *Result) usedInside(n int, x *refIndex) bool {
-	return x.held[n] && !r.dead(n, tierMark) && (r.Test(n) || !r.testOnly(n, tierMark))
+	return x.held[declaration{r.refOf[n], r.writtenAt(n)}] && !r.dead(n, tierMark) && (r.Test(n) || !r.testOnly(n, tierMark))
+}
+
+// keptByTest reports whether every production fact node n holds starts at a
+// mark on test code: a kept test needs it and nothing else does.
+func (r *Result) keptByTest(n int) bool {
+	kept := false
+	for f := range nfacts {
+		if f == factTest || f == factWhole || r.tier[n*nfacts+f] > tierMark {
+			continue
+		}
+		at, ok := r.seedAt(n*nfacts + f)
+		if !ok || r.seeds[at].kind != seedMark || !r.Test(r.seeds[at].node) {
+			return false
+		}
+		kept = true
+	}
+	return kept
 }
 
 // inside reports whether no reference comes from outside the declaration's

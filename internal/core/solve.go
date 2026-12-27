@@ -444,12 +444,7 @@ func (r *Result) seed() {
 			continue
 		}
 		for _, n := range c.ints[m.nodesAt : m.nodesAt+m.nodesN] {
-			gives := marked
-			if r.Test(n) {
-				// What test code references is a test's, whoever keeps the test.
-				gives = 1 << factTest
-			}
-			r.addSeed(n, gives, tierMark, m.reason, seedMark, i)
+			r.addSeed(n, marked, tierMark, m.reason, seedMark, i)
 		}
 	}
 	r.lostReadings()

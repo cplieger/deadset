@@ -1,0 +1,62 @@
+A function dead code calls and one test calls, a test of dead code. The test falls
+with it, so the function is reported as unused and not as used by tests alone.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app/internal/side#helper certain internal/side/side.go:7",
+   "DS1101 go://example.com/app/internal/side#Old certain internal/side/side.go:5",
+   "DS1103 go://example.com/app/internal/side#TestHelper certain internal/side/side_test.go:5"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1101 go://example.com/app/internal/side#Old internal/side/side.go",
+  "DS1002 go://example.com/app/internal/side#helper internal/side/side.go",
+  "DS1103 go://example.com/app/internal/side#TestHelper internal/side/side_test.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/side"
+
+func main() { side.Start() }
+-- target/internal/side/side.go --
+package side
+
+func Start() {}
+
+func Old() { helper() }
+
+func helper() {}
+-- target/internal/side/side_test.go --
+package side
+
+import "testing"
+
+func TestHelper(t *testing.T) { helper() }

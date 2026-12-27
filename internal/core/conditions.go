@@ -212,7 +212,7 @@ func (r *Result) Findings() []Finding {
 			// What records keep live is counted before a record withholds the
 			// finding, so the one that does is in effect.
 			f.Published = r.holdsByReferences(k, refs, complete)
-			f.Marked = f.Published && !bound[i] && !r.fallsWithOwner(k)
+			f.Marked = f.Published && !bound[i] && !r.fallsWithOwner(k) && !r.keptByTest(k.node)
 			out[i] = f
 			continue
 		}
@@ -227,22 +227,13 @@ func (r *Result) Findings() []Finding {
 		out[i].TestOnly = r.testOnly(r.fate(n), tierMark)
 	}
 	r.testsOfDeadCode(out)
+	r.usedByDeadTests(out, referenced)
 	r.narrowingYields(out)
 	heads := r.fold(out)
-	// A finding no report holds lowers no other's confidence.
-	aside := make([]bool, len(out))
-	for i := range out {
-		if f := &out[i]; f.UnseenReader {
-			aside[i], f.Published = f.Published, false
-		}
-	}
+	restore := setAside(out)
 	r.confidence(out)
 	r.capTestRead(out, refs)
-	for i := range out {
-		if f := &out[i]; f.UnseenReader {
-			f.Published, f.Class, f.Confidence = aside[i], vocab.Possible, vocab.Possible
-		}
-	}
+	restore()
 	for i, h := range heads {
 		if h != i {
 			out[h].Class, out[h].Confidence = lower(out[h].Class, out[i].Class), lower(out[h].Confidence, out[i].Confidence)
@@ -250,6 +241,24 @@ func (r *Result) Findings() []Finding {
 		}
 	}
 	return out
+}
+
+// setAside takes each finding no report holds out of what lowers others'
+// confidence, until restore gives it back at the class possible.
+func setAside(out []Finding) (restore func()) {
+	published := make([]bool, len(out))
+	for i := range out {
+		if f := &out[i]; f.UnseenReader {
+			published[i], f.Published = f.Published, false
+		}
+	}
+	return func() {
+		for i := range out {
+			if f := &out[i]; f.UnseenReader {
+				f.Published, f.Class, f.Confidence = published[i], vocab.Possible, vocab.Possible
+			}
+		}
+	}
 }
 
 // counted is every ref a candidate's use predicate reads the counts of.
@@ -348,6 +357,51 @@ func (r *Result) testsOfDeadCode(out []Finding) {
 		f.Published = f.Published && !published[f.Node]
 		f.Marked = f.Marked && !marked[f.Node]
 	}
+}
+
+// usedByDeadTests moves a test-only finding to the code its declaration has
+// where nothing uses it: a deprecated one's always (kinds.json's DS1104), and
+// one's dead production code references, unless a test that is no test of dead
+// code references it too (DS1102), since the tests that do fall with it.
+func (r *Result) usedByDeadTests(out []Finding, referenced []bool) {
+	dead, ofDead := map[int]int{}, map[int]bool{}
+	for i := range out {
+		switch {
+		case out[i].Code == testOfDeadCode:
+			ofDead[out[i].Node] = ofDead[out[i].Node] || out[i].Published
+		case r.deadCode(i):
+			dead[out[i].Node] = i
+		}
+	}
+	kept := r.referencedByTests(ofDead)
+	for i := range out {
+		f := &out[i]
+		at, ok := dead[f.Node]
+		if !ok || !f.Published || f.Code != string(vocab.TestOnlyUse) {
+			continue
+		}
+		if out[at].Code != string(vocab.DeprecatedUnused) && (!referenced[f.Node] || kept[f.Node]) {
+			continue
+		}
+		out[at].Published, out[at].Marked = f.Published, f.Marked
+		f.Published, f.Marked = false, false
+	}
+}
+
+// referencedByTests is every node test code outside tests references.
+func (r *Result) referencedByTests(tests map[int]bool) []bool {
+	out := make([]bool, r.n())
+	for src := range r.nreal {
+		if !r.Test(src) || tests[src] {
+			continue
+		}
+		for k := r.csrOff[src]; k < r.csrOff[src+1]; k++ {
+			if e := &r.c.edges[r.csrAttr[k]]; !e.synthetic && e.use != "" {
+				out[r.csrTo[k]] = true
+			}
+		}
+	}
+	return out
 }
 
 // deadCode reports whether candidate i's condition is dead alone.
