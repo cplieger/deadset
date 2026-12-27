@@ -42,6 +42,10 @@ The differences below are those known so far against deadset v2.0.0-dev.59 with 
 - Go, DS1101: a method a type assertion finds on a value a test file converts to another interface is used.
 - Go, DS1301 and DS1403: a variable or a result two platforms declare is judged for both where one shared line writes, reads or drops it for both. Before, it was called deletable on one of them, which would have broken that line.
 
+### Findings that are new
+
+- Go, DS1103: a library's test that calls a method of an unexported type nothing exported hands out is a test of dead code when all it tests is dead (case `library-method-of-a-type-nobody-hands-out`). Before, such a method counted as published.
+
 ### Findings no longer reported, or reported at a lower confidence
 
 Each is held by a rule that keeps a declaration live where the earlier analyzers' separate passes could prove it dead, so it is never a wrong deletion; the finding the earlier releases gave was true.

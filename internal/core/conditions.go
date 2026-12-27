@@ -391,12 +391,12 @@ func (r *Result) usedByDeadTests(out []Finding) {
 }
 
 // referencedBy is every declaration production code references, and every one
-// test code outside tests does, each apart from what a declaration references
-// of its own.
+// test code outside tests does that a test reaches, each apart from what a
+// declaration references of its own.
 func (r *Result) referencedBy(tests map[int]bool) (byCode, byTests []bool) {
 	byCode, byTests = make([]bool, r.n()), make([]bool, r.n())
 	for src := range r.n() {
-		if tests[src] {
+		if tests[src] || r.Test(src) && r.tier[src*nfacts+factTest] == none {
 			continue
 		}
 		by := byCode
