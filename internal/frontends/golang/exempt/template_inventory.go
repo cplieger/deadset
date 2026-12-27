@@ -11,6 +11,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // sealedTemplateMethods are the methods a variable holding a template may be the
@@ -391,8 +392,9 @@ func (inv *templateSet) matching(dir, name string, pattern bool) []string {
 
 // files reads every template file one parse names, each named name or, where name is
 // empty, by its base name as ParseFiles names it, and makes the inventory incomplete
-// where it names none or one that is no regular file, which it never opens: a pipe
-// would block the read, and a device never end it.
+// where it names none, one that is no regular file, which it never opens because a
+// pipe would block the read and a device never end it, or one larger than a source
+// may be, such as an asset beside the templates a pattern names.
 func (inv *templateSet) files(engine string, paths []string, name string, guessed bool) {
 	if len(paths) == 0 {
 		inv.complete = false
@@ -401,10 +403,11 @@ func (inv *templateSet) files(engine string, paths []string, name string, guesse
 	for _, path := range paths {
 		var src []byte
 		info, err := exhaust.Stat(path)
-		if err == nil && info.Mode().IsRegular() {
+		readable := err == nil && info.Mode().IsRegular() && info.Size() <= vocab.SourceMaxBytes
+		if readable {
 			src, err = exhaust.ReadFile(path)
 		}
-		if err != nil || !info.Mode().IsRegular() {
+		if err != nil || !readable {
 			inv.complete = false
 			return
 		}

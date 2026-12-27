@@ -72,9 +72,13 @@ func TestNoReadOfTheTargetIsUnlimited(t *testing.T) {
 }
 
 // readsAll reports a call of an [unlimited] function, but for one over an
-// [io.LimitReader].
+// [io.LimitReader], and of any method ReadFile, such as an [os.Root]'s, but for
+// the files the build embeds as an FS.
 func readsAll(call *ast.CallExpr) bool {
 	pkg, name := called(call)
+	if name == "ReadFile" && pkg != "exhaust" && pkg != "FS" {
+		return true
+	}
 	if !slices.Contains(unlimited[pkg], name) {
 		return false
 	}
@@ -86,15 +90,17 @@ func readsAll(call *ast.CallExpr) bool {
 	return true
 }
 
-// called is the package and function a call names, empty for any other call.
+// called is the function a call names and the last name before it.
 func called(call *ast.CallExpr) (pkg, name string) {
 	selector, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return "", ""
 	}
-	of, ok := selector.X.(*ast.Ident)
-	if !ok {
-		return "", ""
+	switch of := selector.X.(type) {
+	case *ast.Ident:
+		pkg = of.Name
+	case *ast.SelectorExpr:
+		pkg = of.Sel.Name
 	}
-	return of.Name, selector.Sel.Name
+	return pkg, selector.Sel.Name
 }

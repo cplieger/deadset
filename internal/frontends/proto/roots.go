@@ -54,6 +54,12 @@ func (r *reading) load() error {
 	if len(r.files) == 0 {
 		return r.noProgram()
 	}
+	for _, f := range r.files {
+		var err error
+		if f.src, err = proto.ReadSource(r.tree, f.rel); err != nil {
+			return fmt.Errorf("schema: %w", err)
+		}
+	}
 	roots, err := r.importRoots()
 	if err != nil {
 		return err
@@ -69,10 +75,7 @@ func (r *reading) load() error {
 		}
 		fsys = append(fsys, sub)
 	}
-	placed, err := r.place(roots)
-	if err != nil {
-		return err
-	}
+	placed := r.place(roots)
 	byName, outside := proto.Link(fsys, proto.Files{
 		Names: placed.names, Detached: placed.detached, Strict: r.defaultRoots(),
 		Same: func(root int, name string) string { return placed.held[path.Join(roots[root].dir, name)] },
@@ -159,12 +162,11 @@ type placement struct {
 	detached   []proto.Detached
 }
 
-// place sets every schema file's import path and reads the source of each
-// that is not shadowed. A file no root holds is shadowed too where a root,
+// place sets every schema file's import path. A file no root holds is shadowed too where a root,
 // or the include directory of the compiler, holds a file of its import path
 // or, for an upstream copy, of its upstream path, which every import of
 // that path reads.
-func (r *reading) place(roots []importRoot) (*placement, error) {
+func (r *reading) place(roots []importRoot) *placement {
 	p := &placement{detachedAt: map[*schemaFile]int{}, shadowing: map[*schemaFile]string{}, held: map[string]string{}}
 	for _, f := range r.files {
 		var held bool
@@ -179,10 +181,6 @@ func (r *reading) place(roots []importRoot) (*placement, error) {
 				continue
 			}
 		}
-		var err error
-		if f.src, err = proto.ReadSource(r.tree, f.rel); err != nil {
-			return nil, fmt.Errorf("schema: %w", err)
-		}
 		if held {
 			p.held[f.rel] = f.importPath
 			p.names = append(p.names, f.importPath)
@@ -191,7 +189,7 @@ func (r *reading) place(roots []importRoot) (*placement, error) {
 			p.detached = append(p.detached, proto.Detached{Name: f.importPath, Src: f.src})
 		}
 	}
-	return p, nil
+	return p
 }
 
 // shadowedBy is where the file an import path names lies, under an import
@@ -364,13 +362,7 @@ func (r *reading) includeRoots() []importRoot {
 // upstream is the upstream path of a schema file that is a copy below a
 // directory, schemas.7.
 func (r *reading) upstream(f *schemaFile) (string, bool) {
-	at, ok := copyPath(f.rel, func() string {
-		src, err := proto.ReadSource(r.tree, f.rel)
-		if err != nil {
-			return ""
-		}
-		return proto.Package(f.rel, src)
-	})
+	at, ok := copyPath(f.rel, func() string { return proto.Package(f.rel, f.src) })
 	return at, ok && at != f.rel
 }
 

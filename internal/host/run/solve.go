@@ -141,6 +141,7 @@ func (s *solved) withhold(res *core.Result, found []core.Finding) []suppress.Wit
 		pub[i] = publish.Finding{
 			Code: vocab.Code(f.Code), Language: vocab.Language(res.Language(f.Node)), Severity: s.severity(vocab.Code(f.Code)),
 			Confidence: f.Confidence, Shared: f.Shared, Component: f.Component, Root: f.Root,
+			UnseenReader: f.UnseenReader,
 		}
 	}
 	out := publish.Withhold(pub, &s.dials)

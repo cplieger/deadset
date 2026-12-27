@@ -2,6 +2,7 @@ package suppress
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -9,6 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"syscall"
+
+	"github.com/cplieger/deadset/v2/internal/vocab"
+	"github.com/cplieger/go/filesafe"
 )
 
 // ErrConflict is a baseline write that found the document changed on disk
@@ -24,7 +28,7 @@ type Read struct {
 
 // ReadDocument reads name in dir, absent being no error.
 func ReadDocument(dir *os.Root, name string) (Read, error) {
-	data, err := dir.ReadFile(name)
+	data, err := filesafe.ReadBoundedInRoot(context.Background(), dir, name, vocab.DocumentMaxBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Read{}, nil
 	}

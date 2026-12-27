@@ -32,6 +32,10 @@ type Finding struct {
 	// reports a root member of it.
 	Component int
 	Root      bool
+
+	// UnseenReader reports a write-only finding about a field a reader the
+	// analysis does not see may read, which no dial publishes.
+	UnseenReader bool
 }
 
 // Dials is what the configuration sets for publication.
@@ -45,7 +49,7 @@ type Dials struct {
 }
 
 // Withhold is what keeps each finding out of the report, in finding order,
-// empty where no dial does. The rooted gate comes first, then the severity
+// empty where none does. An unseen reader comes first, then the rooted gate, the severity
 // dial, then the minimum. A dial that withholds a root finding withholds
 // every finding of its component, except that a root the minimum withholds
 // only through its own test-only possible withholds itself alone.
@@ -68,6 +72,8 @@ func Withhold(fs []Finding, d *Dials) []suppress.Withholding {
 		f := &fs[i]
 		inComponent := func(set map[int]bool) bool { return f.Component >= 0 && set[f.Component] }
 		switch {
+		case f.UnseenReader:
+			out[i] = suppress.WithheldByUnseenReader
 		case rooted(f, d):
 			out[i] = suppress.WithheldByRoots
 		case f.Severity == vocab.Allow || inComponent(allowed):

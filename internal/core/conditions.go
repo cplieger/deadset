@@ -173,6 +173,9 @@ type Finding struct {
 	// member of a held component, of one a hazard vetoes, or of one a together
 	// edge links to a live node.
 	Deletable bool
+	// UnseenReader reports a write-only finding about a field a reader the
+	// analysis does not see may read, which no report holds.
+	UnseenReader bool
 	// Folded reports a candidate another finding stands for: the same code
 	// about the same subject at the same site, read in another configuration.
 	Folded bool
@@ -228,6 +231,11 @@ func (r *Result) Findings() []Finding {
 	heads := r.fold(out)
 	r.confidence(out)
 	r.capTestRead(out, refs)
+	for i := range out {
+		if out[i].UnseenReader {
+			out[i].Class, out[i].Confidence = vocab.Possible, vocab.Possible
+		}
+	}
 	for i, h := range heads {
 		if h != i {
 			out[h].Class, out[h].Confidence = lower(out[h].Class, out[i].Class), lower(out[h].Confidence, out[i].Confidence)
@@ -264,6 +272,7 @@ func (r *Result) finding(i int) Finding {
 			Name: c.str[k.spelling.name].Value, Message: c.str[k.spelling.message].Value, EndLine: k.spelling.endLine,
 		},
 	}
+	f.UnseenReader = r.flagged(k, "unseen-reader")
 	if k.spelling.parent >= 0 {
 		f.Spelling.Parent = c.str[k.spelling.parent].Value
 	}
@@ -565,7 +574,7 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 		if p.Result != nil {
 			reads, drops = reads-uc.dropped[*p.Result], drops+uc.dropped[*p.Result]
 		}
-		return reads == 0 && drops > 0 && r.detail(k, "signature-free") == "true"
+		return reads == 0 && drops > 0 && r.flagged(k, "signature-free")
 	}
 }
 

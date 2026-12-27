@@ -1,16 +1,14 @@
 A struct whose values reflect.DeepEqual compares, with an ignore entry for one
-of its fields. The encoding-reflection exemption holds a DeepEqual operand's
-fields, so the pair.a entry is stale. The production report finds ledger.note,
-and readback suppresses it through the baseline.
+of its fields. DeepEqual reads its operands' fields where no reference
+shows it, so no finding is reported and the pair.a entry is dormant, not stale.
+The report finds ledger.note, and readback suppresses it through the baseline.
 -- want.json --
 {
  "report": {
   "findings": [
    "DS1301 go://example.com/app#ledger.note certain main.go:29"
   ],
-  "stale": [
-   "DS1301 go://example.com/app#pair.a main.go ignore"
-  ],
+  "stale": [],
   "in_effect": 0,
   "withheld_possible": 0
  },
@@ -19,9 +17,7 @@ and readback suppresses it through the baseline.
  ],
  "readback": {
   "findings": [],
-  "stale": [
-   "DS1301 go://example.com/app#pair.a main.go ignore"
-  ],
+  "stale": [],
   "in_effect": 1,
   "withheld_possible": 0
  }

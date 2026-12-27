@@ -47,6 +47,7 @@ type Withholding string
 // first: a hold, the dials, then the record that matches it.
 const (
 	withheldByTypeError     Withholding = "a type error"
+	WithheldByUnseenReader  Withholding = "a reader the analysis does not see"
 	WithheldByRoots         Withholding = "roots.patterns"
 	WithheldBySeverity      Withholding = "severity allow"
 	WithheldByMinConfidence Withholding = "analysis.min_confidence"

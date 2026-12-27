@@ -127,12 +127,33 @@ func refusedRead(name string) error {
 // ReadFile is a regular file of at most [vocab.SourceMaxBytes], recording a
 // refusal.
 func ReadFile(name string) ([]byte, error) {
-	f, err := Open(name)
+	f, err := openRegular(name)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 	return ReadBoundedFile(context.Background(), f, vocab.SourceMaxBytes)
+}
+
+// openRegular is [Open] of a regular file. It never waits, as the open of a
+// pipe waits for its writer.
+func openRegular(name string) (*os.File, error) {
+	if err := refusedRead(name); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, Record(err)
+	}
+	info, err := f.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%w: %s", filesafe.ErrNotRegular, name)
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, Record(err)
+	}
+	return f, nil
 }
 
 // ReadDir is [os.ReadDir], recording a refusal.
@@ -159,22 +180,32 @@ func Open(name string) (*os.File, error) {
 	return f, Record(err)
 }
 
-// OpenFile is [Open] in the shape of go/build's Context.OpenFile, whose reads
-// record a refusal too. A failed open returns a nil interface: go/build reads a
-// nil *os.File boxed in one as an opened file.
+// OpenFile opens a regular file in the shape of go/build's Context.OpenFile,
+// whose reads record a refusal and end past [vocab.SourceMaxBytes] with one. A
+// failed open returns a nil interface: go/build reads a nil *os.File boxed in
+// one as an opened file.
 func OpenFile(name string) (io.ReadCloser, error) {
-	f, err := Open(name)
+	f, err := openRegular(name)
 	if err != nil {
 		return nil, err
 	}
-	return recordingFile{f}, nil
+	return &recordingFile{file: f, left: vocab.SourceMaxBytes}, nil
 }
 
-// recordingFile is an open file whose reads record a refusal.
-type recordingFile struct{ *os.File }
+// recordingFile is an open file whose reads record a refusal, and which holds
+// left more bytes at most. It embeds no file, whose WriteTo would pass Read by.
+type recordingFile struct {
+	file *os.File
+	left int64
+}
 
-func (f recordingFile) Read(p []byte) (int, error) {
-	n, err := f.File.Read(p)
+func (f *recordingFile) Close() error { return f.file.Close() }
+
+func (f *recordingFile) Read(p []byte) (int, error) {
+	n, err := f.file.Read(p)
+	if f.left -= int64(n); f.left < 0 {
+		return 0, Record(fmt.Errorf("read %s: %w", f.file.Name(), filesafe.ErrFileTooLarge))
+	}
 	return n, Record(err)
 }
 

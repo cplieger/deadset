@@ -62,76 +62,138 @@ func (r *Result) byReferences(k *cand) bool {
 // references counts the references of every declaration a candidate judged by
 // them is about.
 func (r *Result) references() *refIndex {
-	x := &refIndex{decls: map[declaration]int{}}
-	for i := range r.c.cands {
-		k := &r.c.cands[i]
-		if !r.byReferences(k) {
-			continue
-		}
-		if d := (declaration{r.refOf[k.node], r.writtenAt(k.node)}); !has(x.decls, d) {
-			x.decls[d] = len(x.uses)
-			x.uses = append(x.uses, refUses{sites: make([]int, len(uses))})
-		}
-	}
+	x := r.judged()
 	if len(x.uses) == 0 {
 		return x
 	}
-	x.unseen, x.held = map[int]bool{}, map[int]bool{}
 	for i := range r.seeds {
-		x.held[r.seeds[i].node] = true
-		if s := &r.seeds[i]; s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierExemption && s.node < r.nreal {
+		s := &r.seeds[i]
+		x.held[s.node] = true
+		if s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierExemption && s.node < r.nreal {
 			x.unseen[r.refOf[s.node]] = true
 		}
 	}
 	r.joinShared(x)
-	dead := r.deadReaders()
+	dead, tested := r.uncountedReaders()
+	r.eachReference(x, func(src, i, at int) {
+		to, by := r.csrTo[i], productionReader
+		x.held[to] = x.held[to] || r.fired(src, i, tierMark)
+		if src < r.nreal {
+			by = r.readerOf(src, to, dead, tested)
+		}
+		r.countReference(&x.uses[at], src, i, by)
+	})
+	r.countConsumers(x)
+	return x
+}
+
+// judged is the index of every declaration of each public ref a candidate
+// judged by references is about, one no candidate is about included: a
+// reference another platform's declaration takes counts where one declaration
+// references both ([Result.joinShared]).
+func (r *Result) judged() *refIndex {
+	x := &refIndex{decls: map[declaration]int{}, unseen: map[int]bool{}, held: map[int]bool{}}
+	refs := map[int]bool{}
+	for i := range r.c.cands {
+		if k := &r.c.cands[i]; r.byReferences(k) {
+			refs[r.refOf[k.node]] = true
+		}
+	}
+	for n := range r.nreal {
+		if d := (declaration{r.refOf[n], r.writtenAt(n)}); refs[d.ref] && !has(x.decls, d) {
+			x.decls[d] = len(x.uses)
+			x.uses = append(x.uses, refUses{sites: make([]int, len(uses))})
+		}
+	}
+	return x
+}
+
+// eachReference calls visit with the source and the edge of every reference of
+// a declaration x holds, and the declaration's place in x.
+func (r *Result) eachReference(x *refIndex, visit func(src, i, at int)) {
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
 			e, to := &r.c.edges[r.csrAttr[i]], r.csrTo[i]
 			if e.synthetic || e.use == "" || to >= r.nreal {
 				continue
 			}
-			at, ok := x.decls[declaration{r.refOf[to], r.writtenAt(to)}]
-			if !ok {
-				continue
+			if at, ok := x.decls[declaration{r.refOf[to], r.writtenAt(to)}]; ok {
+				visit(src, i, at)
 			}
-			x.held[to] = x.held[to] || r.fired(src, i, tierMark)
-			u := &x.uses[at]
-			unread := src < r.nreal && dead[src] && r.refOf[src] != r.refOf[to]
-			// What a dead reader holds without naming it, an interface method its
-			// implementers, is no reference of it.
-			if !unread || e.use != graph.UseOther {
-				u.site(e.use, e.discards)
-			}
-			if src < r.nreal && r.otherPackage(src, to) {
-				u.outside++
-			}
-			if src < r.nreal && r.otherModule(src, to) {
-				u.outsideModule++
-			}
-			if src < r.nreal && r.Test(src) && !r.Test(to) {
-				if e.use != graph.UseWrite {
-					u.testReads++
-				}
-				continue
-			}
-			u.count(e.use, unread)
 		}
 	}
+}
+
+// reader is who makes a reference.
+type reader uint8
+
+const (
+	productionReader reader = iota
+	// deadReader is a declaration reference counting finds dead.
+	deadReader
+	// testedReader is a production declaration only test code uses.
+	testedReader
+	// testCode references production code from test code.
+	testCode
+)
+
+// readerOf is who node src is as a reader of node to.
+func (r *Result) readerOf(src, to int, dead, tested []bool) reader {
+	switch {
+	case r.Test(src) && !r.Test(to):
+		return testCode
+	case r.refOf[src] == r.refOf[to]:
+		return productionReader
+	case dead[src]:
+		return deadReader
+	case tested[src]:
+		return testedReader
+	}
+	return productionReader
+}
+
+// countReference adds edge i of src, a reference of the declaration u counts.
+func (r *Result) countReference(u *refUses, src, i int, by reader) {
+	e, to := &r.c.edges[r.csrAttr[i]], r.csrTo[i]
+	// What a dead reader holds without naming it, an interface method its
+	// implementers, is no reference of it.
+	if by != deadReader || e.use != graph.UseOther {
+		u.site(e.use, e.discards)
+	}
+	if src < r.nreal && r.otherPackage(src, to) {
+		u.outside++
+	}
+	if src < r.nreal && r.otherModule(src, to) {
+		u.outsideModule++
+	}
+	switch {
+	case by >= testedReader && e.use != graph.UseWrite:
+		u.testReads++
+	case by != testCode:
+		u.count(e.use, by == deadReader)
+	}
+}
+
+// countConsumers adds what loaded consumers reference. A consumer's write is
+// a read, and its call that names some results keeps every one: the change
+// would break code the target does not own. Its tests read as test code does.
+func (r *Result) countConsumers(x *refIndex) {
 	for i := range r.c.roots {
-		// A loaded consumer's write is a read: deleting the declaration would
-		// break code the target does not own.
-		if rt := &r.c.roots[i]; rt.use != "" {
-			if at, ok := x.decls[declaration{r.refOf[rt.node], r.writtenAt(rt.node)}]; ok {
-				u := &x.uses[at]
-				u.site(rt.use, rt.discards)
-				u.outside++
-				u.outsideModule++
+		rt := &r.c.roots[i]
+		if rt.use == "" {
+			continue
+		}
+		if at, ok := x.decls[declaration{r.refOf[rt.node], r.writtenAt(rt.node)}]; ok {
+			u := &x.uses[at]
+			u.site(rt.use, nil)
+			u.outside++
+			if !rt.gives.has(factTest) {
 				u.reads++
+			} else if rt.use != graph.UseWrite {
+				u.testReads++
 			}
 		}
 	}
-	return x
 }
 
 // joinShared counts the declarations of one public ref together where one
@@ -142,33 +204,36 @@ func (r *Result) joinShared(x *refIndex) {
 		source declaration
 		ref    int
 	}
-	first := map[from]int{}
-	for src := range r.nreal {
-		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
-			e, to := &r.c.edges[r.csrAttr[i]], r.csrTo[i]
-			if e.synthetic || e.use == "" || to >= r.nreal {
-				continue
-			}
-			at, ok := x.decls[declaration{r.refOf[to], r.writtenAt(to)}]
-			if !ok {
-				continue
-			}
-			k := from{declaration{r.refOf[src], r.writtenAt(src)}, r.refOf[to]}
-			one, seen := first[k]
-			if !seen {
-				first[k] = at
-				continue
-			}
-			if one != at {
-				for d, u := range x.decls {
-					if u == at {
-						x.decls[d] = one
-					}
-				}
-			}
+	first, group := map[from]int{}, make([]int, len(x.uses))
+	for i := range group {
+		group[i] = i
+	}
+	of := func(i int) int {
+		for group[i] != i {
+			group[i] = group[group[i]]
+			i = group[i]
 		}
+		return i
+	}
+	r.eachReference(x, func(src, i, at int) {
+		if src >= r.nreal {
+			return
+		}
+		k := from{declaration{r.refOf[src], r.writtenAt(src)}, r.refOf[r.csrTo[i]]}
+		if one, seen := first[k]; seen {
+			group[of(at)] = of(one)
+		} else {
+			first[k] = at
+		}
+	})
+	for d, at := range x.decls {
+		x.decls[d] = of(at)
 	}
 }
+
+// flagged reports whether candidate k carries the detail key with the value
+// true.
+func (r *Result) flagged(k *cand, key string) bool { return r.detail(k, key) == "true" }
 
 func has[K comparable, V any](m map[K]V, k K) bool {
 	_, ok := m[k]
@@ -203,20 +268,26 @@ func (u *refUses) count(use graph.Use, dead bool) {
 	}
 }
 
-// deadReaders is, per declared node, whether it is dead in the marked view
-// with nothing referencing it, at the class certain: reference counting finds
-// such a declaration dead, so what it reads is not read. One dead at a weaker
-// class may be live.
-func (r *Result) deadReaders() []bool {
+// uncountedReaders is, per declared node, whether what it reads is not read,
+// because no production code references it and its own finding has the class
+// certain: dead is whether it is dead in the marked view, tested whether test
+// code alone uses it there. One found so at a weaker class may be live.
+func (r *Result) uncountedReaders() (dead, tested []bool) {
 	referenced, g3 := r.referenced(), r.exposure()
-	out := make([]bool, r.nreal)
+	dead, tested = make([]bool, r.nreal), make([]bool, r.nreal)
 	for i := range r.c.cands {
 		k := &r.c.cands[i]
-		if k.part == nil && r.deadCode(i) && !referenced[k.node] && r.dead(k.node, tierMark) && r.classOf(k, g3) == vocab.Certain {
-			out[k.node] = true
+		if k.part != nil || k.condN != 1 || referenced[k.node] {
+			continue
+		}
+		switch r.c.conds[k.condAt].Op {
+		case graph.OpDead:
+			dead[k.node] = dead[k.node] || r.dead(k.node, tierMark) && r.classOf(k, g3) == vocab.Certain
+		case graph.OpTestOnly:
+			tested[k.node] = tested[k.node] || r.testOnly(k.node, tierMark) && r.classOf(k, g3) == vocab.Certain
 		}
 	}
-	return out
+	return dead, tested
 }
 
 // referencePredicate reports whether p, a predicate over candidate k's
@@ -233,21 +304,37 @@ func (r *Result) referencePredicate(k *cand, p *graph.Predicate, x *refIndex) bo
 	case graph.OpNoUse:
 		return u.reads == 0 && r.production(r.fate(k.node), tierMark)
 	case graph.OpNoOutsideUse:
-		if !x.held[k.node] || r.dead(k.node, tierMark) || (!r.Test(k.node) && r.testOnly(k.node, tierMark)) {
-			return false
-		}
-		if p.Module {
-			return u.outside > 0 && u.outsideModule == 0
-		}
-		return u.outside == 0 && slices.ContainsFunc(u.sites, func(n int) bool { return n > 0 })
+		return r.usedInside(k.node, x) && u.inside(p.Module)
 	default:
-		at := func(use graph.Use) int { return u.sites[slices.Index(uses, use)] }
-		reads, drops := at(graph.UseCall)+at(graph.UseOther), at(graph.UseDiscardResult)
-		if p.Result != nil {
-			reads, drops = reads-u.dropped[*p.Result], drops+u.dropped[*p.Result]
-		}
-		return reads == 0 && drops > 0 && r.detail(k, "signature-free") == "true"
+		return u.resultDropped(p.Result) && r.flagged(k, "signature-free")
 	}
+}
+
+// usedInside reports whether node n is live in the marked view through a
+// reference of its own, one of production code where n is.
+func (r *Result) usedInside(n int, x *refIndex) bool {
+	return x.held[n] && !r.dead(n, tierMark) && (r.Test(n) || !r.testOnly(n, tierMark))
+}
+
+// inside reports whether no reference comes from outside the declaration's
+// package, or, where module is set, whether one does and none from outside its
+// module.
+func (u *refUses) inside(module bool) bool {
+	if module {
+		return u.outside > 0 && u.outsideModule == 0
+	}
+	return u.outside == 0 && slices.ContainsFunc(u.sites, func(n int) bool { return n > 0 })
+}
+
+// resultDropped reports whether a call drops the result at index result, or
+// every result where it is nil, and nothing reads it.
+func (u *refUses) resultDropped(result *uint32) bool {
+	at := func(use graph.Use) int { return u.sites[slices.Index(uses, use)] }
+	reads, drops := at(graph.UseCall)+at(graph.UseOther), at(graph.UseDiscardResult)
+	if result != nil {
+		reads, drops = reads-u.dropped[*result], drops+u.dropped[*result]
+	}
+	return reads == 0 && drops > 0
 }
 
 // capTestRead lowers a write-only finding about a declaration tests read in a

@@ -1,0 +1,66 @@
+Two platform files each declare their own function of two results. The one call
+both configurations build drops the first result, which windows reads in another
+place, so the call keeps its two names on both and nothing is reported.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() {
+	_, n := value()
+	println(n)
+	also()
+}
+-- target/value_linux.go --
+package main
+
+func value() (int, int) { return 1, 2 }
+
+func also() {}
+-- target/value_windows.go --
+package main
+
+func value() (int, int) { return 3, 4 }
+
+func also() {
+	n, _ := value()
+	println(n)
+}

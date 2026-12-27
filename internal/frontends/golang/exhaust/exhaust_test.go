@@ -3,6 +3,7 @@ package exhaust
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -175,11 +176,23 @@ func TestReadFileRefusesAndRecordsAFilePastTheLimit(t *testing.T) {
 	if err = errors.Join(file.Truncate(vocab.SourceMaxBytes+1), file.Close()); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	mark := Mark()
-	if _, err = ReadFile(path); !errors.Is(err, filesafe.ErrFileTooLarge) || !strings.Contains(err.Error(), path) {
-		t.Errorf("ReadFile(a file past the limit) = %v, want ErrFileTooLarge naming %s", err, path)
-	}
-	if Since(mark) == nil {
-		t.Error("Since(the read) = nil, want the refusal recorded")
+	for name, read := range map[string]func(string) error{
+		"ReadFile": func(name string) error { _, err := ReadFile(name); return err },
+		"OpenFile": func(name string) error {
+			f, err := OpenFile(name)
+			if err != nil {
+				return err
+			}
+			_, err = io.Copy(io.Discard, f)
+			return errors.Join(err, f.Close())
+		},
+	} {
+		mark := Mark()
+		if err = read(path); !errors.Is(err, filesafe.ErrFileTooLarge) || !strings.Contains(err.Error(), path) {
+			t.Errorf("%s(a file past the limit) = %v, want ErrFileTooLarge naming %s", name, err, path)
+		}
+		if Since(mark) == nil {
+			t.Errorf("Since(the read of %s) = nil, want the refusal recorded", name)
+		}
 	}
 }

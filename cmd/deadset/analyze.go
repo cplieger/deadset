@@ -176,7 +176,9 @@ func (a *analyzeFlags) write(stdout io.Writer, root string, r *report.Report, op
 		return err
 	}
 	defer func() { _ = tree.Close() }()
-	opts.Read = func(path string) ([]byte, error) { return tree.ReadFile(filepath.FromSlash(path)) }
+	opts.Read = func(path string) ([]byte, error) {
+		return filesafe.ReadBoundedInRoot(context.Background(), tree, filepath.FromSlash(path), vocab.SourceMaxBytes)
+	}
 	var out bytes.Buffer
 	for _, format := range formats {
 		if format != vocab.FormatSARIF {

@@ -215,10 +215,10 @@ const augmentation = "global-augmentation"
 
 // noCaller is each seed reason whose facts reach no unit: a global
 // augmentation, every exemption class, which states a use the run sees no
-// caller make, and what a Go package runs or states itself wherever it is
-// imported, an init, a blank declaration or a declaration a type error skips.
+// caller make, a declaration a type error skips, and what a Go package only
+// tests reach runs or states itself.
 var noCaller = func() map[string]bool {
-	out := map[string]bool{augmentation: true, "init": true, "blank": true, "type-error": true}
+	out := map[string]bool{augmentation: true, "type-error": true, "test-reached": true}
 	for _, c := range vocab.ExemptionClasses() {
 		out[string(c.Name)] = true
 	}
@@ -306,22 +306,28 @@ func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 		}
 	}
 	for _, m := range r.refIndex[r.refOf[k.node]] {
-		nd := &c.nodes[m]
-		for _, cp := range c.caps[nd.capAt : nd.capAt+nd.capN] {
-			// The literal is evidence against the finding that names it alone.
-			if c.str[cp.row].Value == nameLiteral && k.spelling.details.NameLiteral == nil {
-				continue
-			}
-			class = lower(class, vocab.Class(c.str[cp.class].Value))
-		}
-	}
-	for _, m := range r.refIndex[r.refOf[k.node]] {
-		for _, cp := range r.boundCaps(m) {
-			class = lower(class, cp)
-		}
+		class = r.cappedAt(k, m, class)
 	}
 	if r.unreadCovers(k.node) {
 		class = vocab.Possible
+	}
+	return class
+}
+
+// cappedAt is class lowered by the caps node m carries and those a binds
+// endpoint sets on it, for candidate k about m's public ref.
+func (r *Result) cappedAt(k *cand, m int, class vocab.Class) vocab.Class {
+	c := r.c
+	nd := &c.nodes[m]
+	for _, cp := range c.caps[nd.capAt : nd.capAt+nd.capN] {
+		// The literal is evidence against the finding that names it alone.
+		if c.str[cp.row].Value == nameLiteral && k.spelling.details.NameLiteral == nil {
+			continue
+		}
+		class = lower(class, vocab.Class(c.str[cp.class].Value))
+	}
+	for _, cp := range r.boundCaps(m) {
+		class = lower(class, cp)
 	}
 	return class
 }

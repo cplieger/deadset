@@ -48,6 +48,9 @@ const (
 	// with test, whether or not a test reaches the declaration naming it, so
 	// test-support code any test code references stays live.
 	reasonTestReference = "test-reference"
+	// reasonTestReached is the reason of what a package only tests reach runs
+	// or states itself, an init or a blank declaration.
+	reasonTestReached = "test-reached"
 )
 
 // Emit writes the run's graph to sink beside the report: one fragment per
@@ -705,11 +708,11 @@ func (e *emission) reference(r *facts.Reference, c int) {
 	}
 	test := e.f.Mode.TestReference(r)
 	if r.From == "" {
-		root := graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactTest}, Reason: to.names.of(reasonConsumer)}
-		if !test {
-			root.Gives = []graph.Fact{graph.FactReached}
-			_, root.Use, root.Discards = e.usedBy(r)
+		root := graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: to.names.of(reasonConsumer)}
+		if test {
+			root.Gives = []graph.Fact{graph.FactTest}
 		}
+		_, root.Use, root.Discards = e.usedBy(r)
 		to.roots = append(to.roots, root)
 		return
 	}
@@ -762,20 +765,29 @@ func (e *emission) rootsOf() {
 		if fo == nil {
 			continue
 		}
-		root := graph.Root{Node: fo.local[i], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: fo.names.of(r.Kind.String())}
-		switch r.Kind {
-		case roots.RootPublishedAPI:
-			root.Caller, root.Gives = graph.CallerHypothetical, nil
-		case roots.RootTest:
-			root.Gives = []graph.Fact{graph.FactTest}
-		default:
-			// A test file's blank declaration or init runs with its tests alone.
-			if s := &e.m.Symbols[e.ids[r.ID]]; s.InTestFile {
-				root.Gives = []graph.Fact{graph.FactTest}
-			}
-		}
-		fo.roots = append(fo.roots, root)
+		fo.roots = append(fo.roots, e.rootOf(r.Kind, &e.m.Symbols[e.ids[r.ID]], fo, fo.local[i]))
 	}
+}
+
+// rootOf is the root of kind the matrix detected at declaration s, node id of
+// fo.
+func (e *emission) rootOf(kind roots.RootKind, s *inventory.Symbol, fo *fragOut, id uint32) graph.Root {
+	root := graph.Root{Node: id, Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: fo.names.of(kind.String())}
+	switch kind {
+	case roots.RootPublishedAPI:
+		root.Caller, root.Gives = graph.CallerHypothetical, nil
+	case roots.RootTest:
+		root.Gives = []graph.Fact{graph.FactTest}
+	default:
+		// A test file's blank declaration or init runs with its tests alone.
+		if s.InTestFile {
+			root.Gives = []graph.Fact{graph.FactTest}
+		}
+		if e.m.Tests.Reached[s.Package] {
+			root.Reason = fo.names.of(reasonTestReached)
+		}
+	}
+	return root
 }
 
 // exemptions writes every exemption under each configuration its symbol
@@ -1106,8 +1118,8 @@ func (e *emission) nodes(fo *fragOut) (nodes []graph.Node, cands []graph.Candida
 
 // candidatesOf is the candidates of declaration s, node id of fo, at site:
 // its dead code, DS1103 for a test that references production code, and for
-// production code DS1102, DS1301 for a variable or a field no unseen reader may
-// read ([exempt.MayRead]) and DS1501 for a narrowable export.
+// production code DS1102, DS1301 for a variable or a field and DS1501 for a
+// narrowable export.
 func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, site graph.Site, test bool) ([]graph.Candidate, error) {
 	var out []graph.Candidate
 	var failed error
@@ -1147,8 +1159,8 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 		return out, failed
 	}
 	cand(vocab.TestOnlyUse, nil, graph.Predicate{Op: graph.OpTestOnly})
-	if e.writeOnlyJudged(s) {
-		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: readUses, References: true}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}, References: true})
+	if findings.Writable(s) {
+		cand(vocab.WriteOnlySymbol, e.unseenReader(fo, s), graph.Predicate{Op: graph.OpNoUse, Uses: readUses, References: true}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}, References: true})
 	}
 	if sh.Narrowable {
 		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse, References: true})
@@ -1159,10 +1171,13 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	return out, failed
 }
 
-// writeOnlyJudged is whether s takes a DS1301 candidate: a variable or a field
-// that no reader the reference graph does not see may read ([exempt.MayRead]).
-func (e *emission) writeOnlyJudged(s *inventory.Symbol) bool {
-	return findings.Writable(s) && !e.f.mayRead[s.ID]
+// unseenReader is the detail of a DS1301 candidate about a field a reader the
+// reference graph does not see may read ([exempt.MayRead]).
+func (e *emission) unseenReader(fo *fragOut, s *inventory.Symbol) []graph.Detail {
+	if !e.f.mayRead[s.ID] {
+		return nil
+	}
+	return []graph.Detail{{Key: fo.names.of("unseen-reader"), Value: fo.names.of("true")}}
 }
 
 // readUses is every use but a write: any of them reads a variable or a
