@@ -42,7 +42,7 @@ export function textOnDisk(host: Host, configFile: string): string {
 }
 
 /** Reads one configuration's text as the compiler's parser reads it. */
-export type ParseConfiguration = (text: string) => SourceFile;
+type ParseConfiguration = (text: string) => SourceFile;
 
 /**
  * The object a configuration's text holds and that object's members, or nothing where the text
