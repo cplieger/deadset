@@ -122,8 +122,6 @@ type wireBaseline struct {
 }
 
 // wireRow is one written row, its members in the order an entry writes them.
-//
-//nolint:govet // fieldalignment: the field order is the member order the encoding writes
 type wireRow struct {
 	Code   vocab.Code `json:"code"`
 	Symbol string     `json:"symbol"`

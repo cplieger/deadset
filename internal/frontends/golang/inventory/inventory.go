@@ -152,8 +152,7 @@ type Symbol struct {
 
 // ReadFile returns the bytes of one file the load compiled. A loaded package
 // carries no source text, and converting Go's byte column into the UTF-16 code
-// units a position counts needs the line a declaration starts on; the
-// composition root passes os.ReadFile.
+// units a position counts needs the line a declaration starts on.
 type ReadFile func(name string) ([]byte, error)
 
 // Inventory is one configuration's declarations, each also keyed by the
@@ -224,8 +223,6 @@ func (inv *Inventory) Positions() *Positions { return inv.pos }
 // BySite orders two symbols by rendered position, then by reference, then by
 // identifier, which no two symbols share, where a line directive renders two at
 // one position.
-//
-//nolint:gocritic // slices.SortFunc fixes a comparator's parameters to values.
 func BySite(a, b Symbol) int {
 	if c := ByPosition(a.Pos, b.Pos); c != 0 {
 		return c

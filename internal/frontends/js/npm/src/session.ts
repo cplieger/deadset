@@ -3,7 +3,6 @@ import type {
   APIRequestGenerator,
   CreateSnapshotProgramParams,
   Diagnostic,
-  DocumentIdentifier,
   ModuleResolutionEntry,
   ModuleResolver,
   NodeHandle,
@@ -14,9 +13,15 @@ import type {
   TimingInfo,
 } from "@typescript/native/sync";
 import type { Node, SourceFile, StringLiteralLikeNode } from "@typescript/native/ast";
-import { componentLayer, mapperManifest } from "./component-layer.ts";
+import {
+  componentLayer,
+  configurationMembers,
+  mapperManifest,
+  textOnDisk,
+} from "./component-layer.ts";
 import type { Host, TemporaryDirectory } from "./host.ts";
 import { joinPath } from "./paths.ts";
+import { message } from "./product.ts";
 import {
   queriesOf,
   UnansweredLog,
@@ -38,7 +43,7 @@ export interface Engine {
    * be read. The result is spelled through the client's own signature: the type the
    * compiler package returns here is not one of its exported names.
    */
-  parseConfigFile(file: DocumentIdentifier): ReturnType<API["parseConfigFile"]>;
+  parseConfigFile(file: string): ReturnType<API["parseConfigFile"]>;
   /** Resolves one configuration's JSON as if `configFile` held it, which no file need. */
   parseConfigJson(json: unknown, configFile: string): ReturnType<API["parseConfigFile"]>;
   /**
@@ -117,6 +122,20 @@ interface ComponentReading {
   readonly host: Host;
 }
 
+/** The configuration files the `references` of one configuration, or one program, name. */
+export function referencesOf({
+  projectReferences,
+}: {
+  readonly projectReferences?: readonly { readonly path: string }[] | undefined;
+}): readonly string[] {
+  // The parse answers a directory reference as the directory; the compiler reads a
+  // path not ending `.json` as its `tsconfig.json`:
+  // https://github.com/microsoft/typescript-go/blob/89d5d5b2849a0db0957065889ca58536fa6d2e4a/internal/core/projectreference.go#L18
+  return (projectReferences ?? []).map(({ path }) =>
+    path.endsWith(".json") ? path : joinPath(path, "tsconfig.json"),
+  );
+}
+
 /**
  * Opens the compiler client the analysis reads through.
  *
@@ -145,8 +164,58 @@ export function openEngine(options: EngineOptions): Engine {
   });
   let closed = false;
   const parsed = new Map<string, { readonly text: string; readonly file: SourceFile }>();
+  const parseSourceFile = (fileName: string, text: string): SourceFile => {
+    // Every project of a run reads the same files outside its program, so one parse serves all.
+    const known = parsed.get(fileName);
+    if (known?.text === text) {
+      return known.file;
+    }
+    const retained = api.createSourceFile(fileName, text);
+    try {
+      parsed.set(fileName, { text, file: retained.sourceFile });
+      return retained.sourceFile;
+    } finally {
+      retained.dispose();
+    }
+  };
+  // A configuration may have any name, and the parser reads JSON only under this extension.
+  const parseConfiguration = (text: string): SourceFile =>
+    parseSourceFile("/configuration.json", text);
+  const referencedBy = new Map<string, readonly string[]>();
+  /**
+   * `configFiles` and every configuration they reference, transitively, each once and each
+   * on disk: the compiler reads a referenced configuration too, and runs the mapper it names
+   * for a file of its project. One whose members cannot be told throws, naming it.
+   */
+  const reachedFrom = (host: Host, configFiles: readonly string[]): readonly string[] => {
+    const reached = new Set<string>();
+    const pending = [...configFiles];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (reached.has(file) || host.kindOf(file) !== "file") {
+        continue;
+      }
+      reached.add(file);
+      let named = referencedBy.get(file);
+      if (named === undefined) {
+        try {
+          configurationMembers(parseConfiguration(textOnDisk(host, file)));
+        } catch (error: unknown) {
+          throw new Error(`${file}: ${message(error)}`, { cause: error });
+        }
+        named = referencesOf(api.parseConfigFile(file));
+        referencedBy.set(file, named);
+      }
+      pending.push(...named);
+    }
+    return [...reached];
+  };
   return {
-    parseConfigFile: (file) => api.parseConfigFile(file),
+    parseConfigFile: (file) => {
+      if (components !== undefined) {
+        reachedFrom(components.host, [file]);
+      }
+      return api.parseConfigFile(file);
+    },
     parseConfigJson: (json, configFile) =>
       api.parseJsonConfigFileContent(json, { configFileName: configFile }),
     createSnapshot: (openProjects, createPrograms, configurations = new Map()) =>
@@ -160,10 +229,24 @@ export function openEngine(options: EngineOptions): Engine {
           : {
               fileSystem: componentLayer(
                 components.host,
-                openProjects,
+                [
+                  ...configurations.keys(),
+                  ...reachedFrom(components.host, [
+                    ...openProjects.filter((file) => !configurations.has(file)),
+                    ...[...configurations].flatMap(([configFileName, text]) =>
+                      referencesOf(
+                        api.parseJsonConfigFileContent(JSON.parse(text), { configFileName }),
+                      ),
+                    ),
+                    ...(createPrograms ?? []).flatMap(({ options: built }) =>
+                      referencesOf({ projectReferences: built?.projectReferences }),
+                    ),
+                  ]),
+                ],
                 mapper === undefined
                   ? undefined
                   : { extensions: components.extensions, packageDirectory: mapper.path },
+                parseConfiguration,
                 configurations,
               ),
             }),
@@ -175,20 +258,7 @@ export function openEngine(options: EngineOptions): Engine {
       api.createModuleResolver(options, {
         moduleResolutions: { fallback: "resolve", entries: [...entries] },
       }),
-    parseSourceFile: (fileName, text) => {
-      // Every project of a run reads the same files outside its program, so one parse serves all.
-      const known = parsed.get(fileName);
-      if (known?.text === text) {
-        return known.file;
-      }
-      const retained = api.createSourceFile(fileName, text);
-      try {
-        parsed.set(fileName, { text, file: retained.sourceFile });
-        return retained.sourceFile;
-      } finally {
-        retained.dispose();
-      }
-    },
+    parseSourceFile,
     batch: <T>(questions: readonly APIRequestGenerator<T>[]) =>
       api.batch<readonly APIRequestGenerator<T>[]>(...questions),
     ask: (_accessor, _locations, question) => question(),

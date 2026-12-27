@@ -4,12 +4,12 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"text/template/parse"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
@@ -379,7 +379,7 @@ func (inv *templateSet) matching(dir, name string, pattern bool) []string {
 		var found []string
 		if pattern {
 			found = globWithin(inv.root, joined)
-		} else if info, err := os.Stat(joined); err == nil && !info.IsDir() && within(inv.root, joined) {
+		} else if info, err := exhaust.Stat(joined); err == nil && !info.IsDir() && within(inv.root, joined) {
 			found = []string{joined}
 		}
 		if len(found) > 0 {
@@ -400,9 +400,9 @@ func (inv *templateSet) files(engine string, paths []string, name string, guesse
 	}
 	for _, path := range paths {
 		var src []byte
-		info, err := os.Stat(path)
+		info, err := exhaust.Stat(path)
 		if err == nil && info.Mode().IsRegular() {
-			src, err = os.ReadFile(path)
+			src, err = exhaust.ReadFile(path)
 		}
 		if err != nil || !info.Mode().IsRegular() {
 			inv.complete = false
@@ -485,13 +485,13 @@ func (inv *templateSet) addTyped(trees map[string]*parse.Tree) {
 }
 
 func globWithin(root, pattern string) []string {
-	matched, err := filepath.Glob(pattern)
+	matched, err := exhaust.Glob(pattern)
 	if err != nil {
 		return nil
 	}
 	var held []string
 	for _, path := range matched {
-		if info, err := os.Stat(path); err == nil && !info.IsDir() && within(root, path) {
+		if info, err := exhaust.Stat(path); err == nil && !info.IsDir() && within(root, path) {
 			held = append(held, path)
 		}
 	}

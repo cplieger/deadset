@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 )
 
@@ -714,7 +715,7 @@ func patternFiles(root, dir, pattern string) ([]string, bool) {
 	if rest, found := strings.CutPrefix(pattern, "all:"); found {
 		pattern, all = rest, true
 	}
-	matched, err := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pattern)))
+	matched, err := exhaust.Glob(filepath.Join(dir, filepath.FromSlash(pattern)))
 	if err != nil || len(matched) == 0 {
 		return nil, false
 	}
@@ -744,7 +745,7 @@ var errLinked = errors.New("a symbolic link")
 // //go:embed skips one, or fails the walk with errLinked where linked is set.
 func regularFiles(name string, hidden, linked bool) ([]string, error) {
 	var held []string
-	err := filepath.WalkDir(name, func(p string, d fs.DirEntry, err error) error {
+	err := exhaust.WalkDir(name, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

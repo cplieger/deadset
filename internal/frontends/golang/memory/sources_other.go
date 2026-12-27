@@ -1,9 +1,0 @@
-//go:build !linux
-
-package memory
-
-// Platform reads nothing where no reader is implemented, so the governor sets
-// nothing.
-func Platform() Machine {
-	return Machine{}
-}

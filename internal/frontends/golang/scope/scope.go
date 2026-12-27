@@ -8,13 +8,13 @@ package scope
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/document"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
 )
 
@@ -123,7 +123,7 @@ func existingDir(dir string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("scope: resolve %s: %w", dir, err)
 	}
-	info, err := os.Stat(abs)
+	info, err := exhaust.Stat(abs)
 	if err != nil {
 		return "", namedError{fmt.Errorf("scope: target %s: %w", abs, err)}
 	}
@@ -162,14 +162,14 @@ func resolveModule(w wireModule, base string) (Module, error) {
 	return Module{ID: w.ID, Path: abs}, nil
 }
 
-// Root is a directory paths are placed against, as the run spells it and as it
-// resolves, resolved once, as macOS spells /private/var through /var. It is the
-// run's one placement: every path compared with a directory, named relative to
-// one or tested for being one is resolved by [resolvePath] and compared with the
-// resolved directory by its names ([Root.Place], [Root.PlaceEntry]). A path whose
-// resolved names are not the root's, a bind mount or a case variant, is outside
-// it. The zero Root is no root, and its methods place nothing below it: make one
-// with [RootOf].
+// Root is a directory paths are placed against, kept as the run spells it and as
+// it resolves, resolved once. It is the run's one placement, which compares
+// resolved names element by element: [Root.Place] holds a path the root or below
+// it when its resolved name is the root's or below it, and a path that resolves
+// elsewhere, as through a bind mount or a case variant of a name, is outside it
+// even where it names the root's directory; [Root.PlaceEntry] keeps the own name
+// of an entry its directory places inside. The zero Root is no root, and its
+// methods place nothing below it: make one with [RootOf].
 type Root struct{ at *placed }
 
 // placed is one root: its directory as the run spells it and as it resolves, each
@@ -202,11 +202,11 @@ func (r Root) Dir() string {
 }
 
 // resolvePath is the absolute path with every link on it resolved, by
-// filepath.EvalSymlinks: where path does not exist, its deepest existing ancestor
+// exhaust.EvalSymlinks: where path does not exist, its deepest existing ancestor
 // resolved and the names below that ancestor kept.
 func resolvePath(path string) string {
 	for _, at := range ancestors(path) {
-		if resolved, err := filepath.EvalSymlinks(at); err == nil {
+		if resolved, err := exhaust.EvalSymlinks(at); err == nil {
 			rest, _ := filepath.Rel(at, path)
 			return filepath.Join(resolved, rest)
 		}

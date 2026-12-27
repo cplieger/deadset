@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   cannotStartPackageName,
@@ -141,16 +141,16 @@ describe("the relative-specifier predicates", () => {
   /** Specifiers drawn from the characters that decide the answer, so the edges recur. */
   const specifiers = fc.string({ unit: fc.constantFrom(".", "/", "a", "\\", ":"), maxLength: 6 });
 
-  it("start a relative path exactly where `./` or `../` begins the specifier", () => {
-    fc.assert(
+  it("start a relative path exactly where `./` or `../` begins the specifier", async () => {
+    await fc.assert(
       fc.property(specifiers, (specifier) => {
         expect(startsRelativePath(specifier)).toBe(/^\.\.?\//u.test(specifier));
       }),
     );
   });
 
-  it("name a relative specifier exactly where it is `.`, `..` or starts a relative path", () => {
-    fc.assert(
+  it("name a relative specifier exactly where it is `.`, `..` or starts a relative path", async () => {
+    await fc.assert(
       fc.property(specifiers, (specifier) => {
         expect(isRelativeSpecifier(specifier)).toBe(/^\.\.?(?:\/|$)/u.test(specifier));
       }),
@@ -207,8 +207,8 @@ describe("the path and URL predicates", () => {
       replaced: (text: string) =>
         !(text === "" || text.startsWith("/") || /^[A-Za-z][A-Za-z0-9+.-]*:/u.test(text)),
     },
-  ])("$name answers as the check it replaced", ({ predicate, replaced }) => {
-    fc.assert(
+  ])("$name answers as the check it replaced", async ({ predicate, replaced }) => {
+    await fc.assert(
       fc.property(texts, (text) => {
         expect(predicate(text)).toBe(replaced(text));
       }),

@@ -451,3 +451,14 @@ func requestOf(t *testing.T, dir string) *run.Request {
 	}
 	return &run.Request{Config: resolved.Config, Scope: doc, RunDir: dir}
 }
+
+// exportedFindings is the symbol of every DS1001 finding of a report.
+func exportedFindings(envelope *report.Report) []string {
+	var exported []string
+	for i := range envelope.Findings {
+		if envelope.Findings[i].Code == "DS1001" {
+			exported = append(exported, envelope.Findings[i].Symbol.Ref)
+		}
+	}
+	return exported
+}

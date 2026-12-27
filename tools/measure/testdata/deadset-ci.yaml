@@ -39,7 +39,7 @@ env:
   # renovate: datasource=go depName=github.com/cplieger/deadset/v2
   DEADSET_VERSION: v2.0.0-dev.59
   # renovate: datasource=go depName=github.com/cplieger/deadset-go/v2
-  DEADSET_GO_VERSION: v2.0.0-dev.66
+  DEADSET_GO_VERSION: v2.0.0-dev.70
   # renovate: datasource=npm depName=@cplieger/deadset-ts
   DEADSET_TS_VERSION: 8.0.0-dev.34
 
@@ -513,7 +513,7 @@ jobs:
       - name: Upload SARIF (deadset)
         if: ${{ !cancelled() && steps.sarif.outputs.path != '' && inputs.repository == '' && !github.event.repository.private }}
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: ${{ steps.sarif.outputs.path }}
           category: ${{ steps.sarif.outputs.category }}

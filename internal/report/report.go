@@ -40,8 +40,6 @@ type ConfigurationNotBuilt struct {
 
 // configurationMembers is an entry as a document writes it, in the schema's
 // member order for both shapes.
-//
-//nolint:govet // fieldalignment: the field order is the member order the encoding writes
 type configurationMembers struct {
 	ID      string    `json:"id"`
 	OS      *string   `json:"os,omitzero"`

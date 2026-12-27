@@ -3,6 +3,8 @@ package deps
 import (
 	"slices"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/modproxy"
 )
 
 func TestNoopReplacementsReportsOnlyTheDirectiveOverAModuleTheBuildListLacks(t *testing.T) {
@@ -20,7 +22,12 @@ func TestNoopReplacementsReportsOnlyTheDirectiveOverAModuleTheBuildListLacks(t *
 }
 
 func TestNoopReplacementsReportsNothingForADirectiveOverAReplacedVersion(t *testing.T) {
-	f, result := targetOf(t, "replaced-version.txtar")
+	dir := extract(t, "replaced-version.txtar")
+	cacheModules(t, dir, modproxy.Module{Path: "example.com/lib", Version: "v1.1.0", Files: map[string]string{
+		"go.mod":         "module example.com/lib\n\ngo 1.27.1\n",
+		"order/order.go": "package order\n\n// After reports whether a sorts after b.\nfunc After(a, b string) bool { return a > b }\n",
+	}})
+	f, result := moduleFileOf(t, dir), loadDir(t, dir)
 
 	// The build list names a replaced module by the identity the directive
 	// replaced, with the replacement recorded beside it, so the version the

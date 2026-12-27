@@ -1459,5 +1459,6 @@ export const FAILURE_CLASSES = {
   "frontend-failed": "run",
   "baseline-conflict": "run",
   "interrupted-run": "run",
+  "unreadable-source": "run",
   "product-fault": "run",
 } as const;

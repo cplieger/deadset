@@ -5,13 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
@@ -54,6 +54,10 @@ const (
 // package under each configuration that compiles it, one empty fragment per
 // loaded consumer, then the coverage and End.
 func (f *Findings) Emit(sink graph.Sink) error {
+	return refused(f.mark, f.emit(sink))
+}
+
+func (f *Findings) emit(sink graph.Sink) error {
 	e := newEmission(f)
 	if err := e.readModules(); err != nil {
 		return err
@@ -1302,7 +1306,7 @@ func (e *emission) digest(path string) string {
 	if d, ok := e.digests[path]; ok {
 		return d
 	}
-	data, _ := os.ReadFile(filepath.Join(e.f.Root, filepath.FromSlash(path)))
+	data, _ := exhaust.ReadFile(filepath.Join(e.f.Root, filepath.FromSlash(path)))
 	sum := sha256.Sum256(data)
 	e.digests[path] = hex.EncodeToString(sum[:])
 	return e.digests[path]
@@ -1315,7 +1319,7 @@ func (e *emission) listing(dir string) string {
 	if l, ok := e.listings[dir]; ok {
 		return l
 	}
-	entries, _ := os.ReadDir(filepath.Join(e.f.Root, filepath.FromSlash(dir)))
+	entries, _ := exhaust.ReadDir(filepath.Join(e.f.Root, filepath.FromSlash(dir)))
 	h := sha256.New()
 	for _, entry := range entries {
 		h.Write([]byte(entry.Name() + "\n"))

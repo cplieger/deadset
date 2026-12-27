@@ -4,7 +4,7 @@
 
 deadset finds dead code in repositories that mix Go and TypeScript, and counts a Go type as used while the TypeScript generated from it is in use.
 
-It runs the [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) analyzers and merges their reports into one result and one exit code. The deadset-go analyzer supports Linux only, and deadset-ts needs Node.js 24 or later. The deadset command uses only the standard library, builds as a static binary with no C toolchain, needs Go 1.27.3 or later and is licensed under GPL-3.0-or-later.
+It runs the [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) analyzers and merges their reports into one result and one exit code. deadset and its deadset-go analyzer support Linux only, and deadset-ts needs Node.js 24 or later. The deadset command builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later.
 
 ## Why use it
 
@@ -15,7 +15,7 @@ deadset is built for a CI gate on dead code where Go and TypeScript meet, such a
 - It also checks the repositories that use a library, so an export they call is not reported as dead.
 - It reads the repository's Protocol Buffers schemas itself and reports a message, field or RPC whose generated Go code nothing uses.
 - It writes one merged report as text, JSON, GitHub annotations, SARIF 2.1.0 or your own template.
-- It only reports, makes no network request and runs only analyzers already installed.
+- It only reports, makes no network request and runs only analyzers already installed. The repository it checks cannot name another program to run.
 
 In a repository with one language, deadset-go or deadset-ts alone gives the same findings. deadset is pre-release, so the report shape, exit codes and configuration keys can still change.
 
@@ -23,8 +23,23 @@ In a repository with one language, deadset-go or deadset-ts alone gives the same
 
 ```sh
 go install github.com/cplieger/deadset/v2/cmd/deadset@latest
-go install github.com/cplieger/deadset-go/v2/cmd/deadset-go@latest
-npm install --global @cplieger/deadset-ts
+deadset version
+```
+
+The first line it prints names the version. Install every analyzer at that version too, because a run refuses a report written in another version's format:
+
+```sh
+go install github.com/cplieger/deadset/v2/cmd/deadset-go@v<version>
+```
+
+The TypeScript analyzer of this version is not on npm yet. To check TypeScript, build it from a checkout:
+
+```sh
+git clone --depth 1 --branch v<version> https://github.com/cplieger/deadset
+cd deadset/internal/frontends/js/npm
+npm ci
+npm pack
+npm install --global ./cplieger-deadset-ts-*.tgz
 ```
 
 To install a dev tag built from this repository instead, see [Installing a dev tag](docs/install-dev.md).

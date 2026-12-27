@@ -7,13 +7,13 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
 )
@@ -99,7 +99,7 @@ func isScript(without, with *build.Context, path string) bool {
 // declaresMain reports whether the file at path declares package main and a function
 // main with no receiver.
 func declaresMain(path string) bool {
-	src, err := os.ReadFile(path)
+	src, err := exhaust.ReadFile(path)
 	if err != nil {
 		return false
 	}

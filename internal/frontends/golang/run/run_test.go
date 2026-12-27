@@ -52,9 +52,8 @@ func TestDroppedNotesNameAReaderWhoseModuleFileCannotBeReadAtTheRoot(t *testing.
 	}
 }
 
-// discoveredTarget is the topology of a module at app below a resolved temporary
-// directory, and that directory: the target root a run spells as os.Getwd resolves
-// it.
+// discoveredTarget is the topology of a module at base/app, and base, a
+// temporary directory with every link resolved.
 func discoveredTarget(t *testing.T) (*load.Topology, string) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(sandbox.Dir(t))
@@ -79,13 +78,13 @@ func discoveredTarget(t *testing.T) (*load.Topology, string) {
 
 // linkedTarget is [discoveredTarget] with a link to its directory in another one:
 // the spelling a scope document, GOENV or an absolute directive gives the same
-// tree, as macOS spells /private/var through /var.
+// tree.
 func linkedTarget(t *testing.T) (top *load.Topology, base, alias string) {
 	t.Helper()
 	top, base = discoveredTarget(t)
 	alias = filepath.Join(sandbox.Dir(t), "alias")
 	if err := sandbox.Symlink(base, alias); err != nil {
-		t.Skipf("Setup: this host makes no such symbolic link: %v", err)
+		t.Fatalf("Setup: link %s to %s: %v", alias, base, err)
 	}
 	return top, base, alias
 }

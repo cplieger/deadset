@@ -10,7 +10,7 @@ import {
   type Node,
 } from "@typescript/native/ast";
 import type { Checker, Project } from "@typescript/native/sync";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { detected } from "../../__test-helpers__/detected.ts";
@@ -232,13 +232,13 @@ function reachingRows(project: Project, file: Node, wrapperName: Node): Readonly
  * says the row's callee does not hold the wrapper, read independently of the product.
  */
 describe("a class passed to a wrapper of the custom-element registry", () => {
-  it("is registered exactly where the checker says the callee holds the wrapper", () => {
+  it("is registered exactly where the checker says the callee holds the wrapper", async () => {
     // One client serves every draw, each in its own snapshot: a run closes the client it
     // is handed, so the run is handed one whose close is left to this test.
     const client = openEngine({ collectTiming: false });
     const shared: Engine = { ...client, close: () => undefined };
     try {
-      fc.assert(
+      await fc.assert(
         fc.property(fc.array(row, { minLength: 1, maxLength: 4 }), (rows) => {
           const root = writeProject({
             "package.json":

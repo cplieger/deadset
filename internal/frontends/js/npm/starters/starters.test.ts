@@ -3,18 +3,23 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { generate, STARTERS, versionsFor, type Mode } from "./starters.ts";
+import { generate, STARTERS, testName, versionsFor, type Mode } from "./starters.ts";
 
 /**
  * Each row against its framework's official starter: generated, installed and analyzed,
  * the row must apply and no file the documentation calls an entry may be reported as
- * never imported or as an unused export. `DEADSET_STARTERS=latest` checks each row's
- * latest release instead of the pins; `DEADSET_STARTERS_KEEP` keeps the projects there.
+ * never imported or as an unused export. By default each row installs the dependency tree
+ * recorded for its pins; `DEADSET_STARTERS=record` resolves the tree at the pins afresh
+ * and records it, and `DEADSET_STARTERS=latest` checks each row's latest release instead
+ * of the pins. A record run reads npm's own settings, so `npm_config_before` records the
+ * tree as of a past date for pins that today's releases no longer install with.
+ * `DEADSET_STARTERS_KEEP` keeps the projects there.
  * The analysis is the host's, `DEADSET` naming its executable (`deadset` on the search
  * path by default), with the worker packed from the same commit installed beside it.
  */
 
-const MODE: Mode = process.env["DEADSET_STARTERS"] === "latest" ? "latest" : "pinned";
+const MODES: readonly Mode[] = ["pinned", "record", "latest"];
+const MODE: Mode = MODES.find((one) => one === process.env["DEADSET_STARTERS"]) ?? "pinned";
 const KEEP = process.env["DEADSET_STARTERS_KEEP"];
 const ENTRY_CODES = new Set(["DS1602", "DS1001"]);
 
@@ -31,7 +36,7 @@ interface Report {
 describe(`the convention rows against their starters (${MODE})`, () => {
   STARTERS.forEach((starter, index) => {
     const versions = versionsFor(starter, MODE);
-    it(`${starter.row}: ${versions.generator}, ${starter.package} ${versions.framework}`, () => {
+    it(testName(starter, MODE), () => {
       const dir =
         KEEP === undefined
           ? mkdtempSync(join(tmpdir(), "deadset-ts-starter-"))
@@ -41,7 +46,7 @@ describe(`the convention rows against their starters (${MODE})`, () => {
           rmSync(dir, { recursive: true, force: true });
         });
       }
-      const project = generate(starter, dir, versions);
+      const project = generate(starter, dir, MODE);
       writeFileSync(join(dir, "config.json"), '{ "target": { "kind": "application" } }\n');
       const ran = spawnSync(
         HOST,
@@ -57,6 +62,11 @@ describe(`the convention rows against their starters (${MODE})`, () => {
       const installed = JSON.parse(
         readFileSync(join(project, "node_modules", starter.package, "package.json"), "utf8"),
       ) as { version: string };
+      if (MODE !== "latest") {
+        expect(installed.version, `row ${starter.row}: ${starter.package} is not at its pin`).toBe(
+          versions.framework,
+        );
+      }
       expect(
         report.conventions_applied.map((one) => one.name),
         `row ${starter.row} did not apply to its starter, ${starter.package} ${installed.version} installed`,

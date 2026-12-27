@@ -46,7 +46,7 @@ func TestCIStepsPortRefusesAChangedRunLine(t *testing.T) {
 
 func TestCIStepsPortRefusesAChangedPin(t *testing.T) {
 	yaml, port, subs := readPortInputs(t)
-	changed := strings.Replace(yaml, "DEADSET_GO_VERSION: v2.0.0-dev.66", "DEADSET_GO_VERSION: v2.0.0-dev.67", 1)
+	changed := strings.Replace(yaml, "DEADSET_GO_VERSION: v2.0.0-dev.70", "DEADSET_GO_VERSION: v2.0.0-dev.71", 1)
 	if changed == yaml {
 		t.Fatal("testdata/deadset-ci.yaml holds no deadset-go pin to change")
 	}

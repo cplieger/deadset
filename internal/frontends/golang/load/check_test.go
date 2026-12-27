@@ -9,10 +9,14 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -248,5 +252,49 @@ func TestWithoutBodiesKeepsTheDeclarationsOfTheStandardLibrary(t *testing.T) {
 	}
 	if blanked == 0 {
 		t.Fatal("withoutBodies blanked no body of the standard library, so the comparison pins nothing")
+	}
+}
+
+// A dependency's declarations-only check that met a refused read is not kept for
+// the process: a later analysis, whose reads succeed, checks it again rather than
+// inherit a check missing the refused file. Not parallel, since a refusal ends
+// every analysis running in the process.
+func TestASharedCheckThatMetARefusedReadIsCheckedAgain(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(sandbox.Dir(t))
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	file := filepath.Join(dir, "d.go")
+	if err := sandbox.WriteFile(file, []byte("package d\n\nfunc Used() {}\n"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	dependency := func() *packages.Package {
+		return &packages.Package{
+			ID: "example.com/d", PkgPath: "example.com/d", Name: "d",
+			GoFiles: []string{file}, CompiledGoFiles: []string{file},
+			Module:  &packages.Module{Path: "example.com/d", GoVersion: "1.22"},
+			Imports: map[string]*packages.Package{},
+		}
+	}
+	root := scope.RootOf(dir)
+
+	restore := exhaust.Refuse(file)
+	refused := dependency()
+	err = typeCheck(t.Context(), newSyntaxCache(root), "refused", []*packages.Package{refused}, runtime.GOARCH, nil)
+	restore()
+	if err != nil {
+		t.Fatalf("typeCheck with the file refused: %v", err)
+	}
+
+	mark := exhaust.Mark()
+	later := dependency()
+	if err := typeCheck(t.Context(), newSyntaxCache(root), "later", []*packages.Package{later}, runtime.GOARCH, nil); err != nil {
+		t.Fatalf("typeCheck after the refusal: %v", err)
+	}
+	if len(later.Errors) > 0 || exhaust.Since(mark) != nil {
+		t.Errorf("the later check holds errors %v and refusal %v, want none", later.Errors, exhaust.Since(mark))
+	}
+	if later.Types.Scope().Lookup("Used") == nil {
+		t.Errorf("the later check declares no Used, want the file's declaration")
 	}
 }

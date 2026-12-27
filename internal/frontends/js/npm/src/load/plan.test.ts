@@ -19,8 +19,7 @@ function counting(): { readonly engine: Engine; readonly parsed: Map<string, num
     engine: {
       ...real,
       parseConfigFile: (configFile) => {
-        const path = typeof configFile === "string" ? configFile : configFile.uri;
-        parsed.set(path, (parsed.get(path) ?? 0) + 1);
+        parsed.set(configFile, (parsed.get(configFile) ?? 0) + 1);
         return real.parseConfigFile(configFile);
       },
     },

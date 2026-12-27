@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
@@ -70,7 +71,8 @@ var processDeclarations = &declarationStore{
 }
 
 // declared is one package checked for its declarations alone. failed is set where
-// the check was cancelled before it ended, so whoever waited on it checks again.
+// the check was cancelled before it ended or met a refused read, so whoever waited
+// on it checks again.
 type declared struct {
 	types  *types.Package
 	ready  chan struct{}
@@ -292,10 +294,10 @@ func (c *checker) checkShared(p *packages.Package) {
 		}
 		return
 	}
-	c.checkOne(p, false, false)
+	refused := c.checkOne(p, false, false)
 	d.types, d.errs, d.terrs = p.Types, slices.Clone(p.Errors), slices.Clone(p.TypeErrors)
 	store.mu.Lock()
-	if c.ctx.Err() != nil || !p.Types.Complete() {
+	if c.ctx.Err() != nil || !p.Types.Complete() || refused {
 		d.failed = true
 		delete(store.decls, key)
 	} else {
@@ -322,7 +324,7 @@ func (t *syntaxCache) declarationKey(p *packages.Package, sizes types.Sizes) (st
 	}
 	fmt.Fprintf(&b, "%s\x00%s\x00%d,%d\x00%s", p.PkgPath, p.Name, sizes.Sizeof(types.Typ[types.Uintptr]), sizes.Alignof(types.Typ[types.Int64]), version)
 	for _, name := range p.CompiledGoFiles {
-		info, err := os.Stat(name)
+		info, err := exhaust.Stat(name)
 		if err != nil {
 			return "", false
 		}
@@ -341,14 +343,17 @@ func (t *syntaxCache) declarationKey(p *packages.Package, sizes types.Sizes) (st
 	return b.String(), true
 }
 
-// checkOne parses and type-checks one package itself.
-func (c *checker) checkOne(p *packages.Package, whole, program bool) {
+// checkOne parses and type-checks one package itself, and reports whether the
+// machine refused a read of its files. That is decided from the read's own error:
+// [appendError] keeps only its text, which no longer names the read.
+func (c *checker) checkOne(p *packages.Package, whole, program bool) (refused bool) {
 	p.Types = types.NewPackage(p.PkgPath, p.Name)
 	if c.ctx.Err() != nil {
-		return
+		return false
 	}
 
 	files, errs := c.parseFiles(p.CompiledGoFiles, whole)
+	refused = slices.ContainsFunc(errs, exhaust.Is)
 	for _, err := range errs {
 		appendError(p, err)
 	}
@@ -378,6 +383,7 @@ func (c *checker) checkOne(p *packages.Package, whole, program bool) {
 	for _, imported := range p.Imports {
 		p.IllTyped = p.IllTyped || imported.IllTyped
 	}
+	return refused
 }
 
 // typeErrorSink is where one package's checker sends its errors: a type error of a
@@ -453,7 +459,7 @@ func (c *checker) parse(name string, whole bool) (*ast.File, error) {
 // The read is inside the slot, so a file waiting for one holds none of its bytes.
 func (c *checker) parseOnce(name string, mode parser.Mode) (*ast.File, error) {
 	defer c.acquire()()
-	src, err := os.ReadFile(name)
+	src, err := exhaust.ReadFile(name)
 	if err != nil {
 		return nil, err
 	}

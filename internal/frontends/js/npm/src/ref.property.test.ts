@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { analyzeProject } from "../__test-helpers__/projects.ts";
 import { isRef } from "../__test-helpers__/ref-grammar.ts";
@@ -50,8 +50,8 @@ function above(lines: readonly Above[]): string {
  * what forty draws cost, so another process's load cannot interrupt it.
  */
 describe("the stable symbol reference", () => {
-  it("survives any edit above the declaration, while the position does not", () => {
-    fc.assert(
+  it("survives any edit above the declaration, while the position does not", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom<Above>("blank", "line", "block", "declaration"), {
           maxLength: 12,
@@ -106,8 +106,8 @@ describe("the package component", () => {
   const spelled = (name: string): string =>
     dependency(name).slice("ts://@example/app/package.json#".length, -":dependency".length);
 
-  it("spells every name the grammar accepts, two names apart, and as RFC 3986 encodes it", () => {
-    fc.assert(
+  it("spells every name the grammar accepts, two names apart, and as RFC 3986 encodes it", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: "binary", minLength: 1, maxLength: 12 }),
         fc.string({ unit: "binary", minLength: 1, maxLength: 12 }),
@@ -163,8 +163,8 @@ describe("language namespacing", () => {
    */
   const SHARED: Module = { package: "example.com", path: "app/src/wire.ts" };
 
-  it("keeps identically named symbols of the two languages distinct", () => {
-    fc.assert(
+  it("keeps identically named symbols of the two languages distinct", async () => {
+    await fc.assert(
       fc.property(
         fc.array(identifier, { minLength: 1, maxLength: 2 }),
         fc.option(identifier, { nil: undefined }),

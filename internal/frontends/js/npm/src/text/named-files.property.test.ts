@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   AFTER,
@@ -27,8 +27,8 @@ import { spelledFiles } from "./named-files.ts";
 describe("spelledFiles", () => {
   const spelled = FILES.map((one) => ({ file: one, paths: [one] }));
 
-  it("names every file one of whose spellings stands in the text as a path", () => {
-    fc.assert(
+  it("names every file one of whose spellings stands in the text as a path", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...FILES),
         fc.nat(),
@@ -46,8 +46,8 @@ describe("spelledFiles", () => {
     );
   });
 
-  it("names no file a bare word spells, but where a runtime may take it as its entry", () => {
-    fc.assert(
+  it("names no file a bare word spells, but where a runtime may take it as its entry", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...BARE),
         fc.constantFrom(...BEFORE.filter((one) => !/[/\\]$/u.test(one))),

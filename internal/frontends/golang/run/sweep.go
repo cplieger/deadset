@@ -21,6 +21,14 @@ type Swept struct {
 // findings pass over the facts alone ([findings.Facts]): no sweep, and no
 // ignore file or baseline, which the host reads.
 func (p *Prepared) Facts(ctx context.Context) (*Findings, error) {
+	f, factsErr := p.facts(ctx)
+	if err := refused(p.mark, factsErr); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+func (p *Prepared) facts(ctx context.Context) (*Findings, error) {
 	marks, refusals, err := p.inline()
 	if err != nil {
 		return nil, err

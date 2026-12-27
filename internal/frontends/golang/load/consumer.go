@@ -3,8 +3,8 @@ package load
 import (
 	"errors"
 	"fmt"
-	"os"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -85,7 +85,7 @@ func (l *loader) consumers(units []Unit) ([]Consumer, error) {
 // consumer resolves one declared consumer, and refuses one whose references this
 // target's run cannot count.
 func (l *loader) consumer(declared *discoveredModule, mains []*packages.Module) (Consumer, error) {
-	if _, err := os.Stat(declared.Dir); err != nil {
+	if _, err := exhaust.Stat(declared.Dir); err != nil {
 		return Consumer{}, &failure.Error{Failures: []failure.Failure{{Class: vocab.SetupMissingConsumer, Detail: fmt.Sprintf(
 			"the declared consumer %s does not exist; check it out at that path and install its dependencies",
 			l.top.Rel(declared.Dir),

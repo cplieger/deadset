@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"go/token"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/deps"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
@@ -249,7 +249,7 @@ func ignoredUnder(r *load.Result) map[string]string {
 // file no constraint decides is an error, because the toolchain ignored every file
 // of this population, so a constraint this rule cannot read is one it misreads.
 func readIgnored(path, relative, pkgPath string) (ignoredFile, bool, error) {
-	content, err := os.ReadFile(path)
+	content, err := exhaust.ReadFile(path)
 	if err != nil {
 		return ignoredFile{}, false, fmt.Errorf("read the ignored file %s: %w", relative, err)
 	}

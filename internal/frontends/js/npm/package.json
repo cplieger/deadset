@@ -29,23 +29,24 @@
     "vitestShards": 3
   },
   "dependencies": {
-    "@typescript/native": "npm:typescript@7.1.0-dev.20261130.1"
+    "@typescript/native": "npm:typescript@7.1.2"
   },
   "overrides": {
-    "qs": "^6.15.2"
+    "minimatch": "^11.0.22",
+    "qs": "^6.17.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/typescript-checker": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
-    "@types/node": "24.19.4",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/typescript-checker": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
+    "@types/node": "24.19.5",
     "@typescript/native-oracle": "npm:typescript@7.2.0-dev.20261204.2",
-    "eslint": "10.16.0",
-    "fast-check": "4.11.0",
-    "prettier": "3.10.2",
+    "eslint": "10.17.0",
+    "fast-check": "5.0.1",
+    "prettier": "3.10.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.74.0",
+    "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
   },
   "publishConfig": {

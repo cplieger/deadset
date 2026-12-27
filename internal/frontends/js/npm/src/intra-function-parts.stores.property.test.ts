@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { API } from "@typescript/native-oracle/sync";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { LOAD_TIMEOUT, partsOf, tsconfigWith } from "../__test-helpers__/intra-function-parts.ts";
@@ -805,8 +805,8 @@ const SHORT_FUNCTIONS = 48;
  * Asserts, over generated files of `functions` functions each, that the analyzer reports
  * dead the writes the oracle finds dead.
  */
-function judged(program: (g: Draw) => Statement[], functions: number): void {
-  fc.assert(
+async function judged(program: (g: Draw) => Statement[], functions: number): Promise<void> {
+  await fc.assert(
     fc.property(fc.gen(), (g) => {
       const lines: string[] = [];
       const expected: number[] = [];
@@ -851,8 +851,8 @@ function judged(program: (g: Draw) => Statement[], functions: number): void {
 describe("the writes to a local the analyzer reports dead", () => {
   it(
     "are the writes from which no path of the program reads the local before writing it again",
-    () => {
-      judged(
+    async () => {
+      await judged(
         (g) =>
           statements(
             g,
@@ -867,24 +867,24 @@ describe("the writes to a local the analyzer reports dead", () => {
 
   it(
     "are the writes no way a condition may go carries to a read",
-    () => {
-      judged(branched, SHORT_FUNCTIONS);
+    async () => {
+      await judged(branched, SHORT_FUNCTIONS);
     },
     10 * LOAD_TIMEOUT,
   );
 
   it(
     "are the writes no throw from a loop's head carries to a catch or a finally that reads them",
-    () => {
-      judged(loopInTry, SHORT_FUNCTIONS);
+    async () => {
+      await judged(loopInTry, SHORT_FUNCTIONS);
     },
     10 * LOAD_TIMEOUT,
   );
 
   it(
     "are the writes a catch does not read through the entry of a try whose block runs nothing",
-    () => {
-      judged(tryEntry, SHORT_FUNCTIONS);
+    async () => {
+      await judged(tryEntry, SHORT_FUNCTIONS);
     },
     10 * LOAD_TIMEOUT,
   );
@@ -1126,8 +1126,8 @@ describe("the statements the analyzer reports unreachable", () => {
 
   it(
     "are statements no way a condition may go reaches, all of them, and the native compiler's, where it judges each ?? as the analyzer does",
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(fc.gen(), (g) => {
           const lines = ["declare function tick(): void;"];
           const unreached = new Set<number>();
@@ -1348,8 +1348,8 @@ const THROWING: ReadonlySet<string> = new Set([
 describe("the calls the analyzer ends a flow at", () => {
   it(
     "are the compiler's, and no call JavaScript returns from, whatever the call instantiates its callee's result to and however its callee is named",
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(fc.gen(), (g) => {
           const lines = [
             "declare function tick(line: number): void;",
@@ -1571,8 +1571,8 @@ const NARROWINGS: Readonly<Record<Held, readonly string[]>> = {
 describe("the calls through a loop variable the analyzer ends a flow at", () => {
   it(
     "are the native compiler's, on cycles of iterables narrowed by instanceof, typeof, a type guard or an assertion, and on acyclic chains",
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(fc.gen(), (g) => {
           const lines = [
             "export {};",
@@ -1781,8 +1781,8 @@ function engineOutcomes(one: Test): Set<Outcome> {
 const conditions = fc.gen().map((g) => test(g, 0));
 
 describe("the oracle's evaluator of a condition", () => {
-  it("comes to the ends the engine comes to where every keyword's value is known", () => {
-    fc.assert(
+  it("comes to the ends the engine comes to where every keyword's value is known", async () => {
+    await fc.assert(
       fc.property(conditions, (one) => {
         expect([...outcomes(one, () => true)].toSorted(), written(one)).toEqual(
           [...engineOutcomes(one)].toSorted(),
@@ -1792,8 +1792,8 @@ describe("the oracle's evaluator of a condition", () => {
     );
   });
 
-  it("comes to every end the engine comes to where the compiler knows the keywords", () => {
-    fc.assert(
+  it("comes to every end the engine comes to where the compiler knows the keywords", async () => {
+    await fc.assert(
       fc.property(conditions, (one) => {
         const compiler = outcomes(one, COMPILER);
         for (const end of engineOutcomes(one)) {

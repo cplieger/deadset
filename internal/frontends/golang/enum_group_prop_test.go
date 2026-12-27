@@ -600,7 +600,7 @@ var enumInputs = []string{"0", "1", "2", "3"}
 func TestEnumGroupReportsOnlyAMemberWhoseDeletionNoProgramObserves(t *testing.T) {
 	t.Parallel()
 	if runtime.GOARCH != hostArch {
-		t.Skipf("every host analyzes as %s/%s, so the oracles answer as they do on that host, which runs every draw; here only the host's go build would differ", hostOS, hostArch)
+		t.Skipf("every run analyzes as %s/%s, and the differential oracle's go build answers as that analysis only on an %s host", hostOS, hostArch, hostArch)
 	}
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("the differential oracle builds each program with the go command, which is not on PATH")

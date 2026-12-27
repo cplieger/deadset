@@ -102,8 +102,6 @@ type assertion struct {
 
 // bySite orders two conversions by where they are written, then by the type
 // converted and the interface reached.
-//
-//nolint:gocritic // slices.SortFunc fixes a comparator's parameters to values.
 func (s *conversionScan) bySite(a, b Conversion) int {
 	p, q := s.at.Offset(a.Site), s.at.Offset(b.Site)
 	if c := scope.Order(p.File, q.File); c != 0 {

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
 )
@@ -48,6 +49,7 @@ func cgoEnabledContext(c *Configuration) build.Context {
 	ctxt.GOARCH = c.Arch
 	ctxt.BuildTags = slices.Clone(c.Tags)
 	ctxt.CgoEnabled = true
+	ctxt.OpenFile = exhaust.OpenFile
 	return ctxt
 }
 

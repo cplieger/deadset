@@ -16,7 +16,7 @@ const (
 
 // Results is what one run answered: the language whose renderings the analyzer
 // answered, the result over every fixture, the counts and one row per fixture.
-type Results struct { //nolint:govet // the members in the order Encode writes them
+type Results struct {
 	Language string          `json:"language"`
 	Result   string          `json:"result"`
 	Totals   Totals          `json:"totals"`
@@ -32,7 +32,7 @@ type Totals struct {
 }
 
 // FixtureResult is one fixture's row.
-type FixtureResult struct { //nolint:govet // the members in the order Encode writes them
+type FixtureResult struct {
 	Fixture      string              `json:"fixture"`
 	Result       string              `json:"result"`
 	Expectations []ExpectationResult `json:"expectations"`
@@ -41,7 +41,7 @@ type FixtureResult struct { //nolint:govet // the members in the order Encode wr
 }
 
 // ExpectationResult is one expectation's row.
-type ExpectationResult struct { //nolint:govet // the members in the order Encode writes them
+type ExpectationResult struct {
 	Symbol      string       `json:"symbol"`
 	Result      string       `json:"result"`
 	Actual      Answer       `json:"actual"`
@@ -72,7 +72,7 @@ type Suppression struct {
 }
 
 // Unexpected is one finding or record no expectation names, by the rendering's path.
-type Unexpected struct { //nolint:govet // the members in the order Encode writes them
+type Unexpected struct {
 	File   string `json:"file"`
 	Line   int    `json:"line"`
 	Report string `json:"report"`

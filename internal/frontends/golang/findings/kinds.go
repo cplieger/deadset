@@ -143,8 +143,6 @@ type draft struct {
 
 // Finding is one row of a report: the Contract's finding object, field for field,
 // as [pass.complete] makes it from a draft.
-//
-//nolint:govet // fieldalignment: the field order is the Contract's field order
 type Finding struct {
 	Code     vocab.Code
 	Kind     string

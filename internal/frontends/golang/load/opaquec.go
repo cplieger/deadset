@@ -491,6 +491,7 @@ func (im *cgoImporter) resolve(path string) (*packages.Package, error) {
 		BuildFlags: buildFlags(im.c.Tags),
 	}
 	pkgs, err := packages.Load(cfg, path)
+	recordRefusals(pkgs, err)
 	if err != nil {
 		im.refused[path] = true
 		return nil, err

@@ -15,7 +15,6 @@ type sarifLog struct {
 	Runs    []sarifRun `json:"runs"`
 }
 
-//nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes
 type sarifRun struct {
 	Tool               sarifTool               `json:"tool"`
 	AutomationDetails  sarifAutomationDetails  `json:"automationDetails"`
@@ -67,13 +66,11 @@ type sarifURIBase struct {
 	Description sarifMessage `json:"description"`
 }
 
-//nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes
 type sarifRunProperties struct {
 	Totals   report.Totals `json:"totals"`
 	Withheld string        `json:"withheld,omitzero"`
 }
 
-//nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes
 type sarifResult struct {
 	RuleID              vocab.Code             `json:"ruleId"`
 	RuleIndex           int                    `json:"ruleIndex"`
@@ -89,7 +86,6 @@ type sarifMessage struct {
 	Text string `json:"text"`
 }
 
-//nolint:govet // fieldalignment: the field order is the mapping's property order, which the document writes
 type sarifLocation struct {
 	ID               int           `json:"id,omitempty"`
 	PhysicalLocation sarifPhysical `json:"physicalLocation"`
@@ -122,8 +118,6 @@ type sarifFingerprints struct {
 
 // sarifComponent is a finding's component with the members its report lists
 // for it, absent where the report lists none.
-//
-//nolint:govet // fieldalignment: the field order is the finding schema's member order
 type sarifComponent struct {
 	ID             string              `json:"id"`
 	Root           bool                `json:"root"`
@@ -134,8 +128,6 @@ type sarifComponent struct {
 
 // sarifResultProperties is every member of a finding the mapping places
 // nowhere else, under its schema name; a member the finding omits is absent.
-//
-//nolint:govet // fieldalignment: the field order is the finding schema's member order
 type sarifResultProperties struct {
 	Language          vocab.Language   `json:"language"`
 	Symbol            report.Symbol    `json:"symbol"`

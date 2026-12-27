@@ -452,8 +452,6 @@ func firstPerFact(found []Exemption) []Exemption {
 
 // byEvidence orders two exemptions by the site the evidence was found at, then by
 // the class, then by the symbol retained.
-//
-//nolint:gocritic // slices.SortStableFunc fixes a comparator's parameters to values.
 func byEvidence(a, b Exemption) int {
 	if c := bySite(&a, &b); c != 0 {
 		return c
