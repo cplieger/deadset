@@ -686,3 +686,20 @@ func TestTheLocalizerStatesNoInterfaceVariadicInWhatTheLoadedProgramLacks(t *tes
 		})
 	}
 }
+
+// A value converted to one interface and asserted elsewhere to another keeps the
+// method the asserted interface requires, though no site converts the type to it.
+// A type no conversion reaches keeps nothing of that interface.
+func TestInterfaceSatisfactionRetainsWhatAnAssertionOfAnotherInterfaceReaches(t *testing.T) {
+	t.Parallel()
+	const archive = "interface-satisfaction-asserted-elsewhere.txtar"
+	in := inputOf(t, archive, Options{})
+
+	told := symbolRef(t, in, "go://example.com/source_test#told.Discard")
+	unconverted := symbolRef(t, in, "go://example.com/source_test#unconverted.Discard")
+	set := retainedSet(retainedBy(t, in, archive))
+	if !set[told.ID] || set[unconverted.ID] {
+		t.Errorf("InterfaceSatisfactionDetector(%s) retained %v, want %s and not %s",
+			archive, refsOf(in, set), told.Ref, unconverted.Ref)
+	}
+}
