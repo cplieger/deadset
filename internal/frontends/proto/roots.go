@@ -180,7 +180,7 @@ func (r *reading) place(roots []importRoot) (*placement, error) {
 			}
 		}
 		var err error
-		if f.src, err = fs.ReadFile(r.tree, f.rel); err != nil {
+		if f.src, err = proto.ReadSource(r.tree, f.rel); err != nil {
 			return nil, fmt.Errorf("schema: %w", err)
 		}
 		if held {
@@ -365,7 +365,7 @@ func (r *reading) includeRoots() []importRoot {
 // directory, schemas.7.
 func (r *reading) upstream(f *schemaFile) (string, bool) {
 	at, ok := copyPath(f.rel, func() string {
-		src, err := fs.ReadFile(r.tree, f.rel)
+		src, err := proto.ReadSource(r.tree, f.rel)
 		if err != nil {
 			return ""
 		}

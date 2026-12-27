@@ -105,6 +105,17 @@ function writeAtomically(path: string, pieces: Iterable<string>): void {
   }
 }
 
+/** The most bytes one file of the target may hold, so none fills the memory. */
+const SOURCE_MAX_BYTES = 128 * 1024 * 1024;
+
+/** The text of a whole file, refused past {@link SOURCE_MAX_BYTES}. */
+function readWhole(path: string): string {
+  if (statSync(path).size > SOURCE_MAX_BYTES) {
+    throw new Error(`${path} is larger than ${String(SOURCE_MAX_BYTES)} bytes`);
+  }
+  return readFileSync(path, "utf8");
+}
+
 /** The text of a file's first `limit` bytes, or of all of it where it holds fewer. */
 function readHead(path: string, limit: number): string {
   const bytes = Buffer.alloc(limit);
@@ -156,7 +167,7 @@ export function nodeHost(): Host {
   return {
     workingDirectory: () => process.cwd(),
     readFile: (path, limit) =>
-      limit === undefined ? readFileSync(path, "utf8") : readHead(path, limit),
+      limit === undefined ? readWhole(path) : readHead(path, limit),
     readDirectory: (path): readonly DirectoryEntry[] =>
       readdirSync(path, { withFileTypes: true }).map((entry) => ({
         name: entry.name,

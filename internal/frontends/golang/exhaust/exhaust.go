@@ -20,6 +20,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/cplieger/deadset/v2/internal/vocab"
 	"github.com/cplieger/go/filesafe"
 )
 
@@ -40,12 +41,16 @@ var refusalText = func() *regexp.Regexp {
 	return regexp.MustCompile(`(?m)(?:^|\s)(?:open|read|readdirent|l?stat|fork/exec|pipe2?)(?: [^\n]*)?: (?:` + strings.Join(texts, "|") + `)$`)
 }()
 
-// Is reports whether err is a refusal, in its chain or in its text: the go
+// Is reports whether err is a refusal or a file past its limit, which no run
+// reads either, in its chain or in its text: the go
 // command and go/packages report the failure of a command they start, or one
 // the command itself met, as text alone.
 func Is(err error) bool {
 	if err == nil {
 		return false
+	}
+	if errors.Is(err, filesafe.ErrFileTooLarge) {
+		return true
 	}
 	for _, refusal := range refusals {
 		if errors.Is(err, refusal) {
@@ -90,6 +95,9 @@ func Since(mark uint64) error {
 	if recorded.count == mark {
 		return nil
 	}
+	if errors.Is(recorded.last, filesafe.ErrFileTooLarge) {
+		return fmt.Errorf("a source is larger than a run reads, so the run ends rather than answer without it: %w", recorded.last)
+	}
 	return fmt.Errorf("the machine refused the run a resource it needs, so the run ends rather than answer from what it could read: %w", recorded.last)
 }
 
@@ -116,13 +124,15 @@ func refusedRead(name string) error {
 	return Record(&fs.PathError{Op: "open", Path: name, Err: syscall.EMFILE})
 }
 
-// ReadFile is [os.ReadFile], recording a refusal.
+// ReadFile is a regular file of at most [vocab.SourceMaxBytes], recording a
+// refusal.
 func ReadFile(name string) ([]byte, error) {
-	if err := refusedRead(name); err != nil {
+	f, err := Open(name)
+	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(name)
-	return data, Record(err)
+	defer func() { _ = f.Close() }()
+	return ReadBoundedFile(context.Background(), f, vocab.SourceMaxBytes)
 }
 
 // ReadDir is [os.ReadDir], recording a refusal.
@@ -174,6 +184,9 @@ func ReadBoundedFile(ctx context.Context, f *os.File, limit int64) ([]byte, erro
 		return nil, err
 	}
 	body, err := filesafe.ReadBoundedFile(ctx, f, limit)
+	if errors.Is(err, filesafe.ErrFileTooLarge) {
+		err = fmt.Errorf("read %s: %w", f.Name(), err)
+	}
 	return body, Record(err)
 }
 
@@ -194,7 +207,7 @@ func ReadBoundedInRoot(ctx context.Context, dir, name string, limit int64) ([]by
 }
 
 // ReadTreeInRoot hands fn every regular file under dir, by its slash path below
-// dir, and its bytes, in lexical order. It reads through a root opened at dir, so a
+// dir, and its bytes, at most [vocab.SourceMaxBytes] of each, in lexical order. It reads through a root opened at dir, so a
 // symbolic link is never followed out of it, and records a refusal it meets.
 func ReadTreeInRoot(dir string, fn func(name string, body []byte) error) error {
 	root, err := os.OpenRoot(dir)
@@ -213,7 +226,7 @@ func ReadTreeInRoot(dir string, fn func(name string, body []byte) error) error {
 		if refusal := refusedRead(filepath.Join(dir, filepath.FromSlash(name))); refusal != nil {
 			return refusal
 		}
-		body, err := fs.ReadFile(files, name)
+		body, err := filesafe.ReadBoundedInRoot(context.Background(), root, name, vocab.SourceMaxBytes)
 		if err != nil {
 			return Record(err)
 		}

@@ -8,8 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/vocab"
+	"github.com/cplieger/go/filesafe"
 )
 
 // A refusal is one in the error chain or, as the go command reports one it met,
@@ -157,5 +161,25 @@ func TestGlobRefusesAPatternPastTheSeparatorLimit(t *testing.T) {
 	pattern := filepath.Join(slices.Repeat([]string{"*"}, pathSeparatorsLimit+1)...)
 	if _, err := Glob(pattern); !errors.Is(err, filepath.ErrBadPattern) {
 		t.Errorf("Glob(%d directories of *) = _, %v, want %v", pathSeparatorsLimit+1, err, filepath.ErrBadPattern)
+	}
+}
+
+// A file past the limit is refused by its name and recorded, so the run that
+// met it ends rather than answer without it.
+func TestReadFileRefusesAndRecordsAFilePastTheLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "big.go")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if err = errors.Join(file.Truncate(vocab.SourceMaxBytes+1), file.Close()); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	mark := Mark()
+	if _, err = ReadFile(path); !errors.Is(err, filesafe.ErrFileTooLarge) || !strings.Contains(err.Error(), path) {
+		t.Errorf("ReadFile(a file past the limit) = %v, want ErrFileTooLarge naming %s", err, path)
+	}
+	if Since(mark) == nil {
+		t.Error("Since(the read) = nil, want the refusal recorded")
 	}
 }

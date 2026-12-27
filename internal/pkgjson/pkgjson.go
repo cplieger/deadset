@@ -3,9 +3,12 @@
 package pkgjson
 
 import (
+	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
+
+	"github.com/cplieger/deadset/v2/internal/vocab"
+	"github.com/cplieger/go/filesafe"
 )
 
 // fileName is the name of the manifest that gives a directory's package its
@@ -18,7 +21,11 @@ const fileName = "package.json"
 // because a TypeScript analysis reads every such manifest as naming no
 // package. No directory above dir is read.
 func Name(dir string) (name string, named bool) {
-	data, err := os.ReadFile(filepath.Join(dir, fileName))
+	path, err := filepath.Abs(filepath.Join(dir, fileName))
+	if err != nil {
+		return "", false
+	}
+	data, err := filesafe.ReadBounded(context.Background(), path, vocab.DocumentMaxBytes)
 	if err != nil {
 		return "", false
 	}

@@ -156,8 +156,8 @@
         {
           "class": "unreadable-source",
           "products": ["deadset-go"],
-          "meaning": "The machine refused the analysis a resource it needs to read the target's sources, directly or through the toolchain that lists them: an open file, for the process or the whole system, a process or thread, memory, or a read that failed with an input or output error. Such a refusal depends on how loaded the machine is, not on the target, so the run ends before it writes a report rather than answer from what it could read, and one target gives one report however loaded the machine is.",
-          "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes."
+          "meaning": "The machine refused the analysis a resource it needs to read the target's sources, directly or through the toolchain that lists them: an open file, for the process or the whole system, a process or thread, memory, or a read that failed with an input or output error. A source file larger than 128 MiB, which no run reads whole, ends it too. A refusal depends on how loaded the machine is, not on the target, so the run ends before it writes a report rather than answer from what it could read, and one target gives one report however loaded the machine is.",
+          "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes, or to exclude or split the file that is too large."
         },
         {
           "class": "product-fault",

@@ -222,7 +222,7 @@ func (l *linker) read(name string) (src []byte, root int, found bool, err error)
 		return nil, 0, false, nil
 	}
 	for i, r := range l.roots {
-		src, err := fs.ReadFile(r, name)
+		src, err := ReadSource(r, name)
 		switch {
 		case err == nil:
 			return src, i, true, nil

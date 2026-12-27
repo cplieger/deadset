@@ -2,11 +2,12 @@ package schema
 
 import (
 	"fmt"
-	"io/fs"
 	"iter"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/proto/proto"
 )
 
 // yamlNode is one value of the YAML subset schemas.17 admits: a scalar, a
@@ -32,7 +33,7 @@ type yamlLine struct {
 }
 
 func (r *reading) readYAML(name string) (*yamlNode, error) {
-	data, err := fs.ReadFile(r.tree, name)
+	data, err := proto.ReadSource(r.tree, name)
 	if err != nil {
 		return nil, err
 	}
