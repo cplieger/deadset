@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -252,5 +253,26 @@ func TestRemediationFollowsTheSubjectsOfFailingFindings(t *testing.T) {
 		"or record an adjudication with its reason in an inline directive, a deadset-ignore.json entry or a deadset-baseline.json row\n"
 	if got := remediation([]vocab.Subject{vocab.SubjectDeclaration, vocab.SubjectFile}); got != declaration+file {
 		t.Errorf("remediation(declaration, file) = %q, want %q", got, declaration+file)
+	}
+}
+
+// A message nothing binds is a node of no declaration: a run over it beside a
+// variable Go code only writes reports both.
+func TestAnalyzeReportsAWriteOnlyVariableBesideAnUnboundMessage(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{
+		"main.go":        "package main\n\nvar last int\n\nfunc main() { last = 1 }\n",
+		"api/v1/a.proto": "syntax = \"proto3\";\npackage api.v1;\n\nmessage Lone { int32 n = 1; }\n",
+	})
+	got := analyzeWith(t, &command{frontEnds: goAndProto}, dir, "--languages=go,proto", "--min-confidence=possible", "--formats=json")
+	if got.code != vocab.ExitFindings {
+		t.Fatalf("exit %d, want %d; stderr %s", got.code, vocab.ExitFindings, got.stderr)
+	}
+	var codes []string
+	for _, f := range decoded(t, got).Findings {
+		codes = append(codes, string(f.Code)+" "+f.Symbol.Ref)
+	}
+	if want := "DS1301 go://example.com/app#last"; !slices.Contains(codes, want) {
+		t.Errorf("findings %q, want %q among them", codes, want)
 	}
 }

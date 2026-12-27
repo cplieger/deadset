@@ -48,16 +48,18 @@ type Result struct {
 	paired    map[int]bool
 	unmatched []int
 	predItem  []int
-	tier      []uint8
-	pred      []int
-	seeds     []seed
-	refNode   []int
-	together  [][2]int
-	csrAttr   []int
-	refOf     []int
-	exposed   []bool
-	csrTo     []int
-	csrOff    []int
+	// origin is the seed each held fact item's predecessor chain starts at.
+	origin   []int
+	tier     []uint8
+	pred     []int
+	seeds    []seed
+	refNode  []int
+	together [][2]int
+	csrAttr  []int
+	refOf    []int
+	exposed  []bool
+	csrTo    []int
+	csrOff   []int
 	// keptOwner marks each owner that holds a fact, or has a member that
 	// does, in the marked view; built on first use.
 	keptOwner []bool

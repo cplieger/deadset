@@ -71,8 +71,11 @@ func (r *Result) references() *refIndex {
 	}
 	for i := range r.seeds {
 		s := &r.seeds[i]
+		if s.node >= r.nreal {
+			continue
+		}
 		x.held[declaration{r.refOf[s.node], r.writtenAt(s.node)}] = true
-		if s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierExemption && s.node < r.nreal {
+		if s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierExemption {
 			x.unseen[r.refOf[s.node]] = true
 		}
 	}

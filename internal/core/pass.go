@@ -124,13 +124,17 @@ func (r *Result) whenTier(src int, when factSet, t uint8) uint8 {
 func (r *Result) predecessors() {
 	r.pred = make([]int, len(r.tier))
 	r.predItem = make([]int, len(r.tier))
+	r.origin = make([]int, len(r.tier))
 	for i := range r.pred {
 		r.pred[i] = -1
 	}
 	var queue []int
 	assign := func(x, key, from int) {
 		if r.pred[x] < 0 {
-			r.pred[x], r.predItem[x] = key, from
+			r.pred[x], r.predItem[x], r.origin[x] = key, from, key
+			if from >= 0 {
+				r.origin[x] = r.origin[from]
+			}
 			queue = append(queue, x)
 		}
 	}

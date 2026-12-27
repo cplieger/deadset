@@ -726,7 +726,7 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 		if c.str[d.key].Value != detailTarget {
 			continue
 		}
-		ns := r.refIndex[d.value]
+		ns := r.tested(k, d.value)
 		if len(ns) == 0 || r.anyProduction(ns, limit) || r.exposedRef(ns[0]) {
 			return false
 		}
@@ -738,11 +738,29 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 		}
 		// Test-support code holds a production fact only from a configured root,
 		// which takes it out of test-support code (tests.1): it is a live target.
-		if r.anyProduction(r.refIndex[d.value], limit) || r.sharedSupport(d.value, k, limit) {
+		if r.anyProduction(r.tested(k, d.value), limit) || r.sharedSupport(d.value, k, limit) {
 			return false
 		}
 	}
 	return found
+}
+
+// tested is every node of ref DS1103 candidate k's test tests: each one the
+// test's declaration references, since a platform's test calls the declaration
+// its own platform compiles, and every node of ref where it references none.
+func (r *Result) tested(k *cand, ref int) []int {
+	var out []int
+	for _, n := range r.standFor(k.node) {
+		for _, to := range r.csrTo[r.csrOff[n]:r.csrOff[n+1]] {
+			if to < r.nreal && r.refOf[to] == ref {
+				out = append(out, to)
+			}
+		}
+	}
+	if out == nil {
+		return r.refIndex[ref]
+	}
+	return out
 }
 
 // anyProduction reports whether the declaration of one of ns holds a
@@ -759,7 +777,7 @@ func (r *Result) targetAsked(k *cand, limit uint8) bool {
 		if c.str[d.key].Value != detailTarget {
 			continue
 		}
-		for _, n := range r.refIndex[d.value] {
+		for _, n := range r.tested(k, d.value) {
 			if r.asked(n, limit) {
 				return true
 			}
@@ -799,7 +817,7 @@ func (r *Result) hasDetail(k *cand, key string, value int) bool {
 func (r *Result) liveTarget(k *cand, limit uint8) bool {
 	c := r.c
 	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value == detailTarget && r.anyProduction(r.refIndex[d.value], limit) {
+		if c.str[d.key].Value == detailTarget && r.anyProduction(r.tested(k, d.value), limit) {
 			return true
 		}
 	}

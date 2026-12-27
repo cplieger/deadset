@@ -141,7 +141,7 @@ func (r *Result) ceilingSubgraph(sg subgraph) subgraph {
 func (r *Result) testsOwn(k *cand, own []bool) bool {
 	c := r.c
 	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value == detailTarget && slices.ContainsFunc(r.refIndex[d.value], func(n int) bool { return own[n] }) {
+		if c.str[d.key].Value == detailTarget && slices.ContainsFunc(r.tested(k, d.value), func(n int) bool { return own[n] }) {
 			return true
 		}
 	}
@@ -256,14 +256,7 @@ func (r *Result) seedOf(x int) string {
 
 // seedAt is the seed fact item x's predecessor chain starts at.
 func (r *Result) seedAt(x int) (int, bool) {
-	for range len(r.tier) {
-		p := r.pred[x]
-		if p < len(r.seeds) {
-			return p, true
-		}
-		x = r.predItem[x]
-	}
-	return 0, false
+	return r.origin[x], r.pred[x] >= 0
 }
 
 // declaration reports whether node n is a declaration: its kind is one
