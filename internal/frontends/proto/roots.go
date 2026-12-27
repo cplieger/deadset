@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/proto/proto"
@@ -54,12 +56,6 @@ func (r *reading) load() error {
 	if len(r.files) == 0 {
 		return r.noProgram()
 	}
-	for _, f := range r.files {
-		var err error
-		if f.src, err = proto.ReadSource(r.tree, f.rel); err != nil {
-			return fmt.Errorf("schema: %w", err)
-		}
-	}
 	roots, err := r.importRoots()
 	if err != nil {
 		return err
@@ -75,7 +71,10 @@ func (r *reading) load() error {
 		}
 		fsys = append(fsys, sub)
 	}
-	placed := r.place(roots)
+	placed, err := r.place(roots)
+	if err != nil {
+		return err
+	}
 	byName, outside := proto.Link(fsys, proto.Files{
 		Names: placed.names, Detached: placed.detached, Strict: r.defaultRoots(),
 		Same: func(root int, name string) string { return placed.held[path.Join(roots[root].dir, name)] },
@@ -162,24 +161,26 @@ type placement struct {
 	detached   []proto.Detached
 }
 
-// place sets every schema file's import path. A file no root holds is shadowed too where a root,
+// place sets every schema file's import path and reads the source of each
+// that is not shadowed. A file no root holds is shadowed too where a root,
 // or the include directory of the compiler, holds a file of its import path
 // or, for an upstream copy, of its upstream path, which every import of
 // that path reads.
-func (r *reading) place(roots []importRoot) *placement {
+func (r *reading) place(roots []importRoot) (*placement, error) {
 	p := &placement{detachedAt: map[*schemaFile]int{}, shadowing: map[*schemaFile]string{}, held: map[string]string{}}
 	for _, f := range r.files {
 		var held bool
 		f.importPath, held = importPath(roots, f.rel)
-		if read := r.shadowedBy(roots, f.importPath, held, f.rel); read != "" {
+		read, err := r.shadowed(roots, f, held)
+		if err != nil {
+			return nil, err
+		}
+		if read != "" {
 			p.shadowing[f] = read
 			continue
 		}
-		if at, copied := r.upstream(f); copied && !held {
-			if read := r.shadowedBy(roots, at, false, ""); read != "" {
-				f.importPath, p.shadowing[f] = at, read
-				continue
-			}
+		if err := r.read(f); err != nil {
+			return nil, err
 		}
 		if held {
 			p.held[f.rel] = f.importPath
@@ -189,7 +190,37 @@ func (r *reading) place(roots []importRoot) *placement {
 			p.detached = append(p.detached, proto.Detached{Name: f.importPath, Src: f.src})
 		}
 	}
-	return p
+	return p, nil
+}
+
+// shadowed is where the file that shadows f lies, empty for none. A copy no
+// root holds takes the upstream path it is shadowed at.
+func (r *reading) shadowed(roots []importRoot, f *schemaFile, held bool) (string, error) {
+	if read := r.shadowedBy(roots, f.importPath, held, f.rel); read != "" {
+		return read, nil
+	}
+	at, copied, err := r.upstream(f)
+	if err != nil || !copied || held {
+		return "", err
+	}
+	read := r.shadowedBy(roots, at, false, "")
+	if read != "" {
+		f.importPath = at
+	}
+	return read, nil
+}
+
+// read reads the source of f once.
+func (r *reading) read(f *schemaFile) error {
+	if f.src != nil {
+		return nil
+	}
+	src, err := proto.ReadSource(r.tree, f.rel)
+	if err != nil {
+		return fmt.Errorf("schema: %w", err)
+	}
+	f.src = src
+	return nil
 }
 
 // shadowedBy is where the file an import path names lies, under an import
@@ -236,6 +267,24 @@ func (root importRoot) holds(importPath string) bool {
 	return root.copies == nil || root.copies[importPath]
 }
 
+// sourceTree is the target's tree, whose opens never wait: the open of a pipe
+// would wait for its writer.
+type sourceTree struct {
+	fs.FS
+	root *os.Root
+}
+
+func (t sourceTree) Open(name string) (fs.File, error) {
+	if !fs.ValidPath(name) {
+		return nil, openError(name, fs.ErrInvalid)
+	}
+	return t.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+}
+
+func openError(name string, err error) error {
+	return &fs.PathError{Op: "open", Path: name, Err: err}
+}
+
 // copiesOnly is an include root's tree holding only its copies.
 type copiesOnly struct {
 	fs.FS
@@ -244,7 +293,7 @@ type copiesOnly struct {
 
 func (c copiesOnly) Open(name string) (fs.File, error) {
 	if !c.copies[name] {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+		return nil, openError(name, fs.ErrNotExist)
 	}
 	return c.FS.Open(name)
 }
@@ -326,7 +375,11 @@ func (r *reading) importRoots() ([]importRoot, error) {
 	case len(r.bufFiles) > 0:
 		dirs = r.moduleRoots()
 	default:
-		roots, dirs = r.includeRoots(), []string{"."}
+		var err error
+		if roots, err = r.includeRoots(); err != nil {
+			return nil, err
+		}
+		dirs = []string{"."}
 	}
 	for _, dir := range unique(dirs) {
 		roots = append(roots, importRoot{dir: dir})
@@ -338,10 +391,14 @@ func (r *reading) importRoots() ([]importRoot, error) {
 // upstream schema below it, schemas.7, as the include path a build passes to
 // protoc for the copy, holding the copies below it alone; a deeper directory
 // first, so each copy takes the import path of its own.
-func (r *reading) includeRoots() []importRoot {
+func (r *reading) includeRoots() ([]importRoot, error) {
 	copies := map[string]map[string]bool{}
 	for _, f := range r.files {
-		if at, ok := r.upstream(f); ok {
+		at, ok, err := r.upstream(f)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			dir := strings.TrimSuffix(f.rel, "/"+at)
 			if copies[dir] == nil {
 				copies[dir] = map[string]bool{}
@@ -356,14 +413,19 @@ func (r *reading) includeRoots() []importRoot {
 	for _, dir := range dirs {
 		roots = append(roots, importRoot{dir: dir, copies: copies[dir]})
 	}
-	return roots
+	return roots, nil
 }
 
 // upstream is the upstream path of a schema file that is a copy below a
 // directory, schemas.7.
-func (r *reading) upstream(f *schemaFile) (string, bool) {
-	at, ok := copyPath(f.rel, func() string { return proto.Package(f.rel, f.src) })
-	return at, ok && at != f.rel
+func (r *reading) upstream(f *schemaFile) (at string, copied bool, err error) {
+	at, copied = copyPath(f.rel, func() string {
+		if err = r.read(f); err != nil {
+			return ""
+		}
+		return proto.Package(f.rel, f.src)
+	})
+	return at, copied && at != f.rel, err
 }
 
 // unique is roots with every root after its first place dropped.
@@ -492,7 +554,7 @@ type unbuilt struct {
 
 func (u unbuilt) Open(name string) (fs.File, error) {
 	if u.dropped[name] {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+		return nil, openError(name, fs.ErrNotExist)
 	}
 	return u.FS.Open(name)
 }

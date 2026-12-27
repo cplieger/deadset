@@ -175,7 +175,7 @@ func (r *Result) countReference(u *refUses, src, i int, by reader) {
 }
 
 // countConsumers adds what loaded consumers reference. A consumer's write is
-// a read, and its call that names some results keeps every one: the change
+// a read, and its call that assigns the results keeps every one: the change
 // would break code the target does not own. Its tests read as test code does.
 func (r *Result) countConsumers(x *refIndex) {
 	for i := range r.c.roots {

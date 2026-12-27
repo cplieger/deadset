@@ -106,6 +106,12 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         run: npm test
 
+      # The Go job has no worker, so the cases that start it run here.
+      - name: Test the command line with the worker
+        if: steps.changed.outputs.run == 'true'
+        working-directory: .
+        run: go test -count=1 -run '^TestCommandLineVectors$' ./cmd/deadset
+
       - name: Rehearse the release pack
         if: steps.changed.outputs.pack == 'true'
         working-directory: .

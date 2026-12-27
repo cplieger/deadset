@@ -2,6 +2,7 @@
   "description": "An ignore entry for DS1602 matches no finding, because DS1602 reports a file and kinds.json's remedies give a file no suppression: the TypeScript analyzer keeps the file's DS1602 and records the entry stale, its message naming the entry's subject, the subject kind from the remedies table and the remedy the finding takes instead.",
   "products": ["deadset"],
   "argv": ["analyze", "--target=@TARGET@", "--formats=json"],
+  "worker": true,
   "expect": {
     "exit": 1,
     "report": "valid",

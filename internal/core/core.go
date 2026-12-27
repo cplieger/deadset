@@ -124,8 +124,8 @@ type edge struct {
 	// role is the boundary role of a link the core makes itself: edge-side
 	// for an edges-file entry's links, empty for every other.
 	role graph.Role
-	// discards is the result indexes a call that reads its callee's other
-	// results drops.
+	// discards is the result indexes a call's assignment gives the blank
+	// identifier.
 	discards  []uint32
 	to        int
 	reason    int
@@ -140,7 +140,6 @@ type edge struct {
 
 type root struct {
 	use          graph.Use
-	discards     []uint32
 	node, reason int
 	gives        factSet
 	tier         uint8
@@ -351,7 +350,7 @@ func (fd *folding) edges() {
 		c.edges = append(c.edges, ed)
 	}
 	for _, r := range fd.b.Roots {
-		c.roots = append(c.roots, root{node: fd.local(r.Node), reason: names[r.Reason], gives: setOf(r.Gives), tier: tierOf(r.Tier), hypothetical: r.Caller == graph.CallerHypothetical, use: r.Use, discards: r.Discards})
+		c.roots = append(c.roots, root{node: fd.local(r.Node), reason: names[r.Reason], gives: setOf(r.Gives), tier: tierOf(r.Tier), hypothetical: r.Caller == graph.CallerHypothetical, use: r.Use})
 	}
 }
 

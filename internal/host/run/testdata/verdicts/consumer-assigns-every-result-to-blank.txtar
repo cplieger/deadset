@@ -1,0 +1,69 @@
+A library function whose one caller, a loaded consumer, assigns both results to
+the blank identifier. The assignment has two places whatever the library
+returns, so no result is reported.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "consumers": {
+  "complete": true
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() {
+	_, _ = target.Value()
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/value.go --
+// Package target has a value.
+package target
+
+// Value is one and no error.
+func Value() (int, error) { return 1, nil }

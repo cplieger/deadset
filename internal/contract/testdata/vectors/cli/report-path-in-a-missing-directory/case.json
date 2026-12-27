@@ -6,6 +6,7 @@
     "main.go.txt": "main.go"
   },
   "argv": ["analyze", "--target=@TARGET@", "--formats=sarif", "--sarif=@OUT@/absent/report.sarif"],
+  "worker": true,
   "expect": {
     "exit": 3,
     "stderr_contains": ["run failure: unwritten-output: ", "absent/report.sarif"],

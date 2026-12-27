@@ -501,8 +501,8 @@ type Edge struct {
 	Tier  Tier     `json:"tier"`
 	When  []Fact   `json:"when,omitempty"`
 	Gives []Fact   `json:"gives,omitempty"`
-	// Discards is, for a call that reads some of its callee's results, the
-	// indexes of the results it drops, in increasing order.
+	// Discards is, for a call whose results are assigned, the indexes of those
+	// the blank identifier takes, in increasing order.
 	Discards []uint32 `json:"discards,omitempty"`
 	Reason   Name     `json:"reason"`
 	Test     bool     `json:"test"`
@@ -514,11 +514,10 @@ type Root struct {
 	Caller Caller `json:"caller"`
 	Gives  []Fact `json:"gives,omitempty"`
 	// Use is how the root's caller uses the node, where a loaded consumer
-	// references it, and Discards the results such a call drops.
-	Use      Use      `json:"use,omitempty"`
-	Discards []uint32 `json:"discards,omitempty"`
-	Node     uint32   `json:"node"`
-	Reason   Name     `json:"reason"`
+	// references it.
+	Use    Use    `json:"use,omitempty"`
+	Node   uint32 `json:"node"`
+	Reason Name   `json:"reason"`
 }
 
 // Detail is one detail of a candidate.

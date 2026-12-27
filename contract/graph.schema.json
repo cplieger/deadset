@@ -1020,7 +1020,7 @@
           "$ref": "#/$defs/site"
         },
         "discards": {
-          "description": "For a call edge that reads some of its callee's results, the indexes of the results it drops, in increasing order.",
+          "description": "For a call edge whose results are assigned, the indexes of those the blank identifier takes, in increasing order.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/count"
@@ -1081,14 +1081,6 @@
         "use": {
           "description": "How the caller uses the node, where the root is a loaded consumer's reference of it.",
           "$ref": "#/$defs/use"
-        },
-        "discards": {
-          "description": "The indexes of the results such a call drops while it reads another.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/id"
-          },
-          "uniqueItems": true
         }
       },
       "required": [

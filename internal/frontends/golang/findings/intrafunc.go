@@ -847,33 +847,22 @@ type callSite struct {
 	call   *ast.CallExpr
 }
 
-// discardsAll reports whether the call drops every result: a call in
-// statement position, under go or defer, or the whole right side of an
-// assignment to blank identifiers only.
+// discardsAll reports whether the call stands in statement position, under go
+// or defer, which drops every result whatever their number.
 func (s *callSite) discardsAll() bool {
-	switch parent := s.parent.(type) {
+	switch s.parent.(type) {
 	case *ast.ExprStmt, *ast.GoStmt, *ast.DeferStmt:
-		return true
-	case *ast.AssignStmt:
-		if len(parent.Rhs) != 1 || parent.Rhs[0] != s.call {
-			return false
-		}
-		for _, lhs := range parent.Lhs {
-			if name, isName := lhs.(*ast.Ident); !isName || name.Name != blankName {
-				return false
-			}
-		}
 		return true
 	}
 	return false
 }
 
-// dropped is the indexes of the results a call drops while it reads the
-// others: the blank targets of an assignment whose whole right side the
-// call is and that names one target per result, some of them not blank.
+// dropped is the indexes of the results a call's assignment drops: the blank
+// targets, where the call is the whole right side and so has one target per
+// result.
 func (s *callSite) dropped() []uint32 {
 	parent, isAssign := s.parent.(*ast.AssignStmt)
-	if !isAssign || len(parent.Rhs) != 1 || parent.Rhs[0] != s.call || len(parent.Lhs) < 2 || s.discardsAll() {
+	if !isAssign || len(parent.Rhs) != 1 || parent.Rhs[0] != s.call {
 		return nil
 	}
 	var out []uint32

@@ -1022,7 +1022,7 @@ func TestARecordTwoUnitsCouldHoldIsAContradictionInEitherOrder(t *testing.T) {
 		t.Run(fmt.Sprint("specific first ", specificFirst), func(t *testing.T) {
 			out, dirs := seedLegs(t, legDefaults, legPossible)
 			var level string
-			copyIn := func(d, f map[string]any, id string) map[string]any {
+			copyIn := func(f map[string]any, id string) map[string]any {
 				c := cloneObject(f)
 				obj(c, "component")["id"], obj(c, "component")["symbol_count"] = id, 2
 				return c
@@ -1032,12 +1032,12 @@ func TestARecordTwoUnitsCouldHoldIsAContradictionInEitherOrder(t *testing.T) {
 				level = fmt.Sprint(a["confidence"])
 				b := refAt(placed(d, "b", 30, level), "ts://@example/target/main.ts#b")
 				c := refAt(placed(d, "c", 40, level), "ts://@example/target/main.ts#c")
-				publish(d, copyIn(d, a, "deadset-ts/c-0001"), copyIn(d, b, "deadset-ts/c-0001"), copyIn(d, a, "deadset-ts/c-0002"), copyIn(d, c, "deadset-ts/c-0002"))
+				publish(d, copyIn(a, "deadset-ts/c-0001"), copyIn(b, "deadset-ts/c-0001"), copyIn(a, "deadset-ts/c-0002"), copyIn(c, "deadset-ts/c-0002"))
 			})
 			both(t, dirs[legDefaults], func(d map[string]any) {
 				a := finding(d)
 				b := refAt(placed(d, "b", 30, fmt.Sprint(a["confidence"])), "ts://@example/target/main.ts#b")
-				ab, bb, alone := copyIn(d, a, "deadset-ts/c-0001"), copyIn(d, b, "deadset-ts/c-0001"), copyIn(d, a, "deadset-ts/c-0002")
+				ab, bb, alone := copyIn(a, "deadset-ts/c-0001"), copyIn(b, "deadset-ts/c-0001"), copyIn(a, "deadset-ts/c-0002")
 				if specificFirst {
 					publish(d, ab, bb, alone)
 				} else {

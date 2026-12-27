@@ -798,11 +798,11 @@ func pairOrder(a, b map[string]any) int {
 func canonFinding(f map[string]any) string { return canon(f) }
 
 // pairing is one key's findings on both sides: the pairs, then the findings
-// only one side has.
+// only the second side has.
 type pairing struct {
-	key                   string
-	pairs                 [][2]map[string]any
-	onlyBefore, onlyAfter []map[string]any
+	key       string
+	pairs     [][2]map[string]any
+	onlyAfter []map[string]any
 }
 
 // pairFindings groups each side's findings by key and pairs each group: first
@@ -833,14 +833,11 @@ func pairFindings(before, after []map[string]any, same func(map[string]any) stri
 			p.pairs = append(p.pairs, [2]map[string]any{left[at], f})
 			left = slices.Delete(left, at, at+1)
 		}
-		for i := range max(len(left), len(restRight)) {
-			switch {
-			case i >= len(left):
-				p.onlyAfter = append(p.onlyAfter, restRight[i])
-			case i >= len(restRight):
-				p.onlyBefore = append(p.onlyBefore, left[i])
-			default:
-				p.pairs = append(p.pairs, [2]map[string]any{left[i], restRight[i]})
+		for i, f := range restRight {
+			if i < len(left) {
+				p.pairs = append(p.pairs, [2]map[string]any{left[i], f})
+			} else {
+				p.onlyAfter = append(p.onlyAfter, f)
 			}
 		}
 		out = append(out, p)

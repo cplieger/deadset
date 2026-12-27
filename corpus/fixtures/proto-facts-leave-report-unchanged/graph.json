@@ -21,7 +21,7 @@
         "from": "go://example.com/target#main",
         "to": "go://example.com/target/gen/v1#PingServiceClient.Ping",
         "kind": "runtime",
-        "use": "discard-result",
+        "use": "call",
         "tier": "caller",
         "reason": "reference"
       },

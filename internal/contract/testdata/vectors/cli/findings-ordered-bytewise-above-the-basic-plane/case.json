@@ -6,6 +6,7 @@
     "src/a-ff5e.ts": "src/a～.ts",
     "src/a-1f600.ts": "src/a😀.ts"
   },
+  "worker": true,
   "expect": {
     "exit": 0,
     "report": "valid",

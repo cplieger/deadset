@@ -50,7 +50,7 @@ describe(`the convention rows against their starters (${MODE})`, () => {
       writeFileSync(join(dir, "config.json"), '{ "target": { "kind": "application" } }\n');
       const ran = spawnSync(
         HOST,
-        ["analyze", "--target=starter-project", "--config=config.json", "--formats=json"],
+        ["analyze", "--target=starter-project", "--central=config.json", "--formats=json"],
         { cwd: dir, encoding: "utf8", maxBuffer: 1 << 30 },
       );
 

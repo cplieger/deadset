@@ -2,6 +2,7 @@
   "description": "A TypeScript configuration whose inputs name no file holds no program: the front end finds none, the run leaves ts out of scope naming the compiler's TS18003, and ends clean.",
   "products": ["deadset"],
   "argv": ["analyze", "--target=@TARGET@", "--formats=json"],
+  "worker": true,
   "expect": {
     "exit": 0,
     "stderr_contains": ["the ts front end found no program", "TS18003"]

@@ -1,4 +1,4 @@
-A library method whose one caller, a loaded consumer, keeps its first result and
+A library function whose one caller, a loaded consumer, keeps its first result and
 drops its second in one assignment. The assignment has two places whatever the
 library returns, so the second result is not reported.
 -- want.json --

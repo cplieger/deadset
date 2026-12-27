@@ -8,6 +8,7 @@
     "--scope=@TARGET@/scope.json",
     "--formats=json"
   ],
+  "worker": true,
   "expect": {
     "exit": 3,
     "stderr_contains": [

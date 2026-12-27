@@ -321,10 +321,9 @@ type Result struct {
 	// Shapes is every declaration's [Shape].
 	Shapes map[inventory.SymbolID]Shape
 
-	// Discarded is every call that drops every result, and Dropped the
-	// indexes of the results each call that reads its callee's others drops,
-	// by where its callee is written, which the graph's call
-	// edges read.
+	// Discarded is every call that drops every result in statement position,
+	// and Dropped the indexes of the results each other call's assignment
+	// drops, by where its callee is written, which the graph's call edges read.
 	Discarded map[inventory.Offset]bool
 	Dropped   map[inventory.Offset][]uint32
 

@@ -597,9 +597,6 @@ func (f *fragmentBuilder) Root(r *Root) error {
 	if r.Use != "" && (r.Caller == CallerHypothetical || !slices.Contains(Uses(), r.Use)) {
 		return f.b.refuse("root", "use %q is unknown, or a hypothetical root's", r.Use)
 	}
-	if len(r.Discards) > 0 && r.Use != UseCall {
-		return f.b.refuse("root", "only a call names the results it discards")
-	}
 	if err := f.facts("root", r.Gives); err != nil {
 		return err
 	}
@@ -607,7 +604,7 @@ func (f *fragmentBuilder) Root(r *Root) error {
 		return err
 	}
 	r2 := *r
-	r2.Gives, r2.Discards = slices.Clone(r.Gives), slices.Clone(r.Discards)
+	r2.Gives = slices.Clone(r.Gives)
 	f.built.Roots = append(f.built.Roots, r2)
 	f.counts.Roots++
 	return nil

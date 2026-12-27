@@ -5,6 +5,7 @@
     "tools/package.json.txt": "tools/package.json"
   },
   "argv": ["analyze", "--target=@TARGET@", "--formats=json"],
+  "worker": true,
   "expect": {
     "exit": 0,
     "stderr_contains": ["tools/package.json does not parse"]

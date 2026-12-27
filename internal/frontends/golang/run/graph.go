@@ -712,7 +712,7 @@ func (e *emission) reference(r *facts.Reference, c int) {
 		if test {
 			root.Gives = []graph.Fact{graph.FactTest}
 		}
-		_, root.Use, root.Discards = e.usedBy(r)
+		_, root.Use, _ = e.usedBy(r)
 		to.roots = append(to.roots, root)
 		return
 	}
@@ -734,8 +734,8 @@ func (e *emission) reference(r *facts.Reference, c int) {
 	})
 }
 
-// usedBy is the kind and use reference r makes, and the results its call
-// drops while reading another.
+// usedBy is the kind and use reference r makes, and the results its call's
+// assignment drops.
 func (e *emission) usedBy(r *facts.Reference) (graph.EdgeKind, graph.Use, []uint32) {
 	kind, use := edgeOf(r.Kind)
 	if use != graph.UseCall {
@@ -1027,7 +1027,7 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	}
 	slices.SortStableFunc(fo.roots, func(a, b graph.Root) int { return cmp.Compare(a.Node, b.Node) })
 	fo.roots = dedupe(fo.roots, func(r graph.Root) string {
-		return strconv.Itoa(int(r.Node)) + string(r.Tier) + string(r.Caller) + strconv.Itoa(int(r.Reason)) + factsKey(r.Gives) + string(r.Use) + fmt.Sprint(r.Discards)
+		return strconv.Itoa(int(r.Node)) + string(r.Tier) + string(r.Caller) + strconv.Itoa(int(r.Reason)) + factsKey(r.Gives) + string(r.Use)
 	})
 	inputs := e.inputs(fo, &cfg)
 	fb, err := sink.Fragment(&graph.Fragment{

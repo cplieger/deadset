@@ -49,7 +49,7 @@ func readTarget(ctx context.Context, in *readInput) (*readResult, error) {
 	}
 	defer func() { _ = root.Close() }()
 	r := &reading{
-		in: in, tree: root.FS(), byFull: map[string]*decl{}, byRef: map[string]*decl{}, bufDocs: map[string]bufDoc{}, unclean: map[string]uncleanFile{}, notes: []report.Note{},
+		in: in, tree: sourceTree{FS: root.FS(), root: root}, byFull: map[string]*decl{}, byRef: map[string]*decl{}, bufDocs: map[string]bufDoc{}, unclean: map[string]uncleanFile{}, notes: []report.Note{},
 		rooted: map[*decl]string{},
 	}
 	if err := r.load(); err != nil {

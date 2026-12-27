@@ -41,7 +41,7 @@ The differences below are those known so far against deadset v2.0.0-dev.59 with 
 - Go, DS1403: a result a package below `testdata` or `node_modules`, or a loaded consumer, reads is read. Before, a function whose only reader was such a package was reported as having a result every caller drops.
 - Go, DS1101: a method a type assertion finds on a value a test file converts to another interface is used.
 - Go, DS1501: an export a loaded consumer's test uses is used outside its package.
-- Go, DS1403: a loaded consumer's call that drops one result and reads another keeps both, because its assignment has a place for each.
+- Go, DS1403: a loaded consumer's call that assigns the results keeps every one, a blank one too, because the assignment has a place for each.
 
 ### Findings no longer reported, or reported at a lower confidence
 

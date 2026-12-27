@@ -246,7 +246,7 @@ func (c *canon) root(r *Root) map[string]any {
 		keyReason: c.names[r.Reason], "caller": r.Caller,
 	}
 	if r.Use != "" {
-		root["use"], root["discards"] = r.Use, sorted(r.Discards)
+		root["use"] = r.Use
 	}
 	return root
 }

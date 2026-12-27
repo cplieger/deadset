@@ -1,0 +1,6 @@
+rules:
+  adhoc-packages:
+    ignore:
+      # The worker is packed from this checkout in the same step, so no registry
+      # and no lockfile holds it.
+      - weekly-conventions.yaml

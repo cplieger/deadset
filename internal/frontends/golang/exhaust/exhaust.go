@@ -132,7 +132,11 @@ func ReadFile(name string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	return ReadBoundedFile(context.Background(), f, vocab.SourceMaxBytes)
+	body, err := filesafe.ReadBoundedFile(context.Background(), f, vocab.SourceMaxBytes)
+	if errors.Is(err, filesafe.ErrFileTooLarge) {
+		err = fmt.Errorf("read %s: %w", name, err)
+	}
+	return body, Record(err)
 }
 
 // openRegular is [Open] of a regular file. It never waits, as the open of a
@@ -207,34 +211,6 @@ func (f *recordingFile) Read(p []byte) (int, error) {
 		return 0, Record(fmt.Errorf("read %s: %w", f.file.Name(), filesafe.ErrFileTooLarge))
 	}
 	return n, Record(err)
-}
-
-// ReadBoundedFile is [filesafe.ReadBoundedFile], recording a refusal.
-func ReadBoundedFile(ctx context.Context, f *os.File, limit int64) ([]byte, error) {
-	if err := refusedRead(f.Name()); err != nil {
-		return nil, err
-	}
-	body, err := filesafe.ReadBoundedFile(ctx, f, limit)
-	if errors.Is(err, filesafe.ErrFileTooLarge) {
-		err = fmt.Errorf("read %s: %w", f.Name(), err)
-	}
-	return body, Record(err)
-}
-
-// ReadBoundedInRoot is [filesafe.ReadBoundedInRoot] of name in a root opened at
-// dir, recording a refusal of the open or the read. An absent dir is an error
-// satisfying errors.Is(err, fs.ErrNotExist), as an absent name is.
-func ReadBoundedInRoot(ctx context.Context, dir, name string, limit int64) ([]byte, error) {
-	if err := refusedRead(filepath.Join(dir, name)); err != nil {
-		return nil, err
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, Record(err)
-	}
-	defer func() { _ = root.Close() }()
-	body, err := filesafe.ReadBoundedInRoot(ctx, root, name, limit)
-	return body, Record(err)
 }
 
 // ReadTreeInRoot hands fn every regular file under dir, by its slash path below

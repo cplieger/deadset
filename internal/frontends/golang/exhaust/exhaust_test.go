@@ -96,12 +96,7 @@ func TestReadsInARootRecordARefusal(t *testing.T) {
 	}
 
 	mark := Mark()
-	restore := Refuse(filepath.Join(dir, "a.txt"))
-	if _, err := ReadBoundedInRoot(t.Context(), dir, "a.txt", 64); !errors.Is(err, syscall.EMFILE) {
-		t.Errorf("ReadBoundedInRoot(a refused file) = _, %v, want EMFILE", err)
-	}
-	restore()
-	restore = Refuse(filepath.Join(dir, "sub", "b.txt"))
+	restore := Refuse(filepath.Join(dir, "sub", "b.txt"))
 	if _, err := readTree(); !errors.Is(err, syscall.EMFILE) {
 		t.Errorf("ReadTreeInRoot(a tree holding a refused file) = %v, want EMFILE", err)
 	}
@@ -111,12 +106,6 @@ func TestReadsInARootRecordARefusal(t *testing.T) {
 	}
 
 	mark = Mark()
-	if body, err := ReadBoundedInRoot(t.Context(), dir, "a.txt", 64); err != nil || string(body) != "a.txt" {
-		t.Errorf("ReadBoundedInRoot(a.txt) = %q, %v, want its bytes", body, err)
-	}
-	if _, err := ReadBoundedInRoot(t.Context(), filepath.Join(dir, "absent"), "a.txt", 64); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("ReadBoundedInRoot(an absent directory) = _, %v, want fs.ErrNotExist", err)
-	}
 	if read, err := readTree(); err != nil || !slices.Equal(read, []string{"a.txt=a.txt", "sub/b.txt=sub/b.txt"}) {
 		t.Errorf("ReadTreeInRoot = %v, %v, want both files by their slash names", read, err)
 	}
