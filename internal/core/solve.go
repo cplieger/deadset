@@ -302,25 +302,36 @@ func (r *Result) node(ref int) int {
 	return len(r.refOf) - 1
 }
 
-// refNodes adds one ref node per public ref several nodes carry, linked both
-// ways to each of them: one ref, one fate. A ref one node carries needs none,
-// since its node's fate is the ref's.
+// refNodes adds one ref node per declaration several nodes stand for, linked
+// both ways to each of them: one declaration, one fate. A declaration one
+// node stands for needs none, since its node's fate is its own.
 func (r *Result) refNodes(pairs *[][3]int) {
 	r.refNode = make([]int, r.nreal)
 	for i := range r.refNode {
 		r.refNode[i] = -1
 	}
 	attr := r.synthetic("shared-ref", allFacts)
-	refs := make([]int, 0, len(r.refIndex))
-	for ref, ns := range r.refIndex {
-		if len(ns) > 1 {
-			refs = append(refs, ref)
+	groups, at := [][]int{}, map[declaration]int{}
+	for n := range r.nreal {
+		d := declaration{ref: r.refOf[n]}
+		// Go compiles one of the declarations two platforms write under one
+		// ref, where TypeScript merges every one of a ref.
+		if r.c.str[r.c.frags[r.c.nodes[n].frag].language].Value == string(vocab.Go) {
+			d.at = r.writtenAt(n)
 		}
+		i, ok := at[d]
+		if !ok {
+			i = len(groups)
+			at[d], groups = i, append(groups, nil)
+		}
+		groups[i] = append(groups[i], n)
 	}
-	slices.SortFunc(refs, func(a, b int) int { return cmp.Compare(r.refIndex[a][0], r.refIndex[b][0]) })
-	for _, ref := range refs {
-		rn := r.node(ref)
-		for _, n := range r.refIndex[ref] {
+	for _, ns := range groups {
+		if len(ns) < 2 {
+			continue
+		}
+		rn := r.node(r.refOf[ns[0]])
+		for _, n := range ns {
 			r.refNode[n] = rn
 			*pairs = append(*pairs, [3]int{n, rn, attr}, [3]int{rn, n, attr})
 		}

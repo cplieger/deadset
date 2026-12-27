@@ -88,8 +88,7 @@ func (r *Result) Refs() []graph.Str {
 // it holds a fact at tier exemption or stronger. A ref no node carries is
 // not live.
 func (r *Result) Live(ref graph.Str) bool {
-	ns := r.Nodes(ref)
-	return len(ns) > 0 && !r.dead(ns[0], tierExemption)
+	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return !r.dead(n, tierExemption) })
 }
 
 // Holding is one fact a node holds, at its tier.

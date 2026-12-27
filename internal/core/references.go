@@ -173,11 +173,11 @@ func (r *Result) countReference(u *refUses, src, i int, by reader) {
 	if src < r.nreal && r.otherModule(src, to) {
 		u.outsideModule++
 	}
-	switch {
-	case by >= testedReader && e.use != graph.UseWrite:
+	if by >= testedReader && e.use != graph.UseWrite {
 		u.testReads++
-	case by != testCode:
-		u.count(e.use, by == deadReader)
+	}
+	if by != testCode {
+		u.count(e.use, by != productionReader)
 	}
 }
 

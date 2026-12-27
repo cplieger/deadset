@@ -365,7 +365,7 @@ func TestADirectiveOnOneFoldedPartHolderWithholdsThatAlternativesPartAlone(t *te
 	}
 }
 
-func TestADirectiveOnOnePlatformAlternativeKeepsEveryAlternative(t *testing.T) {
+func TestADirectiveOnOnePlatformAlternativeKeepsThatAlternative(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ fixture, reported string }{
 		{"directive-on-one-platform-alternative-linux.txtar", "windows"},
@@ -381,10 +381,8 @@ func TestADirectiveOnOnePlatformAlternativeKeepsEveryAlternative(t *testing.T) {
 				found := &envelope.Findings[i]
 				findings = append(findings, string(found.Code)+" "+strings.Join(found.Configurations, ","))
 			}
-			// One public ref has one fate: the directive keeps every platform
-			// alternative of Ping, so the other is no finding either.
-			if len(findings) != 0 {
-				t.Errorf("findings = %q, want none: the directive keeps Ping, the %s alternative with it", findings, tc.reported)
+			if want := []string{"DS1101 " + tc.reported + "-amd64"}; !slices.Equal(findings, want) {
+				t.Errorf("findings = %q, want %q: the directive keeps the declaration it is written on", findings, want)
 			}
 			if len(envelope.StaleSuppressions) != 0 || envelope.Totals.SuppressionsInEffect != 1 {
 				t.Errorf("%d stale and %d in effect, want none stale and 1 in effect",

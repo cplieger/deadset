@@ -14,9 +14,9 @@ const (
 )
 
 // A declaration two readings share keeps the callee only one reading of it
-// calls: the Linux reading's root reaches the shared ref, and the ref node
-// passes that to the Windows node, which calls the Windows-only callee.
-func TestOneRefKeepsEveryOccurrencesCallees(t *testing.T) {
+// calls: the Linux reading's root reaches it, and the node both share passes
+// that to the Windows node, which calls the Windows-only callee.
+func TestOneDeclarationKeepsEveryOccurrencesCallees(t *testing.T) {
 	t.Parallel()
 	linux := newTF("go", "example.com/m/a", "linux-amd64")
 	main := linux.node(pkgA + "#main")
@@ -24,7 +24,9 @@ func TestOneRefKeepsEveryOccurrencesCallees(t *testing.T) {
 	linux.root(main, graph.TierCaller, graph.FactReached)
 	linux.edge(main, shared)
 	windows := newTF("go", "example.com/m/a", "windows-amd64")
-	wshared := windows.node(pkgA + "#Render")
+	wshared := windows.node(pkgA+"#Render", func(n *graph.Node) {
+		n.Spans = []graph.Span{{Path: windows.n("a.go"), Start: 10, End: 15, Line: 2, EndLine: 2, Column: 1}}
+	})
 	only := windows.node(pkgA + "#renderConsole")
 	dead := windows.node(pkgA + "#unused")
 	windows.edge(wshared, only)

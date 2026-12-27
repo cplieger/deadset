@@ -1,0 +1,85 @@
+A variable every configuration declares, read by dead code of one platform and by a
+test of dead code. It is one declaration, so what reads it anywhere decides its
+code everywhere.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app/internal/side#state certain internal/side/side.go:5",
+   "DS1101 go://example.com/app/internal/side#Show certain internal/side/show_linux.go:3",
+   "DS1103 go://example.com/app/internal/side#TestState certain internal/side/side_test.go:5"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [
+  "DS1101 go://example.com/app/internal/side#Show internal/side/show_linux.go",
+  "DS1002 go://example.com/app/internal/side#state internal/side/side.go",
+  "DS1103 go://example.com/app/internal/side#TestState internal/side/side_test.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ],
+  "configurations": [
+   {
+    "id": "linux-amd64",
+    "os": "linux",
+    "arch": "amd64"
+   },
+   {
+    "id": "windows-amd64",
+    "os": "windows",
+    "arch": "amd64"
+   }
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/side"
+
+func main() { side.Start() }
+-- target/internal/side/side.go --
+package side
+
+func Start() {}
+
+var state int
+-- target/internal/side/show_linux.go --
+package side
+
+func Show() { println(state) }
+-- target/internal/side/side_test.go --
+package side
+
+import "testing"
+
+func TestState(t *testing.T) { println(state) }

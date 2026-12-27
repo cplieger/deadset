@@ -82,9 +82,11 @@ A root gives its facts to its node at its tier, for its reason: a class of [`ana
 
 A candidate is published when every predicate of its condition holds over the pass's result:
 
+A declaration has one fate, whatever number of nodes stand for it: a fact one of them holds, each holds. In Go it is the text at one place, which several configurations read, so the declarations two platforms write under one public ref are two and one of them can be dead. In the other languages it is everything a public ref names, since TypeScript merges its declarations.
+
 | predicate | holds when |
 | --- | --- |
-| `dead` | the node's public ref is dead: no node carrying it holds a fact |
+| `dead` | the node's declaration is dead: no node that stands for it holds a fact |
 | `test-only` | the node holds `test` and no other fact but `whole`, which says how test code reads it |
 | `no-use` | the node holds a fact other than `test` and `whole`, no live source has an in-edge of the node with a use the predicate lists, and the node does not hold `used` |
 | `has-use` | some live source has an in-edge of the node with a use the predicate lists |
@@ -96,7 +98,7 @@ A candidate is published when every predicate of its condition holds over the pa
 A use predicate with `references` counts references instead of the uses of live code: reference counting, which [`kinds.json`](../kinds.json) states as Go's rule. A front end sends it on every use predicate of its `DS1301`, `DS1403`, `DS1501` and `DS1502` candidates, and it is read in the marked view alone, where what a record keeps live counts, before a record withholds the finding: the record that does is in effect.
 
 - With `references`, `no-use` holds when the node holds a fact other than `test` and `whole`, and no production code reads it: no reference with a use the predicate lists, but one from test code or a reader that does not count, and no use by a loaded consumer's production code.
-- With `references`, `has-use` holds when production code writes the node itself, and where dead readers read it, a declaration that is no dead reader does.
+- With `references`, `has-use` holds when production code writes the node itself, and where readers that do not count read it, a declaration that is none of them does.
 - With `references`, `no-outside-use` holds when the node is live with a fact other than `test` and `whole`, or is test code that holds `test`, some reference names it, and none from another package does; `module` reads module scope as above, and the node itself holds the fact, not another declaration of its public ref.
 - With `references`, `results-discarded` holds when some call drops the result, and no `call` reference reads it, nor an `other` one but a dead reader's.
 
@@ -104,7 +106,7 @@ Two readers do not count, because no production code references them and their o
 
 A production fact whose chain starts at a root of the class `global-augmentation`, at the class `type-error`, at a root whose reason is `test-reached`, the one of what a Go package only tests reach runs or states itself, an `init` or a blank declaration, or at a root whose reason is an exemption class of [`exemptions.json`](../exemptions.json), reaches no unit for [`analysis/confidence.md`](analysis/confidence.md)'s test-only rules (confidence.20, .21): the outside declaration the merged interface stands for calls nothing of its file, and an exemption states a use no caller the run sees makes, so only tests may still reach the unit. A node a hypothetical root names counts as a live source for every edge of it that fires on `reached` or `used` and waits on no other fact: the published API uses what it references, as an outside caller reaches and uses it.
 
-A declaration candidate whose node's `owner` is a reportable node that is dead, or that is no test code and holds no production fact, is not published in the marked view: the member falls with its container, whose finding stands for it. The unmarked view judges it alone, so a record that binds it is not stale.
+A declaration candidate whose node's `owner` is a reportable node that is dead, or that is no test code and holds no production fact, is not published in the marked view: the member falls with its container, whose finding stands for it. A declaration several configurations read falls where each of its nodes does. The unmarked view judges it alone, so a record that binds it is not stale.
 
 Each code of [`kinds.json`](../kinds.json) has one row. A front end's candidate for a code carries that row's conjunction. A code whose subject is a `record` is never a candidate: the host decides it, from the suppression records, the configured roots and the edges file.
 

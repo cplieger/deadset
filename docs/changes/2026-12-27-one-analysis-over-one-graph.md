@@ -49,7 +49,6 @@ Each is held by a rule that keeps a declaration live where the earlier analyzers
 - Go, DS1101 and DS1102: a method several declarations hold through one exemption is held by each holder alone (corpus `errors-as-asserts-an-interface`: `busy.Remaining` DS1101, `busy.Pause` DS1102; `errors-duck-typing-through-an-interface`: `rejected.Unwrap` DS1101).
 - Go, DS1002: a test-file declaration a test reaches is live test code (corpus `test-reached-code-test-file-helpers`: `base`, `helper`).
 - Go, DS1501: a reference from another package counts as an outside use whether its source is live or dead (corpus `satisfaction-assertion-published-interface`: `InternalInterface`).
-- Go, DS1001 and DS1002: a declaration one platform's files write is held while another platform's declaration of the same name is used, so a Windows variant nothing on Windows calls is not reported.
 - TypeScript, DS1002: a mark holds the declaration in the marked view (corpus `declaration-file-beside-an-edge-side`: `helper`).
 - TypeScript, DS1001: a type query of a namespace object reads every export, so the exports only a type query of a type-only namespace import names are held (`typedUsed`, `typedSpare`).
 - TypeScript, DS1501: a type a body names only through an unexported helper is held exported.
@@ -57,4 +56,5 @@ Each is held by a rule that keeps a declaration live where the earlier analyzers
 
 ### Suppressions that become stale or dormant
 
+- Go: a function that calls itself and that only tests of dead code call is reported under DS1102 and no longer under DS1002 or DS1101, because its own call is no reference. A record that names the old code becomes stale.
 - A directive on a declaration a type error holds is dormant, not stale (corpus `stale-suppression-names-each-confidence-beside`: `BrokenDirective`): the declaration is held whole, so the directive can neither bind nor be proven unused.

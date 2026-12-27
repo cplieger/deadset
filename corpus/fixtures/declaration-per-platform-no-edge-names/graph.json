@@ -128,9 +128,10 @@
       "go://example.com/app#run",
       "go://example.com/app#Generated",
       "go://example.com/app#Other",
-      "go://example.com/app#helper",
       "go://example.com/app#encode"
     ],
-    "dead": []
+    "dead": [
+      "go://example.com/app#helper"
+    ]
   }
 }

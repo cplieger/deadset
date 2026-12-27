@@ -552,9 +552,16 @@ func TestAMethodOfATypeDeclaredPerPlatformIsJudgedUnderTheTypeOfEachPlatform(t *
 		fixture string
 		want    []string
 	}{
-		// One ref has one fate: a type one platform uses is live on every platform.
-		{"method-of-a-type-live-on-one-platform", []string{"DS1002 impl.helper m.go linux-amd64,windows-amd64 root of 1"}},
-		{"method-of-a-type-live-on-the-other-platform", []string{"DS1002 impl.helper m.go linux-amd64,windows-amd64 root of 1"}},
+		// Each platform's type has its own fate, and the method both share falls
+		// with neither alone.
+		{"method-of-a-type-live-on-one-platform", []string{
+			"DS1002 impl impl_linux.go linux-amd64 root of 2",
+			"DS1002 impl.helper m.go linux-amd64,windows-amd64 root of 2",
+		}},
+		{"method-of-a-type-live-on-the-other-platform", []string{
+			"DS1002 impl impl_windows.go windows-amd64 root of 2",
+			"DS1002 impl.helper m.go linux-amd64,windows-amd64 root of 2",
+		}},
 		{"method-of-a-type-dead-on-every-platform", []string{
 			"DS1002 impl impl_linux.go linux-amd64 root of 3",
 			"DS1002 impl impl_windows.go windows-amd64 root of 3",

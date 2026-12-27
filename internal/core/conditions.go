@@ -227,7 +227,7 @@ func (r *Result) Findings() []Finding {
 		out[i].TestOnly = r.testOnly(r.fate(n), tierMark)
 	}
 	r.testsOfDeadCode(out)
-	r.usedByDeadTests(out, referenced)
+	r.usedByDeadTests(out)
 	r.narrowingYields(out)
 	heads := r.fold(out)
 	restore := setAside(out)
@@ -238,6 +238,8 @@ func (r *Result) Findings() []Finding {
 		if h != i {
 			out[h].Class, out[h].Confidence = lower(out[h].Class, out[i].Class), lower(out[h].Confidence, out[i].Confidence)
 			out[h].Shared = lower(out[h].Shared, out[i].Shared)
+			// A declaration one platform's owner keeps is deleted by itself.
+			out[h].Root = out[h].Root || out[i].Root && out[i].Component == out[h].Component
 		}
 	}
 	return out
@@ -363,7 +365,7 @@ func (r *Result) testsOfDeadCode(out []Finding) {
 // where nothing uses it: a deprecated one's always (kinds.json's DS1104), and
 // one's dead production code references, unless a test that is no test of dead
 // code references it too (DS1102), since the tests that do fall with it.
-func (r *Result) usedByDeadTests(out []Finding, referenced []bool) {
+func (r *Result) usedByDeadTests(out []Finding) {
 	dead, ofDead := map[int]int{}, map[int]bool{}
 	for i := range out {
 		switch {
@@ -373,14 +375,14 @@ func (r *Result) usedByDeadTests(out []Finding, referenced []bool) {
 			dead[out[i].Node] = i
 		}
 	}
-	kept := r.referencedByTests(ofDead)
+	byCode, byTests := r.referencedBy(ofDead)
 	for i := range out {
 		f := &out[i]
 		at, ok := dead[f.Node]
 		if !ok || !f.Published || f.Code != string(vocab.TestOnlyUse) {
 			continue
 		}
-		if out[at].Code != string(vocab.DeprecatedUnused) && (!referenced[f.Node] || kept[f.Node]) {
+		if out[at].Code != string(vocab.DeprecatedUnused) && (!byCode[f.Node] || byTests[f.Node]) {
 			continue
 		}
 		out[at].Published, out[at].Marked = f.Published, f.Marked
@@ -388,20 +390,26 @@ func (r *Result) usedByDeadTests(out []Finding, referenced []bool) {
 	}
 }
 
-// referencedByTests is every node test code outside tests references.
-func (r *Result) referencedByTests(tests map[int]bool) []bool {
-	out := make([]bool, r.n())
-	for src := range r.nreal {
-		if !r.Test(src) || tests[src] {
+// referencedBy is every declaration production code references, and every one
+// test code outside tests does, each apart from what a declaration references
+// of its own.
+func (r *Result) referencedBy(tests map[int]bool) (byCode, byTests []bool) {
+	byCode, byTests = make([]bool, r.n()), make([]bool, r.n())
+	for src := range r.n() {
+		if tests[src] {
 			continue
 		}
+		by := byCode
+		if r.Test(src) {
+			by = byTests
+		}
 		for k := r.csrOff[src]; k < r.csrOff[src+1]; k++ {
-			if e := &r.c.edges[r.csrAttr[k]]; !e.synthetic && e.use != "" {
-				out[r.csrTo[k]] = true
+			if e, to := &r.c.edges[r.csrAttr[k]], r.csrTo[k]; !e.synthetic && e.use != "" && r.refOf[src] != r.refOf[to] {
+				by[to] = true
 			}
 		}
 	}
-	return out
+	return r.perDeclaration(byCode), r.perDeclaration(byTests)
 }
 
 // deadCode reports whether candidate i's condition is dead alone.
@@ -414,13 +422,42 @@ func (r *Result) deadCode(i int) bool {
 // reportable owner that, in the marked view, is dead or, outside test code,
 // holds no production fact: the member falls with its container, whose
 // finding stands for it. The unmarked view judges it alone, so a record
-// that binds it is not stale.
+// that binds it is not stale. A declaration several configurations read falls
+// where each of its nodes does.
 func (r *Result) fallsWithOwner(k *cand) bool {
-	o := r.ownerOf(k.node)
-	if k.part != nil || o < 0 || r.c.nodes[o].flags&flagReportable == 0 {
-		return false
+	return k.part == nil && !slices.ContainsFunc(r.standFor(k.node), func(n int) bool {
+		o := r.ownerOf(n)
+		return o < 0 || r.c.nodes[o].flags&flagReportable == 0 ||
+			!r.dead(o, tierMark) && (r.Test(o) || r.production(r.fate(o), tierMark))
+	})
+}
+
+// perDeclaration is set with every node of a declaration in it where one is.
+func (r *Result) perDeclaration(set []bool) []bool {
+	out := slices.Clone(set)
+	for n, rn := range r.refNode {
+		if rn >= 0 && set[n] {
+			out[rn] = true
+		}
 	}
-	return r.dead(o, tierMark) || (!r.Test(o) && !r.production(r.fate(o), tierMark))
+	for n, rn := range r.refNode {
+		out[n] = out[n] || rn >= 0 && out[rn]
+	}
+	return out
+}
+
+// standFor is every node that stands for node n's declaration.
+func (r *Result) standFor(n int) []int {
+	if r.refNode[n] < 0 {
+		return []int{n}
+	}
+	var out []int
+	for _, m := range r.refIndex[r.refOf[n]] {
+		if r.refNode[m] == r.refNode[n] {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // markBound is every candidate a mark withholds in the marked view: the
@@ -690,7 +727,7 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 			continue
 		}
 		ns := r.refIndex[d.value]
-		if len(ns) == 0 || r.production(r.fate(ns[0]), limit) || r.exposedRef(ns[0]) {
+		if len(ns) == 0 || r.anyProduction(ns, limit) || r.exposedRef(ns[0]) {
 			return false
 		}
 		found = true
@@ -701,11 +738,17 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 		}
 		// Test-support code holds a production fact only from a configured root,
 		// which takes it out of test-support code (tests.1): it is a live target.
-		if ns := r.refIndex[d.value]; len(ns) > 0 && r.production(r.fate(ns[0]), limit) || r.sharedSupport(d.value, k, limit) {
+		if r.anyProduction(r.refIndex[d.value], limit) || r.sharedSupport(d.value, k, limit) {
 			return false
 		}
 	}
 	return found
+}
+
+// anyProduction reports whether the declaration of one of ns holds a
+// production fact in the view.
+func (r *Result) anyProduction(ns []int, limit uint8) bool {
+	return slices.ContainsFunc(ns, func(n int) bool { return r.production(r.fate(n), limit) })
 }
 
 // targetAsked reports whether a question or a lost reading holds, in the
@@ -756,7 +799,7 @@ func (r *Result) hasDetail(k *cand, key string, value int) bool {
 func (r *Result) liveTarget(k *cand, limit uint8) bool {
 	c := r.c
 	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if ns := r.refIndex[d.value]; c.str[d.key].Value == detailTarget && len(ns) > 0 && r.production(r.fate(ns[0]), limit) {
+		if c.str[d.key].Value == detailTarget && r.anyProduction(r.refIndex[d.value], limit) {
 			return true
 		}
 	}

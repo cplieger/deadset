@@ -247,7 +247,7 @@ func (r *Result) withheldDead(fs []Finding) func([]int) bool {
 		held[ref] = -1
 	}
 	return func(nodes []int) bool {
-		if len(nodes) == 0 || !r.dead(nodes[0], tierExemption) {
+		if len(nodes) == 0 || slices.ContainsFunc(nodes, func(n int) bool { return !r.dead(n, tierExemption) }) {
 			return false
 		}
 		return held[r.refOf[nodes[0]]] == 1

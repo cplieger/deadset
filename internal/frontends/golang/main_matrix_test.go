@@ -413,10 +413,9 @@ func TestAnalyzeReportsEveryModuleUnderATargetThatIsNoModuleRoot(t *testing.T) {
 }
 
 // Two modules of one target can declare one module path, so one import path names
-// a package of each and one ref names a declaration of each. A ref has one fate:
-// a declaration the other module's twin keeps live is live, and a declaration only
-// one module declares keeps the finding it would have alone.
-func TestAnalyzeGivesTwoModulesOfOnePathOneFatePerRef(t *testing.T) {
+// a package of each and one ref names a declaration of each. Each declaration has
+// its own fate, whatever the other module's twin has.
+func TestAnalyzeGivesTwoModulesOfOnePathOneFatePerDeclaration(t *testing.T) {
 	t.Parallel()
 	dir := writeModule(t, map[string]string{
 		"x/go.mod": "module example\n\ngo 1.27.1\n",
@@ -459,7 +458,9 @@ func TestAnalyzeGivesTwoModulesOfOnePathOneFatePerRef(t *testing.T) {
 		"DS1501 go://example#Color y/main.go",
 		"DS1501 go://example#Green y/main.go",
 		"DS1005 go://example#Pink y/main.go",
+		"DS1101 go://example#Mode y/main.go",
 		"DS1101 go://example#Fast y/main.go",
+		"DS1101 go://example#Box y/main.go",
 	}
 	if !slices.Equal(found, want) {
 		t.Errorf("analyze() reported\n%v\nwant\n%v", found, want)
