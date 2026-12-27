@@ -1107,8 +1107,8 @@ export function schemaFacts<Brand>(
     items: readonly Item[],
     placeOf: (item: Item) => Expression | undefined,
   ): readonly (readonly [Item, Answer<readonly Bound[]>])[] {
-    const named = items.flatMap((item) => {
-      const one = placeOf(item);
+    const places = items.map(placeOf);
+    const named = places.flatMap((one) => {
       if (one === undefined) {
         return [];
       }
@@ -1117,8 +1117,8 @@ export function schemaFacts<Brand>(
     });
     const symbols = queries.symbolsAt(named);
     let next = 0;
-    return items.map((item) => {
-      if (placeOf(item) === undefined) {
+    return items.map((item, at) => {
+      if (places[at] === undefined) {
         return [item, []];
       }
       const declared = declarationsOf(symbols[next++]);
@@ -1127,8 +1127,8 @@ export function schemaFacts<Brand>(
   }
 
   /** The consumers an answer names, none where the checker did not answer. */
-  function boundIn(answer: Answer<readonly Bound[]> | undefined): readonly Bound[] {
-    return answer === undefined || !isAnswered(answer) ? [] : answer;
+  function boundIn(answer: Answer<readonly Bound[]>): readonly Bound[] {
+    return isAnswered(answer) ? answer : [];
   }
 
   /**
@@ -1413,10 +1413,8 @@ export function schemaFacts<Brand>(
     for (const site of unanswered) {
       gathered.serialize(site.from, index.allMessages(), "reads", false);
     }
-    const resolved = resolvedAt(
-      resolvedAt(calls, (one) => one.receiver),
-      ([one]) => one.call.arguments[0],
-    );
+    const receivers = resolvedAt(calls, (one) => one.receiver);
+    const resolved = resolvedAt(receivers, ([one]) => one.call.arguments[0]);
     const encoders = new Set<CallExpression>();
     resolved.forEach(([[one, receiver], first]) => {
       const path = one.declaration?.getSourceFile().fileName;

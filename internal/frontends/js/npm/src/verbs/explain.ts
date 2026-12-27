@@ -132,17 +132,25 @@ function originText(origin: Origin, graph: Graph): string {
   }
 }
 
-/** Why the sweep holds the declaration at a position, as a line names it. */
-function holdText(hold: Hold, at: number, graph: Graph): string {
+/** A hold's `held by:` text; for the declaration's own read by name, also where it reads. */
+function holdText(hold: Hold, id: string, graph: Graph): string {
   switch (hold) {
-    case "reads-by-name":
-      return `read by name from ${graph.symbols[at]?.id ?? ""}`;
-    case "reached":
-      return "reached through a hold, and judged otherwise without the holds";
     case "unanswered":
+      return "a failed checker question, whose answer could have kept it live";
     case "command":
+      return "a command string, which may run or read it";
     case "by-name":
-      return originText({ k: hold, at }, graph);
+      return "a read only a name answered, which may be a use of it";
+    case "reads-by-name": {
+      const sites = graph.references
+        .filter((reference) => reference.from === id && reference.guessed === true)
+        .map((reference) => positionKey(reference.position));
+      return `its read only a name answered, at ${[...new Set(sites)].join(", ")}`;
+    }
+    case "reached":
+      return "reached through a hold, and dead without the holds";
+    case "test-class":
+      return "a test of dead code only without the holds";
   }
 }
 
@@ -297,7 +305,7 @@ function explanation(analysis: RunAnalysis, subject: InventorySymbol, cascade: C
   } else if (holds !== undefined) {
     text += "answer: held\n";
     for (const hold of holds) {
-      text += `  held by: ${holdText(hold, at, graph)}\n`;
+      text += `  held by: ${holdText(hold, subject.id, graph)}\n`;
     }
   } else {
     text += liveness(analysis, subject, cascade);

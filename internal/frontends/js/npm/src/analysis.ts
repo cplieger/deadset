@@ -1440,10 +1440,10 @@ export function runAnalysis(
 }
 
 /**
- * One count per configuration of the run in which the checker left a question unanswered:
- * the questions asked in its project, a formed program's manifest that does not parse or cannot
- * be read and a package whose command strings name files the project holds each counted as one, and the
- * declarations of its own the run holds for them.
+ * One count per configuration of the run with something the run cannot answer: each question
+ * the checker left unanswered in its project, a formed program's manifest that does not parse
+ * or cannot be read, and a package whose command strings name files the project holds, each
+ * counted as one, with how many of its own declarations the sweep holds for any reason.
  */
 export function unansweredCounts(analysis: RunAnalysis): readonly UnansweredCount[] {
   const held = analysis.swept.sweep.held;

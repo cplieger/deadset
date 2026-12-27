@@ -70,7 +70,7 @@ summary: 3 findings (0 allow, 0 warn, 3 deny), 6 deletable lines, 0 suppressions
 The run exits 1 because the report holds a finding at `deny` severity, and 0 when it holds none. Three common next steps:
 
 - Add `--format=sarif` or `--format=github` for a SARIF file or GitHub workflow annotations. Naming any format turns off the default text rendering, so add `--format=text` as well to keep it.
-- Run `npx @cplieger/deadset-ts explain --why=farewell` to see why one declaration is reported, retained, held by an unanswered question, live or dead.
+- Run `npx @cplieger/deadset-ts explain --why=farewell` to see why one declaration is reported, retained, held, live or dead, and what holds a held one.
 - Add `--baseline-write=deadset-baseline.json` to record today's findings. Later runs fail on a new finding and on a baseline row whose finding has gone. To keep one declaration, put `// deadset:ignore DS1001 -- <reason>` on the line above it.
 
 [Commands and exit codes](docs/commands.md) covers every verb and option, and [Configuration](docs/configuration.md) covers every setting.

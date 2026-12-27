@@ -151,4 +151,4 @@ Deleting an enum member moves the value of each later member with no initializer
 
 ## Explaining one declaration
 
-`explain` answers why one declaration is reported, retained, held by an unanswered question, live or dead, from the same analysis the report is built from. For a live declaration it prints the shortest reference path from a root, a loaded consumer or a test file no project holds.
+`explain` answers why one declaration is reported, retained, held, live or dead, from the same analysis the report is built from, and names each hold of a held one. For a live declaration it prints the shortest reference path from a root, a loaded consumer or a test file no project holds.

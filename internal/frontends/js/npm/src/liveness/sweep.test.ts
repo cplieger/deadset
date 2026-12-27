@@ -485,9 +485,38 @@ describe("the sweep over an in-memory graph", () => {
       expect(kept(result), `${hold}: no held declaration is a candidate`).toEqual([]);
     }
     expect(
-      holds(swept({ commandHeld: [middle.id], byNameHeld: [middle.id] }))["middle"],
-      "two holds of one declaration, in the order explain names them",
-    ).toEqual(["command", "by-name"]);
+      holds(swept({ commandHeld: [middle.id], byNameHeld: [middle.id], unanswered: [middle.id] }))[
+        "middle"
+      ],
+      "three holds of one declaration, in the order explain names them",
+    ).toEqual(["unanswered", "command", "by-name"]);
+  });
+
+  it("holds a test that stays dead, where the holds change whether it is a test of dead code", () => {
+    const testFile = file("src/a.test.ts");
+    const check = declared("check", 2, "src/a.test.ts");
+    const target = declared("target", 5);
+    const all = [...symbols, target, testFile, check];
+    // `check` tests only `target`, which no production code references, and no root reaches it.
+    const graph = matrixFor(all, [reference(check, target, true)], [], ["src/a.test.ts"]);
+    const swept = (policy: Partial<SweepPolicy>): Sweep =>
+      sweep(graph, policyOf({ marked: [], mode: PRODUCTION, ...policy }));
+
+    expect(
+      swept({})
+        .candidates.filter((one) => one.id === check.id)
+        .map((one) => one.testOfDeadCode),
+      "with no hold, the test of a dead target is a test of dead code",
+    ).toEqual([true]);
+    const result = swept({ commandHeld: [target.id] });
+    expect(
+      Object.fromEntries(result.held),
+      "the held target, and the test that stays dead but is no test of dead code with the hold",
+    ).toEqual({ [target.id]: ["command"], [check.id]: ["test-class"] });
+    expect(
+      result.candidates.filter((one) => one.id === check.id || one.id === target.id),
+      "no held declaration is a candidate",
+    ).toEqual([]);
   });
 
   it("follows a marked test declaration's references in a production sweep", () => {

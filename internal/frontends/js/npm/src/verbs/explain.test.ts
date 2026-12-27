@@ -378,7 +378,7 @@ describe("explain", () => {
           "position: src/internal.ts:3:14",
           "configurations: tsconfig.json",
           "answer: held",
-          "  held by: unanswered question about src/internal.ts:3:14",
+          "  held by: a failed checker question, whose answer could have kept it live",
           "",
         ].join("\n"),
         err: `deadset-ts: the checker answered 1 question with a failure (tsconfig.json: 1), so every declaration an answer could have kept live is kept live and reported by nothing\n`,

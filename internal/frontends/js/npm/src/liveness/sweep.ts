@@ -37,14 +37,11 @@ export interface SweepPolicy {
   readonly exempt: readonly Exemption[];
   /** Each declaration a failed checker question holds, since its answer could have kept it live (program.33). */
   readonly unanswered: readonly string[];
-  /**
-   * Each file a command string runs and every declaration its export table names, which the
-   * command may read (roots.13).
-   */
+  /** What a command string may run or read (`RootSet.commandHeld`, roots.13). */
   readonly commandHeld: readonly string[];
   /**
-   * Each declaration a read only its name answers may be: one a destructuring's type leaves to
-   * its name, or one a failed checker question leaves to it.
+   * Every target of a reference only a name answered (`Reference.guessed`), which the read may
+   * be: one a destructuring's type leaves to its name, or one a failed checker question leaves to it.
    */
   readonly byNameHeld: readonly string[];
   /**
@@ -114,11 +111,12 @@ export interface Candidate {
 type NamedHold = "unanswered" | "command" | "by-name";
 
 /**
- * Why the sweep holds a declaration, in the order explain names them: a hold names it, it
- * makes a use only a name answered (`reads-by-name`), or, where nothing else holds it, a hold
- * reaches it and the view without the holds judges it otherwise (`reached`).
+ * Why the sweep holds a declaration, in the order explain names them: a hold names it, or it
+ * makes a use only a name answered (`reads-by-name`). Where nothing else holds it and the view
+ * without the holds judges it dead: the holds reach it (`reached`), or it stays dead and the
+ * holds change whether it is a test of dead code (`test-class`).
  */
-export type Hold = NamedHold | "reads-by-name" | "reached";
+export type Hold = NamedHold | "reads-by-name" | "reached" | "test-class";
 
 /** Where a path to a declaration starts. */
 export type Origin =
@@ -665,15 +663,16 @@ export function sweep(matrix: Matrix, policy: SweepPolicy): Sweep {
       guessed: false,
     };
     const bareJudged = sweeping.judge(bare, sweeping.reachOf(bare));
+    // The views count different references only at a target of a read only a name answered,
+    // which `byNameHeld` names, so they give every other declaration the same relation.
     graph.symbols.forEach((symbol, at) => {
-      if (
-        !held.has(symbol.id) &&
-        bareJudged.dead[at] === true &&
-        (fullJudged.dead[at] !== true ||
-          fullJudged.testOfDeadCode[at] !== bareJudged.testOfDeadCode[at] ||
-          fullJudged.relation[at] !== bareJudged.relation[at])
-      ) {
+      if (held.has(symbol.id) || bareJudged.dead[at] !== true) {
+        return;
+      }
+      if (fullJudged.dead[at] !== true) {
         held.set(symbol.id, ["reached"]);
+      } else if (fullJudged.testOfDeadCode[at] !== bareJudged.testOfDeadCode[at]) {
+        held.set(symbol.id, ["test-class"]);
       }
     });
   }

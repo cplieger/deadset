@@ -487,19 +487,19 @@ describe("explain's answer for a declaration a hold keeps out of the findings", 
       };
 
       expect(held("checkTool"), "an export of the file the hook runs").toBe(
-        "answer: held\n  held by: command string holding tools/check.ts:1:17\n",
+        "answer: held\n  held by: a command string, which may run or read it\n",
       );
       expect(held("Line.key"), "a member a read through two iteration answers may be").toBe(
-        "answer: held\n  held by: read by name of tools/check.ts:10:3\n",
+        "answer: held\n  held by: a read only a name answered, which may be a use of it\n",
       );
       expect(held("helper"), "what only the hook's hold reaches").toBe(
-        "answer: held\n  held by: reached through a hold, and judged otherwise without the holds\n",
+        "answer: held\n  held by: reached through a hold, and dead without the holds\n",
       );
       expect(held("checkLines"), "an export of that file making the read by name").toBe(
         [
           "answer: held",
-          "  held by: command string holding tools/check.ts:22:17",
-          "  held by: read by name from tools/check.ts:22:17",
+          "  held by: a command string, which may run or read it",
+          "  held by: its read only a name answered, at tools/check.ts:24:10",
           "",
         ].join("\n"),
       );

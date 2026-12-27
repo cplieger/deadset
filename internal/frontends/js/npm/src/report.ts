@@ -47,7 +47,7 @@ export interface TypeErrorSkip {
   readonly message: string;
 }
 
-/** One configuration in which the checker left questions unanswered, with what they held. */
+/** One configuration with questions the run cannot answer (`unansweredCounts`), and the declarations it holds. */
 export interface UnansweredCount {
   readonly configuration: string;
   readonly questions: number;

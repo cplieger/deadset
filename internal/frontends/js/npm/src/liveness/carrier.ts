@@ -22,7 +22,7 @@ export interface Carrier {
   readonly opaque: ReadonlySet<string>;
   /** The production sweep's records that hold; one counts where its evidence is hand-written. */
   readonly exempt: readonly Exemption[];
-  /** The declarations an unanswered question could have kept live, which the sweep holds. */
+  /** The declarations the sweep holds (`Sweep.held`), each for a reason the run cannot answer. */
   readonly held: readonly string[];
   /** The reads hand-written declarations make beside their references. */
   readonly reads: readonly SchemaRead[];

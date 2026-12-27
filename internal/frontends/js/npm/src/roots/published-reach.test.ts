@@ -833,7 +833,7 @@ describe("a primitive intersected with object types, which carries only the prim
           "deadset.json": JSON.stringify({ target: { kind: "library" } }),
           "src/index.ts": source,
         }),
-      ).filter((line) => line.includes("."));
+      ).filter((line) => /\b(?:Public|Meta)\b/u.test(line));
 
     expect(
       members(

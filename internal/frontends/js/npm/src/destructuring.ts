@@ -341,7 +341,8 @@ export function destructuring<Brand>(
    * The type a `for…of` takes from one iterable that is no array, read through the
    * iteration protocol: the `value` of what the `next()` of its `[Symbol.iterator]()`
    * answers. A constituent of that answer whose value is {@link NO_ELEMENT} carries no
-   * element; where more than one carries one, the element is {@link BY_NAME}.
+   * element; where the checker left one value unanswered, the element is {@link UNANSWERED},
+   * and otherwise, where more than one carries one, {@link BY_NAME}.
    */
   const iteratedOf = (type: Type): Found => {
     if (iterations.has(type.id)) {
