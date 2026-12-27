@@ -716,30 +716,24 @@ func (uc *useCounts) writes(us []graph.Use) int {
 	return n
 }
 
-// targetsDead reports whether every node a DS1103 candidate's test tests
-// holds no production fact and is no library's exposed surface, which
-// outside programs may call. A target ref no node carries is not known dead.
+// targetsDead reports whether a DS1103 candidate's test tests a target, none
+// of its targets is live and no test-support declaration it names counts as one.
 func (r *Result) targetsDead(k *cand, limit uint8) bool {
+	if r.liveTarget(k, limit) {
+		return false
+	}
 	c := r.c
 	found := false
 	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value != detailTarget {
-			continue
-		}
-		ns := r.tested(k, d.value)
-		if len(ns) == 0 || r.anyProduction(ns, limit) || r.exposedRef(ns[0]) {
-			return false
-		}
-		found = true
-	}
-	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value != detailSupport {
-			continue
-		}
-		// Test-support code holds a production fact only from a configured root,
-		// which takes it out of test-support code (tests.1): it is a live target.
-		if r.anyProduction(r.tested(k, d.value), limit) || r.sharedSupport(d.value, k, limit) {
-			return false
+		switch c.str[d.key].Value {
+		case detailTarget:
+			found = true
+		case detailSupport:
+			// Test-support code holds a production fact only from a configured root,
+			// which takes it out of test-support code (tests.1): it is a live target.
+			if r.anyProduction(r.tested(k, d.value), limit) || r.sharedSupport(d.value, k, limit) {
+				return false
+			}
 		}
 	}
 	return found
@@ -812,16 +806,18 @@ func (r *Result) hasDetail(k *cand, key string, value int) bool {
 	return false
 }
 
-// liveTarget reports whether a DS1103 candidate names a target holding a
-// production fact in the view.
+// liveTarget reports whether a DS1103 candidate names a live target: one that
+// holds a production fact in the view, or a library's exposed surface, which
+// outside programs may call. A target no node carries is not known dead.
 func (r *Result) liveTarget(k *cand, limit uint8) bool {
 	c := r.c
-	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value == detailTarget && r.anyProduction(r.tested(k, d.value), limit) {
-			return true
+	return slices.ContainsFunc(c.details[k.detailAt:k.detailAt+k.detailN], func(d detail) bool {
+		if c.str[d.key].Value != detailTarget {
+			return false
 		}
-	}
-	return false
+		ns := r.tested(k, d.value)
+		return len(ns) == 0 || r.anyProduction(ns, limit) || r.exposedRef(ns[0])
+	})
 }
 
 // detail is the value of candidate k's detail key, or the empty string.
