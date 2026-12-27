@@ -99,10 +99,11 @@ func compareDir(out, leg, target, against string) ([]row, error) {
 		return nil, err
 	}
 	for _, s := range []*side{before, after} {
-		if s != nil {
-			if err := validated(s); err != nil {
-				return nil, fmt.Errorf("%s %s: %w", leg, target, err)
-			}
+		if s == nil {
+			continue
+		}
+		if err = validated(s); err != nil {
+			return nil, fmt.Errorf("%s %s: %w", leg, target, err)
 		}
 	}
 	input, err := inputOf(filepath.Join(dir, headSide+".identity"))
@@ -118,20 +119,28 @@ func compareDir(out, leg, target, against string) ([]row, error) {
 	case !okAfter:
 		rows = []row{{Leg: leg, Target: target, Subject: "side head", N: 1, Class: classMissing, Before: "ran", After: absent}}
 	default:
-		evBefore, err := readEvidence(out, leg, target, against, before)
-		if err != nil {
+		if rows, err = compareSides(out, leg, target, against, expect, before, after); err != nil {
 			return nil, err
 		}
-		evAfter, err := readEvidence(out, leg, target, headSide, after)
-		if err != nil {
-			return nil, err
-		}
-		rows = compareTarget(leg, target, expect, before, after, evBefore, evAfter)
 	}
 	for i := range rows {
 		rows[i].Input = input
 	}
 	return rows, nil
+}
+
+// compareSides is every row between two sides that both ran, beside each
+// one's evidence.
+func compareSides(out, leg, target, against, expect string, before, after *side) ([]row, error) {
+	evBefore, err := readEvidence(out, leg, target, against, before)
+	if err != nil {
+		return nil, err
+	}
+	evAfter, err := readEvidence(out, leg, target, headSide, after)
+	if err != nil {
+		return nil, err
+	}
+	return compareTarget(leg, target, expect, before, after, evBefore, evAfter), nil
 }
 
 // inputOf is what the head analyzed, as its identity record names it: every
@@ -221,27 +230,36 @@ func ledgerLines(name string, bound bool) ([]ledgerLine, error) {
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "leg\t") {
 			continue
 		}
-		cols := strings.Split(line, "\t")
-		want := identityColumns + 1
-		if bound {
-			want++
+		read, err := ledgerLineOf(strings.Split(line, "\t"), bound)
+		if err != nil {
+			return nil, fmt.Errorf("%s:%d: %w", name, n, err)
 		}
-		if len(cols) < want {
-			return nil, fmt.Errorf("%s:%d: %d columns, want at least %d (leg, target, subject, n, class, before, after, rule, and in accepted.tsv input)", name, n, len(cols), want)
-		}
-		if k, err := strconv.Atoi(cols[3]); err != nil || k < 1 {
-			return nil, fmt.Errorf("%s:%d: the occurrence %q is not a number from 1", name, n, cols[3])
-		}
-		if strings.TrimSpace(cols[identityColumns]) == "" {
-			return nil, fmt.Errorf("%s:%d: the line gives no rule", name, n)
-		}
-		id := strings.Join(cols[:identityColumns], "\t")
-		if bound {
-			id += "\t" + cols[identityColumns+1]
-		}
-		lines = append(lines, ledgerLine{id: id, rule: cols[identityColumns], n: n})
+		read.n = n
+		lines = append(lines, read)
 	}
 	return lines, scanner.Err()
+}
+
+// ledgerLineOf reads one row's columns.
+func ledgerLineOf(cols []string, bound bool) (ledgerLine, error) {
+	want := identityColumns + 1
+	if bound {
+		want++
+	}
+	if len(cols) < want {
+		return ledgerLine{}, fmt.Errorf("%d columns, want at least %d (leg, target, subject, n, class, before, after, rule, and in accepted.tsv input)", len(cols), want)
+	}
+	if k, err := strconv.Atoi(cols[3]); err != nil || k < 1 {
+		return ledgerLine{}, fmt.Errorf("the occurrence %q is not a number from 1", cols[3])
+	}
+	if strings.TrimSpace(cols[identityColumns]) == "" {
+		return ledgerLine{}, errors.New("the line gives no rule")
+	}
+	id := strings.Join(cols[:identityColumns], "\t")
+	if bound {
+		id += "\t" + cols[identityColumns+1]
+	}
+	return ledgerLine{id: id, rule: cols[identityColumns]}, nil
 }
 
 // listed is each ledger row's rule by the key it holds rows under.

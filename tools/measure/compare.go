@@ -192,10 +192,11 @@ func uniqueMembers(data []byte) error {
 		case tok == json.Delim('}') || tok == json.Delim(']'):
 			open = open[:len(open)-1]
 		case key:
-			if open[len(open)-1][tok.(string)] {
-				return fmt.Errorf("the member %q appears twice in one object", tok)
+			name, _ := tok.(string) // a member's name, the decoder's own rule
+			if open[len(open)-1][name] {
+				return fmt.Errorf("the member %q appears twice in one object", name)
 			}
-			open[len(open)-1][tok.(string)] = true
+			open[len(open)-1][name] = true
 			key = false
 			continue
 		case tok == json.Delim('{'):
@@ -245,7 +246,7 @@ func validated(s *side) error {
 
 // The confidences and fixabilities the contract names.
 var (
-	confidences  = []any{"certain", confidenceProbable, confidencePossible}
+	confidences  = []any{confidenceCertain, confidenceProbable, confidencePossible}
 	fixabilities = []any{"deletable", "narrowable", "manual", "none"}
 )
 
@@ -265,7 +266,7 @@ func validReport(doc map[string]any) error {
 		return errors.New("totals is not an object")
 	}
 	withheld := asObject(totals["withheld"])
-	for _, n := range []any{totals["findings"], totals["omitted"], field(withheld, "certain"), field(withheld, confidenceProbable), field(withheld, confidencePossible)} {
+	for _, n := range []any{totals["findings"], totals["omitted"], field(withheld, confidenceCertain), field(withheld, confidenceProbable), field(withheld, confidencePossible)} {
 		if !integer(n, 0) {
 			return errors.New("totals hold a count that is not an integer from 0")
 		}
@@ -341,7 +342,13 @@ func validFinding(f map[string]any, listed map[string]int) error {
 	if !has(f, "component") {
 		return errors.New("the finding has no component")
 	}
-	comp, ok := f["component"].(map[string]any)
+	return validComponent(f["component"], listed)
+}
+
+// validComponent is why a finding's component is not what the contract names,
+// or is not listed as the finding counts it.
+func validComponent(v any, listed map[string]int) error {
+	comp, ok := v.(map[string]any)
 	if !ok || len(comp) != 4 || !text(comp["id"]) || !integer(comp["symbol_count"], 1) || !integer(comp["deletable_lines"], 0) {
 		return errors.New("the component is not an identifier, root, symbol_count and deletable_lines")
 	}
@@ -354,7 +361,8 @@ func validFinding(f map[string]any, listed map[string]int) error {
 // listedAs is why a listing, where the report has one, does not list the
 // finding's component with as many members as the finding counts.
 func listedAs(comp map[string]any, listed map[string]int) error {
-	n, ok := listed[comp["id"].(string)]
+	id, _ := comp["id"].(string)
+	n, ok := listed[id]
 	switch {
 	case listed == nil:
 	case !ok:
@@ -732,6 +740,8 @@ func unionKeys(a, b map[string]any) []string {
 // consumer that did not load.
 const confidenceProbable = "probable"
 
+const confidenceCertain = "certain"
+
 // confidencePossible is the lowest confidence, the one a dropped module gives
 // what it builds against.
 const confidencePossible = "possible"
@@ -744,7 +754,7 @@ func confidenceRank(v any) int {
 		return 1
 	case confidenceProbable:
 		return 2
-	case "certain":
+	case confidenceCertain:
 		return 3
 	}
 	return 0

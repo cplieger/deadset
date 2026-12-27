@@ -286,7 +286,7 @@ func readCompanion(out, leg, target, name, dir string) (report map[string]any, w
 }
 
 // confidenceLevels are the confidences totals.withheld counts.
-var confidenceLevels = []string{"certain", confidenceProbable, confidencePossible}
+var confidenceLevels = []string{confidenceCertain, confidenceProbable, confidencePossible}
 
 // sameRun is whether two identity records name the same build and target:
 // both present and equal but for the leg, the central file and the
@@ -442,15 +442,12 @@ func (inv *inventory) fromFloor(floor map[string]any, shown []*record, totals ma
 	}
 }
 
-// split is the twin in companion of each record of list, in list's state and
-// place: the next unused record of the same finding in the one unit among
-// companion's records of that finding that fits it (see fits), whatever the
-// order of either list. rest is companion's records left over; why names the
-// finding no twin stands for and how the runs disagree on it.
-func split(companion, list []*record, run string) (twins, rest []*record, why string) {
-	units := map[string][]*unitList{}
-	queues := map[string]map[*unitList][]*record{}
-	for _, c := range companion {
+// byUnit is each finding's units among records, in the order they come, and
+// each unit's records of it.
+func byUnit(records []*record) (units map[string][]*unitList, queues map[string]map[*unitList][]*record) {
+	units = map[string][]*unitList{}
+	queues = map[string]map[*unitList][]*record{}
+	for _, c := range records {
 		q := queues[c.raw]
 		if q == nil {
 			q = map[*unitList][]*record{}
@@ -461,6 +458,16 @@ func split(companion, list []*record, run string) (twins, rest []*record, why st
 		}
 		q[c.unit] = append(q[c.unit], c)
 	}
+	return units, queues
+}
+
+// split is the twin in companion of each record of list, in list's state and
+// place: the next unused record of the same finding in the one unit among
+// companion's records of that finding that fits it (see fits), whatever the
+// order of either list. rest is companion's records left over; why names the
+// finding no twin stands for and how the runs disagree on it.
+func split(companion, list []*record, run string) (twins, rest []*record, why string) {
+	units, queues := byUnit(companion)
 	taken := map[*record]bool{}
 	held := map[[2]*unitList]bool{}
 	for _, r := range list {

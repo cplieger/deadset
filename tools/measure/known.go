@@ -44,21 +44,27 @@ func readKnown(path, tool string) ([]knownEntry, error) {
 			continue
 		}
 		fields := strings.Split(text, "\t")
-		if len(fields) < 6 || fields[len(fields)-1] == "" {
-			return nil, fmt.Errorf("%s:%d: want the tool, the key and a reason, tab-separated", path, n)
+		if why := unknownLine(fields); why != "" {
+			return nil, fmt.Errorf("%s:%d: %s", path, n, why)
 		}
-		if fields[0] == toolOracle && fields[1] == verdictFalseDead {
-			return nil, fmt.Errorf("%s:%d: an oracle false dead blocks, and no line of the list holds one", path, n)
+		if fields[0] == tool {
+			out = append(out, knownEntry{key: strings.Join(fields[1:len(fields)-1], "\t"), target: fields[3], line: n})
 		}
-		if fields[0] != tool {
-			if fields[0] != toolOracle && fields[0] != toolMetamorphic {
-				return nil, fmt.Errorf("%s:%d: %q is neither tool", path, n, fields[0])
-			}
-			continue
-		}
-		out = append(out, knownEntry{key: strings.Join(fields[1:len(fields)-1], "\t"), target: fields[3], line: n})
 	}
 	return out, scanner.Err()
+}
+
+// unknownLine is why a line's fields are none the list holds, or nothing.
+func unknownLine(fields []string) string {
+	switch {
+	case len(fields) < 6 || fields[len(fields)-1] == "":
+		return "want the tool, the key and a reason, tab-separated"
+	case fields[0] == toolOracle && fields[1] == verdictFalseDead:
+		return "an oracle false dead blocks, and no line of the list holds one"
+	case fields[0] != toolOracle && fields[0] != toolMetamorphic:
+		return fmt.Sprintf("%q is neither tool", fields[0])
+	}
+	return ""
 }
 
 // reconcileKnown is every problem of failures against the entries of tool in

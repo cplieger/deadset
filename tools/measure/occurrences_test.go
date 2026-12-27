@@ -207,10 +207,14 @@ func TestFindingsAtOtherPositionsAreOtherClaims(t *testing.T) {
 		before, after func(d map[string]any)
 		want          []string
 	}{
-		{"a raise is possible", two("certain", "possible", 3, 5), two("possible", "certain", 4, 6),
-			[]string{"lost-true 3 vanished", "lost-true 5 vanished", "new 4 appeared", "unresolved 6 appeared"}},
-		{"every pairing lowers", two("certain", "certain", 3, 5), two("possible", "possible", 4, 6),
-			[]string{"lost-true 3 vanished", "lost-true 5 vanished", "new 4 appeared", "new 6 appeared"}},
+		{
+			"a raise is possible", two("certain", "possible", 3, 5), two("possible", "certain", 4, 6),
+			[]string{"lost-true 3 vanished", "lost-true 5 vanished", "new 4 appeared", "unresolved 6 appeared"},
+		},
+		{
+			"every pairing lowers", two("certain", "certain", 3, 5), two("possible", "possible", 4, 6),
+			[]string{"lost-true 3 vanished", "lost-true 5 vanished", "new 4 appeared", "new 6 appeared"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legPossible)

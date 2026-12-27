@@ -313,9 +313,9 @@ func importPathOf(target, dir string) (string, error) {
 
 // goModAbove is the nearest directory at or above dir, below target, that
 // holds a go.mod file, and that file.
-func goModAbove(target, dir string) (string, []byte, error) {
-	for mod := dir; ; mod = filepath.Dir(mod) {
-		data, err := os.ReadFile(filepath.Join(mod, "go.mod"))
+func goModAbove(target, dir string) (mod string, data []byte, err error) {
+	for mod = dir; ; mod = filepath.Dir(mod) {
+		data, err = os.ReadFile(filepath.Join(mod, "go.mod")) //nolint:gosec // G703: a module file of the target this check copied
 		if err == nil {
 			return mod, data, nil
 		}

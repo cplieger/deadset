@@ -337,12 +337,18 @@ func TestRecordsUnderOneKeyAreComparedAsABucket(t *testing.T) {
 		trio, head func(d map[string]any)
 		ambiguous  bool
 	}{
-		{"a rank swap", func(d map[string]any) { publish(d, copyOf(d, "probable", "one"), copyOf(d, "certain", "two")) },
-			func(d map[string]any) { publish(d, copyOf(d, "certain", "one"), copyOf(d, "probable", "two")) }, true},
-		{"a retained copy", func(d map[string]any) { publish(d, copyOf(d, "probable", "one")) },
-			func(d map[string]any) { publish(d, copyOf(d, "probable", "one"), copyOf(d, "certain", "two")) }, true},
-		{"two exact copies", func(d map[string]any) { publish(d, copyOf(d, "certain", "one"), copyOf(d, "certain", "one")) },
-			func(d map[string]any) { publish(d, copyOf(d, "certain", "one"), copyOf(d, "certain", "one")) }, false},
+		{
+			"a rank swap", func(d map[string]any) { publish(d, copyOf(d, "probable", "one"), copyOf(d, "certain", "two")) },
+			func(d map[string]any) { publish(d, copyOf(d, "certain", "one"), copyOf(d, "probable", "two")) }, true,
+		},
+		{
+			"a retained copy", func(d map[string]any) { publish(d, copyOf(d, "probable", "one")) },
+			func(d map[string]any) { publish(d, copyOf(d, "probable", "one"), copyOf(d, "certain", "two")) }, true,
+		},
+		{
+			"two exact copies", func(d map[string]any) { publish(d, copyOf(d, "certain", "one"), copyOf(d, "certain", "one")) },
+			func(d map[string]any) { publish(d, copyOf(d, "certain", "one"), copyOf(d, "certain", "one")) }, false,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, dirs := seedLegs(t, legPossible)
@@ -1016,7 +1022,7 @@ func TestARecordTwoUnitsCouldHoldIsAContradictionInEitherOrder(t *testing.T) {
 		t.Run(fmt.Sprint("specific first ", specificFirst), func(t *testing.T) {
 			out, dirs := seedLegs(t, legDefaults, legPossible)
 			var level string
-			copyIn := func(d map[string]any, f map[string]any, id string) map[string]any {
+			copyIn := func(d, f map[string]any, id string) map[string]any {
 				c := cloneObject(f)
 				obj(c, "component")["id"], obj(c, "component")["symbol_count"] = id, 2
 				return c
