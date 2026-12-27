@@ -48,7 +48,7 @@ type narrowing struct {
 // newNarrowing folds every reference into the spread of the declaration it names,
 // and keys as unnarrowable the declarations whose references are not the whole
 // story: one an exemption retains (the sweep's own set, which holds exemptions on
-// live declarations too), one the write-only kind reports, a method satisfying an
+// live declarations too), a method satisfying an
 // interface the target uses as a type, a method an outside interface fixes
 // ([readFixed]), and a root a driver finds by its exported name ([driverNamed]). A
 // declared cross-language edge is a reference from outside, and its narrowing
@@ -59,7 +59,7 @@ func newNarrowing(in *pass) *narrowing {
 		reach:        make(map[inventory.SymbolID]narrowScope),
 		named:        make(map[inventory.SymbolID]int),
 		fromTest:     make(map[inventory.SymbolID]int),
-		unnarrowable: make(map[inventory.SymbolID]bool, len(in.exempted)+len(in.writeOnly)+len(in.fixed)),
+		unnarrowable: make(map[inventory.SymbolID]bool, len(in.exempted)+len(in.fixed)),
 	}
 	if in.Merged == nil {
 		return n
@@ -68,9 +68,6 @@ func newNarrowing(in *pass) *narrowing {
 		for id := range held {
 			n.unnarrowable[id] = true
 		}
-	}
-	for id := range in.writeOnly {
-		n.unnarrowable[id] = true
 	}
 	for i := range in.Merged.Roots {
 		if root := &in.Merged.Roots[i]; driverNamed(root.Kind) {

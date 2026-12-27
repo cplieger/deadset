@@ -1,0 +1,84 @@
+A published function of an internal package called by its own package and by an
+uncalled function of another package, with the same entry. A reference from
+another package, dead or not, keeps the export needed, so the entry is stale.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app/internal/other#helper certain internal/other/other.go:5"
+  ],
+  "stale": [
+   "DS1501 go://example.com/app/internal/lib#Work internal/lib/lib.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1002 go://example.com/app/internal/other#helper internal/other/other.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1501 go://example.com/app/internal/lib#Work internal/lib/lib.go ignore"
+  ],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1501",
+   "symbol": "go://example.com/app/internal/lib#Work",
+   "path": "internal/lib/lib.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/internal/lib/lib.go --
+package lib
+
+// Work works.
+func Work() { println(1) }
+
+// Run runs.
+func Run() { Work() }
+-- target/internal/other/other.go --
+package other
+
+import "example.com/app/internal/lib"
+
+func helper() { lib.Work() }
+
+// Go goes.
+func Go() {}
+-- target/main.go --
+package main
+
+import (
+	"example.com/app/internal/lib"
+	"example.com/app/internal/other"
+)
+
+func main() {
+	lib.Run()
+	other.Go()
+}

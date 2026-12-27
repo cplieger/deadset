@@ -1,0 +1,78 @@
+Two platform files each declare their own struct with one field and each writes
+its own; only the windows one is read. Both configurations are built, and the
+linux field alone is reported as written and never read.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#pair.a certain pair_linux.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ],
+  "identities": {
+   "DS1301 go://example.com/app#pair.a pair_linux.go:3:19": {
+    "message": "field pair.a is written once and never read",
+    "configurations": [
+     "linux-amd64"
+    ]
+   }
+  }
+ },
+ "rows": [
+  "DS1301 go://example.com/app#pair.a pair_linux.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { run() }
+-- target/pair_linux.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func run() { p.a = 1 }
+-- target/pair_windows.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func run() {
+	p.a = 1
+	println(p.a)
+}

@@ -92,7 +92,7 @@ type node struct {
 	flags         uint8
 }
 
-type capRow struct{ class int }
+type capRow struct{ class, row int }
 
 // span is one source range of a node, its path interned.
 type span struct {
@@ -139,6 +139,8 @@ type edge struct {
 }
 
 type root struct {
+	use          graph.Use
+	discards     []uint32
 	node, reason int
 	gives        factSet
 	tier         uint8
@@ -280,7 +282,7 @@ func (fd *folding) nodes() {
 			nd.owner = fd.local(*n.Owner)
 		}
 		for _, k := range n.Caps {
-			c.caps = append(c.caps, capRow{class: names[k.Class]})
+			c.caps = append(c.caps, capRow{class: names[k.Class], row: names[k.Row]})
 		}
 		for _, d := range n.Dependents {
 			c.deps = append(c.deps, fd.local(d))
@@ -349,7 +351,7 @@ func (fd *folding) edges() {
 		c.edges = append(c.edges, ed)
 	}
 	for _, r := range fd.b.Roots {
-		c.roots = append(c.roots, root{node: fd.local(r.Node), reason: names[r.Reason], gives: setOf(r.Gives), tier: tierOf(r.Tier), hypothetical: r.Caller == graph.CallerHypothetical})
+		c.roots = append(c.roots, root{node: fd.local(r.Node), reason: names[r.Reason], gives: setOf(r.Gives), tier: tierOf(r.Tier), hypothetical: r.Caller == graph.CallerHypothetical, use: r.Use, discards: r.Discards})
 	}
 }
 

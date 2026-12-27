@@ -1,0 +1,58 @@
+One loaded call reads the first result and the other reads the second. The
+report contains no unused-result finding.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#discarded certain main.go:5",
+   "DS1002 go://example.com/app#pick certain main.go:3",
+   "DS1002 go://example.com/app#reader certain main.go:10"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1002 go://example.com/app#pick main.go",
+  "DS1002 go://example.com/app#discarded main.go",
+  "DS1002 go://example.com/app#reader main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func pick() (int, int) { return 1, 2 }
+
+func discarded() {
+	_, kept := pick()
+	println(kept)
+}
+
+func reader() {
+	first, _ := pick()
+	println(first)
+}
+
+func main() {}

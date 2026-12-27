@@ -1077,6 +1077,18 @@
             "observed",
             "hypothetical"
           ]
+        },
+        "use": {
+          "description": "How the caller uses the node, where the root is a loaded consumer's reference of it.",
+          "$ref": "#/$defs/use"
+        },
+        "discards": {
+          "description": "The indexes of the results such a call drops while it reads another.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -1184,6 +1196,10 @@
               },
               "module": {
                 "description": "Whether no-outside-use reads module scope.",
+                "type": "boolean"
+              },
+              "references": {
+                "description": "Whether a use predicate counts references instead of the uses of live code.",
                 "type": "boolean"
               }
             },

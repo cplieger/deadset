@@ -1,0 +1,55 @@
+The same variable with an ignore entry for its write-only finding and a minimum
+confidence of certain. The finding is certain, so the entry is in effect.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1301",
+   "symbol": "go://example.com/app#value",
+   "path": "main.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "certain",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func main() {
+	value = 1
+	println("value")
+}

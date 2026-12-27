@@ -1,0 +1,88 @@
+The same library where consumer tests count as tests. The production analysis
+does not count the test's write, so both fields are reported.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/target#Options.Label certain options.go:6",
+   "DS1301 go://example.com/target#Options.Note certain options.go:7"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [
+  "DS1301 go://example.com/target#Options.Label options.go",
+  "DS1301 go://example.com/target#Options.Note options.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() { _ = target.Defaults() }
+-- consumer/main_test.go --
+package main
+
+import (
+	"testing"
+
+	"example.com/target"
+)
+
+func TestLabel(t *testing.T) {
+	options := target.Defaults()
+	options.Label = "test"
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/options.go --
+// Package target returns options.
+package target
+
+// Options holds two settings.
+type Options struct {
+	Label string
+	Note  string
+}
+
+// Defaults returns the options with both settings written.
+func Defaults() *Options { return &Options{Label: "default", Note: "default"} }

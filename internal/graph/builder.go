@@ -594,6 +594,12 @@ func (f *fragmentBuilder) Root(r *Root) error {
 	if (r.Caller == CallerHypothetical) == (len(r.Gives) > 0) {
 		return f.b.refuse("root", "an observed root gives facts and a hypothetical root gives none")
 	}
+	if r.Use != "" && (r.Caller == CallerHypothetical || !slices.Contains(Uses(), r.Use)) {
+		return f.b.refuse("root", "use %q is unknown, or a hypothetical root's", r.Use)
+	}
+	if len(r.Discards) > 0 && r.Use != UseCall {
+		return f.b.refuse("root", "only a call names the results it discards")
+	}
 	if err := f.facts("root", r.Gives); err != nil {
 		return err
 	}
@@ -601,7 +607,7 @@ func (f *fragmentBuilder) Root(r *Root) error {
 		return err
 	}
 	r2 := *r
-	r2.Gives = slices.Clone(r.Gives)
+	r2.Gives, r2.Discards = slices.Clone(r.Gives), slices.Clone(r.Discards)
 	f.built.Roots = append(f.built.Roots, r2)
 	f.counts.Roots++
 	return nil
@@ -617,6 +623,9 @@ func (f *fragmentBuilder) candidateKey(c *Candidate) []Str {
 	}
 	return []Str{offset(c.Subject.Node), part, offset(start), offset(end), f.built.Names[c.Site.Path], offset(c.Site.Line), offset(c.Site.Column), f.built.Names[c.Code]}
 }
+
+// useOps is every predicate over a subject's uses.
+var useOps = []Op{OpNoUse, OpHasUse, OpNoOutsideUse, OpResultsDiscarded}
 
 var (
 	dead          = []Predicate{{Op: OpDead}}
@@ -655,6 +664,9 @@ func conditionShape(code Str, c *Candidate, names []Str) string {
 	}
 	if slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.Module && p.Op != OpNoOutsideUse }) {
 		return "only no-outside-use reads module scope"
+	}
+	if slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.References && !slices.Contains(useOps, p.Op) }) {
+		return "only a predicate over uses counts references"
 	}
 	if code.Value == "DS1502" && !slices.ContainsFunc(c.Condition, func(p Predicate) bool { return p.Module }) {
 		return "a DS1502 candidate reads module scope"

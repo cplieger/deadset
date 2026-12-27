@@ -632,7 +632,7 @@ func edgeKey(ed *graph.Edge) string {
 	if ed.Site != nil {
 		site = strconv.Itoa(int(ed.Site.Path)) + ":" + strconv.Itoa(int(ed.Site.Line)) + ":" + strconv.Itoa(int(ed.Site.Column))
 	}
-	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test)
+	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test) + fmt.Sprint(ed.Discards)
 }
 
 func optName(n *graph.Name) string {
@@ -705,11 +705,12 @@ func (e *emission) reference(r *facts.Reference, c int) {
 	}
 	test := e.f.Mode.TestReference(r)
 	if r.From == "" {
-		give := graph.FactReached
-		if test {
-			give = graph.FactTest
+		root := graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactTest}, Reason: to.names.of(reasonConsumer)}
+		if !test {
+			root.Gives = []graph.Fact{graph.FactReached}
+			_, root.Use, root.Discards = e.usedBy(r)
 		}
-		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{give}, Reason: to.names.of(reasonConsumer)})
+		to.roots = append(to.roots, root)
 		return
 	}
 	from, fi := e.at(r.From, c)
@@ -723,19 +724,24 @@ func (e *emission) reference(r *facts.Reference, c int) {
 	if fs, ts := &e.m.Symbols[e.ids[r.From]], &e.m.Symbols[e.ids[r.To]]; test && (fs.InTestFile || fs.TestSupport) && !ts.InTestFile {
 		to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactTest}, Reason: to.names.of(reasonTestReference)})
 	}
-	kind, use := edgeOf(r.Kind)
-	var dropped []uint32
-	if use == graph.UseCall {
-		key := findings.SiteKey(r.Pos.Filename, r.Pos.Line, r.Pos.Column)
-		if e.f.Result.Discarded[key] {
-			use = graph.UseDiscardResult
-		}
-		dropped = e.f.Result.Dropped[key]
-	}
+	kind, use, dropped := e.usedBy(r)
 	from.add(&graph.Edge{
 		From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: kind, Use: use, Tier: graph.TierCaller,
 		Reason: from.names.of(reasonReference), Test: test, Site: siteOf(from, r.Pos.Filename, r.Pos.Line, r.Pos.Column), Discards: dropped,
 	})
+}
+
+// usedBy is the kind and use reference r makes, and the results its call
+// drops while reading another.
+func (e *emission) usedBy(r *facts.Reference) (graph.EdgeKind, graph.Use, []uint32) {
+	kind, use := edgeOf(r.Kind)
+	if use != graph.UseCall {
+		return kind, use, nil
+	}
+	if e.f.Result.Discarded[r.Site] {
+		return kind, graph.UseDiscardResult, nil
+	}
+	return kind, use, e.f.Result.Dropped[r.Site]
 }
 
 // rootsOf writes every root the matrix detected: a library's published API
@@ -763,6 +769,10 @@ func (e *emission) rootsOf() {
 		case roots.RootTest:
 			root.Gives = []graph.Fact{graph.FactTest}
 		default:
+			// A test file's blank declaration or init runs with its tests alone.
+			if s := &e.m.Symbols[e.ids[r.ID]]; s.InTestFile {
+				root.Gives = []graph.Fact{graph.FactTest}
+			}
 		}
 		fo.roots = append(fo.roots, root)
 	}
@@ -1005,7 +1015,7 @@ func (e *emission) fragment(sink graph.Sink, fo *fragOut) error {
 	}
 	slices.SortStableFunc(fo.roots, func(a, b graph.Root) int { return cmp.Compare(a.Node, b.Node) })
 	fo.roots = dedupe(fo.roots, func(r graph.Root) string {
-		return strconv.Itoa(int(r.Node)) + string(r.Tier) + string(r.Caller) + strconv.Itoa(int(r.Reason)) + factsKey(r.Gives)
+		return strconv.Itoa(int(r.Node)) + string(r.Tier) + string(r.Caller) + strconv.Itoa(int(r.Reason)) + factsKey(r.Gives) + string(r.Use) + fmt.Sprint(r.Discards)
 	})
 	inputs := e.inputs(fo, &cfg)
 	fb, err := sink.Fragment(&graph.Fragment{
@@ -1138,13 +1148,13 @@ func (e *emission) candidatesOf(fo *fragOut, s *inventory.Symbol, id uint32, sit
 	}
 	cand(vocab.TestOnlyUse, nil, graph.Predicate{Op: graph.OpTestOnly})
 	if e.writeOnlyJudged(s) {
-		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: readUses}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}})
+		cand(vocab.WriteOnlySymbol, nil, graph.Predicate{Op: graph.OpNoUse, Uses: readUses, References: true}, graph.Predicate{Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}, References: true})
 	}
 	if sh.Narrowable {
-		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse})
+		cand(vocab.UnnecessaryExport, nil, graph.Predicate{Op: graph.OpNoOutsideUse, References: true})
 	}
 	if sh.Exposable {
-		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse, Module: true})
+		cand(vocab.UnnecessaryExposure, nil, graph.Predicate{Op: graph.OpNoOutsideUse, Module: true, References: true})
 	}
 	return out, failed
 }
@@ -1199,7 +1209,7 @@ func (e *emission) partsIn(fo *fragOut) []graph.Candidate {
 		condition := []graph.Predicate{{Op: graph.OpAlways}}
 		if p.Code == vocab.UnusedResult {
 			details = append(details, graph.Detail{Key: fo.names.of("signature-free"), Value: fo.names.of("true")})
-			discarded := graph.Predicate{Op: graph.OpResultsDiscarded}
+			discarded := graph.Predicate{Op: graph.OpResultsDiscarded, References: true}
 			if index, ok := p.ResultIndex(); ok {
 				discarded.Result = &index
 			}

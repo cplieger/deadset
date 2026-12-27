@@ -1,0 +1,61 @@
+A published function of the main package called only by an uncalled function of
+that package, with an ignore entry for its unnecessary-export finding. The entry
+keeps it live and the reference is in its own package, so the entry is in
+effect.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#helper certain main.go:6"
+  ],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1002 go://example.com/app#helper main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1501",
+   "symbol": "go://example.com/app#Work",
+   "path": "main.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+// Work works.
+func Work() { println(1) }
+
+func helper() { Work() }
+
+func main() {}

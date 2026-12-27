@@ -200,10 +200,19 @@ func (r *Result) Findings() []Finding {
 	counts := r.counts(r.counted())
 	complete := r.completeLanguages()
 	bound := r.markBound()
+	refs := r.references()
 	out := make([]Finding, len(c.cands))
 	for i := range c.cands {
 		k := &c.cands[i]
 		f := r.finding(i)
+		if r.byReferences(k) {
+			// What records keep live is counted before a record withholds the
+			// finding, so the one that does is in effect.
+			f.Published = r.holdsByReferences(k, refs, complete)
+			f.Marked = f.Published && !bound[i] && !r.fallsWithOwner(k)
+			out[i] = f
+			continue
+		}
 		f.Published = r.holds(k, 0, counts, complete)
 		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)
 		out[i] = f
@@ -215,8 +224,10 @@ func (r *Result) Findings() []Finding {
 		out[i].TestOnly = r.testOnly(r.fate(n), tierMark)
 	}
 	r.testsOfDeadCode(out)
+	r.narrowingYields(out)
 	heads := r.fold(out)
 	r.confidence(out)
+	r.capTestRead(out, refs)
 	for i, h := range heads {
 		if h != i {
 			out[h].Class, out[h].Confidence = lower(out[h].Class, out[i].Class), lower(out[h].Confidence, out[i].Confidence)
@@ -466,6 +477,32 @@ func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) 
 			return false
 		}
 		if p.Op == graph.OpNoOutsideUse && !counts.reached[v][k.node] {
+			return false
+		}
+	}
+	return true
+}
+
+// holdsByReferences reports whether every predicate of candidate k, judged by
+// references, holds.
+func (r *Result) holdsByReferences(k *cand, refs *refIndex, complete map[int]bool) bool {
+	paired := r.pairedSide(k.node)
+	for _, p := range r.c.conds[k.condAt : k.condAt+k.condN] {
+		switch {
+		case p.Op == graph.OpCallersComplete:
+			// The front end sends no such candidate where a program it does not
+			// see may call the function.
+			if !complete[r.c.frags[r.c.nodes[k.node].frag].language] {
+				return false
+			}
+			continue
+		case !slices.Contains(useOps, p.Op):
+			if !r.predicate(k, &p, tierMark, nil, complete) {
+				return false
+			}
+			continue
+		}
+		if paired && p.Op != graph.OpHasUse || !r.referencePredicate(k, &p, refs) {
 			return false
 		}
 	}

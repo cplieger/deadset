@@ -1,0 +1,91 @@
+The same library and consumer set, where the loaded consumer discards Value's
+result as the library does. Every loaded call site discards it, so the result is
+reported, certain on the published API of a complete consumer set, and recorded.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [
+   "DS1403 go://example.com/target#Value certain work.go:11"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ],
+  "identities": {
+   "DS1403 go://example.com/target#Value work.go:11:14": {
+    "message": "result 1 of 1 (int) of function Value is discarded at every call site",
+    "name": "1 of 1 (int)"
+   }
+  }
+ },
+ "rows": [
+  "DS1403 go://example.com/target#Value work.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() {
+	target.Run()
+	target.Work()
+	target.Discard()
+	target.Value()
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "consumers": {
+  "complete": true
+ }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/work.go --
+// Package target works.
+package target
+
+// Work works.
+func Work() {}
+
+// Run runs.
+func Run() { Work() }
+
+// Value is one.
+func Value() int { return 1 }
+
+// Discard discards Value.
+func Discard() { Value() }

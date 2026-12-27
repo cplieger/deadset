@@ -22,7 +22,7 @@ func confidences(r *Result) map[string]vocab.Class {
 
 // capNode gives node n an evidence cap at class.
 func (f *tf) capNode(n uint32, class string) {
-	f.nodes[n].Caps = append(f.nodes[n].Caps, graph.Cap{Class: f.n(class), Row: f.n("name-literal")})
+	f.nodes[n].Caps = append(f.nodes[n].Caps, graph.Cap{Class: f.n(class), Row: f.n("unlisted")})
 }
 
 // solveWith folds the fragments, lets plan add the host's records, then solves.

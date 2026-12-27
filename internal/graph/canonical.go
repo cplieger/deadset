@@ -241,10 +241,14 @@ func (c *canon) edge(e *Edge) map[string]any {
 }
 
 func (c *canon) root(r *Root) map[string]any {
-	return map[string]any{
+	root := map[string]any{
 		keyNode: r.Node, "gives": sorted(r.Gives), "tier": r.Tier,
 		keyReason: c.names[r.Reason], "caller": r.Caller,
 	}
+	if r.Use != "" {
+		root["use"], root["discards"] = r.Use, sorted(r.Discards)
+	}
+	return root
 }
 
 func (c *canon) candidate(k *Candidate) map[string]any {
@@ -258,6 +262,9 @@ func (c *canon) candidate(k *Candidate) map[string]any {
 		predicate := map[string]any{"op": p.Op, "uses": uses, "result": p.Result}
 		if p.Module {
 			predicate["module"] = true
+		}
+		if p.References {
+			predicate["references"] = true
 		}
 		condition[i] = predicate
 	}

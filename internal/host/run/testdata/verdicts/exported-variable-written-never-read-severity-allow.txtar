@@ -1,0 +1,67 @@
+The same variable where the configuration sets the write-only kind to allow,
+with an ignore entry for its unnecessary-export finding. The precedence holds
+whatever severity the write-only kind has, so nothing is reported and the entry
+is stale.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [
+   "DS1501 go://example.com/app#Value main.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "identities": {
+   "DS9003 go://example.com/app#Value deadset-ignore.json:4:3": {
+    "message": "ignore entry for DS1501 on go://example.com/app#Value matches no current finding, and its declaration reports DS1301 at certain, withheld by severity allow"
+   }
+  }
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1501 go://example.com/app#Value main.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1501",
+   "symbol": "go://example.com/app#Value",
+   "path": "main.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "severity": {
+  "DS1301": "allow"
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+// Value is written.
+var Value int
+
+func main() { Value = 1 }

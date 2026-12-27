@@ -1,0 +1,50 @@
+A variable main writes, read by a function that only an uncalled function calls.
+The reader is referenced, so its read counts and the variable is not reported.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#inspect certain main.go:5",
+   "DS1002 go://example.com/app#outer certain main.go:7"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1002 go://example.com/app#inspect main.go",
+  "DS1002 go://example.com/app#outer main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func inspect() { println(value) }
+
+func outer() { inspect() }
+
+func main() { value = 1 }

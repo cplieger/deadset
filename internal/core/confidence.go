@@ -8,6 +8,9 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
+// nameLiteral is the evidence row of a string that spells a declaration's name.
+const nameLiteral = "name-literal"
+
 // rank orders the classes, the most certain highest; a class the vocabulary
 // does not hold ranks as possible.
 func rank(c vocab.Class) int {
@@ -211,10 +214,11 @@ func (r *Result) reachedUnits() map[string]bool {
 const augmentation = "global-augmentation"
 
 // noCaller is each seed reason whose facts reach no unit: a global
-// augmentation, and every exemption class, which states a use the run sees
-// no caller make.
+// augmentation, every exemption class, which states a use the run sees no
+// caller make, and what a Go package runs or states itself wherever it is
+// imported, an init, a blank declaration or a declaration a type error skips.
 var noCaller = func() map[string]bool {
-	out := map[string]bool{augmentation: true}
+	out := map[string]bool{augmentation: true, "init": true, "blank": true, "type-error": true}
 	for _, c := range vocab.ExemptionClasses() {
 		out[string(c.Name)] = true
 	}
@@ -304,6 +308,10 @@ func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 	for _, m := range r.refIndex[r.refOf[k.node]] {
 		nd := &c.nodes[m]
 		for _, cp := range c.caps[nd.capAt : nd.capAt+nd.capN] {
+			// The literal is evidence against the finding that names it alone.
+			if c.str[cp.row].Value == nameLiteral && k.spelling.details.NameLiteral == nil {
+				continue
+			}
 			class = lower(class, vocab.Class(c.str[cp.class].Value))
 		}
 	}

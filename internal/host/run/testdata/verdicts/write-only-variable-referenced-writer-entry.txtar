@@ -1,0 +1,69 @@
+An uncalled function references the writer. The ignore entry is in effect on the
+initial report. On readback the baseline keeps inspect live, its read counts,
+and the ignore entry is stale.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#inspect certain main.go:7",
+   "DS1002 go://example.com/app#outer certain main.go:9",
+   "DS1002 go://example.com/app#store certain main.go:5"
+  ],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1002 go://example.com/app#store main.go",
+  "DS1002 go://example.com/app#inspect main.go",
+  "DS1002 go://example.com/app#outer main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1301 go://example.com/app#value main.go ignore"
+  ],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1301",
+   "symbol": "go://example.com/app#value",
+   "path": "main.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func store() { value = 1 }
+
+func inspect() { println(value) }
+
+func outer() { store() }
+
+func main() {}

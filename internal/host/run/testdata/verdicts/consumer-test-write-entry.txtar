@@ -1,0 +1,103 @@
+The library with consumer tests counted as production and an ignore entry for
+the field the consumer writes, which is stale.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/target#Options.Note certain options.go:7"
+  ],
+  "stale": [
+   "DS1301 go://example.com/target#Options.Label options.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [
+  "DS1301 go://example.com/target#Options.Note options.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1301 go://example.com/target#Options.Label options.go ignore"
+  ],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() { _ = target.Defaults() }
+-- consumer/main_test.go --
+package main
+
+import (
+	"testing"
+
+	"example.com/target"
+)
+
+func TestLabel(t *testing.T) {
+	options := target.Defaults()
+	options.Label = "test"
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1301",
+   "symbol": "go://example.com/target#Options.Label",
+   "path": "options.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "consumer_tests": "production",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/options.go --
+// Package target returns options.
+package target
+
+// Options holds two settings.
+type Options struct {
+	Label string
+	Note  string
+}
+
+// Defaults returns the options with both settings written.
+func Defaults() *Options { return &Options{Label: "default", Note: "default"} }

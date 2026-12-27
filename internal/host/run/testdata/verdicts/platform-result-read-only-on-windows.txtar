@@ -1,0 +1,72 @@
+Two platform files each declare their own function; linux discards its result
+and windows reads it. Both configurations are built, and the linux result alone
+is reported as discarded at every call site.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1403 go://example.com/app#value certain value_linux.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ],
+  "identities": {
+   "DS1403 go://example.com/app#value value_linux.go:3:14": {
+    "message": "result 1 of 1 (int) of function value is discarded at every call site",
+    "name": "1 of 1 (int)",
+    "configurations": [
+     "linux-amd64"
+    ]
+   }
+  }
+ },
+ "rows": [
+  "DS1403 go://example.com/app#value value_linux.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { use() }
+-- target/value_linux.go --
+package main
+
+func value() int { return 1 }
+
+func use() { value() }
+-- target/value_windows.go --
+package main
+
+func value() int { return 2 }
+
+func use() { println(value()) }

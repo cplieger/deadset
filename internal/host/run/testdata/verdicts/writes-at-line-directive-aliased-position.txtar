@@ -1,0 +1,62 @@
+Line directives give two writes of a variable the same position. The finding's
+message counts both writes, and its write positions list that one position once.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#value certain main.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "identities": {
+   "DS1301 go://example.com/app#value main.go:3:5": {
+    "message": "variable value is written at 2 positions and never read",
+    "details": {
+     "write_positions": [
+      {
+       "path": "main.go",
+       "line": 9,
+       "column": 2,
+       "end_line": 9
+      }
+     ]
+    }
+   }
+  }
+ },
+ "rows": [
+  "DS1301 go://example.com/app#value main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func main() {
+	/*line main.go:9:2*/value = 1
+	/*line main.go:9:2*/value = 2
+}

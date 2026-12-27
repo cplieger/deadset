@@ -323,10 +323,10 @@ type Result struct {
 
 	// Discarded is every call that drops every result, and Dropped the
 	// indexes of the results each call that reads its callee's others drops,
-	// by its callee's rendered position ([SiteKey]), which the graph's call
+	// by where its callee is written, which the graph's call
 	// edges read.
-	Discarded map[string]bool
-	Dropped   map[string][]uint32
+	Discarded map[inventory.Offset]bool
+	Dropped   map[inventory.Offset][]uint32
 
 	// Unimported is every file of a package no import, root or main reaches,
 	// which falls when no declaration of its package is live (DS1602).

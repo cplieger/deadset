@@ -513,8 +513,12 @@ type Root struct {
 	Tier   Tier   `json:"tier"`
 	Caller Caller `json:"caller"`
 	Gives  []Fact `json:"gives,omitempty"`
-	Node   uint32 `json:"node"`
-	Reason Name   `json:"reason"`
+	// Use is how the root's caller uses the node, where a loaded consumer
+	// references it, and Discards the results such a call drops.
+	Use      Use      `json:"use,omitempty"`
+	Discards []uint32 `json:"discards,omitempty"`
+	Node     uint32   `json:"node"`
+	Reason   Name     `json:"reason"`
 }
 
 // Detail is one detail of a candidate.
@@ -533,6 +537,9 @@ type Predicate struct {
 	// Module makes no-outside-use read module scope: no use from another
 	// module, and some use from another package of the node's module.
 	Module bool `json:"module,omitempty"`
+	// References makes a use predicate count references rather than the uses
+	// of live code: reference counting, a language's own rule.
+	References bool `json:"references,omitempty"`
 }
 
 // Subject is a node, or a part of a node: its owner node and the part's span.

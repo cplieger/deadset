@@ -1,0 +1,61 @@
+The report contains a write-only finding on value, an unused-result finding on
+pick and an unnecessary-export finding on Work. All three get baseline rows.
+Readback reports no finding and counts four records in effect.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#value certain main.go:3",
+   "DS1403 go://example.com/app#pick certain main.go:5",
+   "DS1501 go://example.com/app#Work certain main.go:8"
+  ],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1301 go://example.com/app#value main.go",
+  "DS1403 go://example.com/app#pick main.go",
+  "DS1501 go://example.com/app#Work main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 4,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func pick() int { return 1 }
+
+// Work works.
+func Work() {}
+
+//deadset:ignore DS1002 -- The function is kept on purpose.
+func keep() {
+	value = 1
+	pick()
+	Work()
+}
+
+func main() {}

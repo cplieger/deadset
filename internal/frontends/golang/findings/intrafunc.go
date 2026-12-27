@@ -109,10 +109,10 @@ type intrafunc struct {
 	in *pass
 
 	// discarded is every call that drops every result, and dropped the
-	// indexes of the results each call reading the others drops, by its
-	// callee's rendered position ([SiteKey]).
-	discarded map[string]bool
-	dropped   map[string][]uint32
+	// indexes of the results each call reading the others drops, by where its
+	// callee is written: a line directive may render two calls at one position.
+	discarded map[inventory.Offset]bool
+	dropped   map[inventory.Offset][]uint32
 
 	// localAt is each local declaration's place in locals by its identifier.
 	localAt map[inventory.SymbolID]int
@@ -422,48 +422,34 @@ func (g *intrafunc) read(config int, one *Configured, files []typedFile) error {
 		g.compiled[file] = g.compiled[file].With(config)
 		w.read(typed.pkg.TypesInfo, typed.file)
 	}
+	collectConsumerCalls(one, w.calls)
 	for id, sites := range w.calls {
 		g.called[id] = true
 		for _, site := range sites {
-			if err := g.discarding(one, site); err != nil {
-				return err
-			}
+			g.discarding(one, site)
 		}
 	}
 	return g.answer(config, &w)
 }
 
-// discarding records the callee position of a call that drops every result,
-// which the graph's call edge from that position names as discard-result,
+// discarding records where the callee of a call that drops every result is
+// written, which the graph's call edge from there names as discard-result,
 // and of one that drops some results and reads the others, with the
 // indexes it drops, which that edge names.
-func (g *intrafunc) discarding(one *Configured, site *callSite) error {
-	dropped := site.dropped()
-	if !site.discardsAll() && len(dropped) == 0 {
-		return nil
-	}
-	at, err := one.Resolve.Render(calleeName(site.call.Fun).Pos())
-	if err != nil {
-		return err
-	}
-	key := SiteKey(at.Filename, at.Line, at.Column)
-	if site.discardsAll() {
+func (g *intrafunc) discarding(one *Configured, site *callSite) {
+	at := one.Resolve.Positions().Offset(calleeName(site.call.Fun).Pos())
+	switch dropped := site.dropped(); {
+	case site.discardsAll():
 		if g.discarded == nil {
-			g.discarded = map[string]bool{}
+			g.discarded = map[inventory.Offset]bool{}
 		}
-		g.discarded[key] = true
-		return nil
+		g.discarded[at] = true
+	case len(dropped) > 0:
+		if g.dropped == nil {
+			g.dropped = map[inventory.Offset][]uint32{}
+		}
+		g.dropped[at] = dropped
 	}
-	if g.dropped == nil {
-		g.dropped = map[string][]uint32{}
-	}
-	g.dropped[key] = dropped
-	return nil
-}
-
-// SiteKey is the key [Result.Discarded] names a rendered position by.
-func SiteKey(path string, line, column int) string {
-	return path + ":" + strconv.Itoa(line) + ":" + strconv.Itoa(column)
 }
 
 // calleeName is the expression whose identifier a call's reference is made
@@ -940,6 +926,24 @@ func collectCalls(one *Configured, info *types.Info, f *ast.File,
 		stack = append(stack, n)
 		return true
 	})
+}
+
+// collectConsumerCalls adds every call the loaded consumers make of the target's
+// functions: a result one of them reads is read.
+func collectConsumerCalls(one *Configured, calls map[inventory.SymbolID][]*callSite) {
+	if one.Result == nil {
+		return
+	}
+	for i := range one.Result.Consumers {
+		for _, p := range one.Result.Consumers[i].Packages {
+			if p.TypesInfo == nil {
+				continue
+			}
+			for _, f := range p.Syntax {
+				collectCalls(one, p.TypesInfo, f, calls)
+			}
+		}
+	}
 }
 
 // enclosing is the node one call's value flows into, skipping the parentheses that

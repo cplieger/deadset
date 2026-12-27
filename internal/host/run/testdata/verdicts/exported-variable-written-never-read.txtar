@@ -1,0 +1,46 @@
+A published variable of the main package that main writes and nothing reads. It
+is reported as written and never read, and not as an unnecessary export, which
+the write-only finding takes precedence over.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#Value certain main.go:4"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1301 go://example.com/app#Value main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+// Value is written.
+var Value int
+
+func main() { Value = 1 }
