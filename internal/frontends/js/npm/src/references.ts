@@ -6,7 +6,7 @@
  * counts is the sweep's reading of this set.
  */
 
-import { SyntaxKind, type Node } from "@typescript/native/ast";
+import { isPrefixUnaryExpression, SyntaxKind, type Node } from "@typescript/native/ast";
 import type { Symbol as TSSymbol } from "@typescript/native/sync";
 import { aliasChains, type ChainTarget } from "./alias-chain.ts";
 import { augmentationReferences, mergedGlobalInterfaces } from "./augmentations.ts";
@@ -17,7 +17,7 @@ import type { RunDirectories } from "./entries/run-directories.ts";
 import { bindingsOf } from "./import-bindings.ts";
 import { isLiteralText, sitesOf } from "./index/sites.ts";
 import { heldName, nodeKey, type Inventory, type InventorySymbol } from "./inventory.ts";
-import { dirnamePath, relativePath, resolvePath } from "./paths.ts";
+import { dirnamePath, relativePath, relativeURLPath, resolvePath } from "./paths.ts";
 import type { Position } from "./position.ts";
 import { DEFAULT_BATCH_CAP, propertyTables } from "./query.ts";
 import { READ_RULES } from "./references/read-rules.ts";
@@ -289,7 +289,7 @@ export function references<Brand>(
    * from the one the program starts in.
    */
   const named = (node: Node): readonly string[] => {
-    const text = heldName(node);
+    const text = `${isPrefixUnaryExpression(node.parent) && node.parent.operator === SyntaxKind.MinusToken ? "-" : ""}${heldName(node)}`;
     const { fileName } = node.getSourceFile();
     const imported = bindingsOf(node.getSourceFile()).filter(
       (binding) => binding.name.text === text,
@@ -301,9 +301,11 @@ export function references<Brand>(
           : [],
       ),
     ));
-    const paths = isLiteralText(node)
-      ? [dirnamePath(fileName), directories.workingDirectoryOf(fileName)].flatMap((dir) =>
-          specifierCandidates(dir, node.text),
+    const led = isLiteralText(node)
+      ? [dirnamePath(fileName), directories.workingDirectoryOf(fileName)].map((dir) =>
+          [...specifierCandidates(dir, node.text), relativeURLPath(dir, node.text) ?? ""].find(
+            (path) => files.has(path),
+          ),
         )
       : [];
     return [
@@ -312,7 +314,7 @@ export function references<Brand>(
         ...imported.flatMap((binding) =>
           binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
         ),
-        ...paths.flatMap((path) => files.get(path) ?? []),
+        ...led.flatMap((path) => (path === undefined ? [] : (files.get(path) ?? []))),
       ]),
     ];
   };

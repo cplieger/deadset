@@ -187,6 +187,7 @@ describe("a question the server panics on", () => {
     const type = { id: 1 } as unknown as Type;
 
     expect(place(() => queries.propertiesOf(type))).toBe("a type");
+    expect(failureOf(() => queries.propertiesOf(type))[1]).not.toContain("leave the file out");
     queries.typeAt(nodeAt(40));
     expect(place(() => queries.propertiesOf(type))).toBe("a type met after /src/a.ts:5");
     const declared = {

@@ -67,7 +67,7 @@ class State {
   *[Symbol.iterator]() { yield 1; }
 }
 class Inner { deep() { return 1; } }
-class Numbered { 1() { return 1; } }
+class Numbered { 1() { return 1; } "-2"() { return 2; } }
 class Other { never() { return 1; } }
 const state = new State();
 function start(o, key) {
@@ -78,7 +78,7 @@ function start(o, key) {
   }
 }
 start({}, "onOpen");
-with ({ value: new Numbered() }) { value[1](); }
+with ({ value: new Numbered() }) { value[1](); value[-2](); }
 new Other();
 `);
 
@@ -89,7 +89,7 @@ new Other();
     const found = reported(
       `
 with ({ use() {} }) {
-  new Worker("./job.js");
+  new Worker("./job.js?mode=1");
   navigator.serviceWorker.register("./sw.js");
   import("./lib.mjs").then(use);
 }
@@ -100,10 +100,16 @@ with ({ use() {} }) {
         "src/sw.js": "function onFetch() { return 1; }\n",
         "src/lib.mjs": "export function viaImport() { return 1; }\n",
         "src/left.mjs": "export function nobody() { return 1; }\n",
+        "src/sw.js.ts": "export function beside() { return 1; }\n",
       },
     );
 
-    expect(found).toEqual([expect.stringContaining("src/left.mjs"), "DS1001 nobody"]);
+    expect(found).toEqual([
+      expect.stringContaining("src/left.mjs"),
+      "DS1001 nobody",
+      expect.stringContaining("src/sw.js.ts"),
+      "DS1001 beside",
+    ]);
   });
 
   it("keeps the package a call in the body names", () => {

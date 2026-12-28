@@ -278,13 +278,18 @@ export function queriesOf(
   };
 
   /** The failure of the run a question the server panicked on is, any other error as it is. */
-  const failed = (error: unknown, accessor: string, subject: Subject): unknown =>
-    panicked(error)
-      ? failureExit(
-          "unanswered-question",
-          `the type checker failed on ${accessor} for ${place(subject)} in the project ${configFile} (${error.message.split("\n", 1)[0] ?? ""}): ${subject === A_PROGRAM ? "" : "leave the file out of the compiler configuration, or "}name the other languages alone with --languages, and report this line to the maintainers of ${PRODUCT}`,
-        )
-      : error;
+  const failed = (error: unknown, accessor: string, subject: Subject): unknown => {
+    if (!panicked(error)) {
+      return error;
+    }
+    const at = place(subject);
+    // Every file is named by its absolute path.
+    const advice = at.includes("/") ? "leave the file out of the compiler configuration, or " : "";
+    return failureExit(
+      "unanswered-question",
+      `the type checker failed on ${accessor} for ${at} in the project ${configFile} (${error.message.split("\n", 1)[0] ?? ""}): ${advice}name the other languages alone with --languages, and report this line to the maintainers of ${PRODUCT}`,
+    );
+  };
 
   const one = <T>(accessor: string, subject: Subject, question: () => T): T => {
     near = isNode(subject) ? subject : near;
