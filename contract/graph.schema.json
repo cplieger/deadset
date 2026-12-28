@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deadset graph record",
-  "description": "One record of the graph a front end sends the host, as contract/grammar/graph.md defines it: in process the record is a value the host's builder takes, and across the worker boundary it is one length-prefixed frame. graph_version 1. The host first sends the worker its request, request records then end-request. A transfer is hello, then fragments, each its fragment record, its names, inputs-part, node, edge, root, candidate, question, unread, mark and note records and a complete record whose counts match, then one or more coverage records, then end; a failure record replaces the rest. An unknown type, an unknown member or a record out of that order fails the run.",
+  "description": "One record of the graph a front end sends the host, as contract/grammar/graph.md defines it: in process the record is a value the host's builder takes, and across the worker boundary it is one length-prefixed frame. The host first sends the worker its request, request records then end-request. A transfer is hello, then fragments, each its fragment record, its names, inputs-part, node, edge, root, candidate, question, unread, mark and note records and a complete record whose counts match, then one or more coverage records, then end; a failure record replaces the rest. An unknown type, an unknown member or a record out of that order fails the run.",
   "oneOf": [
     {
       "$ref": "#/$defs/record-hello"

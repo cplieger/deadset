@@ -16,9 +16,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// version is graph_version: it moves when a record changes.
-const version = 1
-
 // Form is how a string's value is held: well-formed Unicode, UTF-16 code units
 // holding a lone surrogate, or raw bytes.
 type Form uint8

@@ -1,6 +1,6 @@
 # The graph
 
-Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members, and [`boundary.md`](boundary.md) states how fragments of different languages link. `graph_version` 1 is the format this page describes; it moves when a record changes.
+Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members, and [`boundary.md`](boundary.md) states how fragments of different languages link.
 
 ## Transfer
 

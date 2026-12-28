@@ -158,9 +158,9 @@ The analysis has a boundary, and what crosses it is treated as fully reachable r
 
 ## Cross-language edges
 
-A declared edge stands for a consumer this analyzer cannot read, a generated TypeScript type standing for a Go server type among them. For each declared edge, deadset-go evaluates its own side and publishes one record per side in `edge_evaluations`, naming the symbol and whether it is live, dead or absent.
+A declared edge pairs a Go declaration with a declaration of another language, such as a Go server type with the TypeScript type generated for it. deadset reads both languages into one graph, so one run decides both sides.
 
-A finding about a symbol an edge names is pending rather than reported. It moves out of the finding list and into the record, where the orchestrator's merge resolves it against the paired side. One rule covers deadness and narrowing both, because a declared edge counts as a reference from outside the symbol's own package exactly as it counts as a use. A run that holds a pending finding exits with the pending code, so an unmerged report is never read as an answer.
+A live side holds the declarations of the other side live. Where both sides are dead, both are reported, as one deletion unit. An edge counts as a reference from outside the symbol's own package, so a side is never reported as exported or visible more widely than its uses need. [What an edge holds](../edges.md#what-an-edge-holds) gives the rules.
 
 ## Determinism
 
