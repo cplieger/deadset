@@ -119,6 +119,7 @@ var conditionsOf = map[string][]graph.Predicate{
 	"DS1003": {{Op: graph.OpDead}},
 	"DS1102": {{Op: graph.OpTestOnly}},
 	"DS1103": {{Op: graph.OpTestOnly}, {Op: graph.OpDead}},
+	"DS1201": {{Op: graph.OpDead}},
 	"DS1401": {{Op: graph.OpAlways}},
 	"DS1301": {{Op: graph.OpNoUse, Uses: []graph.Use{graph.UseCall, graph.UseRead, graph.UseType, graph.UseAssert, graph.UseDiscardResult, graph.UseOther}}, {Op: graph.OpHasUse, Uses: []graph.Use{graph.UseWrite}}},
 	"DS1403": {{Op: graph.OpResultsDiscarded}, {Op: graph.OpCallersComplete}},

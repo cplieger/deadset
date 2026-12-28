@@ -1,0 +1,48 @@
+{
+  "name": "interface-of-test-used-code-a-test-names",
+  "description": "An interface of a file only tests use, which a test names as a type, is dead only while code that tests use is production code, as the variable beside it is, so both are reported at possible.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "live",
+      "report": "none"
+    },
+    {
+      "symbol": "Frames",
+      "report": "DS1201",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "interface",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "limit",
+      "report": "DS1102",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Spare",
+      "report": "DS1201",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "live",
+      "dead": "Spare",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}

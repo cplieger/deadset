@@ -444,6 +444,9 @@ type Node struct {
 	Reportable bool     `json:"reportable"`
 	Generated  bool     `json:"generated"`
 	Test       bool     `json:"test"`
+	// TestNamed is whether a test file names the node though that keeps nothing of
+	// its kind, such as a TypeScript interface.
+	TestNamed bool `json:"test_named,omitempty"`
 }
 
 // Remote names a node of another fragment by its public ref.

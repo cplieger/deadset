@@ -188,7 +188,8 @@ func (r *Result) namedByTests(sg subgraph) []int {
 	reached := r.reachedUnits()
 	var out []int
 	for i := range r.n() {
-		if r.Test(i) || r.tier[i*nfacts+factTest] > tierExemption || reached[unitOf(r.Ref(i).Value)] {
+		named := r.tier[i*nfacts+factTest] <= tierExemption || i < r.nreal && r.c.nodes[i].flags&flagTestNamed != 0
+		if r.Test(i) || !named || reached[unitOf(r.Ref(i).Value)] {
 			continue
 		}
 		if sg.in[i] || i < r.nreal && !r.declaration(i) {

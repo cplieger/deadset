@@ -37,7 +37,7 @@ A front end numbers its fragment's nodes from 0 in the canonical order: by the f
 | `fragment` | Opens a fragment: its key (language, package instance, reading), the configurations it serves, its `inputs`, and the `module` its package belongs to where the language has modules. |
 | `names` | A chunk of the string table, by the index of its first string. |
 | `inputs-part` | More files, settings, dependencies and lookups of the fragment's `inputs`. |
-| `node` | A declaration, file, import binding or dependency: its public ref, its symbol kind, its spans, whether it is reportable, generated or test code, its confidence caps, its edit hazards, the node whose deletion removes its text (`owner`) and its positional dependents. |
+| `node` | A declaration, file, import binding or dependency: its public ref, its symbol kind, its spans, whether it is reportable, generated or test code, whether a test file names it though that keeps nothing of its kind (`test_named`), its confidence caps, its edit hazards, the node whose deletion removes its text (`owner`) and its positional dependents. |
 | `edge` | A reference from one endpoint to another (Edges). |
 | `root` | Gives facts to a node with no caller in the graph (Roots). |
 | `candidate` | One possible finding: its subject (a node, or a part of one), its code, site and details, the condition that publishes it (Conditions), and how its finding is spelled (Findings). |

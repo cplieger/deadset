@@ -166,6 +166,27 @@ func TestTopLevelCallOfATestUsedFileIsPossible(t *testing.T) {
 	}
 }
 
+// A type a test names in a file only tests use is possible too, though the
+// naming keeps no type; one of a file production code reaches keeps its class.
+func TestATypeATestNamesInATestUsedFileIsPossible(t *testing.T) {
+	t.Parallel()
+	const app = "ts://@example/app/"
+	f := newTF("ts", "@example/app", "tsconfig.json")
+	main := f.node(app + "main.ts#main")
+	live := f.node(app + "lib.ts#live")
+	named := func(n *graph.Node) { n.Kind, n.TestNamed = f.n("interface"), true }
+	helped := f.node(app+"recorded.ts#Frames", named)
+	shared := f.node(app+"lib.ts#Shared", named)
+	f.root(main, graph.TierCaller, graph.FactReached)
+	f.edge(main, live)
+	f.cand(helped, "DS1201")
+	f.cand(shared, "DS1201")
+	got := confidences(solve(t, f))
+	if got["Frames"] != vocab.Possible || got["Shared"] != vocab.Certain {
+		t.Errorf("confidences %v, want Frames possible and Shared certain", got)
+	}
+}
+
 // A node an exemption holds splits no ceiling component: two dead roots that
 // share it take the lower root's confidence.
 func TestTheInheritedCeilingJoinsAcrossAnExemption(t *testing.T) {

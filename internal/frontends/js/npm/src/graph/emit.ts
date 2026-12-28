@@ -1140,6 +1140,13 @@ export function graphTransfer(
       return symbol !== undefined && unreachable(subjects, at, symbol);
     },
   };
+  const testNamed = new Set(
+    graph.out.flatMap((edges, from) =>
+      graph.test[from] === true
+        ? edges.flatMap((edge) => (!edge.guessed && kindJudged(graph, edge.to) ? [edge.to] : []))
+        : [],
+    ),
+  );
   for (const fragment of ordered) {
     sendFragment(
       {
@@ -1147,6 +1154,7 @@ export function graphTransfer(
         placed,
         more,
         extraCaps,
+        testNamed,
         byteSpan,
         spell: (at, code) => declarationSpelling(input, graph, at, code),
       },
@@ -1184,6 +1192,8 @@ interface Context {
   readonly more: ReadonlyMap<number, readonly Spec[]>;
   /** The evidence rows capping a node the union holds no declaration for. */
   readonly extraCaps: ReadonlyMap<number, readonly string[]>;
+  /** What a test file names though that keeps nothing of its kind ({@link kindJudged}). */
+  readonly testNamed: ReadonlySet<number>;
   readonly byteSpan: (at: At) => { start: number; end: number };
   /** How a finding of a code about the declaration at a position reads. */
   readonly spell: (at: number, code: string) => Spelled | undefined;
@@ -1268,6 +1278,7 @@ function sendFragment(
         (graph.subject[at] === true && deadCodeOf(graph, at, shapes) !== ""),
       generated: fragment.generated,
       test: graph.test[at] === true || graph.support[at] === true,
+      ...(context.testNamed.has(at) ? { test_named: true } : {}),
     };
   });
   const pending: Pending[] = [];

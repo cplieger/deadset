@@ -78,6 +78,7 @@ const (
 	flagReportable uint8 = 1 << iota
 	flagGenerated
 	flagTest
+	flagTestNamed
 )
 
 type node struct {
@@ -300,6 +301,9 @@ func nodeFlags(n *graph.Node) uint8 {
 	}
 	if n.Test {
 		flags |= flagTest
+	}
+	if n.TestNamed {
+		flags |= flagTestNamed
 	}
 	return flags
 }
