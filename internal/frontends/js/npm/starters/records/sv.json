@@ -1248,7 +1248,7 @@
           "@jridgewell/sourcemap-codec": "^1.4.15"
         },
         "peerDependencies": {
-          "@typescript-eslint/types": "^8.3.0"
+          "@typescript-eslint/types": "^8.2.0"
         },
         "peerDependenciesMeta": {
           "@typescript-eslint/types": {
