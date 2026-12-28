@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.3.0",
+  "contract_version": "8.4.0",
   "target": { "kind": "application" },
   "ts": {
     "injection_registrations": [
