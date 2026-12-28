@@ -8,7 +8,7 @@
 import { EXIT_CLEAN, EXIT_FAILURE } from "./contract/contract.generated.ts";
 import { kindOf, REPOSITORY_DOCUMENT, type Inputs } from "./config.ts";
 import { diagnostics } from "./diagnostics.ts";
-import { FailureExit, failureLines, productFault } from "./failure.ts";
+import { FailureExit, failureExit, failureLines, productFault } from "./failure.ts";
 import { graphTransfer } from "./graph/emit.ts";
 import { decodeRecord, encodeRecord, frame, FrameReader, type RecordValue } from "./graph/frame.ts";
 import type { Host } from "./host.ts";
@@ -170,6 +170,46 @@ function failureRecord(error: unknown): { readonly type: string } & Record<strin
   };
 }
 
+/** The errors of a machine out of a resource, or of a read the device failed. */
+const REFUSALS: ReadonlySet<unknown> = new Set(["EMFILE", "ENFILE", "EAGAIN", "ENOMEM", "EIO"]);
+
+/**
+ * `host`, keeping the first read the machine refuses. The analysis reads a file it cannot
+ * open as an absent one, which a refusal does not say, so a run that met one ends.
+ */
+function watched(host: Host): {
+  readonly host: Host;
+  readonly refusal: () => FailureExit | undefined;
+} {
+  let refused: unknown;
+  const kept = <T>(read: () => T): T => {
+    try {
+      return read();
+    } catch (error: unknown) {
+      if (error instanceof Error && "code" in error && REFUSALS.has(error.code)) {
+        refused ??= error;
+      }
+      throw error;
+    }
+  };
+  return {
+    host: {
+      ...host,
+      readFile: (path, limit) => kept(() => host.readFile(path, limit)),
+      readDirectory: (path) => kept(() => host.readDirectory(path)),
+      kindOf: (path) => kept(() => host.kindOf(path)),
+      realPath: (path) => kept(() => host.realPath(path)),
+    },
+    refusal: () =>
+      refused === undefined
+        ? undefined
+        : failureExit(
+            "unreadable-source",
+            `the machine refused the run a resource it needs, so the run ends rather than answer from what it could read: ${message(refused)}; run it again with fewer programs at once on the machine`,
+          ),
+  };
+}
+
 /**
  * Runs the worker: `hello` naming `build`, then the graph of the request `input`
  * carries, or one failure record. It returns the exit code.
@@ -183,14 +223,19 @@ export async function worker(
 ): Promise<number> {
   await output.write(frame(encodeRecord({ type: "hello", build })));
   let payloads: readonly Uint8Array[];
+  const watch = watched(host);
   try {
-    const analyzed = analyzeRequest(host, await readRequest(input), openClient);
+    const analyzed = analyzeRequest(watch.host, await readRequest(input), openClient);
+    const refused = watch.refusal();
+    if (refused !== undefined) {
+      throw refused;
+    }
     payloads = analyzed.payloads;
     for (const line of analyzed.lines) {
       output.diagnose(line);
     }
   } catch (error: unknown) {
-    await output.write(frame(encodeRecord(failureRecord(error))));
+    await output.write(frame(encodeRecord(failureRecord(watch.refusal() ?? error))));
     return EXIT_FAILURE;
   }
   let pending: Uint8Array[] = [];

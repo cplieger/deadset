@@ -98,6 +98,9 @@ func (l *loader) consumer(declared *discoveredModule, mains []*packages.Module) 
 	name := l.top.Rel(declared.Dir)
 	pkgs, err := l.module(&spec, name)
 	if setup, failed := errors.AsType[*failure.Error](err); failed && failure.Setup(err) {
+		if setup.Failures[0].Class == vocab.SetupUnreadableConfiguration {
+			return Consumer{}, err
+		}
 		consumer := &failure.Error{}
 		for _, one := range setup.Failures {
 			consumer.Failures = append(consumer.Failures, failure.Failure{Class: vocab.SetupMissingConsumer, Detail: fmt.Sprintf(

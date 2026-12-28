@@ -1,4 +1,7 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { writeProject } from "../__test-helpers__/projects.ts";
 import { EXIT_FAILURE } from "./contract/contract.generated.ts";
 import { decodeRecord, encodeRecord, frame, FrameReader, type RecordValue } from "./graph/frame.ts";
 import { nodeHost } from "./node-host.ts";
@@ -95,5 +98,43 @@ describe("worker", () => {
       /^run failure: product-fault: .*before end-request/u,
     );
     expect(records).toHaveLength(2);
+  });
+
+  it("ends a run in which the machine refused a read, naming the file", async () => {
+    const written: Uint8Array[] = [];
+    const root = writeProject({
+      "package.json": '{ "name": "@example/app", "bin": "./cli.js" }\n',
+      "tsconfig.json": '{ "files": ["cli.ts"] }\n',
+      "cli.ts": "export const used = 1;\n",
+    });
+    const platform = nodeHost();
+    const code = await worker(
+      streamOf([
+        chunk("scope", "", 0, 1),
+        chunk("config", '{ "target": { "kind": "application" } }', 0, 1),
+        END,
+      ]),
+      { write: (bytes) => Promise.resolve(void written.push(bytes)), diagnose: () => undefined },
+      {
+        ...platform,
+        workingDirectory: () => root,
+        readFile: (path, limit) => {
+          if (path === join(root, "package.json")) {
+            throw Object.assign(new Error(`EMFILE: too many open files, open '${path}'`), {
+              code: "EMFILE",
+            });
+          }
+          return platform.readFile(path, limit);
+        },
+      },
+      "2.0.0-dev.999",
+    );
+    rmSync(root, { recursive: true, force: true });
+    const reader = new FrameReader();
+    const records = written.flatMap((bytes) => reader.push(bytes)).map(decodeRecord);
+
+    expect(code).toBe(EXIT_FAILURE);
+    expect(records[1]).toMatchObject({ type: "failure", class: "unreadable-source" });
+    expect(String((records[1]?.["lines"] as readonly string[])[0])).toContain("package.json");
   });
 });

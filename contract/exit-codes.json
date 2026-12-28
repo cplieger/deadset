@@ -48,7 +48,7 @@
         {
           "class": "source-not-compiled",
           "languages": ["go"],
-          "meaning": "A Go file of the target does not parse, or a declared consumer does not compile, so the run cannot tell what that code uses. A type error in the target alone ends no run: it withholds findings, as grammar/analysis/program.md states.",
+          "meaning": "A Go file of the target, or of a module its build reads from a local directory, does not parse, or a declared consumer does not compile, so the run cannot tell what that code uses. A type error in the target alone ends no run: it withholds findings, as grammar/analysis/program.md states.",
           "fix": "Name each file with the compiler's error, and tell the user to correct it, or, for a consumer, to take it out of the scope document."
         },
         {
@@ -161,7 +161,7 @@
         },
         {
           "class": "unreadable-source",
-          "products": ["deadset", "deadset-go"],
+          "products": ["deadset", "deadset-go", "deadset-ts"],
           "meaning": "The machine refused the analysis a resource it needs to read the target's sources, directly or through the toolchain that lists them: an open file, for the process or the whole system, a process or thread, memory, or a read that failed with an input or output error. A source file larger than 128 MiB, which no run reads whole, ends it too. A refusal depends on how loaded the machine is, not on the target, so the run ends before it writes a report rather than answer from what it could read, and one target gives one report however loaded the machine is.",
           "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes, or to exclude or split the file that is too large."
         },

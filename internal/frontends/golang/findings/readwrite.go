@@ -32,12 +32,14 @@ func writeOnly(in *pass, symbol *inventory.Symbol, u *uses) (draft, bool) {
 // production code is one of a declaration nothing references.
 func readClause(u *uses) string {
 	switch {
-	case u != nil && u.reads+u.deadReads > 0:
+	case u == nil || u.reads+u.deadReads+u.testReads == 0:
+		return " and never read"
+	case u.testReads == 0:
 		return " and read only from declarations nothing references"
-	case u != nil && u.testReads > 0:
+	case u.reads+u.deadReads == 0:
 		return " and read only from test files"
 	}
-	return " and never read"
+	return " and read only from test files and declarations nothing references"
 }
 
 // writeOnlySubject reports whether the counted references store into one

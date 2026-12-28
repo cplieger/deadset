@@ -290,6 +290,8 @@ func TestAnalyzeNamesBrokenSourceAsTheProjects(t *testing.T) {
 	}{
 		{name: "a file of the target that does not parse", target: map[string]string{"bad.go": "package main\n\nfunc broken( {}\n"}, want: "setup failure: source-not-compiled: load "},
 		{name: "a target module without a name", target: map[string]string{"go.mod": "go 1.24\n"}, want: "setup failure: unreadable-configuration: "},
+		{name: "a workspace member without a name", target: map[string]string{"go.work": "go 1.24\n\nuse (\n\t.\n\t./b\n)\n", "b/go.mod": "go 1.24\n", "b/b.go": "package b\n"}, want: "setup failure: unreadable-configuration: "},
+		{name: "a consumer module that does not parse", consumer: map[string]string{"go.mod": "module example.com/use\n\nrequire (\n", "main.go": "package main\n\nfunc main() {}\n"}, want: "setup failure: unreadable-configuration: "},
 		{name: "a consumer that does not type-check", consumer: map[string]string{"go.mod": uses, "main.go": "package main\n\nfunc main() { var n int = \"s\"; _ = n }\n"}, want: "setup failure: source-not-compiled: load "},
 		{name: "a consumer module without a name", consumer: map[string]string{"go.mod": "go 1.24\n", "main.go": "package main\n\nfunc main() {}\n"}, want: "setup failure: unreadable-configuration: "},
 	} {
@@ -314,10 +316,19 @@ func TestAnalyzeNamesBrokenSourceAsTheProjects(t *testing.T) {
 // the function that writes it.
 func TestAnalyzeSaysWhoReadsAWriteOnlyVariable(t *testing.T) {
 	t.Parallel()
-	dir := programAt(t, map[string]string{"main.go": "package main\n\nfunc main() {}\n\nvar miss int\n\n//deadset:ignore DS1002 -- kept\nfunc bump() { miss++ }\n\nfunc read() int { return miss }\n"})
-	got := analyzeWith(t, &command{frontEnds: goOnly}, dir, "--languages=go")
-	if want := "variable miss is written once and read only from declarations nothing references"; !strings.Contains(got.stdout, want) {
-		t.Errorf("stdout %q, want %q", got.stdout, want)
+	const source = "package main\n\nfunc main() {}\n\nvar miss int\n\n//deadset:ignore DS1002 -- kept\nfunc bump() { miss++ }\n\nfunc read() int { return miss }\n"
+	const test = "package main\n\nimport \"testing\"\n\nfunc TestMiss(t *testing.T) { t.Log(miss) }\n"
+	for _, c := range []struct {
+		files map[string]string
+		want  string
+	}{
+		{files: map[string]string{"main.go": source}, want: "variable miss is written once and read only from declarations nothing references"},
+		{files: map[string]string{"main.go": source, "main_test.go": test}, want: "variable miss is written once and read only from test files and declarations nothing references"},
+	} {
+		got := analyzeWith(t, &command{frontEnds: goOnly}, programAt(t, c.files), "--languages=go", "--min-confidence=possible")
+		if !strings.Contains(got.stdout, c.want) {
+			t.Errorf("stdout %q, want %q", got.stdout, c.want)
+		}
 	}
 }
 
