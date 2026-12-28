@@ -118,9 +118,9 @@ func (a *assembly) staleEdge(id string) {
 	if len(absent) == 0 {
 		return
 	}
-	message := "no analyzer enumerates the symbol either side of the edge names"
-	if len(absent) == 1 {
-		message = "no analyzer enumerates the symbol the " + string(absent[0].Side) + " side of the edge names"
+	message := "its " + string(absent[0].Side) + " side names " + absent[0].Symbol + ", which no declaration has"
+	if len(absent) == 2 {
+		message = "its sides name " + absent[0].Symbol + " and " + absent[1].Symbol + ", which no declaration has"
 	}
 	f := a.selfCheck(vocab.StaleCrossLanguageEdge, "edge", absent[0].Symbol, report.Position{Path: vocab.EdgesFileName, Line: 1, Column: 1, EndLine: 1}, message)
 	if f == nil {

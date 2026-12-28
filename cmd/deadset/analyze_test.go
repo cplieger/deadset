@@ -320,3 +320,19 @@ func TestAnalyzeSaysWhoReadsAWriteOnlyVariable(t *testing.T) {
 		t.Errorf("stdout %q, want %q", got.stdout, want)
 	}
 }
+
+// A declared edge whose side no declaration carries is reported with the name
+// that is wrong.
+func TestAnalyzeNamesTheMissingSideOfAnEdge(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{"deadset-edges.json": `{"edges": {"pair": {"provides": "go://example.com/app#used", "used_by": "go://example.com/app#gone"}, "both": {"provides": "go://example.com/app#a", "used_by": "go://example.com/app#b"}}}`})
+	got := analyzeWith(t, &command{frontEnds: goOnly}, dir, "--languages=go")
+	for _, want := range []string{
+		"edge both: its sides name go://example.com/app#a and go://example.com/app#b, which no declaration has",
+		"edge pair: its used_by side names go://example.com/app#gone, which no declaration has",
+	} {
+		if !strings.Contains(got.stdout, want) {
+			t.Errorf("stdout %q, want %q", got.stdout, want)
+		}
+	}
+}
