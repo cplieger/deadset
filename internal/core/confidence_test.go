@@ -135,27 +135,33 @@ func TestTestOnlyUseIsTheFindingsOwnPossible(t *testing.T) {
 
 // What the top-level code of a file only tests use calls is in that set too,
 // in another file a production declaration reaches: deleting it breaks the
-// test, so its finding is possible.
+// test, so its finding is possible, whether or not an exemption holds a
+// declaration of the file.
 func TestTopLevelCallOfATestUsedFileIsPossible(t *testing.T) {
 	t.Parallel()
 	const app = "ts://@example/app/"
-	f := newTF("ts", "@example/app", "tsconfig.json")
-	main := f.node(app + "main.ts#main")
-	live := f.node(app + "lib.ts#live")
-	warm := f.node(app + "lib.ts#warm")
-	file := f.node(app+"support/loader.ts#", func(n *graph.Node) { n.Kind = f.n("file") })
-	load := f.node(app + "support/loader.ts#load")
-	test := f.node(app+"loader.test.ts#testLoad", inTest)
-	f.root(main, graph.TierCaller, graph.FactReached)
-	f.root(test, graph.TierCaller, graph.FactTest)
-	f.edge(main, live)
-	f.edge(test, load)
-	f.edge(test, file)
-	f.edge(file, warm)
-	f.cand(warm, "DS1001")
-	for _, fd := range solve(t, f).Findings() {
-		if fd.Node == int(warm) && (fd.Class != vocab.Possible || fd.Confidence != vocab.Possible) {
-			t.Errorf("warm is class %q at %q, want possible at possible", fd.Class, fd.Confidence)
+	for _, exempt := range []bool{false, true} {
+		f := newTF("ts", "@example/app", "tsconfig.json")
+		main := f.node(app + "main.ts#main")
+		live := f.node(app + "lib.ts#live")
+		warm := f.node(app + "lib.ts#warm")
+		file := f.node(app+"support/loader.ts#", func(n *graph.Node) { n.Kind = f.n("file") })
+		load := f.node(app + "support/loader.ts#load")
+		test := f.node(app+"loader.test.ts#testLoad", inTest)
+		f.root(main, graph.TierCaller, graph.FactReached)
+		f.root(test, graph.TierCaller, graph.FactTest)
+		f.edge(main, live)
+		f.edge(test, load)
+		f.edge(test, file)
+		f.edge(file, warm, when(graph.FactReached), gives(graph.FactReached))
+		if exempt {
+			f.root(file, graph.TierExemption, graph.FactEvaluated)
+		}
+		f.cand(warm, "DS1001")
+		for _, fd := range solve(t, f).Findings() {
+			if fd.Node == int(warm) && (fd.Class != vocab.Possible || fd.Confidence != vocab.Possible) {
+				t.Errorf("warm is class %q at %q with an exemption in its file %t, want possible at possible", fd.Class, fd.Confidence, exempt)
+			}
 		}
 	}
 }

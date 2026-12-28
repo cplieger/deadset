@@ -1,0 +1,39 @@
+{
+  "name": "test-reads-a-module-whole",
+  "description": "A test that copies every export of a module, as a mock built on the original does, reaches them as test code alone, so an export only tests use keeps its test-only code beside a production import of the same module, and so does an export nothing but the copy reads.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "run",
+      "report": "none"
+    },
+    {
+      "symbol": "resetForTest",
+      "report": "DS1102",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "copied",
+      "report": "DS1102",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "run",
+      "dead": "resetForTest",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}
