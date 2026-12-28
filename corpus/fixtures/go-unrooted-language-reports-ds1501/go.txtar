@@ -1,0 +1,49 @@
+The command of go-rooted-language-no-ds1501 with no configured root: the
+exported types of its internal wirespec package, used only inside it, and the
+exported helper of its other package, used only inside that one.
+
+-- fixture.json --
+{
+  "symbols": {
+    "Encode": { "file": "target/internal/wirespec/wire.go", "line": 4 },
+    "Frame": { "file": "target/internal/wirespec/wire.go", "line": 7 },
+    "Header": { "file": "target/internal/wirespec/wire.go", "line": 10 },
+    "Helper": { "file": "target/internal/other/other.go", "line": 4 },
+    "Use": { "file": "target/internal/other/other.go", "line": 7 }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import (
+	"example.com/app/internal/other"
+	"example.com/app/internal/wirespec"
+)
+
+func main() {
+	wirespec.Encode()
+	other.Use()
+}
+-- target/internal/wirespec/wire.go --
+package wirespec
+
+// Encode is the package's one entry point, called from main.
+func Encode() { _, _ = Frame{}, Header{} }
+
+// Frame is used only inside the package.
+type Frame struct{}
+
+// Header is used only inside the package.
+type Header struct{}
+-- target/internal/other/other.go --
+package other
+
+// Helper is used only inside the package.
+func Helper() {}
+
+// Use is called from main.
+func Use() { Helper() }

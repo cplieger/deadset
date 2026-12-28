@@ -5,6 +5,7 @@ declaration begins.
 -- fixture.json --
 {
   "symbols": {
+    "run": { "file": "target/main.go", "line": 7 },
     "CallTrailingDirective": { "file": "target/main.go", "line": 8 },
     "UnusedAfterFunction": { "file": "target/main.go", "line": 13 },
     "OneLine": { "file": "target/main.go", "line": 15 },

@@ -41,5 +41,8 @@
       "reachability_class": "certain",
       "symbol_kind": "field"
     }
+  ],
+  "witnesses": [
+    { "live": "feed.XMLName", "dead": "record.Secret", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

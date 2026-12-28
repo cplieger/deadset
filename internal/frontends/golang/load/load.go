@@ -16,8 +16,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -109,21 +109,6 @@ func HostConfiguration() Configuration {
 	return Configuration{ID: goos + "-" + goarch, OS: goos, Arch: goarch, Origin: host}
 }
 
-// Load resolves configuration c of every module top holds; cancelling ctx stops
-// it. A file or component the project lacks returns a setup *[failure.Error], a go
-// command absent from PATH a run *[failure.Error] of missing-toolchain, any other
-// metadata or [typeCheck] error a *[Error], an unusable consumer [errConsumer],
-// each with a zero Result; a walked unit, a nested module or a reader that does not
-// load is dropped into [Result.Dropped] instead while a unit is left. Load makes no
-// network request, runs no compiler and pins the settings that decide what loads.
-func Load(ctx context.Context, top *Topology, c *Configuration) (Result, error) {
-	r, err := load(ctx, top, c, newSyntaxCache(top.root))
-	if err == nil {
-		r.settleAlone()
-	}
-	return r, err
-}
-
 // load is [Load] over trees, which a [Matrix] shares across its configurations,
 // with no [Result.LeftOut]: the run's read set and counted set decide it
 // ([settlement]).
@@ -160,7 +145,8 @@ func load(ctx context.Context, top *Topology, c *Configuration, trees *syntaxCac
 	if err := l.missed(&r); err != nil {
 		return Result{}, err
 	}
-	r.Hidden, r.Obscured = top.obscured(&r)
+	var unplaced bool
+	r.Hidden, r.Obscured, unplaced = top.obscured(&r)
 	r.Unlisted, r.unlisted = unlistedDirs(l.unlisted), l.unlisted
 	left, files := r.leftOutPackages(l.loaded, l.unloaded)
 	compiled, counted := compiledFiles(&r, l.loaded)
@@ -168,7 +154,7 @@ func load(ctx context.Context, top *Topology, c *Configuration, trees *syntaxCac
 		left: left, files: files, candidates: l.candidates, commands: unlistedCommandsOf(top.root, l.unlisted),
 		targets: r.targetIDs(), compiled: compiled, counted: counted,
 	}
-	r.markUnanalysedConsumers(len(top.Unread) > 0 || len(r.Hidden) > 0)
+	r.markUnanalysedConsumers(unplaced)
 	return r, nil
 }
 
@@ -623,13 +609,17 @@ func unlistedDirs(unlisted []*packages.Package) []string {
 func linkRefusal(e packages.Error) bool { return strings.HasSuffix(e.Msg, externalLinkRefusal) }
 
 // listFailure is the failure of a load of spec whose listing failed with listed:
-// the setup failure of an entry the run hid that it needs, or of a configuration
-// file it cannot read, else listed itself.
+// the setup failure of an entry the run hid that it needs, of a configuration
+// file it cannot read or of a module that is not installed, else listed itself.
 func listFailure(spec *loadSpec, listed *listError) error {
 	if refused := spec.top.hiddenCause(spec, listed.Error(), nil); refused != nil {
 		return refused
 	}
 	if refused := unreadableConfiguration(listed, spec.top.Rel(spec.dir)); refused != nil {
+		return refused
+	}
+	_, message, _ := strings.Cut(listed.Error(), "stderr: ")
+	if refused := setupFailures([]Diagnostic{{Position: spec.top.Rel(spec.dir), Message: strings.TrimSpace(message)}}, nil); refused != nil {
 		return refused
 	}
 	return listed

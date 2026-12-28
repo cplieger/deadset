@@ -7,7 +7,7 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 )
 
 // Kind is what one entry of a tree is to every walk of it, decided before anything
@@ -138,6 +138,7 @@ func (top *Topology) record(path string, kind Kind) {
 		if top.Holds(path) && !top.recorded(top.LeftOut, path) {
 			top.LeftOut = append(top.LeftOut, path)
 		}
+	default:
 	}
 }
 

@@ -25,5 +25,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "used", "dead": "dead", "reason": { "root_class": "manifest-entry" } }
   ]
 }

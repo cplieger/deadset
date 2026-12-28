@@ -1,0 +1,63 @@
+A function that calls itself and that its test alone calls. Its own call is no
+reference, so tests alone use it.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1102 go://example.com/app/internal/side#count certain internal/side/side.go:5",
+   "DS1103 go://example.com/app/internal/side#TestCount certain internal/side/side_test.go:5"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1102 go://example.com/app/internal/side#count internal/side/side.go",
+  "DS1103 go://example.com/app/internal/side#TestCount internal/side/side_test.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/side"
+
+func main() { side.Start() }
+-- target/internal/side/side.go --
+package side
+
+func Start() {}
+
+func count(n int) int {
+	if n == 0 {
+		return 0
+	}
+	return count(n-1) + 1
+}
+-- target/internal/side/side_test.go --
+package side
+
+import "testing"
+
+func TestCount(t *testing.T) { println(count(2)) }

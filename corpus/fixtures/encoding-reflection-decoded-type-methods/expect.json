@@ -37,5 +37,8 @@
       "confidence": "certain",
       "reachability_class": "certain"
     }
+  ],
+  "witnesses": [
+    { "live": "level.UnmarshalText", "dead": "settings.String", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

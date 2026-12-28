@@ -1,0 +1,145 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target/cmd/app#main",
+        "to": "go://example.com/target/cmd/app#platform",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/cmd/app#main",
+        "to": "go://example.com/target/lib#Used",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/cmd/app#main",
+        "to": "go://example.com/target/other#Name",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/cmd/app#main.go:file",
+        "to": "go://example.com/target/lib#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/cmd/app#main.go:file",
+        "to": "go://example.com/target/other#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target/cmd/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target/cmd/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/cmd/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/cmd/app#platform",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/cmd/app#platform",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/lib#Mobile",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/lib#Mobile",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/lib#Used",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/lib#Used",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/other#Extra",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/other#Extra",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/other#Name",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/other#Name",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target/cmd/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/lib",
+        "configuration": "android-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/lib",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/other",
+        "configuration": "android-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/other",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "unread": [
+      {
+        "scope": "package",
+        "class": "left-out",
+        "paths": [
+          "lib"
+        ]
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

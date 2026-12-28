@@ -1,0 +1,65 @@
+A variable main writes and nothing reads, with an input baseline holding one row
+for a declaration the tree no longer has. The ordinary run and the write both
+report the write-only finding and the stale row; the write replaces the rows
+with the finding's, and readback reports nothing.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#value certain main.go:3"
+  ],
+  "stale": [
+   "DS1002 go://example.com/app#gone main.go baseline"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "identities": {
+   "DS9003 go://example.com/app#gone deadset-baseline.json:4:5": {
+    "message": "baseline row for DS1002 on go://example.com/app#gone matches no current finding"
+   }
+  }
+ },
+ "rows": [
+  "DS1301 go://example.com/app#value main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-baseline.json --
+{
+  "description": "Recorded findings: a run fails only on a finding this document does not hold. Every reason is the analyzer that recorded the row, never an adjudication.",
+  "baseline": [
+    {
+      "code": "DS1002",
+      "symbol": "go://example.com/app#gone",
+      "path": "main.go",
+      "reason": "recorded by deadset 0.0.0-test"
+    }
+  ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func main() { value = 1 }

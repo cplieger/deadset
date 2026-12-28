@@ -33,5 +33,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "UnusedGenerated", "dead": "UnusedWritten", "reason": { "exemption": "generated-file" } }
   ]
 }

@@ -18,10 +18,6 @@ type Finding struct {
 
 	Path string
 
-	// File is the file the finding's subject is written in, whatever path a
-	// line directive renders it under, and empty for a row of a document.
-	File string
-
 	// Decl is the identity of the declaration the finding is about, or of the
 	// one holding the part it is about, as a binder's Lookup spells it, and
 	// empty where the finding is about no declaration of the inventory.
@@ -50,7 +46,9 @@ type Withholding string
 // The withholdings, in the order a finding two of them withhold is named by the
 // first: a hold, the dials, then the record that matches it.
 const (
-	WithheldByTypeError     Withholding = "a type error"
+	withheldByTypeError     Withholding = "a type error"
+	WithheldByUnseenReader  Withholding = "a reader the analysis does not see"
+	WithheldByRoots         Withholding = "roots.patterns"
 	WithheldBySeverity      Withholding = "severity allow"
 	WithheldByMinConfidence Withholding = "analysis.min_confidence"
 	withheldByInline        Withholding = "an inline directive"
@@ -70,6 +68,21 @@ type Dials struct {
 	// Allows reports whether the configuration sets one code's severity to
 	// allow.
 	Allows func(code vocab.Code) bool
+
+	// Held reports whether a question or a lost reading holds the declaration
+	// a record bound with a candidate of the record's code, nil where nothing
+	// does: a gap in the analysis, so the record claiming no finding is
+	// dormant.
+	Held func(code, bound string) bool
+
+	// Rooted reports whether the rooted gate withholds every finding of code
+	// about the declaration a record bound, nil where no gate applies.
+	Rooted func(code vocab.Code, bound string) bool
+
+	// Unread reports whether the front end could not read the file of path,
+	// nil where it read every file: a record bound to nothing there may name
+	// a declaration of that file, so it is dormant.
+	Unread func(path string) bool
 }
 
 // Verdict is what a record did.
@@ -95,9 +108,9 @@ func (l *Ledger) Withheld(finding *Finding) bool {
 	return taken
 }
 
-// withholding is what keeps the finding out of the report: its own Withheld,
+// Withholding is what keeps the finding out of the report: its own Withheld,
 // else the record that matched it, empty where nothing does.
-func (l *Ledger) withholding(finding *Finding) Withholding {
+func (l *Ledger) Withholding(finding *Finding) Withholding {
 	if finding.Withheld != "" {
 		return finding.Withheld
 	}
@@ -110,7 +123,7 @@ func (l *Ledger) withholding(finding *Finding) Withholding {
 // record claims every finding it names that no earlier record claimed, so a
 // later one naming only claimed findings is stale. A record is dormant when
 // something withholds every finding it claims, or when it is bound, claims none,
-// and its code's severity is allow.
+// and its code's severity is allow or a hold holds what it bound.
 func Decide(records []Record, would []Finding, dials *Dials) *Ledger {
 	ledger := &Ledger{taken: map[string]Mechanism{}, Verdicts: make([]Verdict, 0, len(records))}
 	bound := map[string][]string{}
@@ -138,10 +151,7 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 		}
 	}
 	if len(claimed) == 0 {
-		if record.Bound != "" && dials.Allows(record.Code) {
-			return dormant
-		}
-		return stale
+		return dials.unclaimed(record)
 	}
 	withheld := true
 	for _, found := range claimed {
@@ -154,9 +164,26 @@ func (l *Ledger) decide(record *Record, bound []string, would []Finding, dials *
 	return effective
 }
 
+// unclaimed is the verdict of a record that claims no finding: dormant where
+// it is bound and its code's severity is allow, a hold holds what it bound or
+// the rooted gate withholds it, or where it is bound to nothing at a file the
+// front end could not read; stale otherwise.
+func (dials *Dials) unclaimed(record *Record) Verdict {
+	if record.Bound == "" {
+		if dials.Unread != nil && dials.Unread(record.Path) {
+			return dormant
+		}
+		return stale
+	}
+	if dials.Allows(record.Code) || dials.Held != nil && dials.Held(string(record.Code), record.Bound) || dials.Rooted != nil && dials.Rooted(record.Code, record.Bound) {
+		return dormant
+	}
+	return stale
+}
+
 // pairs reports whether a record names a finding under a code its mechanism
-// can name. A directive names what is written in its own file: a finding about
-// the declaration it bound or a part of it, or one carrying that declaration's
+// can name. A directive names a finding its front end bound it to, about the
+// declaration it bound or a part of it, or one carrying that declaration's
 // reference. An entry or a row names what a finding reports, its reference, or
 // a part's holder's, and its path; where it resolved to several declarations,
 // a finding about one of them is that declaration's record's alone.
@@ -166,7 +193,7 @@ func pairs(record *Record, bound []string, found *Finding) bool {
 	}
 	owners := found.owners()
 	if record.Mechanism == Inline {
-		return record.Bound != "" && slices.Contains(owners, record.Bound) && record.Site.File == found.File
+		return record.Bound != "" && slices.Contains(owners, record.Bound) && slices.Contains(record.Claims, found.ID)
 	}
 	if record.Path != found.Path || record.Symbol != found.Ref && (found.Holder == "" || record.Symbol != found.Holder) {
 		return false

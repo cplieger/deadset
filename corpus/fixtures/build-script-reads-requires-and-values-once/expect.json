@@ -33,5 +33,8 @@
       "symbol": "Fake",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Created", "dead": "Shadowed", "reason": { "root_class": "bundler-entry" } }
   ]
 }

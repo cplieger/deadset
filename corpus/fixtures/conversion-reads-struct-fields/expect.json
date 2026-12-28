@@ -162,5 +162,8 @@
       "reachability_class": "certain",
       "symbol_kind": "field"
     }
+  ],
+  "witnesses": [
+    { "live": "SharedSeen", "dead": "RecordY", "reason": { "root_class": "main" } }
   ]
 }

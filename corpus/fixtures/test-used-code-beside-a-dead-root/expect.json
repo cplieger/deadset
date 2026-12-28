@@ -1,6 +1,11 @@
 {
   "name": "test-used-code-beside-a-dead-root",
   "description": "A dead root that shares a dead callee with production code only tests use keeps its own class, while that code, the dead declarations it reaches, the callee among them, and the test of dead code that calls it are reported at possible: the possible of production code only tests use is no cap on the rest of the component.",
+  "rules": [
+    "confidence.20",
+    "confidence.21",
+    "confidence.22"
+  ],
   "languages": [
     "go",
     "ts"
@@ -67,5 +72,9 @@
         "root": true
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Legacy", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "Legacy", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

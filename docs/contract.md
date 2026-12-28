@@ -8,7 +8,7 @@ The contract is versioned as one unit, apart from every analyzer's version and f
 
 - The issue kinds, in `contract/kinds.json`. Every kind has a code, the prefix `DS` and four digits: two name the family, the question a reader asks of the finding, and two the kind within it. A code renders identically in a text output line, an ignore entry, a configuration key and a SARIF rule identifier, and a retired code stays retired for the life of the code space. [Issue kinds](kinds.md) is the reference page, with one generated page per family under `kinds/`.
 - The exemption classes, in `contract/exemptions.json`. Each is a reason an unreferenced symbol is still live, such as a method that satisfies an interface. [Exemption classes](exemptions.md) is the reference page.
-- The exit codes, in `contract/exit-codes.json`. Code 0 is a clean report, and 1 is findings at or above the failing severity or a stale suppression. Code 2 is a usage error, an unreadable file the invocation names among them, and 3 is a failure before any verdict. Code 4 is a report holding a finding whose cross-language reference is still unresolved. [Exit codes](exit-codes.md) is the reference page.
+- The exit codes, in `contract/exit-codes.json`. Code 0 is a clean report, and 1 is findings at or above the failing severity or a stale suppression. Code 2 is a usage error, an unreadable file the invocation names among them, and 3 is a failure before any verdict. [Exit codes](exit-codes.md) is the reference page.
 - The evidence that lowers a finding's confidence, in `contract/confidence.json`, one row per kind of evidence with the rule that states it. [Confidence evidence](confidence.md) is the reference page.
 - The languages, in `contract/languages.json`: what puts each in scope, what identifies its modules and how its report is obtained, read alike by the orchestrator and each analyzer.
 - The command-line surface, in `contract/cli.json`: each product's verbs, the closed list of options each takes, and the exit codes each can end with.
@@ -20,7 +20,7 @@ The contract is versioned as one unit, apart from every analyzer's version and f
 - The configuration key table, `contract/settings.json`, generated from the configuration schema and the vocabularies. Each key has one row naming its role, its owner, the languages that read it and receive it, its default, the schema of its value, the values its vocabulary admits and the option that supplies it.
 - The scope document, `contract/scope.schema.json`. It names the target an analysis reports on and the consumers whose references count against it. The product that invokes the analyzer writes it, and the analyzer reads it.
 - The edges document, `contract/edges.schema.json`. It declares the cross-language edges of one target, `deadset-edges.json` at the target root, which every analyzer the run invokes reads.
-- The language census, `contract/census.schema.json`. The orchestrator's `print-languages` verb writes it: the languages a run puts in scope, the analyzers it runs and the languages it leaves out, from the same plan its `analyze` verb makes, before any analyzer runs. A tool that installs analyzers reads it to learn which ones a target needs.
+- The language census, `contract/census.schema.json`. The orchestrator's `print-languages` verb writes it: the languages a run puts in scope and the analyzers it runs, from the same plan its `analyze` verb makes, before any analyzer runs. A tool that installs analyzers reads it to learn which ones a target needs.
 
 ## Grammars and rules
 
@@ -31,6 +31,6 @@ The contract is versioned as one unit, apart from every analyzer's version and f
 - The SARIF mapping, `contract/grammar/sarif.md`, with vectors under `vectors/sarif/`.
 - The GitHub annotations, `contract/grammar/annotations.md`. It states the workflow command each finding, stale suppression, type-error skip and note is written as, by its severity alone.
 - The template rendering, `contract/grammar/template.md`. It states the template language and the data model a user's template renders a report through, with vectors under `vectors/template/`.
-- The merge of several reports into one, `contract/grammar/merge.md`, stated as an algorithm with a deterministic order. The vectors under `vectors/merge/` test a merge implementation against declared data rather than against another implementation. [Cross-language edges](edges.md) explains the part of the merge that pairs symbols across languages.
+- The graph every front end sends and the one pass the core runs over it, `contract/grammar/graph.md`, with the links between declared edges and the report's order. [Cross-language edges](edges.md) explains how a declared edge holds symbols across languages.
 
 Three case files in `contract/grammar/` hold accepted and refused inputs, each with its reason. `suppression-corpus.json` covers the suppression grammar, `symbol-ref-corpus.json` the symbol references, and `pattern-corpus.json` the patterns a configured root may use.

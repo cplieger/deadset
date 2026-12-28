@@ -23,7 +23,6 @@ function hostWith(files: Readonly<Record<string, string>>): Host {
     readDirectory: () => [],
     kindOf: () => "absent",
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },
@@ -50,7 +49,7 @@ function usesAt(
 /** Each declared dependency of the manifest at `/repo/pkg`, as `name section line:column`. */
 function declared(manifest: string): string[] {
   const host = hostWith({ "/repo/pkg/package.json": manifest });
-  return dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), [], []).declared.map(
+  return dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), []).declared.map(
     (one) =>
       `${one.name} ${one.section} ${String(one.position.line)}:${String(one.position.column)}`,
   );
@@ -110,9 +109,10 @@ describe("dependenciesOf", () => {
       "/repo/pkg/node_modules/plugin/package.json": '{ "bin": { "plugin": "./cli.js" } }',
     });
 
-    expect(
-      used(dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), [], [])),
-    ).toEqual(["package.json @scope/single", "package.json tool"]);
+    expect(used(dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), []))).toEqual([
+      "package.json @scope/single",
+      "package.json tool",
+    ]);
   });
 
   it("uses the declaration whose command a script of its own manifest or a workflow step runs, and nothing for a command no one runs", () => {
@@ -153,9 +153,7 @@ describe("dependenciesOf", () => {
     };
 
     expect(
-      used(
-        dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), [plugin], [], ["/repo/member"]),
-      ),
+      used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), [plugin], ["/repo/member"])),
     ).toEqual([
       "member/package.json other",
       "member/package.json vitest",
@@ -186,7 +184,7 @@ describe("dependenciesOf", () => {
             : [],
     };
 
-    expect(used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), [], []))).toEqual([
+    expect(used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), []))).toEqual([
       "package.json hook-noted",
       "package.json setup-tool",
       "package.json watcher",
@@ -232,16 +230,14 @@ describe("dependenciesOf", () => {
       unanswered: [],
     };
 
-    expect(used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), [plugin], []))).toEqual(
-      [
-        "package.json optional-host",
-        "package.json peer-of-peer",
-        "package.json plugin",
-        "package.json required-host",
-        "package.json runner",
-        "package.json runner-peer",
-      ],
-    );
+    expect(used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), [plugin]))).toEqual([
+      "package.json optional-host",
+      "package.json peer-of-peer",
+      "package.json plugin",
+      "package.json required-host",
+      "package.json runner",
+      "package.json runner-peer",
+    ]);
   });
 
   it("judges a nested package's dependency only where something installs it", () => {
@@ -256,7 +252,6 @@ describe("dependenciesOf", () => {
         host,
         "/repo",
         readWorkflows(host, "/repo"),
-        [],
         [],
         [],
         [],
@@ -284,7 +279,6 @@ describe("dependenciesOf", () => {
           "/repo",
           readWorkflows(host, "/repo"),
           [unanswered],
-          [],
           ["/repo/a", "/repo/b"],
         ),
       ),
@@ -323,7 +317,6 @@ describe("dependenciesOf", () => {
           [project],
           [],
           [],
-          [],
           ["/repo/nested"],
         ),
       ),
@@ -360,7 +353,6 @@ describe("dependenciesOf", () => {
           [project],
           [],
           [],
-          [],
           ["/repo/nested"],
         ),
       ),
@@ -379,15 +371,16 @@ describe("dependenciesOf", () => {
       readWorkflows(host, "/repo"),
       [],
       [],
-      [],
       ["/repo/tools"],
     );
 
     expect(found.declared.map((one) => one.name)).toEqual(["top", "ghost"]);
     expect([...found.unbuilt]).toEqual(["tools/package.json"]);
   });
+});
 
-  it("names a declared dependency only for the one declaration using it across every project", () => {
+describe("dependenciesOf last uses", () => {
+  it("names a declared dependency only for the one declaration using it across every project, and the file holding every use of it", () => {
     const host = hostWith({
       "/repo/pkg/package.json": '{ "dependencies": { "a": "1", "b": "1" } }',
     });
@@ -401,10 +394,9 @@ describe("dependenciesOf", () => {
       project({ "x.ts:1:1": ["a"], "y.test.ts:1:1": ["b"] }),
     ];
 
-    expect(
-      dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), perProject, ["x.ts:1:1"])
-        .lastUses,
-    ).toEqual(new Map([["x.ts:1:1", ["a"]]]));
+    const found = dependenciesOf(host, "/repo/pkg", readWorkflows(host, "/repo/pkg"), perProject);
+    expect(found.lastUses).toEqual(new Map([["x.ts:1:1", ["a"]]]));
+    expect(found.fileLastUses).toEqual(new Map([["x.ts", ["a"]]]));
   });
 });
 

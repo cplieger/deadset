@@ -43,8 +43,7 @@ var keyTree = sync.OnceValue(func() *node {
 // order and the members of a keyed section in ascending order, followed by the
 // provenance object that names where each setting came from, as one indented
 // JSON object ending in a newline. The output is an instance of the
-// configuration schema, and read back as a repository configuration, or as a
-// central one where the provider list names a command of the caller's own, it
+// configuration schema, and read back as a repository configuration it
 // resolves to the same configuration: resolution ignores the provenance
 // object.
 func (r *Resolved) Print(w io.Writer) error {
@@ -65,13 +64,6 @@ func (r *Resolved) Split(languages ...vocab.Language) ([]byte, error) {
 	return r.render(func(key *vocab.ConfigKey) bool {
 		return slices.ContainsFunc(languages, key.DeliveredTo)
 	})
-}
-
-// Read returns the configuration document a reader of language linked into
-// this program receives, in the form Print writes: every key the setting
-// table lists language as reading, which no analyzer process is delivered.
-func (r *Resolved) Read(language vocab.Language) ([]byte, error) {
-	return r.render(func(key *vocab.ConfigKey) bool { return key.ReadIn(language) })
 }
 
 // member is one member of an object written in a fixed order. A value is an

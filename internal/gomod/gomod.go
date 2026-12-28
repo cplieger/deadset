@@ -59,6 +59,10 @@ func governing(dir string) (file string, found bool, err error) {
 	}
 }
 
+// ErrUnnamed is a module file that names no module: its module directive is
+// missing, or holds no path.
+var ErrUnnamed = errors.New("the file names no module")
+
 // read is the module path the module directive of the go.mod file at path
 // declares, read by the parser the go command uses. found is false where that
 // parser refuses the file.
@@ -80,9 +84,9 @@ func read(path string) (module string, found bool, err error) {
 	case err != nil:
 		return "", false, nil
 	case parsed.Module == nil:
-		return "", false, fmt.Errorf("gomod: %s: the file holds no module directive", path)
+		return "", false, fmt.Errorf("%s: %w", path, ErrUnnamed)
 	case parsed.Module.Mod.Path == "":
-		return "", false, fmt.Errorf("gomod: %s: the module directive holds no module path", path)
+		return "", false, fmt.Errorf("%s: %w", path, ErrUnnamed)
 	}
 	return parsed.Module.Mod.Path, true, nil
 }

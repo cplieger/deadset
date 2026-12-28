@@ -7,92 +7,20 @@
  */
 
 import { UNSAFE_RANGES } from "./contract/contract.generated.ts";
-import { expression } from "./text/expression.ts";
 
 /** The language prefix, which namespaces every reference this analyzer emits. */
 const PREFIX = "ts://";
 
 /**
- * The building blocks of the reference grammar, in the intersection of Go's `regexp` and
- * a flagless ECMAScript `RegExp`. Neither offers a Unicode identifier property without a
- * flag, so a character outside ASCII is admitted as a class: the expressions check a
- * reference's form, and the compiler that accepted a declaration validated its name. No
- * escape spells a code point past U+00FF in both, so a class holds the grammar's rule 5
- * whitespace past it as the characters themselves, one by one.
+ * The characters a source-path segment excludes, as `symbol-ref.md` "Path segments" states:
+ * the controls and the whitespace below U+0100, the grammar's rule 5 whitespace past it,
+ * the Bidi_Control characters, and the path's own delimiters.
  */
 const WIDE_SPACE =
   "\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF";
-/** The Bidi_Control characters, which a class past U+00FF excludes after the wide whitespace. */
 const BIDI = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069";
-const WIDE_EXCLUDED = `${WIDE_SPACE}${BIDI}`;
-/** The line and paragraph separators. */
-const SEPARATORS = "\u2028\u2029";
-/** The controls and the whitespace below U+0100: C0, the space, DEL, C1 and the no-break space. */
 const NARROW_EXCLUDED = String.raw`\x00-\x20\x7F-\xA0`;
-const TS_IDENT_CHARACTER = String.raw`[^\x00-\xA0${WIDE_EXCLUDED}]`;
-const TS_IDENT = String.raw`(?:[A-Za-z_$]|${TS_IDENT_CHARACTER})(?:[A-Za-z0-9_$]|${TS_IDENT_CHARACTER})*`;
-/** The escape of a character of the unsafe set other than a tab, LF and CR, as {@link quoted} writes it. */
-const UNSAFE_ESCAPE = String.raw`\\u\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\}`;
-/** A quoted component holds no character of the unsafe set raw but a tab. */
-const TS_QUOTED = String.raw`'(?:[^'\\\x00-\x08\x0A-\x1F\x7F-\x9F${BIDI}${SEPARATORS}]|\\['\\nr]|${UNSAFE_ESCAPE})*'`;
-const TS_COMPUTED = String.raw`\[[^\]${NARROW_EXCLUDED}${WIDE_EXCLUDED}]+\]`;
-const TS_HEAD = `(?:${TS_IDENT}|${TS_QUOTED})`;
-const TS_MEMBER = `(?:${TS_IDENT}|#${TS_IDENT}|${TS_QUOTED}|${TS_COMPUTED})`;
-const PCT = "%[0-9A-F]{2}";
-const TS_PACKAGE_PART = String.raw`(?:[A-Za-z0-9._-]|${PCT})+`;
-const TS_PACKAGE = `(?:@${TS_PACKAGE_PART}/)?${TS_PACKAGE_PART}`;
-const TS_SEG_CHARACTER = String.raw`[^${NARROW_EXCLUDED}${WIDE_EXCLUDED}/#%*?]`;
-const TS_SEG = `(?:${TS_SEG_CHARACTER}|${PCT})+`;
-const TS_DIRS = `(?:${TS_SEG}/)*`;
-// No reference names a `.json` file: it declares nothing, and a manifest scopes only a dependency.
-const TS_EXT = String.raw`(?:[A-Za-z0-9]{1,3}|[A-Za-ik-z0-9][A-Za-z0-9]{3}|j[A-Za-rt-z0-9][A-Za-z0-9]{2}|js[A-Za-np-z0-9][A-Za-z0-9]|jso[A-Za-mo-z0-9]|[A-Za-z0-9]{5,})`;
-const TS_FILE = String.raw`${TS_DIRS}${TS_SEG}\.${TS_EXT}`;
-
-const SCOPE = `${PREFIX}${TS_PACKAGE}/${TS_FILE}`;
-const MANIFEST_SCOPE = `${PREFIX}${TS_PACKAGE}/${TS_DIRS}package\\.json`;
-
-const SHAPE_SCOPE = String.raw`(?:[^${NARROW_EXCLUDED}${WIDE_EXCLUDED}#%*]|${PCT})+`;
-const SHAPE_PLAIN = String.raw`(?:[^${NARROW_EXCLUDED}${WIDE_EXCLUDED}'\[\]*%]|${PCT})`;
-const SHAPE_FRAGMENT = `(?:${SHAPE_PLAIN}|${TS_QUOTED}|${TS_COMPUTED})*`;
-
-/**
- * The shape every document checks a reference of any language for, written from the same
- * blocks as the forms so that it admits every reference they do; a test compares it with
- * the expression the Contract publishes.
- */
-export const REF_SHAPE = `^[a-z][a-z0-9]*://${SHAPE_SCOPE}#${SHAPE_FRAGMENT}$`;
-
-const SHAPE = expression(REF_SHAPE);
-
-/**
- * Whether one string is in the shape every document checks: an edge side, an ignore entry
- * and a baseline row of any language outside it are malformed, while one in it that its
- * language does not define is a reference that names nothing.
- */
-export function hasRefShape(value: string): boolean {
-  return SHAPE.test(value);
-}
-
-/**
- * One anchored expression per spelling the grammar defines; a reference is valid when it
- * matches one. They are written here rather than read from the Contract at run time, so
- * the product needs no Contract installed beside it; a test compares this list against
- * the release this analyzer implements, so a grammar that grows a form fails it.
- */
-export const REF_EXPRESSIONS: readonly string[] = [
-  `^${SCOPE}#$`,
-  `^${SCOPE}#${TS_HEAD}$`,
-  `^${SCOPE}#(?:${TS_QUOTED}\\.)?${TS_HEAD}:alias$`,
-  `^${SCOPE}#${TS_HEAD}:import$`,
-  `^${SCOPE}#${TS_HEAD}(?:\\.${TS_MEMBER})+$`,
-  `^${SCOPE}#${TS_HEAD}(?:\\.${TS_MEMBER})+:static$`,
-  `^${SCOPE}#${TS_HEAD}(?:\\.${TS_MEMBER})+\\.${TS_QUOTED}:case$`,
-  `^${SCOPE}#${TS_HEAD}(?:\\.${TS_MEMBER})*(?::static)?<${TS_IDENT}>$`,
-  `^${SCOPE}#(?:${TS_HEAD}(?:\\.${TS_MEMBER})*(?::static)?)?\\(${TS_IDENT}\\)$`,
-  `^${MANIFEST_SCOPE}#${TS_PACKAGE}:(?:dependency|dev-dependency|peer-dependency)$`,
-];
-
-const REF_FORMS = REF_EXPRESSIONS.map((form) => expression(form));
+const TS_SEG_CHARACTER = String.raw`[^${NARROW_EXCLUDED}${WIDE_SPACE}${BIDI}/#%*?]`;
 
 /** The characters a package component spells as they are. */
 const PACKAGE_CHARACTER = /^[A-Za-z0-9._-]$/u;
@@ -157,118 +85,6 @@ function pathComponent(path: string): string {
     .split("/")
     .map((segment) => percentEncoded(segment, PATH_CHARACTER))
     .join("/");
-}
-
-/**
- * A path as a report, a facts document or a baseline carries it, every character as the
- * file name holds it. Every path those documents carry is built through it, so their
- * spelling is decided in one place.
- */
-export function reportedPath(path: string): string {
-  return path;
-}
-
-/**
- * The length of the sequence a lead byte opens and the range its second byte takes in
- * well-formed UTF-8 (RFC 3629, section 4), or undefined for a byte that opens none.
- */
-function sequenceOf(lead: number): readonly [number, number, number] | undefined {
-  if (lead >= 0xc2 && lead <= 0xdf) {
-    return [2, 0x80, 0xbf];
-  }
-  if (lead === 0xe0) {
-    return [3, 0xa0, 0xbf];
-  }
-  if (lead === 0xed) {
-    return [3, 0x80, 0x9f];
-  }
-  if (lead >= 0xe1 && lead <= 0xef) {
-    return [3, 0x80, 0xbf];
-  }
-  if (lead === 0xf0) {
-    return [4, 0x90, 0xbf];
-  }
-  if (lead === 0xf4) {
-    return [4, 0x80, 0x8f];
-  }
-  if (lead >= 0xf1 && lead <= 0xf3) {
-    return [4, 0x80, 0xbf];
-  }
-  return undefined;
-}
-
-/**
- * The well-formed UTF-8 character `bytes` holds at `at`, or undefined where none starts
- * there. Decoded by hand because the published API compiles with no runtime's types, so
- * `TextDecoder` is not in scope.
- */
-function characterAt(bytes: Uint8Array, at: number): string | undefined {
-  const lead = bytes[at] ?? 0xff;
-  if (lead < 0x80) {
-    return String.fromCodePoint(lead);
-  }
-  const sequence = sequenceOf(lead);
-  if (sequence === undefined || at + sequence[0] > bytes.length) {
-    return undefined;
-  }
-  const [length, low, high] = sequence;
-  let code = lead & (0xff >> (length + 1));
-  for (let next = 1; next < length; next += 1) {
-    const byte = bytes[at + next] ?? 0;
-    if (byte < (next === 1 ? low : 0x80) || byte > (next === 1 ? high : 0xbf)) {
-      return undefined;
-    }
-    code = (code << 6) | (byte & 0x3f);
-  }
-  return String.fromCodePoint(code);
-}
-
-/** The canonical spelling of a segment's bytes, which may hold any byte a file name may. */
-function spelledBytes(bytes: Uint8Array): string {
-  let out = "";
-  for (let at = 0; at < bytes.length;) {
-    const character = characterAt(bytes, at);
-    if (character !== undefined && PATH_CHARACTER.test(character)) {
-      out += character;
-      at += utf8(character.codePointAt(0) ?? 0).length;
-    } else {
-      out += escaped(bytes[at] ?? 0);
-      at += 1;
-    }
-  }
-  return out;
-}
-
-const ESCAPE = /^%[0-9A-F]{2}$/u;
-
-/**
- * The bytes one source-path segment of a reference spells, or undefined where the text
- * is not the canonical spelling of a segment: empty, holding a `%` that opens no escape
- * with uppercase digits, decoding to a `/`, to `.` or to `..`, which name no file and
- * would lead a reader joining the segments out of its directory, or spelled otherwise
- * than its bytes encode to, which is the spelling of no file.
- */
-export function readPathSegment(spelled: string): Uint8Array | undefined {
-  const bytes: number[] = [];
-  for (let at = 0; at < spelled.length;) {
-    if (spelled[at] === "%") {
-      const escape = spelled.slice(at, at + 3);
-      if (!ESCAPE.test(escape)) {
-        return undefined;
-      }
-      bytes.push(Number.parseInt(escape.slice(1), 16));
-      at += 3;
-      continue;
-    }
-    const code = spelled.codePointAt(at) ?? 0;
-    at += code > 0xffff ? 2 : 1;
-    bytes.push(...utf8(code));
-  }
-  const read = Uint8Array.from(bytes);
-  const dots = read.every((byte) => byte === 0x2e) && read.length <= 2;
-  return bytes.length > 0 && !dots && !read.includes(0x2f) && spelledBytes(read) === spelled
-    ? read
-    : undefined;
 }
 
 /** ECMAScript's IdentifierStart and IdentifierPart past ASCII, each against one code point. */
@@ -375,14 +191,6 @@ export function isUnsafe(point: number): boolean {
     (point >= 0xd800 && point <= 0xdfff) ||
     UNSAFE_RANGES.some(([first, last]) => point >= first && point <= last)
   );
-}
-
-/**
- * The spelling of a key's value in quotes whatever it holds, as a case constituent's
- * discriminant takes it.
- */
-export function quotedComponent(name: string): string {
-  return quoted(name);
 }
 
 /**
@@ -497,14 +305,4 @@ export function renderRef(module: Module, fragment: Fragment): string {
  */
 export function declarationKey(ref: string, path: string): string {
   return `${ref}\u0000${path}`;
-}
-
-/**
- * Whether one string is a reference of this language's grammar, in its canonical
- * spelling. A string that is not, whether misspelled or spelled in a form the
- * grammar does not define, matches no symbol; a reference of another language is
- * not one of this language's either, which is what the language prefix is for.
- */
-export function isRef(value: string): boolean {
-  return value.isWellFormed() && REF_FORMS.some((form) => form.test(value));
 }

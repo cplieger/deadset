@@ -47,13 +47,17 @@ func (e *Error) Setup() bool { return isSetup(e.Failures[0].Class) }
 
 // fixes is the fix each class deadset names itself states after what fails.
 var fixes = map[string]string{
-	vocab.SetupNoProgram:          noProgramFix(vocab.LanguageRows()),
-	vocab.SetupUnreadableDocument: "make it a regular file inside the target root that the run can read, or remove it",
-	vocab.RunUnwrittenOutput:      "name a path the run can write, or correct the template that renders it",
-	vocab.RunMissingAnalyzer:      "install the analyzer, or correct the command of its provider entry",
-	vocab.RunUnresolvedEdge:       "run the analyzer of that side's language, or remove the edge from " + vocab.EdgesFileName,
-	vocab.RunInterruptedRun:       "run it again without interrupting it",
-	vocab.RunProductFault:         "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",
+	vocab.SetupNoProgram:               noProgramFix(vocab.LanguageRows()),
+	vocab.SetupUnreadableDocument:      "make it a regular file inside the target root that the run can read, or remove it",
+	vocab.SetupSourceNotCompiled:       "correct the code at each position, or take a consumer that does not compile out of the scope document",
+	vocab.SetupUnreadableConfiguration: "correct the module file",
+	vocab.RunUnwrittenOutput:           "name a path the run can write, or correct the template that renders it",
+	vocab.RunMissingFrontend:           "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
+	vocab.RunFrontendVersion:           "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
+	vocab.RunFrontendFailed:            "reinstall deadset and its worker, and report the fault to the maintainers where a reinstalled pair fails the same way",
+	vocab.RunInterruptedRun:            "run it again without interrupting it",
+	vocab.RunUnreadableSource:          "run it again with fewer programs at once on the machine, or split or leave out a file that is too large",
+	vocab.RunProductFault:              "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",
 }
 
 // noProgramFix is the fix of the setup failure no-program over rows: the
@@ -74,6 +78,12 @@ func noProgramFix(rows []vocab.LanguageRow) string {
 // New is a failure of class whose detail names what fails and the fix.
 func New(class, detail string) *Error {
 	return &Error{Failures: []Failure{{Class: class, Detail: detail}}}
+}
+
+// Carried is failures as one error whose cause is err: what a front end in
+// this process classed in its own terms.
+func Carried(failures []Failure, err error) *Error {
+	return &Error{Failures: slices.Clone(failures), err: err}
 }
 
 // Wrap is err as a failure of class, followed by the class's fix.

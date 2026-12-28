@@ -5,13 +5,6 @@
     "go"
   ],
   "target_kind": "application",
-  "edge_evaluations": [
-    {
-      "edge": "headers/content-type",
-      "side": "provides",
-      "state": "live"
-    }
-  ],
   "expect": [
     {
       "symbol": "contentType",

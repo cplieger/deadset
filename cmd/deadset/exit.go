@@ -9,8 +9,9 @@ import (
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/documents"
 	"github.com/cplieger/deadset/v2/internal/failure"
-	"github.com/cplieger/deadset/v2/internal/run"
-	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/host/run"
+	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -36,8 +37,8 @@ func (e *usageError) Unwrap() error { return e.err }
 // failed prints err and returns the exit code of a run it ended. What the
 // run refuses ([refused]) is [vocab.ExitUsage], fixed by changing what the run
 // was asked to do; the usage text follows a refused command line or
-// configuration, not a refused shared document or an analyzer's refusal,
-// which name their own fault. Every other run is [vocab.ExitFailure] and
+// configuration, not a refused document or a front end's refusal, which name
+// their own fault. Every other run is [vocab.ExitFailure] and
 // prints its failures in the order err joins them, after any refusal beside
 // them. An interrupt is one interrupted-run failure where the first error the
 // cancellation ended stands, or last when none did.
@@ -45,8 +46,7 @@ func failed(ctx context.Context, stderr io.Writer, err error, printUsage func())
 	cause := context.Cause(ctx)
 	if cause == nil && refused(err) {
 		fmt.Fprintf(stderr, "%s: %v\n", run.Product, err)
-		_, analyzer := errors.AsType[*source.Error](err)
-		if _, shared := errors.AsType[*documents.Error](err); !analyzer && !shared {
+		if !namesItsFault(err) {
 			printUsage()
 		}
 		return vocab.ExitUsage
@@ -73,6 +73,15 @@ func failed(ctx context.Context, stderr io.Writer, err error, printUsage func())
 	return vocab.ExitFailure
 }
 
+// namesItsFault reports a refusal of a document or by a front end, which
+// names its own fault and needs no usage text.
+func namesItsFault(err error) bool {
+	_, document := errors.AsType[*documents.Error](err)
+	_, frontEnd := errors.AsType[*frontend.RefusedError](err)
+	_, suppression := errors.AsType[*suppress.MalformedError](err)
+	return document || frontEnd || suppression
+}
+
 func interrupted(cause error) []failure.Failure {
 	return failure.Wrap(vocab.RunInterruptedRun, fmt.Errorf("the run stopped: %w", cause)).Failures
 }
@@ -96,10 +105,8 @@ func refused(err error) bool {
 	switch err := err.(type) {
 	case nil:
 		return false
-	case *config.Error, *usageError, *documents.Error:
+	case *config.Error, *usageError, *documents.Error, *frontend.RefusedError, *suppress.MalformedError:
 		return true
-	case *source.Error:
-		return err.Exit == vocab.ExitUsage && errors.Is(err, source.ErrExited)
 	case interface{ Unwrap() []error }:
 		joined := err.Unwrap()
 		for _, one := range joined {

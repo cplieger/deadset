@@ -26,5 +26,8 @@
       "symbol_kind": "field",
       "symbol": "options.Spare"
     }
+  ],
+  "witnesses": [
+    { "live": "options.Serve", "dead": "options.Spare", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

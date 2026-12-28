@@ -1,0 +1,66 @@
+A package production code imports for its init alone. Production reaches it, so
+a function only tests call and what that function alone reads are certain. On
+readback the function's row keeps it and its read counts.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1102 go://example.com/app/side#Names certain side/side.go:7",
+   "DS1103 go://example.com/app/side#TestNames certain side/side_test.go:5",
+   "DS1301 go://example.com/app/side#names certain side/side.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1102 go://example.com/app/side#Names side/side.go",
+  "DS1103 go://example.com/app/side#TestNames side/side_test.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import _ "example.com/app/side"
+
+func main() {}
+-- target/side/side.go --
+package side
+
+var names []string
+
+func init() { names = append(names, "a") }
+
+func Names() []string { return names }
+-- target/side/side_test.go --
+package side
+
+import "testing"
+
+func TestNames(t *testing.T) {
+	if len(Names()) != 1 {
+		t.Fatal("want one name")
+	}
+}

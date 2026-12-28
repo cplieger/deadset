@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { isClassDeclaration } from "@typescript/native/ast";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { targetConfigFiles, TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
 import { treeFindings } from "../__test-helpers__/tree-findings.ts";
 import { discoverProjects } from "./load/discover.ts";

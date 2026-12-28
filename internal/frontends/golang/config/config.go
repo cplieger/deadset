@@ -93,45 +93,16 @@ type Reporters struct {
 	FailOn      vocab.Severity
 	Formats     []vocab.Format
 	MaxFindings int
-
-	// BySize puts the largest deletion first, and CascadeFull names every
-	// member of a dead component rather than its roots.
-	BySize      bool
-	CascadeFull bool
 }
 
-// sourceKind names where a resolved setting came from.
+// sourceKind names a configuration document by its place.
 type sourceKind string
 
-// The four sources, in the order they outrank each other.
+// The two documents, in the order they outrank each other.
 const (
-	sourceFlag       sourceKind = "flag"
 	sourceRepository sourceKind = "repository"
 	sourceCentral    sourceKind = "central"
-	sourceDefault    sourceKind = "default"
 )
-
-// origin is one setting's source together with the file or flag that supplied
-// it. Label is empty exactly when the setting took its default.
-type origin struct {
-	Label  string
-	source sourceKind
-}
-
-// String renders the origin as the provenance value the Contract declares:
-// default, or the source, a colon, a space and the file or flag.
-func (o origin) String() string {
-	if o.source == sourceDefault {
-		return string(sourceDefault)
-	}
-	return string(o.source) + ": " + o.Label
-}
-
-// Provenance maps a setting's dotted path to the origin that supplied it. A
-// section holds no value of its own and has no entry; the severity object
-// carries one entry per code it names, or the entry severity alone when it is
-// empty.
-type Provenance map[string]origin
 
 // Document is one configuration document: the path it was read from and its
 // bytes, nil when the invocation carries none.
@@ -149,8 +120,7 @@ type Inputs struct {
 }
 
 // ErrNoSourceLabel reports a document carried with no path to name it by, which
-// the Contract's provenance syntax requires. A caller fixes it by naming every
-// document it passes.
+// a refusal names it by. A caller fixes it by naming every document it passes.
 var ErrNoSourceLabel = errors.New("a configuration document names no file")
 
 // Error is every refusal of a configuration this package makes. Every one exits

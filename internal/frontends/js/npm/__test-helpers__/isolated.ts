@@ -1,11 +1,8 @@
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { nodeHost } from "../bin/node-host.ts";
+import { rmSync } from "node:fs";
 import type { ResolvedConfig } from "../src/config.ts";
+import type { Finding } from "../src/contract/report.generated.ts";
 import { resolve } from "../src/resolve.ts";
-import { run, type Writer } from "../src/run.ts";
-import type { CompletedFinding } from "../src/finding.ts";
-import { emitterInputOf, findingsOf } from "./emitter-input.ts";
+import { hostFindings } from "./host.ts";
 import { writeProject } from "./projects.ts";
 
 /**
@@ -63,59 +60,6 @@ export function isolatedFiles(files: Readonly<Record<string, string>>): Record<s
   );
 }
 
-/**
- * Each open retention `print-retained` prints for an application tree written from
- * `files` under the default configuration, serialization-contract on, as `<member> <site>
- * <detail>`, the tree removed afterwards. A `deadset.json` among `files` replaces the
- * default one; the integration tests of each test family read their own rule's shapes
- * through it, so the open retention the isolated tests switch off stays pinned.
- */
-export function openRetained(files: Readonly<Record<string, string>>): readonly string[] {
-  const root = writeProject({
-    "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
-    "deadset.json": JSON.stringify({ target: { kind: "application" } }),
-    ...files,
-  });
-  try {
-    let out = "";
-    const writer: Writer = {
-      write: (text) => {
-        out += text;
-      },
-    };
-    const code = run(
-      ["print-retained", `--target=${root}`],
-      writer,
-      { write: () => undefined },
-      nodeHost(),
-    );
-    if (code !== 0) {
-      throw new Error(`print-retained exited ${String(code)}`);
-    }
-    // A line is the declaration's reference and position, then each record's class, site
-    // and detail.
-    // A line is the declaration's reference and position, then each record's class, site
-    // and detail.
-    return out
-      .split("\n")
-      .map((line) => line.split("\t"))
-      .flatMap(([id = "", , ...records]) =>
-        Array.from({ length: Math.floor(records.length / 3) }, (_one, at) =>
-          records.slice(at * 3, at * 3 + 3),
-        )
-          .filter(
-            ([kind, , detail]) =>
-              kind === "serialization-contract" && detail?.startsWith("open: ") === true,
-          )
-          .map(
-            ([, site, detail]) => `${id.slice(id.indexOf("#") + 1)} ${site ?? ""} ${detail ?? ""}`,
-          ),
-      );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-}
-
 /** One finding as the differential compares it, and as it is shown. */
 interface Keyed {
   readonly key: string;
@@ -127,14 +71,14 @@ interface Keyed {
  * and the identity of each root of its component, kind, reference and place, so a finding
  * moved between components reads as changed whether or not it is a root.
  */
-function keyed(finding: CompletedFinding, roots: ReadonlyMap<string, readonly string[]>): Keyed {
+function keyed(finding: Finding, roots: ReadonlyMap<string, readonly string[]>): Keyed {
   const { position, symbol } = finding;
   return {
     key: JSON.stringify([
       finding.code,
       symbol.kind,
       symbol.ref,
-      symbol.holder ?? "",
+      symbol.parent ?? "",
       symbol.name,
       position.path,
       position.line,
@@ -175,13 +119,7 @@ export function openFiltered(files: Readonly<Record<string, string>>): Filtered 
   });
   try {
     const sweep = (by: Serialization): readonly Keyed[] => {
-      const path = join(root, "deadset.json");
-      const { config } = resolve({ repository: { text: readFileSync(path, "utf8"), label: path } });
-      const at = {
-        ...config,
-        analysis: { ...config.analysis, min_confidence: "possible" as const },
-      };
-      const found = findingsOf(emitterInputOf(root, at, by));
+      const found = hostFindings(root, by);
       const roots = new Map<string, string[]>();
       for (const one of found.filter((finding) => finding.component.root)) {
         const { position, symbol } = one;

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
+	"github.com/cplieger/go/textsafe"
 )
 
 // segmentSets is each set by the name segment-corpus.json gives it.
@@ -115,21 +116,19 @@ func TestSpellPathSpellsEachSegmentAndKeepsTheSeparator(t *testing.T) {
 	}
 }
 
-// Unsafe holds exactly the set symbol-ref.md's table writes: each range's ends,
-// and the code points beside them, decide it.
-func TestUnsafeHoldsTheTablesRangesAndNothingBeside(t *testing.T) {
+// The unsafe set textsafe's single-line policy refuses is exactly the set
+// symbol-ref.md's table writes, rune for rune: each range's ends and the code
+// points beside them included.
+func TestTheSingleLineUnsafeSetIsTheTablesRanges(t *testing.T) {
 	t.Parallel()
 
-	inside := []rune{0x00, 0x09, 0x0A, 0x1F, 0x7F, 0x9B, 0x9F, 0x61C, 0x200E, 0x200F, 0x2028, 0x2029, 0x202A, 0x202E, 0x2066, 0x2069}
-	outside := []rune{0x20, 0x7E, 0xA0, 0x61B, 0x61D, 0x200D, 0x2010, 0x2027, 0x202F, 0x2065, 0x206A, 0xFEFF, 0xD800, 0x10FFFF}
-	for _, r := range inside {
-		if !unsafe(r) {
-			t.Errorf("Unsafe(%U) = false, want true", r)
+	for r := rune(0); r <= utf8.MaxRune; r++ {
+		inTable := false
+		for _, span := range unsafeRanges {
+			inTable = inTable || span[0] <= r && r <= span[1]
 		}
-	}
-	for _, r := range outside {
-		if unsafe(r) {
-			t.Errorf("Unsafe(%U) = true, want false", r)
+		if got := textsafe.IsUnsafeSingleLine(r); got != inTable {
+			t.Errorf("textsafe.IsUnsafeSingleLine(%U) = %t, want %t, as symbol-ref.md's unsafe set states", r, got, inTable)
 		}
 	}
 }

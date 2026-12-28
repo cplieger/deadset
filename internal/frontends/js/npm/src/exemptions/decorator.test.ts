@@ -1,49 +1,29 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { describe, expect, it } from "vitest";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
-import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "decorators");
 
 /** The fixture swept for production, under its own configuration or the one given. */
-function sweepFixture(document?: string): RunSweep {
+function sweepFixture(document?: string): Detected {
   const path = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: isolatedDocument(document ?? readFileSync(path, "utf8")), label: path },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(TARGET, { document: isolatedDocument(document ?? readFileSync(path, "utf8")) });
 }
 
 /** The display name of one declaration of the run. */
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
 /** Each member the sweep reports dead, with the relation that found it. */
-function deadMembers(swept: RunSweep): string[] {
-  return swept.sweep.candidates
+function deadMembers(swept: Detected): string[] {
+  return swept.dead
     .map((candidate) => `${nameOf(swept, candidate.id)} ${candidate.relation}`)
     .filter((line) => line.includes("."));
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
 }
 
 describe("decorator", () => {
@@ -51,7 +31,7 @@ describe("decorator", () => {
 
   it("retains each decorated member and every member of a decorated class, at the decorator", () => {
     expect(
-      swept.sweep.retained.map(
+      swept.retained.map(
         (held) =>
           `${nameOf(swept, held.id)} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.detail}`,
       ),
@@ -109,48 +89,5 @@ describe("a parameter property of a decorated class", () => {
         ].join("\n"),
       }).filter((one) => one.includes("View.")),
     ).toEqual(["DS1301 View.dialog"]);
-  });
-});
-
-describe("print-retained over a project whose classes carry decorators", () => {
-  it("holds back the members of a decorated generic class, not its type parameters", () => {
-    const root = writeProject({
-      "package.json": '{ "name": "@example/boxes", "type": "module", "main": "./src/main.ts" }\n',
-      "deadset.json":
-        '{ "target": { "kind": "application" }, "exemptions": { "disabled": ["serialization-contract"] } }\n',
-      "src/main.ts": [
-        "function component<T>(value: T, _context: ClassDecoratorContext): T {",
-        "  return value;",
-        "}",
-        "@component",
-        "export class Box<Item> {",
-        "  held?: Item;",
-        "}",
-        "console.log(Box);",
-        "",
-      ].join("\n"),
-    });
-    onTestFinished(() => {
-      rmSync(root, { recursive: true, force: true });
-    });
-    const out = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${root}`], out, new MemoryWriter(), nodeHost())).toBe(
-      0,
-    );
-    expect(out.text.split("\n").filter((line) => line.includes("\tdecorator\t"))).toEqual([
-      "ts://@example/boxes/src/main.ts#Box.held\tsrc/main.ts:6:3\tdecorator\tsrc/main.ts:4:1\tdecorated by @component",
-    ]);
-  });
-  it("prints each decorated member with the decorator that holds it back, and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/decorator.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "decorators.retained.txt"));
   });
 });

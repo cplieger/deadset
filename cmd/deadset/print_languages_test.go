@@ -2,19 +2,23 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"unicode"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/document"
-	"github.com/cplieger/deadset/v2/internal/plan"
-	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -23,7 +27,6 @@ import (
 type printedCensus struct {
 	Languages []printedLanguage `json:"languages"`
 	Analyzers []printedAnalyzer `json:"analyzers"`
-	LeftOut   []json.RawMessage `json:"left_out"`
 }
 
 type printedLanguage struct {
@@ -59,8 +62,8 @@ func decodedCensus(t *testing.T, printed string) printedCensus {
 	if err != nil {
 		t.Fatalf("print-languages printed %q, which does not decode: %v", printed, err)
 	}
-	if found := schema.CheckValue(value); len(found) != 0 {
-		t.Errorf("print-languages printed %q, which the census schema refuses: %v", printed, found)
+	if refused := schema.FirstRefusal(value); refused != nil {
+		t.Errorf("print-languages printed %q, which the census schema refuses: %v", printed, refused)
 	}
 	var compact, indented bytes.Buffer
 	if err := json.Compact(&compact, []byte(printed)); err != nil {
@@ -76,23 +79,77 @@ func decodedCensus(t *testing.T, printed string) printedCensus {
 	return got
 }
 
-// opened is a command whose analyze records every planned source it is asked
-// to open, and opens none, so the run ends before any analyzer runs.
-func opened(planned *[]printedAnalyzer) *command {
-	return &command{open: func(p *plan.Source, _ string) (source.Source, error) {
-		languages := make([]string, len(p.Languages))
-		for i, l := range p.Languages {
-			languages[i] = string(l)
-		}
-		*planned = append(*planned, printedAnalyzer{Name: p.Entry.Name, Languages: languages})
-		return nil, errors.New("not opened")
+// opened is a command whose analyze records the language of every code front
+// end it runs, each failing, so the run ends before any report.
+func opened(planned *[]string) *command {
+	var mu sync.Mutex
+	record := func(language vocab.Language) frontend.FrontEnd {
+		return &recording{language: language, ran: func() { mu.Lock(); *planned = append(*planned, string(language)); mu.Unlock() }}
+	}
+	return &command{frontEnds: func(io.Writer) (*frontend.Registry, error) {
+		return frontend.NewRegistry(record(vocab.Go), record(vocab.TS))
 	}}
+}
+
+// recording is a front end that records that it ran, and fails.
+type recording struct {
+	ran      func()
+	language vocab.Language
+}
+
+func (r *recording) Language() vocab.Language { return r.language }
+
+func (r *recording) Analyze(context.Context, *frontend.Input, graph.Sink) error {
+	r.ran()
+	return errors.New("not opened")
+}
+
+// writeFile writes one file a test's setup needs.
+func writeFile(t *testing.T, path string, body []byte) {
+	t.Helper()
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatalf("Setup: create the directory of %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatalf("Setup: write %s: %v", path, err)
+	}
+}
+
+// provider is one entry of a provider list.
+type provider struct {
+	Name      string   `json:"name"`
+	Command   string   `json:"command"`
+	Languages []string `json:"languages"`
+}
+
+// goTarget is a target tree holding a Go module and the repository
+// configuration naming the target kind, the given provider list and any extra
+// members.
+func goTarget(t *testing.T, providers []provider, extra string) string {
+	t.Helper()
+
+	target := filepath.Join(t.TempDir(), "target")
+	list, err := json.Marshal(providers)
+	if err != nil {
+		t.Fatalf("Setup: encode the provider list: %v", err)
+	}
+	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n"))
+	writeFile(t, filepath.Join(target, "deadset.json"),
+		[]byte(`{"target": {"kind": "application"}, "providers": {"analyzers": `+string(list)+`}`+extra+`}`))
+	return target
+}
+
+// both is the provider list of a Go and a TypeScript analyzer.
+var both = []provider{
+	{Name: "deadset-go", Command: "deadset-go", Languages: []string{"go"}},
+	{Name: "deadset-ts", Command: "deadset-ts", Languages: []string{"ts"}},
 }
 
 // print-languages prints the plan analyze makes over the same command line:
 // the languages contract/languages.json puts in scope with what put them
-// there, the provider entries analyze then opens, in the provider list's
-// order, never the in-process reader, and no language left out.
+// there, and the provider entries analyze then opens, in the provider list's
+// order.
 func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 	t.Parallel()
 
@@ -105,6 +162,7 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 		want  printedCensus
 	}{
 		{name: "go-module", want: printedCensus{Languages: []printedLanguage{{"go", "detected"}}, Analyzers: []printedAnalyzer{goEntry}}},
+		{name: "go-module-beside-a-proto-file", files: []string{"schemas/m.proto"}, want: printedCensus{Languages: []printedLanguage{{"go", "detected"}}, Analyzers: []printedAnalyzer{goEntry}}},
 		{
 			name: "go-module-beside-javascript", files: []string{"web/app.mjs"},
 			want: printedCensus{Languages: []printedLanguage{{"go", "detected"}, {"ts", "detected"}}, Analyzers: []printedAnalyzer{goEntry, tsEntry}},
@@ -113,15 +171,11 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 			name: "languages-option", files: []string{"web/app.mjs"}, extra: []string{"--languages=ts"},
 			want: printedCensus{Languages: []printedLanguage{{"ts", "flag: --languages"}}, Analyzers: []printedAnalyzer{tsEntry}},
 		},
-		{
-			name: "schema-file-beside-the-module", files: []string{"schemas/m.proto"},
-			want: printedCensus{Languages: []printedLanguage{{"go", "detected"}, {"proto", "detected"}}, Analyzers: []printedAnalyzer{goEntry}},
-		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			target, runDir := goTarget(t, both, "")
+			target := goTarget(t, both, "")
 			for _, file := range c.files {
 				writeFile(t, filepath.Join(target, filepath.FromSlash(file)), []byte("x\n"))
 			}
@@ -132,23 +186,25 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 				t.Fatalf("print-languages = %d, stderr %q, want %d and nothing on stderr", printed.code, printed.stderr, vocab.ExitClean)
 			}
 			got := decodedCensus(t, printed.stdout)
-			if !censusEqual(got, want) || got.LeftOut == nil || len(got.LeftOut) != 0 {
+			if !censusEqual(got, want) {
 				t.Errorf("print-languages = %+v, want %+v", got, want)
 			}
 
-			var planned []printedAnalyzer
-			analyzeWith(t, opened(&planned), target, runDir, extra...)
-			if !slices.EqualFunc(planned, got.Analyzers, analyzerEqual) {
-				t.Errorf("analyze opened %+v, and print-languages named %+v", planned, got.Analyzers)
+			var planned, named []string
+			analyzeWith(t, opened(&planned), target, extra...)
+			for _, a := range got.Analyzers {
+				named = append(named, a.Languages...)
+			}
+			if !slices.Equal(planned, named) {
+				t.Errorf("analyze ran the front ends of %v, and print-languages named analyzers of %v", planned, named)
 			}
 		})
 	}
 }
 
-// The reader reads the target's schema files alone, so a declared consumer
-// holding only schema files is refused once, however many scope entries
-// resolve to it.
-func TestPrintLanguagesRefusesASchemaOnlyConsumer(t *testing.T) {
+// A declared consumer holding only a language out of scope is refused once,
+// however many scope entries resolve to it.
+func TestPrintLanguagesRefusesAConsumerOfALanguageOutOfScopeOnce(t *testing.T) {
 	t.Parallel()
 
 	for _, c := range []struct {
@@ -156,20 +212,19 @@ func TestPrintLanguagesRefusesASchemaOnlyConsumer(t *testing.T) {
 		declared func(consumer string) string
 	}{
 		{name: "declared-once", declared: func(consumer string) string { return fmt.Sprintf(`{"path": %q}`, consumer) }},
-		{name: "declared-twice", declared: func(string) string { return `{"path": "schema"}, {"path": "./schema/"}` }},
+		{name: "declared-twice", declared: func(string) string { return `{"path": "web"}, {"path": "./web/"}` }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			target, _ := goTarget(t, both, "")
-			writeFile(t, filepath.Join(target, "schemas", "m.proto"), []byte("x\n"))
-			consumer := filepath.Join(filepath.Dir(target), "schema")
-			writeFile(t, filepath.Join(consumer, "m.proto"), []byte("syntax = \"proto3\";\n"))
+			target := goTarget(t, both, "")
+			consumer := filepath.Join(filepath.Dir(target), "web")
+			writeFile(t, filepath.Join(consumer, "app.mjs"), []byte("x\n"))
 			scopePath := filepath.Join(filepath.Dir(target), "scope.json")
 			writeFile(t, scopePath, fmt.Appendf(nil, `{"target": {"path": %q}, "consumers": [%s]}`, target, c.declared(consumer)))
 
 			printed := printLanguages(t, target, "--scope="+scopePath)
-			refusal := "the consumer " + consumer + " holds proto, and no analyzer of the run claims a language of it"
+			refusal := "the consumer " + consumer + " holds ts, and no analyzer of the run claims a language of it"
 			if printed.code != vocab.ExitUsage || strings.Count(printed.stderr, refusal) != 1 || printed.stdout != "" {
 				t.Errorf("print-languages = %d, stdout %q, stderr %q; want %d and one refusal %q", printed.code, printed.stdout, printed.stderr, vocab.ExitUsage, refusal)
 			}
@@ -190,7 +245,7 @@ func analyzerEqual(a, b printedAnalyzer) bool {
 func TestPrintLanguagesNamesTheSourceOfAConfiguredLanguage(t *testing.T) {
 	t.Parallel()
 
-	target, _ := goTarget(t, both, `, "analysis": {"languages": ["ts"]}`)
+	target := goTarget(t, both, `, "analysis": {"languages": ["ts"]}`)
 	writeFile(t, filepath.Join(target, "a.mjs"), []byte("export const a = 1;\n"))
 	printed := printLanguages(t, target)
 	if printed.code != vocab.ExitClean {
@@ -208,7 +263,7 @@ func TestPrintLanguagesNamesTheSourceOfAConfiguredLanguage(t *testing.T) {
 func TestPrintLanguagesNamesAModuleWhoseGoModTheGoCommandRefuses(t *testing.T) {
 	t.Parallel()
 
-	target, _ := goTarget(t, both, "")
+	target := goTarget(t, both, "")
 	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n\nrequire example.com/x\n"))
 	printed := printLanguages(t, target)
 	if printed.code != vocab.ExitClean || printed.stderr != "" {
@@ -249,7 +304,7 @@ func TestPrintLanguagesEndsAsTheRunEnds(t *testing.T) {
 			if providers == nil {
 				providers = both
 			}
-			target, _ := goTarget(t, providers, "")
+			target := goTarget(t, providers, "")
 			if c.noModule {
 				if err := os.Remove(filepath.Join(target, "go.mod")); err != nil {
 					t.Fatalf("Setup: %v", err)
@@ -282,4 +337,17 @@ func TestPrintLanguagesEndsAsTheRunEnds(t *testing.T) {
 			}
 		})
 	}
+}
+
+// classLines is every line of stderr a group prefix of failure_classes opens,
+// after any white space.
+func classLines(stderr string) []string {
+	var held []string
+	for _, line := range strings.FieldsFunc(stderr, func(r rune) bool { return r == '\n' || r == '\r' }) {
+		opened := strings.TrimLeftFunc(line, unicode.IsSpace)
+		if strings.HasPrefix(opened, vocab.SetupFailurePrefix) || strings.HasPrefix(opened, vocab.RunFailurePrefix) {
+			held = append(held, line)
+		}
+	}
+	return held
 }

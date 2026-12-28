@@ -52,5 +52,8 @@
       "symbol_kind": "function"
     }
   ],
-  "min_confidence": "possible"
+  "min_confidence": "possible",
+  "witnesses": [
+    { "live": "MainFile", "dead": "Lint", "reason": { "root_class": "manifest-entry" } }
+  ]
 }

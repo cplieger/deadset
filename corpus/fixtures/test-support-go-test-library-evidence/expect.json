@@ -19,5 +19,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Positive", "dead": "One", "reason": { "root_class": "test-reference" } }
   ]
 }

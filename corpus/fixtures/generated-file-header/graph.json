@@ -1,0 +1,92 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#lateSize",
+        "to": "go://example.com/target#table",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#table",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#tableSize",
+        "to": "go://example.com/target#table",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#table",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#tableSize",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#lateSize",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#lateSize",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/target#main",
+      "go://example.com/target#table",
+      "go://example.com/target#tableSize"
+    ],
+    "dead": [
+      "go://example.com/target#lateSize"
+    ]
+  }
+}

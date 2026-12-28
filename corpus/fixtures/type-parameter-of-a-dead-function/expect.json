@@ -20,5 +20,9 @@
       "symbol_kind": "function"
     },
     { "symbol": "pick.U", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "keep", "dead": "pick", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "keep", "dead": "pick", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

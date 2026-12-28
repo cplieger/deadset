@@ -1,0 +1,68 @@
+One variable per platform, both read by one function nothing calls and only the
+linux one written. The function joins their references. The linux variable is
+write-only, and the windows one, which nothing but that function names, is dead.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#peek certain main.go:5",
+   "DS1002 go://example.com/app#v certain v_windows.go:3",
+   "DS1301 go://example.com/app#v certain v_linux.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [
+  "DS1002 go://example.com/app#peek main.go",
+  "DS1002 go://example.com/app#v v_windows.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { set() }
+
+func peek() { println(v) }
+-- target/v_linux.go --
+package main
+
+var v int
+
+func set() { v = 1 }
+-- target/v_windows.go --
+package main
+
+var v int
+
+func set() {}

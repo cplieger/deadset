@@ -1,0 +1,137 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#broken",
+        "to": "go://example.com/app#helper",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#broken",
+        "to": "go://example.com/app#panel",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#broken",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#panel.count",
+        "to": "go://example.com/app#panel",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#broken",
+        "reason": "type-error",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#panel.count",
+        "reason": "type-error",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/app#broken",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#broken",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#dead",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#dead",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#helper",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#helper",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#panel",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#panel",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#panel.count",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#panel.count",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "nodes",
+        "reason": "type-error",
+        "refs": [
+          "go://example.com/app#broken"
+        ]
+      }
+    ],
+    "live": [
+      "go://example.com/app#broken"
+    ],
+    "dead": []
+  }
+}

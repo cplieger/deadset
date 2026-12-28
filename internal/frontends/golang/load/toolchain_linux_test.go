@@ -13,7 +13,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/modproxy"
@@ -86,14 +85,14 @@ func (tc toolchainRow) meets(t *testing.T) {
 	case tc.failure != "":
 		named := relativeTo(t, doc.Target.Path, filepath.Join(root, filepath.FromSlash(tc.failure)))
 		fix := cmp.Or(tc.fix, scope.IrregularFix)
-		if failed := failure.Of(err); err == nil || failed[0].Class != vocab.SetupUnreadableConfiguration ||
+		if failed := failuresOf(err); err == nil || failed[0].Class != vocab.SetupUnreadableConfiguration ||
 			!strings.Contains(failed[0].Detail, named) || strings.Contains(failed[0].Detail, root) ||
 			!strings.HasSuffix(failed[0].Detail, "; "+fix) {
 			t.Errorf("Load(a tree holding %s) = _, %v, want the unreadable-configuration failure naming %s from the target, ending with %q", tc.name, err, named, fix)
 		}
 		return
 	case tc.refusal != "":
-		failed := failure.Of(err)
+		failed := failuresOf(err)
 		if err == nil || failed[0].Class != tc.refusal || slices.ContainsFunc(slices.Collect(maps.Keys(tc.entries)), func(entry string) bool {
 			return namesEntry(failed[0].Detail, entry)
 		}) {
@@ -1029,7 +1028,7 @@ func TestLoadRunsWithoutAGoEnvFileThatIsAPipe(t *testing.T) {
 					t.Errorf("Discover(a module under a go env file that is a pipe) recorded %+v, want %+v", top.EnvFiles, want)
 				}
 				c := HostConfiguration()
-				if _, err := Load(deadline.Context(t), top, &c); err != nil {
+				if _, err := NewMatrix(top).Load(deadline.Context(t), &c); err != nil {
 					t.Errorf("Load(a module under a go env file that is a pipe) = _, %v, want no error", err)
 				}
 			})

@@ -42,5 +42,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Seed", "reason": { "root_class": "manifest-entry" } }
   ]
 }

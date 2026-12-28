@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "declaredView": { "file": "target/views.d.mts", "line": 3 },
     "view": { "file": "target/views.mjs", "line": 2 },
     "spare": { "file": "target/views.mjs", "line": 6 },
     "optionsFile": { "file": "target/options.ts", "line": 1 },

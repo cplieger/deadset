@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { targetConfigFiles, writeProject } from "../../__test-helpers__/projects.ts";
 import { discoverProjects } from "../load/discover.ts";
 import { implementations, mergeImplementations, type Implementations } from "./implementations.ts";

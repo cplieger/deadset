@@ -1,6 +1,9 @@
 {
   "name": "test-used-production-code-through-a-star-re-export",
   "description": "A test that imports production code only tests use through a star re-export reaches what it names: the declaration it imports and what only that one references are reported at possible, and a declaration of the same file nothing references stays certain, because the star re-export names no declaration.",
+  "rules": [
+    "confidence.20"
+  ],
   "languages": [
     "ts"
   ],

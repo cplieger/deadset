@@ -312,8 +312,9 @@ func leastValue(basic *types.Basic) constant.Value {
 		return constant.MakeInt64(math.MinInt32)
 	case types.Int64:
 		return constant.MakeInt64(math.MinInt64)
+	default:
+		return constant.MakeInt64(0)
 	}
-	return constant.MakeInt64(0)
 }
 
 // oneStep is rule M1: c's expression, stated or repeated from a specification
@@ -372,6 +373,8 @@ func (s *enumGroupScan) unitStep(info *types.Info, e ast.Expr, m *egMovers) bool
 			return s.unitStep(info, e.X, m) && s.offset(info, e.Y, m) || s.offset(info, e.X, m) && s.unitStep(info, e.Y, m)
 		case token.SUB:
 			return s.unitStep(info, e.X, m) && s.offset(info, e.Y, m)
+		default:
+			return false
 		}
 	}
 	return false

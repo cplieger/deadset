@@ -130,6 +130,11 @@ type Symbol struct {
 	Exported bool
 	Blank    bool // declared with the blank identifier
 
+	// Local reports a constant or type a function body declares, which no
+	// enumeration holds: the findings pass adds it for the graph, which
+	// sends it as a node of its own under its enclosing declaration's Ref.
+	Local bool
+
 	// Blanked reports a constant deleting which replaces its name with `_`
 	// rather than removing its specification ([BlankedNames]).
 	Blanked bool
@@ -374,7 +379,7 @@ type receiverOwner struct {
 
 // declaration is one symbol the walk found, before its position is rendered.
 type declaration struct {
-	name     string // as the source writes it; a finding spells it through findings.DisplayName
+	name     string // as the source writes it; the findings pass spells it for a finding
 	pkgPath  string
 	parent   SymbolID
 	id       SymbolID // set for a package only; any other's is its written position
@@ -406,7 +411,7 @@ func (e *enumeration) append(d *declaration) (SymbolID, error) {
 	blank := named && own == "_"
 	id := d.id
 	if id == "" {
-		if id, err = e.pos.symbolID(d.pos); err != nil {
+		if id, err = e.pos.ID(d.pos); err != nil {
 			return "", err
 		}
 	}

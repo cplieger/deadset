@@ -35,5 +35,8 @@
         "deletable_lines": 1
       }
     }
+  ],
+  "witnesses": [
+    { "live": "TestTotal", "dead": "Unused", "reason": { "root_class": "test" } }
   ]
 }

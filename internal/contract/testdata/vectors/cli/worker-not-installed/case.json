@@ -1,0 +1,23 @@
+{
+  "description": "A language in scope whose front end is a worker the search path does not hold names a front end the run cannot find: over a TypeScript tree with no deadset-ts on the search path, the run ends with exit code 3 and the run failure missing-frontend naming the worker.",
+  "products": [
+    "deadset"
+  ],
+  "rename": {
+    "tsconfig.json.txt": "tsconfig.json"
+  },
+  "env": {
+    "PATH": "@OUT@"
+  },
+  "argv": [
+    "analyze",
+    "--target=@TARGET@"
+  ],
+  "expect": {
+    "exit": 3,
+    "stderr_contains": [
+      "run failure: missing-frontend: ",
+      "deadset-ts"
+    ]
+  }
+}

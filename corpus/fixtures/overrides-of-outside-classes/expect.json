@@ -35,5 +35,8 @@
       "symbol": "Orphan.render",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Greeting.render", "dead": "Greeting.shout", "reason": { "root_class": "manifest-entry" } }
   ]
 }

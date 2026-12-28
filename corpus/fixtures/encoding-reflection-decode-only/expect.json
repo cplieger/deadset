@@ -32,5 +32,8 @@
       "symbol_kind": "method",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Level.UnmarshalJSON", "dead": "Settings.Theme", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

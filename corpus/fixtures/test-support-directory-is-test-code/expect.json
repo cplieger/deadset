@@ -27,5 +27,8 @@
       "symbol": "testMake",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "make", "dead": "spare", "reason": { "root_class": "test-runner" } }
   ]
 }

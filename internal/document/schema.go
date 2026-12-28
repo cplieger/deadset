@@ -39,11 +39,7 @@ var errSchema = errors.New("schema: the schema cannot be compiled")
 // Schema is one compiled schema document.
 type Schema struct {
 	root *node
-	name string
 }
-
-// Name is the path the schema was compiled from.
-func (s *Schema) Name() string { return s.name }
 
 // node is one compiled schema. A boolean schema is a node holding only never or
 // nothing, and a $ref is a node holding the node it names.
@@ -97,15 +93,17 @@ type compiler struct {
 	built map[string]*node
 }
 
-// Compile compiles the schema document at name in fsys, reading every document a
-// $ref names relative to it.
+// Compile compiles the schema at name in fsys, reading every document a $ref
+// names relative to it. A name may end in # and a JSON Pointer, as a $ref is
+// spelled, to compile one schema inside the document.
 func Compile(fsys fs.FS, name string) (*Schema, error) {
 	c := &compiler{fsys: fsys, docs: make(map[string]any), built: make(map[string]*node)}
-	root, err := c.at(name, "")
+	doc, pointer, _ := strings.Cut(name, "#")
+	root, err := c.at(doc, pointer)
 	if err != nil {
 		return nil, err
 	}
-	return &Schema{root: root, name: name}, nil
+	return &Schema{root: root}, nil
 }
 
 // CompileBytes compiles one schema document held in memory, such as a
@@ -120,7 +118,7 @@ func CompileBytes(name string, data []byte) (*Schema, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Schema{root: root, name: name}, nil
+	return &Schema{root: root}, nil
 }
 
 // noFiles is a file system holding no file.

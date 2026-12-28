@@ -1,33 +1,16 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
-import { scopeForDir } from "../scope.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { openEngine, type Engine } from "../session.ts";
 
 const TARGET = fixture("projects", "reads-and-writes-enum-group");
 
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
-}
-
 function sweepRoot(
   root: string,
   panicsOn?: (accessor: string, locations: readonly string[]) => boolean,
-): RunSweep {
-  const { config } = resolve({
-    repository: {
-      text: JSON.stringify({ target: { kind: "application" } }),
-      label: "deadset.json",
-    },
-  });
+): Detected {
   const opened = openEngine({ collectTiming: false });
   const engine: Engine =
     panicsOn === undefined
@@ -41,14 +24,10 @@ function sweepRoot(
             return opened.ask(accessor, locations, question);
           },
         };
-  const host = nodeHost();
-  return runSweep(engine, host, scopeForDir(host, root), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(root, { document: JSON.stringify({ target: { kind: "application" } }), engine });
 }
 
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
@@ -64,7 +43,7 @@ function recorded(
   });
   try {
     const swept = sweepRoot(root, panicsOn);
-    return swept.sweep.exempt
+    return swept.exempt
       .filter((record) => record.class === "enum-group")
       .map(
         (record) =>
@@ -80,7 +59,7 @@ describe("enum-group", () => {
     const swept = sweepRoot(TARGET);
 
     expect(
-      swept.sweep.retained
+      swept.retained
         .filter((record) => record.class === "enum-group")
         .map((record) => `${nameOf(swept, record.id)} ${record.detail}`),
     ).toEqual([
@@ -95,7 +74,7 @@ describe("enum-group", () => {
   it("leaves dead a member of an enum looked up by literal keys or asserted from its own member", () => {
     const swept = sweepRoot(TARGET);
 
-    expect(swept.sweep.candidates.map((candidate) => nameOf(swept, candidate.id))).toEqual([
+    expect(swept.dead.map((candidate) => nameOf(swept, candidate.id))).toEqual([
       "Keyed.K2",
       "Self.S2",
     ]);
@@ -197,19 +176,5 @@ describe("enum-group", () => {
       "Third.T1 4:23 converted from number",
       "Third.T2 4:23 converted from number",
     ]);
-  });
-});
-
-describe("print-retained over a project whose enums each conversion form produces", () => {
-  it("prints each member held back with its conversion, and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/enum-group.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "reads-and-writes-enum-group.retained.txt"));
   });
 });

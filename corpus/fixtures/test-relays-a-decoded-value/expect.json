@@ -35,5 +35,8 @@
       "symbol_kind": "function",
       "symbol": "BenchmarkRoundTrip"
     }
+  ],
+  "witnesses": [
+    { "live": "doc.Title", "dead": "doc", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

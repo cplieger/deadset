@@ -10,5 +10,8 @@
     { "symbol": "banner", "report": "none" },
     { "symbol": "Tolerance", "report": "none" },
     { "symbol": "orphan", "report": "DS1002", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reference-counting", "configurations": ["linux-amd64"] }
+  ],
+  "witnesses": [
+    { "live": "Rows", "dead": "orphan", "reason": { "root_class": "main" } }
   ]
 }

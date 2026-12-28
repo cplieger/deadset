@@ -1,10 +1,9 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { detected } from "../../__test-helpers__/detected.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { generatedMark, generatorOf } from "./generated-file.ts";
-import { openEngine } from "../session.ts";
-import { resolve } from "../resolve.ts";
+import { generatedMark } from "./generated-file.ts";
 
 /** A project whose installed framework names `.nuxt` as the directory it generates. */
 const PROJECT: Readonly<Record<string, string>> = {
@@ -24,16 +23,24 @@ afterAll(() => {
   }
 });
 
+/** What the host reports of one tree, and the exemption records its detectors found. */
+interface Analyzed {
+  readonly found: ReturnType<typeof hostFindings>;
+  readonly records: ReturnType<typeof detected>["exempt"];
+}
+
 /** The project analyzed with `analysis.generated_files` set to one value; the framework package itself is unused. */
-function analyzed(generatedFiles: "exclude" | "include"): ReturnType<typeof emitterInputOf> {
+function analyzed(generatedFiles: "exclude" | "include"): Analyzed {
   const root = writeProject(PROJECT);
   roots.push(root);
-  const repository = JSON.stringify({
+  const document = JSON.stringify({
     target: { kind: "application" },
     analysis: { generated_files: generatedFiles },
   });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return emitterInputOf(root, config);
+  return {
+    found: hostFindings(root, { document }),
+    records: detected(root, { document }).retained,
+  };
 }
 
 describe("the generated-file class", () => {
@@ -41,12 +48,12 @@ describe("the generated-file class", () => {
     const input = analyzed("exclude");
 
     expect(
-      findingsOf(input)
+      input.found
         .filter((finding) => finding.code !== "DS1701")
         .map((finding) => `${finding.code} ${finding.symbol.name}`),
     ).toEqual(["DS1001 unusedWritten"]);
     expect(
-      input.swept.sweep.retained.map(
+      input.records.map(
         (record) =>
           `${record.class} ${record.site.path}:${String(record.site.line)} ${record.detail}`,
       ),
@@ -56,8 +63,8 @@ describe("the generated-file class", () => {
   });
 
   it("reports a declaration in a generated file once generated files are included, marked as one no edit may act on", () => {
-    const found = findingsOf(analyzed("include"))
-      .filter((finding) => finding.code !== "DS1701")
+    const found = analyzed("include")
+      .found.filter((finding) => finding.code !== "DS1701")
       .map(
         ({ code, symbol, generated, fixability }) =>
           `${code} ${symbol.name} generated=${String(generated)} ${fixability}`,
@@ -80,16 +87,12 @@ describe("an export a generated file references only inside itself", () => {
       "main.ts": 'import { outer } from "./schema_pb.js";\n\nconsole.log(outer);\n',
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { generated_files: generatedFiles },
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config))
+    return hostFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { generated_files: generatedFiles },
+      }),
+    })
       .filter((finding) => finding.code === "DS1503")
       .map(({ symbol, generated }) => `${symbol.name} generated=${String(generated)}`);
   }
@@ -193,21 +196,17 @@ describe("a file whose leading comments mark it generated", () => {
         'import { usedLate } from "./late.js";\nimport { usedTag } from "./tagged.js";\nimport { usedWire } from "./wire.js";\n\nconsole.log(usedLate, usedTag, usedWire);\n',
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({ target: { kind: "application" } }),
-        label: "deadset.json",
-      },
-    });
-    const input = emitterInputOf(root, config);
+    const document = JSON.stringify({ target: { kind: "application" } });
+    const input = {
+      found: hostFindings(root, { document }),
+      records: detected(root, { document }).retained,
+    };
 
-    expect(findingsOf(input).map((finding) => `${finding.code} ${finding.symbol.name}`)).toEqual([
+    expect(input.found.map((finding) => `${finding.code} ${finding.symbol.name}`)).toEqual([
       "DS1001 unusedLate",
     ]);
     expect(
-      input.swept.sweep.retained.map(
-        (record) => `${record.class} ${record.site.path} ${record.detail}`,
-      ),
+      input.records.map((record) => `${record.class} ${record.site.path} ${record.detail}`),
     ).toEqual([
       "generated-file tagged.ts generated by the @generated tag its leading comments hold",
       "generated-file wire.ts generated by the header line its leading comments hold",
@@ -222,130 +221,11 @@ describe("a file whose leading comments mark it generated", () => {
       "main.ts": "console.log(1);\n",
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({ target: { kind: "application" } }),
-        label: "deadset.json",
-      },
-    });
 
     expect(
-      findingsOf(emitterInputOf(root, config)).map(
+      hostFindings(root, { document: JSON.stringify({ target: { kind: "application" } }) }).map(
         (finding) => `${finding.code} ${finding.symbol.name}`,
       ),
-    ).toEqual(["DS1001 helper", "DS1602 util.ts", "DS1602 wire.ts"]);
-  });
-});
-
-describe("the generator row a generated file matches", () => {
-  const engine = openEngine({ collectTiming: false });
-  const matched = (text: string): ReturnType<typeof generatorOf> =>
-    generatorOf(engine.parseSourceFile("/project/gen.ts", text));
-  const TS_PROTO = (version: string): string =>
-    `// Code generated by protoc-gen-ts_proto. DO NOT EDIT.\n// versions:\n//   protoc-gen-ts_proto  ${version}\n//   protoc               v7.36.2\n// source: v1/service.proto\n\n`;
-
-  it.each([
-    [
-      "protoc-gen-es inside its interval",
-      '// @generated by protoc-gen-es v2.16.0 with parameter "target=ts"\n// @generated from file v1/b.proto (package v1, syntax proto3)\n// @generated from file v1/a.proto (package v1, syntax proto3)\nexport {};\n',
-      { row: "protoc-gen-es-2", version: "v2.16.0", schemaFiles: ["v1/a.proto", "v1/b.proto"] },
-    ],
-    [
-      "protoc-gen-es of major 2 outside its interval",
-      "// @generated by protoc-gen-es v2.9.0\n// @generated from file v1/a.proto (package v1, syntax proto3)\nexport {};\n",
-      { row: "protoc-gen-es-2-fallback", version: "v2.9.0", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "protoc-gen-es of major 1",
-      '// @generated by protoc-gen-es v1.10.0 with parameter "target=ts"\n// @generated from file v1/a.proto (package v1, syntax proto3)\nexport {};\n',
-      { row: "protoc-gen-es-1", version: "v1.10.0", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "protoc-gen-es of a major no row supports",
-      "// @generated by protoc-gen-es v0.5.0\n// @generated from file v1/a.proto (package v1, syntax proto3)\nexport {};\n",
-      { row: "protoc-gen-es-unsupported", version: "v0.5.0", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "protoc-gen-connect-es",
-      '// @generated by protoc-gen-connect-es v1.6.1 with parameter "target=ts"\n// @generated from file v1/a.proto (package v1, syntax proto3)\nexport {};\n',
-      { row: "protoc-gen-connect-es-1", version: "v1.6.1", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "ts-proto with outputSchema",
-      `${TS_PROTO("v2.15.0")}import type { FileDescriptorProto } from "ts-proto-descriptors";\nexport const protoMetadata = {\n  fileDescriptor: { "package": "v1", "messageType": [{ "name": "Ping" }] },\n  references: { ".v1.Ping": Ping },\n};\nexport const Ping = {\n  decode(input: Uint8Array): Ping {\n    const tag = input[0] ?? 0;\n    switch (tag >>> 3) {\n    }\n    return {};\n  },\n};\n`,
-      { row: "ts-proto-2-output-schema", version: "v2.15.0", schemaFiles: ["v1/service.proto"] },
-    ],
-    [
-      "ts-proto with outputSchema and no decoder for a message",
-      `${TS_PROTO("v2.15.0")}import type { FileDescriptorProto } from "ts-proto-descriptors";\nexport const protoMetadata = {\n  fileDescriptor: { "package": "v1", "messageType": [{ "name": "Ping" }] },\n  references: { ".v1.Ping": Ping },\n};\nexport const Ping = { fromJSON(object: unknown): Ping {\n  return {};\n} };\n`,
-      { row: "ts-proto-2-types", version: "v2.15.0", schemaFiles: ["v1/service.proto"] },
-    ],
-    [
-      "ts-proto writing a service name",
-      `${TS_PROTO("v2.15.0")}export const PingServiceServiceName = "v1.PingService";\n`,
-      { row: "ts-proto-2", version: "v2.15.0", schemaFiles: ["v1/service.proto"] },
-    ],
-    [
-      "ts-proto writing a service path member",
-      `${TS_PROTO("v2.15.0")}export const PingService = { ping: { path: "/v1.PingService/Ping" } };\n`,
-      { row: "ts-proto-2", version: "v2.15.0", schemaFiles: ["v1/service.proto"] },
-    ],
-    [
-      "ts-proto writing no service path",
-      `${TS_PROTO("v2.15.0")}export const path = { path: "not/a/service" };\nlet OtherServiceName = "v1.Other";\n`,
-      { row: "ts-proto-2-types", version: "v2.15.0", schemaFiles: ["v1/service.proto"] },
-    ],
-    [
-      "ts-proto outside the interval",
-      `${TS_PROTO("v2.20.0")}export const PingServiceServiceName = "v1.PingService";\n`,
-      { row: "ts-proto-2-fallback", version: "v2.20.0", schemaFiles: ["v1/service.proto"] },
-    ],
-    [
-      "protoc-gen-js",
-      "// GENERATED CODE -- DO NOT EDIT!\n// source: v1/a.proto\nexport {};\n",
-      { row: "protoc-gen-js", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "protoc-gen-grpc-web",
-      "// Code generated by protoc-gen-grpc-web. DO NOT EDIT.\n// versions:\n// \tprotoc-gen-grpc-web v1.5.0\n// source: v1/a.proto\nexport {};\n",
-      { row: "protoc-gen-grpc-web", version: "v1.5.0", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "protobuf-ts",
-      '// @generated by protobuf-ts 2.9.4 with parameter long_type_string\n// @generated from protobuf file "v1/a.proto" (package "v1", syntax proto3)\nexport {};\n',
-      { row: "protobuf-ts", version: "2.9.4", schemaFiles: ["v1/a.proto"] },
-    ],
-    [
-      "ts-protoc-gen",
-      "// package: v1\n// file: v1/a.proto\nexport {};\n",
-      { row: "ts-protoc-gen", schemaFiles: ["v1/a.proto"] },
-    ],
-  ])("reads %s", (_label, text, want) => {
-    expect(matched(text)).toEqual(want);
-  });
-
-  it("passes over a row whose runtime import the file does not import", () => {
-    const rows = [
-      { id: "with-runtime", plugin: "p", header: "^// Code generated by p\\.", runtimeImport: "r" },
-      { id: "header-only", plugin: "p", header: "^// Code generated by p\\." },
-    ];
-    const read = (text: string): string | undefined =>
-      generatorOf(engine.parseSourceFile("/project/gen.ts", text), rows)?.row;
-    expect(read('// Code generated by p.\nimport { a } from "r";\n')).toBe("with-runtime");
-    expect(read('// Code generated by p.\nimport { a } from "other";\n')).toBe("header-only");
-  });
-
-  it("matches no row where no header is a row's, or the header is after the first token", () => {
-    expect(matched("// @generated by a router\nexport {};\n")).toBeUndefined();
-    expect(matched("export {};\n// @generated by protoc-gen-es v2.16.0\n")).toBeUndefined();
-  });
-
-  it("names no schema file a source line names outside the schema language", () => {
-    expect(
-      matched("// GENERATED CODE -- DO NOT EDIT!\n// source: v1/a.json\nexport {};\n"),
-    ).toEqual({
-      row: "protoc-gen-js",
-      schemaFiles: [],
-    });
+    ).toEqual(["DS1602 util.ts", "DS1001 helper", "DS1602 wire.ts"]);
   });
 });

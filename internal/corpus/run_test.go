@@ -1,6 +1,7 @@
 package corpus
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -78,59 +80,6 @@ func TestConfiguredDeclarationRefSpellsEachEntryShape(t *testing.T) {
 		}
 		if got := declared.Ref(); got != want {
 			t.Errorf("Ref(%s) = %q, want %q", entry, got, want)
-		}
-	}
-}
-
-func TestEdgeDifferencesHoldTheReportToTheEntries(t *testing.T) {
-	manifest := &Manifest{Symbols: map[string]ManifestPosition{"Handler": {File: "target/a.ts", Line: new(4)}}}
-	finding := &wireFinding{Code: "DS1001", Position: at("a.ts", 4)}
-	sides := map[string]string{
-		"wire/one provides":   "ts://./a.ts#Handler",
-		"wire/two used_by":    "ts://./a%20b.ts#Headers.'content type'",
-		"wire/three provides": "ts://./a.ts#Gone",
-	}
-	expect := &Expectation{EdgeEvaluations: []Evaluation{
-		{Edge: "wire/one", Side: "provides", State: "dead", Symbol: "Handler", Report: "DS1001"},
-		{Edge: "wire/two", Side: "used_by", State: "live"},
-	}}
-	agreeing := &wireReport{EdgeEvaluations: []wireEvaluation{
-		{Edge: "wire/one", Side: "provides", Symbol: "ts://./a.ts#Handler", State: "dead", Finding: finding},
-		{Edge: "wire/two", Side: "used_by", Symbol: "ts://./a%20b.ts#Headers.'content type'", State: "live"},
-	}}
-	if got := edgeDifferences(expect, manifest, sides, agreeing); got != "" {
-		t.Errorf("edgeDifferences(agreeing) = %q, want none", got)
-	}
-	expect.EdgeEvaluations[0].Report = "DS1002"
-	expect.EdgeEvaluations = append(expect.EdgeEvaluations, Evaluation{Edge: "wire/three", Side: "provides", State: "absent"})
-	differing := &wireReport{EdgeEvaluations: []wireEvaluation{
-		{Edge: "wire/one", Side: "provides", Symbol: "ts://./a.ts#Handler", State: "dead", Finding: finding},
-		{Edge: "wire/two", Side: "used_by", Symbol: "ts://./a%20b.ts#Headers.'content type'", State: "absent"},
-		{Edge: "wire/four", Side: "used_by", Symbol: "ts://./a.ts#Four", State: "live"},
-	}}
-	want := "wire/one provides want DS1002 at target/a.ts:4, got DS1001 at target/a.ts:4; " +
-		"wire/two used_by state want live got absent; " +
-		"want exactly one evaluation of wire/three provides, got 0; " +
-		"evaluation of wire/four used_by, which no entry names"
-	if got := edgeDifferences(expect, manifest, sides, differing); got != want {
-		t.Errorf("edgeDifferences(differing) =\n%q\nwant\n%q", got, want)
-	}
-	if got := edgeDifferences(&Expectation{}, manifest, sides, agreeing); !strings.Contains(got, "which no entry names") {
-		t.Errorf("edgeDifferences(no entries) = %q, want every record named", got)
-	}
-}
-
-// TestEdgeDifferencesHoldTheSymbolToTheDocumentsBytes pins that a record's
-// symbol is the side's reference as the edges document spells it, byte for
-// byte, so a side read back decoded, re-encoded or normalized fails.
-func TestEdgeDifferencesHoldTheSymbolToTheDocumentsBytes(t *testing.T) {
-	sides := map[string]string{"wire/one provides": "ts://./src/a%23b.ts#X"}
-	expect := &Expectation{EdgeEvaluations: []Evaluation{{Edge: "wire/one", Side: "provides", State: "live"}}}
-	for _, symbol := range []string{"ts://./src/a#b.ts#X", "ts://./src/a%23B.ts#X", "ts://./src/a%2523b.ts#X", ""} {
-		report := &wireReport{EdgeEvaluations: []wireEvaluation{{Edge: "wire/one", Side: "provides", Symbol: symbol, State: "live"}}}
-		want := "wire/one provides symbol want ts://./src/a%23b.ts#X got " + symbol
-		if got := edgeDifferences(expect, &Manifest{}, sides, report); got != want {
-			t.Errorf("edgeDifferences(symbol %q) = %q, want %q", symbol, got, want)
 		}
 	}
 }
@@ -246,24 +195,6 @@ func TestConfiguredDeclarationsAreEntriesOfTheirKey(t *testing.T) {
 	}
 }
 
-func TestRetainedListingReadsEachDeclarationsSiteAndClasses(t *testing.T) {
-	out := "go://example.com/app#Sink.Write\tapp.go:13:16\tinterface-satisfaction\tapp.go:26:23\tsatisfies io.Writer\n" +
-		"ts://app/src/a.ts#A.b\tsrc/a.ts:4:3\ttemplate-field\tt.html:1:1\tnamed by {{b}}\tdecorator\tsrc/a.ts:3:1\tdecorated by @x\n"
-	got, err := retainedListing([]byte(out))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"interface-satisfaction"}; !slices.Equal(got[lineSite{File: "target/app.go", Line: 13}], want) {
-		t.Errorf("retainedListing = %v, want %v at target/app.go:13", got, want)
-	}
-	if want := []string{"decorator", "template-field"}; !slices.Equal(got[lineSite{File: "target/src/a.ts", Line: 4}], want) {
-		t.Errorf("retainedListing = %v, want %v at target/src/a.ts:4", got, want)
-	}
-	if _, err := retainedListing([]byte("go://example.com/app#Sink.Write\tinterface-satisfaction\tapp.go:26:23\tsatisfies io.Writer\n")); err == nil {
-		t.Error("retainedListing(a line without the declaration's position) = nil, want it refused")
-	}
-}
-
 func TestDecideFailsARowTheSecondPhaseDidNotSilence(t *testing.T) {
 	answered := ExpectationResult{Symbol: "DeadExport"}
 	if decide(&answered); answered.Result != Pass {
@@ -334,7 +265,7 @@ func TestRunCasesHoldsEachRunToItsOutcome(t *testing.T) {
 		"vectors/cli/other/case.json":         {Data: []byte(`{"description": "d", "products": ["q"], "argv": ["x"], "expect": {"exit": 0}}`)},
 	}
 	refusing := Analyzer{Command: []string{"/bin/sh", "-c", `grep -q "$PWD" deadset.json || exit 9; echo "cannot read ${2#--central=}" >&2; exit 2`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", refusing)
+	got, err := RunCases(t.Context(), vectors, "p", &refusing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,32 +274,31 @@ func TestRunCasesHoldsEachRunToItsOutcome(t *testing.T) {
 		t.Errorf("RunCases = %+v, want %+v", got, want)
 	}
 	silent := Analyzer{Command: []string{"/bin/sh", "-c", "exit 0", "sh"}}
-	if got, err := RunCases(t.Context(), vectors, "p", silent); err != nil || got[0].Result != Fail || !strings.Contains(got[0].Message, "exit 0, want 2") {
+	if got, err := RunCases(t.Context(), vectors, "p", &silent); err != nil || got[0].Result != Fail || !strings.Contains(got[0].Message, "exit 0, want 2") {
 		t.Errorf("RunCases(an analyzer exiting 0) = %+v, %v, want the case failed on its exit", got, err)
 	}
 }
 
 func TestRunCasesHoldsTheOutputAndTheFilesTheRunWrites(t *testing.T) {
 	vectors := fstest.MapFS{
-		"vectors/cli/written/case.json": {Data: []byte(`{"description": "d", "products": ["p"], "argv": ["x", "--run-dir=@OUT@"],
-			"report_file": "@OUT@/report.json",
-			"expect": {"exit": 0, "report": "absent", "stdout_contains": ["a.proto:6:3: "], "files_contain": {"@OUT@/report.sarif": ["\"uri\": \"a.proto\""]}}}`)},
+		"vectors/cli/written/case.json": {Data: []byte(`{"description": "d", "products": ["p"], "argv": ["x", "--report=@OUT@/report.json", "--sarif=@OUT@/report.sarif"],
+			"expect": {"exit": 0, "report": "absent", "stdout_contains": ["a.go:6:3: "], "files_contain": {"@OUT@/report.sarif": ["\"uri\": \"a.go\""]}}}`)},
 		"vectors/cli/written/tree/a": {Data: []byte("a\n")},
 	}
 	for _, tc := range []struct {
 		name, script string
 		want         []string
 	}{
-		{name: "every member held", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${2#--run-dir=}/report.sarif"`},
-		{name: "the line absent", script: `echo '"uri": "a.proto"' > "${2#--run-dir=}/report.sarif"`, want: []string{`stdout "" holds no "a.proto:6:3: "`}},
-		{name: "the file absent", script: `echo 'a.proto:6:3: deny DS1802'`, want: []string{"no report.sarif"}},
+		{name: "every member held", script: `echo 'a.go:6:3: deny DS1002'; echo '"uri": "a.go"' > "${3#--sarif=}"`},
+		{name: "the line absent", script: `echo '"uri": "a.go"' > "${3#--sarif=}"`, want: []string{`stdout "" holds no "a.go:6:3: "`}},
+		{name: "the file absent", script: `echo 'a.go:6:3: deny DS1002'`, want: []string{"no report.sarif"}},
 		{
-			name: "the report written", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${2#--run-dir=}/report.sarif"; echo '{}' > "${2#--run-dir=}/report.json"`,
+			name: "the report written", script: `echo 'a.go:6:3: deny DS1002'; echo '"uri": "a.go"' > "${3#--sarif=}"; echo '{}' > "${2#--report=}"`,
 			want: []string{"a report was written, want none"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := RunCases(t.Context(), vectors, "p", Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
+			got, err := RunCases(t.Context(), vectors, "p", &Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
 			if err != nil || len(got) != 1 {
 				t.Fatalf("RunCases = %+v, %v, want one result", got, err)
 			}
@@ -403,7 +333,7 @@ func TestRunCasesHoldsTheStandardOutputToTheExpectedDocument(t *testing.T) {
 		{name: "no document", script: `echo 'go'`, want: "is not one JSON document"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := RunCases(t.Context(), vectors, "p", Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
+			got, err := RunCases(t.Context(), vectors, "p", &Analyzer{Command: []string{"/bin/sh", "-c", tc.script, "sh"}})
 			if err != nil || len(got) != 1 {
 				t.Fatalf("RunCases = %+v, %v, want one result", got, err)
 			}
@@ -421,7 +351,7 @@ func TestRunCasesGivesTheRunTheCaseEnvironment(t *testing.T) {
 		"vectors/cli/env/tree/a": {Data: []byte("a\n")},
 	}
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$CASE_DIR" = "$PWD" ] && echo "run failure: product-fault: f" >&2 && exit 3; exit 9`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", reading)
+	got, err := RunCases(t.Context(), vectors, "p", &reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a case setting CASE_DIR to @TARGET@) = %+v, %v, want the run to see the target directory", got, err)
 	}
@@ -445,7 +375,7 @@ func TestRunCasesGivesTheRunItsDirectoryAsTheCaseSpellsIt(t *testing.T) {
 		"vectors/cli/spelled/tree/a": {Data: []byte("a\n")},
 	}
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$PWD" = "$CASE_DIR" ] || { echo "PWD $PWD" >&2; exit 9; }`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", reading)
+	got, err := RunCases(t.Context(), vectors, "p", &reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a target below a link) = %+v, %v, want the run's PWD to be @TARGET@", got, err)
 	}
@@ -510,7 +440,7 @@ func TestRunCasesGivesTheRunTheCorpusHostWhateverTheCallersGOOSAndGOARCH(t *test
 		"vectors/cli/host/tree/a":    {Data: []byte("a\n")},
 	}
 	reading := Analyzer{Command: []string{"/bin/sh", "-c", `[ "$GOOS-$GOARCH" = linux-amd64 ] || exit 9`, "sh"}}
-	got, err := RunCases(t.Context(), vectors, "p", reading)
+	got, err := RunCases(t.Context(), vectors, "p", &reading)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a caller with GOOS=darwin GOARCH=arm64) = %+v, %v, want the run to see GOOS=linux GOARCH=amd64", got, err)
 	}
@@ -523,7 +453,7 @@ func TestHostEnvironmentFollowsTheCallersAndPrecedesTheAnalyzersEnv(t *testing.T
 	t.Setenv("GOOS", "darwin")
 	t.Setenv("GOARCH", "arm64")
 	reading := Analyzer{Env: []string{"GOARCH=386"}, Command: []string{"/bin/sh", "-c", `[ "$GOOS-$GOARCH" = linux-386 ] || exit 9`, "sh"}}
-	_, _, code, err := invoke(t.Context(), reading, t.TempDir(), "")
+	_, _, code, err := invoke(t.Context(), &reading, t.TempDir(), "")
 	if err != nil || code != 0 {
 		t.Errorf("invoke(a caller with GOOS=darwin GOARCH=arm64, Env GOARCH=386) = exit %d, %v, want the run to see GOOS=linux GOARCH=386", code, err)
 	}
@@ -545,7 +475,7 @@ func TestRunCasesHoldsARunEndingWithTheFailureCodeToOneClassLine(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ending := Analyzer{Command: []string{"/bin/sh", "-c", `printf '` + tc.stderr + `\n' >&2; exit 3`, "sh"}}
-			got, err := RunCases(t.Context(), vectors, "p", ending)
+			got, err := RunCases(t.Context(), vectors, "p", &ending)
 			if err != nil || len(got) != 1 || got[0].Result != tc.want {
 				t.Errorf("RunCases(an exit 3 printing %q) = %+v, %v, want %s", tc.stderr, got, err, tc.want)
 			}
@@ -573,7 +503,7 @@ func TestRunCasesRunsTheTreeStubsAndInterruptsAtTheMarker(t *testing.T) {
 		"vectors/cli/stub/tree/bin/stub": {Data: []byte(`{"arms": [{"touch": "@TARGET@/started"}]}`)},
 	}
 	waiting := Analyzer{Command: []string{"/bin/sh", "-c", `trap 'exit 4' INT; ./bin/stub || exit 9; while :; do sleep 0.05; done`, "sh"}}
-	got, err := RunCases(ctx, vectors, "p", waiting)
+	got, err := RunCases(ctx, vectors, "p", &waiting)
 	if err != nil || len(got) != 1 || got[0].Result != Pass {
 		t.Errorf("RunCases(a stub writing the interrupt marker) = %+v, %v, want the run interrupted at the marker", got, err)
 	}
@@ -613,7 +543,7 @@ func TestRunCasesStartsAStubAsItsDocumentAnswers(t *testing.T) {
 			vectors["vectors/cli/"+name+"/tree/"+file] = &fstest.MapFile{Data: []byte(data)}
 		}
 	}
-	got, err := RunCases(ctx, vectors, "p", Analyzer{Command: []string{filepath.Join(".", "bin", "tool")}})
+	got, err := RunCases(ctx, vectors, "p", &Analyzer{Command: []string{filepath.Join(".", "bin", "tool")}})
 	if err != nil || len(got) != len(cases) {
 		t.Fatalf("RunCases(the stub as the product) = %+v, %v, want one result per case", got, err)
 	}
@@ -702,94 +632,55 @@ func TestEveryCaseStubIsADocumentTheStubProgramReads(t *testing.T) {
 	}
 }
 
-// readerFixture is a one-language proto fixture whose facts entries the
-// published reader examples answer.
-func readerFixture() *Fixture {
-	manifest := `{"symbols": {
-		"PingRequest": {"file": "target/proto/v1/service.proto", "line": 5, "ref": "proto://v1#PingRequest"},
-		"PingRequest.trace_hint": {"file": "target/proto/v1/service.proto", "line": 12, "ref": "proto://v1#PingRequest.trace_hint"}}}`
-	fixture := &Fixture{Name: "reader", Renderings: map[string]*Rendering{"proto": {Language: "proto", Files: map[string][]byte{
-		ManifestFile:                    []byte(manifest),
-		"target/proto/v1/service.proto": []byte(strings.Repeat("// line\n", 14)),
+// hostFixture is a one-language fixture whose note and retained row the host of
+// TestRunAnswersThroughTheHost answers.
+func hostFixture() *Fixture {
+	manifest := `{"symbols": {"PingRequest": {"file": "target/client/ping.go", "line": 5}}}`
+	fixture := &Fixture{Name: "hosted", Renderings: map[string]*Rendering{"go": {Language: "go", Files: map[string][]byte{
+		ManifestFile:            []byte(manifest),
+		"target/client/ping.go": []byte(strings.Repeat("// line\n", 14)),
 	}}}}
 	fixture.Expect = Expectation{
-		Name: "reader", Languages: []string{"proto"},
-		Notes: []Note{{Kind: "unresolved-import", Path: "proto/v1/service.proto"}},
-		Facts: []FactRow{
-			{
-				Symbol: "PingRequest", Role: "schema", Schema: "proto://v1#PingRequest", State: "live",
-				Members: []string{"proto://v1#PingRequest.trace_hint", "proto://v1#PingRequest.number"},
-			},
-			{Symbol: "PingRequest.trace_hint", Role: "schema", Schema: "proto://v1#PingRequest.trace_hint", State: "dead", Report: "DS1802"},
-		},
+		Name: "hosted", Languages: []string{"go"},
+		Notes:  []Note{{Kind: "published-package", Path: "client"}},
+		Expect: []Row{{Symbol: "PingRequest", Report: reportNone, RetainedBy: []string{"generated-file"}}},
 	}
-	if err := json.Unmarshal(fixture.Renderings["proto"].Files[ManifestFile], &fixture.Renderings["proto"].Manifest); err != nil {
+	if err := json.Unmarshal(fixture.Renderings["go"].Files[ManifestFile], &fixture.Renderings["go"].Manifest); err != nil {
 		panic(err)
 	}
 	return fixture
 }
 
-// TestRunAnswersAnInProcessProductAndHandsEveryProductFacts holds the runner to
-// both forms of a product: an in-process one answers a fixture through the
-// files a process writes, and a fixture naming facts entries hands each form
-// --facts and answers the entries from the document written there.
-func TestRunAnswersAnInProcessProductAndHandsEveryProductFacts(t *testing.T) {
-	reportDoc, err := contracttest.Examples().ReadFile("examples/reports/proto-reader.json")
+// TestRunAnswersThroughTheHost holds the runner to the host's answer: the
+// invocation names the rendered target, the fixture's configuration and its
+// language, the report and the retained classes answer the rows, and a run
+// that ends without a report fails the fixture with what it printed.
+func TestRunAnswersThroughTheHost(t *testing.T) {
+	clean, err := contracttest.Examples().ReadFile("examples/reports/clean.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	factsDoc, err := contracttest.Examples().ReadFile("examples/facts/proto-reader.json")
-	if err != nil {
-		t.Fatal(err)
+	reportDoc := bytes.Replace(clean, []byte(`"notes": []`), []byte(`"notes": [{"kind": "published-package", "path": "client", "key": "roots.patterns", "message": "m"}]`), 1)
+	var asked []*Invocation
+	answered := &Answered{Report: reportDoc, Retained: map[lineSite][]string{{File: "target/client/ping.go", Line: 5}: {"generated-file"}}}
+	host := func(_ context.Context, in *Invocation) *Answered {
+		asked = append(asked, in)
+		return answered
 	}
-	var asked []string
-	withoutFacts := reportDoc
-	inProcess := func(_ context.Context, _ string, args []string) ([]byte, string, int) {
-		asked = append(asked, args...)
-		written := withoutFacts
-		if slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "--facts=") }) {
-			written = reportDoc
-		}
-		for _, arg := range args {
-			if name, ok := strings.CutPrefix(arg, "--report="); ok {
-				_ = os.WriteFile(name, written, 0o600)
-			}
-			if name, ok := strings.CutPrefix(arg, "--facts="); ok {
-				_ = os.WriteFile(name, factsDoc, 0o600)
-			}
-		}
-		return nil, "", 0
+	r := &runner{analyzer: Analyzer{Language: "go", Host: host}, rows: map[string]bool{}}
+	if got := r.answerFixture(t.Context(), hostFixture()); got.Result != Pass {
+		t.Errorf("answerFixture(a host answering the fixture) = %+v, want a pass", got)
 	}
-	r := &runner{analyzer: Analyzer{Language: "proto", InProcess: inProcess}, rows: map[string]bool{}}
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Pass {
-		t.Errorf("answerFixture(an in-process reader) = %+v, want a pass", got)
+	if len(asked) != 1 || asked[0].Language != "go" || filepath.Base(asked[0].Config) != "deadset.json" || filepath.Base(asked[0].Target) != TargetDir || asked[0].Scope != "" {
+		t.Errorf("the host was asked %+v, want one Go invocation over the rendered target and its configuration", asked)
 	}
-	if !slices.ContainsFunc(asked, func(arg string) bool { return strings.HasPrefix(arg, "--facts=") }) {
-		t.Errorf("the in-process analysis was invoked with %q, want --facts", asked)
+	answered = &Answered{Report: reportDoc, Retained: map[lineSite][]string{}}
+	if got := r.answerFixture(t.Context(), hostFixture()); got.Result != Fail {
+		t.Errorf("answerFixture(a host retaining nothing) = %+v, want the retained row failed", got)
 	}
-	withoutFacts = append(slices.Clone(reportDoc), ' ')
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Fail || !strings.Contains(got.Message, "differs from the one written without it") {
-		t.Errorf("answerFixture(a report --facts changes) = %+v, want a failure naming the difference", got)
-	}
-
-	dir := t.TempDir()
-	reportPath, factsPath := filepath.Join(dir, "report.json"), filepath.Join(dir, "facts.json")
-	if err := os.WriteFile(reportPath, reportDoc, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(factsPath, factsDoc, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	script := `for a; do case $a in --report=*) cp "$R" "${a#--report=}";; --facts=*) cp "$F" "${a#--facts=}";; esac; done`
-	process := Analyzer{Language: "proto", Env: []string{"R=" + reportPath, "F=" + factsPath}, Command: []string{"/bin/sh", "-c", script, "sh"}}
-	r.analyzer = process
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Pass {
-		t.Errorf("answerFixture(a process handed --facts) = %+v, want a pass", got)
-	}
-	differing := readerFixture()
-	differing.Expect.Facts[1].Report = "DS1801"
-	if got := r.answerFixture(t.Context(), differing); got.Result != Fail || !strings.Contains(got.Message, "finding want DS1801") {
-		t.Errorf("answerFixture(a facts entry the document answers otherwise) = %+v, want a failure naming the finding", got)
+	answered = &Answered{Stderr: "setup failure: no-program: nothing here\n", Code: 3}
+	if got := r.answerFixture(t.Context(), hostFixture()); got.Result != Fail || !strings.Contains(got.Message, "exited 3: setup failure: no-program") {
+		t.Errorf("answerFixture(a run ending without a report) = %+v, want a failure naming its exit and stderr", got)
 	}
 }
 
@@ -825,4 +716,38 @@ func onContractPath(rel string) bool {
 	return slices.ContainsFunc(contractDirs, func(dir string) bool {
 		return rel == dir || strings.HasPrefix(rel, dir+"/") || strings.HasPrefix(dir, rel+"/")
 	})
+}
+
+// TestWriteRenderingWritesNoFileOutsideItsDirectory holds the rendering's
+// writes to the scratch directory: a file name climbing out of it, directly
+// or through a link the rendering wrote, is refused, and nothing is written
+// beside the directory.
+func TestWriteRenderingWritesNoFileOutsideItsDirectory(t *testing.T) {
+	for _, files := range []map[string][]byte{
+		{"../x": []byte("out")},
+		{"a/../../x": []byte("out")},
+	} {
+		parent := t.TempDir()
+		dir := filepath.Join(parent, "rendering")
+		if _, err := writeRendering(dir, &Rendering{Files: files}); err == nil {
+			t.Errorf("writeRendering(%v) = nil error, want the name refused", slices.Collect(maps.Keys(files)))
+		}
+		if _, err := os.Lstat(filepath.Join(parent, "x")); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("writeRendering(%v) wrote beside its directory: %v", slices.Collect(maps.Keys(files)), err)
+		}
+	}
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "rendering")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if err := os.Symlink(parent, filepath.Join(dir, "up")); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	if _, err := writeRendering(dir, &Rendering{Files: map[string][]byte{"up/x": []byte("out")}}); err == nil {
+		t.Error("writeRendering(up/x through a link out of the directory) = nil error, want the name refused")
+	}
+	if _, err := os.Lstat(filepath.Join(parent, "x")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("writeRendering(up/x) wrote beside its directory: %v", err)
+	}
 }

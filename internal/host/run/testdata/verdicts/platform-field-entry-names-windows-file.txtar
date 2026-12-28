@@ -1,0 +1,102 @@
+The platform files with an ignore entry naming the windows field's file. The
+windows field is read, so its entry matches no finding and is stale, and the
+linux field is reported and recorded.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#pair.a certain pair_linux.go:3"
+  ],
+  "stale": [
+   "DS1301 go://example.com/app#pair.a pair_windows.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ],
+  "identities": {
+   "DS1301 go://example.com/app#pair.a pair_linux.go:3:19": {
+    "message": "field pair.a is written once and never read",
+    "configurations": [
+     "linux-amd64"
+    ]
+   },
+   "DS9003 go://example.com/app#pair.a deadset-ignore.json:4:3": {
+    "message": "ignore entry for DS1301 on go://example.com/app#pair.a matches no current finding"
+   }
+  }
+ },
+ "rows": [
+  "DS1301 go://example.com/app#pair.a pair_linux.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1301 go://example.com/app#pair.a pair_windows.go ignore"
+  ],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ],
+  "identities": {
+   "DS9003 go://example.com/app#pair.a deadset-ignore.json:4:3": {
+    "message": "ignore entry for DS1301 on go://example.com/app#pair.a matches no current finding"
+   }
+  }
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1301",
+   "symbol": "go://example.com/app#pair.a",
+   "path": "pair_windows.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { run() }
+-- target/pair_linux.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func run() { p.a = 1 }
+-- target/pair_windows.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func run() {
+	p.a = 1
+	println(p.a)
+}

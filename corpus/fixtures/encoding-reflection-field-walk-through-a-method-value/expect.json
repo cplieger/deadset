@@ -69,5 +69,8 @@
       "reachability_class": "certain",
       "symbol_kind": "method"
     }
+  ],
+  "witnesses": [
+    { "live": "email.Validate", "dead": "chat.Mute", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

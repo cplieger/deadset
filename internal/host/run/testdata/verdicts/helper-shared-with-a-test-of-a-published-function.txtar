@@ -1,0 +1,66 @@
+A test of dead code and a test of a function the library publishes share a helper.
+The published function is a live target, so the shared helper counts as one of both
+tests, and neither is a test of dead code.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1102 go://example.com/app#API possible app.go:4",
+   "DS1102 go://example.com/app#dead certain app.go:6"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1102 go://example.com/app#API app.go",
+  "DS1102 go://example.com/app#dead app.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/app.go --
+package app
+
+// API is what the library publishes.
+func API() {}
+
+func dead() {}
+-- target/app_test.go --
+package app
+
+import (
+	"testing"
+
+	"example.com/app/internal/testhelp"
+)
+
+func TestAPI(t *testing.T) { API(); testhelp.Use(t) }
+
+func TestDead(t *testing.T) { dead(); testhelp.Use(t) }
+-- target/internal/testhelp/testhelp.go --
+package testhelp
+
+import "testing"
+
+func Use(t *testing.T) { t.Helper() }

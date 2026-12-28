@@ -62,5 +62,8 @@
       "symbol": "plain.shown",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "status.length", "dead": "other.hidden", "reason": { "root_class": "main" } }
   ]
 }

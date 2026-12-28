@@ -1,0 +1,58 @@
+A published variable main writes, read only by a function a directive keeps,
+with an ignore entry for its unnecessary-export finding. The kept reader's read
+counts, so the variable is no write-only subject, and its export is unnecessary:
+both records are in effect.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1501",
+   "symbol": "go://example.com/app#Value",
+   "path": "main.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+// Value is written.
+var Value int
+
+//deadset:ignore DS1002 -- The reader is kept on purpose.
+func inspect() { println(Value) }
+
+func main() { Value = 1 }

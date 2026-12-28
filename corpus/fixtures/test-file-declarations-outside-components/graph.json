@@ -1,0 +1,263 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/codec#Live",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main.go:file",
+        "to": "go://example.com/target/codec#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/codec#TestDecode",
+        "to": "go://example.com/target/codec#Decode",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/codec#TestRoundTrip",
+        "to": "go://example.com/target/codec#Live",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/codec#TestRoundTrip",
+        "to": "go://example.com/target/codec#mustParse",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/codec#encodeAll",
+        "to": "go://example.com/target/codec#Encode",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/codec#formatBoth",
+        "to": "go://example.com/target/codec#Format",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/codec#formatBoth",
+        "to": "go://example.com/target/codec#Live",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/codec#mustParse",
+        "to": "go://example.com/target/codec#Parse",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Decode",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Encode",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Format",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Live",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#Parse",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#TestDecode",
+        "reason": "test",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/codec#TestRoundTrip",
+        "reason": "test",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/codec#Decode",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#Decode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/codec#Encode",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#Encode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/codec#Format",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#Format",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/codec#Live",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#Live",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/codec#Parse",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#Parse",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/codec#TestDecode",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#TestDecode",
+        "code": "DS1103"
+      },
+      {
+        "ref": "go://example.com/target/codec#TestRoundTrip",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/codec#TestRoundTrip",
+        "code": "DS1103"
+      },
+      {
+        "ref": "go://example.com/target/codec#encodeAll",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/codec#encodeAll",
+        "code": "DS1103"
+      },
+      {
+        "ref": "go://example.com/target/codec#formatBoth",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/codec#formatBoth",
+        "code": "DS1103"
+      },
+      {
+        "ref": "go://example.com/target/codec#mustParse",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/codec#mustParse",
+        "code": "DS1103"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/codec",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

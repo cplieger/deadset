@@ -25,5 +25,6 @@
         "windows-amd64"
       ]
     }
-  ]
+  ],
+  "witnesses": [{ "live": "Watch", "dead": "Reload", "reason": { "root_class": "main" } }]
 }

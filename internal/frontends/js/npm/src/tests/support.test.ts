@@ -1,11 +1,10 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { openFiltered } from "../../__test-helpers__/isolated.ts";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import type { Reference } from "../references.ts";
-import { resolve } from "../resolve.ts";
 import type { Root } from "../roots/root-set.ts";
 import { testSupportFiles, type TestEvidence } from "./support.ts";
 
@@ -49,10 +48,9 @@ function reported(): string[] {
     target: { kind: "application" },
     analysis: { min_confidence: "possible" },
   });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config))
+  return hostFindings(root, { document: repository })
     .filter((finding) => finding.position.path !== "app.test.ts")
-    .map((finding) => `${finding.code} ${finding.symbol.name} ${finding.reachabilityClass}`)
+    .map((finding) => `${finding.code} ${finding.symbol.name} ${finding.reachability_class}`)
     .sort();
 }
 
@@ -108,11 +106,10 @@ function testUsedFindings(minConfidence: string): string[] {
     target: { kind: "application" },
     analysis: { min_confidence: minConfidence },
   });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config))
+  return hostFindings(root, { document: repository })
     .map(
       (finding) =>
-        `${finding.code} ${finding.symbol.name} ${finding.reachabilityClass} ${finding.confidence}`,
+        `${finding.code} ${finding.symbol.name} ${finding.reachability_class} ${finding.confidence}`,
     )
     .sort();
 }
@@ -127,7 +124,6 @@ describe("production code only tests use", () => {
       "DS1102 load possible possible",
       "DS1103 testLoad certain possible",
       "DS1201 Fixtures possible possible",
-      "DS1602 support/env.d.ts possible possible",
     ]);
   });
 
@@ -162,11 +158,10 @@ function deadRootFindings(minConfidence: string): string[] {
     target: { kind: "application" },
     analysis: { min_confidence: minConfidence },
   });
-  const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config))
+  return hostFindings(root, { document: repository })
     .map(
       (finding) =>
-        `${finding.code} ${finding.symbol.name} ${finding.reachabilityClass} ${finding.confidence}`,
+        `${finding.code} ${finding.symbol.name} ${finding.reachability_class} ${finding.confidence}`,
     )
     .sort();
 }
@@ -214,9 +209,8 @@ describe("a test-support interface test code references", () => {
       target: { kind: "application" },
       analysis: { min_confidence: "possible" },
     });
-    const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
     expect(
-      findingsOf(emitterInputOf(root, config)).map(
+      hostFindings(root, { document: repository }).map(
         (finding) => `${finding.code} ${finding.symbol.name}`,
       ),
     ).toEqual(["DS1503 Sink"]);
@@ -245,10 +239,9 @@ describe("a file the test runner's configuration names as a setup file", () => {
       target: { kind: "application" },
       analysis: { min_confidence: "possible" },
     });
-    const { config } = resolve({ repository: { text: repository, label: "deadset.json" } });
-    return findingsOf(emitterInputOf(root, config))
+    return hostFindings(root, { document: repository })
       .filter((finding) => finding.position.path === "registry.ts")
-      .map((finding) => `${finding.code} ${finding.symbol.name} ${finding.reachabilityClass}`)
+      .map((finding) => `${finding.code} ${finding.symbol.name} ${finding.reachability_class}`)
       .sort();
   };
   const TEST_CODE: string[] = [];
@@ -364,7 +357,7 @@ describe("the test-support files of a run", () => {
     expect(
       supportOf(paths, references, [
         { id: "skipped.ts:1:1", kind: "type-error", source: "" },
-        { id: "configured.ts:1:1", kind: "configured", source: "configured.ts" },
+        { id: "configured.ts:1:1", kind: "entry-file", source: "configured.ts" },
       ]),
     ).toEqual(["skipped.ts"]);
   });

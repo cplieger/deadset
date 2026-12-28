@@ -25,7 +25,6 @@ function hostWith(workflow: string): Host {
       path === "/repo/.github/workflows" ? [{ name: "ci.yml", directory: false }] : [],
     kindOf: () => "absent",
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },

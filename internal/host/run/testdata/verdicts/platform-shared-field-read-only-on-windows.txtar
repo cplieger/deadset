@@ -1,0 +1,62 @@
+One struct both configurations build, its field written in each platform file
+and read only in the windows one. A read in any configuration of the one
+declaration counts, so nothing is reported.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func main() { run() }
+-- target/pair_linux.go --
+package main
+
+func run() { p.a = 1 }
+-- target/pair_windows.go --
+package main
+
+func run() {
+	p.a = 1
+	println(p.a)
+}

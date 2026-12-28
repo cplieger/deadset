@@ -17,7 +17,7 @@ func TestARefusalOfAMemberNamesTheMember(t *testing.T) {
 		t.Fatalf("Setup: Decode = %v", err)
 	}
 	got := map[string]Error{}
-	for _, refused := range schema.CheckValue(value) {
+	for _, refused := range spelled(schema.CheckValue(value)) {
 		got[refused.Keyword] = Error{Pointer: refused.Pointer, Member: refused.Member}
 	}
 	want := map[string]Error{
@@ -232,7 +232,7 @@ func TestFirstRefusalExplainsTheOneOfThatRefusedTheValue(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Setup: Decode = %v", err)
 			}
-			found := schema.CheckValue(value)
+			found := spelled(schema.CheckValue(value))
 			if len(found) != tc.refusals || found[0].Keyword != oneOfKeyword {
 				t.Fatalf("Setup: CheckValue(3) = %+v, want %d oneOf refusals", found, tc.refusals)
 			}

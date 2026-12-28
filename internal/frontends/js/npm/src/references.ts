@@ -22,7 +22,7 @@ import {
   type Inventory,
   type InventorySymbol,
 } from "./inventory.ts";
-import { OUTSIDE, wholeReads } from "./liveness/graph.ts";
+import { OUTSIDE, wholeReads } from "./graph/union.ts";
 import { relativePath } from "./paths.ts";
 import type { Position } from "./position.ts";
 import { DEFAULT_BATCH_CAP, propertyTables, UNANSWERED, type Answer } from "./query.ts";

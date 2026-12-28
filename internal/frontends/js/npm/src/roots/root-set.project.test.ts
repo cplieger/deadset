@@ -3,12 +3,12 @@ import { analyzeProject, type AnalyzeOptions } from "../../__test-helpers__/proj
 
 const LOAD_TIMEOUT = 60_000;
 
-const NO_CONFIGURED = { patterns: [], entryFiles: [], testFiles: [], publishedAPI: false };
+const NO_CONFIGURED = { entryFiles: [], testFiles: [], publishedAPI: false };
 
 function rootSet(
   files: Readonly<Record<string, string>>,
   options: AnalyzeOptions,
-): { roots: string[]; unmatched: readonly string[]; unanswered: string[] } {
+): { roots: string[]; unanswered: string[] } {
   const analyzed = analyzeProject(files, options);
   const refs = new Map(
     (analyzed.inventories[0]?.symbols ?? []).map((symbol) => [
@@ -21,7 +21,6 @@ function rootSet(
     roots: (rooted?.liveUnderReachability ?? []).map((root) =>
       [refs.get(root.id) ?? root.id, root.kind, root.source].join(" ").trimEnd(),
     ),
-    unmatched: rooted?.unmatched ?? [],
     unanswered: (rooted?.unanswered ?? []).map((id) => refs.get(id) ?? id),
   };
 }
@@ -39,7 +38,6 @@ describe("the root set of a project", () => {
         {
           roots: {
             ...NO_CONFIGURED,
-            patterns: ["ts://@example/app/src/main.ts#main", "*#main", "ts://@example/app/gone#x"],
             entryFiles: ["src/*.ts", "**/main.ts"],
           },
         },
@@ -49,13 +47,10 @@ describe("the root set of a project", () => {
         "src/main.ts# entry-file **/main.ts",
         "src/main.ts# entry-file src/*.ts",
         "src/main.ts# manifest-entry main",
-        "src/main.ts#main configured ts://@example/app/src/main.ts#main",
         "src/main.ts#main entry-file **/main.ts",
         "src/main.ts#main entry-file src/*.ts",
         "src/main.ts#main manifest-entry main",
-        "src/main.ts#main pattern *#main",
       ]);
-      expect(set.unmatched).toEqual(["ts://@example/app/gone#x"]);
     },
     LOAD_TIMEOUT,
   );

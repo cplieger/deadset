@@ -30,5 +30,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Used", "dead": "Spare", "reason": { "root_class": "main" } }
   ]
 }

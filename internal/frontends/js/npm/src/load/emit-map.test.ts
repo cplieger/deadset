@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { resolve } from "../resolve.ts";
 
 const LIBRARY = JSON.stringify({ target: { kind: "library" } });
 
@@ -34,8 +33,7 @@ function findingsOfLibrary(library: Library): string[] {
     ...library.files,
   });
   roots.push(root);
-  const { config } = resolve({ repository: { text: LIBRARY, label: "deadset.json" } });
-  return findingsOf(emitterInputOf(root, config)).map(
+  return hostFindings(root, { document: LIBRARY }).map(
     (finding) => `${finding.code} ${finding.symbol.name}`,
   );
 }
@@ -90,6 +88,6 @@ describe("an output path a library exports", () => {
         exports: { ".": { types: "./dist/a.d.ts" }, "./b": "./dist/b.js" },
         files: { "src/a.ts": exporting("a"), "src/b.ts": exporting("b") },
       }),
-    ).toEqual(["DS1101 a", "DS1602 src/a.ts"]);
+    ).toEqual(["DS1602 src/a.ts", "DS1101 a"]);
   });
 });

@@ -25,5 +25,8 @@
       "symbol": "ProductionCalledMethod",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "TestCalledImplementation", "dead": "TestCalledMethod", "reason": { "root_class": "main" } }
   ]
 }

@@ -1,0 +1,79 @@
+{
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
+  "analyzer": {
+    "name": "deadset",
+    "version": "1.0.0",
+    "languages": [
+      "go"
+    ]
+  },
+  "target": {
+    "kind": "application",
+    "root": ".",
+    "identity": "example.com/app"
+  },
+  "configurations": [
+    {
+      "id": "linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "tags": []
+    }
+  ],
+  "configurations_not_built": [],
+  "consumers": {
+    "declared": 0,
+    "loaded": [],
+    "unavailable": []
+  },
+  "findings": [],
+  "stale_suppressions": [
+    {
+      "code": "DS9003",
+      "mechanism": "ignore",
+      "entry": {
+        "code": "DS1001",
+        "symbol": "go://example.com/app/internal/store#Purge",
+        "path": "internal/store/store.go",
+        "reason": "Kept until the caller in the next release lands."
+      },
+      "position": {
+        "path": "deadset-ignore.json",
+        "line": 4,
+        "column": 5
+      },
+      "symbol": "go://example.com/app/internal/store#Purge",
+      "message": "ignore entry for DS1001 matches no current finding"
+    }
+  ],
+  "excluded_by_cgo": [],
+  "test_file_rules": [
+    {
+      "rule": "go-test-suffix",
+      "matched": 3
+    }
+  ],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 0,
+    "by_severity": {
+      "allow": 0,
+      "warn": 0,
+      "deny": 0
+    },
+    "deletable_lines": 0,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 1,
+    "stale_suppressions": 1,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

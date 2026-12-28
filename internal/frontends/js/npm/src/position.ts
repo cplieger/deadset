@@ -19,12 +19,18 @@ export interface Position {
   readonly column: number;
 }
 
+/** A position with the line its subject's last character is on. */
+export interface SpanPosition extends Position {
+  /** The line of the subject's last character. */
+  readonly endLine: number;
+}
+
 /**
  * A file the program holds whose path is not below the target root, which leaves
  * the analysis unable to name a declaration it found. It ends the run rather than
  * being passed over, so a position that does not render is never silently dropped.
  */
-export class PositionError extends Error {
+class PositionError extends Error {
   /** The file as the program named it. */
   readonly file: string;
 

@@ -27,24 +27,22 @@ requires.
 A finding here is a complete finding: every field
 [`../contract/finding.schema.json`](../../../../contract/finding.schema.json) requires, the optional fields
 a real analyzer writes where the subject has them, and values drawn from the contract's
-vocabularies. The module and package paths are neutral: `example.com/app` for Go, `@example/app`
-for TypeScript, `example.v1` for Protocol Buffers.
+vocabularies. The module and package paths are neutral: `example.com/app` for Go and `@example/app`
+for TypeScript.
 
 ## reports/
 
 One document per state a report envelope can be in: `clean.json` for a run with no findings,
-`findings.json` for a run that reports some, `pending.json` for a run holding an edge evaluation
-whose state is `dead`, `stale-suppressions.json` for a run whose suppressions no longer match,
-`declared-gaps.json` for a run that declines capabilities the corpus covers,
-`configuration-not-built.json` for a run that derived a configuration from the tree, could not
-build it and dropped it from the matrix, `typescript-configurations.json` for a run whose matrix is
-a set of compiler configurations rather than a set of platforms, with a configuration whose checker
-left questions unanswered and a convention row it applied, `setup-records.json` for a run that
-skipped a function holding a type error, classified test-support code and carries a note,
-`merged.json` for the report a merge writes over two analyzers' reports,
-`merged-kinds-per-language.json` for the same merge over a target whose Go code is an application
-and whose TypeScript code is a library, and `merged-from-none.json` for the report of a run that
-analyzed nothing because every analyzer found no program: it names no language and no input report.
+`findings.json` for a run that reports some, `stale-suppressions.json` for a run whose
+suppressions no longer match, `configuration-not-built.json` for a run that derived a
+configuration from the tree, could not build it and dropped it from the matrix,
+`typescript-configurations.json` for a run whose matrix is a set of compiler configurations rather
+than a set of platforms, with a configuration whose checker left questions unanswered and a
+convention row it applied, `setup-records.json` for a run that skipped a function holding a type
+error, classified test-support code and carries a note, `two-languages.json` for a run over Go
+and TypeScript, `kinds-per-language.json` for the same run over a target whose Go code is an
+application and whose TypeScript code is a library, and `no-language.json` for the report of a
+run that analyzed nothing because no front end found a program: it names no language.
 
 Every finding inside a report here is also an instance of the finding schema on its own, and every
 count in `totals` is the count of the array it describes.
@@ -82,9 +80,3 @@ Each document is refused by the schema `index.json` names for it, at the instanc
 the constraint that row names, and by nothing else. A document that stops being refused, or that
 is refused somewhere else, is a document whose defect has drifted away from the constraint it
 exists to exercise.
-
-Two refusals of the contract are outside a schema's reach and are not here. A report whose
-`analyzer.conformance.result` is `fail` is a valid instance that a merge refuses before it runs, and
-a report whose `schema_version` falls outside the range a caller accepts is a valid instance a merge
-refuses on admission. Both are decisions of the merge, which
-[`../contract/grammar/merge.md`](../../../../contract/grammar/merge.md) states.

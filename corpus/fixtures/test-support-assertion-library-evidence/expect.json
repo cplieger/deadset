@@ -27,5 +27,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "expectOk", "dead": "plain", "reason": { "root_class": "test-runner" } }
   ]
 }

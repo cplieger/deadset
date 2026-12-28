@@ -1,0 +1,96 @@
+The same library with an ignore entry for one function's unnecessary-export
+finding, which is stale.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [],
+  "stale": [
+   "DS1501 go://example.com/target#Work work.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1501 go://example.com/target#Work work.go ignore"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() {
+	target.Run()
+	target.Work()
+	target.Discard()
+	println(target.Value())
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1501",
+   "symbol": "go://example.com/target#Work",
+   "path": "work.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "consumers": {
+  "complete": true
+ }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/work.go --
+// Package target works.
+package target
+
+// Work works.
+func Work() {}
+
+// Run runs.
+func Run() { Work() }
+
+// Value is one.
+func Value() int { return 1 }
+
+// Discard discards Value.
+func Discard() { Value() }

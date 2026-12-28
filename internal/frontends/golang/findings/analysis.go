@@ -4,14 +4,15 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -21,26 +22,28 @@ import (
 type pass struct {
 	*Input
 
-	symbols    map[inventory.SymbolID]*inventory.Symbol
-	candidates map[inventory.SymbolID]*liveness.Candidate
-	components map[inventory.SymbolID]int // each member's component, by its place in the sweep's order
-	retained   map[inventory.SymbolID]bool
-	byRef      map[string]inventory.SymbolID
-	shared     map[string][]inventory.SymbolID // every declaration of a reference two or more declare
-	mains      map[string]bool                 // by [pass.packageKey]
-	dirs       map[string][]string             // each import path's target-relative package directories
-	children   map[inventory.SymbolID][]inventory.SymbolID
+	symbols  map[inventory.SymbolID]*inventory.Symbol
+	byRef    map[string]inventory.SymbolID
+	shared   map[string][]inventory.SymbolID // every declaration of a reference two or more declare
+	mains    map[string]bool                 // by [pass.packageKey]
+	dirs     map[string][]string             // each import path's target-relative package directories
+	children map[inventory.SymbolID][]inventory.SymbolID
 
 	// unlinked is every package no build links in any configuration that loads it,
 	// by [pass.packageKey], unanalysed every unit by its target-relative
-	// directory, flagged where it has an unanalysed consumer, and exposed every type
-	// the published API reaches: the facts the reachability class reads.
+	// directory with the module path of each unanalysed module that may import its
+	// packages ([load.Unit.Unanalysed]), exposed every type the published API
+	// reaches, and exposedTo by each such module and each importer of
+	// obscuredFrom every type the exports it may import reach
+	// ([facts.Index.ReachedFrom]): the facts [pass.unseen] reads.
 	unlinked   map[string]bool
-	unanalysed map[string]bool
+	unanalysed map[string][]string
 	exposed    map[inventory.SymbolID]bool
+	exposedTo  map[load.Importer]map[inventory.SymbolID]bool
 
 	// obscured is every target-relative package directory holding code the
-	// analysis does not see ([load.Result.Obscured]).
+	// analysis does not see, and obscuredFrom every directory of
+	// [load.Result.Obscured] with the importer its code is.
 	obscured map[string]bool
 
 	// leftOutReached is every package of the target, by [pass.packageKey], that a
@@ -61,58 +64,54 @@ type pass struct {
 	// seenLiterals is every literal site [readLiterals] kept, so a file two
 	// configurations compile counts its literals once.
 	seenLiterals map[inventory.Offset]bool
+	writes       map[inventory.SymbolID][]Position // [targetWrites]
 	interfaces   *interfaceFacts
-	fixed        map[inventory.SymbolID]bool          // [readFixed]
-	exempted     map[inventory.SymbolID]bool          // every declaration of Exempt
-	unused       map[vocab.Code][]*liveness.Candidate // [unusedByCode]
-	referenced   map[inventory.SymbolID]bool          // every declaration any reference of any file names
+	fixed        map[inventory.SymbolID]bool // [readFixed]
+	exempted     map[inventory.SymbolID]bool // every declaration of Exempt
+	referenced   map[inventory.SymbolID]bool // every declaration any reference of any file names
+	unheld       map[inventory.SymbolID]bool // [unheldDeclarations]
 	counted      map[inventory.SymbolID]*uses
 	writeOnly    map[inventory.SymbolID]*uses // the write-only kind's subjects
-	falling      *annotationFalls
 	narrowed     *narrowing
 	intra        *intrafunc
-	listed       map[int][]positioned        // each dead component's member listing, where the run lists them in full
 	skipped      map[inventory.SymbolID]bool // every declaration a type error skipped
-
-	// dialed is the dials' answer over the pass's findings, empty until [pass.dial]
-	// gives it.
-	dialed *dialed
-
-	swept []liveness.Component
+	obscuredFrom []obscuredAt                // see obscured
 
 	// configurations is every configuration of the run, and unlisted each one whose
 	// load leaves a command unread ([load.Result.Unlisted]).
 	configurations, unlisted inventory.ConfigSet
-
-	// withdrawnMarks marks the pass over the sweep with every mark withdrawn
-	// ([pass.withdrawn]), which reports a member of a dead container on its own.
-	withdrawnMarks bool
 }
 
-// classesOf is the facts the reachability class reads, which need no sweep, read
-// in one visit per configuration.
+// obscuredAt is one directory holding code the analysis does not see: its
+// target-relative path, or outside where it lies outside the target, and the
+// importer its code is ([load.Obscured]).
+type obscuredAt struct {
+	dir     string
+	from    load.Importer
+	outside bool
+}
+
+// classesOf is the facts [pass.unseen] reads, read in one visit per
+// configuration.
 func classesOf(in *Input) (*pass, error) {
 	a := &pass{
 		Input:      in,
 		symbols:    make(map[inventory.SymbolID]*inventory.Symbol),
-		candidates: make(map[inventory.SymbolID]*liveness.Candidate),
-		components: make(map[inventory.SymbolID]int),
-		retained:   make(map[inventory.SymbolID]bool),
 		byRef:      make(map[string]inventory.SymbolID),
 		shared:     make(map[string][]inventory.SymbolID),
 		mains:      make(map[string]bool),
 		dirs:       make(map[string][]string),
 		children:   make(map[inventory.SymbolID][]inventory.SymbolID),
 		unlinked:   make(map[string]bool),
-		unanalysed: make(map[string]bool),
+		unanalysed: make(map[string][]string),
 		exposed:    make(map[inventory.SymbolID]bool),
+		exposedTo:  make(map[load.Importer]map[inventory.SymbolID]bool),
 		obscured:   make(map[string]bool),
 
 		leftOutReached:  make(map[string]bool),
 		leftOutImported: make(map[string]bool),
 	}
 	a.holdInventory(in.Merged)
-	a.holdSweep(in.Sweep)
 	var held packageFacts
 	if err := each(in.Per, func(config int, one *Configured) error {
 		a.readPackages(one, &held)
@@ -158,9 +157,11 @@ func newPass(in *Input) (*pass, error) {
 		a.exempted[in.Exempt[i].ID] = true
 	}
 	if in.Merged != nil {
+		a.unheld = unheldDeclarations(a)
 		a.referenced = referencedSymbols(a)
 		a.counted = writesAndReads(a)
 		a.writeOnly = writeOnlySubjects(a)
+		a.writes = targetWrites(in.Merged.References)
 	}
 	a.skipped = make(map[inventory.SymbolID]bool)
 	for i := range in.TypeErrorSkips {
@@ -168,9 +169,6 @@ func newPass(in *Input) (*pass, error) {
 			a.skipped[id] = true
 		}
 	}
-	a.dialed = &dialed{}
-	a.falling = writeFalls(a)
-	a.unused = unusedByCode(a)
 	a.narrowed = newNarrowing(a)
 	a.intra = newIntrafunc(a)
 	a.cascades = newCascades(a)
@@ -179,12 +177,6 @@ func newPass(in *Input) (*pass, error) {
 		return nil, err
 	}
 	a.intra.settle()
-	if in.Config != nil && in.Config.Reporters.CascadeFull {
-		a.listed = make(map[int][]positioned, len(a.swept))
-		for at := range a.swept {
-			a.listed[at] = a.listing(a.swept[at].Members)
-		}
-	}
 	return a, nil
 }
 
@@ -219,22 +211,12 @@ func (in *pass) readBodies(config int, one *Configured) error {
 	return nil
 }
 
-// component is the dead component one declaration is a member of with its place in
-// the sweep's order, and nil where none holds it.
-func (in *pass) component(id inventory.SymbolID) (c *liveness.Component, at int) {
-	at, held := in.components[id]
-	if !held {
-		return nil, -1
-	}
-	return &in.swept[at], at
-}
-
 // holdInventory keys every declaration of the matrix inventory by its identifier,
 // and by its reference for an edge or a part's subject, which names no identifier.
 // Two declarations share one reference where one is blank, both are init functions
 // or each is another platform's; the first of them answers for it, and shared holds
 // them all.
-func (in *pass) holdInventory(merged *liveness.Merged) {
+func (in *pass) holdInventory(merged *matrix.Merged) {
 	if merged == nil {
 		return
 	}
@@ -256,27 +238,6 @@ func (in *pass) holdInventory(merged *liveness.Merged) {
 	}
 }
 
-// holdSweep keys the sweep's answers by declaration: the candidates, the dead
-// component each member belongs to, and the symbols an exemption held back.
-func (in *pass) holdSweep(swept *liveness.Result) {
-	if swept == nil {
-		return
-	}
-	for i := range swept.Candidates {
-		in.candidates[swept.Candidates[i].ID] = &swept.Candidates[i]
-	}
-	in.swept = swept.Components
-	for i := range swept.Components {
-		for _, member := range swept.Components[i].Members {
-			in.components[member] = i
-		}
-	}
-	for ix := range swept.Retained {
-		exemption := &swept.Retained[ix]
-		in.retained[exemption.ID] = true
-	}
-}
-
 // packageAt is one package of one configuration by its import path and its
 // target-relative directory, which [pass.packageKey] keys once every
 // configuration's directories are known.
@@ -295,36 +256,76 @@ type packageFacts struct {
 
 // readPackages reads one configuration's packages: the directories of each import
 // path, its main packages, which nothing outside the module can import, which of
-// its packages no build links, its units, flagged where it gives one an
-// unanalysed consumer, the directories holding code it does not see, and the types
-// its published API reaches ([facts.Published]).
+// its packages no build links, its units with the unanalysed modules that may
+// import each, the directories holding code it does not see, the types its
+// published API reaches ([facts.Published]) and those each unanalysed module and
+// the code of each directory it does not see may reach ([facts.Index.ReachedFrom]).
 func (in *pass) readPackages(one *Configured, held *packageFacts) {
 	if one.Result != nil {
 		in.readPackageDirs(one.Result, held)
 		in.readUnits(one.Result)
 		readLeftOut(one.Result, scope.RootOf(in.Root), held)
 	}
-	if one.Facts != nil {
-		for _, name := range one.Facts.Published().Names() {
-			if id, inInventory := one.Resolve.Object(name); inInventory {
-				in.exposed[id] = true
-			}
+	if one.Facts == nil {
+		return
+	}
+	readExposed(one, one.Facts.Published(), in.exposed)
+	if one.Result == nil {
+		return
+	}
+	var importers []load.Importer
+	for _, unit := range one.Result.Units {
+		for _, module := range unit.Unanalysed {
+			importers = append(importers, load.Importer{Path: module})
+		}
+	}
+	for _, obscured := range one.Result.Obscured {
+		importers = append(importers, obscured.From)
+	}
+	read := make(map[load.Importer]bool)
+	for _, from := range importers {
+		if read[from] {
+			continue
+		}
+		read[from] = true
+		if in.exposedTo[from] == nil {
+			in.exposedTo[from] = make(map[inventory.SymbolID]bool)
+		}
+		readExposed(one, one.Facts.ReachedFrom(from), in.exposedTo[from])
+	}
+}
+
+// readExposed adds to exposed every declaration of the inventory that one
+// configuration's reach names.
+func readExposed(one *Configured, reach *facts.Published, exposed map[inventory.SymbolID]bool) {
+	for _, name := range reach.Names() {
+		if id, inInventory := one.Resolve.Object(name); inInventory {
+			exposed[id] = true
 		}
 	}
 }
 
-// readUnits reads which of r's units have an unanalysed consumer and which
-// directories hold code r does not see, each by its target-relative path.
+// readUnits reads the unanalysed modules that may import each of r's units, each
+// once in path order, and which directories hold code r does not see, each by its
+// target-relative path. A unit no unanalysed module imports is held with none, so
+// it shadows the unit holding it ([pass.unanalysedImporters]).
 func (in *pass) readUnits(r *load.Result) {
 	root := scope.RootOf(in.Root)
 	for _, unit := range r.Units {
 		if dir, inside := root.Place(unit.Dir); inside {
-			in.unanalysed[dir] = in.unanalysed[dir] || unit.UnanalysedConsumer
+			merged := append(slices.Clone(in.unanalysed[dir]), unit.Unanalysed...)
+			slices.Sort(merged)
+			in.unanalysed[dir] = slices.Compact(merged)
 		}
 	}
-	for _, dir := range r.Obscured {
-		if rel, inside := root.Place(dir); inside {
+	for _, obscured := range r.Obscured {
+		rel, inside := root.Place(obscured.Dir)
+		if inside {
 			in.obscured[rel] = true
+		}
+		at := obscuredAt{dir: rel, outside: !inside, from: obscured.From}
+		if !slices.Contains(in.obscuredFrom, at) {
+			in.obscuredFrom = append(in.obscuredFrom, at)
 		}
 	}
 }
@@ -433,12 +434,6 @@ func (in *pass) container(symbol *inventory.Symbol) *inventory.Symbol {
 		return nil
 	}
 	return in.symbols[symbol.Parents[0]]
-}
-
-// candidateOf is the sweep's candidate for one declaration, or nil where the sweep
-// judged the declaration live.
-func (in *pass) candidateOf(id inventory.SymbolID) *liveness.Candidate {
-	return in.candidates[id]
 }
 
 // skips reports whether a type error skipped the declaration one finding's subject

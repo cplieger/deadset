@@ -138,5 +138,8 @@
       "class": "serialization-contract",
       "reason": "Isolates DS1003; serialization-contract's open retention is pinned by its own fixtures."
     }
+  ],
+  "witnesses": [
+    { "live": "launch", "dead": "Route.draft", "reason": { "root_class": "entry-reach" } }
   ]
 }

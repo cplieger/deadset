@@ -42,5 +42,8 @@
       "confidence": "certain",
       "reachability_class": "certain"
     }
+  ],
+  "witnesses": [
+    { "live": "Payloads.open", "dead": "Payloads.close", "reason": { "root_class": "manifest-entry" } }
   ]
 }

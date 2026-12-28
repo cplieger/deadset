@@ -45,5 +45,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "ResetForTest", "dead": "Unsent", "reason": { "root_class": "test-reference" } }
   ]
 }

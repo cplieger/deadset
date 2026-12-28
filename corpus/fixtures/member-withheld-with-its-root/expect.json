@@ -44,5 +44,9 @@
         "root": false
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Reported", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "Reported", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

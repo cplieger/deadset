@@ -5,6 +5,7 @@ with its path spelled in Windows separators, and one names it with solidi.
 -- fixture.json --
 {
   "symbols": {
+    "Resolve": { "file": "target/internal/legacy/catalog.go", "line": 5 },
     "spare": { "file": "target/internal/legacy/catalog.go", "line": 7 },
     "WindowsEntry": { "file": "target/deadset-ignore.json", "line": 4 },
     "kept": { "file": "target/internal/legacy/catalog.go", "line": 10 },

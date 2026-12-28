@@ -28,6 +28,7 @@ func (k tagKeys) omitsZero(t types.Type, tag string) bool {
 			omitted = zero && zeroOmitted(t) || empty && encodesEmpty(t)
 		case xmlKey:
 			omitted = empty && emptyByKind(t)
+		default:
 		}
 		if !omitted {
 			return false

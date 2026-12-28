@@ -43,5 +43,8 @@
         "encoding-reflection"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "profile.String", "dead": "settings.Theme", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

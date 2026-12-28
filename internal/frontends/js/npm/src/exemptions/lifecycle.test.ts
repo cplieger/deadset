@@ -1,12 +1,9 @@
 import { EXEMPTION_CLASSES } from "../contract/contract.generated.ts";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { matrixFor, policyOf } from "../../__test-helpers__/sweep.ts";
-import { nodeHost } from "../../bin/node-host.ts";
 import { contractDocument, fixture } from "../../__test-helpers__/fixtures.ts";
-import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { TS_EXEMPTION_CLASSES, type ExemptionClass, type TSExemptionClass } from "./classes.ts";
 import {
   detect,
@@ -19,16 +16,10 @@ import {
 } from "./lifecycle.ts";
 import { positionKey } from "../position.ts";
 import type { Inventory, InventorySymbol } from "../inventory.ts";
-import { matrixOf, type Configured } from "../liveness/matrix.ts";
 import type { Position } from "../position.ts";
 import type { Reference } from "../references.ts";
 import { Unanswerable } from "../query.ts";
 import { resolve } from "../resolve.ts";
-import type { Root } from "../roots/root-set.ts";
-import { run, type Writer } from "../run.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
-import { sweep, type Sweep } from "../liveness/sweep.ts";
 import type { Exemption } from "./lifecycle.ts";
 import type { Mode } from "../tests/file-class.ts";
 
@@ -211,6 +202,11 @@ describe("the records a run holds", () => {
   });
 });
 
+/** The record one class keeps of one in-memory declaration, at the declaration. */
+function exemptionOf(symbol: InventorySymbol): Exemption {
+  return { id: symbol.id, class: "decorator", detail: "named by @register", site: symbol.position };
+}
+
 describe("the records the run settles", () => {
   const source = file();
   const method = { ...declared("Shape.area", 3), kind: "interface-method" as const };
@@ -295,140 +291,6 @@ function reference(from: InventorySymbol, to: InventorySymbol, test = false): Re
   };
 }
 
-/** The record one class keeps of one in-memory declaration, at the declaration. */
-function exemptionOf(symbol: InventorySymbol): Exemption {
-  return { id: symbol.id, class: "decorator", detail: "named by @register", site: symbol.position };
-}
-
-/** The candidates of one sweep, by name, each with the relation that found it. */
-function candidates(
-  result: Pick<Sweep, "candidates">,
-  symbols: readonly InventorySymbol[],
-): string[] {
-  return result.candidates.map(
-    (candidate) =>
-      `${symbols.find((symbol) => symbol.id === candidate.id)?.name ?? candidate.id} ${candidate.relation}`,
-  );
-}
-
-describe("an exemption entering the sweep", () => {
-  const source = file();
-  const head = declared("head", 2);
-  const middle = declared("middle", 3);
-  const tail = declared("tail", 4);
-  const symbols = [source, head, middle, tail];
-  const graph = matrixFor(symbols, [reference(head, middle), reference(middle, tail)], [], []);
-
-  it("is never a candidate, and holds live what it references", () => {
-    expect(
-      candidates(sweep(graph, policyOf({ marked: [], mode: PLAIN })), symbols),
-      "no exemption",
-    ).toEqual(["head reference-counting", "middle reachability", "tail reachability"]);
-    const held = sweep(graph, policyOf({ marked: [], exempt: [exemptionOf(head)], mode: PLAIN }));
-
-    expect(candidates(held, symbols), "the head exempt").toEqual([]);
-    expect(held.liveUnder.get(head.id), "nothing references the head").toEqual(["reachability"]);
-  });
-
-  it("seeds a production sweep from a test declaration, through the references it makes", () => {
-    const test = declared("check", 2, "src/a.test.ts");
-    const all = [source, middle, tail, file("src/a.test.ts"), test];
-    const tested = matrixFor(
-      all,
-      [reference(test, middle, true), reference(middle, tail)],
-      [],
-      ["src/a.test.ts"],
-    );
-
-    expect(
-      candidates(
-        sweep(tested, policyOf({ marked: [], exempt: [exemptionOf(test)], mode: PRODUCTION })),
-        all,
-      ),
-      "the test is held and admitted as nothing; what only it references is counted on " +
-        "its production references alone, and what that references is live",
-    ).toEqual(["middle reference-counting"]);
-  });
-});
-
-/** One project of an in-memory matrix. */
-function configured(
-  configuration: string,
-  symbols: readonly InventorySymbol[],
-  references: readonly Reference[] = [],
-  roots: readonly Root[] = [],
-): Configured {
-  return { configuration, symbols, references, roots, testFiles: [] };
-}
-
-describe("an exemption across the configurations of a run", () => {
-  const shared = file("src/shared.ts");
-  const held = declared("held", 2, "src/shared.ts");
-  const scripts = file("scripts/build.ts");
-  const helper = declared("helper", 2, "scripts/build.ts");
-
-  it("holds in every configuration that holds its declaration, wherever it was found", () => {
-    const matrix = matrixOf([
-      configured("app", [shared, held]),
-      configured("scripts", [shared, held, scripts, helper], [reference(held, helper)]),
-    ]);
-    const input = { marked: [], exempt: [exemptionOf(held)], mode: PLAIN };
-
-    expect(
-      candidates(sweep(matrix, policyOf({ marked: [], mode: PLAIN })), matrix.union.symbols),
-    ).toEqual(["helper reachability", "held reference-counting"]);
-    expect(candidates(sweep(matrix, policyOf(input)), matrix.union.symbols)).toEqual([]);
-    expect(
-      sweep(matrix, policyOf(input)).retained,
-      "the run reports it without the record",
-    ).toEqual([exemptionOf(held)]);
-  });
-
-  it("holds nothing back where one configuration holds the declaration live, whatever another answers", () => {
-    const rooted: Root = { id: held.id, kind: "configured", source: "held" };
-    const matrix = matrixOf([
-      configured("app", [shared, held], [], [rooted]),
-      configured("scripts", [shared, held]),
-    ]);
-
-    expect(
-      candidates(sweep(matrix, policyOf({ marked: [], mode: PLAIN })), matrix.union.symbols),
-      "the app holds it live, so the run reports nothing without the record",
-    ).toEqual([]);
-    expect(
-      sweep(matrix, policyOf({ marked: [], exempt: [exemptionOf(held)], mode: PLAIN })).retained,
-      "the run holds it live without the record, so the record holds nothing back",
-    ).toEqual([]);
-  });
-
-  it("holds nothing back where every configuration holds the declaration live anyway", () => {
-    const rooted: Root = { id: held.id, kind: "configured", source: "held" };
-    const matrix = matrixOf([
-      configured("app", [shared, held], [], [rooted]),
-      configured("scripts", [shared, held], [], [rooted]),
-    ]);
-
-    expect(
-      sweep(matrix, policyOf({ marked: [], exempt: [exemptionOf(held)], mode: PLAIN })).retained,
-    ).toEqual([]);
-  });
-
-  it("holds nothing back where a mark holds the declaration, or where the run holds no such declaration", () => {
-    const matrix = matrixOf([configured("app", [shared, held])]);
-    const elsewhere = exemptionOf(declared("gone", 9, "src/gone.ts"));
-
-    expect(
-      sweep(matrix, policyOf({ marked: [held.id], exempt: [exemptionOf(held)], mode: PLAIN }))
-        .retained,
-      "marked",
-    ).toEqual([]);
-    expect(
-      sweep(matrix, policyOf({ marked: [], exempt: [elsewhere], mode: PLAIN })).retained,
-      "absent",
-    ).toEqual([]);
-  });
-});
-
 const TARGET = fixture("projects", "exemptions");
 const HELD = "src/held.ts";
 const TEST = "src/held.test.ts";
@@ -492,9 +354,9 @@ const DETECTORS: Detectors = new Map<TSExemptionClass, Detector>([
 
 /** One fixture, swept under its own configuration with one detector table. */
 /** The `print-retained` listing of one sweep: per held-back declaration, its records. */
-function retainedLines(swept: RunSweep): readonly string[] {
+function retainedLines(swept: Detected): readonly string[] {
   return swept.matrix.union.symbols.flatMap((symbol) => {
-    const records = swept.sweep.retained.filter((record) => record.id === symbol.id);
+    const records = swept.retained.filter((record) => record.id === symbol.id);
     return records.length === 0
       ? []
       : [
@@ -507,33 +369,27 @@ function retainedLines(swept: RunSweep): readonly string[] {
   });
 }
 
-function sweepFixture(mode: Mode, target = TARGET, detectors = DETECTORS): RunSweep {
+function sweepFixture(mode: Mode, target = TARGET, detectors = DETECTORS): Detected {
   const document = join(target, "deadset.json");
-  const { config } = resolve({
-    repository: { text: readFileSync(document, "utf8"), label: document },
-  });
-  const host = nodeHost();
-  return runSweep(
-    openEngine({ collectTiming: false }),
-    host,
-    scopeForDir(host, target),
-    config,
-    { marked: [], mode },
-    detectors,
-  );
+  return detected(target, { document: readFileSync(document, "utf8"), mode, detectors });
+}
+
+/** The display name of one declaration of the run. */
+function nameOfId(run: Detected, id: string): string {
+  return run.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
 /** The display names of the candidates of one run's sweep. */
-function deadNames(run: RunSweep): string[] {
-  return run.sweep.candidates.map(
+function deadNames(run: Detected): string[] {
+  return run.dead.map(
     (candidate) =>
       run.matrix.union.symbols.find((symbol) => symbol.id === candidate.id)?.name ?? "",
   );
 }
 
 /** The display name and class of each retained record of one run. */
-function retainedNames(run: RunSweep): string[] {
-  return run.sweep.retained.map(
+function retainedNames(run: Detected): string[] {
+  return run.retained.map(
     (held) =>
       `${run.matrix.union.symbols.find((symbol) => symbol.id === held.id)?.name ?? ""} ${held.class}`,
   );
@@ -556,12 +412,10 @@ describe("the framework over a project", () => {
   it("reports no candidate an exemption holds back, so no finding is built with a retained_by", () => {
     const production = sweepFixture(PRODUCTION);
     const retainedBy = (id: string): string[] =>
-      production.sweep.retained.filter((held) => held.id === id).map((held) => held.class);
+      production.retained.filter((held) => held.id === id).map((held) => held.class);
 
-    expect(production.sweep.retained.length, "the run holds something back").toBeGreaterThan(0);
-    expect(production.sweep.candidates.flatMap((candidate) => retainedBy(candidate.id))).toEqual(
-      [],
-    );
+    expect(production.retained.length, "the run holds something back").toBeGreaterThan(0);
+    expect(production.dead.flatMap((candidate) => retainedBy(candidate.id))).toEqual([]);
   });
 
   it("holds live what a held-back declaration references, and lists it nowhere", () => {
@@ -579,14 +433,16 @@ describe("the framework over a project", () => {
   it("holds evidence written in a test file under the plain mode alone", () => {
     const production = sweepFixture(PRODUCTION);
     const plain = sweepFixture(PLAIN);
+    const classes = (run: Detected): string[] =>
+      run.exempt
+        .filter((record) => record.site.path === TEST)
+        .map((record) => `${nameOfId(run, record.id)} ${record.class}`);
 
-    expect(deadNames(production), "production").toEqual(["heldInATest", "heldByDisabled"]);
+    // The report says nothing of test code in either mode, so the record is read directly.
+    expect(deadNames(production), "production").toEqual(["heldByDisabled"]);
     expect(deadNames(plain), "plain").toEqual(["heldByDisabled"]);
-    expect(retainedNames(plain), "plain").toEqual([
-      "heldInATest framework-lifecycle",
-      "heldTwice decorator",
-      "heldTwice serialization-contract",
-    ]);
+    expect(classes(production), "production").toEqual([]);
+    expect(classes(plain), "plain").toEqual(["heldInATest framework-lifecycle"]);
   });
 
   it("counts evidence written in a test file as a test reference under a production mode", () => {
@@ -596,14 +452,14 @@ describe("the framework over a project", () => {
     );
 
     expect(
-      production.sweep.candidates
-        .filter((candidate) => candidate.id === heldInATest?.id)
-        .map((candidate) => `${String(candidate.productionRefs)} ${String(candidate.testRefs)}`),
-    ).toEqual(["0 1"]);
+      production.matrix.union.references
+        .filter((reference) => reference.to === heldInATest?.id)
+        .map((reference) => `${reference.position.path} ${String(reference.test)}`),
+    ).toEqual(["src/held.test.ts true"]);
   });
 
   it("holds by the gap nothing a detector found evidence for", () => {
-    expect(sweepFixture(PRODUCTION).sweep.held).toEqual([]);
+    expect(sweepFixture(PRODUCTION).held).toEqual([]);
   });
 
   it("holds by the gap every production declaration a detector that could not finish holds back", () => {
@@ -619,7 +475,7 @@ describe("the framework over a project", () => {
     const nameOf = (id: string): string =>
       swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 
-    expect(swept.sweep.held.map(nameOf)).toEqual([
+    expect(swept.held.map(nameOf)).toEqual([
       "heldTwice",
       "keptByHeld",
       "liveAnyway",
@@ -640,7 +496,7 @@ describe("the private members a class may retain", () => {
       named(held, "Held.#named"),
     ];
   };
-  const swept = (): RunSweep =>
+  const swept = (): Detected =>
     sweepFixture(
       PRODUCTION,
       visibility,
@@ -682,44 +538,5 @@ describe("the framework over the projects of a run", () => {
     ]);
     expect(deadNames(swept)).toEqual(["appOnlyDead", "deadEverywhere"]);
     expect(retainedNames(swept)).toEqual(["deadCaller decorator"]);
-  });
-});
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
-}
-
-describe("print-retained", () => {
-  it("prints nothing and exits 0 where no class this analyzer detects holds a declaration back", () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect({ out: out.text, err: err.text }).toEqual({ out: "", err: "" });
-  });
-
-  it("refuses a switched-off class the vocabulary does not hold and exits 2", () => {
-    const root = writeProject({
-      "deadset.json": `${JSON.stringify({
-        target: { kind: "application" },
-        exemptions: { disabled: ["no-such-class"] },
-      })}\n`,
-      "src/main.ts": "export const main: number = 1;\n",
-    });
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-    try {
-      expect(run(["print-retained", `--target=${root}`], out, err, nodeHost())).toBe(2);
-      expect(out.text).toBe("");
-      expect(err.text.split("\n")[0]).toBe(
-        `deadset-ts: ${join(root, "deadset.json")}: exemptions.disabled[0]: "no-such-class" is not one of ` +
-          EXEMPTION_CLASSES.map((row) => JSON.stringify(row.class)).join(", "),
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });

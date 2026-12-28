@@ -9,7 +9,7 @@
   ],
   "expect": [
     { "symbol": "Serve", "report": "none" },
-    { "symbol": "TemplateFile", "report": "DS1602", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "file" },
+    { "symbol": "TemplateFile", "report": "DS1602", "confidence": "possible", "reachability_class": "certain", "symbol_kind": "file" },
     { "symbol": "templateInit", "report": "DS1002", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "function", "liveness_relation": "reference-counting" },
     { "symbol": "New", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "function", "liveness_relation": "reachability" },
     { "symbol": "Driver", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "type", "liveness_relation": "reachability" },
@@ -18,5 +18,8 @@
     { "symbol": "load", "report": "DS1002", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reachability" },
     { "symbol": "dialectInit", "report": "none" },
     { "symbol": "register", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "Serve", "dead": "templateInit", "reason": { "root_class": "main" } }
   ]
 }

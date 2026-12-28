@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { fixture, ROOT } from "../__test-helpers__/fixtures.ts";
 import {
   analyzeProject,
@@ -17,7 +17,6 @@ import { positionKey } from "./position.ts";
 import { DEFAULT_BATCH_CAP } from "./query.ts";
 import type { Reference } from "./references.ts";
 import { testFileRulesOf } from "./tests/file-class.ts";
-import { resolve } from "./resolve.ts";
 
 /**
  * The fixture holding one instance of every reference form, resolved once for every
@@ -742,10 +741,7 @@ describe("a module URL", () => {
   const found = ((): string[] => {
     const root = writeProject(MODULE_URLS);
     roots.push(root);
-    const { config } = resolve({
-      repository: { text: MODULE_URLS["deadset.json"] ?? "", label: "deadset.json" },
-    });
-    return findingsOf(emitterInputOf(root, config))
+    return hostFindings(root, { document: MODULE_URLS["deadset.json"] ?? "" })
       .map((finding) => `${finding.code} ${finding.symbol.name}`)
       .sort();
   })();

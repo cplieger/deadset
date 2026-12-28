@@ -1,8 +1,7 @@
-// Command deadset is the front door of the deadset dead-code toolkit. It
-// detects the languages in a repository, runs each language's analyzer as a
-// separate process, resolves the cross-language edges between their reports,
-// merges the reports into one and returns one exit code. It contains no
-// language analysis of its own and never edits a source file.
+// Command deadset is the deadset dead-code analyzer. It detects the
+// languages in a repository, runs each language's front end, decides every
+// finding over the one graph they send, writes the report and returns one
+// exit code. It never edits a source file.
 package main
 
 import (
@@ -17,9 +16,8 @@ import (
 	"syscall"
 
 	"github.com/cplieger/deadset/v2/internal/config"
-	"github.com/cplieger/deadset/v2/internal/plan"
-	"github.com/cplieger/deadset/v2/internal/run"
-	"github.com/cplieger/deadset/v2/internal/source"
+	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/host/run"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -31,6 +29,7 @@ type runner func(ctx context.Context, stdout, stderr io.Writer) (int, error)
 // what runs the command line it parsed. Its setting options are config's.
 var binders = map[string]func(c *command, set *flag.FlagSet) runner{
 	"analyze":         (*command).bindAnalyze,
+	"explain":         (*command).bindExplain,
 	"print-config":    (*command).bindPrintConfig,
 	"print-languages": (*command).bindPrintLanguages,
 	"version":         (*command).bindVersion,
@@ -39,20 +38,30 @@ var binders = map[string]func(c *command, set *flag.FlagSet) runner{
 // verbs is every verb of the orchestrator's row of cli.json, in its order.
 var verbs = vocab.OrchestratorVerbs()
 
-// command is this program's command line and how it opens a source.
+// command is this program's command line and the front ends its analyze
+// runs.
 type command struct {
-	// open is the run's [run.Request.Open].
-	open func(planned *plan.Source, dir string) (source.Source, error)
+	// frontEnds is the registry analyze runs, given where a worker's output
+	// goes; nil runs [defaultFrontEnds].
+	frontEnds func(stderr io.Writer) (*frontend.Registry, error)
 }
 
 func main() {
 	os.Exit((&command{}).dispatch(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// dispatch runs the command line in args and returns the process exit code.
-// It writes the verb's output to stdout and diagnostics to stderr, and never
-// exits the process itself, so a test drives it directly.
+// dispatch runs the command line in args until an interrupt or a
+// termination signal and returns the process exit code. It writes the verb's
+// output to stdout and diagnostics to stderr, and never exits the process
+// itself, so a test drives it directly.
 func (c *command) dispatch(args []string, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return c.dispatchContext(ctx, args, stdout, stderr)
+}
+
+// dispatchContext is dispatch under ctx.
+func (c *command) dispatchContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	top := flag.NewFlagSet(run.Product, flag.ContinueOnError)
 	top.SetOutput(stderr)
 	top.Usage = func() { fmt.Fprint(stderr, usage()) }
@@ -77,14 +86,18 @@ func (c *command) dispatch(args []string, stdout, stderr io.Writer) int {
 	if err := set.Parse(top.Args()[1:]); err != nil {
 		return vocab.ExitUsage
 	}
-	if set.NArg() != 0 {
+	switch want := len(verb.Arguments); {
+	case set.NArg() == want:
+	case want == 0:
 		fmt.Fprintf(stderr, "%s: %s takes no argument, got %q\n", run.Product, verb.Name, set.Arg(0))
+		set.Usage()
+		return vocab.ExitUsage
+	default:
+		fmt.Fprintf(stderr, "%s: %s takes %s, got %d arguments\n", run.Product, verb.Name, spelledArguments(verb.Arguments), set.NArg())
 		set.Usage()
 		return vocab.ExitUsage
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	code, err := runVerb(ctx, stdout, stderr)
 	if err != nil {
 		return failed(ctx, stderr, err, set.Usage)
@@ -131,20 +144,33 @@ func verbUsage(verb *vocab.Verb) string {
 	width := 0
 	spelled := make([]string, len(verb.Options))
 	for i, name := range verb.Options {
-		o, _ := vocab.OptionOf(name)
+		o := vocab.OptionOf(name)
 		spelled[i] = "--" + o.Name + "=" + strings.ToUpper(string(o.Value))
 		fmt.Fprintf(&line, " [%s]", spelled[i])
 		width = max(width, len(spelled[i]))
+	}
+	if len(verb.Arguments) > 0 {
+		fmt.Fprintf(&line, " %s", spelledArguments(verb.Arguments))
 	}
 	fmt.Fprintf(&text, "%s\n\n%s\n", line.String(), verb.Summary)
 	if len(verb.Options) > 0 {
 		text.WriteString("\noptions:\n")
 	}
 	for i, name := range verb.Options {
-		o, _ := vocab.OptionOf(name)
+		o := vocab.OptionOf(name)
 		fmt.Fprintf(&text, "  %-*s  %s\n", width, spelled[i], o.Summary)
 	}
 	return text.String()
+}
+
+// spelledArguments names the arguments a verb takes, as its usage line
+// spells them.
+func spelledArguments(arguments []string) string {
+	spelled := make([]string, len(arguments))
+	for i, argument := range arguments {
+		spelled[i] = strings.ToUpper(argument)
+	}
+	return strings.Join(spelled, " ")
 }
 
 func init() {

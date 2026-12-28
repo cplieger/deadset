@@ -1,0 +1,62 @@
+A function both platforms declare and only the linux files call. The windows one is
+dead on the platform that builds it, whatever the other's is.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#ttyname certain tty_windows.go:5"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [
+  "DS1002 go://example.com/app#ttyname tty_windows.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { open() }
+-- target/tty_linux.go --
+package main
+
+func open() { ttyname() }
+
+func ttyname() {}
+-- target/tty_windows.go --
+package main
+
+func open() {}
+
+func ttyname() {}

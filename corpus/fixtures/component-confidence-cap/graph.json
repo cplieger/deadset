@@ -1,0 +1,185 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target/catalog#Live",
+        "to": "go://example.com/target/internal/helper#Kept",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/catalog#catalog.go:file",
+        "to": "go://example.com/target/internal/helper#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/catalog_test#TestPublished",
+        "to": "go://example.com/target/catalog#Published",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/catalog_test#catalog_test.go:file",
+        "to": "go://example.com/target/catalog#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      },
+      {
+        "from": "go://example.com/target/internal/helper#TestInternal",
+        "to": "go://example.com/target/internal/helper#Internal",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference",
+        "test": true
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target/catalog#",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/catalog#Live",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/target/catalog#Published",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/target/catalog#Published",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/catalog_test#TestPublished",
+        "reason": "test",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Internal",
+        "reason": "test-reference",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#TestInternal",
+        "reason": "test",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "test"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target/catalog#Live",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/catalog#Live",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/catalog#Published",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/catalog#Published",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/catalog_test#TestPublished",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/target/catalog_test#TestPublished",
+        "code": "DS1103"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Internal",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Internal",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Internal",
+        "code": "DS1501"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Kept",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Kept",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#Kept",
+        "code": "DS1501"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#TestInternal",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/target/internal/helper#TestInternal",
+        "code": "DS1103"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target/catalog",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/catalog_test",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/internal/helper",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

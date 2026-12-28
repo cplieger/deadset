@@ -47,6 +47,13 @@
       "reachability_class": "certain",
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "kept",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "kept", "dead": "PlainDead", "reason": { "root_class": "main" } }
   ]
 }

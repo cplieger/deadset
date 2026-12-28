@@ -29,5 +29,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "start", "dead": "orphanExport", "reason": { "root_class": "html-entry" } }
   ]
 }

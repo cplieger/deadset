@@ -89,9 +89,9 @@ func TestEveryEdgeIdentifierTakesTheOneDefinition(t *testing.T) {
 			}
 		}
 	}
-	// The edges document's names, a report's evaluation and a finding's
-	// details: a missing one means a location moved out of this check.
-	if published < 3 || corpusInline == 0 {
-		t.Errorf("found %d contract and %d corpus edge identifiers, want at least 3 and 1", published, corpusInline)
+	// The edges document's names and a finding's details: a missing one
+	// means a location moved out of this check.
+	if published < 2 || corpusInline == 0 {
+		t.Errorf("found %d contract and %d corpus edge identifiers, want at least 2 and 1", published, corpusInline)
 	}
 }

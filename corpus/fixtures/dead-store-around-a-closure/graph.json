@@ -1,0 +1,160 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#handle",
+        "to": "go://example.com/target#get",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#handle",
+        "to": "go://example.com/target#run",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#called",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#handle",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#later",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#looped",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#spawned",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#called",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#called",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#called",
+        "code": "DS1404"
+      },
+      {
+        "ref": "go://example.com/target#get",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#get",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#handle",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#handle",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#handle",
+        "code": "DS1404"
+      },
+      {
+        "ref": "go://example.com/target#later",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#later",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#looped",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#looped",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#looped",
+        "code": "DS1404"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#run",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#run",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#spawned",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#spawned",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

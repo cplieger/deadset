@@ -1,10 +1,9 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { analyzeProject, analyzeRoot, writeProject } from "../__test-helpers__/projects.ts";
 import type { InventorySymbol } from "./inventory.ts";
-import { resolve } from "./resolve.ts";
 
 /** One project's declarations as `<kind> <name> <line>-<end line>`, in inventory order. */
 function declared(files: Readonly<Record<string, string>>): string[] {
@@ -42,19 +41,13 @@ describe("a declaration form", () => {
       "src/unit.ts": "export const { a, b } = { a: 1, b: 2 };\n",
     });
     try {
-      const { config } = resolve({
-        repository: {
-          text: JSON.stringify({
+      expect(
+        hostFindings(root, {
+          document: JSON.stringify({
             target: { kind: "application" },
             ts: { entry_files: ["src/main.ts"] },
           }),
-          label: "deadset.json",
-        },
-      });
-      expect(
-        findingsOf(emitterInputOf(root, config)).map(
-          (finding) => `${finding.code} ${finding.symbol.ref} ${finding.fixability}`,
-        ),
+        }).map((finding) => `${finding.code} ${finding.symbol.ref} ${finding.fixability}`),
       ).toEqual(["DS1001 ts://@example/forms/src/unit.ts#b deletable"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -172,18 +165,13 @@ describe("an accessor pair's setter", () => {
         "console.log(new Gauge());\n",
     });
     try {
-      const { config } = resolve({
-        repository: {
-          text: JSON.stringify({
+      expect(
+        hostFindings(root, {
+          document: JSON.stringify({
             target: { kind: "application" },
             ts: { entry_files: ["src/main.ts"] },
           }),
-          label: "deadset.json",
-        },
-      });
-
-      expect(
-        findingsOf(emitterInputOf(root, config)).map(
+        }).map(
           (finding) => `${finding.code} ${finding.symbol.name} ${String(finding.position.line)}`,
         ),
       ).toEqual(["DS1003 Gauge.level 2", "DS1002 record 9"]);

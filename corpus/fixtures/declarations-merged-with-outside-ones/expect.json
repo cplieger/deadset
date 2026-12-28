@@ -34,5 +34,8 @@
       "symbol_kind": "interface-method",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Augmentation", "dead": "Spare", "reason": { "root_class": "manifest-entry" } }
   ]
 }

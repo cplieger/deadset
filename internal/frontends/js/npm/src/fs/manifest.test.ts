@@ -19,7 +19,6 @@ function hostOf(files: Readonly<Record<string, string>>, refused = ""): Host {
     readDirectory: unread,
     kindOf: (path) => (Object.hasOwn(files, path) ? "file" : "absent"),
     realPath: unread,
-    analyzerVersion: unread,
     writeDocument: unread,
     temporaryDirectory: unread,
     componentMapperCommand: unread,

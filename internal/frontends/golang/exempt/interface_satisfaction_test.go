@@ -14,7 +14,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/tools/txtar"
 )
@@ -79,24 +78,6 @@ func symbolRef(t *testing.T, in *Program, ref string) inventory.Symbol {
 	return inventory.Symbol{}
 }
 
-// sweepWith sweeps the graph of one input once with the given exemptions held
-// back. The target of every fixture here is a library, so its published API is
-// rooted.
-func sweepWith(t *testing.T, in *Program, held []Exemption) []SweptCandidate {
-	t.Helper()
-	return SweepCandidates(t, in, roots.RootOptions{PublishedAPI: true}, held)
-}
-
-// candidateOf returns the candidate one sweep reported for a symbol.
-func candidateOf(swept []SweptCandidate, id inventory.SymbolID) (SweptCandidate, bool) {
-	for _, c := range swept {
-		if c.ID == id {
-			return c, true
-		}
-	}
-	return SweptCandidate{}, false
-}
-
 func TestInterfaceSatisfactionRetainsTheMethodAConversionReaches(t *testing.T) {
 	t.Parallel()
 	in := inputOf(t, "unconverted-implementation.txtar", Options{})
@@ -147,24 +128,6 @@ func TestInterfaceSatisfactionRetainsNothingWhereNoConversionReachesTheType(t *t
 	found := retainedBy(t, in, "no-conversion.txtar")
 	if len(found) != 0 {
 		t.Fatalf("InterfaceSatisfactionDetector(no-conversion.txtar) = %+v, want no exemption", found)
-	}
-
-	// With nothing retained, the method the removed conversion used to reach is
-	// reported, and so is the exported function nothing references.
-	write := symbolRef(t, in, "go://example.com/target#Sink.Write")
-	dead := symbolRef(t, in, "go://example.com/target#DeadExport")
-	r := sweepWith(t, in, found)
-	for _, want := range []inventory.Symbol{write, dead} {
-		got, reported := candidateOf(r, want.ID)
-		if !reported {
-			t.Errorf("Sweep(no-conversion.txtar) reported %v, want it to report %s",
-				reportedRefs(in, r), want.Ref)
-			continue
-		}
-		if got.Relation != "reference-counting" {
-			t.Errorf("Sweep(no-conversion.txtar) reported %s under %s, want reference-counting",
-				want.Ref, got.Relation)
-		}
 	}
 }
 
@@ -219,15 +182,6 @@ func TestInterfaceSatisfactionRetainsStrictlyLessThanTheConservativeRule(t *test
 		t.Errorf("the difference between the two rules is %v, want it to be %s",
 			differenceOf(in, conservative, narrow), unconverted.Ref)
 	}
-}
-
-// reportedRefs names every candidate one sweep reported, for a failure message.
-func reportedRefs(in *Program, swept []SweptCandidate) []string {
-	set := make(map[inventory.SymbolID]bool, len(swept))
-	for _, c := range swept {
-		set[c.ID] = true
-	}
-	return refsOf(in, set)
 }
 
 // differenceOf names the symbols the first set holds and the second does not.
@@ -334,7 +288,6 @@ type corpusExpectation struct {
 type corpusRow struct {
 	Symbol     string   `json:"symbol"`
 	Report     string   `json:"report"`
-	Relation   string   `json:"liveness_relation"`
 	RetainedBy []string `json:"retained_by"`
 }
 
@@ -361,28 +314,10 @@ func TestInterfaceSatisfactionAnswersTheCorpusConversionFixture(t *testing.T) {
 	in := inputForDir(t, writeUnder(t, archive.Files, "target/"), fixture)
 	found := retainedBy(t, in, fixture)
 	retained := retainedSet(found)
-	r := sweepWith(t, in, found)
-
 	for _, row := range expectation.Expect {
 		t.Run(row.Symbol, func(t *testing.T) {
-			subject := corpusSymbol(t, in, manifest, row.Symbol)
-			candidate, reported := candidateOf(r, subject.ID)
-
 			if row.Report == "none" {
-				if reported {
-					t.Errorf("Sweep(%s) reported %s under %s, want it held back by %v",
-						fixture, row.Symbol, candidate.Relation, row.RetainedBy)
-				}
-				assertRetainedBy(t, fixture, row, found, retained, subject)
-				return
-			}
-			if !reported {
-				t.Fatalf("Sweep(%s) reported %v, want it to report %s as %s",
-					fixture, reportedRefs(in, r), row.Symbol, row.Report)
-			}
-			if candidate.Relation != row.Relation {
-				t.Errorf("Sweep(%s) reported %s under %s, want %s",
-					fixture, row.Symbol, candidate.Relation, row.Relation)
+				assertRetainedBy(t, fixture, row, found, retained, corpusSymbol(t, in, manifest, row.Symbol))
 			}
 		})
 	}
@@ -749,5 +684,22 @@ func TestTheLocalizerStatesNoInterfaceVariadicInWhatTheLoadedProgramLacks(t *tes
 				t.Errorf("iface(%v) = %v, true, want false", typ, iface)
 			}
 		})
+	}
+}
+
+// A value converted to one interface and asserted elsewhere to another keeps the
+// method the asserted interface requires, though no site converts the type to it.
+// A type no conversion reaches keeps nothing of that interface.
+func TestInterfaceSatisfactionRetainsWhatAnAssertionOfAnotherInterfaceReaches(t *testing.T) {
+	t.Parallel()
+	const archive = "interface-satisfaction-asserted-elsewhere.txtar"
+	in := inputOf(t, archive, Options{})
+
+	told := symbolRef(t, in, "go://example.com/source_test#told.Discard")
+	unconverted := symbolRef(t, in, "go://example.com/source_test#unconverted.Discard")
+	set := retainedSet(retainedBy(t, in, archive))
+	if !set[told.ID] || set[unconverted.ID] {
+		t.Errorf("InterfaceSatisfactionDetector(%s) retained %v, want %s and not %s",
+			archive, refsOf(in, set), told.Ref, unconverted.Ref)
 	}
 }

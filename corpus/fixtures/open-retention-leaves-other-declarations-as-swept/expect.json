@@ -35,6 +35,13 @@
       "details": {
         "narrower_visibility": "file"
       }
+    },
+    {
+      "symbol": "ContextLike.close",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "ContextLike.close", "dead": "FakeContext", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -54,6 +54,13 @@
     {
       "symbol": "DecoratedTrailing",
       "report": "none"
+    },
+    {
+      "symbol": "tick",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "tick", "dead": "UnderMarker", "reason": { "root_class": "manifest-entry" } }
   ]
 }

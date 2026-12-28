@@ -1,0 +1,12 @@
+{
+  "name": "windows-caller-keeps-a-shared-callee",
+  "description": "A function every configuration declares, which only a file of one platform calls, is live in every configuration, because one declaration has one fate across the configurations that declare it. A function nothing calls in any configuration is reported.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "rules": ["matrix.4"],
+  "expect": [
+    { "symbol": "flush", "report": "none" },
+    { "symbol": "spare", "report": "DS1002", "confidence": "certain", "configurations": ["linux-amd64", "windows-amd64"] }
+  ],
+  "witnesses": [{ "live": "flush", "dead": "spare", "reason": { "root_class": "main" } }]
+}

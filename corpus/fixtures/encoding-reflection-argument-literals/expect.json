@@ -34,5 +34,8 @@
       "confidence": "certain",
       "reachability_class": "certain"
     }
+  ],
+  "witnesses": [
+    { "live": "repo.Name", "dead": "repo.Stars", "reason": { "root_class": "main" } }
   ]
 }

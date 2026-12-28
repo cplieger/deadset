@@ -9,5 +9,8 @@
     { "symbol": "WinOnly", "report": "none" },
     { "symbol": "PlanOnly", "report": "none" },
     { "symbol": "Unused", "report": "DS1001", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "function", "liveness_relation": "reference-counting" }
+  ],
+  "witnesses": [
+    { "live": "Any", "dead": "Unused", "reason": { "root_class": "consumer" } }
   ]
 }

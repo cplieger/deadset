@@ -15,27 +15,27 @@ func TestBesideOfReadsTheEntriesTheStaleMessageWrites(t *testing.T) {
 	site := []suppress.Record{{Code: "DS1001", Bound: "a.go:3:6", Mechanism: suppress.Inline}}
 	would := []suppress.Finding{
 		{Code: "DS1102", Decl: "a.go:3:6", Confidence: vocab.Possible, Withheld: suppress.WithheldByMinConfidence},
-		{Code: "DS1403", Decl: "a.go:3:6", Confidence: vocab.Certain},
+		{Code: "DS1403", ID: "1", Decl: "a.go:3:6", Confidence: vocab.Certain},
 		{Code: "DS1104", Decl: "a.go:3:6", Confidence: vocab.Certain, Withheld: suppress.WithheldBySeverity},
 	}
 	dials := &suppress.Dials{Allows: func(vocab.Code) bool { return false }}
 	none := suppress.Decide(nil, nil, dials)
-	claims := []suppress.Record{site[0], {Code: "DS1403", Bound: "a.go:3:6", Mechanism: suppress.Inline}}
+	claims := []suppress.Record{site[0], {Code: "DS1403", Bound: "a.go:3:6", Mechanism: suppress.Inline, Claims: []string{"1"}}}
 	claimed := suppress.Decide(claims, would[1:2], dials)
 	for _, c := range []struct {
 		name, message string
 		want          []Beside
 	}{
-		{name: "three", message: suppress.StaleMessage(site, would, none), want: []Beside{
+		{name: "three", message: suppress.StaleMessage(site, "go://x#f", would, none), want: []Beside{
 			{Code: "DS1102", Confidence: "possible", Withheld: "analysis.min_confidence"},
 			{Code: "DS1104", Confidence: "certain", Withheld: "severity allow"},
 			{Code: "DS1403", Confidence: "certain"},
 		}},
-		{name: "one", message: suppress.StaleMessage(site, would[1:2], none), want: []Beside{{Code: "DS1403", Confidence: "certain"}}},
-		{name: "claimed", message: suppress.StaleMessage(site, would[1:2], claimed), want: []Beside{
+		{name: "one", message: suppress.StaleMessage(site, "go://x#f", would[1:2], none), want: []Beside{{Code: "DS1403", Confidence: "certain"}}},
+		{name: "claimed", message: suppress.StaleMessage(site, "go://x#f", would[1:2], claimed), want: []Beside{
 			{Code: "DS1403", Confidence: "certain", Withheld: "an inline directive"},
 		}},
-		{name: "none", message: suppress.StaleMessage(site, nil, none), want: []Beside{}},
+		{name: "none", message: suppress.StaleMessage(site, "go://x#f", nil, none), want: []Beside{}},
 		{name: "no-confidence", message: "inline directive for DS1001 matches no current finding, and its declaration reports DS1002", want: []Beside{}},
 		{name: "no-and", message: "x, and its declaration reports DS1002 at certain; DS1102 at possible", want: []Beside{}},
 	} {

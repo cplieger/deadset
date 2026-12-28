@@ -1,0 +1,137 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#Generated",
+        "to": "go://example.com/app#helper",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#encode",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#run",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#run",
+        "to": "go://example.com/app#Generated",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#run",
+        "to": "go://example.com/app#Other",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/app#Generated",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/app#Generated",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#Generated",
+        "code": "DS1501"
+      },
+      {
+        "ref": "go://example.com/app#Other",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/app#Other",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#Other",
+        "code": "DS1501"
+      },
+      {
+        "ref": "go://example.com/app#encode",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#encode",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#helper",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#helper",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#run",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#run",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/app",
+        "configuration": "windows-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/app#main",
+      "go://example.com/app#run",
+      "go://example.com/app#Generated",
+      "go://example.com/app#Other",
+      "go://example.com/app#encode"
+    ],
+    "dead": [
+      "go://example.com/app#helper"
+    ]
+  }
+}

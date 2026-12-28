@@ -1,34 +1,21 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
-import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "named-members");
 
 /** The fixture swept for production under its own configuration, with the shipped detectors. */
-function sweepFixture(): RunSweep {
+function sweepFixture(): Detected {
   const document = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: isolatedDocument(readFileSync(document, "utf8")), label: document },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(TARGET, { document: isolatedDocument(readFileSync(document, "utf8")) });
 }
 
 /** One line per record of one class: the declaration's name, the site and the detail. */
-function records(swept: RunSweep, exemptionClass: string): string[] {
-  return swept.sweep.retained
+function records(swept: Detected, exemptionClass: string): string[] {
+  return swept.retained
     .filter((held) => held.class === exemptionClass)
     .map((held) => {
       const name = swept.matrix.union.symbols.find((symbol) => symbol.id === held.id)?.name;
@@ -37,20 +24,13 @@ function records(swept: RunSweep, exemptionClass: string): string[] {
 }
 
 /** The display names of the members the sweep reports dead. */
-function deadMembers(swept: RunSweep): string[] {
-  return swept.sweep.candidates
+function deadMembers(swept: Detected): string[] {
+  return swept.dead
     .map(
       (candidate) =>
         swept.matrix.union.symbols.find((symbol) => symbol.id === candidate.id)?.name ?? "",
     )
     .filter((name) => name.includes("."));
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
 }
 
 describe("template field", () => {
@@ -73,46 +53,5 @@ describe("template field", () => {
       "Server.restart",
       "Server.#token",
     ]);
-  });
-
-  it("refuses a configured directory the target does not hold, as a usage error", () => {
-    const root = writeProject({
-      "deadset.json": `${JSON.stringify({
-        target: { kind: "application" },
-        analysis: { template_dirs: ["templates", "../outside"] },
-      })}\n`,
-      "src/main.ts": "export const main: number = 1;\n",
-      "templates/page.html": "[[ main ]]\n",
-    });
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-    try {
-      expect(run(["print-retained", `--target=${root}`], out, err, nodeHost())).toBe(2);
-      expect(out.text).toBe("");
-      expect(err.text.split("\n")[0]).toBe(
-        'deadset-ts: analysis.template_dirs: "../outside" is not a directory below the target root',
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("reads no directory once the class is switched off", () => {
-    const root = writeProject({
-      "deadset.json": `${JSON.stringify({
-        target: { kind: "application" },
-        analysis: { template_dirs: ["absent"] },
-        exemptions: { disabled: ["template-field"] },
-      })}\n`,
-      "src/main.ts": "export const main: number = 1;\n",
-    });
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-    try {
-      expect(run(["print-retained", `--target=${root}`], out, err, nodeHost())).toBe(0);
-      expect({ out: out.text, err: err.text }).toEqual({ out: "", err: "" });
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });

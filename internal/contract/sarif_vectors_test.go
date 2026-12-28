@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"reflect"
 	"strconv"
@@ -24,26 +23,21 @@ import (
 // sarifVectorsDir holds one directory per published SARIF case.
 const sarifVectorsDir = "vectors/sarif"
 
-// The files of a SARIF case: the report rendered, the input reports a merged report
-// was merged from, the target files the line fingerprints read, and either the
-// expected document or the exit code the rendering ends with.
+// The files of a SARIF case: the report rendered, the target files the line
+// fingerprints read, and either the expected document or the exit code the
+// rendering ends with.
 const (
 	sarifReportFile   = "report.json"
-	sarifInputsDir    = "inputs"
 	sarifSourcesFile  = "sources.json"
 	sarifExpectedFile = "expected.json"
 	sarifExitFile     = "expected_exit"
 )
-
-// sarifMergeRunID is the run identifier grammar/sarif.md gives the merge's own run.
-const sarifMergeRunID = "deadset/merge/"
 
 // sarifCase is one published case, read from its directory.
 type sarifCase struct {
 	sources  map[string]string
 	expected any
 	report   []byte
-	inputs   [][]byte
 	exit     int
 }
 
@@ -63,8 +57,6 @@ func loadSARIFCase(fsys fs.FS, dir string) (sarifCase, error) {
 			c.report, err = fs.ReadFile(fsys, name)
 		case sarifSourcesFile:
 			c.sources, err = readSources(fsys, name)
-		case sarifInputsDir:
-			c.inputs, err = readInputs(fsys, name)
 		case sarifExpectedFile:
 			outcomes++
 			var raw []byte
@@ -125,23 +117,6 @@ func readSources(fsys fs.FS, name string) (map[string]string, error) {
 	return doc.Files, nil
 }
 
-// readInputs reads every input report of a merged case, in file-name order.
-func readInputs(fsys fs.FS, dir string) ([][]byte, error) {
-	entries, err := fs.ReadDir(fsys, dir)
-	if err != nil {
-		return nil, err
-	}
-	var inputs [][]byte
-	for _, entry := range entries {
-		raw, err := fs.ReadFile(fsys, path.Join(dir, entry.Name()))
-		if err != nil {
-			return nil, err
-		}
-		inputs = append(inputs, raw)
-	}
-	return inputs, nil
-}
-
 // renderSARIFCase renders one case: the decoded document, or the exit code a
 // rendering that fails ends the run with, which writes nothing.
 func renderSARIFCase(c *sarifCase) (any, int, error) {
@@ -186,8 +161,8 @@ func sarifReproductionProblems(fsys fs.FS, dir string) []string {
 }
 
 // TestSARIFVectorsCoverTheMappingsCases holds the case set to what the page states:
-// an analyzer's run, a merged log with the merge's own run and without it, a rendering
-// that fails, a colon in a first segment and a capped related-location list.
+// a rendered run, a rendering that fails, a colon in a first segment, a capped
+// related-location list and a withheld line.
 func TestSARIFVectorsCoverTheMappingsCases(t *testing.T) {
 	seen := map[string]bool{}
 	for _, dir := range vectorCaseDirs(t, contract.Vectors(), "sarif") {
@@ -201,16 +176,7 @@ func TestSARIFVectorsCoverTheMappingsCases(t *testing.T) {
 		}
 		raw, _ := json.Marshal(c.expected)
 		document := string(raw)
-		log, _ := c.expected.(map[string]any)
-		runs, _ := log["runs"].([]any)
-		switch {
-		case len(c.inputs) == 0:
-			seen["an analyzer's run"] = true
-		case strings.Contains(document, `"`+sarifMergeRunID+`"`):
-			seen["a merged log with the merge's own run"] = true
-		case len(runs) == len(c.inputs):
-			seen["a merged log without the merge's own run"] = true
-		}
+		seen["a rendered run"] = true
 		if strings.Contains(document, `"uri":"a%3A`) {
 			seen["a colon in a first segment"] = true
 		}
@@ -222,8 +188,7 @@ func TestSARIFVectorsCoverTheMappingsCases(t *testing.T) {
 		}
 	}
 	wants := []string{
-		"an analyzer's run", "a merged log with the merge's own run", "a merged log without the merge's own run",
-		"a failed rendering", "a colon in a first segment", "a capped related-location list", "a withheld line",
+		"a rendered run", "a failed rendering", "a colon in a first segment", "a capped related-location list", "a withheld line",
 	}
 	for _, want := range wants {
 		if !seen[want] {
@@ -239,8 +204,7 @@ func TestSARIFReproductionRefuses(t *testing.T) {
 		name, dir, file, old, replacement string
 	}{
 		{name: "the_first_segment_colon_written_raw", dir: "path-segments-encoded", file: sarifExpectedFile, old: `"a%3Ab.go"`, replacement: `"a:b.go"`},
-		{name: "a_run_carrying_the_merged_totals", dir: "merged-runs-and-totals", file: sarifReportFile, old: "        \"reasons_recorded\": 1,", replacement: "        \"reasons_recorded\": 0,"},
-		{name: "a_failed_rendering_written", dir: "record-naming-no-run", file: sarifReportFile, old: `"deadset-rs"`, replacement: `"deadset-ts"`},
+		{name: "a_failed_rendering_written", dir: "line-past-the-end", file: sarifReportFile, old: `"line": 9,`, replacement: `"line": 2,`},
 		{name: "a_line_fingerprint_changed", dir: "line-fingerprints", file: sarifSourcesFile, old: `"y\ny\n`, replacement: `"y\nz\n`},
 		{name: "a_withheld_line_naming_a_zero_count", dir: "withheld-line", file: sarifReportFile, old: `"probable": 2`, replacement: `"probable": 0`},
 	}
@@ -281,7 +245,7 @@ func sarifFamily() vectorFamily {
 			if err != nil {
 				return nil, err
 			}
-			return append([][]byte{c.report}, c.inputs...), nil
+			return [][]byte{c.report}, nil
 		},
 		problems: func(t *testing.T, fsys fs.FS, dir string) []string {
 			t.Helper()
@@ -289,7 +253,7 @@ func sarifFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadSARIFCase(os.DirFS("."), dir)
+			c, err := loadSARIFCase(contract.Vectors(), dir)
 			if err != nil {
 				t.Fatalf("loadSARIFCase(%s): %v", dir, err)
 			}

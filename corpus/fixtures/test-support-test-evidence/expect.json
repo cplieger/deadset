@@ -31,5 +31,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Rendered", "dead": "Bare", "reason": { "root_class": "test-runner" } }
   ]
 }

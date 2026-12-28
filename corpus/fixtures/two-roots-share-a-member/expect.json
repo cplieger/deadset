@@ -57,5 +57,8 @@
         "deletable_lines": 1
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Left", "reason": { "root_class": "main" } }
   ]
 }

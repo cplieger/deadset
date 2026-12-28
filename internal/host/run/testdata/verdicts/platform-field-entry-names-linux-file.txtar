@@ -1,0 +1,77 @@
+The same files with an ignore entry naming the linux field's file, which is in
+effect on the linux finding.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1301",
+   "symbol": "go://example.com/app#pair.a",
+   "path": "pair_linux.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { run() }
+-- target/pair_linux.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func run() { p.a = 1 }
+-- target/pair_windows.go --
+package main
+
+type pair struct{ a int }
+
+var p pair
+
+func run() {
+	p.a = 1
+	println(p.a)
+}

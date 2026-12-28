@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -67,30 +68,24 @@ func TestDecodeRefusesAReportOfAnUnlistedSchemaVersion(t *testing.T) {
 		"with-its-shape": strings.Replace(old, `"analyzer": {`, `"analyzer": {"conformance": {"result": "pass"}, `, 1),
 	} {
 		_, err := Decode([]byte(doc))
-		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "/schema_version") || !strings.Contains(err.Error(), `"9.0.0"`) {
-			t.Errorf("Decode(%s) = %v, want %v naming /schema_version and \"9.0.0\"", name, err, ErrInvalid)
+		if !errors.Is(err, errInvalid) || !strings.Contains(err.Error(), "/schema_version") || !strings.Contains(err.Error(), `"9.0.0"`) {
+			t.Errorf("Decode(%s) = %v, want %v naming /schema_version and \"9.0.0\"", name, err, errInvalid)
 		}
 	}
 }
 
-// TestDecodeReadsEveryMergeVectorBackByteForByte decodes every report a merge
-// vector holds, its inputs and its expected merged report alike, and encodes
-// it again, which must give the file's own bytes: the vectors are written in
-// the encoding a merged report is compared in, except that an input may hold
-// U+2028 and U+2029 unescaped, which the encoding writes as escapes.
-func TestDecodeReadsEveryMergeVectorBackByteForByte(t *testing.T) {
+// TestDecodeReadsEveryTestdataReportBackByteForByte decodes every report of
+// testdata and encodes it again, which must give the file's own bytes: the
+// reports are written in the encoding a report is compared in, except that one
+// may hold U+2028 and U+2029 unescaped, which the encoding writes as escapes.
+func TestDecodeReadsEveryTestdataReportBackByteForByte(t *testing.T) {
 	t.Parallel()
 
-	names := append(glob(t, contract.Vectors(), "vectors/merge/*/inputs/*.json"),
-		glob(t, contract.Vectors(), "vectors/merge/*/expected.json")...)
-	for _, name := range names {
-		if strings.HasSuffix(name, ".facts.json") {
-			continue
-		}
+	for _, name := range glob(t, testdata, "*.json") {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			body := read(t, contract.Vectors(), name)
+			body := read(t, testdata, name)
 			decoded, err := Decode(body)
 			if err != nil {
 				t.Fatalf("Decode(%s) = %v, want a report", name, err)
@@ -114,7 +109,7 @@ func TestDecodeReadsEveryMergeVectorBackByteForByte(t *testing.T) {
 func TestEncodeWritesEveryCharacterStrictJSONLeavesUnescapedAsItIs(t *testing.T) {
 	t.Parallel()
 
-	original := string(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
+	original := string(read(t, testdata, "go-report.json"))
 	edited := strings.ReplaceAll(original, "linux-amd64", "linux<amd64>&")
 	edited = strings.Replace(edited, `"message": "unexported function`, `"message": "<T> & unexported function`, 1)
 	if strings.Count(edited, "<") != 3 {
@@ -223,7 +218,7 @@ func TestDecodeRefusesEveryNegative(t *testing.T) {
 func TestDecodeRefusesWhatEncodingJSONAdmits(t *testing.T) {
 	t.Parallel()
 
-	valid := read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json")
+	valid := read(t, testdata, "go-report.json")
 	for name, tt := range map[string]struct {
 		old, new    string
 		wantPointer string
@@ -329,12 +324,6 @@ func TestEncodeRefusesAReportDecodeWouldRefuse(t *testing.T) {
 			edit:        func(r *Report) { r.Configurations[0].Project = "tsconfig.json" },
 			wantPointer: "/configurations/0", wantKeyword: "oneOf",
 		},
-		"a dead evaluation with no pending finding": {
-			edit: func(r *Report) {
-				r.EdgeEvaluations = []EdgeEvaluation{{Edge: "wire/ServerEvent", Side: SideProvides, Symbol: "go://example.com/app#ServerEvent", State: StateDead}}
-			},
-			wantPointer: "/edge_evaluations/0", wantKeyword: "required",
-		},
 		"a finding that names a relation its code forbids": {
 			edit:        func(r *Report) { r.Findings[0].Code = "DS1301" },
 			wantPointer: "/findings/0/details", wantKeyword: "required",
@@ -343,7 +332,7 @@ func TestEncodeRefusesAReportDecodeWouldRefuse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			decoded, err := Decode(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
+			decoded, err := Decode(read(t, testdata, "go-report.json"))
 			if err != nil {
 				t.Fatalf("Setup: Decode(one-report input) = %v", err)
 			}
@@ -390,7 +379,7 @@ func TestEncodeRefusesEveryNegativeCount(t *testing.T) {
 		t.Run(strings.TrimPrefix(pointer, "/"), func(t *testing.T) {
 			t.Parallel()
 
-			decoded, err := Decode(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
+			decoded, err := Decode(read(t, testdata, "go-report.json"))
 			if err != nil {
 				t.Fatalf("Setup: Decode(one-report input) = %v", err)
 			}
@@ -443,7 +432,7 @@ func TestEncodeRefusesEveryCountAboveItsSchemaMaximum(t *testing.T) {
 		t.Run(strings.TrimPrefix(pointer, "/"), func(t *testing.T) {
 			t.Parallel()
 
-			decoded, err := Decode(read(t, contract.Vectors(), "vectors/merge/one-report/inputs/00-go.json"))
+			decoded, err := Decode(read(t, testdata, "go-report.json"))
 			if err != nil {
 				t.Fatalf("Setup: Decode(one-report input) = %v", err)
 			}
@@ -485,8 +474,8 @@ func decodeFinding(data []byte) (*Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	if found := compiled.CheckValue(value); len(found) > 0 {
-		return nil, &found[0]
+	if found := compiled.CheckValue(value); found.Len() > 0 {
+		return nil, found.At(0)
 	}
 	var read Finding
 	if err := json.Unmarshal(data, &read); err != nil {
@@ -496,6 +485,9 @@ func decodeFinding(data []byte) (*Finding, error) {
 }
 
 // glob is every file of tree that pattern matches, which must be one at least.
+// testdata holds the reports the encoding tests read and edit.
+var testdata = os.DirFS("testdata")
+
 func glob(t *testing.T, tree fs.FS, pattern string) []string {
 	t.Helper()
 

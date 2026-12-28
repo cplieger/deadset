@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -21,6 +22,15 @@ func record(code vocab.Code, ref, bound string, mechanism Mechanism, line int) R
 	return Record{Code: code, Symbol: ref, Path: "a.go", Reason: "kept", Bound: bound, Mechanism: mechanism, Site: Site{Path: "a.go", Line: line, Column: 1}}
 }
 
+// claiming is a directive's record bound to the findings found, as the core
+// reports what its mark withholds.
+func claiming(r Record, found ...Finding) Record {
+	for i := range found {
+		r.Claims = append(r.Claims, found[i].ID)
+	}
+	return r
+}
+
 // The first record in reading order claims a finding; a second naming it, a
 // record under another code and one bound to nothing are stale.
 func TestDecideGivesAFindingToItsFirstRecord(t *testing.T) {
@@ -28,7 +38,7 @@ func TestDecideGivesAFindingToItsFirstRecord(t *testing.T) {
 
 	found := declaration(vocab.UnusedUnexported, "go://x#f", 3)
 	records := []Record{
-		record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2),
+		claiming(record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2), found),
 		record(vocab.UnusedUnexported, "go://x#f", found.Decl, Ignore, 1),
 		record(vocab.UnusedExported, "go://x#f", found.Decl, Ignore, 2),
 		record(vocab.UnusedUnexported, "go://x#gone", "", Baseline, 1),
@@ -78,7 +88,7 @@ func TestDecideHoldsADialledRecordDormant(t *testing.T) {
 	found.Withheld = WithheldByMinConfidence
 	dials := Dials{Allows: func(vocab.Code) bool { return true }}
 	records := []Record{
-		record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2),
+		claiming(record(vocab.UnusedUnexported, "go://x#f", found.Decl, Inline, 2), found),
 		record(vocab.UnusedExported, "go://x#g", "a.go:9:6", Inline, 8),
 		record(vocab.UnusedExported, "go://x#h", "", Ignore, 1),
 	}
@@ -144,44 +154,32 @@ func TestStaleRecordsTellsTwoDirectivesRenderedAtOneSiteApart(t *testing.T) {
 	}
 }
 
-// Bind resolves the entries of its own scheme only, leaving another scheme's
-// unread however it is spelled, refuses one with no reason or no path with a
-// finding, binds a part-kind entry naming a part to the declaration holding
-// it, and refuses a reference of its scheme outside the grammar.
-func TestBind(t *testing.T) {
+// External resolves the entries the run reads only, leaving an entry outside
+// scope unread however it is spelled, refuses one with no reason or no path
+// with a finding, and refuses a reference outside the grammar.
+func TestExternal(t *testing.T) {
 	t.Parallel()
 
 	text := func(s string) *string { return &s }
-	binder := &Binder{
-		Scheme: "go://",
-		Lookup: func(symbol, path string) []string {
-			if symbol == "go://x#f" && path == "a.go" {
-				return []string{"a.go:3:6"}
-			}
-			return nil
-		},
-		Holder: func(symbol string) (string, bool) { return "go://x#f", symbol == "go://x#f(a)" },
-	}
+	goOnly := func(symbol, _ string) bool { return strings.HasPrefix(symbol, "go://") }
 	entries := []Entry{
 		{Code: vocab.UnusedUnexported, Symbol: "go://x#f", Path: text("a.go"), Reason: text("kept")},
 		{Code: vocab.UnusedParameter, Symbol: "go://x#f(a)", Path: text("a.go"), Reason: text("kept")},
-		{Code: vocab.UnusedUnexported, Symbol: "ts://@x/a.ts#f", Path: text("a.ts"), Reason: text("kept")},
 		{Code: vocab.UnusedUnexported, Symbol: "ts://no-file#!", Path: text("a.ts"), Reason: text("kept")},
-		{Code: vocab.UnusedUnexported, Symbol: "proto://pkg#Message", Path: text("a.proto"), Reason: text("kept")},
 		{Code: vocab.UnusedUnexported, Symbol: "go://x#g", Reason: text(" ")},
 	}
-	records, refusals, err := binder.Bind(entries, Ignore)
+	records, refusals, err := External(entries, Ignore, goOnly)
 	if err != nil {
-		t.Fatalf("Bind = %v", err)
+		t.Fatalf("External = %v", err)
 	}
-	if len(records) != 2 || records[0].Bound != "a.go:3:6" || records[1].Bound != "a.go:3:6" {
-		t.Errorf("Bind records = %+v, want the declaration and the part each bound to a.go:3:6", records)
+	if len(records) != 2 || records[0].Symbol != "go://x#f" || records[1].Symbol != "go://x#f(a)" || records[0].Path != "a.go" {
+		t.Errorf("External records = %+v, want the declaration and the part entries", records)
 	}
 	if len(refusals) != 2 || refusals[0].Reported != vocab.SuppressionWithoutReason || refusals[1].Reported != vocab.UnscopedIgnoreEntry {
-		t.Errorf("Bind refusals = %+v, want one without a reason and one without a path", refusals)
+		t.Errorf("External refusals = %+v, want one without a reason and one without a path", refusals)
 	}
-	if _, _, err := binder.Bind([]Entry{{Code: vocab.UnusedUnexported, Symbol: "go://x#!"}}, Ignore); !errors.Is(err, ErrMalformed) {
-		t.Errorf("Bind(a reference outside the grammar) = %v, want ErrMalformed", err)
+	if _, _, err := External([]Entry{{Code: vocab.UnusedUnexported, Symbol: "go://x#!"}}, Ignore, goOnly); !errors.Is(err, ErrMalformed) {
+		t.Errorf("External(a reference outside the grammar) = %v, want ErrMalformed", err)
 	}
 }
 
@@ -205,15 +203,15 @@ func TestMarksLiveOnlyForACodeAboutADeclaration(t *testing.T) {
 }
 
 // Two findings of one code that render at one position are two findings, each
-// claimed by the record bound to its own declaration.
+// claimed by the record its front end bound to it.
 func TestDecideTellsFindingsAtOnePositionApartByIdentity(t *testing.T) {
 	t.Parallel()
 
 	alpha := Finding{Code: vocab.UnusedUnexported, Ref: "go://x#alpha", Path: "main.go", Decl: "a.go@40", ID: "a.go@40"}
 	bravo := Finding{Code: vocab.UnusedUnexported, Ref: "go://x#bravo", Path: "main.go", Decl: "b.go@40", ID: "b.go@40"}
 	records := []Record{
-		record(vocab.UnusedUnexported, "go://x#alpha", "a.go@40", Inline, 19),
-		record(vocab.UnusedUnexported, "go://x#bravo", "b.go@40", Inline, 19),
+		claiming(record(vocab.UnusedUnexported, "go://x#alpha", "a.go@40", Inline, 19), alpha),
+		claiming(record(vocab.UnusedUnexported, "go://x#bravo", "b.go@40", Inline, 19), bravo),
 	}
 	ledger := Decide(records, []Finding{alpha, bravo}, &noDials)
 	if want := []Verdict{effective, effective}; !slices.Equal(ledger.Verdicts, want) {
@@ -235,7 +233,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 		return Finding{Code: vocab.DeadStore, Ref: "go://x#init", Path: "a.go", Decl: decl, ID: decl + "/v"}
 	}
 	first, second := store("a.go:3:6"), store("a.go:9:6")
-	records := []Record{record(vocab.DeadStore, "go://x#init", "a.go:9:6", Inline, 8)}
+	records := []Record{claiming(record(vocab.DeadStore, "go://x#init", "a.go:9:6", Inline, 8), second)}
 	ledger := Decide(records, []Finding{first, second}, &noDials)
 	if ledger.Withheld(&first) || !ledger.Withheld(&second) {
 		t.Errorf("Withheld = %t and %t, want the second init's store alone", ledger.Withheld(&first), ledger.Withheld(&second))
@@ -256,7 +254,7 @@ func TestDecideKeepsABoundRecordToItsOwnDeclaration(t *testing.T) {
 		return Finding{Code: vocab.UnreachableExport, Ref: "go://x#Ping", Path: "ping.proto", Decl: decl, ID: decl}
 	}
 	linux, windows := alternative("a_linux.go:6:6"), alternative("z_windows.go:7:6")
-	bound := []Record{record(vocab.UnreachableExport, "go://x#Ping", "z_windows.go:7:6", Inline, 10)}
+	bound := []Record{claiming(record(vocab.UnreachableExport, "go://x#Ping", "z_windows.go:7:6", Inline, 10), windows)}
 	bound[0].Path = "ping.proto"
 	ledger = Decide(bound, []Finding{linux, windows}, &noDials)
 	if ledger.Withheld(&linux) || !ledger.Withheld(&windows) {
@@ -322,7 +320,7 @@ func TestDecideTellsFoldedAlternativesApartUnderEverySubject(t *testing.T) {
 			return found
 		}
 		linux, windows := alternative("a_linux.go@40"), alternative("z_windows.go@40")
-		bound := []Record{record(c.code, "go://x#Ping", "z_windows.go@40", Inline, 10)}
+		bound := []Record{claiming(record(c.code, "go://x#Ping", "z_windows.go@40", Inline, 10), windows)}
 		bound[0].Path = "ping.proto"
 		ledger := Decide(bound, []Finding{linux, windows}, &noDials)
 		if ledger.Withheld(&linux) || ledger.Withheld(&windows) != c.want {
@@ -364,7 +362,7 @@ func TestValidReference(t *testing.T) {
 		"go://example.com/app#!":              false,
 		"ts://@x/y/a.ts#f":                    true,
 		"ts://no-file#f":                      false,
-		"proto://pkg#Message":                 true,
+		"proto://pkg#Message":                 false,
 		"rust://crate#f":                      false,
 		"go:example.com/app#helper":           false,
 		"go://example.com/app#helper(unused)": true,

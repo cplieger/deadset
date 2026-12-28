@@ -1,0 +1,5 @@
+{
+  "description": "A wheel's console-script entry point, pkg.cli:main, has no importer in the repository; the project table roots it. Its private helper is live through it, and only the private function nothing calls is reported.",
+  "live": ["py://pkg.cli#main", "py://pkg.cli#_helper"],
+  "findings": [{ "code": "DS1002", "ref": "py://pkg.cli#_unused", "class": "certain" }]
+}

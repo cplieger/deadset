@@ -14,12 +14,10 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/cplieger/deadset/v2/internal/facts"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -30,21 +28,19 @@ import (
 // host configuration on every machine (runner.load).
 var HostEnvironment = []string{"GOOS=linux", "GOARCH=amd64"}
 
-// Analyzer is the product a run answers the corpus through. Command is the
-// program and any leading arguments; a verb and its options follow.
+// Analyzer is the product a run answers the corpus or the command-line
+// cases through. Host answers each analysis of a fixture's rendering; Command
+// is the program and any leading arguments a case's command line runs, a verb
+// and its options following.
 type Analyzer struct {
-	// InProcess, where set, answers every invocation in this program in place of
-	// Command and Env, for a product linked into its caller, as a schema reader
-	// is: it runs the verb and options args holds, a relative path in them read
-	// from dir, writes the files a process would, and returns what the process
-	// would print and its exit code. An interrupted run sees ctx cancelled.
-	// The runner cannot set an environment per invocation in process: the
-	// product answers under HostEnvironment set in the program's own, and Env
-	// applies to Command alone.
-	InProcess func(ctx context.Context, dir string, args []string) (stdout []byte, stderr string, code int)
-	Language  string
-	Env       []string
-	Command   []string
+	Host     func(ctx context.Context, in *Invocation) *Answered
+	Language string
+	Env      []string
+	Command  []string
+	// Worker reports that the product's JavaScript worker is installed where
+	// the run finds it; a command-line case that starts the worker is skipped
+	// without one.
+	Worker bool
 }
 
 // Options narrow and shape one run.
@@ -66,9 +62,6 @@ const (
 	ignoreSummary = "The adjudications the conformance run writes for its suppression phase."
 )
 
-// verbAnalyze is the verb every analysis of a fixture runs.
-const verbAnalyze = "analyze"
-
 // errFixture is a fixture the runner could not complete, recorded as its failure.
 var errFixture = errors.New("fixture")
 
@@ -80,7 +73,7 @@ func fixtureError(format string, args ...any) error {
 // language through the analyzer's command line, in two phases, and returns the
 // results. An error means the run itself could not proceed; a fixture the runner
 // could not complete is a failed row.
-func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*Results, error) {
+func Run(ctx context.Context, fsys fs.FS, analyzer *Analyzer, options Options) (*Results, error) {
 	doc, err := ReadDocument(fsys)
 	if err != nil {
 		return nil, err
@@ -89,7 +82,7 @@ func Run(ctx context.Context, fsys fs.FS, analyzer Analyzer, options Options) (*
 	if err != nil {
 		return nil, err
 	}
-	r := &runner{analyzer: analyzer, options: options, rows: map[string]bool{}}
+	r := &runner{analyzer: *analyzer, options: options, rows: map[string]bool{}}
 	for _, kind := range doc.SubjectShapes.Row {
 		r.rows[kind] = true
 	}
@@ -139,22 +132,11 @@ func selectFixtures(fsys fs.FS, doc *Document, language string, named []string) 
 	return selected, nil
 }
 
-// invoke runs one verb of the analyzer in dir and returns its standard output,
+// invoke runs one command line of the analyzer in dir and returns its standard output,
 // its standard error and its exit code; err is a failure to run it at all. A
 // non-empty interrupt is a path: once a file is there, the run is sent an
 // interrupt.
-func invoke(ctx context.Context, analyzer Analyzer, dir, interrupt string, args ...string) (stdout []byte, stderr string, code int, err error) {
-	if analyzer.InProcess != nil {
-		running, cancel := context.WithCancel(ctx)
-		defer cancel()
-		stop := make(chan struct{})
-		if interrupt != "" {
-			go interruptOnce(cancel, interrupt, stop)
-		}
-		stdout, stderr, code = analyzer.InProcess(running, dir, args)
-		close(stop)
-		return stdout, stderr, code, nil
-	}
+func invoke(ctx context.Context, analyzer *Analyzer, dir, interrupt string, args ...string) (stdout []byte, stderr string, code int, err error) {
 	argv := append(slices.Clone(analyzer.Command[1:]), args...)
 	cmd := exec.CommandContext(ctx, analyzer.Command[0], argv...) //nolint:gosec // the analyzer under test, named by its caller
 	cmd.Dir = dir
@@ -222,7 +204,6 @@ type scratch struct {
 	dir       string
 	rendering string
 	scope     bool
-	facts     bool // the first analysis is asked for a facts document
 }
 
 func (r *runner) answerFixture(ctx context.Context, fixture *Fixture) FixtureResult {
@@ -247,7 +228,7 @@ func (r *runner) answer(ctx context.Context, fixture *Fixture) (FixtureResult, e
 		return FixtureResult{}, err
 	}
 	defer os.RemoveAll(dir)
-	sites, err := resolve(expect, r.analyzer.Language, &rendering.Manifest)
+	sites, err := resolve(expect, &rendering.Manifest)
 	if err != nil {
 		return FixtureResult{}, fixtureError("%v", err)
 	}
@@ -259,8 +240,7 @@ func (r *runner) answer(ctx context.Context, fixture *Fixture) (FixtureResult, e
 	if expect.SetupFailure != nil {
 		return r.setupFixture(ctx, at, fixture.Name, expect.SetupFailure)
 	}
-	at.facts = len(expect.Facts) > 0 || len(expect.Generated) > 0
-	first, err := r.analyze(ctx, at, "first", slices.ContainsFunc(expect.Expect, func(row Row) bool { return row.Report == reportNone }))
+	first, err := r.analyze(ctx, at, "first")
 	if err != nil {
 		return FixtureResult{}, err
 	}
@@ -315,6 +295,8 @@ func (at *scratch) prepare(expect *Expectation, rendering *Rendering, language s
 // Render writes one fixture's rendering for the language into dir as a run
 // answers it, with its configuration and scope documents, and returns the
 // options a run passes every verb, whose relative paths are read from dir.
+//
+//deadset:ignore DS1102 -- the explain test of cmd/deadset runs the program over a fixture through it
 func Render(fixture *Fixture, language, dir string) ([]string, error) {
 	rendering, ok := fixture.Renderings[language]
 	if !ok {
@@ -334,16 +316,7 @@ func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, firs
 	expect, manifest := &fixture.Expect, &rendering.Manifest
 	unexpected := unexpectedOf(first.report, expect, sites)
 	var messages []string
-	sides := map[string]string{}
-	if data, held := rendering.Files[edgesDocumentPath]; held {
-		var err error
-		if sides, err = edgeSides(data); err != nil {
-			messages = append(messages, fmt.Sprintf("the rendering's %s: %v", edgesDocumentPath, err))
-		}
-	}
 	for _, message := range []string{
-		edgeDifferences(expect, manifest, sides, first.report),
-		factsDifferences(expect, manifest, r.analyzer.Language, first.facts),
 		notBuiltDifference(manifest, first.report),
 		skipDifferences(expect, manifest, first.report),
 		noteDifferences(expect, first.report),
@@ -363,17 +336,31 @@ func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, firs
 
 // writeRendering writes the rendering's files below dir, an installed tree under
 // the name node_modules, and returns each file's digest by its rendered path.
+// Every write goes through a root opened on dir, so no file name leaves it.
 func writeRendering(dir string, rendering *Rendering) (map[string]string, error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
 	for _, name := range rendering.Sorted() {
-		target := filepath.Join(dir, filepath.FromSlash(installedAs(name)))
-		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(target, rendering.Files[name], 0o600); err != nil {
+		if err := writeInRoot(root, installedAs(name), rendering.Files[name], 0o600); err != nil {
 			return nil, err
 		}
 	}
 	return digests(dir)
+}
+
+// writeInRoot writes data to name, a slash path below root, making its
+// parent directories.
+func writeInRoot(root *os.Root, name string, data []byte, mode os.FileMode) error {
+	if err := root.MkdirAll(path.Dir(name), 0o750); err != nil {
+		return err
+	}
+	return root.WriteFile(name, data, mode)
 }
 
 // installedAs is a rendering path with an installed directory at the rendering
@@ -433,6 +420,9 @@ func configOf(expect *Expectation, manifest *Manifest, language string) ([]byte,
 	if expect.MinConfidence != "" {
 		analysis["min_confidence"] = expect.MinConfidence
 	}
+	if expect.GeneratedFiles != "" {
+		analysis["generated_files"] = expect.GeneratedFiles
+	}
 	if expect.ConsumerTests != "" {
 		analysis["consumer_tests"] = expect.ConsumerTests
 	}
@@ -456,9 +446,6 @@ func configOf(expect *Expectation, manifest *Manifest, language string) ([]byte,
 	configuredDeclarations(expect, section)
 	if len(expect.EntryFiles) > 0 {
 		section["entry_files"] = expect.EntryFiles
-	}
-	if len(expect.ImportPaths) > 0 {
-		section["import_paths"] = expect.ImportPaths
 	}
 	if len(expect.DisabledConventions) > 0 {
 		section["disabled_conventions"] = expect.DisabledConventions
@@ -559,7 +546,9 @@ func scopeOf(expect *Expectation, rendering string) []byte {
 	return append(data, '\n')
 }
 
-// options is the analyzer options every verb of a fixture's run takes.
+// options is the options naming the scratch copy's target, configuration
+// and scope documents, relative paths read from its directory, as a reader in
+// process takes them.
 func (at *scratch) options() []string {
 	args := []string{"--target=" + path.Join(renderingDir, TargetDir), "--config=" + filepath.Join(at.dir, "deadset.json")}
 	if at.scope {
@@ -568,155 +557,50 @@ func (at *scratch) options() []string {
 	return args
 }
 
-// analysis is what one analysis of the rendering answered: its report, its
-// facts document where it was asked for one, and the classes the
-// retained-symbol listing names at each site.
+// invocation is one in-process analysis of the scratch copy in the
+// runner's language.
+func (r *runner) invocation(at *scratch) *Invocation {
+	in := &Invocation{Target: filepath.Join(at.rendering, TargetDir), Config: filepath.Join(at.dir, "deadset.json"), Language: vocab.Language(r.analyzer.Language)}
+	if at.scope {
+		in.Scope = filepath.Join(at.dir, "scope.json")
+	}
+	return in
+}
+
+// analysis is what one analysis of the rendering answered: its report, and
+// the exemption classes that hold each declaration, by its site.
 type analysis struct {
 	report   *wireReport
-	facts    *facts.Document
 	retained map[lineSite][]string
 }
 
-// analyze runs the analyze verb into a report held to the report schema, and the
-// print-retained verb where withRetained asks for the listing.
-func (r *runner) analyze(ctx context.Context, at *scratch, phase string, withRetained bool) (*analysis, error) {
-	held := &analysis{report: &wireReport{}, retained: map[lineSite][]string{}}
-	if err := r.report(ctx, at, phase, held); err != nil {
-		return nil, err
+// analyze runs one analysis and decodes its report, held to the report
+// schema.
+func (r *runner) analyze(ctx context.Context, at *scratch, phase string) (*analysis, error) {
+	answered := r.analyzer.Host(ctx, r.invocation(at))
+	if answered.Code != vocab.ExitClean && answered.Code != vocab.ExitFindings {
+		return nil, fixtureError("the %s analysis exited %d: %s", phase, answered.Code, strings.TrimSpace(answered.Stderr))
 	}
-	if !withRetained {
-		return held, nil
+	held := &analysis{report: &wireReport{}, retained: answered.Retained}
+	if invalid := validateReport(answered.Report); invalid != nil {
+		return nil, fixtureError("the %s report does not meet the report schema: %v", phase, invalid)
 	}
-	out, stderr, code, err := invoke(ctx, r.analyzer, at.dir, "", append([]string{"print-retained"}, at.options()...)...)
-	if err != nil {
-		return nil, err
-	}
-	if code != vocab.ExitClean && code != vocab.ExitFindings {
-		return nil, fixtureError("print-retained exited %d: %s", code, strings.TrimSpace(stderr))
-	}
-	if held.retained, err = retainedListing(out); err != nil {
-		return nil, fixtureError("print-retained: %v", err)
+	if undecoded := json.Unmarshal(answered.Report, held.report); undecoded != nil {
+		return nil, fixtureError("the %s report: %v", phase, undecoded)
 	}
 	return held, nil
-}
-
-// report runs the analyze verb and decodes the report it wrote, held to the
-// report schema, and, in the first analysis of a fixture naming facts, the
-// facts document it wrote, held to the facts schema, and the report and exit
-// code to those of an analysis without --facts.
-func (r *runner) report(ctx context.Context, at *scratch, phase string, into *analysis) error {
-	name := filepath.Join(at.dir, phase+".report.json")
-	args := append([]string{verbAnalyze}, append(at.options(), "--report="+name)...)
-	asked := at.facts && phase == "first"
-	factsName := filepath.Join(at.dir, phase+".facts.json")
-	if asked {
-		args = append(args, "--facts="+factsName)
-	}
-	_, stderr, code, err := invoke(ctx, r.analyzer, at.dir, "", args...)
-	if err != nil {
-		return err
-	}
-	if code != vocab.ExitClean && code != vocab.ExitFindings && code != vocab.ExitPending {
-		return fixtureError("the %s analysis exited %d: %s", phase, code, strings.TrimSpace(stderr))
-	}
-	data, err := os.ReadFile(name)
-	if err != nil {
-		return fixtureError("the %s analysis wrote no report: %v", phase, err)
-	}
-	written := data
-	if invalid := validateReport(data); invalid != nil {
-		return fixtureError("the %s report does not meet the report schema: %v", phase, invalid)
-	}
-	if undecoded := json.Unmarshal(data, into.report); undecoded != nil {
-		return fixtureError("the %s report: %v", phase, undecoded)
-	}
-	if !asked {
-		return nil
-	}
-	if data, err = os.ReadFile(factsName); err != nil {
-		return fixtureError("the %s analysis wrote no facts document: %v", phase, err)
-	}
-	if into.facts, err = facts.Decode(data); err != nil {
-		return fixtureError("the %s facts document: %v", phase, err)
-	}
-	return r.sameWithoutFacts(ctx, at, written, code)
-}
-
-// sameWithoutFacts runs the analyze verb once more without --facts and holds
-// its report and exit code to those the run with it gave.
-func (r *runner) sameWithoutFacts(ctx context.Context, at *scratch, written []byte, code int) error {
-	name := filepath.Join(at.dir, "without-facts.report.json")
-	_, _, plainCode, err := invoke(ctx, r.analyzer, at.dir, "", append([]string{verbAnalyze}, append(at.options(), "--report="+name)...)...)
-	if err != nil {
-		return err
-	}
-	plain, err := os.ReadFile(name)
-	switch {
-	case err != nil:
-		return fixtureError("the analysis without --facts wrote no report: %v", err)
-	case plainCode != code:
-		return fixtureError("the analysis exited %d with --facts and %d without it", code, plainCode)
-	case !bytes.Equal(plain, written):
-		return fixtureError("the report written with --facts differs from the one written without it")
-	}
-	return nil
-}
-
-// retainedListing reads print-retained's lines: a reference, the declaration's
-// position, then each record's class, site and detail, tab-separated; it returns
-// the classes at each declaration's site, sorted.
-func retainedListing(out []byte) (map[lineSite][]string, error) {
-	held := map[lineSite][]string{}
-	for line := range strings.SplitSeq(strings.TrimSuffix(string(out), "\n"), "\n") {
-		if line == "" {
-			continue
-		}
-		fields := strings.Split(line, "\t")
-		if len(fields) < 5 || (len(fields)-2)%3 != 0 {
-			return nil, fmt.Errorf("line %q names no reference, position and record", line)
-		}
-		site, err := positionSite(fields[1])
-		if err != nil {
-			return nil, err
-		}
-		for i := 2; i < len(fields); i += 3 {
-			if !slices.Contains(held[site], fields[i]) {
-				held[site] = append(held[site], fields[i])
-			}
-		}
-		slices.Sort(held[site])
-	}
-	return held, nil
-}
-
-// positionSite reads a path:line:column position relative to the target root as
-// the site it names from the rendering root.
-func positionSite(position string) (lineSite, error) {
-	rest, _, withColumn := strings.CutLast(position, ":")
-	file, line, withLine := strings.CutLast(rest, ":")
-	n, err := strconv.Atoi(line)
-	if !withColumn || !withLine || err != nil {
-		return lineSite{}, fmt.Errorf("position %q is no path, line and column", position)
-	}
-	return lineSite{File: path.Join(TargetDir, file), Line: n}, nil
 }
 
 // setupFixture answers a fixture whose run must end with a setup failure.
 func (r *runner) setupFixture(ctx context.Context, at *scratch, name string, want *SetupFailure) (FixtureResult, error) {
-	report := filepath.Join(at.dir, "first.report.json")
-	_, stderr, code, err := invoke(ctx, r.analyzer, at.dir, "", append([]string{verbAnalyze}, append(at.options(), "--report="+report)...)...)
-	if err != nil {
-		return FixtureResult{}, err
-	}
+	answered := r.analyzer.Host(ctx, r.invocation(at))
 	findings := 0
-	if data, err := os.ReadFile(report); err == nil {
-		var written wireReport
-		if json.Unmarshal(data, &written) == nil {
-			findings = len(written.Findings)
-		}
+	var written wireReport
+	if answered.Report != nil && json.Unmarshal(answered.Report, &written) == nil {
+		findings = len(written.Findings)
 	}
 	row := FixtureResult{Fixture: name, Result: Pass, Expectations: []ExpectationResult{}, Unexpected: []Unexpected{}}
-	if message := setupFailureDifference(want, code, stderr, findings); message != "" {
+	if message := setupFailureDifference(want, answered.Code, answered.Stderr, findings); message != "" {
 		row.Result, row.Message = Fail, message
 	}
 	return row, nil

@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { analyzeProject, writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -18,10 +17,7 @@ function findings(files: Readonly<Record<string, string>>): string[] {
     ...files,
   });
   roots.push(root);
-  const { config } = resolve({
-    repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-  });
-  return findingsOf(emitterInputOf(root, config)).map(
+  return hostFindings(root, { document: '{ "target": { "kind": "application" } }' }).map(
     ({ code, symbol, position, message }) =>
       `${code} ${symbol.name} ${String(position.line)}: ${message}`,
   );
@@ -197,7 +193,7 @@ describe("the uses a contextual type makes", () => {
           'import { seed } from "./seed.ts";\n\ninterface Row {\n  label: string;\n  note: string;\n}\nconst row: Row = { label: "a", note: seed };\nconsole.log(row.label);\n',
       }),
     ).toEqual([
-      "DS1301 Row.note 5: type member Row.note is written once and never read, and deleting it with its writes deletes import seed and variable seed too",
+      "DS1301 Row.note 5: type member Row.note is written once and never read, and deleting it with its writes deletes import seed too",
     ]);
   });
 });

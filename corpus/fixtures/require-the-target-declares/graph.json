@@ -1,0 +1,146 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/main.ts#name",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/main.ts#require",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#calledOnlyByDead",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#deadCaller",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#deadCaller",
+        "to": "ts://@example/target/main.ts#calledOnlyByDead",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#name",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#registry",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#require",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#require",
+        "to": "ts://@example/target/main.ts#registry",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#calledOnlyByDead",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#calledOnlyByDead",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#deadCaller",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#deadCaller",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#name",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#name",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#registry",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#registry",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#require",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#require",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/main.ts#require"
+    ],
+    "dead": [
+      "ts://@example/target/main.ts#calledOnlyByDead",
+      "ts://@example/target/main.ts#deadCaller"
+    ]
+  }
+}

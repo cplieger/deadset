@@ -39,5 +39,6 @@
         "linux-amd64"
       ]
     }
-  ]
+  ],
+  "witnesses": [{ "live": "Used", "dead": "Extra", "reason": { "root_class": "main" } }]
 }

@@ -1,0 +1,136 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#point",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#point.X",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#point.X",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#point.Y",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#tag",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#tag.Name",
+        "kind": "runtime",
+        "use": "write",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#point",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#point",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#point.X",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/target#point.X",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#point.X",
+        "code": "DS1301"
+      },
+      {
+        "ref": "go://example.com/target#point.Y",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/target#point.Y",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#point.Y",
+        "code": "DS1301"
+      },
+      {
+        "ref": "go://example.com/target#tag",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#tag",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#tag.Name",
+        "code": "DS1003"
+      },
+      {
+        "ref": "go://example.com/target#tag.Name",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#tag.Name",
+        "code": "DS1301"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": []
+  }
+}

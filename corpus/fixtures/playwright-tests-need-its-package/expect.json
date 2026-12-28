@@ -41,5 +41,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "CheckoutFile", "dead": "Login", "reason": { "root_class": "test-runner" } }
   ]
 }

@@ -69,9 +69,10 @@ func MatrixTests(per []TestClasses) TestClasses {
 // ClassifyTestSupport classifies the target's packages. Support is the largest set
 // of non-main, non-test, unrooted packages carrying test evidence that only test
 // files and members import or reference by resolved name, so an interface call
-// references no implementation. Init functions, blank declarations and tests are no
-// root; a library's package qualifies only under an internal tree. Reached is the
-// same largest set with no evidence needed, less Support.
+// references no implementation. Init functions, blank declarations, tests and
+// what a type error skipped are no root; a library's package qualifies only
+// under an internal tree. Reached is the same largest set with no evidence
+// needed, less Support.
 func ClassifyTestSupport(r *load.Result, symbols []inventory.Symbol, roots []Root, library bool) TestClasses {
 	reached := make(map[load.PackageID]bool)
 	evidenced := make(map[load.PackageID]bool)
@@ -128,7 +129,9 @@ func carriesTestEvidence(p *packages.Package) bool {
 }
 
 // rootedPackages is the key of every package that declares a root of a kind
-// that keeps a package out of test-support code.
+// that keeps a package out of test-support code. A type error's root is none:
+// the references the skipped declaration resolved already count as uses, so the
+// skip alone proves no production use.
 func rootedPackages(symbols []inventory.Symbol, roots []Root) map[load.PackageID]bool {
 	pkgOf := make(map[inventory.SymbolID]load.PackageID, len(symbols))
 	for i := range symbols {
@@ -137,8 +140,9 @@ func rootedPackages(symbols []inventory.Symbol, roots []Root) map[load.PackageID
 	rooted := make(map[load.PackageID]bool)
 	for _, root := range roots {
 		switch root.Kind {
-		case RootInit, RootBlank, RootTest:
+		case RootInit, RootBlank, RootTest, RootTypeError:
 			continue
+		default:
 		}
 		if key, held := pkgOf[root.ID]; held {
 			rooted[key] = true

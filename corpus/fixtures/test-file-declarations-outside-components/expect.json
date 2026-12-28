@@ -92,5 +92,9 @@
       "liveness_relation": "reference-counting",
       "component": { "root": true }
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "formatBoth", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "formatBoth", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

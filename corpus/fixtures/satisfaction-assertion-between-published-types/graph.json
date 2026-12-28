@@ -1,0 +1,173 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/lib#Checker.Check",
+        "to": "go://example.com/lib#Limiter.Check",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/lib#Checker.Check",
+        "to": "go://example.com/lib#quiet.Check",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "uncalled-interface-method"
+      },
+      {
+        "from": "go://example.com/lib#Limiter",
+        "to": "lib.go:19:5",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "go://example.com/lib#Limiter.Check",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/lib#quiet.Check",
+        "to": "go://example.com/lib#quiet",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "lib.go:19:5",
+        "to": "go://example.com/lib#Checker",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "lib.go:19:5",
+        "to": "go://example.com/lib#Limiter",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/lib#Checker",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Checker",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/lib#Checker.Check",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/lib#quiet",
+        "reason": "satisfaction-assertion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/lib#Checker",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Checker",
+        "code": "DS1201"
+      },
+      {
+        "ref": "go://example.com/lib#Checker.Check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Checker.Check",
+        "code": "DS1202"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#Limiter.Check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#quiet",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/lib#quiet",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/lib#quiet.Check",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/lib#quiet.Check",
+        "code": "DS1102"
+      },
+      {
+        "ref": "lib.go:21:5",
+        "code": "DS1203"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/lib",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/lib#quiet"
+    ],
+    "dead": [
+      "lib.go:21:5"
+    ]
+  }
+}

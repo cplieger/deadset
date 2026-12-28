@@ -9,5 +9,8 @@
     { "symbol": "Shown", "report": "none" },
     { "symbol": "Spare", "report": "none" },
     { "symbol": "Named", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "function", "liveness_relation": "reference-counting" }
+  ],
+  "witnesses": [
+    { "live": "Back", "dead": "Named", "reason": { "root_class": "consumer" } }
   ]
 }

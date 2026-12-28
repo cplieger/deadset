@@ -6,6 +6,7 @@ declaration nothing reports, and one directive and one entry that are in effect.
 -- fixture.json --
 {
   "symbols": {
+    "kept": { "file": "target/main.go", "line": 6 },
     "ReasonlessDirective": { "file": "target/main.go", "line": 8 },
     "UnsuppressedByReasonless": { "file": "target/main.go", "line": 9 },
     "DirectiveInEffect": { "file": "target/main.go", "line": 12 },

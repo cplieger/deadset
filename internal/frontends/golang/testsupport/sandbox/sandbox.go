@@ -119,14 +119,6 @@ func Create(path string) (*os.File, error) {
 	return os.Create(path)
 }
 
-// OpenFile is [os.OpenFile] inside a root.
-func OpenFile(path string, flag int, perm fs.FileMode) (*os.File, error) {
-	if err := inside(path, true); err != nil {
-		return nil, err
-	}
-	return os.OpenFile(path, flag, perm)
-}
-
 // WriteGolden is [os.WriteFile] of a golden file inside the module holding the
 // working directory, which a test rewrites only when asked to.
 func WriteGolden(path string, data []byte, perm fs.FileMode) error {

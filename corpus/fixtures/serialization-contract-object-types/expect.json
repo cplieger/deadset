@@ -100,5 +100,8 @@
         "reflective-lookup"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "Stamp.at", "dead": "Stamp.describe", "reason": { "exemption": "serialization-contract" } }
   ]
 }

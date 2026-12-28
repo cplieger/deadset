@@ -14,13 +14,11 @@ The mapping is written against [GitHub's supported-properties table](https://doc
 }
 ```
 
-`$schema` is the OASIS URI of the 2.1.0 errata01 schema, fixed so that two producers write the same value; GitHub accepts any 2.1.0 schema URI. `version` is `2.1.0`. `runs` holds one run per analyzer report. A merged document adds `properties.totals`, the merged report's `totals`, and `properties.withheld`, the withheld line of those totals where one is written, both described below.
+`$schema` is the OASIS URI of the 2.1.0 errata01 schema, fixed so that two producers write the same value; GitHub accepts any 2.1.0 schema URI. `version` is `2.1.0`. `runs` holds one run, the product's, and the log carries no `properties` of its own.
 
 The document is one JSON text as [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259) defines it, encoded as UTF-8 with no byte order mark. This page fixes the document's value and not its bytes: two documents for one report are the same SARIF when they decode to equal JSON values, an object's members compared by name in any order, an array's elements in order and a string after its escapes are read, so a producer writes any escape RFC 8259 permits, U+2028 and U+2029 written raw or as `\u2028` and `\u2029` alike. A product writes the same bytes for the same report on every run.
 
-An analyzer writing its own SARIF produces a log with one run. The orchestrator writing the merged report produces one run per `merged_from` entry, in bytewise order of its `name`, each holding the findings and stale suppressions that report carried, and then one further run when the merged report holds a record that names no analyzer, or when its `merged_from` is empty. That happens for `DS9005`, which the merge emits (`merge.md`, step 5), and for the report of a run that analyzed nothing, as [`languages.json`](../languages.json) states, whose log then holds that one run and no result; the extra run's `tool.driver` is the orchestrator's own name and version, its `automationDetails.id` is `deadset/merge/`, and its `rules` list every live kind in `kinds.json`. The run a merged record belongs to is the one whose `tool.driver.name` equals the record's `analyzer` member, the field `report.schema.json` keeps on each record for the canonical key, and a record with no `analyzer` member, a stale suppression among them, belongs to the extra run. A record whose `analyzer` names no `merged_from` entry is a defect of the document rather than a result to place: the rendering fails, and the product exits with code 3 with the report already written. The `analyzer` member of a merged record is rendered by the run that holds the result and by nothing else.
-
-A run of an input report takes `tool.driver.name` and `tool.driver.version` from that report's `merged_from` entry, and its `automationDetails.id` and its `rules` from the `analyzer.languages` of the input report itself, which the orchestrator holds because it read the report; the merged report's own `analyzer.languages` is the union, which names no one run's language. A run's `totals` are those of the report its tool wrote, so a run describes its own results and an analyzer's run carries the same `totals` in its own log and in a merged one: a run of an input report carries that input report's `totals`, and the merge's own run carries the merged report's. A merged document also carries the merged report's `totals` as the log's own `properties.totals`, which is where a reader finds the counts of the merged report as a whole, `omitted` among them, because the cap applies to the merged report and a merge admits no input that omitted a finding.
+The run holds every finding and then every stale suppression of the report, in the report's order. The report of a run that analyzed nothing, as [`languages.json`](../languages.json) states, renders as that one run holding no result; its `automationDetails.id` is `deadset//` and its `rules` list every live kind in `kinds.json`.
 
 GitHub accepts at most 20 runs per file, 25,000 results per run (it displays the top 5,000) and 10 MB per gzip-compressed file. A configured maximum finding count is how a producer stays under those limits without silently truncating: the JSON report's `totals.omitted` names what the SARIF lacks.
 
@@ -28,15 +26,15 @@ GitHub accepts at most 20 runs per file, 25,000 results per run (it displays the
 
 | Property | Value |
 | --- | --- |
-| `tool.driver.name` | `analyzer.name` from the report, such as `deadset-go` or `deadset-ts`. |
+| `tool.driver.name` | `analyzer.name` from the report, `deadset`. |
 | `tool.driver.version` | `analyzer.version`. |
 | `tool.driver.semanticVersion` | `analyzer.version` again. GitHub prefers `semanticVersion` when both are present and other consumers read `version`. |
 | `tool.driver.rules[]` | One rule per kind, [below](#the-rules). |
-| `automationDetails.id` | `deadset/<language>/`, where `<language>` is the report's `analyzer.languages` entries joined with `+` in bytewise order, so `deadset/go/` for a Go analyzer and `deadset/ts/` for a TypeScript one. GitHub reads the text before the last `/` as the category and the empty remainder as no run identifier, and uses the category to tell one language's alerts from another's on the same commit. |
+| `automationDetails.id` | `deadset/<language>/`, where `<language>` is the report's `analyzer.languages` entries joined with `+` in bytewise order, so `deadset/go/` for a Go run and `deadset/go+ts/` for one over Go and TypeScript. GitHub reads the text before the last `/` as the category and the empty remainder as no run identifier, and uses the category to tell one language's alerts from another's on the same commit. |
 | `columnKind` | The SARIF name of the unit `finding.schema.json` fixes for `position.column`: `utf16CodeUnits` when the schema counts UTF-16 code units, `unicodeCodePoints` when it counts code points. SARIF admits no third value and requires the property on every run that holds a result (section 3.14.27), so the schema's unit is one of these two. GitHub does not read it. It is emitted because an absent `columnKind` defaults to `unicodeCodePoints`, and a producer counting UTF-16 code units would then mislabel every column after a character outside the Basic Multilingual Plane. |
-| `originalUriBaseIds` | `{ "%SRCROOT%": { "description": { "text": "The target root." } } }`, in every run, an analyzer's and the merge's alike, wherever the product ran. The entry declares the base identifier every location uses and deliberately omits `uri`: SARIF section 3.14.14 permits the omission for exactly this case, producing deterministic output with no machine path in it. GitHub does not read it. |
+| `originalUriBaseIds` | `{ "%SRCROOT%": { "description": { "text": "The target root." } } }`, wherever the product ran. The entry declares the base identifier every location uses and deliberately omits `uri`: SARIF section 3.14.14 permits the omission for exactly this case, producing deterministic output with no machine path in it. GitHub does not read it. |
 | `results[]` | One result per finding, then one per stale suppression, [below](#the-results). A run that holds no record carries an empty array. |
-| `properties.totals` | The `totals` object of the report the run's tool wrote, unchanged: in a merged document, an input report's run carries that input report's `totals` and the merge's own run the merged report's. GitHub does not read it. It is the place a reader of the file sees `suppressions_in_effect`, `reasons_recorded`, `omitted` and `withheld`, the counts that describe what this document does not contain. |
+| `properties.totals` | The report's `totals` object, unchanged. GitHub does not read it. It is the place a reader of the file sees `suppressions_in_effect`, `reasons_recorded`, `omitted` and `withheld`, the counts that describe what this document does not contain. |
 | `properties.withheld` | The withheld line [`text-line.md`](text-line.md) defines, rendered from the same `totals`, as a string. Emitted only where a count of `totals.withheld` is not 0, so a run whose minimum withheld nothing carries no such member. GitHub does not read it. It tells a reader of the file in one line how many findings the minimum confidence withheld and the setting that shows them. |
 
 Not emitted on the run: `invocations` (GitHub reads its working directory only to relativize absolute URIs, and every URI here is already relative; the array would otherwise carry the command line and the machine path), `artifacts`, `versionControlProvenance` (the analyzer reads no version control), `taxonomies`, `translations` and `policies`.
@@ -71,7 +69,7 @@ Not emitted on a rule: `helpUri` and `help.markdown` (GitHub shows `help.text` w
 | `locations[]` | Exactly one location, the finding's `position`, [below](#the-location). GitHub reads only the first location of a result; SARIF allows more, and this format never has a second. |
 | `relatedLocations[]` | The positions the finding names beyond its own, [below](#related-locations). Absent when the finding names none. |
 | `partialFingerprints` | The two keys [below](#partial-fingerprints). |
-| `properties` | Every field of the finding this page has not mapped above, under its schema name and with its value unchanged; a merged finding's `analyzer` is mapped by the run that holds the result. At schema version 10.0.0 that is `language`, `symbol`, `reachability_class`, `confidence`, `liveness_relation`, `test_only`, `generated`, `component`, `retained_by`, `configurations`, `consumers_loaded`, `fixability` and `details`. A field the finding omits is absent from the bag, never written as a null or as an empty value. Where the report lists the finding's component under `components`, the bag's `component` carries that entry's `members` as well, under that name, so a result names the members as the finding read with the listing does. GitHub does not read the bag; it serves other SARIF consumers, a codemod and a reader of the file, and it changes nothing about the alert GitHub shows. |
+| `properties` | Every field of the finding this page has not mapped above, under its schema name and with its value unchanged. At schema version 11.0.0 that is `language`, `symbol`, `reachability_class`, `confidence`, `liveness_relation`, `test_only`, `generated`, `component`, `retained_by`, `configurations`, `consumers_loaded`, `fixability` and `details`. A field the finding omits is absent from the bag, never written as a null or as an empty value. Where the report lists the finding's component under `components`, the bag's `component` carries that entry's `members` as well, under that name, so a result names the members as the finding read with the listing does. GitHub does not read the bag; it serves other SARIF consumers, a codemod and a reader of the file, and it changes nothing about the alert GitHub shows. |
 
 Not emitted on a result: `kind` (the default `fail` is right for every result), `rule` (a `ruleId` with a `ruleIndex` locates the descriptor), `fixes` (the report is the interface for an edit, and no product edits source in this version), `codeFlows`, `stacks`, `taxa`, `baselineState`, `rank`, `occurrenceCount`, and `suppressions`, whose omission has [its own section](#the-omitted-suppression).
 
@@ -183,15 +181,14 @@ First, nothing exists to mark. A matched suppression withholds the finding its c
 
 Second, the one consumer this format targets would publish it. GitHub's supported-properties table does not list `suppressions`, its page states that unlisted properties are ignored, and the upload action does not support the property. A result emitted with a `suppressions` entry would appear as an open code-scanning alert, which is the opposite of what an adjudication with a reason is for.
 
-The omission is visible rather than silent. The report's `totals.suppressions_in_effect` and `totals.reasons_recorded` carry the counts, the summary line prints them, and this document carries the same `totals` object under `runs[].properties.totals`, and in a merged document the merged report's under the log's `properties.totals`. A suppression that matched nothing is not omitted: it is a `DS9003` result like any other finding.
+The omission is visible rather than silent. The report's `totals.suppressions_in_effect` and `totals.reasons_recorded` carry the counts, the summary line prints them, and this document carries the same `totals` object under `runs[].properties.totals`. A suppression that matched nothing is not omitted: it is a `DS9003` result like any other finding.
 
 ## What is never emitted
 
 | Not in the document | Why |
 | --- | --- |
 | A suppressed finding, and the `suppressions` property | The section above. |
-| A pending finding | It lives in an edge evaluation, is neither reported nor suppressed, and the run that holds one exits with code 4 to say the report is an input to a merge and not an answer. The SARIF a lone analyzer writes for such a report omits it, the same as the text format, and the exit code carries the warning. |
-| A finding past the configured maximum count | `totals.omitted` in the report and in `runs[].properties.totals` names how many; for a merged report, the log's `properties.totals`. |
+| A finding past the configured maximum count | `totals.omitted` in the report and in `runs[].properties.totals` names how many. |
 | `region.endColumn` | The finding carries no end column; SARIF's default is the end of `endLine`, which is the declaration's extent. |
 | `invocations`, `artifacts`, `versionControlProvenance` | Machine paths and command lines the report's determinism rule keeps out; nothing GitHub needs, since every URI is relative. |
 | `fixes` | The report is the interface for an edit; no product edits source in this version. |
@@ -207,8 +204,6 @@ One row per property this mapping emits, with the row of GitHub's supported-prop
 | `$schema` | sarifLog `$schema`, Required |
 | `version` | sarifLog `version`, Required |
 | `runs[]` | sarifLog `runs[]`, Required |
-| `properties.totals` | none; in a merged document, carries the merged report's totals for a reader of the file |
-| `properties.withheld` | none; in a merged document, the merged report's withheld line for a reader of the file |
 | `runs[].tool.driver` | run `tool.driver`, Required |
 | `runs[].tool.driver.name` | toolComponent `name`, Required |
 | `runs[].tool.driver.version` | toolComponent `version`, Optional; not used when `semanticVersion` is present |
@@ -251,9 +246,9 @@ One row per property this mapping emits, with the row of GitHub's supported-prop
 ## What other documents fix
 
 - [`finding.schema.json`](../finding.schema.json): the finding fields this page maps and the unit of `position.column` that decides `columnKind`.
-- [`report.schema.json`](../report.schema.json): the envelope, `analyzer`, `totals`, the stale-suppression record, the analyzer name kept on each merged record and the `components` listing that carries a component's members.
+- [`report.schema.json`](../report.schema.json): the envelope, `analyzer`, `totals`, the stale-suppression record and the `components` listing that carries a component's members.
 - [`kinds.json`](../kinds.json): every rule's `code`, `name`, `rule`, `precondition`, `default_severity` and `max_class`.
 - `symbol-ref.md`: the reference `deadsetSymbolRef/v1` digests.
-- [`merge.md`](merge.md): the order of results and the `DS9005` finding the merge run carries.
+- [`graph.md`](graph.md): the order of results.
 - [`text-line.md`](text-line.md): the same sequence of findings and stale suppressions, rendered one per line, and the withheld line.
-- [`exit-codes.json`](../exit-codes.json): the code that accompanies a document, including code 4 for a report the merge has not resolved.
+- [`exit-codes.json`](../exit-codes.json): the code that accompanies a document.

@@ -31,6 +31,14 @@
     {
       "symbol": "SolidusEntry",
       "report": "none"
+    },
+    {
+      "symbol": "Resolve",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Resolve", "dead": "spare", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Resolve", "dead": "spare", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

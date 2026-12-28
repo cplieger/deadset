@@ -52,5 +52,8 @@
       "symbol": "GeneratedOnLinux",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "width", "reason": { "root_class": "main" } }
   ]
 }

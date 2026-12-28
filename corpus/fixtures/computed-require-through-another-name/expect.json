@@ -1,6 +1,9 @@
 {
   "name": "computed-require-through-another-name",
   "description": "A require Node's createRequire returns, bound to a name other than require and called with a computed path, loads a file the analysis cannot resolve, so where the configuration declares the roots complete a declaration only dead declarations reference stays probable and the report notes the site, while a call of the target's own function with a computed argument loads nothing.",
+  "rules": [
+    "confidence.26"
+  ],
   "languages": [
     "ts"
   ],

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -153,7 +152,7 @@ func writtenBaseline(c *baselineCase) ([]byte, error) {
 	}
 	var rows []suppress.Recorded
 	for i := range r.Findings {
-		if found := &r.Findings[i]; suppress.Recordable(found) {
+		if found := &r.Findings[i]; recordable(found) {
 			row := suppress.Recorded{Code: found.Code, Symbol: found.Symbol.Ref, Path: found.Position.Path}
 			if !slices.Contains(rows, row) {
 				rows = append(rows, row)
@@ -166,8 +165,17 @@ func writtenBaseline(c *baselineCase) ([]byte, error) {
 	}
 	var written bytes.Buffer
 	provenance := suppress.Provenance{Analyzer: r.Analyzer.Name, Version: r.Analyzer.Version}
-	err = suppress.WriteBaseline(&written, rows, provenance, suppress.OtherRows(entries, string(r.Analyzer.Languages[0])+"://"))
+	err = suppress.WriteBaseline(&written, rows, provenance, suppress.OutOfScope(entries, func(symbol, _ string) bool {
+		return strings.HasPrefix(symbol, string(r.Analyzer.Languages[0])+"://")
+	}))
 	return written.Bytes(), err
+}
+
+// recordable reports whether a round records a row for a reported finding: one
+// whose subject a baseline row can name, as kinds.json's remedies state.
+func recordable(found *report.Finding) bool {
+	subject, _ := vocab.SubjectOf(found.Symbol.Kind)
+	return subject.Names("baseline")
 }
 
 // baselineReproductionProblems computes one case's outcome and compares it with its own.
@@ -247,8 +255,10 @@ func TestBaselineReproductionRefuses(t *testing.T) {
 		{name: "a_kept_row_given_a_member_it_left_out", dir: "other-scheme-rows-kept", file: "expected.json", old: `"symbol": "ts://@example/app/src/panel.ts#Panel.size",`, replacement: `"symbol": "ts://@example/app/src/panel.ts#Panel.size",
       "path": "src/panel.ts",`},
 		{name: "the_round_read_as_the_other_language", dir: "one-document-written-by-typescript", file: "report.json", old: `"ts"
-    ],`, replacement: `"go"
-    ],`},
+    ]
+  },`, replacement: `"go"
+    ]
+  },`},
 		{name: "an_unreadable_row_written_over", dir: "other-scheme-row-unreadable", file: "existing.json", old: `,
       "note": "kept by hand"`, replacement: ""},
 		{name: "a_document_with_no_baseline_written_over", dir: "existing-document-not-a-baseline", file: "existing.json", old: `"Rows go here."`, replacement: `"Rows go here.",
@@ -408,7 +418,7 @@ func baselineFamily() vectorFamily {
 		},
 		render: func(t *testing.T, dir string) (string, []byte, bool) {
 			t.Helper()
-			c, err := loadBaselineCase(os.DirFS("."), dir)
+			c, err := loadBaselineCase(contract.Vectors(), dir)
 			if err != nil {
 				t.Fatalf("loadBaselineCase(%s): %v", dir, err)
 			}

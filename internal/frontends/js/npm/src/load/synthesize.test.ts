@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ModuleKind, ModuleResolutionKind } from "@typescript/native/sync";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { TSCONFIG } from "../../__test-helpers__/projects.ts";
 import { FailureExit } from "../failure.ts";
 import { resolve } from "../resolve.ts";

@@ -11,13 +11,12 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
@@ -28,8 +27,6 @@ import (
 
 // Request is what a verb asks one analysis for, with the flags already resolved.
 type Request struct {
-	Provenance config.Provenance
-
 	// RunDir is the absolute directory the run was invoked from, which every path
 	// a report names is relative to.
 	RunDir string
@@ -50,9 +47,7 @@ type Loaded struct {
 	// Topology is what every configuration loaded, read once.
 	Topology *load.Topology
 
-	// Graph is the merged matrix as one graph over every configuration.
-	Graph  *liveness.Graph
-	Merged *liveness.Merged
+	Merged *matrix.Merged
 	Refs   map[inventory.SymbolID]string
 
 	// Root is the target root every position is rendered against, and Identity
@@ -68,7 +63,6 @@ type Loaded struct {
 	// Declared is the consumers the scope declared.
 	Declared       []scope.Module
 	TestFileRules  []inventory.TestFileRule
-	Unmatched      []roots.Unmatched
 	TypeErrorSkips []roots.TypeErrorSkip
 
 	// Unbuilt is every derived configuration the target does not build, which the
@@ -146,7 +140,7 @@ func loadStage(ctx context.Context, req *Request) (*Loaded, error) {
 	if err != nil {
 		return nil, err
 	}
-	merged, err := liveness.Merge(passes, tests)
+	merged, err := matrix.Merge(passes, tests)
 	if err != nil {
 		return nil, err
 	}
@@ -155,8 +149,6 @@ func loadStage(ctx context.Context, req *Request) (*Loaded, error) {
 	for i := range merged.Symbols {
 		l.Refs[merged.Symbols[i].ID] = merged.Symbols[i].Ref
 	}
-	l.Graph = liveness.Of(&merged)
-	l.Unmatched = merged.UnmatchedEverywhere()
 	return l, nil
 }
 
@@ -174,12 +166,11 @@ func (l *Loaded) Identifiers() []string {
 // the matrix's test classes the reference pass read. A derived matrix checks a file
 // against the configurations that compile it elsewhere, which elsewhere holds per
 // configuration and a declared matrix leaves nil.
-func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]liveness.Configured, roots.TestClasses, error) {
+func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]matrix.Configured, roots.TestClasses, error) {
 	options := roots.RootOptions{
-		Patterns:     l.req.Config.Roots.Patterns,
 		PublishedAPI: l.req.Config.Target.Kind == report.TargetKindLibrary,
 	}
-	passes := make([]liveness.Configured, l.loads.Len())
+	passes := make([]matrix.Configured, l.loads.Len())
 	classes := make([]roots.TestClasses, l.loads.Len())
 	for i := range passes {
 		one, err := l.loads.At(i)
@@ -212,9 +203,9 @@ func (l *Loaded) enumerate(elsewhere []map[load.PackageID]bool) ([]liveness.Conf
 // rootsOf runs the passes over one loaded configuration that come before the
 // matrix's test classes: the roots, and the configuration's own test classes, which
 // read the roots.
-func rootsOf(one *findings.Configured, options roots.RootOptions) (liveness.Configured, roots.TestClasses) {
-	found, unmatched := roots.Roots(one.Result, one.Resolve, one.Symbols, options)
-	return liveness.Configured{Symbols: one.Symbols, Roots: found, Unmatched: unmatched, Interfaces: one.Facts.Interfaces()},
+func rootsOf(one *findings.Configured, options roots.RootOptions) (matrix.Configured, roots.TestClasses) {
+	found := roots.Roots(one.Result, one.Resolve, one.Symbols, options)
+	return matrix.Configured{Symbols: one.Symbols, Roots: found, Interfaces: one.Facts.Interfaces()},
 		roots.ClassifyTestSupport(one.Result, one.Symbols, found, options.PublishedAPI)
 }
 

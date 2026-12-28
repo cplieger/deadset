@@ -1,0 +1,50 @@
+The same variable with no record. Both declarations are reported as dead. The
+baseline write records both, and since those rows keep both declarations live,
+the variable's write-only finding too, so the readback reports nothing.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#store certain main.go:5",
+   "DS1002 go://example.com/app#value certain main.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1002 go://example.com/app#value main.go",
+  "DS1002 go://example.com/app#store main.go",
+  "DS1301 go://example.com/app#value main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func store() { value = 1 }
+
+func main() {}

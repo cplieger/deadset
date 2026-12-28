@@ -644,6 +644,7 @@ func (w *calleeWalk) selected(e *ast.SelectorExpr) []written {
 			callee.Shift = 1
 		case types.MethodVal:
 			callee.Recv = e.X
+		default:
 		}
 	}
 	return []written{{callee: callee}}

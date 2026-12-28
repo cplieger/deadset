@@ -1,11 +1,10 @@
 {
-  "schema_version": "10.0.0",
-  "contract_version": "8.1.0",
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
   "analyzer": {
     "name": "deadset-go",
     "version": "1.0.0",
-    "languages": ["go"],
-    "schema_versions_accepted": ["10.0.0"]
+    "languages": ["go"]
   },
   "target": { "kind": "library", "root": "src/app", "identity": "example.com/app" },
   "configurations": [
@@ -100,9 +99,7 @@
       "details": { "overlap": ["revive unused-parameter", "gopls unusedparams", "unparam"] }
     }
   ],
-  "edge_evaluations": [],
   "stale_suppressions": [],
-  "declared_gaps": [],
   "excluded_by_cgo": [],
   "test_file_rules": [{ "rule": "go-test-suffix", "matched": 61 }],
   "type_error_skips": [],
@@ -116,7 +113,6 @@
     "suppressions_in_effect": 0,
     "reasons_recorded": 0,
     "stale_suppressions": 0,
-    "pending": 0,
     "omitted": 0,
     "withheld": {
       "certain": 0,

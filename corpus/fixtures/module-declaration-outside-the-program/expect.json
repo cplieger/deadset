@@ -23,5 +23,8 @@
       "symbol": "PngModule",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "PngModule", "dead": "SvgModule", "reason": { "root_class": "manifest-entry" } }
   ]
 }

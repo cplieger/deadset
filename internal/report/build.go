@@ -23,8 +23,6 @@ type Input struct {
 
 	Findings          []Finding
 	StaleSuppressions []StaleSuppression
-	EdgeEvaluations   []EdgeEvaluation
-	DeclaredGaps      []DeclaredGap
 	ExcludedByCgo     []string
 	TestFileRules     []TestFileRule
 	TypeErrorSkips    []TypeErrorSkip
@@ -40,8 +38,8 @@ type Input struct {
 
 // Build assembles the report of one analysis at the schema and Contract
 // versions this module states: every array in canonical order and none nil,
-// the consumer roles and count, the components listing over the findings and
-// then the edge evaluations' findings, and every total. It refuses a
+// the consumer roles and count, the components listing over the findings, and
+// every total. It refuses a
 // configuration named as built and as not built, the one rule between two
 // arrays a reader of the report could not otherwise tell is broken; [Encode]
 // refuses the rest of what the schemas refuse.
@@ -49,7 +47,7 @@ func Build(in *Input) (*Report, error) {
 	for i := range in.ConfigurationsNotBuilt {
 		dropped := in.ConfigurationsNotBuilt[i].ID
 		if slices.ContainsFunc(in.Configurations, func(c Configuration) bool { return c.ID == dropped }) {
-			return nil, fmt.Errorf("%w: the configuration %s is named as built and as not built", ErrInvalid, dropped)
+			return nil, fmt.Errorf("%w: the configuration %s is named as built and as not built", errInvalid, dropped)
 		}
 	}
 	r := &Report{
@@ -65,9 +63,7 @@ func Build(in *Input) (*Report, error) {
 		},
 		ConfigurationsNotBuilt: listed(in.ConfigurationsNotBuilt),
 		Findings:               listed(in.Findings),
-		EdgeEvaluations:        listed(in.EdgeEvaluations),
 		StaleSuppressions:      listed(in.StaleSuppressions),
-		DeclaredGaps:           listed(in.DeclaredGaps),
 		ExcludedByCgo:          listed(in.ExcludedByCgo),
 		TestFileRules:          listed(in.TestFileRules),
 		TypeErrorSkips:         listed(in.TypeErrorSkips),
@@ -75,26 +71,20 @@ func Build(in *Input) (*Report, error) {
 		UnansweredQuestions:    listed(in.UnansweredQuestions),
 		ConventionsApplied:     listed(in.ConventionsApplied),
 	}
-	r.Analyzer.SchemaVersionsAccepted = vocab.SchemaVersions()
 	for i := range r.Consumers.Loaded {
 		r.Consumers.Loaded[i].Role = consumerRole
 	}
 	for i := range r.Consumers.Unavailable {
 		r.Consumers.Unavailable[i].Role = consumerRole
 	}
-	Order(r)
+	order(r)
 	if in.Members != nil {
 		r.Components = r.listing(in.Members)
 	}
-	Recount(r)
+	recount(r)
 	r.Totals.SuppressionsInEffect = in.SuppressionsInEffect
 	r.Totals.ReasonsRecorded = in.ReasonsRecorded
 	r.Totals.Withheld = in.Withheld
-	for i := range r.EdgeEvaluations {
-		if r.EdgeEvaluations[i].State == StateDead {
-			r.Totals.Pending++
-		}
-	}
 	return r, nil
 }
 
@@ -110,10 +100,10 @@ func listed[T any](items []T) []T {
 	return slices.Clone(items)
 }
 
-// Recount sets the counts of r's totals its records decide: the findings, the
+// recount sets the counts of r's totals its records decide: the findings, the
 // findings per severity, the deletable lines of every root component a
 // finding names counted once per component, and the stale suppressions.
-func Recount(r *Report) {
+func recount(r *Report) {
 	r.Totals.Findings = len(r.Findings)
 	r.Totals.BySeverity = BySeverity{}
 	r.Totals.DeletableLines = 0
@@ -145,7 +135,7 @@ func BySize(findings []Finding) []Finding {
 		return cmp.Or(
 			cmp.Compare(b.Component.DeletableLines, a.Component.DeletableLines),
 			cmp.Compare(b.Symbol.SizeLines, a.Symbol.SizeLines),
-			CompareFindings(&a, &b),
+			compareFindings(&a, &b),
 		)
 	})
 	return held
@@ -165,7 +155,7 @@ func Cap(r *Report, most int, bySize bool) {
 		kept = BySize(kept)
 	}
 	kept = slices.Clone(kept[:most])
-	SortTotal(kept, CompareFindings)
+	sortTotal(kept, compareFindings)
 	r.Totals.Omitted += len(r.Findings) - most
 	r.Findings = kept
 	if r.Components != nil {

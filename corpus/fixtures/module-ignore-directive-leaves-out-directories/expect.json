@@ -15,5 +15,8 @@
     { "symbol": "Asset", "report": "none" },
     { "symbol": "Helper", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "method", "liveness_relation": "reference-counting" },
     { "symbol": "Legacy", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "method", "liveness_relation": "reference-counting" }
+  ],
+  "witnesses": [
+    { "live": "Wired", "dead": "Helper", "reason": { "root_class": "consumer" } }
   ]
 }

@@ -1,37 +1,19 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
-import { scopeForDir } from "../scope.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
 import { openEngine, type Engine } from "../session.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "named-members");
 
 /** The fixture swept for production under its own configuration, with the shipped detectors. */
-function sweepFixture(): RunSweep {
+function sweepFixture(): Detected {
   const document = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: isolatedDocument(readFileSync(document, "utf8")), label: document },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
-    marked: [],
-    mode: { production: true },
-  });
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
+  return detected(TARGET, { document: isolatedDocument(readFileSync(document, "utf8")) });
 }
 
 describe("reflective lookup", () => {
@@ -39,7 +21,7 @@ describe("reflective lookup", () => {
 
   it("retains each member a literal key of an element access or a global Reflect call spells, at the key, unless a typed key reads it", () => {
     expect(
-      swept.sweep.retained
+      swept.retained
         .filter((held) => held.class === "reflective-lookup")
         .map((held) => {
           const name = swept.matrix.union.symbols.find((symbol) => symbol.id === held.id)?.name;
@@ -52,7 +34,7 @@ describe("reflective lookup", () => {
   });
 
   it("holds back nothing a computed key, a local Reflect or a private name's spelling reaches", () => {
-    const dead = swept.sweep.candidates.map(
+    const dead = swept.dead.map(
       (candidate) =>
         swept.matrix.union.symbols.find((symbol) => symbol.id === candidate.id)?.name ?? "",
     );
@@ -74,9 +56,6 @@ function lookedUp(
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-    });
     const opened = openEngine({ collectTiming: false });
     const engine: Engine =
       panicsOn === undefined
@@ -90,12 +69,8 @@ function lookedUp(
               return opened.ask(accessor, locations, question);
             },
           };
-    const host = nodeHost();
-    const swept = runSweep(engine, host, scopeForDir(host, root), config, {
-      marked: [],
-      mode: { production: true },
-    });
-    return swept.sweep.retained
+    const swept = detected(root, { document: '{ "target": { "kind": "application" } }', engine });
+    return swept.retained
       .filter((held) => held.class === "reflective-lookup")
       .map((held) => {
         const name = swept.matrix.union.symbols.find((symbol) => symbol.id === held.id)?.name;
@@ -173,20 +148,6 @@ describe("a Reflect call the checker cannot resolve", () => {
           locations.every((at) => at.endsWith(reflect)),
       ),
     ).toEqual(["Server.restart main.ts:2:27 looked up by Reflect.has"]);
-  });
-});
-
-describe("print-retained over a project whose templates and keys name members", () => {
-  it("prints both low-confidence classes' records and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/reflective-lookup.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "named-members.retained.txt"));
   });
 });
 

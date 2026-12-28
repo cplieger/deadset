@@ -23,7 +23,7 @@
     {
       "symbol": "ClientFile",
       "report": "DS1602",
-      "confidence": "certain",
+      "confidence": "possible",
       "reachability_class": "certain",
       "symbol_kind": "file"
     },
@@ -35,5 +35,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Run", "dead": "Fetch", "reason": { "root_class": "main" } }
   ]
 }

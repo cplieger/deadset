@@ -1,0 +1,113 @@
+A struct whose values reflect.DeepEqual compares, with an ignore entry for one
+of its fields. DeepEqual reads its operands' fields where no reference
+shows it, so no finding is reported and the pair.a entry is dormant, not stale.
+The report finds ledger.note, and readback suppresses it through the baseline.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#ledger.note certain main.go:29"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1301 go://example.com/app#ledger.note main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "description": "seed",
+ "ignore": [
+  {
+   "code": "DS1301",
+   "symbol": "go://example.com/app#pair.a",
+   "path": "main.go",
+   "reason": "kept on purpose"
+  }
+ ]
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+)
+
+type pair struct {
+	a []int
+	b []string
+}
+
+type answer struct {
+	ID string `json:"id"`
+}
+
+type alternate struct {
+	Body struct {
+		ID string
+	}
+}
+
+type made struct {
+	ID string `json:"id"`
+}
+
+type ledger struct {
+	note string
+}
+
+func load(n int) pair { return pair{a: []int{n}, b: []string{"x"}} }
+
+func reply(id string) (answer, error) { return answer{ID: id}, nil }
+
+var routes = map[string]func(string) (any, error){
+	"get": func(id string) (any, error) { return reply(id) },
+}
+
+func build() (out any) {
+	out = made{ID: "m"}
+	return
+}
+
+func keep(l *ledger) { l.note = "kept" }
+
+func main() {
+	before, now := load(1), load(len(os.Args))
+	_ = json.NewEncoder(os.Stdout).Encode(reflect.DeepEqual(before, now))
+	out, _ := routes["get"](os.Args[0])
+	_ = json.NewEncoder(os.Stdout).Encode(out)
+	f := func() any {
+		var v alternate
+		v.Body.ID = "alternate"
+		return v.Body
+	}
+	_, _ = json.Marshal(f())
+	_, _ = json.Marshal(build())
+	keep(&ledger{})
+}

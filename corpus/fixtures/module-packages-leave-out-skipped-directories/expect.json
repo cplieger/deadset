@@ -15,5 +15,8 @@
     { "symbol": "Cached", "report": "none" },
     { "symbol": "Underscored", "report": "none" },
     { "symbol": "Fixture", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "Used", "dead": "Unused", "reason": { "root_class": "main" } }
   ]
 }

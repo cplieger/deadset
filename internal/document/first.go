@@ -1,6 +1,7 @@
 package document
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -13,11 +14,15 @@ import (
 // or of several, the one declaring the most of an object's members, then the
 // fewest. Where two remain, the refusal is the oneOf's own.
 func (s *Schema) FirstRefusal(v any) *Error {
-	return s.root.first(v, "")
+	refused := s.root.first(v, &place{})
+	if refused != nil {
+		refused.render()
+	}
+	return refused
 }
 
 // first is [Schema.FirstRefusal] of the value v at the place at.
-func (n *node) first(v any, at string) *Error {
+func (n *node) first(v any, at *place) *Error {
 	var found []Error
 	n.check(v, at, &found)
 	if len(found) == 0 {
@@ -33,11 +38,11 @@ func (n *node) first(v any, at string) *Error {
 		return &first
 	}
 	held := v
-	for _, segment := range segments(strings.TrimPrefix(first.Pointer, at)) {
-		held = valueAt(held, segment)
+	for _, s := range first.at.steps[len(at.steps):] {
+		held = s.of(held)
 	}
 	if alternative := closest(first.oneOf.oneOf, held); alternative != nil {
-		if inner := alternative.first(held, first.Pointer); inner != nil {
+		if inner := alternative.first(held, first.at.here()); inner != nil {
 			return inner
 		}
 	}
@@ -46,10 +51,10 @@ func (n *node) first(v any, at string) *Error {
 
 // before reports whether a reader fixes a before b.
 func before(a, b *Error) bool {
-	if a.Pointer == b.Pointer {
+	if slices.Equal(a.at.steps, b.at.steps) {
 		return rank(a) < rank(b)
 	}
-	return strings.HasPrefix(b.Pointer, a.Pointer+"/")
+	return len(a.at.steps) < len(b.at.steps) && slices.Equal(a.at.steps, b.at.steps[:len(a.at.steps)])
 }
 
 // rank orders the refusals of one place: an undeclared member, a missing one,
@@ -79,13 +84,28 @@ func (n *node) applied(v any) []*node {
 		return held
 	}
 	branch := n.elseNode
-	if n.ifNode.matches(v, "") {
+	if n.ifNode.matches(v, &place{}) {
 		branch = n.thenNode
 	}
 	if branch != nil {
 		held = append(held, branch.applied(v)...)
 	}
 	return held
+}
+
+// of is the value the step names inside v, or nil.
+func (s step) of(v any) any {
+	switch held := v.(type) {
+	case map[string]any:
+		if s.index < 0 {
+			return held[s.name]
+		}
+	case []any:
+		if s.index >= 0 && s.index < len(held) {
+			return held[s.index]
+		}
+	}
+	return nil
 }
 
 // valueAt is the value one JSON Pointer segment names inside v, or nil.

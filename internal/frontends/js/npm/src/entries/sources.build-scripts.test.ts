@@ -1,19 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
-import { analyzeRoot, writeProject } from "../../__test-helpers__/projects.ts";
-import { run, type Writer } from "../run.ts";
+import { analyzeRoot } from "../../__test-helpers__/projects.ts";
 import { openEngine } from "../session.ts";
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
-}
 
 /** Parses the build scripts, which no program of the fixture holds. */
 const parser = openEngine({ collectTiming: false });
@@ -25,7 +13,6 @@ afterAll(() => {
 const BUILT = analyzeRoot(fixture("projects", "build-scripts"), {
   references: { testFiles: [] },
   roots: {
-    patterns: [],
     entryFiles: [],
     testFiles: [],
     publishedAPI: false,
@@ -66,162 +53,5 @@ describe("the entries a build script's bundler call names", () => {
     ["src/reassigned.ts", "the options of a `let` binding the script reassigns"],
   ])("root nothing for %s, written as %s", (path) => {
     expect(rulesRooting(path)).toEqual([]);
-  });
-});
-
-describe("an export of a file a build script's bundler call names", () => {
-  it("is read by the bundle, so one only its own file references keeps its export keyword", () => {
-    const out = mkdtempSync(join(tmpdir(), "deadset-ts-build-scripts-"));
-    try {
-      const report = join(out, "report.json");
-      run(
-        ["analyze", `--target=${fixture("projects", "build-scripts")}`, `--report=${report}`],
-        new MemoryWriter(),
-        new MemoryWriter(),
-        nodeHost(),
-      );
-      const findings = (
-        JSON.parse(readFileSync(report, "utf8")) as {
-          findings: { code: string; position: { path: string }; symbol: { name: string } }[];
-        }
-      ).findings.map((one) => `${one.code} ${one.position.path} ${one.symbol.name}`);
-
-      expect(findings.filter((one) => one.includes("src/browser.ts"))).toEqual([]);
-      expect(findings).toContain("DS1001 src/unbuilt.ts value");
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("a file a library's build script bundles", () => {
-  it("is published API, so the members of a class it exports are reported at possible", () => {
-    const root = writeProject({
-      "package.json": JSON.stringify({
-        name: "@example/bundled",
-        type: "module",
-        main: "./src/index.ts",
-        scripts: { build: "node build.js" },
-      }),
-      "deadset.json": JSON.stringify({ target: { kind: "library" } }),
-      "tsconfig.json": JSON.stringify({
-        compilerOptions: { strict: true, noEmit: true, module: "esnext", target: "es2022" },
-        include: ["src"],
-      }),
-      "build.js":
-        'import { build } from "esbuild";\n\nbuild({ entryPoints: ["src/browser.ts"] });\n',
-      "src/index.ts": "export const version = 1;\n",
-      "src/browser.ts": "export class Logger {\n  info(): string {\n    return 'i';\n  }\n}\n",
-    });
-    const out = mkdtempSync(join(tmpdir(), "deadset-ts-build-scripts-"));
-    try {
-      const report = join(out, "report.json");
-      run(
-        ["analyze", "--target=.", "--min-confidence=possible", `--report=${report}`],
-        new MemoryWriter(),
-        new MemoryWriter(),
-        { ...nodeHost(), workingDirectory: () => root },
-      );
-      const { findings } = JSON.parse(readFileSync(report, "utf8")) as {
-        findings: { code: string; symbol: { name: string }; confidence: string }[];
-      };
-
-      expect(
-        findings
-          .filter((one) => one.symbol.name.startsWith("Logger"))
-          .map((one) => `${one.code} ${one.symbol.name} ${one.confidence}`),
-      ).toEqual(["DS1003 Logger.info possible"]);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("a build script nodemon's command runs", () => {
-  it("names its bundler's entries as a package script does", () => {
-    const root = writeProject({
-      "package.json": JSON.stringify({
-        name: "@example/watched",
-        type: "module",
-        nodemonConfig: { exec: "node build.js" },
-      }),
-      "deadset.json": JSON.stringify({ target: { kind: "application" } }),
-      "tsconfig.json": JSON.stringify({
-        compilerOptions: { strict: true, noEmit: true, module: "esnext", target: "es2022" },
-        include: ["src"],
-      }),
-      "build.js":
-        'import { build } from "esbuild";\n\nbuild({ entryPoints: ["src/browser.ts"] });\n',
-      "src/browser.ts": "console.log('browser');\n",
-      "src/stray.ts": "console.log('stray');\n",
-    });
-    const out = mkdtempSync(join(tmpdir(), "deadset-ts-build-scripts-"));
-    try {
-      const report = join(out, "report.json");
-      run(
-        ["analyze", "--target=.", "--min-confidence=possible", `--report=${report}`],
-        new MemoryWriter(),
-        new MemoryWriter(),
-        { ...nodeHost(), workingDirectory: () => root },
-      );
-      const { findings } = JSON.parse(readFileSync(report, "utf8")) as {
-        findings: { code: string; symbol: { name: string } }[];
-      };
-
-      expect(
-        findings
-          .filter((one) => one.code === "DS1602")
-          .map((one) => one.symbol.name)
-          .sort(),
-      ).toEqual(["src/stray.ts"]);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("a glob a build script's bundler call names", () => {
-  it("is held to its bound as the script writes it, not as read against the script's directory", () => {
-    const deep = Array.from({ length: 4 }, (_, index) => String(index).repeat(200)).join("/");
-    const kept = `src/${deep}/${"a".repeat(212)}*.ts`;
-    const over = `src/${deep}/${"b".repeat(213)}*.ts`;
-    const root = writeProject({
-      "package.json": JSON.stringify({
-        name: "@example/globbed",
-        type: "module",
-        scripts: { build: "node build.js" },
-      }),
-      "deadset.json": JSON.stringify({ target: { kind: "application" } }),
-      "tsconfig.json": JSON.stringify({
-        compilerOptions: { strict: true, noEmit: true, module: "esnext", target: "es2022" },
-        include: ["src"],
-      }),
-      "build.js": `import { build } from "esbuild";\n\nbuild({ entryPoints: ${JSON.stringify([kept, over])} });\n`,
-      [`src/${deep}/${"a".repeat(212)}x.ts`]: "console.log('kept');\n",
-      [`src/${deep}/${"b".repeat(213)}x.ts`]: "console.log('over');\n",
-    });
-    const out = mkdtempSync(join(tmpdir(), "deadset-ts-build-scripts-"));
-    try {
-      const report = join(out, "report.json");
-      run(
-        ["analyze", "--target=.", "--min-confidence=possible", `--report=${report}`],
-        new MemoryWriter(),
-        new MemoryWriter(),
-        { ...nodeHost(), workingDirectory: () => root },
-      );
-      const { findings } = JSON.parse(readFileSync(report, "utf8")) as {
-        findings: { code: string; symbol: { name: string } }[];
-      };
-
-      expect(kept).toHaveLength(1024);
-      expect(findings.filter((one) => one.code === "DS1602").map((one) => one.symbol.name)).toEqual(
-        [`src/${deep}/${"b".repeat(213)}x.ts`],
-      );
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });

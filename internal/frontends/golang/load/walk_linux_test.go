@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
@@ -198,7 +197,7 @@ func (tc entryRow) discovers(t *testing.T) {
 	switch {
 	case tc.failure != "":
 		class := cmp.Or(tc.class, vocab.SetupNoProgram)
-		if got := failure.Of(err); err == nil || got[0].Class != class || !strings.Contains(got[0].Detail, tc.failure) || strings.Contains(got[0].Detail, root) {
+		if got := failuresOf(err); err == nil || got[0].Class != class || !strings.Contains(got[0].Detail, tc.failure) || strings.Contains(got[0].Detail, root) {
 			t.Errorf("Discover(a tree holding %s) = %v, want the %s failure holding %q and naming every path relative to the root", tc.name, err, class, tc.failure)
 		}
 		return

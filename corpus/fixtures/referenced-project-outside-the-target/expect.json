@@ -17,6 +17,13 @@
     {
       "symbol": "unusedShared",
       "report": "none"
+    },
+    {
+      "symbol": "label",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "label", "dead": "orphan", "reason": { "root_class": "manifest-entry" } }
   ]
 }

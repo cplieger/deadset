@@ -112,7 +112,7 @@ func TestTheLoadFailsBeforeADependencyAnswerWhereAnImportResolvesToNoModule(t *t
 				t.Fatalf("Setup: scope.ForDir(%s): %v", dir, err)
 			}
 
-			_, err = load.Load(t.Context(), testsupport.Topology(t.Context(), t, doc), &load.Configuration{
+			_, err = load.NewMatrix(testsupport.Topology(t.Context(), t, doc)).Load(t.Context(), &load.Configuration{
 				ID: fixtureOS + "-" + fixtureArch, OS: fixtureOS, Arch: fixtureArch,
 			})
 			setup, isSetup := errors.AsType[*failure.Error](err)

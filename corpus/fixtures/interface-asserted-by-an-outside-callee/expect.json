@@ -28,5 +28,8 @@
       "reachability_class": "certain",
       "symbol_kind": "field"
     }
+  ],
+  "witnesses": [
+    { "live": "BodyClose", "dead": "PlainClose", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

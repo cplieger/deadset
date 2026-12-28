@@ -3,11 +3,8 @@ import { join } from "node:path";
 import { isCallExpression, type CallExpression, type Node } from "@typescript/native/ast";
 import type { Checker, Type } from "@typescript/native/sync";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
+import { detected } from "../../__test-helpers__/detected.ts";
 import { openEngine } from "../session.ts";
 
 /** How the callee declares the parameter the class reaches. */
@@ -511,26 +508,15 @@ function violations(cases: readonly Case[]): readonly string[] {
   );
   const root = writeProject(files);
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
+    const swept = detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: ["main.ts"] },
+      }),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      { marked: [], mode: { production: true } },
-    );
     const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
     const held = new Set(
-      swept.sweep.retained
+      swept.retained
         .filter((one) => one.class === "serialization-contract" && !one.detail.startsWith("open: "))
         .map((one) => names.get(one.id) ?? one.id),
     );
@@ -685,26 +671,15 @@ function mappedViolations(): readonly string[] {
   );
   const root = writeProject(files);
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
+    const swept = detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: ["main.ts"] },
+      }),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      { marked: [], mode: { production: true } },
-    );
     const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
     const held = new Set(
-      swept.sweep.retained
+      swept.retained
         .filter((one) => one.class === "serialization-contract" && !one.detail.startsWith("open: "))
         .map((one) => names.get(one.id) ?? one.id),
     );

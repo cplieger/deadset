@@ -115,7 +115,6 @@ import {
   type Symbol as TSSymbol,
   type Type,
 } from "@typescript/native/sync";
-import type { FindingPosition } from "./finding.ts";
 import {
   exportsLocally,
   implicitReads,
@@ -123,7 +122,7 @@ import {
   type JsxOptions,
 } from "./import-bindings.ts";
 import { displayName, isParameterProperty, nodeKey, type Inventory } from "./inventory.ts";
-import { positionKey, renderPosition, startLine } from "./position.ts";
+import { positionKey, renderPosition, startLine, type SpanPosition } from "./position.ts";
 import { publishedAPI } from "./roots/published-reach.ts";
 import { sourceFilesOf } from "./source-files.ts";
 import { importRef } from "./ref.ts";
@@ -145,7 +144,7 @@ export interface PartFact {
   readonly kind: PartKind;
   /** The part's display name, as {@link displayName} spells source text: an identifier, or the text of a case. */
   readonly name: string;
-  readonly position: FindingPosition;
+  readonly position: SpanPosition;
   /** Where the part is a parameter's name, what a function used as a value decides it by. */
   readonly parameter?: ParameterPlace;
   /** Where the part is a result, whether its type has a `then` member, as a promise does. */
@@ -198,7 +197,7 @@ interface SignatureFact {
 export interface ImportFact {
   readonly ref: string;
   readonly name: string;
-  readonly position: FindingPosition;
+  readonly position: SpanPosition;
   readonly used: boolean;
   /** The lines a directive binds it on: its statement's first line and its name's. */
   readonly lines: readonly number[];
@@ -234,7 +233,7 @@ const NO_VALUE: ReadonlySet<string> = new Set([
 ]);
 
 /** The rendered position of one node, from its first token to its last line. */
-function spanOf(file: SourceFile, root: string, node: Node): FindingPosition {
+function spanOf(file: SourceFile, root: string, node: Node): SpanPosition {
   const start = renderPosition(file, root, node.getStart());
   const endLine = file.getLineAndCharacterOfPosition(node.end).line + 1;
   return { ...start, endLine };
@@ -2685,6 +2684,11 @@ export interface IntraFunctionFacts {
    * discards the call's value, with at least one such call.
    */
   readonly discardedEverywhere: ReadonlySet<string>;
+  /**
+   * What each call of the loaded program does with its callee's results, by the position
+   * of the reference naming the callee: reads them, or drops every one.
+   */
+  readonly calls: ReadonlyMap<string, "call" | "discard-result">;
 }
 
 /**
@@ -2784,6 +2788,15 @@ export function intraFunctionFacts(
       .filter(([id, all]) => all && !valued.has(id) && !sequenced.has(id))
       .map(([id]) => id),
   );
+  const callUses = new Map<string, "call" | "discard-result">();
+  for (const reference of references) {
+    const at = positionKey(reference.position);
+    const call = reference.consumer === undefined ? calls.get(at) : undefined;
+    if (call !== undefined && reference.use !== "decorator" && reference.use !== "evaluation") {
+      const drops = call === "discarded" || (call === "awaited" && !sequenced.has(reference.to));
+      callUses.set(at, drops ? "discard-result" : "call");
+    }
+  }
   return {
     parts,
     imports: [...imports.values()],
@@ -2791,5 +2804,6 @@ export function intraFunctionFacts(
     free,
     freeButValued,
     discardedEverywhere,
+    calls: callUses,
   };
 }

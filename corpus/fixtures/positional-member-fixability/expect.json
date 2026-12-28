@@ -105,5 +105,8 @@
     { "symbol": "qb", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "qc", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "qd", "report": "none", "retained_by": ["enum-group"] }
+  ],
+  "witnesses": [
+    { "live": "base", "dead": "phaseIdle", "reason": { "exemption": "enum-group" } }
   ]
 }

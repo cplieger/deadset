@@ -62,7 +62,7 @@ Keys this analyzer reads nothing from. It validates each one and prints it in th
 | Key | Type | Default | What it is |
 | --- | --- | --- | --- |
 | `contract_version` | semantic version | this analyzer's contract version | The contract version a configuration is written against. An absent key means this analyzer's own |
-| `analysis.languages` | array of `go`, `ts`, `proto` | `[]` | The orchestrator's: the languages in scope. An empty array means the orchestrator detects them from the target tree |
+| `analysis.languages` | array of `go`, `ts` | `[]` | The orchestrator's: the languages in scope. An empty array means the orchestrator detects them from the target tree |
 | `providers.analyzers` | array of objects | `deadset-go` and `deadset-ts` | The orchestrator's: the analyzers it runs. An entry names a `name`, its `languages` and a `command`, and an entry the orchestrator acquires also names a `source`, a `version` and a `digest` |
 | `ts.test_files` | array of strings | `["**/*.test.{ts,tsx,mts,cts}", "**/*.test-d.{ts,tsx,mts,cts}", "**/*.spec-d.{ts,tsx,mts,cts}", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**", "**/test-d/**"]` | The TypeScript analyzer's: glob patterns naming its test files |
 | `ts.entry_files` | array of strings | `[]` | The TypeScript analyzer's: glob patterns naming files whose exports are roots |
@@ -72,10 +72,6 @@ Keys this analyzer reads nothing from. It validates each one and prints it in th
 | `ts.lifecycle_contracts` | array of objects | `[]` | The TypeScript analyzer's: one framework's lifecycle contract per entry, naming its `components`, its `bases` and the `members` the framework calls |
 | `ts.serializers` | array of declaration entries | `[]` | The TypeScript analyzer's: the declarations whose call reads its arguments' data members by name |
 | `ts.roots_complete` | boolean | `false` | The TypeScript analyzer's: whether the roots the analysis finds are every root the target has, so a finding under reachability alone is `certain` rather than `probable` |
-| `proto.closed` | boolean | `false` | The Protocol Buffers reader's: whether every reader and writer of the target's schemas, stored data and outside callers included, is in this target, so a schema finding can reach `certain` |
-| `proto.plugins` | array of strings | `[]` | The Protocol Buffers reader's: the plugins the target's schemas are generated with, for a target whose generation no `buf.gen.yaml` states. Empty, the reader reads every `buf.gen.yaml` of the target |
-| `proto.import_paths` | array of strings | `[]` | The Protocol Buffers reader's: the import roots, each a directory relative to the target root. Empty, the roots are the module roots of the target's `buf.yaml` files, and otherwise the target root and then each schema file's own directory |
-| `proto.vendored_paths` | array of strings | `[]` | The Protocol Buffers reader's: patterns, in the syntax of `roots.patterns`, over the paths of schema files copied from a dependency, whose declarations are kept live |
 
 A declaration entry names one declaration by `symbol`, by `module` and `name`, or by `global`. The contract's [configuration schema](../../contract/config.schema.json) states each shape. `go` is the section this analyzer owns, and it declares no key in this contract version.
 
@@ -184,11 +180,10 @@ Four rules bind all three mechanisms:
 
 | Code | Name | What it means |
 | --- | --- | --- |
-| 0 | clean | No finding at or above the failing severity, no stale suppression and no pending finding. Also what `--exit-code=off` returns while still writing every document |
+| 0 | clean | No finding at or above the failing severity and no stale suppression. Also what `--exit-code=off` returns while still writing every document |
 | 1 | findings | At least one finding at or above the failing severity, or at least one stale suppression |
 | 2 | usage | The invocation is malformed, the target is not an existing directory, the scope document cannot be read or the scope schema refuses it, no source supplied the target kind, a source named a key this analyzer does not implement, an explanation named a symbol that does not exist, or a flag asked for a source edit. No analysis runs |
 | 3 | failure | A setup failure, a load failure, a lack of memory or a search path holding no `go` command (`missing-toolchain`) stopped the analysis. The errors are printed and no finding list is |
-| 4 | pending | At least one pending finding, whose cross-language edge the other side has not evaluated. Such a report is an input to a merge rather than an answer |
 
 A run that needs more memory than the machine makes available prints one line on stderr: `run failure: memory-exhausted: at least N GB were needed, M GB are available; run on a machine with more memory, or narrow the scope`. N is the least memory the run would have fitted in when it stopped, rounded up: what it used then is 90% of N. M is the memory available to it, rounded down, both in decimal gigabytes. M is read from the tightest cgroup limit of the process and its parents, less their working set, or else from the system's available memory. A Go memory limit the process starts with (`GOMEMLIMIT`) bounds M too, so a run never takes more than that limit allows. Without `GOMEMLIMIT`, deadset-go sets its own soft memory limit of at most 70% of the tightest cgroup memory limit (`memory.max`, or `memory.limit_in_bytes` under cgroup v1), or else of the machine's physical memory. deadset-go leaves Go's garbage collection target (`GOGC`) as the process sets it. An explicit `GOMEMLIMIT`, `off` included, replaces that default.
 

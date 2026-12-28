@@ -197,7 +197,7 @@ A narrowing is reported only where every reference that can exist is one the run
 
 A method that matches a method of an exported interface declared outside the target is never narrowed. That interface fixes its name.
 
-A declared cross-language edge counts as a reference from outside the symbol's own package. So a narrowing finding on a symbol an edge names is published as a pending evaluation rather than as a finding, as [How the analysis decides](analysis.md#cross-language-edges) describes.
+A declared cross-language edge counts as a reference from outside the symbol's own package. So a symbol an edge names gets no narrowing finding, as [How the analysis decides](analysis.md#cross-language-edges) describes.
 
 ### DS1501 unnecessary-export
 
@@ -280,5 +280,5 @@ Every configured root and every configured root pattern that named no symbol of 
 | --- | --- | --- |
 | `DS1004` | `unused-import` | The kind is a TypeScript import binding nothing reads. A Go file that imports a package it never uses does not compile, so no Go program has one. |
 | `DS1503` | `redundant-export-keyword` | The kind applies to TypeScript and JavaScript, which this analyzer does not read. |
-| `DS9005` | `stale-cross-language-edge` | An edge has two sides and this analyzer evaluates one. It publishes its side as an edge evaluation and the orchestrator's merge reports the code. |
+| `DS9005` | `stale-cross-language-edge` | An edge has two sides, in two languages. deadset itself reports the code, after it has read both, and no language's analysis does. |
 | `DS9006` | `unmatched-configured-declaration` | The configuration keys whose entries name a declaration are the TypeScript analyzer's, and no key of the `go` section names one. |

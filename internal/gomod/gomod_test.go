@@ -62,10 +62,10 @@ func TestPathRefusesAModuleDirectiveWithNoPath(t *testing.T) {
 	for _, c := range []struct {
 		name, file, names string
 	}{
-		{name: "no-directive", file: "go 1.27\n", names: "no module directive"},
-		{name: "empty-file", file: "", names: "no module directive"},
-		{name: "empty-block", file: "module (\n)\n", names: "no module directive"},
-		{name: "empty-string", file: "module \"\"\n", names: "no module path"},
+		{name: "no-directive", file: "go 1.27\n", names: "names no module"},
+		{name: "empty-file", file: "", names: "names no module"},
+		{name: "empty-block", file: "module (\n)\n", names: "names no module"},
+		{name: "empty-string", file: "module \"\"\n", names: "names no module"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

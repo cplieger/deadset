@@ -25,16 +25,14 @@ type contractDocument struct {
 	Description     string   `json:"description"`
 	ContractVersion string   `json:"contract_version"`
 	SchemaVersions  []string `json:"schema_versions"`
-	FactsVersions   []string `json:"facts_versions"`
 	Platforms       []string `json:"platforms"`
 }
 
 // versionedDocument is the part of any committed instance document this suite
 // reads: the two versions it names and the schema versions its writer accepts.
 type versionedDocument struct {
-	ContractVersion string   `json:"contract_version"`
-	SchemaVersion   string   `json:"schema_version"`
-	Accepted        []string `json:"schema_versions_accepted"`
+	ContractVersion string `json:"contract_version"`
+	SchemaVersion   string `json:"schema_version"`
 }
 
 // loadContract decodes contract/contract.json, failing the test on any setup
@@ -74,7 +72,7 @@ func contractVersionedDocuments(t *testing.T, tree fs.FS, root string) map[strin
 		if err := json.Unmarshal(data, &doc); err != nil {
 			return nil
 		}
-		if doc.ContractVersion == "" && doc.SchemaVersion == "" && len(doc.Accepted) == 0 {
+		if doc.ContractVersion == "" && doc.SchemaVersion == "" {
 			return nil
 		}
 		found[p] = doc
@@ -111,9 +109,6 @@ func TestContractVersionsAreTheOnesEveryCommittedDocumentNames(t *testing.T) {
 			}
 			if doc.SchemaVersion != "" && !slices.Contains(published.SchemaVersions, doc.SchemaVersion) {
 				t.Errorf("Document(%s).schema_version = %q, want one of the versions %s admits, %v", p, doc.SchemaVersion, contractPath, published.SchemaVersions)
-			}
-			if len(doc.Accepted) != 0 && !slices.Equal(doc.Accepted, published.SchemaVersions) {
-				t.Errorf("Document(%s).schema_versions_accepted = %v, want the versions %s admits, %v", p, doc.Accepted, contractPath, published.SchemaVersions)
 			}
 		})
 	}
@@ -184,7 +179,6 @@ type contractBaselineDocument struct {
 	Description      string   `json:"description"`
 	ContractVersion  string   `json:"contract_version"`
 	SchemaVersions   []string `json:"schema_versions"`
-	FactsVersions    []string `json:"facts_versions"`
 	KindCodes        []string `json:"kind_codes"`
 	RetiredCodes     []string `json:"retired_codes"`
 	ExemptionClasses []string `json:"exemption_classes"`
@@ -208,7 +202,6 @@ func loadContractBaseline(t *testing.T) contractBaselineDocument {
 	}
 	sets := map[string]int{
 		"schema_versions":   len(doc.SchemaVersions),
-		"facts_versions":    len(doc.FactsVersions),
 		"kind_codes":        len(doc.KindCodes),
 		"retired_codes":     len(doc.RetiredCodes),
 		"exemption_classes": len(doc.ExemptionClasses),
@@ -265,7 +258,6 @@ func TestContractVersionMovesWithEveryClosedVocabulary(t *testing.T) {
 		want []string
 	}{
 		{name: "schema_versions", file: contractPath, got: published.SchemaVersions, want: baseline.SchemaVersions},
-		{name: "facts_versions", file: contractPath, got: published.FactsVersions, want: baseline.FactsVersions},
 		{name: "kind_codes", file: kindsPath, got: live, want: baseline.KindCodes},
 		{name: "retired_codes", file: kindsPath, got: retired, want: baseline.RetiredCodes},
 		{name: "exemption_classes", file: exemptionsPath, got: classes, want: baseline.ExemptionClasses},

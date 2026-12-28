@@ -10,11 +10,9 @@
 package findings
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"go/token"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -24,31 +22,23 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/config"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/deps"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/edges"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/matrix"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
-	core "github.com/cplieger/deadset/v2/internal/host/suppress"
-	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/segment"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// The constants of every finding this analyzer produces: the language it analyzes,
-// and the name it mints every identifier of its own under.
-const (
-	language     = vocab.Go
-	analyzerName = "deadset-go"
-)
+// language is the language every finding this front end spells is about.
+const language = vocab.Go
 
 var (
 	// errInput reports a findings pass with nothing to read: no input, or no
-	// resolved configuration to read the severity map from.
+	// resolved configuration.
 	errInput = errors.New("findings: incomplete input")
 
 	// errEmitter reports a finding an emitter returned that the Contract cannot
@@ -118,7 +108,7 @@ type Details struct {
 	NarrowerVisibility string            // the visibility the references support
 	Implementations    []positioned      // the concrete implementations of an interface, empty and not nil where it has none
 	WritePositions     []Position        // every position a subject is written at
-	NameLiteral        *Position         // the literal spelling the subject's name, or a constant's type's, that lowered its class
+	NameLiteral        *Position         // the literal spelling the subject's name, or a constant's type's, that lowers its class
 	ExcludedBy         string            // the build constraint that excluded a file
 	DependencyClass    string            // the section that declares a dependency
 	Replacement        string            // the right-hand side of a module directive
@@ -143,55 +133,27 @@ type draft struct {
 	written  int // [Finding]'s
 	TestOnly bool
 
-	// unseen marks a subject a program the run does not load may name, whatever
-	// consumers loaded, which caps its class at possible.
-	unseen bool
-
-	// testRead marks a write-only subject only test files read ([pass.capTestUsed]).
-	testRead bool
-
 	// blanked marks a constant deleting which replaces its name with `_`
 	// ([inventory.BlankedNames]), which the message says.
 	blanked bool
 
-	// positional marks a local constant with a live dependent, a positional
-	// member whose finding carries the manual fixability where its kind lists it.
-	// A declaration of the inventory reads its component's instead.
-	positional bool
-
-	local bool // [Finding]'s
+	local  bool // [Finding]'s
+	result int  // [Finding]'s
 }
 
 // Finding is one row of a report: the Contract's finding object, field for field,
 // as [pass.complete] makes it from a draft.
 type Finding struct {
-	Code       vocab.Code
-	Kind       string
-	Language   vocab.Language
-	Position   Position
-	Symbol     Subject
-	Class      vocab.Class
-	Confidence vocab.Class
-	Relation   liveness.Relation
+	Code     vocab.Code
+	Kind     string
+	Language vocab.Language
+	Position Position
+	Symbol   Subject
 
-	// Live reports that no liveness relation decided this finding, so a report
-	// carries none: a declaration the sweep judged live, a finding under a code of
-	// a kind that holds its subject live, and a subject that is no declaration of the inventory at all.
-	// Relation then holds the relation a reader of a document that still requires
-	// the member reads, and a reporter writing a document that does not omits the
-	// member.
-	Live bool
-
-	TestOnly        bool
-	Generated       bool
-	Component       report.Component
-	RetainedBy      []string
-	Configurations  []string
-	ConsumersLoaded []string
-	Fixability      vocab.Fixability
-	Severity        vocab.Severity
-	Message         string
-	Details         Details
+	TestOnly       bool
+	Configurations []string
+	Message        string
+	Details        Details
 
 	// id is the declaration of the inventory the finding is about, and is empty on
 	// a finding about anything else: a part of a declaration and a row of a
@@ -213,14 +175,14 @@ type Finding struct {
 	// which tells apart two records a line directive renders at one site.
 	record string
 
-	// shared is the confidence the finding gives its component's cap and the dials:
-	// its own, but for the possible [pass.capTestUsed] lowers it to alone.
-	shared vocab.Class
-
 	// local marks a finding about a declaration a function body makes, which the
 	// inventory does not hold: the enclosing declaration's reference names it, as it
 	// names a part, and reference counting inside the body decided it.
 	local bool
+
+	// result is one more than the index of the result an unused-result finding
+	// is about, and zero on any other finding.
+	result int
 }
 
 // shape is the shape of one finding's subject, a local declaration being shaped
@@ -231,10 +193,6 @@ func (f *Finding) shape() shape {
 	}
 	return shapeOf(f.Symbol.Kind)
 }
-
-// Declaration is the declaration of the inventory the finding is about, and empty
-// on a finding about anything else.
-func (f *Finding) Declaration() inventory.SymbolID { return f.id }
 
 // DeclarationRef is the reference of the declaration a finding's subject is or is a
 // part of. A parameter has a reference of its own, under its holder's.
@@ -277,16 +235,8 @@ type Input struct {
 	// how loudly.
 	Config *config.Config
 
-	// Merged is the matrix inventory and Sweep what the matrix sweep answered over
-	// it. The sweep is the production one, the only one under which a symbol only a
-	// test references is dead and a test of dead code is admitted, so a declaration
-	// a test file writes is a candidate and the test-of-dead-code kind's alone.
-	Merged *liveness.Merged
-	Sweep  *liveness.Result
-
-	// Unmarked is the sweep with every suppression record's mark withdrawn, which
-	// a record on a declaration is decided against, and nil where no record marks.
-	Unmarked *liveness.Result
+	// Merged is the matrix inventory.
+	Merged *matrix.Merged
 
 	// Refs is the reference of every symbol of the inventory.
 	Refs map[inventory.SymbolID]string
@@ -307,31 +257,18 @@ type Input struct {
 	// it beside Exempt.
 	TestEvidence []exempt.Exemption
 
-	// Filled is every field the encoding-reflection class keeps only at the class
-	// possible and nothing retains ([pass.capFilled]).
-	Filled map[inventory.SymbolID]bool
-
 	// Arriving is every enumerated member whose type's values may arise other
 	// than by a member's name, a decoder's or outside code's among them, which the
 	// finding about an unused member says.
 	Arriving map[inventory.SymbolID]bool
 
 	// RetainedLocals is where each constant a function body declares that an
-	// exemption class retains is declared ([pass.localsOf]).
-	RetainedLocals map[inventory.Offset]bool
-
-	// Generated reports whether one target-relative path is a generated file.
-	Generated func(path string) bool
+	// exemption class retains is declared, with the class ([pass.localsOf]).
+	RetainedLocals map[inventory.Offset]string
 
 	// TypeErrorSkips is every declaration a type error skipped, about which
 	// nothing is reported.
 	TypeErrorSkips []roots.TypeErrorSkip
-
-	// Marks is every suppression record the run read, bound or not, in the
-	// reading order the ledger decides them in, and Refusals is what the grammar
-	// refused with a finding of its own rather than with an exit.
-	Marks    []core.Record
-	Refusals []core.Refusal
 
 	// Root is the target root, which every position a kind reports is relative
 	// to.
@@ -340,20 +277,6 @@ type Input struct {
 	// Modules is every module file of the target as the toolchain reports it,
 	// in unit order, which is what the dependency kinds read.
 	Modules []ModuleFile
-
-	// Unmatched is every configured root the roots pass matched nothing with,
-	// which is a configuration naming something that no longer exists.
-	Unmatched []roots.Unmatched
-
-	// RootsDocument is the configuration document that declared the configured
-	// roots, as a target-relative path, and is empty where no document of the
-	// target did: the path a finding about a configured root carries. The
-	// configuration resolution decides which document that is.
-	RootsDocument string
-
-	// Edges is the declared cross-language edges of the target, nil where the
-	// target carries no edges document.
-	Edges *edges.Document
 
 	// Matrix is the configuration identifiers in matrix order, and Per reads each
 	// configuration's load in the same order.
@@ -369,57 +292,58 @@ type Input struct {
 	Mode facts.Mode
 }
 
-// Emitter is one kind's rule: it returns the drafts of its own code.
-type Emitter func(in *pass) ([]draft, error)
+// emitter is one kind's rule: it returns the drafts of its own code.
+type emitter func(in *pass) ([]draft, error)
 
-// Emitters is every kind this analyzer reports, mapped to its rule. A code absent
-// from it reports nothing; a test holds it to the vocabulary's Go kinds.
-var Emitters = map[vocab.Code]Emitter{
-	vocab.UnusedExported:              unusedExported,
-	vocab.UnusedUnexported:            unusedUnexported,
-	vocab.UnusedMember:                unusedMember,
-	vocab.TestOnlyUse:                 testOnlyUse,
-	vocab.TestOfDeadCode:              testOfDeadCode,
-	vocab.DeprecatedUnused:            deprecatedAndUnused,
-	vocab.UnnecessaryExport:           unnecessaryExport,
-	vocab.UnnecessaryExposure:         unnecessaryExposure,
-	vocab.UnreachableExport:           unreachableExport,
-	vocab.FileNeverBuilt:              fileNeverBuilt,
-	vocab.FileNeverImported:           fileNeverImported,
-	vocab.UnusedInterface:             unusedInterface,
-	vocab.UncalledInterfaceMethod:     uncalledInterfaceMethod,
-	vocab.UnusedSatisfactionAssertion: unusedSatisfactionAssertion,
-	vocab.WriteOnlySymbol:             writeOnlySymbol,
-	vocab.UnusedEnumMember:            unusedEnumMember,
-	vocab.UnusedTypeParameter:         unusedTypeParameter,
-	vocab.UnusedDependency:            unusedDependency,
-	vocab.UnusedModuleDirective:       unusedReplace,
-	vocab.SuppressionWithoutReason:    suppressionsWithoutReason,
-	vocab.UnscopedIgnoreEntry:         unscopedEntries,
-	vocab.UnmatchedRoot:               unmatchedRoots,
-	vocab.UnusedParameter:             unusedParameter,
-	vocab.UnusedReceiver:              unusedReceiver,
-	vocab.UnusedResult:                unusedResult,
-	vocab.UnreachableStatement:        unreachableStatement,
-	vocab.DeadStore:                   deadStore,
-	vocab.UnreachableCase:             unreachableCase,
+// emitters is every kind whose findings the pass states as facts, mapped to its
+// rule: the part codes, whose candidates the graph sends per part, and the
+// artifact codes, whose subjects the graph sends as dead nodes. The core decides
+// every other code.
+var emitters = map[vocab.Code]emitter{
+	vocab.FileNeverBuilt:        fileNeverBuilt,
+	vocab.UnusedDependency:      unusedDependency,
+	vocab.UnusedModuleDirective: unusedReplace,
+	vocab.UnusedParameter:       unusedParameter,
+	vocab.UnusedReceiver:        unusedReceiver,
+	vocab.UnusedResult:          unusedResult,
+	vocab.UnreachableStatement:  unreachableStatement,
+	vocab.DeadStore:             deadStore,
+	vocab.UnreachableCase:       unreachableCase,
 }
 
-// Result is what one findings pass produced: the findings in the canonical order,
-// the findings the configured minimum confidence alone withheld, the evaluation of
-// every declared edge side this analyzer enumerated, the stale suppressions and the
-// two suppression counts, which the ledger ([pass.decide]) answers.
+// Result is what the graph the Go front end sends reads of one findings pass
+// over the facts ([Facts]).
 type Result struct {
-	// Members is every component's members by identifier, in the order a full
-	// listing names them, where the run lists components in full, and nil otherwise.
-	Members map[string][]report.Positioned
+	// Spellings is how each finding a declaration may be reported under
+	// reads, by declaration and code, whatever its fate.
+	Spellings map[inventory.SymbolID]map[vocab.Code]Spelling
 
-	Findings    []Finding
-	Withheld    []Finding
-	Evaluations []evaluation
-	Stale       []report.StaleSuppression
-	InEffect    int
-	Reasons     int
+	// Shapes is every declaration's [Shape].
+	Shapes map[inventory.SymbolID]Shape
+
+	// Discarded is every call that drops every result in statement position,
+	// and Dropped the indexes of the results each other call's assignment
+	// drops, by where its callee is written, which the graph's call edges read.
+	Discarded map[inventory.Offset]bool
+	Dropped   map[inventory.Offset][]uint32
+
+	// Unimported is every file of a package no import, root or main reaches,
+	// which falls when no declaration of its package is live (DS1602).
+	Unimported map[inventory.SymbolID]bool
+
+	// LastUses is, per declaration, the dependency modules whose last use in
+	// the target it writes, which a deletion of it removes.
+	LastUses map[inventory.SymbolID][]string
+
+	// Parts is every part finding, and Artifacts every finding about a file
+	// no configuration builds, a requirement or a directive, which the graph
+	// sends as candidates and dead nodes.
+	Parts     []Finding
+	Artifacts []Finding
+
+	// Locals is every constant and type a walked function body declares,
+	// which the graph sends as nodes of their own.
+	Locals []Local
 }
 
 // words is the reader's word for each kind of declaration, which a message spells
@@ -458,109 +382,42 @@ var symbolKinds = map[inventory.SymbolKind]string{
 // a finding's confidence is otherwise unreachable.
 var vocabularyKinds = vocab.Kinds
 
-// Compute runs every kind of the language, in the vocabulary's order, and returns
-// the finished findings of the run, the edge evaluations and the suppression
-// ledger's answer. A draft the Contract cannot carry fails the pass: it is an
-// emitter's defect. The order is fixed: complete, skip, the component cap
-// ([pass.cohere]), the dials ([pass.dial]), the ledger ([pass.decide]), then the edge
-// evaluations.
-func Compute(in *Input, emitters map[vocab.Code]Emitter) (Result, error) {
+// Facts is what the graph the Go front end sends reads of one run, from the
+// facts alone: every declaration's shape and spellings, every part and
+// artifact finding, the local declarations and the discarded results. It
+// reads no sweep.
+func Facts(in *Input) (Result, error) {
 	if in == nil || in.Config == nil {
 		return Result{}, fmt.Errorf("%w: no resolved configuration", errInput)
-	}
-
-	if err := checkTable(emitters); err != nil {
-		return Result{}, err
 	}
 	a, err := newPass(in)
 	if err != nil {
 		return Result{}, err
 	}
-	return a.compute(emitters)
-}
-
-// compute is [Compute] over the facts of p.
-func (in *pass) compute(emitters map[vocab.Code]Emitter) (Result, error) {
-	findings, skipped, err := in.phase(vocabularyKinds(), emitters)
+	var kinds []vocab.Kind
+	rows := vocabularyKinds()
+	for i := range rows {
+		if emitters[rows[i].Code] != nil {
+			kinds = append(kinds, rows[i])
+		}
+	}
+	found, err := a.phase(kinds, emitters)
 	if err != nil {
 		return Result{}, err
 	}
-	in.cohere(findings)
-	in.dialed = in.dial(findings)
-	ledger, would, err := in.decide(findings, skipped, emitters)
-	if err != nil {
-		return Result{}, err
+	result := Result{
+		Shapes: a.shapes(), Parts: partsOf(found), Discarded: a.intra.discarded, Dropped: a.intra.dropped, Locals: a.intra.locals,
+		Unimported: a.unimportedFiles(), Artifacts: artifactsOf(found), LastUses: a.artifacts.last,
 	}
-
-	kept, withheld := in.reportable(findings, ledger)
-	slices.SortStableFunc(kept, compare)
-	in.annotate(kept)
-	result := Result{Withheld: withheld, Stale: in.stale(ledger, would)}
-	result.Findings, result.Evaluations = in.evaluate(kept)
-	result.Withheld, _ = in.evaluate(result.Withheld)
-	result.InEffect, result.Reasons = core.Counts(in.Marks, ledger)
-	in.mint(&result)
+	result.Spellings = a.spellings(result.Shapes, result.Unimported)
 	return result, nil
 }
 
-// mint numbers every component of its own past the sweep's, in the order the report
-// carries the findings: the reported ones, then each evaluation's, then the
-// withheld ones, so a report's bytes do not depend on which kind ran first.
-func (in *pass) mint(result *Result) {
-	next := len(in.swept)
-	number := func(found *Finding) {
-		if found.Component.ID == "" {
-			next++
-			found.Component.ID = ComponentID(next)
-		}
-	}
-	for i := range result.Findings {
-		number(&result.Findings[i])
-	}
-	for i := range result.Evaluations {
-		if pending := result.Evaluations[i].Finding; pending != nil {
-			number(pending)
-		}
-	}
-	for i := range result.Withheld {
-		number(&result.Withheld[i])
-	}
-	if in.Config.Reporters.CascadeFull {
-		result.Members = in.members(result)
-	}
-}
-
-// members is the members of every component the findings and the evaluations'
-// findings name.
-func (in *pass) members(result *Result) map[string][]report.Positioned {
-	members := map[string][]report.Positioned{}
-	add := func(found *Finding) {
-		if _, listed := members[found.Component.ID]; listed {
-			return
-		}
-		held := in.membersOf(found)
-		written := make([]report.Positioned, len(held))
-		for i := range held {
-			written[i] = report.Positioned{Ref: held[i].Ref, Name: held[i].Name, Position: held[i].Position.document()}
-		}
-		members[found.Component.ID] = written
-	}
-	for i := range result.Findings {
-		add(&result.Findings[i])
-	}
-	for i := range result.Evaluations {
-		if pending := result.Evaluations[i].Finding; pending != nil {
-			add(pending)
-		}
-	}
-	return members
-}
-
-// phase runs the emitters of the published kinds in the vocabulary's order: every
-// kind of the language this analyzer has an emitter for, one the severity allows
-// included, because its root findings withhold their components. It returns the
-// findings and, apart, those a type error skips ([pass.runKind]).
-func (in *pass) phase(published []vocab.Kind, emitters map[vocab.Code]Emitter) (findings, skipped []Finding, err error) {
+// phase runs the emitters of the published kinds in the vocabulary's order, over
+// every kind of the language this front end has an emitter for, and returns the
+// findings, leaving out those a type error skips ([pass.skips]).
+func (in *pass) phase(published []vocab.Kind, emitters map[vocab.Code]emitter) ([]Finding, error) {
+	var findings []Finding
 	reported := make(map[string]string)
 	for i := range published {
 		row := &published[i]
@@ -568,53 +425,33 @@ func (in *pass) phase(published []vocab.Kind, emitters map[vocab.Code]Emitter) (
 		if !runs || !row.AppliesTo(vocab.Go) {
 			continue
 		}
-		var produced, held []Finding
-		if produced, held, err = in.runKind(emit, row, reported); err != nil {
-			return nil, nil, err
+		produced, err := in.runKind(emit, row, reported)
+		if err != nil {
+			return nil, err
 		}
-		findings, skipped = append(findings, produced...), append(skipped, held...)
+		findings = append(findings, produced...)
 	}
-	return findings, skipped, nil
+	return findings, nil
 }
 
-// runKind runs one kind's emitter and completes every draft it returned, in the order
-// the emitter returned them, dropping each that falls. A finding a type error skips
-// is returned apart: only the record naming it reads it ([pass.decide]); no cap,
-// severity or confidence dial, or report does.
-func (in *pass) runKind(emit Emitter, row *vocab.Kind, reported map[string]string) (completed, skipped []Finding, err error) {
+// runKind runs one kind's emitter and completes every draft it returned, in the
+// order the emitter returned them, dropping each a type error skips.
+func (in *pass) runKind(emit emitter, row *vocab.Kind, reported map[string]string) ([]Finding, error) {
 	produced, err := emit(in)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%w: %s: %w", errEmitter, row.Code, err)
+		return nil, fmt.Errorf("%w: %s: %w", errEmitter, row.Code, err)
 	}
-	completed = make([]Finding, 0, len(produced))
+	completed := make([]Finding, 0, len(produced))
 	for i := range produced {
 		found := in.complete(&produced[i], row)
 		if refused := in.resolve(&found, row.Code, reported); refused != nil {
-			return nil, nil, refused
+			return nil, refused
 		}
-		if found.id != "" && in.falling.falls[found.id] {
-			continue
-		}
-		if in.skips(&found) {
-			skipped = append(skipped, found)
-			continue
-		}
-		completed = append(completed, found)
-	}
-	return completed, skipped, nil
-}
-
-// checkTable refuses a table registering an emitter under a code the vocabulary
-// does not hold, which is a retired or misspelled code whose emitter would
-// otherwise run as nothing and report silently.
-func checkTable(emitters map[vocab.Code]Emitter) error {
-	for _, code := range slices.Sorted(maps.Keys(emitters)) {
-		if !code.Live() {
-			return fmt.Errorf("%w: an emitter is registered under %s, which names no live kind",
-				errEmitter, code)
+		if !in.skips(&found) {
+			completed = append(completed, found)
 		}
 	}
-	return nil
+	return completed, nil
 }
 
 // shape is what one finding carries, which the Contract decides by the kind of the
@@ -623,9 +460,7 @@ func checkTable(emitters map[vocab.Code]Emitter) error {
 type shape uint8
 
 const (
-	// shapeDeclaration is a symbol of the inventory, which the sweep judged, so the
-	// finding carries the liveness relation that decided it, the reachability class
-	// its visibility gives it, the dead component it falls with and the
+	// shapeDeclaration is a symbol of the inventory, whose finding carries the
 	// configurations it holds under.
 	shapeDeclaration shape = iota
 
@@ -667,14 +502,6 @@ func aboutRow(found *Finding) bool {
 func shapeOf(subjectKind string) shape {
 	subject, _ := vocab.SubjectOf(subjectKind)
 	return shapes[subject]
-}
-
-// livenessAbsent reports whether one finding carries no liveness relation, which the
-// Contract decides two ways: the subject is a part of a declaration or a row of a
-// document, or the kind holds its subject live. A finding read back from a document
-// that names no relation answers through Live.
-func livenessAbsent(found *Finding) bool {
-	return shapeOf(found.Symbol.Kind) != shapeDeclaration || holdsLive(found.Code) || found.Live
 }
 
 // key is one finding's identity, and two findings of one key is a defect: a part's
@@ -729,7 +556,7 @@ func (in *pass) resolve(found *Finding, code vocab.Code, reported map[string]str
 }
 
 // admit refuses a finding whose subject the inventory cannot answer for, by shape: a
-// declaration it does not hold or an exemption retained, a part of a declaration it
+// declaration it does not hold, a part of a declaration it
 // does not hold, and a row naming no record, whose position names only the document.
 // A part answers to no exemption: one over its declaration is no claim about it.
 func (in *pass) admit(found *Finding) error {
@@ -747,10 +574,6 @@ func (in *pass) admit(found *Finding) error {
 	default:
 		if found.id == "" {
 			return fmt.Errorf("%w: %s names no declaration of the inventory: %q",
-				errEmitter, found.Code, found.Symbol.Ref)
-		}
-		if in.retained[found.id] {
-			return fmt.Errorf("%w: %s reports %s, which an exemption retained",
 				errEmitter, found.Code, found.Symbol.Ref)
 		}
 	}
@@ -790,12 +613,12 @@ var (
 	colonSpaces = regexp.MustCompile(`: +`)
 )
 
-// DisplayName is a declaration's name as a finding spells it. A file's name is
+// displayName is a declaration's name as a finding spells it. A file's name is
 // spelled as a source-path segment (symbol-ref.md, Path segments): every byte the
 // segment does not keep, `%` and whitespace among them, is `%` and two hexadecimal
 // digits, so two files never share a spelling and none holds a line break or a
 // colon and a space. Any other name is source text, spelled by [displayText].
-func DisplayName(kind inventory.SymbolKind, name string) string {
+func displayName(kind inventory.SymbolKind, name string) string {
 	if kind == inventory.KindFile {
 		return segment.Spell(segment.SourcePath, name)
 	}
@@ -848,7 +671,7 @@ func afterArticle(text string) bool {
 
 // spelled is the draft's subject and message as a finding carries them: the
 // inventory's word for the declaration where the emitter left the kind empty,
-// and the name, wherever the message holds it, as [DisplayName] spells it. Every
+// and the name, wherever the message holds it, as [displayName] spells it. Every
 // kind's finding passes through here, so no emitter spells a name itself and the
 // message names the subject as its name field does.
 func (in *pass) spelled(d *draft) (subject Subject, message string) {
@@ -861,7 +684,7 @@ func (in *pass) spelled(d *draft) (subject Subject, message string) {
 	if subject.Kind == fileSubject {
 		kind = inventory.KindFile // a file no configuration builds is in no inventory
 	}
-	if name := DisplayName(kind, subject.Name); name != subject.Name {
+	if name := displayName(kind, subject.Name); name != subject.Name {
 		message = strings.ReplaceAll(message, subject.Name, name)
 		subject.Name = name
 	}
@@ -889,90 +712,18 @@ func (in *pass) complete(d *draft, row *vocab.Kind) Finding {
 		written:  d.written,
 		record:   d.record,
 		local:    d.local,
+		result:   d.result,
 	}
 	found.Symbol, found.Message = in.spelled(d)
-	held := false
-	switch {
-	case found.local:
-		found.Live, found.Relation = false, liveness.ReferenceCounting
-		found.Component = in.componentOf("")
-		held = d.positional
-	case shapeOf(found.Symbol.Kind) == shapeDeclaration:
-		if row.HoldsLive {
-			found.relation(nil)
-		} else {
-			found.relation(in.candidates[found.id])
-		}
-		found.Component = in.componentOf(found.id)
-		if c, _ := in.component(found.id); c != nil {
-			held = c.Held
-		}
-	default:
-		found.relation(nil)
-		found.Component = in.componentOf("")
-	}
 	if d.blanked && !row.HoldsLive {
 		found.Message += blankedHint
 	}
-	in.classify(&found, d, row)
-	found.Severity = in.Config.EffectiveSeverity(row.Code)
-	found.Fixability = row.Fixability
-	if held && slices.Contains(row.FindingFixabilities, vocab.Manual) {
-		found.Fixability = vocab.Manual
-	}
-	found.RetainedBy = []string{}
-	found.ConsumersLoaded = slices.Clone(in.Consumers.Loaded)
-	if found.ConsumersLoaded == nil {
-		found.ConsumersLoaded = []string{}
+	if at := in.nameLiteral(found.id, found.Code); at != nil {
+		found.Details.NameLiteral = at
 	}
 	found.Configurations = in.configurationsOf(&found)
 	found.Details.Overlap = row.Overlap[vocab.Go]
-	found.Generated = in.generated(in.fileOf(&found))
-	if found.Generated {
-		found.Fixability = vocab.None
-	}
 	return found
-}
-
-// relation records the liveness relation one finding carries: the candidate's
-// where the sweep judged the subject dead, and none where it judged it live.
-//
-// The relation Live leaves in place is the reference-counting one, which is what a
-// consumer of a document that requires the member reads about a subject no relation
-// decided.
-func (f *Finding) relation(candidate *liveness.Candidate) {
-	if candidate == nil {
-		f.Live = true
-		f.Relation = liveness.ReferenceCounting
-		return
-	}
-	f.Live = false
-	f.Relation = candidate.Relation
-}
-
-// compare orders two findings as the report orders them, so explain lists them
-// in the report's order.
-func compare(a, b Finding) int {
-	keyA, keyB := a.orderKey(), b.orderKey()
-	return report.CompareFindings(&keyA, &keyB)
-}
-
-// fileOf is the file that writes one finding's subject, or the declaration holding
-// it, which a line directive does not move; and a row's document.
-func (in *pass) fileOf(found *Finding) string {
-	if symbol := in.symbol(cmp.Or(found.id, found.decl)); symbol != nil {
-		return symbol.File
-	}
-	return found.Position.Path
-}
-
-// generated reports whether one path is a generated file, and false where the run
-// carries no rule for it.
-func (in *pass) generated(file string) bool {
-	if in.Generated == nil {
-		return false
-	}
-	return in.Generated(file)
 }
 
 // configurationsOf names the build configurations one finding holds under, by the
@@ -991,13 +742,8 @@ func (in *pass) configurationsOf(found *Finding) []string {
 		id = found.id
 	}
 	set := inventory.ConfigSet(0)
-	if candidate := in.candidates[id]; candidate != nil {
-		set = candidate.Configs
-	}
-	if set == 0 {
-		if symbol := in.symbols[id]; symbol != nil {
-			set = symbol.Configs
-		}
+	if symbol := in.symbols[id]; symbol != nil {
+		set = symbol.Configs
 	}
 	named := make([]string, 0, len(in.Matrix))
 	for _, at := range set.Indexes() {
@@ -1071,7 +817,7 @@ func namedSymbol(symbol *inventory.Symbol) string {
 	if !held {
 		word = symbol.Kind.String()
 	}
-	return word + " " + DisplayName(symbol.Kind, symbol.Name)
+	return word + " " + displayName(symbol.Kind, symbol.Name)
 }
 
 // word is the reader's word for the kind of one declaration, and the vocabulary's
@@ -1090,127 +836,4 @@ func (in *pass) kindOf(id inventory.SymbolID) inventory.SymbolKind {
 		return symbol.Kind
 	}
 	return inventory.KindPackage
-}
-
-// componentOf is the dead component one finding's subject belongs to, as the report
-// carries it: the one projection of the sweep's structural component. A subject in
-// none, a live declaration, referenced test-support code, a part or a row, gets one
-// of its own, the subject its one root and [pass.fallen] its members, deleting no
-// line, which [pass.mint] numbers once the report's order is known.
-func (in *pass) componentOf(id inventory.SymbolID) report.Component {
-	component, at := in.component(id)
-	if component == nil {
-		return report.Component{
-			Root:        true,
-			SymbolCount: len(in.fallen(id)),
-		}
-	}
-	return report.Component{
-		ID:             ComponentID(at + 1),
-		SymbolCount:    len(component.Members),
-		DeletableLines: DeletableLines(component),
-		Root:           slices.Contains(component.Roots, id),
-	}
-}
-
-// membersOf is every symbol of one finding's component, ordered by position and
-// then by reference, which is the order a full listing names them in. A component
-// minted for a subject that belongs to none holds the subject alone. Every finding
-// of one dead component shares one listing, which no caller may change.
-func (in *pass) membersOf(found *Finding) []positioned {
-	component, at := in.component(found.id)
-	if found.id == "" || (component == nil && in.candidates[found.id] == nil) {
-		return []positioned{{Ref: found.Symbol.Ref, Name: found.Symbol.Name, Position: found.Position}}
-	}
-	if component == nil {
-		return in.listing(in.fallen(found.id))
-	}
-	return in.listed[at]
-}
-
-// listing is the members of one set of symbols in the order [pass.membersOf] names.
-func (in *pass) listing(ids []inventory.SymbolID) []positioned {
-	members := make([]positioned, 0, len(ids))
-	for _, id := range ids {
-		symbol := in.symbols[id]
-		if symbol == nil {
-			continue
-		}
-		members = append(members, positioned{Ref: symbol.Ref, Name: DisplayName(symbol.Kind, symbol.Name), Position: Position{
-			Path:    symbol.Pos.Filename,
-			Line:    symbol.Pos.Line,
-			Column:  symbol.Pos.Column,
-			EndLine: max(symbol.Pos.Line, symbol.EndLine),
-		}})
-	}
-	slices.SortFunc(members, byWrittenPosition)
-	return members
-}
-
-// fallen is the members of a component minted for one subject: the subject, and
-// where the sweep judged it dead, every dead member it contains at any depth, which
-// falls with its container.
-func (in *pass) fallen(id inventory.SymbolID) []inventory.SymbolID {
-	members := []inventory.SymbolID{id}
-	if id == "" || in.candidates[id] == nil {
-		return members
-	}
-	for at := 0; at < len(members); at++ {
-		for _, child := range in.children[members[at]] {
-			if in.candidates[child] != nil {
-				members = append(members, child)
-			}
-		}
-	}
-	return members
-}
-
-// DeletableLines is the number of distinct source lines deleting one dead component
-// removes: the lines its spans cover, a line two of them share counted once, and 0
-// for a held component.
-func DeletableLines(c *liveness.Component) int {
-	if c.Held {
-		return 0
-	}
-	ordered := slices.Clone(c.Spans)
-	slices.SortFunc(ordered, func(a, b liveness.Span) int {
-		return cmp.Or(scope.Order(a.Path, b.Path), cmp.Compare(a.First, b.First))
-	})
-	total := 0
-	var covered liveness.Span
-	for i, s := range ordered {
-		if i == 0 || !scope.SameName(s.Path, covered.Path) || s.First > covered.Last {
-			total += s.Last - s.First + 1
-			covered = s
-			continue
-		}
-		if s.Last > covered.Last {
-			total += s.Last - covered.Last
-			covered.Last = s.Last
-		}
-	}
-	return total
-}
-
-// ComponentID is the identifier this analyzer mints for one component: its own
-// name, a solidus, and the component's number.
-func ComponentID(number int) string {
-	return componentPrefix + strconv.Itoa(number)
-}
-
-const componentPrefix = analyzerName + "/c-"
-
-// ComponentNumber is the number of an identifier [ComponentID] minted, and false
-// for any other identifier.
-func ComponentNumber(id string) (int, bool) {
-	digits, minted := strings.CutPrefix(id, componentPrefix)
-	n, err := strconv.Atoi(digits)
-	return n, minted && err == nil && ComponentID(n) == id
-}
-
-// holdsLive reports whether the kind of one code reports a subject the analysis
-// holds live, so no relation decided its finding.
-func holdsLive(code vocab.Code) bool {
-	kind, _ := vocab.KindOf(code)
-	return kind.HoldsLive
 }

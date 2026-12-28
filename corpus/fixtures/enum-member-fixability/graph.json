@@ -1,0 +1,439 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/main.ts#isTerminal",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/phase.ts#Phase",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/phase.ts#Phase.Failed",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/phase.ts#Tier",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#",
+        "to": "ts://@example/target/phase.ts#Tier.Top",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#isTerminal",
+        "to": "ts://@example/target/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/main.ts#isTerminal",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#isTerminal",
+        "to": "ts://@example/target/phase.ts#Phase",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#isTerminal",
+        "to": "ts://@example/target/phase.ts#Phase.Failed",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/main.ts#isTerminal",
+        "to": "ts://@example/target/phase.ts#Phase.Running",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#",
+        "to": "ts://@example/target/phase.ts#Phase",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#",
+        "to": "ts://@example/target/phase.ts#Spare",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#",
+        "to": "ts://@example/target/phase.ts#Tier",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase.Closed",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase.Failed",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase.Idle",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase.Paused",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase.Running",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Phase.Stopped",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Spare",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Spare.Off",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Spare.On",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Tier",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Tier.Alias",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Tier.Alias",
+        "to": "ts://@example/target/phase.ts#Tier.Next",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Tier.Base",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Tier.Next",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/phase.ts#Tier.Top",
+        "to": "ts://@example/target/phase.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Phase:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Tier:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/main.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Phase:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#Tier:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#isTerminal",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/main.ts#isTerminal",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Closed",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Closed",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Failed",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Failed",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Idle",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Idle",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Paused",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Paused",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Running",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Running",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Stopped",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Phase.Stopped",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Spare",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Spare",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Spare.Off",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Spare.Off",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Spare.On",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Spare.On",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Alias",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Alias",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Base",
+        "code": "DS1005"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Base",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Next",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Next",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Top",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/phase.ts#Tier.Top",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "main.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "phase.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "ts://@example/target/phase.ts#Phase.Failed",
+      "ts://@example/target/phase.ts#Phase.Running",
+      "ts://@example/target/phase.ts#Tier.Top"
+    ],
+    "dead": [
+      "ts://@example/target/phase.ts#Phase.Closed",
+      "ts://@example/target/phase.ts#Phase.Idle",
+      "ts://@example/target/phase.ts#Phase.Paused",
+      "ts://@example/target/phase.ts#Phase.Stopped",
+      "ts://@example/target/phase.ts#Spare",
+      "ts://@example/target/phase.ts#Tier.Alias",
+      "ts://@example/target/phase.ts#Tier.Base",
+      "ts://@example/target/phase.ts#Tier.Next"
+    ]
+  }
+}

@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import type { Host } from "./host.ts";
 import {
   fixture,
@@ -11,10 +11,16 @@ import {
   scopeExamples,
 } from "../__test-helpers__/fixtures.ts";
 import { FailureExit } from "./failure.ts";
-import { readScope, scopeForDir } from "./scope.ts";
+import { parseScope, scopeForDir, type Scope } from "./scope.ts";
 import { UsageError } from "./usage.ts";
 
 const HOST = nodeHost();
+
+/** The scope document at `file` as the worker reads one, relative paths from its directory. */
+function readScope(host: Host, file: string): Scope {
+  const absolute = resolve(host.workingDirectory(), file);
+  return parseScope(readFileSync(absolute, "utf8"), file, dirname(absolute));
+}
 
 /** The Contract's bound on an input document, x-max-bytes of config.schema.json. */
 const DOCUMENT_BOUND = 16 << 20;
@@ -130,19 +136,6 @@ describe("a scope document", () => {
     );
   });
 
-  it("is a usage error when the file it names cannot be read", () => {
-    const file = join(scratch(), "absent-scope.json");
-    let thrown: unknown;
-    try {
-      readScope(HOST, file);
-    } catch (error: unknown) {
-      thrown = error;
-    }
-
-    expect(thrown).toBeInstanceOf(UsageError);
-    expect(thrown instanceof Error ? thrown.message : "").toContain(`scope: ${file}:`);
-  });
-
   it("is read at the Contract's document bound and refused one byte past it", () => {
     const dir = scratch();
     const file = join(dir, "scope.json");
@@ -156,24 +149,6 @@ describe("a scope document", () => {
     expect(() => readScope(HOST, file)).toThrow(
       new UsageError(`scope: ${file}: holds more than ${String(DOCUMENT_BOUND)} bytes`),
     );
-  });
-
-  it("is read no further than one byte past the bound", () => {
-    const dir = scratch();
-    const file = join(dir, "scope.json");
-    writeFileSync(file, '{"target":{"path":"."}}');
-    const limits: (number | undefined)[] = [];
-    const host: Host = {
-      ...HOST,
-      readFile: (path, limit) => {
-        limits.push(limit);
-        return HOST.readFile(path, limit);
-      },
-    };
-
-    readScope(host, file);
-
-    expect(limits).toEqual([DOCUMENT_BOUND + 1]);
   });
 
   it("is bounded in bytes, so one of two mebi three-byte characters, under the bound, is read", () => {

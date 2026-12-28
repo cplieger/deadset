@@ -1,7 +1,6 @@
 import { rmSync } from "node:fs";
-import { emitterInputOf, findingsOf } from "./emitter-input.ts";
+import { readFindings } from "./host.ts";
 import { TSCONFIG, writeProject } from "./projects.ts";
-import { resolve } from "../src/resolve.ts";
 import type { Engine } from "../src/session.ts";
 
 /** The bound on one case, each of which loads a whole target. */
@@ -35,19 +34,14 @@ export function partsOf(main: readonly string[], options: PartsOptions = {}): st
     ...options.files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: { entry_files: ["src/main.ts"] },
-          ...options.repository,
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(
-      emitterInputOf(root, config, options.engine === undefined ? {} : { engine: options.engine }),
-    )
+    return readFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: ["src/main.ts"] },
+        ...options.repository,
+      }),
+      ...(options.engine === undefined ? {} : { engine: options.engine }),
+    })
       .filter((finding) => finding.code.startsWith("DS14"))
       .toSorted(
         (a, b) =>

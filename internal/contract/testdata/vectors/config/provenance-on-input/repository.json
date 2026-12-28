@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.1.0",
+  "contract_version": "8.2.0",
   "target": {
     "kind": "library"
   },
@@ -61,7 +61,7 @@
       {
         "name": "example-go",
         "languages": ["go"],
-        "command": "deadset-go",
+        "command": "/opt/example-go/bin/example-go",
         "source": "go:example.com/example-go/cmd/example-go",
         "version": "1.4.0",
         "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
@@ -112,12 +112,6 @@
       }
     ],
     "roots_complete": false
-  },
-  "proto": {
-    "closed": false,
-    "plugins": [],
-    "import_paths": [],
-    "vendored_paths": []
   },
   "provenance": {
     "target.kind": "flag: --target-kind",

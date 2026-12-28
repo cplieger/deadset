@@ -48,5 +48,8 @@
       "symbol_kind": "export-alias",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "NextSetup", "dead": "FakeClock", "reason": { "root_class": "test-runner" } }
   ]
 }

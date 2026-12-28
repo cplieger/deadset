@@ -20,5 +20,6 @@
       "confidence": "certain",
       "reachability_class": "certain"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "Processor.cookies", "dead": "LambdaProcessor.spare", "reason": { "root_class": "manifest-entry" } }]
 }

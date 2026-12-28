@@ -156,17 +156,20 @@ func (e *listError) Error() string {
 
 func (e *listError) Unwrap() error { return e.err }
 
-// parseRefusal opens the toolchain's message for a module or workspace file it
-// cannot parse, which it reports as no typed error.
-const parseRefusal = "errors parsing "
+// The toolchain's messages for a module or workspace file it cannot parse, and
+// for a module file that names no module, which it reports as no typed error.
+const (
+	parseRefusal   = "errors parsing "
+	unnamedRefusal = "missing module declaration"
+)
 
 // unreadableConfiguration is the setup failure of a listing the toolchain refused
-// because a module or workspace file does not parse: the toolchain's message after
+// because a module or workspace file does not parse or names no module: the toolchain's message after
 // dir, the directory the listing ran in relative to the root, which the paths of
 // that message are relative to. It is nil for any other refusal.
 func unreadableConfiguration(listed *listError, dir string) *failure.Error {
 	_, stderr, found := strings.Cut(listed.Error(), "stderr: ")
-	if !found || !strings.Contains(stderr, parseRefusal) {
+	if !found || !strings.Contains(stderr, parseRefusal) && !strings.Contains(stderr, unnamedRefusal) {
 		return nil
 	}
 	return failure.Wrap(vocab.SetupUnreadableConfiguration, fmt.Errorf("%s: %s", dir, strings.TrimSpace(stderr)))

@@ -1,0 +1,434 @@
+{
+  "ts": {
+    "edges": [
+      {
+        "from": "ts://@example/target/index.ts#",
+        "to": "ts://@example/target/index.ts#area",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/index.ts#area",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/index.ts#area",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "use": "other",
+        "tier": "caller",
+        "reason": "file-reference"
+      },
+      {
+        "from": "ts://@example/target/index.ts#area",
+        "to": "ts://@example/target/shape.ts#Shape",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/index.ts#area",
+        "to": "ts://@example/target/shape.ts#Shape.side",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/index.ts#global",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/index.ts#global.Window",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "to": "ts://@example/target/index.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/internal.ts#global",
+        "to": "ts://@example/target/internal.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/internal.ts#global.Window",
+        "to": "ts://@example/target/internal.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/internal.ts#global.Window.unpublished",
+        "to": "ts://@example/target/internal.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#",
+        "to": "ts://@example/target/shape.ts#Shape",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "exports"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#Shape",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#Shape.side",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#global",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#global.Window",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      },
+      {
+        "from": "ts://@example/target/shape.ts#global.Window.fromImport",
+        "to": "ts://@example/target/shape.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "ts://@example/target/index.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#",
+        "reason": "manifest-entry",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#Shape:import",
+        "reason": "import-read",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#area",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#",
+        "reason": "held-by-inclusion",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "evaluated"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#Shape",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#Shape.side",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window",
+        "reason": "global-augmentation",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached",
+          "used",
+          "escaped"
+        ]
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window.fromImport",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "ts://@example/target/index.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#Shape:import",
+        "code": "DS1004"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#area",
+        "code": "DS1001"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#area",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/index.ts#global.Window.fromEntry",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window.unpublished",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/internal.ts#global.Window.unpublished",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#",
+        "code": "DS1602"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#Shape",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#Shape",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#Shape.side",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#Shape.side",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global",
+        "code": "DS1002"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window",
+        "code": "DS1201"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window.fromImport",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/shape.ts#global.Window.fromImport",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "index.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "internal.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      },
+      {
+        "subject": "shape.ts",
+        "configuration": "tsconfig.json",
+        "state": "loaded"
+      }
+    ],
+    "live": [],
+    "dead": [
+      "ts://@example/target/index.ts#area",
+      "ts://@example/target/index.ts#global.Window.fromEntry",
+      "ts://@example/target/shape.ts#global.Window.fromImport"
+    ]
+  }
+}

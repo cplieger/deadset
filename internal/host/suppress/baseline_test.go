@@ -15,7 +15,7 @@ func TestFixpointEndsWithTheFirstRoundThatChangesNothing(t *testing.T) {
 	a := Recorded{Code: "DS1001", Symbol: "go://x#A", Path: "a.go"}
 	b := Recorded{Code: "DS1002", Symbol: "go://x#b", Path: "b.go"}
 	var reads [][]Recorded
-	got, err := Fixpoint(func(read []Recorded) ([]Recorded, []Recorded, error) {
+	got, err := fixpoint(func(read []Recorded) ([]Recorded, []Recorded, error) {
 		reads = append(reads, read)
 		switch len(reads) {
 		case 1:
@@ -42,7 +42,7 @@ func TestFixpointEndsWithARoundsError(t *testing.T) {
 	t.Parallel()
 
 	refused := errors.New("the analysis failed")
-	if _, err := Fixpoint(func([]Recorded) ([]Recorded, []Recorded, error) { return nil, nil, refused }); !errors.Is(err, refused) {
+	if _, err := fixpoint(func([]Recorded) ([]Recorded, []Recorded, error) { return nil, nil, refused }); !errors.Is(err, refused) {
 		t.Errorf("Fixpoint = %v, want %v", err, refused)
 	}
 }
@@ -63,5 +63,17 @@ func TestWriteBaselineRefusesARowWithoutProvenance(t *testing.T) {
 		if err := WriteBaseline(&strings.Builder{}, tt.rows, tt.p, nil); !errors.Is(err, errProvenance) {
 			t.Errorf("WriteBaseline(%s) = %v, want %v", name, err, errProvenance)
 		}
+	}
+}
+
+// A row whose path the baseline reader refuses is never written: the document
+// would refuse every later run.
+func TestWriteBaselineRefusesADocumentThatWouldNotReadBack(t *testing.T) {
+	t.Parallel()
+
+	var out strings.Builder
+	rows := []Recorded{{Code: "DS1002", Symbol: "go://x#dead", Path: "w\x1bx.go"}}
+	if err := WriteBaseline(&out, rows, Provenance{Analyzer: "deadset", Version: "1.0.0"}, nil); err == nil || out.Len() != 0 {
+		t.Errorf("WriteBaseline over a path holding a C0 control = %v writing %q, want a refusal writing nothing", err, out.String())
 	}
 }

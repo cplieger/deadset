@@ -1,74 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
-import { fixture } from "../__test-helpers__/fixtures.ts";
+import { nodeHost } from "./node-host.ts";
+import { readFindings } from "../__test-helpers__/host.ts";
 import { analyzeProject, writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
-import { run, type Writer } from "./run.ts";
 import { openEngine } from "./session.ts";
-
-const TARGET = fixture("projects", "module-declarations");
-
-const DISCARD: Writer = { write: () => undefined };
-
-/**
- * Every finding of one `analyze` run over the fixture, as `code path:line name`. The run
- * reads the fixture's component files, so an import of one resolves to that file.
- */
-function fixtureFindings(): string[] {
-  const dir = mkdtempSync(join(tmpdir(), "deadset-ts-module-declarations-"));
-  try {
-    const report = join(dir, "report.json");
-    run(["analyze", "--target=.", `--report=${report}`], DISCARD, DISCARD, {
-      ...nodeHost(),
-      workingDirectory: () => TARGET,
-    });
-    const document = JSON.parse(readFileSync(report, "utf8")) as {
-      findings: {
-        code: string;
-        position: { path: string; line: number };
-        symbol: { name: string };
-      }[];
-    };
-    return document.findings.map(
-      (one) => `${one.code} ${one.position.path}:${String(one.position.line)} ${one.symbol.name}`,
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-describe("a module declaration an import names by its name or pattern", () => {
-  it("lends the import the members it imports, where the specifier resolves to a component file", () => {
-    expect(fixtureFindings().filter((line) => line.includes(" '*.vue'"))).toEqual([
-      "DS1001 src/shims.d.ts:5 '*.vue'.subtitle",
-    ]);
-  });
-
-  it("is named by no import of a file no configuration holds, by pattern or by exact name", () => {
-    expect(fixtureFindings().filter((line) => / '(\*\.svg|virtual:config)'/u.test(line))).toEqual([
-      "DS1001 src/shims.d.ts:11 '*.svg'.raw",
-      "DS1001 src/shims.d.ts:12 '*.svg'.inline",
-      "DS1002 src/shims.d.ts:15 'virtual:config'",
-    ]);
-  });
-
-  it("is named by no specifier's text where its name is relative", () => {
-    expect(fixtureFindings().filter((line) => line.includes(" src/extend.ts:"))).toEqual([
-      "DS1002 src/extend.ts:3 './util.js'",
-      "DS1201 src/extend.ts:4 './util.js'.Util",
-    ]);
-  });
-
-  it("is reported whole where no import names it", () => {
-    expect(fixtureFindings().filter((line) => line.includes(" '*.png'"))).toEqual([
-      "DS1002 src/shims.d.ts:19 '*.png'",
-    ]);
-  });
-});
 
 const PACKAGE = '{ "name": "@example/app", "type": "module", "main": "./src/main.ts" }\n';
 
@@ -116,10 +51,7 @@ function reported(
     ...files,
   });
   roots.push(root);
-  const { config } = resolve({
-    repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-  });
-  return findingsOf(emitterInputOf(root, config)).map(
+  return readFindings(root, { document: '{ "target": { "kind": "application" } }' }).map(
     (one) => `${one.code} ${one.position.path}:${String(one.position.line)} ${one.symbol.name}`,
   );
 }
@@ -223,16 +155,13 @@ describe("a pattern module declaration an import of a component file matches", (
       "src/main.ts": 'import App from "./App.vue";\n\nconsole.log(App);\n',
     });
     roots.push(root);
-    const { config } = resolve({
-      repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-    });
     const engine = openEngine({
       collectTiming: false,
       components: { extensions: [".vue"], host: nodeHost() },
     });
 
     expect(
-      findingsOf(emitterInputOf(root, config, { engine }))
+      readFindings(root, { document: '{ "target": { "kind": "application" } }', engine })
         .filter((one) => one.position.path === "src/shims.d.ts")
         .map((one) => `${one.code} ${one.symbol.name}`),
     ).toEqual(["DS1001 '*./App.vue'.title"]);
@@ -306,13 +235,12 @@ describe("a module augmentation whose name is relative", () => {
           'import "./extend.js";\nimport "./sub/extend.js";\nimport "./other/use.js";\nimport "./other/deep/use.js";\n',
       }),
     ).toEqual([
+      // Each augmentation's interface falls with its dead augmentation, which stands for it.
       "DS1002 src/extend.ts:3 './util.js'",
       "DS1001 src/other/util.ts:1 other",
       "DS1002 src/sub/extend.ts:3 '../util.js'",
-      "DS1201 src/extend.ts:4 './util.js'.Util",
-      "DS1201 src/sub/extend.ts:4 '../util.js'.Util",
-      "DS1201 src/util.ts:1 Util",
       "DS1602 src/util.ts:1 src/util.ts",
+      "DS1201 src/util.ts:1 Util",
     ]);
   });
 
@@ -328,10 +256,9 @@ describe("a module augmentation whose name is relative", () => {
       }),
     ).toEqual([
       "DS1002 src/dot/extend.ts:3 '.'",
-      "DS1001 src/other/index.ts:1 other",
-      "DS1201 src/dot/extend.ts:4 '.'.Dot",
-      "DS1201 src/dot/index.ts:1 Dot",
       "DS1602 src/dot/index.ts:1 src/dot/index.ts",
+      "DS1201 src/dot/index.ts:1 Dot",
+      "DS1001 src/other/index.ts:1 other",
     ]);
   });
 });

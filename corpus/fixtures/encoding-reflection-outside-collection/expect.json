@@ -27,5 +27,8 @@
       "reachability_class": "certain",
       "symbol_kind": "field"
     }
+  ],
+  "witnesses": [
+    { "live": "repo.Name", "dead": "draft.Title", "reason": { "root_class": "main" } }
   ]
 }

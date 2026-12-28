@@ -57,6 +57,17 @@ func (s Subject) Remedy() (Remedy, bool) {
 	return Remedy{}, false
 }
 
+// Names reports whether a suppression record of the mechanism (inline, ignore
+// or baseline) can name a finding about the subject, as its remedy row states;
+// a subject with no row is a declaration's.
+func (s Subject) Names(mechanism string) bool {
+	r, ok := s.Remedy()
+	if !ok {
+		r, _ = SubjectDeclaration.Remedy()
+	}
+	return slices.Contains(r.Suppressions, mechanism)
+}
+
 // Class is a reachability class, ordered from the most to the least certain.
 type Class string
 
@@ -99,24 +110,12 @@ type Kind struct {
 	DerivedFrom         []Code
 	FindingFixabilities []Fixability
 	HoldsLive           bool
-	DefaultEnabled      bool
 	Fixed               bool
 }
 
 // AppliesTo reports whether the kind applies to one language.
 func (k *Kind) AppliesTo(language Language) bool {
 	return slices.Contains(k.Languages, language)
-}
-
-// Detail returns how the kind carries one member of a finding's details, and
-// false when it declares none.
-func (k *Kind) Detail(member string) (Presence, bool) {
-	for _, d := range k.Details {
-		if d.Member == member {
-			return d.Presence, true
-		}
-	}
-	return Presence{}, false
 }
 
 func (k *Kind) clone() Kind {
@@ -300,15 +299,6 @@ func RunClasses() []RunClass {
 	return held
 }
 
-// SchemaVersions returns every report schema version the Contract admits, in
-// ascending order; [SchemaVersion] is the last.
-func SchemaVersions() []string {
-	return slices.Clone(schemaVersions)
-}
-
-// Languages returns every language the vocabularies name, in their order.
-func Languages() []Language { return slices.Clone(languages) }
-
 // Classes returns the reachability classes, from the most to the least certain.
 func Classes() []Class { return slices.Clone(classValues) }
 
@@ -325,31 +315,30 @@ func SymbolKinds() []string { return slices.Clone(symbolKindOrder) }
 type OptionValue string
 
 // Option is one command-line option of cli.json: its name, spelled after
-// "--", the kind of value it takes, the setting it supplies or "", and what it
-// does.
+// "--", the kind of value it takes and what it does.
 type Option struct {
 	Name    string
 	Value   OptionValue
-	Setting string
 	Summary string
 }
 
-// OptionOf returns the option of one name, and false for one cli.json does
-// not declare.
-func OptionOf(name string) (Option, bool) {
+// OptionOf returns the option of one name, the zero Option for one cli.json
+// does not declare.
+func OptionOf(name string) Option {
 	i := slices.IndexFunc(options, func(o Option) bool { return o.Name == name })
 	if i < 0 {
-		return Option{}, false
+		return Option{}
 	}
-	return options[i], true
+	return options[i]
 }
 
-// Verb is one verb of a product's command line: its closed option list, in
-// cli.json's order, what it writes on standard output and the exit codes it
-// can end with.
+// Verb is one verb of a product's command line: the arguments it takes, its
+// closed option list, in cli.json's order, and the exit codes it can end
+// with.
 type Verb struct {
 	Name      string
 	Summary   string
+	Arguments []string
 	Options   []string
 	ExitCodes []int
 }
@@ -359,30 +348,7 @@ type Verb struct {
 func OrchestratorVerbs() []Verb {
 	held := slices.Clone(orchestratorVerbs)
 	for i := range held {
-		held[i].Options, held[i].ExitCodes = slices.Clone(held[i].Options), slices.Clone(held[i].ExitCodes)
-	}
-	return held
-}
-
-// analyzerVerb is one row of cli.json's analyzer verbs: a verb with the closed
-// option list of each language's analyzer that serves it.
-type analyzerVerb struct {
-	Options map[Language][]string
-	Verb
-}
-
-// AnalyzerVerbs returns every verb the analyzer of one language serves, in
-// cli.json's order, each with that analyzer's option list.
-func AnalyzerVerbs(language Language) []Verb {
-	var held []Verb
-	for i := range analyzerVerbs {
-		options, served := analyzerVerbs[i].Options[language]
-		if !served {
-			continue
-		}
-		verb := analyzerVerbs[i].Verb
-		verb.Options, verb.ExitCodes = slices.Clone(options), slices.Clone(verb.ExitCodes)
-		held = append(held, verb)
+		held[i].Arguments, held[i].Options, held[i].ExitCodes = slices.Clone(held[i].Arguments), slices.Clone(held[i].Options), slices.Clone(held[i].ExitCodes)
 	}
 	return held
 }

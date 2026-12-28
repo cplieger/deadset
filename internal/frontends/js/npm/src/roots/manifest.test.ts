@@ -1,12 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
-import { writeProject } from "../../__test-helpers__/projects.ts";
+import { describe, expect, it } from "vitest";
 import type { Host } from "../host.ts";
 import { readManifest } from "./manifest.ts";
-import { run } from "../run.ts";
 
 /** A host holding one manifest at `/pkg`, or none, and the files `beside` it by name. */
 function hostWith(
@@ -28,7 +22,6 @@ function hostWith(
     readDirectory: () => [],
     kindOf: () => "absent",
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },
@@ -184,42 +177,4 @@ describe("nodemon's command of a manifest", () => {
       );
     },
   );
-});
-
-describe("a package whose browser member alone names an entry", () => {
-  it("roots the browser entry's source file and what it exports", () => {
-    const root = writeProject({
-      "package.json": JSON.stringify({
-        name: "@example/browser-only",
-        private: true,
-        browser: "./src/browser.ts",
-      }),
-      "deadset.json": JSON.stringify({ target: { kind: "application" } }),
-      "tsconfig.json": JSON.stringify({
-        compilerOptions: { strict: true, noEmit: true, module: "esnext", target: "es2022" },
-        include: ["src"],
-      }),
-      "src/browser.ts": "export class BrowserAPI {}\n",
-      "src/unused.ts": "export const unused = 1;\n",
-    });
-    const out = mkdtempSync(join(tmpdir(), "deadset-ts-manifest-browser-"));
-    onTestFinished(() => {
-      rmSync(root, { recursive: true, force: true });
-      rmSync(out, { recursive: true, force: true });
-    });
-    const report = join(out, "report.json");
-    const discard = { write: () => undefined };
-    run(["analyze", "--target=.", `--report=${report}`], discard, discard, {
-      ...nodeHost(),
-      workingDirectory: () => root,
-    });
-    const { findings } = JSON.parse(readFileSync(report, "utf8")) as {
-      findings: { code: string; position: { path: string } }[];
-    };
-
-    expect(findings.map((one) => `${one.code} ${one.position.path}`)).toEqual([
-      "DS1602 src/unused.ts",
-      "DS1001 src/unused.ts",
-    ]);
-  });
 });

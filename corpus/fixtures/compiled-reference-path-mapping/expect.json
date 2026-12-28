@@ -13,5 +13,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "g", "dead": "spare", "reason": { "root_class": "manifest-entry" } }
   ]
 }

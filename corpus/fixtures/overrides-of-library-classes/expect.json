@@ -21,5 +21,8 @@
       "reachability_class": "certain",
       "symbol_kind": "method"
     }
+  ],
+  "witnesses": [
+    { "live": "AppError.name", "dead": "AppError.detail", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -19,7 +19,7 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | Key | Default | Description |
 | --- | --- | --- |
 | `target.kind` | required | `application` or `library`, or an object naming the kind of `go` and of `ts` |
-| `contract_version` | `8.1.0` | The Contract version the file is written against |
+| `contract_version` | `8.2.0` | The Contract version the file is written against |
 | `analysis.configurations` | `[]` | Entries shaped `{id, project}`, each naming a `tsconfig` or `jsconfig`, or a `package.json` whose directory's JavaScript files form one program. With none, every such project under the target, and a program for each package's other JavaScript files. Platform entries are for the Go analyzer |
 | `analysis.matrix.complete` | `false` | Declares that `configurations` lists every build, so a file no configuration builds is reported as `DS1601` |
 | `analysis.min_confidence` | `probable` | The lowest confidence reported: `certain`, `probable` or `possible` |
@@ -29,7 +29,7 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | `analysis.template_delimiters` | `{{` and `}}` | The action delimiters those templates use, as `left` and `right` |
 | `consumers.complete` | `false` | Declares that the scope document lists every consumer of a library's published API |
 | `roots.patterns` | `[]` | Symbol references as findings spell them, path segments percent-encoded, or patterns over them, kept live without a reference. An entry that matches nothing is `DS9004` and fails the run |
-| `severity` | `{}` | A severity per code (`DS1501`) or family (`DS18`): `allow`, `warn` or `deny` |
+| `severity` | `{}` | A severity per code (`DS1501`) or family (`DS15`): `allow`, `warn` or `deny` |
 | `exemptions.disabled` | `[]` | Exemption classes switched off, to test whether one hides a defect |
 | `reporters.formats` | `["text"]` | The renderings `analyze` writes beside the report |
 | `reporters.sort` | `position` | `position` for path, line and column order, or `size` for deletable lines |
@@ -44,7 +44,7 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | `ts.lifecycle_contracts` | `[]` | Per framework, the decorators, calls or base classes that make a component, and the members the framework calls |
 | `ts.serializers` | `[]` | Declarations whose call reads its arguments' data members by name, such as a schema validator's `parse` |
 
-`analysis.languages`, `providers`, `go` and `proto` are accepted without being checked, and `print-config` leaves them out. The [deadset](https://github.com/cplieger/deadset) command, the Go analyzer and deadset's Protocol Buffers reader read and check them.
+`analysis.languages`, `providers` and `go` are accepted without being checked, and `print-config` leaves them out. The [deadset](https://github.com/cplieger/deadset) command and the Go analyzer read and check them.
 
 The Contract's [configuration schema](https://github.com/cplieger/deadset-spec) defines every key in full.
 
@@ -90,4 +90,4 @@ Each consumer's compiler configurations open in the same session as the target's
 
 ## Cross-language edges
 
-`deadset-edges.json` at the target root declares edges between a TypeScript declaration and a declaration in another language, such as a generated client type and the Go server type it stands for. Its `edges` object holds each edge under its identifier, which names one edge, with `provides`, `used_by` and an optional `because`. deadset-ts never decides the other side. When the TypeScript side of an edge is dead, its finding is pending, and the run exits 4 until the [deadset](https://github.com/cplieger/deadset) merge reads both sides. The document is refused with exit code 2 when it is larger than 16 MiB, and the run ends with exit code 3 and an `unreadable-document` setup failure when it is a link resolving outside the target root, anything but a regular file, or unreadable.
+`deadset-edges.json` at the target root declares edges between a TypeScript declaration and a declaration in another language, such as a generated client type and the Go server type it stands for. Its `edges` object holds each edge under its identifier, which names one edge, with `provides`, `used_by` and an optional `because`. The [deadset](https://github.com/cplieger/deadset) command reads both sides in one run: a live side holds the other, and two dead sides are reported together. The document is refused with exit code 2 when it is larger than 16 MiB, and the run ends with exit code 3 and an `unreadable-document` setup failure when it is a link resolving outside the target root, anything but a regular file, or unreadable.

@@ -5,10 +5,6 @@
     "ts"
   ],
   "target_kind": "application",
-  "edge_evaluations": [
-    { "edge": "wire/decode", "side": "used_by", "state": "dead", "symbol": "decode", "report": "DS1001" },
-    { "edge": "wire/encode", "side": "used_by", "state": "live" }
-  ],
   "expect": [
     {
       "symbol": "encode",

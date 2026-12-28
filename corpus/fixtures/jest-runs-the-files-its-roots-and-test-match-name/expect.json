@@ -32,5 +32,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "CheckFile", "dead": "onlyTested", "reason": { "root_class": "test-runner" } }
   ]
 }

@@ -6,15 +6,14 @@ import (
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"golang.org/x/tools/go/packages"
 )
 
-// LastUses names, per deletion candidate, the modules whose last use inside the
-// target is written within that candidate's declaration, each module path sorted.
-// A candidate that holds no module's last use has no entry.
+// LastUses names, per declaration, the modules whose last use inside the target
+// is written within it, each module path sorted. A declaration that holds no
+// module's last use has no entry.
 //
 // A module is named only where no other declaration of the target uses any package
 // of it, because deleting one declaration of two that use a module leaves the
@@ -24,8 +23,8 @@ import (
 // neither. A use belongs to the innermost declaration the inventory holds that
 // contains it, so the type of a struct field is the field's use of a module rather
 // than the enclosing type's.
-func LastUses(r *load.Result, rs *resolve.Resolver, candidates []liveness.Candidate) map[inventory.SymbolID][]string {
-	if r == nil || rs == nil || len(candidates) == 0 {
+func LastUses(r *load.Result, rs *resolve.Resolver) map[inventory.SymbolID][]string {
+	if r == nil || rs == nil {
 		return nil
 	}
 
@@ -38,9 +37,9 @@ func LastUses(r *load.Result, rs *resolve.Resolver, candidates []liveness.Candid
 	}
 
 	last := make(map[inventory.SymbolID][]string)
-	for _, candidate := range candidates {
-		if sole := soleUses(used[candidate.ID], users); len(sole) > 0 {
-			last[candidate.ID] = sole
+	for id, modules := range used {
+		if sole := soleUses(modules, users); len(sole) > 0 {
+			last[id] = sole
 		}
 	}
 	return last

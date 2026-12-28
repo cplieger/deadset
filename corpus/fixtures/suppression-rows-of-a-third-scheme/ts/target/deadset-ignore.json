@@ -9,9 +9,9 @@
     },
     {
       "code": "DS1301",
-      "symbol": "proto://v1#Ping.spare",
-      "path": "ping.proto",
-      "reason": "The schema reader's adjudication."
+      "symbol": "rb://app/ping#Ping.spare",
+      "path": "app/ping.rb",
+      "reason": "Another analyzer's adjudication."
     },
     {
       "code": "DS1002",

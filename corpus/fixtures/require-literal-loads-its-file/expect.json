@@ -57,5 +57,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reachability"
     }
+  ],
+  "witnesses": [
+    { "live": "PolyfillFile", "dead": "later", "reason": { "root_class": "manifest-entry" } }
   ]
 }

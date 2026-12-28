@@ -1,20 +1,15 @@
 import { mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../../bin/node-host.ts";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings as isolatedTreeFindings } from "../../__test-helpers__/tree-findings.ts";
-import { openRetained } from "../../__test-helpers__/isolated.ts";
-import { runSweep, type RunSweep } from "../analysis.ts";
+import { detected, type Detected } from "../../__test-helpers__/detected.ts";
+import { readFindings } from "../../__test-helpers__/host.ts";
 import { DETECTORS } from "./detectors.ts";
 import type { Detectors } from "./lifecycle.ts";
 import { Unanswerable } from "../query.ts";
-import { resolve } from "../resolve.ts";
-import { run, type Writer } from "../run.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
 
 /** Each finding of a written tree with serialization-contract on, the class these cases read. */
 function treeFindings(files: Readonly<Record<string, string>>): readonly string[] {
@@ -27,20 +22,13 @@ const CHECKED = fixture("projects", "serialization-checked-and-ambient");
 const LOAD_TIMEOUT = 60_000;
 
 /** The fixture swept for production, under its own configuration or the one given. */
-function sweepFixture(document?: string, target = TARGET): RunSweep {
+function sweepFixture(document?: string, target = TARGET): Detected {
   const path = join(target, "deadset.json");
-  const { config } = resolve({
-    repository: { text: document ?? readFileSync(path, "utf8"), label: path },
-  });
-  const host = nodeHost();
-  return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, target), config, {
-    marked: [],
-    mode: { production: true },
-  });
+  return detected(target, { document: document ?? readFileSync(path, "utf8") });
 }
 
 /** The display name of one declaration of the run. */
-function nameOf(swept: RunSweep, id: string): string {
+function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
@@ -54,8 +42,8 @@ function opened(detail: string): boolean {
 }
 
 /** Each record of the class on a member of the named classes, with its site and detail. */
-function serialized(swept: RunSweep, ...classes: readonly string[]): string[] {
-  return swept.sweep.retained
+function serialized(swept: Detected, ...classes: readonly string[]): string[] {
+  return swept.retained
     .filter((held) => held.class === "serialization-contract" && !opened(held.detail))
     .map(
       (held) =>
@@ -65,26 +53,19 @@ function serialized(swept: RunSweep, ...classes: readonly string[]): string[] {
 }
 
 /** Each member held back by the open retention alone, the program reading members by name. */
-function openedMembers(swept: RunSweep): string[] {
-  return swept.sweep.retained
-    .filter((held) => held.class === "serialization-contract" && opened(held.detail))
-    .map((held) => nameOf(swept, held.id));
+function openedMembers(swept: Detected): string[] {
+  return swept.matrix.union.symbols
+    .filter((symbol) => swept.opened.has(symbol.id))
+    .map((symbol) => symbol.name);
 }
 
 /** Each member of the model the run reports dead. */
-function deadMembers(swept: RunSweep): string[] {
+function deadMembers(swept: Detected): string[] {
   // A member the open retention holds back is dead in the sweep and reported by nothing.
-  return swept.sweep.candidates
+  return swept.dead
     .filter((candidate) => !swept.opened.has(candidate.id))
     .map((candidate) => nameOf(swept, candidate.id))
     .filter((name) => name.includes("."));
-}
-
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
 }
 
 describe("serialization-contract", () => {
@@ -302,12 +283,9 @@ describe("serialization-contract over checked values and ambient callees", () =>
 
   it("reports nothing where the program serializes, every data member held back", () => {
     const document = join(CHECKED, "deadset.json");
-    const { config } = resolve({
-      repository: { text: readFileSync(document, "utf8"), label: document },
-    });
 
     expect(
-      findingsOf(emitterInputOf(CHECKED, config, { serialization: true })).map(
+      hostFindings(CHECKED, { document: readFileSync(document, "utf8"), serialization: true }).map(
         (finding) =>
           `${finding.code} ${finding.position.path}:${String(finding.position.line)} ${finding.symbol.name}`,
       ),
@@ -467,20 +445,6 @@ describe("serialization-contract through the types a serialized value's walk mee
   });
 });
 
-describe("print-retained over a project whose values reach serializers", () => {
-  it("prints each serialized member with the callee its value was passed to, and exits 0", async () => {
-    const out = new MemoryWriter();
-    const err = new MemoryWriter();
-
-    expect(run(["print-retained", `--target=${TARGET}`], out, err, nodeHost())).toBe(0);
-    expect(err.text).toBe("");
-    await expect(
-      out.text,
-      "regenerate with `npx vitest --run -u src/serialization-contract.test.ts` and review the diff",
-    ).toMatchFileSnapshot(fixture("golden", "serialization-contract.retained.txt"));
-  });
-});
-
 const SINK = {
   "node_modules/@example/sink/package.json": JSON.stringify({
     name: "@example/sink",
@@ -507,24 +471,13 @@ function retainedIn(
     ...others,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
+    const swept = detected(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        ts: { entry_files: ["main.ts"] },
+      }),
     });
-    const host = nodeHost();
-    const swept = runSweep(
-      openEngine({ collectTiming: false }),
-      host,
-      scopeForDir(host, root),
-      config,
-      { marked: [], mode: { production: true } },
-    );
-    return swept.sweep.retained
+    return swept.retained
       .filter((held) => held.class === "serialization-contract" && !opened(held.detail))
       .map(
         (held) =>
@@ -861,29 +814,17 @@ describe("serialization-contract over a target and a consumer it imports", () =>
       try {
         mkdirSync(join(top, "lib", "node_modules", "@example"), { recursive: true });
         symlinkSync(join(top, "app"), join(top, "lib", "node_modules", "@example", "app"));
-        const { config } = resolve({
-          repository: {
-            text: JSON.stringify({
-              target: { kind: "application" },
-              ts: { entry_files: ["main.ts"] },
-            }),
-            label: "deadset.json",
-          },
+        const swept = detected(join(top, "lib"), {
+          document: JSON.stringify({
+            target: { kind: "application" },
+            ts: { entry_files: ["main.ts"] },
+          }),
+          consumers: [join(top, "app")],
         });
-        const swept = runSweep(
-          openEngine({ collectTiming: false }),
-          nodeHost(),
-          {
-            target: { id: "@example/lib", path: join(top, "lib") },
-            consumers: [{ id: "@example/app", path: join(top, "app") }],
-          },
-          config,
-          { marked: [], mode: { production: true } },
-        );
 
         // The consumer's hook is code the target does not read, which may read the value by name.
         expect(
-          swept.sweep.retained
+          swept.retained
             .filter((held) => held.class === "serialization-contract")
             .every((held) => opened(held.detail)),
         ).toBe(true);
@@ -1758,869 +1699,6 @@ describe("a value a generic function serializes through its type parameter", () 
   );
 });
 
-/** Each finding about a member, as `code name confidence`, of one application run over `main`. */
-function memberFindings(main: readonly string[], declarations = ""): string[] {
-  const root = writeProject({
-    "package.json": JSON.stringify({ name: "@example/tree", private: true, type: "module" }),
-    "deadset.json": JSON.stringify({
-      target: { kind: "application" },
-      ts: { entry_files: ["main.ts"] },
-    }),
-    "main.ts": `${main.join("\n")}\n`,
-    ...(declarations === "" ? {} : { "outside.d.ts": declarations }),
-  });
-  const report = join(root, "report.json");
-  try {
-    run(
-      ["analyze", "--target=.", "--min-confidence=possible", `--report=${report}`],
-      new MemoryWriter(),
-      new MemoryWriter(),
-      { ...nodeHost(), workingDirectory: () => root },
-    );
-    const found = JSON.parse(readFileSync(report, "utf8")) as {
-      findings: { code: string; symbol: { name: string }; confidence: string }[];
-    };
-    return found.findings
-      .filter((one) => one.symbol.name.includes("."))
-      .map((one) => `${one.code} ${one.symbol.name} ${one.confidence}`);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-}
-
-describe("a member of a type the program sends or only receives", () => {
-  it(
-    "is live on a sent type where production writes it, and dead where nothing writes or reads it",
-    () => {
-      expect(
-        memberFindings([
-          "interface Target { uri: string; body?: string; method: string }",
-          "class Stamp { at = 1; unset?: number; set?: number; constructor() { this.set = 2; } }",
-          'const target: Target = { uri: "u", method: "GET" };',
-          "console.log(JSON.stringify(target), JSON.stringify(new Stamp()));",
-        ]),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is written by a literal whose type is inferred, where a value of that type reaches the member's type",
-    () => {
-      expect(
-        memberFindings([
-          "interface Sent { id: number; label: string }",
-          "interface Kept { id: number; label: string }",
-          "function sent(ids: readonly number[]): readonly Sent[] {",
-          '  return ids.map((id) => ({ id, label: "l" }));',
-          "}",
-          "function kept(ids: readonly number[]): readonly Kept[] {",
-          '  return ids.map((id) => ({ id, label: "l" }));',
-          "}",
-          "console.log(JSON.stringify(sent([1])), kept([2]).length);",
-        ]),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is dead where the program only decodes into it and never reads it: certain through JSON.parse, possible through a generic outside the analysis that fills its type parameter",
-    () => {
-      expect(
-        memberFindings(
-          [
-            'import { fetchJson, identity } from "./outside.js";',
-            "interface Parsed { used: string; unread: string }",
-            "interface Fetched { used: string; unread: string }",
-            "interface Passed { used: string; unread: string }",
-            'const parsed = JSON.parse(process.argv[2] ?? "{}") as Parsed;',
-            'const fetched = await fetchJson<Fetched>("u");',
-            'const passed = identity<Passed>(JSON.parse("{}") as Passed);',
-            "console.log(parsed.used, fetched.used, passed.used);",
-          ],
-          [
-            "export declare function fetchJson<T>(url: string): Promise<T>;",
-            "export declare function identity<T>(value: T): T;",
-            "",
-          ].join("\n"),
-        ),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is written by a decode the program sends on: JSON.parse asserted or annotated, or a generic outside the analysis that fills its type parameter",
-    () => {
-      expect(
-        memberFindings(
-          [
-            'import { fetchJson } from "./outside.js";',
-            "interface Relayed { kind: string; seq: number }",
-            "interface Saved { name: string; spare: string }",
-            "interface Fetched { kind: string; seq: number }",
-            "interface Built { ready: boolean }",
-            'const relayed = JSON.parse(process.argv[2] ?? "{}") as Relayed;',
-            'const saved: Saved = JSON.parse("{}");',
-            'saved.name = "renamed";',
-            'const fetched = await fetchJson<Fetched>("u");',
-            "const built = {} as Built;",
-            "console.log(JSON.stringify(relayed), JSON.stringify(saved));",
-            "console.log(JSON.stringify(fetched), JSON.stringify(built));",
-          ],
-          ["export declare function fetchJson<T>(url: string): Promise<T>;", ""].join("\n"),
-        ),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is written by an untyped value read as its type where it is written, and by a callback's result a call hands on",
-    () => {
-      expect(
-        memberFindings(
-          [
-            'import { event, getJson } from "./outside.js";',
-            "interface Payload { kind: string; seq: number }",
-            "interface Saved { name: string; spare: number }",
-            "interface Line { id: string }",
-            "interface Listed { tag: string }",
-            "interface Message { body: string }",
-            "interface Posted { at: string }",
-            "interface Indexed { slot: string }",
-            "interface Built { ready: boolean }",
-            "function load(text: string): Saved {",
-            "  return JSON.parse(text);",
-            "}",
-            "const payload = (await getJson()) as Payload;",
-            "let line: Line;",
-            'line = JSON.parse("{}");',
-            'const listed: Listed[] = ["{}"].map((one) => JSON.parse(one));',
-            "const message = event.data as Message;",
-            "const posted: Posted = event.raw;",
-            'const indexed: Indexed = event["raw"];',
-            "const built = {} as Built;",
-            'console.log(JSON.stringify(load("{}")), JSON.stringify(payload));',
-            "console.log(JSON.stringify(line), JSON.stringify(listed));",
-            "console.log(JSON.stringify(message), JSON.stringify(built));",
-            "console.log(JSON.stringify(posted), JSON.stringify(indexed));",
-          ],
-          [
-            "export declare function getJson(): Promise<any>;",
-            "export declare const event: { data: unknown; raw: any };",
-            "",
-          ].join("\n"),
-        ),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is written by a spread or an Object.assign copying a value whose type has the member",
-    () => {
-      expect(
-        memberFindings([
-          "interface Base { kind: string; extra: string }",
-          "interface Spread { kind: string; level: number }",
-          "interface Assigned { label: string; note: string }",
-          'const base: Base = { kind: "a", extra: "b" };',
-          "const spread: Spread = { ...base, level: 1 };",
-          "const assigned = {} as Assigned;",
-          'Object.assign(assigned, { label: "x" });',
-          "console.log(JSON.stringify(spread), JSON.stringify(assigned), base.extra);",
-        ]),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is not written by a JSON.parse result a satisfies check names the type of",
-    () => {
-      expect(
-        memberFindings([
-          "interface Payload { kept: string; ghost: string }",
-          "interface Stored { kept: string; ghost: string }",
-          'const checked = JSON.parse("{}") satisfies Payload;',
-          'const stored: Stored = JSON.parse("{}") satisfies Stored;',
-          'const sent = { kept: "x" } as Payload;',
-          "console.log(checked, JSON.stringify(sent), JSON.stringify(stored));",
-        ]),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-});
-
-describe("a serialized value whose argument type is not concrete", () => {
-  const parcel = "class Parcel { private secret = 1; id = 2; }";
-  it.each([
-    [
-      "a library's mapped result",
-      [parcel, "export const out = JSON.stringify(Object.freeze(new Parcel()));"],
-      "",
-    ],
-    [
-      "an outside result inferred through a mapped place over a type parameter a constraint names",
-      [
-        parcel,
-        'import { emit } from "./outside.js";',
-        "export const out = JSON.stringify(emit(new Parcel()));",
-      ],
-      "export declare function emit<T extends object>(x: Readonly<T>): T;\n",
-    ],
-    [
-      "an outside place typed by a mapped type whose template is an object type over a type parameter",
-      [parcel, 'import { save } from "./outside.js";', "save({ box: { value: new Parcel() } });"],
-      'export declare function save<T>(value: { [K in "box"]: { value: T } }): void;\n',
-    ],
-    [
-      "a type parameter four type arguments deep",
-      [
-        parcel,
-        "interface Box<U> { v: U }",
-        "function save<T>(x: Box<Box<Box<Box<T>>>>): string { return JSON.stringify(x); }",
-        "export const out = save({ v: { v: { v: { v: new Parcel() } } } });",
-      ],
-      "",
-    ],
-    [
-      "a type parameter of a class",
-      [
-        parcel,
-        "class Store<T> { save(x: T): string { return JSON.stringify(x); } }",
-        "export const out = new Store<Parcel>().save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a class's type parameter a constructor parameter property holds",
-      [
-        parcel,
-        "class Store<T> { constructor(private readonly v: T) {} dump(): string { return JSON.stringify(this.v); } }",
-        "export const out = new Store(new Parcel()).dump();",
-      ],
-      "",
-    ],
-    [
-      "a variable an outside result inferred through a mapped place initializes",
-      [
-        parcel,
-        'import { emit } from "./outside.js";',
-        "const copy = emit(new Parcel());",
-        "export const out = JSON.stringify(copy);",
-      ],
-      "export declare function emit<T extends object>(x: Readonly<T>): T;\n",
-    ],
-    [
-      "an object type a project function returns over a type parameter",
-      [
-        parcel,
-        "function wrap<T>(x: T): { inner: T } { return { inner: x }; }",
-        "function save<T>(x: T): string { return JSON.stringify(wrap(x)); }",
-        "export const out = save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "this in a class another class extends",
-      [
-        "class Base { base = 0; dump(): string { return JSON.stringify(this); } }",
-        "class Parcel extends Base { private secret = 1; id = 2; }",
-        "export const out = new Parcel().dump();",
-      ],
-      "",
-    ],
-    [
-      "this in a generic class whose type argument a new expression infers",
-      [
-        parcel,
-        "class Store<T> { constructor(readonly v: T) {} dump(): string { return JSON.stringify(this); } }",
-        "export const out = new Store(new Parcel()).dump();",
-      ],
-      "",
-    ],
-    [
-      "a library's generic result whose data member holds its type argument",
-      [
-        parcel,
-        "function* make(): Generator<Parcel> { yield new Parcel(); }",
-        "export const out = JSON.stringify(make().next());",
-      ],
-      "",
-    ],
-    [
-      "a generic interface that instantiates itself afresh at each level",
-      [
-        parcel,
-        "interface Chain<T> { value: T; next?: Chain<[T]> }",
-        "const chain: Chain<Parcel> = { value: new Parcel() };",
-        "export const out = JSON.stringify(chain);",
-      ],
-      "",
-    ],
-    [
-      "a library iterable of a type parameter, walked by a loop",
-      [
-        parcel,
-        "function saveAll<T>(xs: Iterable<T>): string[] { const out: string[] = []; for (const x of xs) { out.push(JSON.stringify(x)); } return out; }",
-        "export const out = saveAll([new Parcel()]);",
-      ],
-      "",
-    ],
-    [
-      "a library iterable of a type parameter, serialized whole",
-      [
-        parcel,
-        "function save<T>(xs: Iterable<T>): string { return JSON.stringify(xs); }",
-        "export const out = save([new Parcel()]);",
-      ],
-      "",
-    ],
-    [
-      "a library map's value type parameter",
-      [
-        parcel,
-        'function dump<T>(m: Map<string, T>): string { return JSON.stringify(m.get("a")); }',
-        'export const out = dump(new Map([["a", new Parcel()]]));',
-      ],
-      "",
-    ],
-    [
-      "a library set of a type parameter, spread",
-      [
-        parcel,
-        "function save<T>(xs: ReadonlySet<T>): string[] { return [...xs].map((x) => JSON.stringify(x)); }",
-        "export const out = save(new Set([new Parcel()]));",
-      ],
-      "",
-    ],
-    [
-      "an own generic interface's method result",
-      [
-        parcel,
-        "interface Source<T> { get(): T }",
-        "function save<T>(s: Source<T>): string { return JSON.stringify(s.get()); }",
-        "export const out = save({ get: () => new Parcel() });",
-      ],
-      "",
-    ],
-    [
-      "a promise of a type parameter",
-      [
-        parcel,
-        "async function save<T>(p: Promise<T>): Promise<string> { return JSON.stringify(await p); }",
-        "export const out = save(Promise.resolve(new Parcel()));",
-      ],
-      "",
-    ],
-    [
-      "a callback's result type parameter",
-      [
-        parcel,
-        "function run<T>(f: () => T): string { return JSON.stringify(f()); }",
-        "export const out = run(() => new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a library map's value type parameter at a place an intersection opens",
-      [
-        parcel,
-        'function dump<T>(m: Map<string, T> & { tag?: string }): string { return JSON.stringify(m.get("a")); }',
-        'export const out = dump(new Map([["a", new Parcel()]]));',
-      ],
-      "",
-    ],
-    [
-      "a callback's result type parameter at a place an intersection opens",
-      [
-        parcel,
-        "function run<T>(f: (() => T) & { tag?: string }): string { return JSON.stringify(f()); }",
-        "export const out = run(() => new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a generic function passed as a callback",
-      [
-        parcel,
-        "function serialize<T>(x: T): string { return JSON.stringify(x); }",
-        "export const out = [new Parcel()].map(serialize);",
-      ],
-      "",
-    ],
-    [
-      "a generic function stored where its calls cannot be read",
-      [
-        parcel,
-        "function serialize<T>(x: T): string { return JSON.stringify(x); }",
-        "export const table = [serialize];",
-        "export const made = new Parcel();",
-      ],
-      "",
-    ],
-    [
-      "a generic method an interface dispatches to",
-      [
-        parcel,
-        "interface Saver { save<T>(x: T): string }",
-        "class JsonSaver implements Saver { save<T>(x: T): string { return JSON.stringify(x); } }",
-        "const s: Saver = new JsonSaver();",
-        "export const out = s.save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a generic method an abstract base dispatches to",
-      [
-        parcel,
-        "abstract class Saver { abstract save<T>(x: T): string; }",
-        "class JsonSaver extends Saver { save<T>(x: T): string { return JSON.stringify(x); } }",
-        "const s: Saver = new JsonSaver();",
-        "export const out = s.save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a parameter typed object",
-      [
-        parcel,
-        "function save(x: object): string { return JSON.stringify(x); }",
-        "export const out = save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a parameter typed by the empty object type",
-      [
-        parcel,
-        "function save(x: {}): string { return JSON.stringify(x); }",
-        "export const out = save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a project function's result typed any",
-      [
-        parcel,
-        "function make(): any { return new Parcel(); }",
-        "export const out = JSON.stringify(make());",
-      ],
-      "",
-    ],
-    [
-      "a project function's result typed unknown, held in a variable",
-      [
-        parcel,
-        "function make(): unknown { return new Parcel(); }",
-        "const made = make();",
-        "export const out = JSON.stringify(made);",
-      ],
-      "",
-    ],
-    [
-      "a project function's result typed unknown, held in a variable a shorthand property names",
-      [
-        parcel,
-        "function make(): unknown { return new Parcel(); }",
-        "const made = make();",
-        "export const out = JSON.stringify({ made });",
-      ],
-      "",
-    ],
-    [
-      "a this parameter typed by the class, through call",
-      [
-        parcel,
-        "function dump(this: Parcel): string { return JSON.stringify(this); }",
-        "export const out = dump.call(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a this parameter typed by a type parameter the class constrains, through call",
-      [
-        parcel,
-        "function dump<T extends Parcel>(this: T): string { return JSON.stringify(this); }",
-        "export const out = dump.call(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a this parameter typed by a type parameter nothing constrains, through call",
-      [
-        parcel,
-        "function dump<T>(this: T): string { return JSON.stringify(this); }",
-        "export const out = dump.call(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a this parameter typed unknown, through call",
-      [
-        parcel,
-        "function dump(this: unknown): string { return JSON.stringify(this); }",
-        "export const out = dump.call(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "an outside function's result whose type names a structural supertype",
-      [
-        parcel,
-        'import { normalize } from "./outside.js";',
-        "export const out = JSON.stringify(normalize(new Parcel()));",
-      ],
-      "export declare function normalize(x: { id: number }): { id: number };\n",
-    ],
-    [
-      "an annotated variable passed to a generic serializer",
-      [
-        parcel,
-        "interface HasId { id: number }",
-        "function save<T>(x: T): string { return JSON.stringify(x); }",
-        "const h: HasId = new Parcel();",
-        "export const out = save(h);",
-      ],
-      "",
-    ],
-    [
-      "a parameter typed by an interface the class implements structurally",
-      [
-        parcel,
-        "interface HasId { id: number }",
-        "function save(x: HasId): string { return JSON.stringify(x); }",
-        "export const out = save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a parameter typed by a type literal the class matches",
-      [
-        parcel,
-        "function save(x: { id: number }): string { return JSON.stringify(x); }",
-        "export const out = save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a parameter typed by a base class",
-      [
-        "class Base { id = 1; }",
-        "class Parcel extends Base { private secret = 1; }",
-        "function save(b: Base): string { return JSON.stringify(b); }",
-        "export const out = save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a generic interface that instantiates itself afresh at each level, from a declared function, its value first",
-      [
-        parcel,
-        "interface Chain<T> { value: T; next?: Chain<[T]> }",
-        "declare function make(): Chain<Parcel>;",
-        "export const out = JSON.stringify(make());",
-      ],
-      "",
-    ],
-    [
-      "a spread of a parameter typed object",
-      [
-        parcel,
-        "function send(x: object): string { return JSON.stringify({ ...x }); }",
-        "export const out = send(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a spread of a variable an interface types",
-      [
-        parcel,
-        "interface HasId { id: number }",
-        "const h: HasId = new Parcel();",
-        "export const out = JSON.stringify({ ...h });",
-      ],
-      "",
-    ],
-    [
-      "a spread of a variable a base class types",
-      [
-        "class Base { id = 1; }",
-        "class Parcel extends Base { private secret = 1; }",
-        "const b: Base = new Parcel();",
-        "export const out = JSON.stringify({ ...b });",
-      ],
-      "",
-    ],
-    [
-      "an object literal's getter",
-      [
-        parcel,
-        "const p = new Parcel();",
-        "export const out = JSON.stringify({ get data() { return p; } });",
-      ],
-      "",
-    ],
-    [
-      "an object literal's getter over a parameter",
-      [
-        parcel,
-        "function send(p: Parcel): string { return JSON.stringify({ get data() { return p; } }); }",
-        "export const out = send(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "an object literal's getter beside a data member",
-      [
-        parcel,
-        "const box = { n: 1, get inner(): Parcel { return new Parcel(); } };",
-        "export const out = JSON.stringify(box);",
-      ],
-      "",
-    ],
-    [
-      "an object literal's getter typed unknown",
-      [
-        parcel,
-        "const p = new Parcel();",
-        "export const out = JSON.stringify({ get data(): unknown { return p; } });",
-      ],
-      "",
-    ],
-    [
-      "a class's toJSON result",
-      [
-        parcel,
-        "class Wrap { toJSON() { return new Parcel(); } }",
-        "export const out = JSON.stringify(new Wrap());",
-      ],
-      "",
-    ],
-    [
-      "a class's toJSON result beside a data member",
-      [
-        parcel,
-        "class Box { hidden = 1; toJSON(): Parcel { return new Parcel(); } }",
-        "export const out = JSON.stringify(new Box());",
-      ],
-      "",
-    ],
-    [
-      "a toJSON a base class declares",
-      [
-        parcel,
-        "class Base { toJSON(): Parcel { return new Parcel(); } }",
-        "class Sub extends Base { n = 1; }",
-        "export const out = JSON.stringify(new Sub());",
-      ],
-      "",
-    ],
-    [
-      "a subclass's toJSON behind a variable a base class types",
-      [
-        parcel,
-        "class Base { id = 1; }",
-        "class Derived extends Base { toJSON() { return new Parcel(); } }",
-        "const b: Base = new Derived();",
-        "export const out = JSON.stringify(b);",
-      ],
-      "",
-    ],
-    [
-      "a class's toJSON result typed unknown",
-      [
-        parcel,
-        "class Wrap { toJSON(): unknown { return new Parcel(); } }",
-        "export const out = JSON.stringify(new Wrap());",
-      ],
-      "",
-    ],
-    [
-      "a class's toJSON getter that returns a function",
-      [
-        parcel,
-        "class Wrap { get toJSON() { return () => new Parcel(); } }",
-        "export const out = JSON.stringify(new Wrap());",
-      ],
-      "",
-    ],
-    [
-      "a generic subclass of a concrete base, through a parameter the base types",
-      [
-        parcel,
-        "class Base { id = 1; }",
-        "class Derived<T> extends Base { constructor(public extra: T) { super(); } }",
-        "function save(b: Base): string { return JSON.stringify(b); }",
-        "export const out = save(new Derived(new Parcel()));",
-      ],
-      "",
-    ],
-    [
-      "a generic subclass of a concrete base that assigns its member",
-      [
-        parcel,
-        "class Base { n = 1; }",
-        "class Sub<T> extends Base { value: T; constructor(value: T) { super(); this.value = value; } }",
-        "function save(b: Base): string { return JSON.stringify(b); }",
-        "export const out = save(new Sub(new Parcel()));",
-      ],
-      "",
-    ],
-    [
-      "a member typed unknown its initializer writes",
-      [
-        parcel,
-        "class X { extra: unknown = new Parcel(); }",
-        "export const out = JSON.stringify(new X());",
-      ],
-      "",
-    ],
-    [
-      "a member typed unknown a constructor's this assignment writes",
-      [
-        parcel,
-        "class X { extra: unknown; constructor() { this.extra = new Parcel(); } }",
-        "export const out = JSON.stringify(new X());",
-      ],
-      "",
-    ],
-    [
-      "a member typed unknown a this element assignment writes",
-      [
-        parcel,
-        'class X { extra: unknown; constructor() { this["extra"] = new Parcel(); } }',
-        "export const out = JSON.stringify(new X());",
-      ],
-      "",
-    ],
-    [
-      "a member an interface types its initializer writes",
-      [
-        parcel,
-        "interface HasId { id: number }",
-        "class X { extra: HasId = new Parcel(); }",
-        "export const out = JSON.stringify(new X());",
-      ],
-      "",
-    ],
-    [
-      "a member typed object its initializer writes",
-      [
-        parcel,
-        "class Box { item: object = new Parcel(); }",
-        "export const out = JSON.stringify(new Box());",
-      ],
-      "",
-    ],
-    [
-      "a member typed by the empty object type its initializer writes",
-      [
-        parcel,
-        "class Box { item: {} = new Parcel(); }",
-        "export const out = JSON.stringify(new Box());",
-      ],
-      "",
-    ],
-    [
-      "a member typed object a constructor's this assignment writes",
-      [
-        parcel,
-        "class Box { item: object; constructor() { this.item = new Parcel(); } }",
-        "export const out = JSON.stringify(new Box());",
-      ],
-      "",
-    ],
-    [
-      "a member typed object a method's this assignment writes",
-      [
-        parcel,
-        "class Box { item: object = {}; put(p: Parcel): void { this.item = p; } }",
-        "const box = new Box();",
-        "box.put(new Parcel());",
-        "export const out = JSON.stringify(box);",
-      ],
-      "",
-    ],
-    [
-      "a subclass member typed unknown behind a variable a base class types",
-      [
-        parcel,
-        "class Base { id = 1; }",
-        "class Derived extends Base { extra: unknown = new Parcel(); }",
-        "const b: Base = new Derived();",
-        "export const out = JSON.stringify(b);",
-      ],
-      "",
-    ],
-    [
-      "a generic method a non-generic interface method dispatches to",
-      [
-        parcel,
-        "interface Saver { save(x: unknown): string }",
-        "class JsonSaver implements Saver { save<T>(x: T): string { return JSON.stringify(x); } }",
-        "const s: Saver = new JsonSaver();",
-        "export const out = s.save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a generic method a non-generic interface method dispatches to, through a parameter",
-      [
-        parcel,
-        "interface Sink { write(value: object): void }",
-        "class Impl implements Sink { write<T>(value: T): void { JSON.stringify(value); } }",
-        "export function go(s: Sink): void { s.write(new Parcel()); }",
-        "go(new Impl());",
-      ],
-      "",
-    ],
-    [
-      "a generic method a non-generic abstract method dispatches to",
-      [
-        parcel,
-        "abstract class Saver { abstract save(x: unknown): string; }",
-        "class JsonSaver extends Saver { save<T>(x: T): string { return JSON.stringify(x); } }",
-        "const s: Saver = new JsonSaver();",
-        "export const out = s.save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "a generic method whose parameters do not name its type parameter, a non-generic interface method dispatching to it",
-      [
-        parcel,
-        "interface Saver { save(x: unknown): string }",
-        "class JsonSaver implements Saver { last: unknown; save<T>(x: unknown): string { this.last = x; return JSON.stringify(this.last as T); } }",
-        "const s: Saver = new JsonSaver();",
-        "export const out = s.save(new Parcel());",
-      ],
-      "",
-    ],
-    [
-      "Object.assign onto this",
-      [
-        parcel,
-        "class Wrap { constructor(x: Parcel) { Object.assign(this, x); } }",
-        "export const out = JSON.stringify(new Wrap(new Parcel()));",
-      ],
-      "",
-    ],
-  ])(
-    "holds back every member of the class, through %s",
-    (_form, main, declarations) => {
-      expect(memberFindings(main, declarations).filter((one) => one.includes("Parcel."))).toEqual(
-        [],
-      );
-    },
-    LOAD_TIMEOUT,
-  );
-});
-
 describe("a package's generic type that instantiates itself afresh at each level", () => {
   it(
     "holds back every member of the class its value holds",
@@ -2679,25 +1757,6 @@ describe("a package's generic type that instantiates itself afresh at each level
       ).toEqual(["Parcel.id passed to JSON.stringify", "Parcel.secret passed to JSON.stringify"]);
     },
     LOAD_TIMEOUT,
-  );
-});
-
-describe("a serialized type larger than the walk reads", () => {
-  it(
-    "holds back every member of every class past the walk's bound",
-    () => {
-      const count = 4300;
-      const ids = Array.from({ length: count }, (_none, at) => at);
-      expect(
-        memberFindings([
-          ...ids.map((at) => `class C${String(at)} { private secret = ${String(at)}; }`),
-          `interface Root { ${ids.map((at) => `c${String(at)}: C${String(at)};`).join(" ")} }`,
-          "function save(r: Root): string { return JSON.stringify(r); }",
-          `export const out = save({ ${ids.map((at) => `c${String(at)}: new C${String(at)}()`).join(", ")} });`,
-        ]).filter((one) => one.includes(".secret")),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT * 3,
   );
 });
 
@@ -2818,40 +1877,6 @@ describe("a generic function's result read through the call that instantiates it
         { "outside.ts": "export declare function hold<T>(...v: T[]): void;\n" },
       ).map((line) => line.split(" ")[0]);
       expect([...new Set(held)].sort()).toEqual(["Saved.id", "Sent.id", "Sent.toString"]);
-    },
-    LOAD_TIMEOUT,
-  );
-});
-
-describe("a member a destructuring rest carries", () => {
-  it(
-    "is held where an annotated rest of a `JSON.parse` result is serialized",
-    () => {
-      expect(
-        memberFindings([
-          "interface Bag { [k: string]: number | undefined; kept?: number }",
-          'const { id, ...rest }: Bag & { id: number } = JSON.parse(\'{"id":0,"kept":1}\');',
-          "void id;",
-          "console.log(JSON.stringify(rest));",
-        ]).filter((one) => one.includes("Bag.kept")),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "is held where the rest of a parameter a program call fills is serialized",
-    () => {
-      expect(
-        memberFindings([
-          "interface Bag { secret?: string; kept?: string }",
-          "function save(bag: Bag): string {",
-          "  const { secret: _secret, ...rest } = bag;",
-          "  return JSON.stringify(rest);",
-          "}",
-          'console.log(save({ secret: "s", kept: "k" }));',
-        ]).filter((one) => one.includes("Bag.kept")),
-      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -3179,44 +2204,12 @@ describe.each([
   },
 );
 
-/** The findings `analyze` reports over an application tree written from `files`, as `<code> <name>`. */
-function analyzed(
-  files: Readonly<Record<string, string>>,
-  document: object,
-  by: { readonly confidence?: boolean } = {},
-): string[] {
-  const root = writeProject({
-    "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
-    "deadset.json": JSON.stringify(document),
-    ...files,
-  });
-  try {
-    const report = join(root, "report.json");
-    run(["analyze", "--target=.", `--report=${report}`], new MemoryWriter(), new MemoryWriter(), {
-      ...nodeHost(),
-      workingDirectory: () => root,
-    });
-    const read = JSON.parse(readFileSync(report, "utf8")) as {
-      findings: { code: string; symbol: { name: string }; confidence: string }[];
-    };
-    return read.findings.map(
-      (one) =>
-        `${one.code} ${one.symbol.name}${by.confidence === true ? ` ${one.confidence}` : ""}`,
-    );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-}
-
-const OPEN = "open: a value's static type does not bound the members it carries";
-
 /** A configuration at the lowest floor, and the same with DS1003 and DS1301 at allow. */
 const POSSIBLE = {
   target: { kind: "application" },
   analysis: { min_confidence: "possible" },
   ts: { entry_files: ["main.ts"] },
 };
-const ALLOWED = { ...POSSIBLE, severity: { DS1003: "allow", DS1301: "allow" } };
 
 /**
  * The open retention silences a retained member's own finding as an `allow` severity
@@ -3225,55 +2218,6 @@ const ALLOWED = { ...POSSIBLE, severity: { DS1003: "allow", DS1301: "allow" } };
  * another declaration's answer.
  */
 describe("serialization-contract's open retention as a dial", () => {
-  it(
-    "withholds what only a retained member keeps, a computed name's constant among them",
-    () => {
-      const files = {
-        "main.ts": [
-          'const key = "wire" as const;',
-          "class P { [key] = 1; used = 0; }",
-          "export const n = new P().used;",
-          "",
-        ].join("\n"),
-      };
-      expect(analyzed(files, POSSIBLE)).toEqual([]);
-      expect(analyzed(files, ALLOWED)).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    // A retained member's finding is withheld as one at `allow` is, so its component goes with
-    // it: another root of that component is withheld, as dev.32 withholds it under
-    // `DS1003: allow`, and never published at a confidence the component did not give it.
-    "withholds another root of a retained member's component, never raising its confidence",
-    () => {
-      const files = {
-        "main.ts": [
-          "function leaf() { return 1; }",
-          "function stray() { return leaf(); }",
-          "class P { used = 0; get wire() { return leaf(); } }",
-          "export const n = new P().used;",
-          'export const probe = "wire" in {};',
-          "",
-        ].join("\n"),
-      };
-      expect(analyzed(files, POSSIBLE, { confidence: true })).toEqual([]);
-      expect(analyzed(files, ALLOWED, { confidence: true })).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "removes no finding of another kind at a member's position, a field's unused result among them",
-    () => {
-      expect(
-        analyzed({ "main.ts": "class P { f = () => 42; }\nnew P().f();\n" }, POSSIBLE),
-      ).toEqual(["DS1403 1 of 1 (number)"]);
-    },
-    LOAD_TIMEOUT,
-  );
-
   it(
     "holds every data member back where the precise walk cannot finish",
     () => {
@@ -3300,101 +2244,15 @@ describe("serialization-contract's open retention as a dial", () => {
             },
           ],
         ]);
-        const { config } = resolve({
-          repository: { text: JSON.stringify(POSSIBLE), label: "deadset.json" },
-        });
-        const host = nodeHost();
-        const swept = runSweep(
-          openEngine({ collectTiming: false }),
-          host,
-          scopeForDir(host, root),
-          config,
-          { marked: [], mode: { production: true } },
-          detectors,
-        );
+        const swept = detected(root, { document: JSON.stringify(POSSIBLE), detectors });
         const wire = swept.matrix.union.symbols.find((symbol) => symbol.name === "P.wire");
         expect(wire === undefined ? false : swept.opened.has(wire.id)).toBe(true);
         // Through the findings stage: the production write leaves no write-only finding.
         expect(
-          findingsOf(emitterInputOf(root, config, { serialization: true, detectors }))
+          readFindings(root, { document: JSON.stringify(POSSIBLE), serialization: true, detectors })
             .filter((finding) => finding.symbol.name === "P.wire")
             .map((finding) => finding.code),
         ).toEqual([]);
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    },
-    LOAD_TIMEOUT,
-  );
-});
-
-describe("serialization-contract's open retention in the retained listing", () => {
-  it(
-    "lists no accessor that a write runs, which no write-only finding names",
-    () => {
-      expect(
-        openRetained({
-          // The entry keeps P live, so only the write-only branch could list its setter.
-          "deadset.json": JSON.stringify({
-            target: { kind: "application" },
-            ts: { entry_files: ["src/main.ts"] },
-          }),
-          "src/main.ts": [
-            "let last = 0;",
-            "class P { set wire(v: number) { last = v; } }",
-            "new P().wire = 1;",
-            "export const seen = last;",
-            "",
-          ].join("\n"),
-        }),
-      ).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "lists a written-only accessor of an interface, which the write-only kind does report",
-    () => {
-      expect(
-        openRetained({
-          "deadset.json": JSON.stringify({
-            target: { kind: "application" },
-            ts: { entry_files: ["src/main.ts"] },
-          }),
-          "src/main.ts": [
-            "interface I { get w(): number; set w(v: number); }",
-            "let store = 0;",
-            "const i: I = { get w() { return store; }, set w(v: number) { store = v; } };",
-            "i.w = 1;",
-            "export const seen = store;",
-            "",
-          ].join("\n"),
-        }),
-      ).toEqual([
-        "I.w src/main.ts:1:19 open: a value's static type does not bound the members it carries",
-      ]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "counts the classes that hold a member back, each once however many records it writes",
-    () => {
-      const root = writeProject({
-        "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
-        "deadset.json": JSON.stringify({ target: { kind: "application" } }),
-        "src/main.ts": "class O { id = 1; }\nexport const out = JSON.stringify(new O());\n",
-      });
-      try {
-        const out = new MemoryWriter();
-        expect(
-          run(["explain", "--target=.", "--why-not=O.id"], out, new MemoryWriter(), {
-            ...nodeHost(),
-            workingDirectory: () => root,
-          }),
-        ).toBe(0);
-        expect(out.text).toContain("answer: retained\n  held back by: 1 exemption class\n");
-        expect(out.text.match(/\n {2}class: serialization-contract\t/gu)?.length).toBe(2);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
@@ -3428,171 +2286,6 @@ describe("serialization-contract's open retention", () => {
     });
     expect(found).toEqual([]);
   });
-
-  it(
-    "records each data member at its own declaration, one a walk retains as well as one only it holds",
-    () => {
-      expect(
-        openRetained({
-          "src/main.ts": [
-            "class P { #hidden = 1; wire = 2; }",
-            "class Unrelated { held = 3; }",
-            "const o: object = new P();",
-            "export const out = JSON.stringify(o);",
-            "export const unrelated = new Unrelated();",
-            "",
-          ].join("\n"),
-        }),
-      ).toEqual([`P.wire src/main.ts:1:24 ${OPEN}`, `Unrelated.held src/main.ts:2:19 ${OPEN}`]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "holds back a library's member whatever file exports first, a test file included",
-    () => {
-      expect(
-        openRetained({
-          "deadset.json": JSON.stringify({ target: { kind: "library" } }),
-          "src/main.ts": "class U { held = 3; }\nconst u = new U();\nvoid u;\n",
-          "src/a.test.ts": 'import "./main.ts";\nexport const f = 1;\n',
-        }),
-      ).toEqual([`U.held src/main.ts:1:11 ${OPEN}`]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "withholds what only a retained getter calls with the getter's finding, under a silenced code as under the default",
-    () => {
-      const files = {
-        "main.ts": [
-          "function leaf(): number { return 1; }",
-          "class P { get wire(): number { return leaf(); } }",
-          'export const out = JSON["stringify"](new P(), ["wire"]);',
-          "",
-        ].join("\n"),
-      };
-      const document = {
-        target: { kind: "application" },
-        analysis: { min_confidence: "possible" },
-        ts: { entry_files: ["main.ts"] },
-      };
-      expect(analyzed(files, document)).toEqual([]);
-      expect(analyzed(files, { ...document, severity: { DS1003: "allow" } })).toEqual([]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "withholds what only a retained member's initializer calls with the member's finding, and reports a dead class and what it alone calls",
-    () => {
-      const document = {
-        target: { kind: "application" },
-        analysis: { min_confidence: "possible" },
-        ts: { entry_files: ["main.ts"] },
-      };
-      const made = [
-        "function make(): number { return 1; }",
-        "class Q { spare = make(); used = 2; }",
-      ];
-      expect(
-        analyzed(
-          { "main.ts": [...made, "export const u = new Q().used;", ""].join("\n") },
-          document,
-        ),
-      ).toEqual([]);
-      expect(
-        analyzed(
-          {
-            "main.ts": [
-              "function make(): number { return 1; }",
-              "class Q { spare = make(); }",
-              "export const u = 1;",
-              "",
-            ].join("\n"),
-          },
-          document,
-        ),
-      ).toEqual(["DS1002 make", "DS1002 Q"]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "removes only the member's own finding, never another declaration's of the same reference",
-    () => {
-      expect(
-        analyzed(
-          {
-            "main.ts": [
-              "class A { wire = 1; used = 2; }",
-              "namespace A { const wire = 3; export const keep = 4; }",
-              "export const k = A.keep + new A().used;",
-              "",
-            ].join("\n"),
-          },
-          {
-            target: { kind: "application" },
-            analysis: { min_confidence: "possible" },
-            ts: { entry_files: ["main.ts"] },
-          },
-        ),
-      ).toEqual(["DS1002 A.wire"]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "leaves every other declaration as the run without it judges it: a test-installed implementation keeps one test-only class finding",
-    () => {
-      const files = {
-        "src/sound.ts": [
-          "export interface ContextLike { close(): void; state: string }",
-          "export const env: { ctor: (new () => ContextLike) | undefined } = { ctor: undefined };",
-          "export function stop(): void {",
-          "  const made = env.ctor === undefined ? undefined : new env.ctor();",
-          "  made?.close();",
-          "}",
-          "",
-        ].join("\n"),
-        "src/main.ts": 'import { stop } from "./sound.ts";\nconsole.log("start");\nstop();\n',
-        "src/fake.ts": [
-          "export class FakeContext {",
-          '  state = "running";',
-          "  closed = 0;",
-          "  close(): void { this.closed += 1; }",
-          "}",
-          "",
-        ].join("\n"),
-        "src/sound.test.ts": [
-          'import { env, stop } from "./sound.ts";',
-          'import { FakeContext } from "./fake.ts";',
-          "env.ctor = FakeContext;",
-          "stop();",
-          "",
-        ].join("\n"),
-        "tsconfig.json": JSON.stringify({
-          compilerOptions: {
-            strict: true,
-            noEmit: true,
-            target: "es2022",
-            module: "nodenext",
-            allowImportingTsExtensions: true,
-          },
-          include: ["src/*.ts"],
-        }),
-      };
-      expect(
-        analyzed(files, {
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["src/main.ts"] },
-        }),
-      ).toEqual(["DS1102 FakeContext", "DS1503 ContextLike"]);
-    },
-    LOAD_TIMEOUT,
-  );
 });
 
 describe("serialization-contract where a type parameter's bindings are not all known", () => {

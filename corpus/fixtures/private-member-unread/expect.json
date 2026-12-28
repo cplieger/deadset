@@ -32,5 +32,8 @@
         "reflective-lookup"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "ReachedByStringIndex", "dead": "UnreferencedPrivate", "reason": { "root_class": "manifest-entry" } }
   ]
 }

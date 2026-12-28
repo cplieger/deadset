@@ -98,17 +98,6 @@ func TestResolveExpectationsBinds(t *testing.T) {
 			want:     map[string]lineSite{"PlainDead": {File: "target/main.ts", Line: 12}},
 		},
 		{
-			name: "a_facts_entry_of_another_language_needs_no_manifest_name",
-			expect: Expectation{Languages: []string{"go", "ts"}, Facts: []FactRow{
-				{Symbol: "GoClient", Role: "consumer", Schema: "proto://v1#Svc.Ping", Languages: []string{"go"}},
-				{Symbol: "TsClient", Role: "consumer", Schema: "proto://v1#Svc.Ping", Languages: []string{"ts"}},
-			}},
-			manifest: Manifest{Symbols: map[string]ManifestPosition{
-				"GoClient": {File: "target/client.go", Line: line(4), Ref: "go://example.com/fixture#Client.Ping"},
-			}},
-			want: map[string]lineSite{"GoClient": {File: "target/client.go", Line: 4}},
-		},
-		{
 			name: "a_name_literal_two_rows_share",
 			expect: Expectation{Expect: []Row{
 				{Symbol: "Spelled", Report: "DS1002", Confidence: "possible", Details: &Details{NameLiteral: "SpelledLiteral"}},
@@ -128,7 +117,7 @@ func TestResolveExpectationsBinds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := resolve(&tc.expect, "go", &tc.manifest)
+			got, err := resolve(&tc.expect, &tc.manifest)
 			if err != nil {
 				t.Fatalf("resolveExpectations(%+v) error = %v, want nil", tc.expect.Expect, err)
 			}
@@ -307,14 +296,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 			wantSymbol: "SpelledLiteral",
 		},
 		{
-			name:       "a_facts_entry_whose_subject_has_no_ref",
-			expect:     Expectation{Facts: []FactRow{{Symbol: "Ping", Role: "schema", Schema: "proto://v1#Ping"}}},
-			manifest:   Manifest{Symbols: map[string]ManifestPosition{"Ping": {File: "target/v1/ping.proto", Line: line(3)}}},
-			wantErr:    errNoRef,
-			wantSymbol: "Ping",
-		},
-		{
-			name:   "a_ref_no_facts_entry_names_on_a_row_reporting_none",
+			name:   "a_ref_on_a_row_reporting_none",
 			expect: Expectation{Expect: []Row{{Symbol: "DeadExport", Report: "none"}}},
 			manifest: Manifest{Symbols: map[string]ManifestPosition{
 				"DeadExport": {File: "target/dead.go", Line: line(5), Ref: "go://example.com/fixture#DeadExport"},
@@ -334,7 +316,7 @@ func TestResolveExpectationsRefuses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := resolve(&tc.expect, "go", &tc.manifest)
+			got, err := resolve(&tc.expect, &tc.manifest)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("resolveExpectations(%s) error = %v, want %v", tc.name, err, tc.wantErr)
 			}
@@ -514,6 +496,37 @@ func TestCheckFixtureRefuses(t *testing.T) {
 				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`"planted"`), []byte(`"other"`), 1)
 			},
 			wantMsg: `name = "other"`,
+		},
+		{
+			name: "application_names_no_witness",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`"library"`), []byte(`"application"`), 1)
+			},
+			wantMsg: ErrMissingWitness.Error() + " for [go ts]",
+		},
+		{
+			name: "witness_live_names_a_reported_row",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
+					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root_class":"consumer"}}]}`), 1)
+			},
+			wantMsg: `witness live names "DeadExport", want a row reporting none`,
+		},
+		{
+			name: "witness_dead_names_a_row_reporting_none",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
+					[]byte(`],"witnesses":[{"live":"DeadExport","dead":"UsedByConsumer","reason":{"root_class":"consumer"}}]}`), 1)
+			},
+			wantMsg: `witness dead names "UsedByConsumer", want a row reporting a dead declaration`,
+		},
+		{
+			name: "witness_exemption_outside_the_vocabulary",
+			mutate: func(m fstest.MapFS) {
+				m["corpus/fixtures/planted/expect.json"].Data = bytes.Replace(m["corpus/fixtures/planted/expect.json"].Data, []byte(`]}`),
+					[]byte(`],"witnesses":[{"live":"UsedByConsumer","dead":"DeadExport","reason":{"exemption":"no-such-class"}}]}`), 1)
+			},
+			wantMsg: `witness reason exemption = "no-such-class"`,
 		},
 		{
 			name:    "listed_rendering_missing",
@@ -881,8 +894,7 @@ func TestCorpusRowsNameASubjectKindEveryListedLanguageDeclares(t *testing.T) {
 		{name: "a_typescript_subject_in_a_two_language_fixture", kind: "class", languages: []string{"go", "ts"}, wantMsg: `"class", a subject only ts declares`},
 		{name: "a_subject_of_either_language_in_a_two_language_fixture", kind: "function", languages: []string{"go", "ts"}},
 		{name: "a_subject_both_languages_name_in_a_two_language_fixture", kind: "enum-member", languages: []string{"go", "ts"}},
-		{name: "a_go_and_proto_subject_in_a_two_language_fixture", kind: "field", languages: []string{"go", "ts"}, wantMsg: `"field", a subject only go and proto declare`},
-		{name: "a_proto_subject_in_a_proto_fixture", kind: "message", languages: []string{"proto"}},
+		{name: "a_field_in_a_two_language_fixture", kind: "field", languages: []string{"go", "ts"}, wantMsg: `"field", a subject only go declares`},
 	}
 	for _, tc := range planted {
 		t.Run("planted_"+tc.name, func(t *testing.T) {
@@ -986,63 +998,6 @@ func TestCorpusComponentCountsPinNoValueAnotherRenderingCannotCarry(t *testing.T
 	}
 }
 
-// TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage holds the
-// edge_evaluations member to the edges document of its rendering, and plants one
-// departure per rule into a copy of the fixture that names the member.
-func TestCorpusEdgeEvaluationsNameEveryDeclaredSideOfTheRenderingsLanguage(t *testing.T) {
-	const fixture = "part-finding-never-pending"
-	doc0, err := ReadDocument(contract.Corpus())
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	read, err := loadFixture(contract.Corpus(), doc0, fixture)
-	if err != nil {
-		t.Fatalf("Setup: loadFixture(%s): %v", fixture, err)
-	}
-	files := read.Renderings["go"].Files
-	load := func() Expectation {
-		held, err := loadFixture(contract.Corpus(), doc0, fixture)
-		if err != nil {
-			t.Fatalf("Setup: loadFixture(%s): %v", fixture, err)
-		}
-		return held.Expect
-	}
-	doc := load()
-	if got := checkEdgeEvaluations(&doc, "go", files); len(got) != 0 {
-		t.Fatalf("checkEdgeEvaluations(%s) = %v, want none", fixture, got)
-	}
-	withoutDocument := maps.Clone(files)
-	delete(withoutDocument, edgesDocumentPath)
-	tests := []struct {
-		plant func(*Expectation)
-		files map[string][]byte
-		name  string
-	}{
-		{name: "a_side_left_out", plant: func(d *Expectation) { d.EdgeEvaluations = d.EdgeEvaluations[1:] }},
-		{name: "a_side_named_twice", plant: func(d *Expectation) {
-			d.EdgeEvaluations = append(d.EdgeEvaluations, d.EdgeEvaluations[0])
-		}},
-		{name: "the_other_languages_side", plant: func(d *Expectation) { d.EdgeEvaluations[0].Side = "used_by" }},
-		{name: "an_undeclared_edge", plant: func(d *Expectation) { d.EdgeEvaluations[0].Edge = "wire/undeclared" }},
-		{name: "two_languages", plant: func(d *Expectation) { d.Languages = []string{"go", "ts"} }},
-		{name: "no_edges_document", plant: func(*Expectation) {}, files: withoutDocument},
-		{name: "no_member_beside_the_document", plant: func(d *Expectation) { d.EdgeEvaluations = nil }},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			planted := load()
-			tc.plant(&planted)
-			held := files
-			if tc.files != nil {
-				held = tc.files
-			}
-			if got := checkEdgeEvaluations(&planted, "go", held); len(got) == 0 {
-				t.Errorf("checkEdgeEvaluations(%s with %s) = none, want the departure named", fixture, tc.name)
-			}
-		})
-	}
-}
-
 // TestCorpusInstalledPackagesNameTheirPath plants a manifest whose name departs from
 // its path, and an installed tree in a Go rendering, and requires both refused.
 func TestCorpusInstalledPackagesNameTheirPath(t *testing.T) {
@@ -1120,7 +1075,7 @@ func TestResolveTakesARefOnARowReportingAFinding(t *testing.T) {
 	manifest := Manifest{Symbols: map[string]ManifestPosition{
 		"unused": {File: "target/c++/c.go", Line: new(5), Ref: "go://example.com/fixture/c%2B%2B#unused"},
 	}}
-	if _, err := resolve(&expect, "go", &manifest); err != nil {
+	if _, err := resolve(&expect, &manifest); err != nil {
 		t.Fatalf("Resolve() error = %v, want none", err)
 	}
 }

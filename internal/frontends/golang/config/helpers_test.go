@@ -119,10 +119,6 @@ func readByGo(place string) bool {
 
 // isLanguage reports whether a name is one of the suite's languages.
 func isLanguage(name string) bool {
-	for _, language := range vocab.Languages() {
-		if string(language) == name {
-			return true
-		}
-	}
-	return false
+	_, held := vocab.LanguageRowOf(vocab.Language(name))
+	return held
 }

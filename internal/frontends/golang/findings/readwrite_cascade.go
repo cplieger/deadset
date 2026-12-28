@@ -10,7 +10,6 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // cascades is, per write-only subject, the declarations that deleting it and its
@@ -227,60 +226,6 @@ func cascadeClause(names []string) string {
 	}
 }
 
-// annotationFalls is what the write-only kind's annotation cascade answers: per
-// subject, the declarations its finding names as falling with it, and every
-// declaration that falls with some subject.
-type annotationFalls struct {
-	named map[inventory.SymbolID][]string
-	falls map[inventory.SymbolID]bool
-}
-
-// writeFalls is the declarations that fall with the write-only findings: a
-// declaration of the target, certain in class and of a shape a deletion removes,
-// every counted reference to which a write-only subject carries
-// ([liveness.Result.Carried]), named under the innermost such subject of each. It
-// withholds every kind's finding about such a declaration.
-func writeFalls(in *pass) *annotationFalls {
-	falls := &annotationFalls{named: make(map[inventory.SymbolID][]string), falls: make(map[inventory.SymbolID]bool)}
-	if in.Merged == nil || in.Sweep == nil || len(in.Sweep.Carried) == 0 {
-		return falls
-	}
-	subjects := in.writeOnly
-	for i := range in.Merged.Symbols {
-		symbol := &in.Merged.Symbols[i]
-		chains := in.Sweep.Carried[symbol.ID]
-		if len(chains) == 0 || subjects[symbol.ID] != nil || !fallsWithAnnotation(in, symbol) {
-			continue
-		}
-		innermost := innermostSubjects(chains, subjects)
-		if innermost == nil {
-			continue
-		}
-		falls.falls[symbol.ID] = true
-		name := in.word(symbol.ID) + " " + symbol.Name
-		for _, subject := range innermost {
-			falls.named[subject] = append(falls.named[subject], name)
-		}
-	}
-	return falls
-}
-
-// innermostSubjects is, once each, the innermost write-only subject of every chain,
-// and nil where a chain holds none.
-func innermostSubjects(chains [][]inventory.SymbolID, subjects map[inventory.SymbolID]*uses) []inventory.SymbolID {
-	var innermost []inventory.SymbolID
-	for _, chain := range chains {
-		at := slices.IndexFunc(chain, func(id inventory.SymbolID) bool { return subjects[id] != nil })
-		if at < 0 {
-			return nil
-		}
-		if !slices.Contains(innermost, chain[at]) {
-			innermost = append(innermost, chain[at])
-		}
-	}
-	return innermost
-}
-
 // writeOnlySubjects is every declaration the write-only kind reports, with its uses.
 func writeOnlySubjects(in *pass) map[inventory.SymbolID]*uses {
 	subjects := make(map[inventory.SymbolID]*uses)
@@ -291,16 +236,4 @@ func writeOnlySubjects(in *pass) map[inventory.SymbolID]*uses {
 		}
 	}
 	return subjects
-}
-
-// fallsWithAnnotation reports whether one declaration is of a shape the annotation
-// cascade deletes: a declaration of its own, not a member, a type parameter, which
-// the type-parameter clause names, a package or a file, and one no code outside the
-// analysis can name.
-func fallsWithAnnotation(in *pass, symbol *inventory.Symbol) bool {
-	switch symbol.Kind {
-	case inventory.KindPackage, inventory.KindFile, inventory.KindField, inventory.KindTypeParam, inventory.KindMethod, inventory.KindInterfaceMethod:
-		return false
-	}
-	return in.classOf(symbol.ID) == vocab.Certain
 }

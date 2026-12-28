@@ -1,6 +1,6 @@
 {
   "name": "declaration-file-beside-an-edge-side",
-  "description": "A source module with a declaration file beside it whose declaration a side of a declared cross-language edge names. The withholding of the source module's findings does not reach a dead component that holds an edge side: such a component is judged as the analysis finds it, so the side naming dispatch, which only the dead idle calls, is dead and holds its pending finding, and idle and helper, which fall in the same component, keep their findings. Withholding the side would make it live, and a merge whose other language uses the side would then no longer drop the component, publishing helper as dead though the other language runs it through dispatch.",
+  "description": "A source module with a declaration file beside it whose declaration a side of a declared cross-language edge names. The other side's language is not analyzed, so code it holds may call the side: the side naming dispatch is held live, and so is helper, which dispatch calls, while idle, which calls dispatch and which nothing calls, keeps its finding. The declaration file, which no import reaches, is reported as never imported.",
   "languages": [
     "ts"
   ],
@@ -11,15 +11,6 @@
   ],
   "rules": [
     "references-ts.45"
-  ],
-  "edge_evaluations": [
-    {
-      "edge": "host/dispatch",
-      "side": "provides",
-      "state": "dead",
-      "symbol": "dispatch",
-      "report": "DS1002"
-    }
   ],
   "expect": [
     {
@@ -35,10 +26,7 @@
     },
     {
       "symbol": "helper",
-      "report": "DS1002",
-      "confidence": "probable",
-      "reachability_class": "certain",
-      "symbol_kind": "function"
+      "report": "none"
     },
     {
       "symbol": "declarations",
@@ -47,5 +35,8 @@
       "reachability_class": "certain",
       "symbol_kind": "file"
     }
+  ],
+  "witnesses": [
+    { "live": "dispatch", "dead": "idle", "reason": { "boundary": "edge-side" } }
   ]
 }

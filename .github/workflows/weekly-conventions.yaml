@@ -11,6 +11,9 @@ on:
       - "internal/frontends/js/npm/src/conventions.ts"
       - "internal/frontends/js/npm/package.json"
       - "internal/frontends/js/npm/package-lock.json"
+      - "cmd/deadset/**"
+      - "internal/**/*.go"
+      - ".github/workflows/weekly-conventions.yaml"
 
 permissions:
   contents: read
@@ -44,6 +47,23 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      # The starter test runs the host's analysis, which starts the worker packed
+      # from this checkout: the two name one build.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install the host and the worker
+        working-directory: .
+        run: |
+          go build -o "$RUNNER_TEMP/bin/deadset" ./cmd/deadset
+          (cd internal/frontends/js/npm && npm pack --silent --pack-destination "$RUNNER_TEMP") > "$RUNNER_TEMP/packed"
+          npm install --global --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$(cat "$RUNNER_TEMP/packed")"
+          echo "$RUNNER_TEMP/js/bin" >> "$GITHUB_PATH"
+          echo "DEADSET=$RUNNER_TEMP/bin/deadset" >> "$GITHUB_ENV"
+
       - name: Run the starter test
         env:
           DEADSET_STARTERS: pinned
@@ -70,6 +90,23 @@ jobs:
 
       - name: Install deps
         run: npm ci
+
+      # The starter test runs the host's analysis, which starts the worker packed
+      # from this checkout: the two name one build.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install the host and the worker
+        working-directory: .
+        run: |
+          go build -o "$RUNNER_TEMP/bin/deadset" ./cmd/deadset
+          (cd internal/frontends/js/npm && npm pack --silent --pack-destination "$RUNNER_TEMP") > "$RUNNER_TEMP/packed"
+          npm install --global --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$(cat "$RUNNER_TEMP/packed")"
+          echo "$RUNNER_TEMP/js/bin" >> "$GITHUB_PATH"
+          echo "DEADSET=$RUNNER_TEMP/bin/deadset" >> "$GITHUB_ENV"
 
       - name: Run the starter test
         env:

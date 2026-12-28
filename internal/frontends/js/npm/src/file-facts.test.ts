@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
+import { nodeHost } from "./node-host.ts";
 import { targetConfigFiles, writeProject } from "../__test-helpers__/projects.ts";
 import { discoverProjects } from "./load/discover.ts";
 import { heldByInclusion, sourcePaths, sourceTree } from "./file-facts.ts";
@@ -36,7 +36,6 @@ function hostOf(
     },
     kindOf: (path) => (files[below(path)] === undefined ? "absent" : "file"),
     realPath: (path) => path,
-    analyzerVersion: () => "0.0.0-devel",
     temporaryDirectory: () => {
       throw new Error("no temporary directory");
     },

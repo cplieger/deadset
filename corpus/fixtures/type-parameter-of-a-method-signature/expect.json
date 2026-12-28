@@ -12,6 +12,13 @@
       "reachability_class": "certain",
       "symbol_kind": "type-parameter",
       "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Maker",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Maker", "dead": "shape.U", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -49,5 +49,8 @@
         "dependency_class": "dev-dependency"
       }
     }
+  ],
+  "witnesses": [
+    { "live": "NeverLoaded", "dead": "Stray", "reason": { "root_class": "command-run" } }
   ]
 }

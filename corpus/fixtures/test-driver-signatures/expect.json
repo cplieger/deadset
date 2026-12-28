@@ -63,5 +63,8 @@
       "symbol": "DeadHelperUnread",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "TestFileInit", "dead": "DeadHelper", "reason": { "root_class": "init" } }
   ]
 }

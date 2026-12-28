@@ -1,17 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contractDocument, fixture, readFixture } from "../__test-helpers__/fixtures.ts";
+import { fixture, readFixture } from "../__test-helpers__/fixtures.ts";
+import { isRef } from "../__test-helpers__/ref-grammar.ts";
 import {
   computedComponent,
   isUnsafe,
-  hasRefShape,
   importRef,
-  isRef,
   nameComponent,
   parameterRef,
-  readPathSegment,
-  REF_EXPRESSIONS,
-  REF_SHAPE,
   renderRef,
   spell,
   type Component,
@@ -56,35 +52,10 @@ function textOf(hex: string): string | undefined {
   }
 }
 
-/** The expression the grammar page prints expanded under its shape section. */
-function publishedShape(): string {
-  const page = readFileSync(fixture("contract", "grammar", "symbol-ref.md"), "utf8");
-  const section = page.slice(page.indexOf("### The shape every document checks"));
-  return /```text\n(\^[^\n]*)\n```/u.exec(section)?.[1] ?? "no expanded shape on the page";
-}
-
 function corpus(): readonly Token[] {
   return JSON.parse(
     readFileSync(fixture("contract", "grammar", "symbol-ref-corpus.json"), "utf8"),
   ) as readonly Token[];
-}
-
-/**
- * The expressions the grammar page publishes for one language, read from the block
- * it prints them expanded in: one line naming the language and the forms that share
- * the expression, then the expression itself.
- */
-function publishedExpressions(language: string): string[] {
-  const lines = readFileSync(fixture("contract", "grammar", "symbol-ref.md"), "utf8").split("\n");
-  const found: string[] = [];
-  lines.forEach((line, index) => {
-    const head = /^(?<language>go|ts) (?<forms>[a-z-]+(?:, [a-z-]+)*)$/u.exec(line);
-    const expression = lines[index + 1] ?? "";
-    if (head?.groups?.["language"] === language && expression.startsWith("^")) {
-      found.push(expression);
-    }
-  });
-  return found;
 }
 
 function name(text: string): Component {
@@ -145,16 +116,6 @@ const PARAMETERS: readonly { holder: string; name: string; input: string }[] = [
  * written by hand into an ignore entry match one this analyzer emits.
  */
 const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[] = [
-  {
-    module: { package: "@example/app", path: "gen/v1/service_pb.ts" },
-    fragment: declaration([name("Backrest"), name("getConfig")]),
-    input: "ts://@example/app/gen/v1/service_pb.ts#Backrest.getConfig",
-  },
-  {
-    module: { package: "@example/app", path: "gen/eliza_connect.ts" },
-    fragment: declaration([name("ElizaService"), name("methods"), name("say")]),
-    input: "ts://@example/app/gen/eliza_connect.ts#ElizaService.methods.say",
-  },
   { module: APP, fragment: { of: "module" }, input: "ts://@example/app/src/wire.ts#" },
   {
     module: APP,
@@ -170,6 +131,11 @@ const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[]
     module: TABS,
     fragment: declaration([name("GAP")]),
     input: "ts://@example/app/src/features/tabs/index.ts#GAP",
+  },
+  {
+    module: { package: "@example/app", path: "src/headers.ts" },
+    fragment: declaration([name("Headers"), name("content type")]),
+    input: "ts://@example/app/src/headers.ts#Headers.'content type'",
   },
   {
     module: { package: "@example/app", path: "src/App.tsx" },
@@ -459,11 +425,6 @@ const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[]
     input: "ts://./src/größe.ts#X",
   },
   {
-    module: { package: ".", path: "src/h.ts" },
-    fragment: declaration([name("Headers"), name("content type")]),
-    input: "ts://./src/h.ts#Headers.'content type'",
-  },
-  {
     module: { package: ".", path: "my tools/package.json" },
     fragment: { of: "dependency", name: "lodash", section: "dependency" },
     input: "ts://./my%20tools/package.json#lodash:dependency",
@@ -484,62 +445,6 @@ const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[]
     input: "ts://@example/app/src/headers.ts#Headers.'content\u00a0type'",
   },
 ];
-
-describe("the reference grammar", () => {
-  it("is the set of expressions the pinned grammar page publishes for this language", () => {
-    expect([...REF_EXPRESSIONS].sort()).toEqual(publishedExpressions("ts").sort());
-  });
-
-  it("publishes one expression per form group the page names, and no other", () => {
-    expect(REF_EXPRESSIONS.length).toBe(publishedExpressions("ts").length);
-    expect(publishedExpressions("go").length, "the page also fixes the other language").toBe(8);
-  });
-
-  it("accepts every token the corpus accepts for this language", () => {
-    const refused = corpus()
-      .filter((token) => token.language === "ts" && token.accepted && !isRef(token.input))
-      .map((token) => `${token.form}: ${token.input}`);
-
-    expect(refused, "isRef must accept every accepted TypeScript token").toEqual([]);
-  });
-
-  it("refuses every token the corpus refuses for this language", () => {
-    const accepted = corpus()
-      .filter((token) => token.language === "ts" && !token.accepted && isRef(token.input))
-      .map((token) => `${token.form}: ${token.input} (${token.reason})`);
-
-    expect(accepted, "isRef must refuse every refused TypeScript token").toEqual([]);
-  });
-
-  it("refuses every token of the other language, accepted there or not", () => {
-    const accepted = corpus()
-      .filter((token) => token.language === "go" && isRef(token.input))
-      .map((token) => `${token.form}: ${token.input}`);
-
-    expect(accepted, "a reference of another language is not one of this language's").toEqual([]);
-  });
-
-  it("refuses a reference that differs from an accepted one only in its language", () => {
-    // A scope both languages spell legally, so the prefix is the only thing the
-    // refusal can rest on: an import path may carry a `.ts` element, and a package
-    // name may be a domain.
-    const shared = "example.com/app/src/wire.ts#ServerEvent";
-
-    expect(isRef(`ts://${shared}`)).toBe(true);
-    expect(isRef(`go://${shared}`), "the prefix is what refuses it").toBe(false);
-  });
-
-  it("names the languages the Contract's language registry does", () => {
-    const rows = contractDocument("languages.json")["languages"] as { language: string }[];
-    const languages = rows.map((row) => row.language);
-
-    expect(languages).toEqual(["go", "ts", "proto"]);
-    expect(
-      REF_EXPRESSIONS.every((expression) => expression.startsWith("^ts://")),
-      "every expression of this analyzer is anchored on its own language prefix",
-    ).toBe(true);
-  });
-});
 
 describe("the canonical spelling of one reference", () => {
   it.each(RENDERED)("renders $input", ({ module, fragment, input }) => {
@@ -562,41 +467,11 @@ describe("the canonical spelling of one reference", () => {
       IMPORT_BINDING,
       ...PARAMETERS.map((row) => row.input),
     ]);
-    // No declaration this analyzer reads is a union constituent yet, so it renders no case reference.
     const accepted = corpus()
-      .filter(
-        (token) => token.language === "ts" && token.accepted && token.form !== "case-constituent",
-      )
+      .filter((token) => token.language === "ts" && token.accepted)
       .map((token) => token.input);
 
     expect([...rendered].sort()).toEqual([...accepted].sort());
-  });
-});
-
-describe("the shape every document checks", () => {
-  it("is the expression the pinned grammar page publishes, and the one the finding schema's reference takes", () => {
-    const schema = contractDocument("finding.schema.json") as {
-      $defs: { reference: { pattern: string } };
-    };
-
-    expect(REF_SHAPE).toBe(publishedShape());
-    expect(REF_SHAPE).toBe(schema.$defs.reference.pattern);
-  });
-
-  it("admits every token the corpus accepts, in every language", () => {
-    const refused = corpus()
-      .filter((token) => token.accepted && !hasRefShape(token.input))
-      .map((token) => `${token.language} ${token.form}: ${token.input}`);
-
-    expect(refused).toEqual([]);
-  });
-
-  it("decides every refused token of the corpus as the corpus's shape member does", () => {
-    const disagreeing = corpus()
-      .filter((token) => !token.accepted && hasRefShape(token.input) !== token.shape)
-      .map((token) => `${token.input}: shape ${String(token.shape)}`);
-
-    expect(disagreeing).toEqual([]);
   });
 });
 
@@ -624,89 +499,6 @@ describe("one source-path segment's spelling", () => {
     expect(renderRef({ package: ".", path: "a\uD800/unit.ts" }, { of: "module" })).toBe(
       "ts://./a%ED%A0%80/unit.ts#",
     );
-  });
-
-  it.each(canonical.map((one) => [one.spelled, one.raw_hex ?? "", one.reason] as const))(
-    "reads %s as the bytes %s",
-    (spelled, hex) => {
-      expect(Buffer.from(readPathSegment(spelled) ?? []).toString("hex")).toBe(hex);
-    },
-  );
-
-  it.each(
-    segments.filter((one) => !one.canonical).map((one) => [one.spelled, one.reason] as const),
-  )("reads %j as the spelling of no segment: %s", (spelled) => {
-    expect(readPathSegment(spelled)).toBeUndefined();
-  });
-
-  it("reads a segment holding a lone surrogate, which no encoder writes, as the spelling of none", () => {
-    expect(readPathSegment("a\uD800")).toBeUndefined();
-  });
-
-  it("keeps a byte run as itself exactly where a strict UTF-8 decoder reads a character", () => {
-    // Every run of up to four bytes over each boundary of RFC 3629's table, with `a` kept
-    // and DEL, the C1 controls and the no-break space escaped; Node's fatal TextDecoder is
-    // the oracle.
-    const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-    const leads = [
-      0x61, 0x7f, 0x80, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xe1, 0xec, 0xed, 0xee, 0xef, 0xf0,
-      0xf1, 0xf3, 0xf4, 0xf5, 0xff,
-    ];
-    const trails = [0x61, 0x7f, 0x80, 0x8f, 0x90, 0x9f, 0xa0, 0xbf, 0xc0];
-    const escape = (byte: number) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
-    const encoded = (point: number): boolean => point >= 0x7f && point <= 0xa0;
-    const decoded = (bytes: Uint8Array): string | undefined => {
-      try {
-        return strict.decode(bytes);
-      } catch {
-        return undefined;
-      }
-    };
-    const oracle = (bytes: Uint8Array): string => {
-      let out = "";
-      for (let at = 0; at < bytes.length;) {
-        let length = 1;
-        let read: string | undefined;
-        for (; length <= 4 && at + length <= bytes.length; length += 1) {
-          read = decoded(bytes.subarray(at, at + length));
-          if (read !== undefined) {
-            break;
-          }
-        }
-        if (read === undefined) {
-          out += escape(bytes[at] ?? 0);
-          at += 1;
-        } else if (encoded(read.codePointAt(0) ?? 0)) {
-          out += Array.from(bytes.subarray(at, at + length), escape).join("");
-          at += length;
-        } else {
-          out += read;
-          at += length;
-        }
-      }
-      return out;
-    };
-    let runs: number[][] = leads.map((lead) => [lead]);
-    const differing: string[] = [];
-    for (let size = 1; size <= 4; size += 1) {
-      for (const run of runs) {
-        const bytes = Uint8Array.from(run);
-        const hex = Buffer.from(bytes).toString("hex");
-        const spelled = oracle(bytes);
-        const allEscaped = run.map(escape).join("");
-        if (Buffer.from(readPathSegment(spelled) ?? []).toString("hex") !== hex) {
-          differing.push(`${hex}: ${spelled} not read back`);
-        }
-        if ((readPathSegment(allEscaped) !== undefined) !== (allEscaped === spelled)) {
-          differing.push(`${hex}: ${allEscaped} read against the oracle's ${spelled}`);
-        }
-      }
-      if (size < 4) {
-        runs = runs.flatMap((run) => trails.map((trail) => [...run, trail]));
-      }
-    }
-
-    expect(differing).toEqual([]);
   });
 });
 

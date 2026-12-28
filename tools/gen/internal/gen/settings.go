@@ -40,24 +40,13 @@ type languageDoc struct {
 	} `json:"identity_source"`
 	Language           string   `json:"language"`
 	Name               string   `json:"name"`
-	Kind               string   `json:"kind"`
 	Scheme             string   `json:"scheme"`
-	Runner             string   `json:"runner"`
 	Analyzer           string   `json:"analyzer"`
 	Markers            []string `json:"markers"`
 	Extensions         []string `json:"extensions"`
 	SkippedFiles       []string `json:"skipped_files"`
 	SkippedDirectories []string `json:"skipped_directories"`
 	WorkspaceFiles     []string `json:"workspace_files"`
-	TakesTargetKind    bool     `json:"takes_target_kind"`
-}
-
-// flags is a row's boolean columns by name, the ones an x-per-language selects
-// languages by.
-func (l *languageDoc) flags() map[string]bool {
-	return map[string]bool{
-		"takes_target_kind": l.TakesTargetKind,
-	}
 }
 
 type languagesDoc struct {
@@ -70,7 +59,6 @@ type languagesDoc struct {
 type configContext struct {
 	options     map[string]string // a setting's path to the option that supplies it
 	contract    contractDoc
-	generators  generatorsDoc
 	exemptions  exemptionsDoc
 	languages   languagesDoc
 	kinds       kindsDoc
@@ -87,7 +75,6 @@ func loadConfigContext(fsys fs.FS) (*configContext, error) {
 	}
 	for name, into := range map[string]any{
 		kindsPath: &c.kinds, exemptionsPath: &c.exemptions, "contract/contract.json": &c.contract, cliPath: &cli,
-		generatorsPath: &c.generators,
 	} {
 		if err := decodeFile(fsys, name, into); err != nil {
 			return nil, err
@@ -135,19 +122,16 @@ func (c *configContext) languageIDs(keep func(*languageDoc) bool) []string {
 
 // readers is the languages whose analysis reads a key of one x-owner.
 func (c *configContext) readers(owner string) ([]string, error) {
-	analyzed := func(l *languageDoc) bool { return l.Kind == "analyzed" && l.Analyzer != "" }
 	switch owner {
 	case "product", "analyzer":
-		return c.languageIDs(analyzed), nil
-	case "analysis":
-		return c.languageIDs(func(l *languageDoc) bool { return l.Analyzer != "" }), nil
+		return c.languageIDs(nil), nil
 	case "orchestrator":
 		return []string{}, nil
 	}
 	if id, ok := strings.CutSuffix(owner, ownerSuffix); ok && slices.Contains(c.languageIDs(nil), id) {
 		return []string{id}, nil
 	}
-	return nil, fmt.Errorf("x-owner %q is none of product, analyzer, analysis, orchestrator and <language>%s for a language of %s", owner, ownerSuffix, languagesPath)
+	return nil, fmt.Errorf("x-owner %q is none of product, analyzer, orchestrator and <language>%s for a language of %s", owner, ownerSuffix, languagesPath)
 }
 
 // valueList is the closed value list one x-enum names, from the Contract
@@ -174,11 +158,10 @@ func (c *configContext) valueList(name string) ([]string, error) {
 		return classes, nil
 	case "severity-keys":
 		return c.severityKeys(), nil
+	case "schema-versions":
+		return c.contract.SchemaVersions, nil
 	}
-	if held, ok := c.schemaValueList(name); ok {
-		return held, nil
-	}
-	return nil, fmt.Errorf("x-enum %q names no value list: languages, severities, reachability-classes, fixabilities, symbol-kinds, target-kinds, exemption-classes, severity-keys, facts-versions, schema-versions, generator-rows, proto-plugins, schema-languages, process-languages or in-process-analyzers", name)
+	return nil, fmt.Errorf("x-enum %q names no value list: languages, severities, reachability-classes, fixabilities, symbol-kinds, target-kinds, exemption-classes, severity-keys or schema-versions", name)
 }
 
 // severityKeys is every key the severity object admits, ascending: the code of
@@ -266,7 +249,7 @@ type configKey struct {
 // the vocab package's configuration data and the configuration vectors' resolved
 // configurations from one walk of the expanded schema, so the four never disagree.
 // The authoring source states no list another document owns: x-enum names a value
-// list, x-per-language one member per selected language, x-delivered is derived
+// list, x-per-language one member per language, x-delivered is derived
 // from x-owner unless false keeps a key with the orchestrator, and a
 // patternProperties member named {severity-keys} stands for its name pattern. A
 // key's vocabulary is the list its items or its member names draw from.
@@ -341,7 +324,7 @@ func (c *configContext) walkKey(node *value, key string, required bool, rows *[]
 	}
 	row.delivered = []string{}
 	if !kept {
-		row.delivered = c.languageIDs(func(l *languageDoc) bool { return slices.Contains(readBy, l.Language) && l.Runner == "process" })
+		row.delivered = c.languageIDs(func(l *languageDoc) bool { return slices.Contains(readBy, l.Language) })
 	}
 	at := len(*rows)
 	*rows = append(*rows, row)
@@ -372,34 +355,6 @@ func keptByOrchestrator(node *value, role string) (bool, error) {
 		return false, fmt.Errorf("x-delivered is %s, want false or absent: the languages are derived from x-owner", bytes.TrimSpace(encode(mark)))
 	}
 	return true, nil
-}
-
-// schemaValueList is the value lists of the facts document and the schema
-// languages, and false for a name that is none of them.
-func (c *configContext) schemaValueList(name string) ([]string, bool) {
-	switch name {
-	case "facts-versions":
-		return c.contract.FactsVersions, true
-	case "schema-versions":
-		return c.contract.SchemaVersions, true
-	case "generator-rows":
-		return c.generators.ids(), true
-	case "proto-plugins":
-		return c.generators.plugins(), true
-	case "schema-languages":
-		return c.languageIDs(func(l *languageDoc) bool { return l.Kind == "schema" }), true
-	case "process-languages":
-		return c.languageIDs(func(l *languageDoc) bool { return l.Runner == "process" }), true
-	case "in-process-analyzers":
-		var names []string
-		for i := range c.languages.Languages {
-			if l := &c.languages.Languages[i]; l.Runner == "in-process" {
-				names = append(names, l.Analyzer)
-			}
-		}
-		return names, true
-	}
-	return nil, false
 }
 
 // roleOf is what one key of the closed key list is.
@@ -500,11 +455,10 @@ func (c *configContext) fill(v *value) ([]string, error) {
 }
 
 // perLanguage writes, in the place of an x-per-language, one member per
-// language whose languages.json column the spec's when names, each the spec's
-// member with the language's name written into its description, every one
-// required unless the spec is optional.
+// language, each the spec's member with the language's name written into its
+// description, every one required unless the spec is optional.
 func (c *configContext) perLanguage(v, spec *value) ([]string, error) {
-	when, member := spec.get("when").str(), spec.get("member")
+	member := spec.get("member")
 	if member == nil {
 		return nil, errors.New("x-per-language names no member")
 	}
@@ -512,13 +466,6 @@ func (c *configContext) perLanguage(v, spec *value) ([]string, error) {
 	ids := []string{}
 	for i := range c.languages.Languages {
 		l := &c.languages.Languages[i]
-		selected, ok := l.flags()[when]
-		if !ok {
-			return nil, fmt.Errorf("x-per-language when %q names no boolean column of %s", when, languagesPath)
-		}
-		if !selected {
-			continue
-		}
 		m := clone(member)
 		if d := m.get("description"); d != nil {
 			m.set("description", strValue(strings.ReplaceAll(d.str(), namePlaceholder, l.Name)))
@@ -577,23 +524,13 @@ func (c *configContext) configVocab(rows []configKey, maxBytes *value) ([]byte, 
 	w.f("var languageRows = []LanguageRow{\n")
 	for i := range c.languages.Languages {
 		l := &c.languages.Languages[i]
-		w.f("{\nLanguage: %s,\nName: %q,\nScheme: %q,\nRunner: %q,\nAnalyzer: %q,\n", languageIdent(l.Language), l.Name, l.Scheme, l.Runner, l.Analyzer)
+		w.f("{\nLanguage: %s,\nName: %q,\n", languageIdent(l.Language), l.Name)
 		w.f("Markers: %s,\nExtensions: %s,\nSkippedFiles: %s,\nSkippedDirectories: %s,\nWorkspaceFiles: %s,\n",
 			goStrings(l.Markers), goStrings(l.Extensions), goStrings(l.SkippedFiles), goStrings(l.SkippedDirectories), goStrings(l.WorkspaceFiles))
-		w.f("IdentitySource: IdentitySource{File: %q, Field: %q},\nTakesTargetKind: %t,\n},\n",
-			l.IdentitySource.File, l.IdentitySource.Field, l.TakesTargetKind)
+		w.f("IdentitySource: IdentitySource{File: %q, Field: %q},\n},\n",
+			l.IdentitySource.File, l.IdentitySource.Field)
 	}
-	w.f("}\n\nvar generatorRows = []GeneratorRow{\n")
-	for i := range c.generators.Generators {
-		g := &c.generators.Generators[i]
-		var low, high string
-		if g.Versions != nil {
-			low, high = g.Versions.Min, g.Versions.Max
-		}
-		w.f("{ID: %q, Plugin: %q, Language: %s, Header: %q, RuntimeImport: %q, Cell: %q, VersionMin: %q, VersionMax: %q, Registration: %s},\n",
-			g.ID, g.Plugin, languageIdent(g.Language), g.Header, g.RuntimeImport, g.Cell, low, high, goStrings(g.Roles.Registration))
-	}
-	w.f("}\n\nvar protoPlugins = %s\n\nvar httpExposurePlugins = %s\n", goStrings(c.generators.plugins()), goStrings(c.generators.HTTPExposurePlugins))
+	w.f("}\n")
 	w.f("\n// The keys of the closed configuration key list, by their dotted paths.\nconst (\n")
 	for i := range rows {
 		w.f("%s Key = %q\n", c.keyIdent(rows[i].key), rows[i].key)

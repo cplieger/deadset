@@ -63,5 +63,9 @@
       "symbol": "Counter.Total",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Used", "dead": "Resolve", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Used", "dead": "Resolve", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

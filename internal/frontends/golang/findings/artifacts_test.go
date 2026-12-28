@@ -11,7 +11,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/deps"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport"
@@ -58,6 +57,57 @@ func declaredCompleteWithoutConfigurations() config.Config {
 	return resolved
 }
 
+// packageSymbol is the identifier of the package symbol one import path names.
+func packageSymbol(t *testing.T, in *Input, pkgPath string) inventory.SymbolID {
+	t.Helper()
+
+	for i := range in.Merged.Symbols {
+		symbol := &in.Merged.Symbols[i]
+		if symbol.Kind == inventory.KindPackage && symbol.PkgPath == pkgPath {
+			return symbol.ID
+		}
+	}
+	t.Fatalf("Setup: the inventory holds no package symbol for %s", pkgPath)
+	return ""
+}
+
+// mainFunction is the identifier of the target's main function, which is the
+// declaration a synthesized import edge is made from.
+func mainFunction(t *testing.T, in *Input) inventory.SymbolID {
+	t.Helper()
+
+	for i := range in.Merged.Symbols {
+		symbol := &in.Merged.Symbols[i]
+		if symbol.Kind == inventory.KindFunc && symbol.Name == "main" {
+			return symbol.ID
+		}
+	}
+	t.Fatalf("Setup: the inventory holds no main function")
+	return ""
+}
+
+// A directive's reference spells the scope and the operand's module path element by
+// element, while the finding's name keeps the path as the module file writes it.
+func TestADirectiveReferenceSpellsItsModulePathsAsOperands(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ got, want string }{
+		{moduleFragment("example.com/app", modulePathOperand("example.com/left")+":"+requireSection), "go://example.com/app#example.com/left:require"},
+		{moduleFragment("example.com/app", modulePathOperand("example.com/c++")+":"+requireSection), "go://example.com/app#example.com/c%2B%2B:require"},
+		{moduleFragment("example.com/a+b", replacedOperand(deps.Module{Path: "example.com/c++", Version: "v1.2.3"})+replaceSelector), "go://example.com/a%2Bb#example.com/c%2B%2B@v1.2.3:replace"},
+		{moduleFragment("example.com/app", replacedOperand(deps.Module{Path: "example.com/old"})+replaceSelector), "go://example.com/app#example.com/old:replace"},
+	} {
+		if c.got != c.want {
+			t.Errorf("the directive reference = %q, want %q", c.got, c.want)
+		}
+		if !core.ValidReference(c.got) {
+			t.Errorf("the directive reference %q is one the published grammar refuses", c.got)
+		}
+	}
+	if got := versionedName(deps.Module{Path: "example.com/c++", Version: "v1.2.3"}); got != "example.com/c++@v1.2.3" {
+		t.Errorf("versionedName = %q, want the path as the module file writes it, example.com/c++@v1.2.3", got)
+	}
+}
+
 // withModuleFile is one fixture's input with the target's module file read, which
 // is what the composition root fills for the two dependency kinds.
 func withModuleFile(t *testing.T, archive string, resolved config.Config,
@@ -66,11 +116,11 @@ func withModuleFile(t *testing.T, archive string, resolved config.Config,
 	t.Helper()
 
 	dir := extract(t, archive)
-	in := inputOfDir(t, dir, resolved, Consumers{}, configurations...)
 	doc, err := scope.ForDir(dir)
 	if err != nil {
 		t.Fatalf("Setup: scope.ForDir(%s): %v", dir, err)
 	}
+	in := inputOfScope(t, doc, resolved, Consumers{}, configurations...)
 	unit := testsupport.Topology(t.Context(), t, doc).Units[0]
 	if unit.File == nil {
 		t.Fatalf("Setup: %s holds no module file: %v", dir, unit.FileErr)
@@ -83,10 +133,10 @@ func withModuleFile(t *testing.T, archive string, resolved config.Config,
 // emitter completes its own finding: a pass over a table holding that one kind is
 // what a kind's own test measures. It fails the test where the pass refuses, because
 // a refusal is a defect in the emitter rather than an answer.
-func emitted(t *testing.T, name, code vocab.Code, emit Emitter, in *Input) []Finding {
+func emitted(t *testing.T, name, code vocab.Code, emit emitter, in *Input) []Finding {
 	t.Helper()
 
-	result, err := Compute(in, map[vocab.Code]Emitter{code: emit})
+	result, err := computeOf(in, map[vocab.Code]emitter{code: emit})
 	if err != nil {
 		t.Fatalf("%s() = error %v, want the findings of the kind", name, err)
 	}
@@ -221,37 +271,33 @@ func TestFileNeverBuiltReportsNoFileTheToolchainIgnoredForReachingC(t *testing.T
 	}
 }
 
+// unimported is the path of every file [Facts] states no import, root or main
+// reaches, in bytewise order: the files that fall with their package when no
+// declaration of it is live (DS1602).
+func unimported(t *testing.T, in *Input) []string {
+	t.Helper()
+
+	result, err := Facts(in)
+	if err != nil {
+		t.Fatalf("Facts() = error %v, want the facts of the pass", err)
+	}
+	a := mustPass(t, in)
+	var paths []string
+	for id := range result.Unimported {
+		paths = append(paths, a.symbol(id).File)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
 func TestFileNeverImportedReportsEveryFileOfAPackageNothingReaches(t *testing.T) {
 	t.Parallel()
 
 	in := inputOf(t, "artifacts-never-imported.txtar", applicationConfig(), Consumers{})
 
-	result := computed(t, in, map[vocab.Code]Emitter{vocab.FileNeverImported: fileNeverImported})
-	got := make([]string, 0, len(result.Findings))
-	for i := range result.Findings {
-		got = append(got, result.Findings[i].Position.Path)
-	}
-	slices.Sort(got)
 	want := []string{"api/api.go", "internal/orphan/helper.go", "internal/orphan/orphan.go", "internal/unrun/unrun.go"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("a pass over a target holding one unreached package reports %v under %s, want %v",
-			got, vocab.FileNeverImported, want)
-	}
-	one := result.Findings[0]
-	if one.Relation != liveness.ReferenceCounting {
-		t.Errorf("FileNeverImported(%s).Relation = %v, want %v: the kind decides on the references made to the package the file declares",
-			one.Position.Path, one.Relation, liveness.ReferenceCounting)
-	}
-	if one.Symbol.Kind != symbolKinds[inventory.KindFile] {
-		t.Errorf("FileNeverImported(%s).Symbol.Kind = %q, want %q",
-			one.Position.Path, one.Symbol.Kind, symbolKinds[inventory.KindFile])
-	}
-	if one.Fixability != vocab.Deletable {
-		t.Errorf("FileNeverImported(%s).Fixability = %q, want %q",
-			one.Position.Path, one.Fixability, vocab.Deletable)
-	}
-	if one.Class != vocab.Certain {
-		t.Errorf("FileNeverImported(%s).Class = %q, want %q", one.Position.Path, one.Class, vocab.Certain)
+	if got := unimported(t, in); !slices.Equal(got, want) {
+		t.Errorf("Facts(a target holding one unreached package).Unimported = %v, want %v", got, want)
 	}
 }
 
@@ -260,16 +306,10 @@ func TestFileNeverImportedReportsAFileOfAPackageThatDeclaresNothing(t *testing.T
 
 	in := inputOf(t, "artifacts-declaring-nothing.txtar", applicationConfig(), Consumers{})
 
-	found := emitted(t, "FileNeverImported", vocab.FileNeverImported, fileNeverImported, in)
-	got := make([]string, 0, len(found))
-	for i := range found {
-		got = append(got, found[i].Position.Path)
-	}
-	// The package nothing imports is reported though it holds no declaration, and
+	// The package nothing imports is stated though it holds no declaration, and
 	// the package the blank import reaches is not.
-	if want := []string{"internal/docs/doc.go"}; !slices.Equal(got, want) {
-		t.Errorf("FileNeverImported(a target holding a package that declares nothing) reports %v, want %v",
-			got, want)
+	if got, want := unimported(t, in), []string{"internal/docs/doc.go"}; !slices.Equal(got, want) {
+		t.Errorf("Facts(a target holding a package that declares nothing).Unimported = %v, want %v", got, want)
 	}
 }
 
@@ -278,15 +318,9 @@ func TestFileNeverImportedReportsNoFileOfALibrarysPublishedPackage(t *testing.T)
 
 	in := inputOf(t, "artifacts-never-imported.txtar", libraryConfig(), Consumers{})
 
-	found := emitted(t, "FileNeverImported", vocab.FileNeverImported, fileNeverImported, in)
-	got := make([]string, 0, len(found))
-	for i := range found {
-		got = append(got, found[i].Position.Path)
-	}
-	slices.Sort(got)
 	want := []string{"internal/orphan/helper.go", "internal/orphan/orphan.go"}
-	if !slices.Equal(got, want) {
-		t.Errorf("FileNeverImported(a library holding one unreached package) reports %v, want %v: the exported declaration of an importable package is a root of a library, and the internal tree has no importer outside the module",
+	if got := unimported(t, in); !slices.Equal(got, want) {
+		t.Errorf("Facts(a library holding one unreached package).Unimported = %v, want %v: the exported declaration of an importable package is a root of a library, and the internal tree has no importer outside the module",
 			got, want)
 	}
 }
@@ -302,47 +336,11 @@ func TestFileNeverImportedReportsNoFileOfAPackageAnImportReaches(t *testing.T) {
 		Kind: facts.RefRead,
 	})
 
-	found := emitted(t, "FileNeverImported", vocab.FileNeverImported, fileNeverImported, in)
-	for i := range found {
-		if strings.HasPrefix(found[i].Position.Path, "internal/orphan/") {
-			t.Errorf("FileNeverImported reports %v, want no finding about a file of the package the synthesized import reaches",
-				summary(found))
-			break
+	for _, path := range unimported(t, in) {
+		if strings.HasPrefix(path, "internal/orphan/") {
+			t.Errorf("Facts().Unimported holds %s, want no file of the package the synthesized import reaches", path)
 		}
 	}
-}
-
-func TestFileNeverImportedReportsNoFileOfAPackageHoldingALiveDeclaration(t *testing.T) {
-	t.Parallel()
-
-	in := inputOf(t, "artifacts-never-imported.txtar", applicationConfig(), Consumers{})
-	retainOneDeclaration(t, in, "example.com/app/internal/orphan")
-
-	found := emitted(t, "FileNeverImported", vocab.FileNeverImported, fileNeverImported, in)
-	for i := range found {
-		if strings.HasPrefix(found[i].Position.Path, "internal/orphan/") {
-			t.Errorf("FileNeverImported reports %v, want no finding about a file of a package holding a declaration the sweep did not judge dead: a use no reference names reaches that package, so its files do not fall with it",
-				summary(found))
-			break
-		}
-	}
-}
-
-// retainOneDeclaration takes one declaration of the named package out of the
-// sweep's candidate set, which is the state an exemption leaves behind: the
-// declaration is live under a use no reference names.
-func retainOneDeclaration(t *testing.T, in *Input, pkgPath string) {
-	t.Helper()
-
-	for i := range in.Sweep.Candidates {
-		symbol := mustPass(t, in).symbol(in.Sweep.Candidates[i].ID)
-		if symbol == nil || symbol.PkgPath != pkgPath {
-			continue
-		}
-		in.Sweep.Candidates = slices.Delete(in.Sweep.Candidates, i, i+1)
-		return
-	}
-	t.Fatalf("Setup: the sweep holds no candidate declared in %s", pkgPath)
 }
 
 func TestFileNeverImportedReportsNoFileOfTheMainPackage(t *testing.T) {
@@ -350,42 +348,12 @@ func TestFileNeverImportedReportsNoFileOfTheMainPackage(t *testing.T) {
 
 	in := inputOf(t, "artifacts-never-imported.txtar", applicationConfig(), Consumers{})
 
-	found := emitted(t, "FileNeverImported", vocab.FileNeverImported, fileNeverImported, in)
+	got := unimported(t, in)
 	for _, path := range []string{"main.go", "plugin/plug.go", "tool/run.go"} {
-		if slices.ContainsFunc(found, func(one Finding) bool { return one.Position.Path == path }) {
-			t.Errorf("FileNeverImported reports %v, want no finding about %s: the toolchain builds a main package whatever imports it",
-				summary(found), path)
+		if slices.Contains(got, path) {
+			t.Errorf("Facts().Unimported = %v, want no %s: the toolchain builds a main package whatever imports it", got, path)
 		}
 	}
-}
-
-// packageSymbol is the identifier of the package symbol one import path names.
-func packageSymbol(t *testing.T, in *Input, pkgPath string) inventory.SymbolID {
-	t.Helper()
-
-	for i := range in.Merged.Symbols {
-		symbol := &in.Merged.Symbols[i]
-		if symbol.Kind == inventory.KindPackage && symbol.PkgPath == pkgPath {
-			return symbol.ID
-		}
-	}
-	t.Fatalf("Setup: the inventory holds no package symbol for %s", pkgPath)
-	return ""
-}
-
-// mainFunction is the identifier of the target's main function, which is the
-// declaration a synthesized import edge is made from.
-func mainFunction(t *testing.T, in *Input) inventory.SymbolID {
-	t.Helper()
-
-	for i := range in.Merged.Symbols {
-		symbol := &in.Merged.Symbols[i]
-		if symbol.Kind == inventory.KindFunc && symbol.Name == "main" {
-			return symbol.ID
-		}
-	}
-	t.Fatalf("Setup: the inventory holds no main function")
-	return ""
 }
 
 func TestUnusedDependencyReportsTheRequirementNoImportNeeds(t *testing.T) {
@@ -521,77 +489,37 @@ func TestUnusedReplaceSpellsAReferenceAndAReplacementEachItsOwnWay(t *testing.T)
 	}
 }
 
-func TestAnnotateNamesTheModuleADeletionRemovesTheLastUseOf(t *testing.T) {
+func TestTheFactsNameTheModulesADeletionRemovesTheLastUseOf(t *testing.T) {
 	t.Parallel()
 
 	in := withModuleFile(t, "artifacts-dependency.txtar", applicationConfig(), twoConfigurations()...)
-
-	result := computed(t, in, declarationEmitters())
-	mustPass(t, in).annotate(result.Findings)
-
-	paired := findingOf(t, result.Findings, vocab.UnusedUnexported, "paired").Details.RemovesLastUseOf
-	if want := []string{"example.com/platform"}; !slices.Equal(paired, want) {
-		t.Errorf("Annotate names %v on paired, want %v: the union over the configurations names what one configuration's deletion removes",
-			paired, want)
+	result, err := Facts(in)
+	if err != nil {
+		t.Fatalf("Facts() = error %v, want the facts of the pass", err)
 	}
-	one := findingOf(t, result.Findings, vocab.UnusedUnexported, "parse")
-	want := []string{"example.com/used"}
-	if !slices.Equal(one.Details.RemovesLastUseOf, want) {
-		t.Errorf("Annotate(the pass over a dead declaration holding a module's last use) names %v, want %v",
-			one.Details.RemovesLastUseOf, want)
-	}
-	bundled := findingOf(t, result.Findings, vocab.UnusedUnexported, "bundled").Details.RemovesLastUseOf
-	if want := []string{"example.com/left", "example.com/right"}; !slices.Equal(bundled, want) {
-		t.Errorf("Annotate names %v on bundled, want %v: one deletion removes the last use of every module the declaration alone imports, ordered bytewise",
-			bundled, want)
-	}
-	for _, shared := range []string{"first", "second"} {
-		named := findingOf(t, result.Findings, vocab.UnusedUnexported, shared).Details.RemovesLastUseOf
-		if len(named) > 0 {
-			t.Errorf("Annotate names %v on %s, want nothing: deleting one of two declarations that use a module leaves the module used",
-				named, shared)
+	last := func(name string) []string {
+		for i := range in.Merged.Symbols {
+			if symbol := &in.Merged.Symbols[i]; symbol.Name == name && symbol.Kind != inventory.KindFile {
+				return result.LastUses[symbol.ID]
+			}
 		}
+		t.Fatalf("Setup: the inventory holds no declaration %s", name)
+		return nil
 	}
-}
 
-func TestAnnotateNamesNoModuleOnAFindingNoDeletionFixes(t *testing.T) {
-	t.Parallel()
-
-	in := withModuleFile(t, "artifacts-dependency.txtar", applicationConfig())
-
-	result := computed(t, in, declarationEmitters())
-	for i := range result.Findings {
-		result.Findings[i].Fixability = "narrowable"
-		result.Findings[i].Details.RemovesLastUseOf = nil
-	}
-	mustPass(t, in).annotate(result.Findings)
-
-	for i := range result.Findings {
-		if named := result.Findings[i].Details.RemovesLastUseOf; len(named) > 0 {
-			t.Errorf("Annotate(%s, a finding no deletion fixes) names %v, want nothing: narrowing a declaration removes no use of anything",
-				result.Findings[i].Symbol.Name, named)
-		}
-	}
-}
-
-// A directive's reference spells the scope and the operand's module path element by
-// element, while the finding's name keeps the path as the module file writes it.
-func TestADirectiveReferenceSpellsItsModulePathsAsOperands(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct{ got, want string }{
-		{moduleFragment("example.com/app", modulePathOperand("example.com/left")+":"+requireSection), "go://example.com/app#example.com/left:require"},
-		{moduleFragment("example.com/app", modulePathOperand("example.com/c++")+":"+requireSection), "go://example.com/app#example.com/c%2B%2B:require"},
-		{moduleFragment("example.com/a+b", replacedOperand(deps.Module{Path: "example.com/c++", Version: "v1.2.3"})+replaceSelector), "go://example.com/a%2Bb#example.com/c%2B%2B@v1.2.3:replace"},
-		{moduleFragment("example.com/app", replacedOperand(deps.Module{Path: "example.com/old"})+replaceSelector), "go://example.com/app#example.com/old:replace"},
+	for _, tc := range []struct {
+		name string
+		want []string
+		why  string
+	}{
+		{"paired", []string{"example.com/platform"}, "the union over the configurations names what one configuration's deletion removes"},
+		{"parse", []string{"example.com/used"}, "a dead declaration holding a module's last use names it"},
+		{"bundled", []string{"example.com/left", "example.com/right"}, "one deletion removes the last use of every module the declaration alone imports, ordered bytewise"},
+		{"first", nil, "deleting one of two declarations that use a module leaves the module used"},
+		{"second", nil, "deleting one of two declarations that use a module leaves the module used"},
 	} {
-		if c.got != c.want {
-			t.Errorf("the directive reference = %q, want %q", c.got, c.want)
+		if got := last(tc.name); !slices.Equal(got, tc.want) {
+			t.Errorf("Facts().LastUses[%s] = %v, want %v: %s", tc.name, got, tc.want, tc.why)
 		}
-		if !core.ValidReference(c.got) {
-			t.Errorf("the directive reference %q is one the published grammar refuses", c.got)
-		}
-	}
-	if got := versionedName(deps.Module{Path: "example.com/c++", Version: "v1.2.3"}); got != "example.com/c++@v1.2.3" {
-		t.Errorf("versionedName = %q, want the path as the module file writes it, example.com/c++@v1.2.3", got)
 	}
 }

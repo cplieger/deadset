@@ -8,7 +8,7 @@
  */
 
 import type { SourceFile } from "@typescript/native/ast";
-import type { Edge } from "../liveness/graph.ts";
+import type { Edge } from "../graph/union.ts";
 import { renderPosition } from "../position.ts";
 import type { Reference } from "../references.ts";
 import type { ProjectView } from "../session.ts";

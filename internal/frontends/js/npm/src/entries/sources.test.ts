@@ -11,7 +11,6 @@ import { DECLINED_CONVENTIONS } from "../roots/entry-point-gaps.ts";
 const ENTRY_RULES = analyzeRoot(fixture("projects", "entry-rules"), {
   references: { testFiles: ["**/*.test.{ts,tsx,mts,cts}"] },
   roots: {
-    patterns: [],
     entryFiles: [],
     testFiles: ["**/*.test.{ts,tsx,mts,cts}"],
     publishedAPI: false,

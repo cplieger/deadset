@@ -1,33 +1,31 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { openFiltered } from "../../__test-helpers__/isolated.ts";
-import { nodeHost } from "../../bin/node-host.ts";
-import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../../__test-helpers__/host.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { runRoots } from "../analysis.ts";
 import {
   configurationModuleForm,
   dependenciesNamed,
   documentStrings,
   isConfigurationDocumentName,
 } from "./configuration-files.ts";
-import { EMITTERS } from "../findings/emitters.ts";
-import { resolve } from "../resolve.ts";
-import { scopeForDir } from "../scope.ts";
-import { openEngine } from "../session.ts";
 
 const TARGET = fixture("projects", "configuration-files");
 
-/** The fixture's configuration, resolved from its own document. */
-function configOf(target: string): ReturnType<typeof resolve> {
-  const document = join(target, "deadset.json");
-  return resolve({ repository: { text: readFileSync(document, "utf8"), label: document } });
+/** The declared dependencies the host reports unused over `target`, by name, at any confidence. */
+function unusedDependencies(target: string, document?: string): string[] {
+  const text = document ?? readFileSync(join(target, "deadset.json"), "utf8");
+  const parsed = JSON.parse(text) as { analysis?: Record<string, unknown> };
+  const possible = JSON.stringify({
+    ...parsed,
+    analysis: { ...parsed.analysis, min_confidence: "possible" },
+  });
+  return hostFindings(target, { document: possible })
+    .filter((finding) => finding.code === "DS1701")
+    .map((finding) => finding.symbol.name);
 }
-
-/** The configuration of a written application, which applies no configuration rule of its own. */
-const APPLICATION = '{ "target": { "kind": "application" } }';
 
 /**
  * The same application declaring its root `tsconfig.json` as its one project, so no program
@@ -36,35 +34,9 @@ const APPLICATION = '{ "target": { "kind": "application" } }';
 const DECLARED =
   '{ "target": { "kind": "application" }, "analysis": { "configurations": [{ "id": "app", "project": "tsconfig.json" }] } }';
 
-/** Every file root of one target a configuration rule makes, as `path kind source`. */
-function fileRoots(target: string, repository?: string): string[] {
-  const host = nodeHost();
-  const { config, provenance } =
-    repository === undefined
-      ? configOf(target)
-      : resolve({ repository: { text: repository, label: "deadset.json" } });
-  const answer = runRoots(
-    openEngine({ collectTiming: false }),
-    host,
-    scopeForDir(host, target),
-    config,
-    provenance,
-  );
-  return answer.roots
-    .filter((root) => root.kind.startsWith("configuration-") && root.ref.endsWith("#"))
-    .map((root) => `${root.position.path} ${root.kind} ${root.source}`);
-}
-
 /** The declared dependencies of one target the target does not need, by name. */
 function unusedOf(target: string, repository?: string): string[] {
-  const emit = EMITTERS.get("dependencies-and-module-machinery");
-  const { config } =
-    repository === undefined
-      ? configOf(target)
-      : resolve({ repository: { text: repository, label: "deadset.json" } });
-  return emit === undefined
-    ? []
-    : emit(emitterInputOf(target, config)).map((finding) => finding.symbol.name);
+  return unusedDependencies(target, repository);
 }
 
 /** A project written for one case, removed when the case ends. */
@@ -156,42 +128,6 @@ describe("a string that names a dependency", () => {
 });
 
 describe("the configuration files of a project", () => {
-  it("root each configuration module and each own file a string of a configuration file names", () => {
-    expect(fileRoots(TARGET)).toEqual([
-      ".toolrc.cjs configuration-file .<stem>rc.<ext>",
-      "src/bare.ts configuration-string ./src/bare",
-      "src/emitted.ts configuration-string ./src/emitted.js",
-      "src/json-list.ts configuration-string ./src/json-list.ts",
-      "src/json-value.ts configuration-string ./src/json-value.ts",
-      "src/named.ts configuration-string ./src/named.ts",
-      "src/qualified.ts configuration-string ./src/qualified.ts",
-      "src/rc-json.ts configuration-string ./src/rc-json.ts",
-      "src/rc-module.ts configuration-string ./src/rc-module.ts",
-      "src/template.ts configuration-string ./src/template.ts",
-      "src/unprefixed.ts configuration-string src/unprefixed.ts",
-      "src/up.ts configuration-string ../src/up.ts",
-      "sub/inner.config.ts configuration-file <stem>.config.<ext>",
-      "tool.config.ts configuration-file <stem>.config.<ext>",
-      "tool.lint.config.mts configuration-file <stem>.<qualifier>.config.<ext>",
-    ]);
-  });
-
-  it.each([
-    ["src/pattern-one.ts", "a string holding a wildcard"],
-    ["src/substituted.ts", "a template literal with a substitution"],
-    ["src/no-manifest.ts", "a string of a configuration name in a directory with no manifest"],
-    [
-      "src/no-manifest-json.ts",
-      "a string of a JSON configuration name in a directory with no manifest",
-    ],
-    ["src/too-many-parts.ts", "a string of a name with two qualifiers"],
-    ["src/configs.ts", "a string of a name that is no configuration form"],
-    ["src/rc-typescript.ts", "a string of an rc module with a TypeScript extension"],
-    ["src/broken.ts", "a string of a JSON configuration file that does not parse"],
-  ])("roots nothing for %s, %s", (path) => {
-    expect(fileRoots(TARGET).filter((line) => line.startsWith(`${path} `))).toEqual([]);
-  });
-
   it("uses each dependency the manifest beside a configuration file declares that one of its strings spells", () => {
     expect(unusedOf(TARGET)).toEqual([
       "dep-broken",
@@ -216,14 +152,7 @@ describe("a configuration file no program holds", () => {
       "tool.shared.mjs": 'import used from "@example/used";\nexport default [used];\n',
     });
     try {
-      const { config } = resolve({
-        repository: { text: DECLARED, label: "deadset.json" },
-      });
-      const emit = EMITTERS.get("dependencies-and-module-machinery");
-      const unused =
-        emit === undefined
-          ? []
-          : emit(emitterInputOf(root, config)).map((finding) => finding.symbol.name);
+      const unused = unusedDependencies(root, DECLARED);
       expect(unused).toEqual(["@example/kit"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -245,14 +174,7 @@ describe("a configuration file no program holds", () => {
       "app/lint/rules.mjs": 'export const c = { plugin: "@example/project" };\n',
     });
     try {
-      const { config } = resolve({
-        repository: { text: DECLARED, label: "deadset.json" },
-      });
-      const emit = EMITTERS.get("dependencies-and-module-machinery");
-      const unused =
-        emit === undefined
-          ? []
-          : emit(emitterInputOf(join(root, "app"), config)).map((finding) => finding.symbol.name);
+      const unused = unusedDependencies(join(root, "app"), DECLARED);
       expect(unused).toEqual(["@example/installed", "@example/outside"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -261,49 +183,6 @@ describe("a configuration file no program holds", () => {
 });
 
 describe("a configuration file no program holds", () => {
-  it("is read from each directory of an own file below the target root that holds a manifest, and from no other", () => {
-    const root = written({
-      "package.json": '{ "name": "@example/app", "type": "module" }\n',
-      "src/main.ts": "export const main = 1;\n",
-      "sub/package.json": '{ "name": "@example/sub", "type": "module" }\n',
-      "sub/inner.ts": "export const inner = 1;\n",
-      "sub/.toolrc.json": '{ "entry": "./json-named.ts" }\n',
-      "sub/tool.config.mjs": 'export default { entry: "./module-named.ts" };\n',
-      "sub/json-named.ts": "export const named = 1;\n",
-      "sub/module-named.ts": "export const named = 1;\n",
-      "bare/inner.ts": "export const inner = 1;\n",
-      "bare/.toolrc.json": '{ "entry": "./json-bare.ts" }\n',
-      "bare/tool.config.mjs": 'export default { entry: "./module-bare.ts" };\n',
-      "bare/json-bare.ts": "export const bare = 1;\n",
-      "bare/module-bare.ts": "export const bare = 1;\n",
-    });
-
-    expect(fileRoots(root, DECLARED)).toEqual([
-      "sub/json-named.ts configuration-string ./json-named.ts",
-      "sub/module-named.ts configuration-string ./module-named.ts",
-    ]);
-  });
-
-  it("is never read from a directory above the target root", () => {
-    const root = written({
-      "package.json": '{ "name": "@example/outer", "type": "module" }\n',
-      ".toolrc.json": '{ "entry": "./app/src/above-json.ts" }\n',
-      "tool.config.mjs": 'export default { entry: "./app/src/above-module.ts" };\n',
-      "app/package.json": '{ "name": "@example/app", "type": "module" }\n',
-      "app/tsconfig.json":
-        '{ "compilerOptions": { "strict": true, "module": "NodeNext", "moduleResolution": "nodenext", "noEmit": true }, "include": ["src/**/*.ts"] }\n',
-      "app/.toolrc.json": '{ "entry": "./src/beside.ts" }\n',
-      "app/src/main.ts": "export const main = 1;\n",
-      "app/src/beside.ts": "export const beside = 1;\n",
-      "app/src/above-json.ts": "export const above = 1;\n",
-      "app/src/above-module.ts": "export const above = 1;\n",
-    });
-
-    expect(fileRoots(join(root, "app"), DECLARED)).toEqual([
-      "src/beside.ts configuration-string ./src/beside.ts",
-    ]);
-  });
-
   it("reads each module once however its imports cycle, and never a file the program holds", () => {
     const root = written({
       "package.json":
@@ -318,77 +197,6 @@ describe("a configuration file no program holds", () => {
 
     expect(unusedOf(root, DECLARED)).toEqual(["@example/held"]);
   });
-
-  it("follows a JavaScript extension of a relative specifier to its TypeScript counterpart", () => {
-    const root = written({
-      "package.json": '{ "name": "@example/app", "type": "module" }\n',
-      "tsconfig.json":
-        '{ "compilerOptions": { "strict": true, "module": "NodeNext", "moduleResolution": "nodenext", "noEmit": true }, "include": ["src/**/*.ts"] }\n',
-      "src/main.ts": "export const main = 1;\n",
-      "tool.config.mjs":
-        'export { rules } from "./lint/rules.js";\nexport { style } from "./lint/style.mjs";\n',
-      "lint/rules.ts": 'export const rules = { entry: "../src/by-rules.ts" };\n',
-      "lint/style.mts": 'export const style = "../src/by-mts.ts";\n',
-      "lint/style.ts": 'export const style = "../src/by-ts.ts";\n',
-      "src/by-rules.ts": "export const one = 1;\n",
-      "src/by-mts.ts": "export const one = 1;\n",
-      "src/by-ts.ts": "export const one = 1;\n",
-    });
-
-    expect(fileRoots(root, DECLARED)).toEqual([
-      "src/by-mts.ts configuration-string ../src/by-mts.ts",
-      "src/by-rules.ts configuration-string ../src/by-rules.ts",
-    ]);
-  });
-});
-
-describe("a configuration module a program formed for JavaScript files holds", () => {
-  it("is a root, and roots each file its strings and the strings of the modules it imports name", () => {
-    const root = written({
-      "package.json": '{ "name": "@example/app", "type": "module" }\n',
-      "tsconfig.json":
-        '{ "compilerOptions": { "strict": true, "module": "NodeNext", "moduleResolution": "nodenext", "noEmit": true }, "include": ["src/**/*.ts"] }\n',
-      "src/main.ts": "export const main = 1;\n",
-      "tool.config.mjs":
-        'export { rules } from "./lint/rules.js";\nexport { style } from "./lint/style.mjs";\n',
-      "lint/rules.ts": 'export const rules = { entry: "../src/by-rules.ts" };\n',
-      "lint/style.mts": 'export const style = "../src/by-mts.ts";\n',
-      "lint/style.ts": 'export const style = "../src/by-ts.ts";\n',
-      "src/by-rules.ts": "export const one = 1;\n",
-      "src/by-mts.ts": "export const one = 1;\n",
-      "src/by-ts.ts": "export const one = 1;\n",
-    });
-
-    expect(fileRoots(root, APPLICATION)).toEqual([
-      "lint/rules.ts configuration-string ./lint/rules.js",
-      "lint/style.mts configuration-string ./lint/style.mjs",
-      "src/by-mts.ts configuration-string ../src/by-mts.ts",
-      "src/by-rules.ts configuration-string ../src/by-rules.ts",
-      "tool.config.mjs configuration-file <stem>.config.<ext>",
-    ]);
-  });
-});
-
-describe("a string of a configuration file", () => {
-  it("names no file when it is empty or absolute", () => {
-    const root = written({
-      "package.json": '{ "name": "@example/app", "type": "module" }\n',
-      "src/main.ts": "export const main = 1;\n",
-      "src/named.ts": "export const named = 1;\n",
-      "src/absolute.ts": "export const absolute = 1;\n",
-      "lib.ts": "export const lib = 1;\n",
-      "lib/package.json": '{ "name": "@example/lib", "type": "module" }\n',
-      "lib/inner.ts": "export const inner = 1;\n",
-    });
-    writeFileSync(
-      join(root, "lib", ".toolrc.json"),
-      JSON.stringify({ entries: ["", join(root, "src", "absolute.ts"), "../src/named.ts"] }),
-    );
-
-    expect(fileRoots(root, APPLICATION)).toEqual([
-      "src/named.ts configuration-string ../src/named.ts",
-    ]);
-  });
 });
 
 describe("a configuration file a script names by its configuration flag", () => {
@@ -399,13 +207,7 @@ describe("a configuration file a script names by its configuration flag", () => 
   const unusedIn = (files: Readonly<Record<string, string>>, target: string): string[] => {
     const root = writeProject(files);
     try {
-      const { config } = resolve({
-        repository: { text: '{ "target": { "kind": "application" } }', label: "deadset.json" },
-      });
-      const emit = EMITTERS.get("dependencies-and-module-machinery");
-      return emit === undefined
-        ? []
-        : emit(emitterInputOf(join(root, target), config)).map((finding) => finding.symbol.name);
+      return unusedDependencies(join(root, target), '{ "target": { "kind": "application" } }');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

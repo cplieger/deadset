@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import type { NodeHandle, Symbol as TSSymbol } from "@typescript/native/sync";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { readFindings } from "../__test-helpers__/host.ts";
 import { LOAD_TIMEOUT } from "../__test-helpers__/intra-function-parts.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import {
@@ -11,7 +11,6 @@ import {
   canonicalTypes,
   compareHandles,
 } from "./canonical-order.ts";
-import { resolve } from "./resolve.ts";
 import { openEngine, type Engine } from "./session.ts";
 
 /** A declaration handle at one place, as the checker gives it. */
@@ -97,19 +96,14 @@ function findings(files: Readonly<Record<string, string>>, engine?: Engine): str
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config, engine === undefined ? {} : { engine })).map(
-      (one) => JSON.stringify(one),
-    );
+    return readFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      }),
+      ...(engine === undefined ? {} : { engine }),
+    }).map((one) => JSON.stringify(one));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

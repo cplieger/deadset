@@ -2,9 +2,8 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openFiltered } from "../../__test-helpers__/isolated.ts";
-import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
+import { readFindings } from "../../__test-helpers__/host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { resolve } from "../resolve.ts";
 import { openEngine, type Engine } from "../session.ts";
 
 const TSCONFIG = `${JSON.stringify({
@@ -53,19 +52,14 @@ function findings(main: string, panic?: Panic): readonly string[] {
         return opened.ask(accessor, locations, question);
       },
     };
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["main.ts"] },
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config, { engine })).map(
-      (finding) => `${finding.code} ${finding.symbol.name}`,
-    );
+    return readFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      }),
+      engine,
+    }).map((finding) => `${finding.code} ${finding.symbol.name}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

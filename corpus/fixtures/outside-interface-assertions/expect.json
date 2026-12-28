@@ -55,5 +55,8 @@
       "reachability_class": "certain",
       "symbol_kind": "method"
     }
+  ],
+  "witnesses": [
+    { "live": "recorder.Write", "dead": "recorder.Label", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

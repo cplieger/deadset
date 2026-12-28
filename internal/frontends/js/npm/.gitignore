@@ -14,3 +14,6 @@ reports/
 
 # Agent workflow scratch
 .agents/
+
+# Written by prepack (scripts/write-build-id.ts) and shipped in the pack only
+src/build-id.json

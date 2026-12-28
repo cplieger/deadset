@@ -37,5 +37,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "Run", "dead": "unused", "reason": { "root_class": "convention" } }
   ]
 }

@@ -116,7 +116,7 @@ export interface EngineOptions {
 }
 
 /** Which files a run reads as component files, and the host that runs their mapper. */
-export interface ComponentReading {
+interface ComponentReading {
   /** The file name extensions of component files, `ts.component_extensions`. */
   readonly extensions: readonly string[];
   readonly host: Host;
@@ -565,13 +565,13 @@ export type ProgramBuild =
   | { readonly kind: "configuration"; readonly file: string; readonly text: string };
 
 /** One open snapshot's projects, valid only while the session that handed it out runs. */
-export interface OpenedSession {
+interface OpenedSession {
   /** One view per configuration the snapshot opened a project for, in the order named. */
   readonly views: readonly ProjectView<unknown>[];
 }
 
 /** How one session opens its configurations. */
-export interface SessionOptions {
+interface SessionOptions {
   /** How the snapshot builds each configuration it does not open as its project. */
   readonly programs?: ReadonlyMap<string, ProgramBuild> | undefined;
 }

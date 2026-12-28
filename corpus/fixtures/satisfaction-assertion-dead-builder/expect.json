@@ -58,5 +58,8 @@
         "interface-satisfaction"
       ]
     }
+  ],
+  "witnesses": [
+    { "live": "Cached.Find", "dead": "NewSealed", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

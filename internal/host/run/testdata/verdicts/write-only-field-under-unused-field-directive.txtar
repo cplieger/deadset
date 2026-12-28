@@ -1,0 +1,68 @@
+A field main writes and nothing reads, under a directive for an unused field.
+The field is used, so the directive is stale at its own line, and its message
+names the write-only finding beside it, which readback withholds by a baseline
+row.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1301 go://example.com/app#box.n certain main.go:5"
+  ],
+  "stale": [
+   "DS1003 go://example.com/app#box.n main.go inline"
+  ],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "identities": {
+   "DS1301 go://example.com/app#box.n main.go:5:2": {
+    "message": "field box.n is written once and never read"
+   },
+   "DS9003 go://example.com/app#box.n main.go:4:1": {
+    "message": "inline directive for DS1003 on go://example.com/app#box.n matches no current finding, and its declaration reports DS1301 at certain"
+   }
+  }
+ },
+ "rows": [
+  "DS1301 go://example.com/app#box.n main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [
+   "DS1003 go://example.com/app#box.n main.go inline"
+  ],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "identities": {
+   "DS9003 go://example.com/app#box.n main.go:4:1": {
+    "message": "inline directive for DS1003 on go://example.com/app#box.n matches no current finding, and its declaration reports DS1301 at certain, withheld by a baseline row"
+   }
+  }
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+type box struct {
+	//deadset:ignore DS1003 -- The field is kept on purpose.
+	n int
+}
+
+var b box
+
+func main() { b.n = 1 }

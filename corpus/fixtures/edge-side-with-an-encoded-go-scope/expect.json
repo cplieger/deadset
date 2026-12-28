@@ -5,20 +5,6 @@
     "go"
   ],
   "target_kind": "application",
-  "edge_evaluations": [
-    {
-      "edge": "wire/run",
-      "side": "provides",
-      "state": "live"
-    },
-    {
-      "edge": "wire/unused",
-      "side": "provides",
-      "state": "dead",
-      "symbol": "unused",
-      "report": "DS1002"
-    }
-  ],
   "expect": [
     {
       "symbol": "Run",

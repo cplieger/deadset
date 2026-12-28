@@ -24,10 +24,10 @@ func TestResolve_ranksFlagThenRepositoryThenCentralThenDefault(t *testing.T) {
 	central := config.Document{Path: "central.json", Data: []byte(`{"target": {"kind": "library"}, "reporters": {"fail_on": "deny"}}`)}
 	bare := config.Document{Path: "repo/deadset.json", Data: []byte(`{"target": {"kind": "library"}}`)}
 	cases := []struct {
-		in         config.Inputs
 		name       string
 		provenance string
 		want       vocab.Severity
+		in         config.Inputs
 	}{
 		{
 			name: "flag", want: vocab.Allow, provenance: "flag: --fail-on",
@@ -126,7 +126,7 @@ func TestResolve_refusesAKeyOutsideTheKeyList(t *testing.T) {
 		{name: "severity-family-holding-a-fixed-code", document: `{"severity": {"DS90": "allow"}}`, at: "severity.DS90"},
 		{name: "severity-code-of-no-kind", document: `{"severity": {"DS2999": "warn"}}`, at: "severity.DS2999"},
 		{name: "severity-family-of-no-kind", document: `{"severity": {"DS29": "warn"}}`, at: "severity.DS29"},
-		{name: "severity-code-past-a-live-familys-kinds", document: `{"severity": {"DS1806": "warn"}}`, at: "severity.DS1806"},
+		{name: "severity-code-past-a-live-familys-kinds", document: `{"severity": {"DS1706": "warn"}}`, at: "severity.DS1706"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -380,7 +380,7 @@ func TestResolve_readsTheOrchestratorSettings(t *testing.T) {
 		t.Errorf("Resolve(no minimum).Config.MinConfidence = %q, want the default probable", held.Config.MinConfidence)
 	}
 	want := config.Reporters{
-		Formats: []vocab.Format{vocab.FormatSARIF, vocab.FormatText}, BySize: true, MaxFindings: 25, FailOn: vocab.Warn,
+		Formats: []vocab.Format{vocab.FormatSARIF, vocab.FormatText}, BySize: true, MaxFindings: 25, FailOn: vocab.Warn, CascadeFull: true,
 	}
 	if !reflect.DeepEqual(r.Config.Reporters, want) {
 		t.Errorf("Resolve(orchestrator settings).Config.Reporters = %+v, want %+v", r.Config.Reporters, want)

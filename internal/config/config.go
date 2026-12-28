@@ -16,6 +16,10 @@ import "github.com/cplieger/deadset/v2/internal/vocab"
 
 // config is the part of the resolved configuration the orchestrator reads.
 type config struct {
+	// MinConfidence is analysis.min_confidence, below which a finding is
+	// withheld.
+	MinConfidence vocab.Class
+
 	// Languages is analysis.languages: the languages in scope, or none when the
 	// orchestrator detects them from the target tree.
 	Languages []string
@@ -24,11 +28,14 @@ type config struct {
 	// list's order. A run invokes those of them that claim a language in scope.
 	Providers []Provider
 
-	// MinConfidence is analysis.min_confidence, which the merge withholds a
-	// schema finding the bindings lower below.
-	MinConfidence vocab.Class
+	// RootPatterns is roots.patterns: every configured root pattern.
+	RootPatterns []string
 
 	Reporters Reporters
+
+	// TSRootsComplete is ts.roots_complete, which lifts the TypeScript roots
+	// cap (confidence.25).
+	TSRootsComplete bool
 }
 
 // Reporters is the reporters settings the orchestrator applies to the merged
@@ -39,10 +46,17 @@ type Reporters struct {
 	Formats     []vocab.Format
 	MaxFindings int
 	BySize      bool
+
+	// CascadeFull is reporters.cascade set to full: the report lists every
+	// component's members.
+	CascadeFull bool
 }
 
 // sortBySize is the reporters.sort value that puts the largest deletion first.
 const sortBySize = "size"
+
+// cascadeFull is the reporters.cascade value that lists every member.
+const cascadeFull = "full"
 
 // Error is a configuration the orchestrator refuses: a document the
 // configuration schema refuses, a resolution no source supplied a required

@@ -1,0 +1,95 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/service#main",
+        "to": "go://example.com/service/core#Run",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/service#main.go:file",
+        "to": "go://example.com/service/core#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/service#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/service/client#Fetch",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      },
+      {
+        "ref": "go://example.com/service/core#Run",
+        "reason": "published-api",
+        "tier": "caller",
+        "caller": "hypothetical"
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/service#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/service#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/service/client#Fetch",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/service/client#Fetch",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/service/core#Run",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/service/core#Run",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/service",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/service/client",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/service/core",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/service#main",
+      "go://example.com/service/core#Run"
+    ],
+    "dead": [
+      "go://example.com/service/client#Fetch"
+    ]
+  }
+}

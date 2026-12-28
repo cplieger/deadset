@@ -58,7 +58,7 @@
       {
         "name": "example-go",
         "languages": ["go"],
-        "command": "deadset-go",
+        "command": "/opt/example-go/bin/example-go",
         "source": "go:example.com/example-go/cmd/example-go",
         "version": "1.4.0",
         "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"

@@ -1,0 +1,13 @@
+{
+  "name": "go-unrooted-language-reports-ds1501",
+  "description": "The control of go-rooted-language-no-ds1501: with no configured root the Go analysis reports each exported declaration of an internal package that nothing outside its file uses as unnecessarily exported, narrower to the file.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "expect": [
+    { "symbol": "Encode", "report": "none" },
+    { "symbol": "Frame", "report": "DS1501", "confidence": "certain", "details": { "narrower_visibility": "file" } },
+    { "symbol": "Header", "report": "DS1501", "confidence": "certain", "details": { "narrower_visibility": "file" } },
+    { "symbol": "Helper", "report": "DS1501", "confidence": "certain", "details": { "narrower_visibility": "file" } },
+    { "symbol": "Use", "report": "none" }
+  ]
+}

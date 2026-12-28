@@ -22,7 +22,6 @@ function hostOf(files: Readonly<Record<string, string>>, reads: string[] = []): 
     readDirectory: refused,
     kindOf: refused,
     realPath: refused,
-    analyzerVersion: refused,
     writeDocument: refused,
     temporaryDirectory: refused,
     componentMapperCommand: refused,

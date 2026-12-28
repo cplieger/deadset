@@ -28,5 +28,8 @@
       "symbol": "PayloadOpen",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "PayloadClose", "dead": "PayloadIdle", "reason": { "root_class": "manifest-entry" } }
   ]
 }

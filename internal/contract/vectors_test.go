@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"slices"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/corpus"
-	"github.com/cplieger/deadset/v2/internal/facts"
 )
 
 // updateVectors is the gate that rewrites every family's expected outputs from
@@ -42,7 +40,6 @@ func vectorFamilies() []vectorFamily {
 		baselineFamily(),
 		{name: "cli", readme: true, problems: cliCaseProblems},
 		{name: "config"},
-		mergeFamily(),
 		sarifFamily(),
 		templateFamily(),
 	}
@@ -141,7 +138,7 @@ func TestVectorCasesReproduceFromTheirInputs(t *testing.T) {
 			t.Run(family.name+"/"+dir, func(t *testing.T) {
 				if update && family.render != nil {
 					if file, data, renders := family.render(t, dir); renders {
-						if err := os.WriteFile(path.Join("vectors", family.name, dir, file), data, 0o644); err != nil {
+						if err := os.WriteFile(path.Join("testdata", "vectors", family.name, dir, file), data, 0o644); err != nil {
 							t.Fatalf("write %s: %v", file, err)
 						}
 					}
@@ -170,8 +167,7 @@ func TestCliCaseProblemsNameAMissingArgvBesideAnExpectedDocument(t *testing.T) {
 // cliCaseProblems holds one command-line case to its layout: a case.json that
 // decodes strictly, names products the Contract's command-line surface lists and
 // an exit code of the table, and a tree holding every file it renames or names as
-// a stub, and each report and facts document of which the Contract's schemas
-// admit.
+// a stub, and each report of which the Contract's report schema admits.
 func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 	t.Helper()
 	at := path.Join("vectors/cli", dir)
@@ -185,7 +181,7 @@ func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 	}
 	var problems []string
 	products := cliProducts(t)
-	for _, product := range append(slices.Clone(c.Products), slices.Collect(maps.Keys(c.ArgvByProduct))...) {
+	for _, product := range c.Products {
 		if !slices.Contains(products, product) {
 			problems = append(problems, "names the product "+product+", which contract/cli.json does not list")
 		}
@@ -193,7 +189,7 @@ func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 	if c.Description == "" || len(c.Products) == 0 || len(c.Argv) == 0 {
 		problems = append(problems, "case.json names no description, product or argv")
 	}
-	if !slices.Contains(mergeExitCodes(t), c.Expect.Exit) {
+	if !slices.Contains(exitCodes(t), c.Expect.Exit) {
 		problems = append(problems, "expects an exit code outside contract/exit-codes.json")
 	}
 	if c.Expect.Report != "" && c.Expect.Report != "valid" && c.Expect.Report != "absent" {
@@ -221,13 +217,6 @@ func cliCaseProblems(t *testing.T, fsys fs.FS, dir string) []string {
 		switch {
 		case strings.HasPrefix(rel, "bin/") && path.Base(rel) == "report.json":
 			problems = append(problems, writtenProblems(fsys, p, func(data []byte) []string { return validationErrors(reportSchemaPath, data) })...)
-		case strings.HasSuffix(rel, ".facts.json"):
-			problems = append(problems, writtenProblems(fsys, p, func(data []byte) []string {
-				if _, err := facts.Decode(data); err != nil {
-					return []string{err.Error()}
-				}
-				return nil
-			})...)
 		}
 		return nil
 	})
@@ -340,4 +329,15 @@ func indented(t *testing.T, value any) []byte {
 		t.Fatalf("encode: %v", err)
 	}
 	return out.Bytes()
+}
+
+// exitCodes is every code of contract/exit-codes.json.
+func exitCodes(t *testing.T) []int {
+	t.Helper()
+	table := mustLoadExitCodes(t)
+	codes := make([]int, 0, len(table.ExitCodes))
+	for _, row := range table.ExitCodes {
+		codes = append(codes, row.Code)
+	}
+	return codes
 }

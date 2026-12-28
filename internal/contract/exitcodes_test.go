@@ -75,14 +75,14 @@ func mustLoadExitCodes(t *testing.T) exitCodeTable {
 	return table
 }
 
-func TestExitCodesAreExactlyZeroToFour(t *testing.T) {
+func TestExitCodesAreExactlyZeroToThree(t *testing.T) {
 	table := mustLoadExitCodes(t)
 	codes := make([]int, 0, len(table.ExitCodes))
 	for _, row := range table.ExitCodes {
 		codes = append(codes, row.Code)
 	}
 	slices.Sort(codes)
-	want := []int{0, 1, 2, 3, 4}
+	want := []int{0, 1, 2, 3}
 	if !slices.Equal(codes, want) {
 		t.Errorf("%s codes = %v, want exactly %v, each once", exitCodesPath, codes, want)
 	}

@@ -46,7 +46,6 @@ func TestCheckAcceptsEveryExample(t *testing.T) {
 		"examples/findings": "contract/finding.schema.json",
 		"examples/scope":    "contract/scope.schema.json",
 		"examples/edges":    "contract/edges.schema.json",
-		"examples/facts":    "contract/facts.schema.json",
 		"examples/census":   "contract/census.schema.json",
 	} {
 		s := compiled(t, name)
@@ -126,6 +125,26 @@ func TestCompileRefusesAKeywordItDoesNotEvaluate(t *testing.T) {
 	fsys := fstest.MapFS{"one.schema.json": {Data: []byte(`{"type": "string", "format": "uri", "x-owner": "a", "description": "d"}`)}}
 	if _, err := Compile(fsys, "one.schema.json"); !errors.Is(err, errSchema) || !strings.Contains(err.Error(), `"format"`) {
 		t.Errorf("Compile(a schema naming format) = %v, want errSchema naming the keyword", err)
+	}
+}
+
+func TestCompileAtAPointerChecksOnlyThatSchema(t *testing.T) {
+	t.Parallel()
+
+	fsys := fstest.MapFS{"one.schema.json": {Data: []byte(`{"oneOf": [{"$ref": "#/$defs/a"}, {"$ref": "#/$defs/b"}],
+		"$defs": {"a": {"type": "string"}, "b": {"type": "integer"}}}`)}}
+	s, err := Compile(fsys, "one.schema.json#/$defs/a")
+	if err != nil {
+		t.Fatalf("Compile(a pointer) = %v", err)
+	}
+	if found := spelled(s.CheckValue("x")); len(found) != 0 {
+		t.Errorf("CheckValue(a string) = %v, want none", found)
+	}
+	if s.CheckValue(json.Number("1")).Len() == 0 {
+		t.Error("CheckValue(an integer) found nothing, want the other definition's value refused")
+	}
+	if _, err := Compile(fsys, "one.schema.json#/$defs/c"); !errors.Is(err, errSchema) {
+		t.Errorf("Compile(a pointer naming no value) = %v, want errSchema", err)
 	}
 }
 
@@ -238,10 +257,10 @@ func TestCompileBytesRefusesWhatJSONTolerates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CompileBytes(properties ID and id) = %v, want it compiled", err)
 	}
-	if refused := cased.CheckValue(map[string]any{"ID": "x", "id": json.Number("1")}); len(refused) != 0 {
+	if refused := spelled(cased.CheckValue(map[string]any{"ID": "x", "id": json.Number("1")})); len(refused) != 0 {
 		t.Errorf("CheckValue(ID a string, id a number) = %v, want an instance", refused)
 	}
-	if refused := cased.CheckValue(map[string]any{"ID": json.Number("1")}); len(refused) != 1 {
+	if refused := spelled(cased.CheckValue(map[string]any{"ID": json.Number("1")})); len(refused) != 1 {
 		t.Errorf("CheckValue(ID a number) = %v, want one refusal", refused)
 	}
 }
@@ -252,7 +271,34 @@ func checkAll(s *Schema, data []byte) ([]Error, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.CheckValue(value), nil
+	return spelled(s.CheckValue(value)), nil
+}
+
+// spelled is each refusal with its Pointer spelled.
+func spelled(found Refusals) []Error {
+	all := make([]Error, found.Len())
+	for i := range all {
+		all[i] = *found.At(i)
+	}
+	return all
+}
+
+func TestARefusalIsAtThePointerSpellingItsPlace(t *testing.T) {
+	t.Parallel()
+
+	schema, err := CompileBytes("value", []byte(`{"properties": {"a/b~": {"type": "array", "items": {"type": "integer"}}}}`))
+	if err != nil {
+		t.Fatalf("Setup: CompileBytes = %v", err)
+	}
+	found := schema.CheckValue(map[string]any{"a/b~": []any{"x"}})
+	if found.Len() != 1 || found.At(0).Pointer != "/a~1b~0/0" {
+		t.Fatalf("Setup: CheckValue = %v, want one refusal at /a~1b~0/0", spelled(found))
+	}
+	for pointer, want := range map[string]bool{"/a~1b~0/0": true, "": false, "/a~1b~0": false, "/a~1b~0/1": false, "/a/b~0/0": false, "/a~1b~0/0/0": false} {
+		if got := found.IsAt(0, pointer); got != want {
+			t.Errorf("IsAt(%q) = %v, want %v", pointer, got, want)
+		}
+	}
 }
 
 func TestCompileBytesChecksAValueAndRefusesAnOutsideReference(t *testing.T) {
@@ -260,7 +306,7 @@ func TestCompileBytesChecksAValueAndRefusesAnOutsideReference(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CompileBytes(an enum) = %v, want it compiled", err)
 	}
-	if refused := schema.CheckValue("b"); len(refused) != 1 {
+	if refused := spelled(schema.CheckValue("b")); len(refused) != 1 {
 		t.Errorf("CheckValue(b) = %v, want one refusal", refused)
 	}
 	if _, err := CompileBytes("value", []byte(`{"$ref": "other.json"}`)); err == nil {

@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
 )
@@ -354,8 +354,9 @@ func (w *treeWalk) kindOfEntry(path string, entry fs.DirEntry) (fs.FileMode, rea
 		return 0, reachLink
 	case directory, Unread:
 		return fs.ModeDir, reachLink
+	default:
+		return fs.ModeIrregular, reachLink
 	}
-	return fs.ModeIrregular, reachLink
 }
 
 // spellingOf is the spelling of the path rel below the walk's directory: below

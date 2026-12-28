@@ -74,5 +74,6 @@
         ]
       }
     }
-  ]
+  ],
+  "witnesses": [{ "live": "fault.String", "dead": "Archiver", "reason": { "exemption": "interface-satisfaction" } }]
 }

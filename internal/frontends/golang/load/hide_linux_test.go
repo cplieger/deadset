@@ -307,7 +307,7 @@ func TestLoadHidesAPipeInEveryDirectoryTheToolchainLists(t *testing.T) {
 					t.Fatalf("Discover(%+v) = _, %v, want no error", l, err)
 				}
 				c := HostConfiguration()
-				_, without := Load(deadline.Context(t), top, &c)
+				_, without := NewMatrix(top).Load(deadline.Context(t), &c)
 				listed := listedDirs(t, top)
 				var pipes, read []string
 				for _, dir := range treeDirs(t, root) {
@@ -348,7 +348,7 @@ func TestLoadHidesAPipeInEveryDirectoryTheToolchainLists(t *testing.T) {
 						t.Errorf("Discover(%+v with a pipe behind a link out of the tree) hid %s, want no path through that link", l, pipe)
 					}
 				}
-				got, err := Load(deadline.Context(t), top, &c)
+				got, err := NewMatrix(top).Load(deadline.Context(t), &c)
 				t.Logf("%+v: %d pipes, %d in what the load lists, the load without them ending with %v", l, len(pipes), len(read), without)
 				switch {
 				case without != nil && err == nil, without == nil && err != nil:

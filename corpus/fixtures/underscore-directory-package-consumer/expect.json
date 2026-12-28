@@ -8,5 +8,6 @@
     { "symbol": "Throttle", "report": "none" },
     { "symbol": "limit", "report": "none" },
     { "symbol": "Spare", "report": "DS1001", "confidence": "possible", "reachability_class": "possible", "symbol_kind": "function", "liveness_relation": "reference-counting" }
-  ]
+  ],
+  "witnesses": [{ "live": "Throttle", "dead": "Spare", "reason": { "root_class": "consumer" } }]
 }

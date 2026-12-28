@@ -8,10 +8,6 @@ type Provider struct {
 	// it keys every file a run writes for the analyzer.
 	Name string
 
-	// Command is the executable as the entry writes it: a name looked up on PATH,
-	// or an absolute path.
-	Command string
-
 	// Languages are the languages the analyzer claims.
 	Languages []string
 }
@@ -21,7 +17,6 @@ type Provider struct {
 func readProviders(value json.RawMessage) ([]Provider, error) {
 	var entries []struct {
 		Name      string   `json:"name"`
-		Command   string   `json:"command"`
 		Languages []string `json:"languages"`
 	}
 	if err := json.Unmarshal(value, &entries); err != nil {
@@ -30,7 +25,7 @@ func readProviders(value json.RawMessage) ([]Provider, error) {
 	list := make([]Provider, len(entries))
 	for i := range entries {
 		e := &entries[i]
-		list[i] = Provider{Name: e.Name, Command: e.Command, Languages: e.Languages}
+		list[i] = Provider{Name: e.Name, Languages: e.Languages}
 	}
 	return list, nil
 }

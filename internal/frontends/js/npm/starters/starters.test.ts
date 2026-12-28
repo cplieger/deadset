@@ -1,9 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
-import { run, type Writer } from "../src/run.ts";
 import { generate, STARTERS, testName, versionsFor, type Mode } from "./starters.ts";
 
 /**
@@ -15,6 +14,8 @@ import { generate, STARTERS, testName, versionsFor, type Mode } from "./starters
  * of the pins. A record run reads npm's own settings, so `npm_config_before` records the
  * tree as of a past date for pins that today's releases no longer install with.
  * `DEADSET_STARTERS_KEEP` keeps the projects there.
+ * The analysis is the host's, `DEADSET` naming its executable (`deadset` on the search
+ * path by default), with the worker packed from the same commit installed beside it.
  */
 
 const MODES: readonly Mode[] = ["pinned", "record", "latest"];
@@ -22,12 +23,7 @@ const MODE: Mode = MODES.find((one) => one === process.env["DEADSET_STARTERS"]) 
 const KEEP = process.env["DEADSET_STARTERS_KEEP"];
 const ENTRY_CODES = new Set(["DS1602", "DS1001"]);
 
-class MemoryWriter implements Writer {
-  text = "";
-  write(text: string): void {
-    this.text += text;
-  }
-}
+const HOST = process.env["DEADSET"] ?? "deadset";
 
 interface Report {
   readonly conventions_applied: readonly { readonly name: string; readonly version: string }[];
@@ -52,20 +48,17 @@ describe(`the convention rows against their starters (${MODE})`, () => {
       }
       const project = generate(starter, dir, MODE);
       writeFileSync(join(dir, "config.json"), '{ "target": { "kind": "application" } }\n');
-      const err = new MemoryWriter();
-      const host = { ...nodeHost(), workingDirectory: () => dir };
-      const code = run(
-        ["analyze", "--target=starter-project", "--report=report.json", "--config=config.json"],
-        new MemoryWriter(),
-        err,
-        host,
+      const ran = spawnSync(
+        HOST,
+        ["analyze", "--target=starter-project", "--central=config.json", "--formats=json"],
+        { cwd: dir, encoding: "utf8", maxBuffer: 1 << 30 },
       );
 
       expect(
-        code,
-        `row ${starter.row}: the starter's analysis ended with ${String(code)}: ${err.text}`,
+        ran.status,
+        `row ${starter.row}: the starter's analysis ended with ${String(ran.status)}: ${ran.stderr}`,
       ).toBeLessThan(2);
-      const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report;
+      const report = JSON.parse(ran.stdout) as Report;
       const installed = JSON.parse(
         readFileSync(join(project, "node_modules", starter.package, "package.json"), "utf8"),
       ) as { version: string };

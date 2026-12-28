@@ -45,5 +45,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "RootTestFile", "dead": "onlyTested", "reason": { "root_class": "test-runner" } }
   ]
 }

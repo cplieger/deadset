@@ -30,15 +30,13 @@ var findingFields = []string{
 	"code", "kind", "language", "position", "symbol", "reachability_class",
 	"confidence", "liveness_relation", "test_only", "generated", "component",
 	"retained_by", "configurations", "consumers_loaded", "fixability",
-	"severity", "message", "analyzer", "details",
+	"severity", "message", "details",
 }
 
-// findingOptionalFields are the fields a finding may omit. An analyzer's own
-// report states the analyzer once in the envelope, so that field is present
-// only on a finding a merged report carries; a finding no relation decided
-// carries no liveness relation, and the two halves of that rule are
-// findingNoRelationKinds and findingLiveSubjectCodes below.
-var findingOptionalFields = []string{"analyzer", "liveness_relation"}
+// findingOptionalFields are the fields a finding may omit: a finding no
+// relation decided carries no liveness relation, and the two halves of that
+// rule are findingNoRelationKinds and findingLiveSubjectCodes below.
+var findingOptionalFields = []string{"liveness_relation"}
 
 // findingCodeInText finds a code inside a line of a published page, where the
 // anchored shape of a code cannot be used.

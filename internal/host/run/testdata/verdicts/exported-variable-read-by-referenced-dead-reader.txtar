@@ -1,0 +1,53 @@
+Of the findings on Value, the report contains only the unnecessary-export
+finding. It also reports the two dead functions.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#inspect certain main.go:6",
+   "DS1002 go://example.com/app#outer certain main.go:8",
+   "DS1501 go://example.com/app#Value certain main.go:4"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1501 go://example.com/app#Value main.go",
+  "DS1002 go://example.com/app#inspect main.go",
+  "DS1002 go://example.com/app#outer main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+// Value is written.
+var Value int
+
+func inspect() { println(Value) }
+
+func outer() { inspect() }
+
+func main() { Value = 1 }

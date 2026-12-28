@@ -1,0 +1,146 @@
+{
+  "schema_version": "11.0.0",
+  "contract_version": "8.2.0",
+  "analyzer": {
+    "name": "deadset",
+    "version": "1.0.0",
+    "languages": [
+      "go"
+    ]
+  },
+  "target": {
+    "kind": "library",
+    "root": ".",
+    "identity": "example.com/lib"
+  },
+  "configurations": [
+    {
+      "id": "linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "tags": []
+    }
+  ],
+  "configurations_not_built": [],
+  "consumers": {
+    "declared": 1,
+    "loaded": [],
+    "unavailable": [
+      {
+        "id": "example.com/cli",
+        "role": "consumer",
+        "reason": "The configuration declared no path for it."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "DS1002",
+      "kind": "unused-unexported",
+      "language": "go",
+      "position": {
+        "path": "internal/store/legacy.go",
+        "line": 9,
+        "column": 6,
+        "end_line": 13
+      },
+      "symbol": {
+        "ref": "go://example.com/lib/internal/store#oldHelper",
+        "kind": "function",
+        "name": "oldHelper",
+        "parent": "go://example.com/lib/internal/store#",
+        "exported": false,
+        "size_lines": 5
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "example-go/c-2",
+        "root": true,
+        "symbol_count": 1,
+        "deletable_lines": 5
+      },
+      "retained_by": [],
+      "configurations": [
+        "linux-amd64"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "unexported function has no reference in the target",
+      "details": {}
+    },
+    {
+      "code": "DS1002",
+      "kind": "unused-unexported",
+      "language": "go",
+      "position": {
+        "path": "internal/store/store.go",
+        "line": 41,
+        "column": 6,
+        "end_line": 48
+      },
+      "symbol": {
+        "ref": "go://example.com/lib/internal/store#normalizeKey",
+        "kind": "function",
+        "name": "normalizeKey",
+        "parent": "go://example.com/lib/internal/store#",
+        "exported": false,
+        "size_lines": 8
+      },
+      "reachability_class": "certain",
+      "confidence": "certain",
+      "liveness_relation": "reference-counting",
+      "test_only": false,
+      "generated": false,
+      "component": {
+        "id": "deadset-go/c-2",
+        "root": true,
+        "symbol_count": 1,
+        "deletable_lines": 8
+      },
+      "retained_by": [],
+      "configurations": [
+        "linux-amd64"
+      ],
+      "consumers_loaded": [],
+      "fixability": "deletable",
+      "severity": "deny",
+      "message": "unexported function has no reference in the target",
+      "details": {}
+    }
+  ],
+  "stale_suppressions": [],
+  "excluded_by_cgo": [],
+  "test_file_rules": [
+    {
+      "rule": "go-test-suffix",
+      "matched": 3
+    }
+  ],
+  "type_error_skips": [],
+  "notes": [],
+  "unanswered_questions": [],
+  "conventions_applied": [],
+  "totals": {
+    "findings": 2,
+    "by_severity": {
+      "allow": 0,
+      "warn": 0,
+      "deny": 2
+    },
+    "deletable_lines": 13,
+    "suppressions_in_effect": 0,
+    "reasons_recorded": 0,
+    "stale_suppressions": 0,
+    "omitted": 0,
+    "withheld": {
+      "certain": 0,
+      "probable": 0,
+      "possible": 0
+    }
+  }
+}

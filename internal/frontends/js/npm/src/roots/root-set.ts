@@ -11,7 +11,7 @@ import { filesNamedBy, outsideChain, type ParseFile } from "../entries/configura
 import type { EntryRule, SourceFacts } from "../entries/sources.ts";
 import { relativeSpecifiers } from "../entries/static-module.ts";
 import type { Host } from "../host.ts";
-import { nodeKey, type Inventory } from "../inventory.ts";
+import { nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
 import type { Manifest, ManifestEntry } from "./manifest.ts";
 import { ancestors, dirnamePath, relativePath, resolvePath } from "../paths.ts";
 import { byPosition } from "../position.ts";
@@ -29,7 +29,6 @@ import { extensionOf, OUTPUT_EXTENSIONS } from "../extensions.ts";
 import { publishedAPI, reachedTypes, releaseTagged } from "./published-reach.ts";
 import { skippedRoots, type Skip } from "../type-errors.ts";
 import { mergedGlobalInterfaces } from "../augmentations.ts";
-import { runnerCalls } from "../liveness/sweep.ts";
 
 /** Why one declaration is a root. */
 export type RootKind =
@@ -52,10 +51,6 @@ export type RootKind =
   | "entry-reach"
   /** A declaration the types of a value a test file's runner-called export reach: a test reference only. */
   | "test-reach"
-  /** A declaration an exact reference from the configuration names. */
-  | "configured"
-  /** A declaration a pattern from the configuration names. */
-  | "pattern"
   /** A declaration of a function or statement a type error skipped, and what it may have selected. */
   | "type-error"
   /** An ambient global interface merging into one declared outside the target, and its holders. */
@@ -99,10 +94,10 @@ export interface Root {
   readonly id: string;
   readonly kind: RootKind;
   /**
-   * The string from a document that named this root: the configured root or pattern,
-   * the entry-file or test-file pattern that matched, the manifest member that named
-   * the file, the file-name convention a tool looks for, or the literal a
-   * configuration or a call writes. It is empty where a rule alone decided the root.
+   * The string from a document that named this root: the entry-file or test-file pattern
+   * that matched, the manifest member that named the file, the file-name convention a tool
+   * looks for, or the literal a configuration or a call writes. It is empty where a rule
+   * alone decided the root.
    */
   readonly source: string;
 }
@@ -121,12 +116,6 @@ export interface Roots {
    * test reference (tests.3), so only the run that counts test references reads these.
    */
   readonly reachedByTests: readonly Root[];
-  /**
-   * Every configured root and pattern that named no declaration of this project, in
-   * configuration order and each once. It is per project, and a finding is per run:
-   * {@link unmatchedEverywhere} is what turns one into the other.
-   */
-  readonly unmatched: readonly string[];
   /**
    * Every declaration of the project, where the checker left the module or export table
    * of an entry or a published file unanswered, since which of them that file exports is
@@ -161,8 +150,6 @@ export interface RootOptions {
    * packages below it, each already marked published or not by its own manifest's rule.
    */
   readonly otherPackages?: readonly ManifestEntry[] | undefined;
-  /** `roots.patterns` from the resolved configuration. */
-  readonly patterns: readonly string[];
   /** `ts.entry_files` from the resolved configuration. */
   readonly entryFiles: readonly string[];
   /** What the project's entry sources enter, read once. */
@@ -294,58 +281,6 @@ function throughOutside(
     }
   }
   return [...found.values()];
-}
-
-/** Whether a configured string carries either special character. */
-function isPattern(text: string): boolean {
-  return text.includes("*") || text.includes("?");
-}
-
-/**
- * Whether ref matches a pattern whose only special characters are `*`, which stands
- * for any run of characters including the solidus, and `?`, which stands for exactly
- * one character counted as a code point. A star keeps the position it last stood at,
- * so the shortest run it can stand for is tried first.
- */
-function matchGlob(pattern: readonly string[], ref: readonly string[]): boolean {
-  let next = 0;
-  let star = -1;
-  let resume = 0;
-  let at = 0;
-  while (at < ref.length) {
-    if (next < pattern.length && (pattern[next] === "?" || pattern[next] === ref[at])) {
-      next += 1;
-      at += 1;
-    } else if (next < pattern.length && pattern[next] === "*") {
-      star = next;
-      resume = at;
-      next += 1;
-    } else if (star >= 0) {
-      resume += 1;
-      next = star + 1;
-      at = resume;
-    } else {
-      return false;
-    }
-  }
-  while (next < pattern.length && pattern[next] === "*") {
-    next += 1;
-  }
-  return next === pattern.length;
-}
-
-/**
- * Whether one configured string names the symbol reference ref. A string carrying
- * neither special character names only the reference it spells.
- *
- * Both sides are read as code points: a character outside the basic plane is two
- * string units, and `?` stands for one character.
- */
-export function matchRef(pattern: string, ref: string): boolean {
-  if (!isPattern(pattern)) {
-    return pattern === ref;
-  }
-  return matchGlob(Array.from(pattern), Array.from(ref));
 }
 
 /**
@@ -691,7 +626,6 @@ export function rootSet<Brand>(
     add(id, "published-api", "");
   }
 
-  const unmatched = configured(held, options.patterns, add);
   for (const id of skippedRoots(project, held, options.skips)) {
     add(id, "type-error", "");
   }
@@ -705,7 +639,6 @@ export function rootSet<Brand>(
       tested.map((id) => ({ id, kind: "test-reach", source: "" })),
       held,
     ),
-    unmatched,
     unanswered: [
       ...(answered ? [...api.guessed, ...reach.guessed] : held.symbols.map((symbol) => symbol.id)),
       // A command runs a held file and may read any export of it, so the file, which reaches its
@@ -813,43 +746,12 @@ function exportTables<Brand>(
 }
 
 /**
- * Keeps every declaration the configuration names and returns every string that
- * named none, in configuration order. A string the configuration lists twice is one
- * configured root.
+ * The directory a test runner reads a manual mock from, whose exports it puts in place of
+ * the module's: https://jestjs.io/docs/manual-mocks
  */
-function configured(
-  held: Inventory,
-  patterns: readonly string[],
-  add: (id: string, kind: RootKind, source: string) => void,
-): readonly string[] {
-  const unmatched: string[] = [];
-  for (const pattern of new Set(patterns)) {
-    const kind: RootKind = isPattern(pattern) ? "pattern" : "configured";
-    let matched = false;
-    for (const symbol of held.symbols) {
-      if (matchRef(pattern, symbol.ref)) {
-        add(symbol.id, kind, pattern);
-        matched = true;
-      }
-    }
-    if (!matched) {
-      unmatched.push(pattern);
-    }
-  }
-  return unmatched;
-}
+const MANUAL_MOCKS = "__mocks__";
 
-/**
- * Every configured string that named no declaration in any project of the run, in
- * configuration order and each once. The finding is about the configuration, so a string
- * naming a declaration of one project has named something, and a run with no project
- * names nothing with any of them.
- */
-export function unmatchedEverywhere(
-  patterns: readonly string[],
-  perProject: readonly Roots[],
-): readonly string[] {
-  return [...new Set(patterns)].filter((pattern) =>
-    perProject.every((project) => project.unmatched.includes(pattern)),
-  );
+/** Whether a test runner calls or reads one export of a test file: a function, or any export of a manual mock. */
+export function runnerCalls(symbol: InventorySymbol): boolean {
+  return symbol.kind === "function" || symbol.position.path.split("/").includes(MANUAL_MOCKS);
 }

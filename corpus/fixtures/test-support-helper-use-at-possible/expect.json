@@ -59,5 +59,9 @@
       "symbol": "TestDrain",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "Unused", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Live", "dead": "Unused", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

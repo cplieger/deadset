@@ -1,0 +1,85 @@
+The same test under an ignore entry: the entry is in effect, and the function the
+kept test calls stays with it.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1501 go://example.com/app/internal/side#Name certain internal/side/name_windows.go:3"
+  ],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ },
+ "rows": [
+  "DS1501 go://example.com/app/internal/side#Name internal/side/name_windows.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64",
+   "windows-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/deadset-ignore.json --
+{
+ "ignore": [
+  {
+   "code": "DS1103",
+   "symbol": "go://example.com/app/internal/side#TestName",
+   "path": "internal/side/side_linux_test.go",
+   "reason": "kept"
+  }
+ ]
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/side"
+
+func main() { side.Start() }
+-- target/internal/side/start_linux.go --
+package side
+
+func Start() {}
+-- target/internal/side/start_windows.go --
+package side
+
+func Start() { Name() }
+-- target/internal/side/name_linux.go --
+package side
+
+func Name() {}
+-- target/internal/side/name_windows.go --
+package side
+
+func Name() {}
+-- target/internal/side/side_linux_test.go --
+package side
+
+import "testing"
+
+func TestName(t *testing.T) { Name() }

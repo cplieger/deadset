@@ -1,0 +1,130 @@
+Three variants of one variable, and two bodies of the one function that writes
+it, each built in two of four configurations. The bodies join the variants into
+one: the write in each body stands or falls whole, and one variant is read.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64-a",
+   "linux-amd64-b",
+   "linux-amd64-c",
+   "linux-amd64-d"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64-a",
+   "linux-amd64-b",
+   "linux-amd64-c",
+   "linux-amd64-d"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ],
+  "configurations": [
+   {
+    "id": "linux-amd64-a",
+    "os": "linux",
+    "arch": "amd64",
+    "tags": [
+     "a"
+    ]
+   },
+   {
+    "id": "linux-amd64-b",
+    "os": "linux",
+    "arch": "amd64",
+    "tags": [
+     "b"
+    ]
+   },
+   {
+    "id": "linux-amd64-c",
+    "os": "linux",
+    "arch": "amd64",
+    "tags": [
+     "c"
+    ]
+   },
+   {
+    "id": "linux-amd64-d",
+    "os": "linux",
+    "arch": "amd64",
+    "tags": [
+     "d"
+    ]
+   }
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() {
+	put()
+	show()
+}
+-- target/state_ac.go --
+//go:build a || c
+
+package main
+
+var state int
+-- target/state_b.go --
+//go:build b
+
+package main
+
+var state int
+-- target/state_d.go --
+//go:build d
+
+package main
+
+var state int
+-- target/put_ad.go --
+//go:build a || d
+
+package main
+
+func put() { state = 1 }
+-- target/put_bc.go --
+//go:build b || c
+
+package main
+
+func put() { state = 2 }
+-- target/show_d.go --
+//go:build d
+
+package main
+
+func show() { println(state) }
+-- target/show_abc.go --
+//go:build !d
+
+package main
+
+func show() {}

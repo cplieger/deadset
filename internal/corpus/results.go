@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 )
 
-// The results a fixture and an expectation end as.
+// The results a fixture and an expectation end as, and Skipped, the result
+// of a command-line case whose run needs a worker the caller has not
+// installed.
 const (
 	Pass    = "pass"
 	Fail    = "fail"
 	Pending = "pending"
+	Skipped = "skipped"
 )
 
 // Results is what one run answered: the language whose renderings the analyzer

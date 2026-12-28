@@ -37,9 +37,9 @@ var perLanguageDetails = []string{"dependency_class", "excluded_by", "overlap", 
 // declared consumer as absent.
 const missingConsumerClass = "missing-consumer"
 
-// edgesDocumentPath is where a rendering carries the edges document its target
-// declares.
-const edgesDocumentPath = TargetDir + "/" + vocab.EdgesFileName
+// ErrMissingWitness is the defect of a fixture whose rows name a witness
+// pair, but which names no witness for one of its languages.
+var ErrMissingWitness = errors.New("fixture names no witness")
 
 // Check holds every fixture of the corpus in fsys to the corpus format and to the
 // Contract's vocabularies, and each cited rule id to the analysis pages. It names
@@ -86,18 +86,17 @@ func Check(fsys fs.FS) []error {
 // environment is what the fixture checks read from the Contract and the
 // expectation schema.
 type environment struct {
-	kindLanguages       map[string][]string
-	fixabilities        map[string][]string
-	targetKinds         []string
-	livenessRelations   []string
-	admittedDetails     []string
-	languages           []string
-	targetKindLanguages []string
-	settable            []string
-	classes             []string
-	exemptions          []string
-	exemptionLanguages  map[string][]string
-	symbolKinds         []string
+	kindLanguages      map[string][]string
+	fixabilities       map[string][]string
+	targetKinds        []string
+	livenessRelations  []string
+	admittedDetails    []string
+	languages          []string
+	settable           []string
+	classes            []string
+	exemptions         []string
+	exemptionLanguages map[string][]string
+	symbolKinds        []string
 }
 
 func checkEnvironment(fsys fs.FS) (*environment, error) {
@@ -118,9 +117,6 @@ func checkEnvironment(fsys fs.FS) (*environment, error) {
 	rows := vocab.LanguageRows()
 	for i := range rows {
 		env.languages = append(env.languages, string(rows[i].Language))
-		if rows[i].TakesTargetKind {
-			env.targetKindLanguages = append(env.targetKindLanguages, string(rows[i].Language))
-		}
 	}
 	env.contractVocabularies()
 	for name, set := range map[string][]string{"target_kind": env.targetKinds, "liveness_relation": env.livenessRelations, "details": env.admittedDetails} {
@@ -151,6 +147,26 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 	if expect.Name != name {
 		errs = append(errs, fmt.Errorf("%s name = %q, want the directory name %q", ExpectFile, expect.Name, name))
 	}
+	errs = append(errs, readRenderings(fsys, doc, dir, fixture)...)
+	for _, language := range expect.Languages {
+		if _, stated := doc.Layout.Renderings[language]; !stated {
+			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, documentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
+		}
+	}
+	errs = append(errs, checkWitnesses(fixture, env.exemptions)...)
+	if expect.SetupFailure == nil && len(expect.Expect) == 0 {
+		if _, err := fs.Stat(fsys, path.Join(dir, GraphFile)); err != nil {
+			errs = append(errs, fmt.Errorf("%s expect is empty and the fixture carries no %s, want an expectation or the graph its front ends emit", ExpectFile, GraphFile))
+		}
+	}
+	return fixture, errors.Join(errs...)
+}
+
+// readRenderings reads each rendering form doc states that fixture lists
+// into fixture, and checks each against the fixture's expectation.
+func readRenderings(fsys fs.FS, doc *Document, dir string, fixture *Fixture) []error {
+	var errs []error
+	expect := &fixture.Expect
 	for _, language := range slices.Sorted(maps.Keys(doc.Layout.Renderings)) {
 		form := doc.Layout.Renderings[language]
 		listed := slices.Contains(expect.Languages, language)
@@ -166,12 +182,7 @@ func checkFixture(fsys fs.FS, doc *Document, env *environment, name string) (*Fi
 			errs = append(errs, checkRendering(expect, rendering))
 		}
 	}
-	for _, language := range expect.Languages {
-		if _, stated := doc.Layout.Renderings[language]; !stated {
-			errs = append(errs, fmt.Errorf("languages lists %q, and %s states a rendering form for %v", language, documentPath, slices.Sorted(maps.Keys(doc.Layout.Renderings))))
-		}
-	}
-	return fixture, errors.Join(errs...)
+	return errs
 }
 
 // checkExpectation applies the rules of one expectation file that need no
@@ -191,6 +202,85 @@ func checkExpectation(expect *Expectation, env *environment) []error {
 	errs = append(errs, checkLivenessRelation(expect)...)
 	errs = append(errs, checkDisabledExemptions(expect, env.exemptionLanguages)...)
 	return errs
+}
+
+// checkWitnesses holds each witness to checkWitness, and a fixture to a
+// witness for each language unwitnessed names.
+func checkWitnesses(fixture *Fixture, exemptions []string) []error {
+	var matrices [][]string
+	for _, rendering := range fixture.Renderings {
+		if len(rendering.Manifest.Configurations) > 0 {
+			matrices = append(matrices, rendering.Manifest.Configurations)
+		}
+	}
+	expect := &fixture.Expect
+	rows := map[string]*Row{}
+	for i := range expect.Expect {
+		rows[expect.Expect[i].Symbol] = &expect.Expect[i]
+	}
+	var errs []error
+	for i := range expect.Witnesses {
+		errs = append(errs, checkWitness(&expect.Witnesses[i], rows, expect.Languages, exemptions, matrices)...)
+	}
+	if missing := unwitnessed(expect, matrices); len(missing) > 0 {
+		errs = append(errs, fmt.Errorf("%w for %v: its rows name a live subject and a dead neighbour", ErrMissingWitness, missing))
+	}
+	return errs
+}
+
+// checkWitness holds a witness's live name to a row reporting none, its dead
+// name to a row deadWitness accepts, its languages to the fixture's and an
+// exemption reason to the exemption vocabulary.
+func checkWitness(w *Witness, rows map[string]*Row, languages, exemptions []string, matrices [][]string) []error {
+	var errs []error
+	if row, ok := rows[w.Live]; !ok || row.Report != reportNone {
+		errs = append(errs, fmt.Errorf("%s witness live names %q, want a row reporting %s", ExpectFile, w.Live, reportNone))
+	}
+	if row, ok := rows[w.Dead]; !ok || !deadWitness(row, matrices) {
+		errs = append(errs, fmt.Errorf("%s witness dead names %q, want a row reporting a dead declaration in every configuration", ExpectFile, w.Dead))
+	}
+	if e := w.Reason.Exemption; e != "" && !slices.Contains(exemptions, e) {
+		errs = append(errs, fmt.Errorf("%w: witness reason exemption = %q, want one of %v", errOutsideVocabulary, e, exemptions))
+	}
+	for _, language := range w.Languages {
+		if !slices.Contains(languages, language) {
+			errs = append(errs, fmt.Errorf("%w: witness of %s names %s, which the fixture does not list", errOutsideVocabulary, w.Live, language))
+		}
+	}
+	return errs
+}
+
+// deadWitness reports whether a row says its subject is dead in production:
+// it reports a declaration finding that does not hold its subject live, in
+// every configuration of each rendering's matrix, since a finding of some
+// configurations is judged per configuration where the core judges one ref
+// across them.
+func deadWitness(row *Row, matrices [][]string) bool {
+	kind, live := vocab.KindOf(vocab.Code(row.Report))
+	every := len(row.Configurations) == 0 || !slices.ContainsFunc(matrices, func(m []string) bool { return !slices.Equal(m, row.Configurations) })
+	return live && kind.Subject == vocab.SubjectDeclaration && !kind.HoldsLive && every
+}
+
+// unwitnessed is the languages of a fixture no witness applies to, where its
+// rows name a witness pair, a row reporting none and a row deadWitness
+// accepts, in an application. In a library a row reporting none may be
+// published API, which no observed caller holds.
+func unwitnessed(expect *Expectation, matrices [][]string) []string {
+	application := expect.TargetKind.One == targetApplication
+	if per := expect.TargetKind.PerLanguage; per != nil {
+		application = !slices.ContainsFunc(expect.Languages, func(l string) bool { k, ok := per[l]; return ok && k != targetApplication })
+	}
+	var live, dead bool
+	for i := range expect.Expect {
+		live = live || expect.Expect[i].Report == reportNone
+		dead = dead || deadWitness(&expect.Expect[i], matrices)
+	}
+	if !application || !live || !dead {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(expect.Languages), func(l string) bool {
+		return slices.ContainsFunc(expect.Witnesses, func(w Witness) bool { return w.AppliesTo(l) })
+	})
 }
 
 // checkDisabledExemptions holds each class a fixture switches off to the
@@ -260,14 +350,13 @@ func checkRendering(expect *Expectation, rendering *Rendering) error {
 		return fmt.Errorf("rendering %q %s does not meet %s: %w", language, ManifestFile, ManifestSchemaPath, err)
 	}
 	manifest := &rendering.Manifest
-	sites, err := resolve(expect, language, manifest)
+	sites, err := resolve(expect, manifest)
 	if err != nil {
 		return fmt.Errorf("rendering %q: %w", language, err)
 	}
 	errs := checkManifestRefs(language, manifest)
 	errs = append(errs, checkConfigurations(expect, language, manifest.Configurations)...)
 	errs = append(errs, checkConfigurationsNotBuilt(expect, language, manifest.Configurations, manifest.ConfigurationsNotBuilt)...)
-	errs = append(errs, checkEdgeEvaluations(expect, language, files)...)
 	errs = append(errs, checkInstalledPackages(language, files)...)
 	for _, name := range slices.Sorted(maps.Keys(sites)) {
 		site := sites[name]
@@ -452,77 +541,6 @@ func checkInstalledPackages(language string, files map[string][]byte) []error {
 	return errs
 }
 
-// edgesDocument is a target's deadset-edges.json.
-type edgesDocument struct {
-	Edges map[string]struct {
-		Because  string `json:"because"`
-		Provides string `json:"provides"`
-		UsedBy   string `json:"used_by"`
-	} `json:"edges"`
-	Description string `json:"description"`
-}
-
-// edgeSides is the reference an edges document spells for each side of each
-// edge, keyed by the edge's identifier, a space and the side.
-func edgeSides(data []byte) (map[string]string, error) {
-	var edges edgesDocument
-	if err := DecodeStrict(data, &edges); err != nil {
-		return nil, err
-	}
-	sides := map[string]string{}
-	for id, edge := range edges.Edges {
-		sides[id+" provides"] = edge.Provides
-		sides[id+" used_by"] = edge.UsedBy
-	}
-	return sides, nil
-}
-
-// checkEdgeEvaluations holds edge_evaluations to the edges document of the
-// rendering: both or neither, only in a one-language fixture, every entry naming
-// a declared side once, and every side the rendering's language spells named.
-func checkEdgeEvaluations(expect *Expectation, language string, files map[string][]byte) []error {
-	data, held := files[edgesDocumentPath]
-	switch {
-	case !held && len(expect.EdgeEvaluations) == 0:
-		return nil
-	case !held:
-		return []error{fmt.Errorf("rendering %q names edge evaluations and carries no %s", language, edgesDocumentPath)}
-	case len(expect.EdgeEvaluations) == 0:
-		return []error{fmt.Errorf("rendering %q carries %s and the expectation file names no edge evaluation", language, edgesDocumentPath)}
-	case len(expect.Languages) != 1:
-		return []error{fmt.Errorf("edge_evaluations named by a fixture listing %v, want one language", expect.Languages)}
-	}
-	spelled, err := edgeSides(data)
-	if err != nil {
-		return []error{fmt.Errorf("rendering %q %s: %w", language, edgesDocumentPath, err)}
-	}
-	prefix := language + "://"
-	sides := map[string]bool{}
-	for key, ref := range spelled {
-		if strings.HasPrefix(ref, prefix) {
-			sides[key] = true
-		}
-	}
-	var errs []error
-	named := map[string]bool{}
-	for _, evaluation := range expect.EdgeEvaluations {
-		key := evaluation.Edge + " " + evaluation.Side
-		switch {
-		case named[key]:
-			errs = append(errs, fmt.Errorf("edge_evaluations names %s twice", key))
-		case !sides[key]:
-			errs = append(errs, fmt.Errorf("edge_evaluations names %s, which %s declares no %s side of", key, edgesDocumentPath, language))
-		}
-		named[key] = true
-	}
-	for _, key := range slices.Sorted(maps.Keys(sides)) {
-		if !named[key] {
-			errs = append(errs, fmt.Errorf("%s declares the %s side %s and edge_evaluations names no entry for it", edgesDocumentPath, language, key))
-		}
-	}
-	return errs
-}
-
 // absentConsumers is the declared consumers a missing-consumer setup failure
 // names, which its renderings hold no directory for.
 func absentConsumers(expect *Expectation) []string {
@@ -535,13 +553,9 @@ func absentConsumers(expect *Expectation) []string {
 }
 
 // checkSetupFailure holds a fixture whose run ends with a setup failure to no
-// expectation and no member that configures or answers a report, and every
-// other fixture to at least one expectation or facts entry.
+// expectation and no member that configures or answers a report.
 func checkSetupFailure(expect *Expectation) []error {
 	if expect.SetupFailure == nil {
-		if len(expect.Expect) == 0 && len(expect.Facts) == 0 && len(expect.Generated) == 0 {
-			return []error{fmt.Errorf("%s expect is empty, want at least one expectation in a fixture with no setup_failure, no facts and no generated entries", ExpectFile)}
-		}
 		return nil
 	}
 	var errs []error
@@ -555,13 +569,12 @@ func checkSetupFailure(expect *Expectation) []error {
 		"closed_world":            len(expect.ClosedWorld) != 0,
 		"configured_roots":        len(expect.ConfiguredRoots) != 0,
 		"configured_declarations": len(expect.ConfiguredDeclarations) != 0,
-		"edge_evaluations":        len(expect.EdgeEvaluations) != 0,
-		"facts":                   len(expect.Facts) != 0,
-		"generated":               len(expect.Generated) != 0,
 		"type_error_skips":        len(expect.TypeErrorSkips) != 0,
 		"notes":                   len(expect.Notes) != 0,
 		"conventions_applied":     len(expect.ConventionsApplied) != 0,
 		"min_confidence":          expect.MinConfidence != "",
+		"generated_files":         expect.GeneratedFiles != "",
+		"witnesses":               len(expect.Witnesses) != 0,
 		"consumer_tests":          expect.ConsumerTests != "",
 		"entry_files":             len(expect.EntryFiles) != 0,
 		"disabled_conventions":    len(expect.DisabledConventions) != 0,
@@ -635,9 +648,9 @@ func checkVocabularies(doc *Expectation, env *environment) []error {
 	v := &vocabularyCheck{}
 	if per := doc.TargetKind.PerLanguage; per != nil {
 		for _, language := range slices.Sorted(maps.Keys(per)) {
-			v.value("fixture", "target_kind language", language, env.targetKindLanguages)
+			v.value("fixture", "target_kind language", language, env.languages)
 		}
-		for _, language := range env.targetKindLanguages {
+		for _, language := range env.languages {
 			v.value("fixture", "target_kind."+language, per[language], env.targetKinds)
 		}
 	} else {
@@ -652,23 +665,7 @@ func checkVocabularies(doc *Expectation, env *environment) []error {
 	for i := range doc.Expect {
 		v.row(&doc.Expect[i], env)
 	}
-	for i := range doc.Facts {
-		v.fact(&doc.Facts[i], doc.Languages)
-	}
 	return v.errs
-}
-
-// fact names a facts row's report code that is no live code, and a language
-// it names that the fixture does not list.
-func (v *vocabularyCheck) fact(row *FactRow, languages []string) {
-	if row.Report != "" && !vocab.Code(row.Report).Live() {
-		v.errs = append(v.errs, fmt.Errorf("%w: %s facts report = %q, want a live code", errOutsideVocabulary, row.Symbol, row.Report))
-	}
-	for _, language := range row.Languages {
-		if !slices.Contains(languages, language) {
-			v.errs = append(v.errs, fmt.Errorf("%w: %s facts languages names %s, which the fixture does not list", errOutsideVocabulary, row.Symbol, language))
-		}
-	}
 }
 
 func (v *vocabularyCheck) row(row *Row, env *environment) {
@@ -686,8 +683,7 @@ func (v *vocabularyCheck) row(row *Row, env *environment) {
 }
 
 // checkOneLanguageMembers holds conventions_applied, a convention row being data
-// of one language's analyzer, and generated, whose paths spell one rendering's
-// layout, to a one-language fixture.
+// of one language's analyzer, to a one-language fixture.
 func checkOneLanguageMembers(expect *Expectation) []error {
 	if len(expect.Languages) == 1 {
 		return nil
@@ -696,7 +692,7 @@ func checkOneLanguageMembers(expect *Expectation) []error {
 	for _, member := range []struct {
 		name  string
 		named bool
-	}{{"conventions_applied", len(expect.ConventionsApplied) != 0}, {"generated", len(expect.Generated) != 0}} {
+	}{{"conventions_applied", len(expect.ConventionsApplied) != 0}} {
 		if member.named {
 			errs = append(errs, fmt.Errorf("%s holds %s and lists the languages %v, want exactly one language", ExpectFile, member.name, expect.Languages))
 		}

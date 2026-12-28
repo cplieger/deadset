@@ -4,7 +4,6 @@ import {
   type Document,
   type Inputs,
   type Origin,
-  type PartialConfig,
   type Provenance,
   type ResolvedConfig,
   type Source,
@@ -293,15 +292,13 @@ function setAt(tree: Record<string, unknown>, key: string, value: unknown): void
 }
 
 /**
- * Every setting this analyzer reads, each from the highest-ranked source carrying it,
- * else its default, in the closed key list's order. A setting with no default no
- * source supplies is refused where its row is required and `enforce` holds, and left
- * unset otherwise. A keyed section's members overlay its default's, member by member.
+ * Applies the command-line flags over the repository configuration over the central
+ * configuration over the default each key declares, and returns the resolved
+ * configuration with the origin of every setting: its keys in the closed key list's
+ * order, every object's members inside a value ascending. Every refusal is a
+ * {@link UsageError}.
  */
-function settle(
-  inputs: Inputs,
-  enforce: boolean,
-): { config: PartialConfig; provenance: Provenance } {
+export function resolve(inputs: Inputs): { config: ResolvedConfig; provenance: Provenance } {
   const sources: Held[] = [];
   if (inputs.flags !== undefined && inputs.flags.size > 0) {
     sources.push(flagSource(inputs.flags));
@@ -349,7 +346,7 @@ function settle(
       } else if (row.default !== undefined) {
         setAt(tree, row.key, canonical(row.default));
         provenance.set(row.key, { source: "default", label: "" });
-      } else if (enforce && row.required === true) {
+      } else if (row.required === true) {
         throw new UsageError(
           `${row.key} is not set, it has no default and is never inferred: searched ` +
             `${searched("the repository configuration", inputs.repository)} and ` +
@@ -358,26 +355,5 @@ function settle(
       }
     }
   }
-  // gen-config.ts marks a member optional exactly where this loop may leave it unset.
-  return { config: tree as unknown as PartialConfig, provenance };
-}
-
-/**
- * Applies the command-line flags over the repository configuration over the central
- * configuration over the default each key declares, and returns the resolved
- * configuration with the origin of every setting: its keys in the closed key list's
- * order, every object's members inside a value ascending. Every refusal is a
- * {@link UsageError}.
- */
-export function resolve(inputs: Inputs): { config: ResolvedConfig; provenance: Provenance } {
-  const { config, provenance } = settle(inputs, true);
-  return { config: config as ResolvedConfig, provenance };
-}
-
-/**
- * The configuration the sources resolve to, refused as {@link resolve} refuses it but
- * with no target kind required: which projects a run analyzes asks none.
- */
-export function resolvePartial(inputs: Inputs): PartialConfig {
-  return settle(inputs, false).config;
+  return { config: tree as unknown as ResolvedConfig, provenance };
 }

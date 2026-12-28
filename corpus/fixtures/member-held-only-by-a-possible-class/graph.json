@@ -1,0 +1,90 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#handler.Ping",
+        "to": "go://example.com/target#handler",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target#handler",
+        "kind": "requires",
+        "use": "type",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#handler.Ping",
+        "reason": "encoding-reflection",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#handler.Ping",
+        "reason": "reflective-lookup",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "used"
+        ]
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#handler",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#handler",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#handler.Ping",
+        "code": "DS1101"
+      },
+      {
+        "ref": "go://example.com/target#handler.Ping",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/target#main",
+      "go://example.com/target#handler",
+      "go://example.com/target#handler.Ping"
+    ],
+    "dead": []
+  }
+}

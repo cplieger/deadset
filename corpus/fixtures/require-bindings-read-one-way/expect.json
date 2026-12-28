@@ -36,5 +36,8 @@
       "reachability_class": "certain",
       "symbol_kind": "file"
     }
+  ],
+  "witnesses": [
+    { "live": "ThreadFile", "dead": "Held", "reason": { "root_class": "manifest-entry" } }
   ]
 }

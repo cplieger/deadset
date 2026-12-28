@@ -45,5 +45,8 @@
       "reachability_class": "certain",
       "symbol_kind": "function"
     }
+  ],
+  "witnesses": [
+    { "live": "title", "dead": "unusedFormat", "reason": { "exemption": "template-field" } }
   ]
 }

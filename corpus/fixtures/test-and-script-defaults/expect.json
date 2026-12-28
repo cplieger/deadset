@@ -35,5 +35,8 @@
       "symbol": "seed",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "production", "dead": "inSpec", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -7,7 +7,6 @@ package failure
 import (
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -56,7 +55,7 @@ var fixes = map[string]string{
 	vocab.RunUnreportablePath:          "run from a directory that holds the target, or analyze a target that holds the configuration",
 	vocab.RunMissingToolchain:          "install Go, or put the directory that holds its go command on PATH",
 	vocab.RunInterruptedRun:            "run it again without interrupting it",
-	vocab.RunUnreadableSource:          "run it again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes",
+	vocab.RunUnreadableSource:          "run it again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes, or split or exclude a file that is too large",
 	vocab.RunProductFault:              "reinstall " + product + ", and report the fault to its maintainers if a reinstalled " + product + " fails the same way",
 }
 
@@ -74,23 +73,6 @@ func WrapFix(class string, err error, fix string) *Error {
 	e := New(class, err.Error()+"; "+fix)
 	e.err = err
 	return e
-}
-
-// Of is the failures err holds: an [*Error]'s, or a product fault naming an error
-// no class names.
-func Of(err error) []Failure {
-	if e, ok := errors.AsType[*Error](err); ok {
-		return e.Failures
-	}
-	return New(vocab.RunProductFault, fmt.Sprintf("%s failed: %v; %s", product, err, fixes[vocab.RunProductFault])).Failures
-}
-
-// Write prints failures on w, the first as the class line, each on one line.
-func Write(w io.Writer, failures []Failure) error {
-	var out strings.Builder
-	write(&out, failures)
-	_, err := io.WriteString(w, out.String())
-	return err
 }
 
 func write(out *strings.Builder, failures []Failure) {

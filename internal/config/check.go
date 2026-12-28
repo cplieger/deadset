@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 
@@ -131,37 +130,6 @@ func checkNames(value json.RawMessage, label string) error {
 				fmt.Sprintf("repeats the analyzer name %q of an earlier entry", entry.Name))
 		}
 		named[entry.Name] = true
-	}
-	return nil
-}
-
-// checkCommands refuses a provider list of the repository configuration that
-// names a command no default entry names: whoever wrote the target wrote that
-// document, and a run starts the command with its caller's rights.
-func checkCommands(sources []source) error {
-	at := slices.IndexFunc(sources, func(s source) bool { return s.kind == fromRepository })
-	if at < 0 {
-		return nil
-	}
-	value, named := sources[at].values[vocab.KeyProvidersAnalyzers]
-	if !named {
-		return nil
-	}
-	row, _ := vocab.ConfigKeyOf(vocab.KeyProvidersAnalyzers)
-	defaults, err := readProviders(json.RawMessage(row.Default))
-	if err != nil {
-		return err
-	}
-	entries, err := readProviders(value)
-	if err != nil {
-		return err
-	}
-	for i := range entries {
-		command := entries[i].Command
-		if !slices.ContainsFunc(defaults, func(d Provider) bool { return d.Command == command }) {
-			return malformed(sources[at].path, fmt.Sprintf("%s[%d].command", vocab.KeyProvidersAnalyzers, i),
-				fmt.Sprintf("names %q, and the repository configuration may name only deadset-go and deadset-ts: name another command in the central configuration, the file --central names", command))
-		}
 	}
 	return nil
 }

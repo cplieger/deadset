@@ -56,6 +56,13 @@
       "details": {
         "mechanism": "ignore"
       }
+    },
+    {
+      "symbol": "kept",
+      "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "kept", "dead": "UnsuppressedByReasonless", "reason": { "root_class": "main" } }
   ]
 }

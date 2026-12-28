@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -16,7 +17,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/contract/contracttest"
 	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
-	"github.com/cplieger/go/filesafe"
 )
 
 // writeDocument writes body as a scope document in a fresh directory and returns
@@ -51,7 +51,7 @@ func TestReadResolvesTheTargetAndItsConsumers(t *testing.T) {
   "consumers": [ { "role": "consumer", "path": "../consumer" } ]
 }`)
 
-	got, err := read(t.Context(), path)
+	got, err := readFile(t, path)
 	if err != nil {
 		t.Fatalf("read(%s) = _, %v, want no error", path, err)
 	}
@@ -98,7 +98,7 @@ func TestReadResolvesTheWorkspaceTheDocumentNames(t *testing.T) {
 			body += `}`
 			dir, path := writeDocument(t, body)
 
-			got, err := read(t.Context(), path)
+			got, err := readFile(t, path)
 			if err != nil {
 				t.Fatalf("read(%s) with body %s = _, %v, want no error", path, body, err)
 			}
@@ -113,7 +113,7 @@ func TestReadKeepsAnAbsolutePathAsWritten(t *testing.T) {
 	absolute := filepath.Join(sandbox.Dir(t), "elsewhere")
 	_, path := writeDocument(t, `{"target": {"path": `+strconv.Quote(absolute)+`}}`)
 
-	got, err := read(t.Context(), path)
+	got, err := readFile(t, path)
 	if err != nil {
 		t.Fatalf("read(%s) = _, %v, want no error", path, err)
 	}
@@ -131,7 +131,7 @@ func TestReadAcceptsADocumentThatLeavesEveryRoleOut(t *testing.T) {
   "consumers": [ { "path": "consumer" } ]
 }`)
 
-	got, err := read(t.Context(), path)
+	got, err := readFile(t, path)
 	if err != nil {
 		t.Fatalf("read(%s) = _, %v, want no error", path, err)
 	}
@@ -180,7 +180,7 @@ func TestReadRefusals(t *testing.T) {
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, path := writeDocument(t, test.body)
-			got, err := read(t.Context(), path)
+			got, err := readFile(t, path)
 			if !test.want(err) {
 				t.Errorf("read(%s) with body %s = _, %v, want the refusal %s names", path, test.body, err, name)
 			}
@@ -188,56 +188,6 @@ func TestReadRefusals(t *testing.T) {
 				t.Errorf("read(%s) = %+v, want the zero Document", path, got)
 			}
 		})
-	}
-}
-
-func TestReadRefusesAnAbsentDocument(t *testing.T) {
-	path := filepath.Join(sandbox.Dir(t), "missing.json")
-
-	_, err := read(t.Context(), path)
-
-	if !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("read(%s) = _, %v, want an error matching fs.ErrNotExist", path, err)
-	}
-	if err != nil && !strings.Contains(err.Error(), path) {
-		t.Errorf("read(%s) error = %q, want it to name the path", path, err)
-	}
-}
-
-// documentCap is the Contract's one bound on a document (config.schema.json
-// x-max-bytes), written as the number rather than read from the constant the
-// reader reads, so a test states the bound itself.
-const documentCap = 16 << 20
-
-// sizedDocument is a valid scope document of exactly size bytes, its target id
-// the padding, so the size bound is the only thing that can refuse it.
-func sizedDocument(size int) (document, padding string) {
-	const prefix, suffix = `{"target": {"id": "`, `", "path": "app"}}`
-	padding = strings.Repeat("p", size-len(prefix)-len(suffix))
-	return prefix + padding + suffix, padding
-}
-
-func TestReadRefusesADocumentAboveTheSizeBound(t *testing.T) {
-	document, _ := sizedDocument(documentCap + 1)
-	_, path := writeDocument(t, document)
-
-	_, err := read(t.Context(), path)
-
-	if !errors.Is(err, filesafe.ErrFileTooLarge) {
-		t.Errorf("read(document of %d bytes) = _, %v, want an error matching filesafe.ErrFileTooLarge", documentCap+1, err)
-	}
-}
-
-func TestReadAcceptsADocumentAtTheSizeBound(t *testing.T) {
-	document, padding := sizedDocument(documentCap)
-	_, path := writeDocument(t, document)
-
-	got, err := read(t.Context(), path)
-	if err != nil {
-		t.Fatalf("read(document of exactly %d bytes) = _, %v, want no error", documentCap, err)
-	}
-	if got.Target.ID != padding {
-		t.Errorf("Target.ID has %d characters, want %d", len(got.Target.ID), len(padding))
 	}
 }
 
@@ -318,7 +268,7 @@ func TestReadAcceptsEveryPublishedScopeDocument(t *testing.T) {
 	for _, entry := range entries {
 		t.Run(strings.TrimSuffix(entry.Name(), ".json"), func(t *testing.T) {
 			_, path := publishedScope(t, "examples/scope/"+entry.Name())
-			if _, err := read(t.Context(), path); err != nil {
+			if _, err := readFile(t, path); err != nil {
 				t.Errorf("read(examples/scope/%s) = _, %v, want no error", entry.Name(), err)
 			}
 		})
@@ -328,7 +278,7 @@ func TestReadAcceptsEveryPublishedScopeDocument(t *testing.T) {
 func TestReadResolvesThePublishedDocumentNamingEveryMember(t *testing.T) {
 	dir, path := publishedScope(t, "examples/scope/target-and-consumers.json")
 
-	got, err := read(t.Context(), path)
+	got, err := readFile(t, path)
 	if err != nil {
 		t.Fatalf("read(target-and-consumers.json) = _, %v, want no error", err)
 	}
@@ -367,7 +317,7 @@ func TestReadRefusesEveryPublishedScopeNegative(t *testing.T) {
 		refused++
 		t.Run(strings.TrimSuffix(row.File, ".json"), func(t *testing.T) {
 			_, path := publishedScope(t, "examples/negatives/"+row.File)
-			got, err := read(t.Context(), path)
+			got, err := readFile(t, path)
 			if err == nil {
 				t.Errorf("read(examples/negatives/%s) = %+v, nil, want a refusal", row.File, got)
 			}
@@ -647,22 +597,13 @@ func TestUnderNamePlacesASlashNameByWholeElements(t *testing.T) {
 	}
 }
 
-func TestAnInputTheInvocationNamesThatCannotBeReadIsErrNamed(t *testing.T) {
-	_, refused := writeDocument(t, `{"target": {"path": "."}, "unknown": true}`)
-	file := filepath.Join(sandbox.Dir(t), "file")
-	if err := sandbox.WriteFile(file, nil, 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
+// readFile is the scope document at path as [Parse] reads it, its relative
+// paths read from the document's own directory.
+func readFile(t *testing.T, path string) (Document, error) {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("Setup: read %s: %v", path, err)
 	}
-	for _, tc := range []struct {
-		name, dir, document string
-	}{
-		{"an absent target", filepath.Join(sandbox.Dir(t), "absent"), ""},
-		{"a target that is a file", file, ""},
-		{"an absent scope document", ".", filepath.Join(sandbox.Dir(t), "missing.json")},
-		{"a scope document the schema refuses", ".", refused},
-	} {
-		if _, err := Resolve(t.Context(), tc.dir, tc.document); !errors.Is(err, ErrNamed) {
-			t.Errorf("Resolve(%s) = _, %v, want an error matching ErrNamed", tc.name, err)
-		}
-	}
+	return Parse(body, path, filepath.Dir(path))
 }

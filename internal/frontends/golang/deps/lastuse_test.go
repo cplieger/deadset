@@ -6,12 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/roots"
 )
 
 func TestLastUsesNamesTheModuleOneCandidateAloneUses(t *testing.T) {
@@ -60,19 +57,8 @@ func TestLastUsesNamesNoModuleForAUseOfTheTargetsOwnPackage(t *testing.T) {
 	}
 }
 
-func TestLastUsesNamesNothingWithoutACandidate(t *testing.T) {
-	dir := extract(t, "last-use.txtar")
-	result := loadDir(t, dir)
-	_, resolve := inventoryOf(t, result, dir)
-
-	if got := LastUses(result, resolve, nil); len(got) != 0 {
-		t.Errorf("LastUses(last-use.txtar, no candidate) = %v, want none", got)
-	}
-}
-
 // lastUsesOf runs the whole path from one archive to the join: the load, the
-// inventory, the graph, the sweep that answers which declarations are candidates,
-// and the join over them. It returns the join and the same answer keyed by
+// inventory and the join over every declaration. It returns the join and the same answer keyed by
 // declaration name, which is what a case asserts on.
 func lastUsesOf(t *testing.T, archive string) (map[inventory.SymbolID][]string, map[string][]string) {
 	t.Helper()
@@ -81,17 +67,7 @@ func lastUsesOf(t *testing.T, archive string) (map[inventory.SymbolID][]string, 
 	result := loadDir(t, dir)
 	symbols, resolve := inventoryOf(t, result, dir)
 
-	refs, _, err := facts.References(result, resolve, symbols, roots.TestClasses{})
-	if err != nil {
-		t.Fatalf("Setup: facts.References(%s): %v", archive, err)
-	}
-	rooted, _ := roots.Roots(result, resolve, symbols, roots.RootOptions{})
-	candidates := liveness.New(symbols, refs, rooted).Sweep(&liveness.SweepPolicy{}).Candidates
-	if len(candidates) == 0 {
-		t.Fatalf("Setup: Sweep(%s) returned no candidate, so the join has nothing to answer over", archive)
-	}
-
-	last := LastUses(result, resolve, candidates)
+	last := LastUses(result, resolve)
 	named := make(map[string][]string, len(last))
 	for _, s := range symbols {
 		if modules, held := last[s.ID]; held {

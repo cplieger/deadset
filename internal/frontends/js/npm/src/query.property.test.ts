@@ -1,13 +1,12 @@
 import { rmSync } from "node:fs";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { runAnalysis, type RunAnalysis } from "./analysis.ts";
-import type { Cascade } from "./config.ts";
-import { resolve } from "./resolve.ts";
-import { scopeForDir } from "./scope.ts";
+import { readRunOf, type ReadRun } from "../__test-helpers__/host.ts";
+import type { ResolvedConfig } from "./config.ts";
 import { openEngine, type Engine } from "./session.ts";
+
+type Cascade = ResolvedConfig["reporters"]["cascade"];
 
 /**
  * A library whose findings depend on every kind of answer the analysis asks for:
@@ -158,7 +157,7 @@ type Fails = (accessor: string, locations: readonly string[]) => boolean;
  * The library's analysis under one cascade, with every question for which `fails` answers
  * true failing as a server panic. Every accessor and location asked is recorded in `asked`.
  */
-function analysisUnder(cascade: Cascade, fails: Fails, asked?: Set<string>): RunAnalysis {
+function analysisUnder(cascade: Cascade, fails: Fails, asked?: Set<string>): ReadRun {
   if (client === undefined) {
     throw new Error("the client is opened before any case runs");
   }
@@ -179,21 +178,16 @@ function analysisUnder(cascade: Cascade, fails: Fails, asked?: Set<string>): Run
       return real.ask(accessor, locations, question);
     },
   };
-  const host = nodeHost();
-  const { config, provenance } = resolve({
-    repository: {
-      text: JSON.stringify({ target: { kind: "library" }, reporters: { cascade } }),
-      label: "deadset.json",
-    },
-  });
-  return runAnalysis(engine, host, scopeForDir(host, root), config, provenance, {
-    production: true,
+  return readRunOf(root, {
+    document: JSON.stringify({ target: { kind: "library" }, reporters: { cascade } }),
+    serialization: true,
+    engine,
   });
 }
 
 /** The findings of {@link analysisUnder}. */
 function analyzed(cascade: Cascade, fails: Fails, asked?: Set<string>): readonly Reported[] {
-  return analysisUnder(cascade, fails, asked).result.findings.map((finding) => ({
+  return analysisUnder(cascade, fails, asked).report.findings.map((finding) => ({
     ref: finding.symbol.ref,
     at: `${finding.position.path}:${String(finding.position.line)}`,
     code: finding.code,
@@ -262,7 +256,8 @@ describe("a question the checker does not answer", () => {
       "DS1101 ts://@example/partial/src/internal.ts#deadExported",
       "DS1002 ts://@example/partial/src/internal.ts#deadLocal",
       "DS1104 ts://@example/partial/src/internal.ts#retired",
-      "DS1101 ts://@example/partial/src/internal.ts#recurse",
+      // Its one reference is the test of dead code beside it, deleted in its component.
+      "DS1102 ts://@example/partial/src/internal.ts#recurse",
       "DS1201 ts://@example/partial/src/internal.ts#Shape",
       "DS1101 ts://@example/partial/src/space.ts#outer",
     ]);
@@ -286,9 +281,9 @@ describe("a question the checker does not answer", () => {
         locations.length === 1 &&
         locations[0]?.endsWith(at) === true,
     );
-    const held = new Set(analysis.swept.sweep.held);
+    const held = new Set(analysis.read.input.run.held);
     expect(
-      analysis.configured
+      analysis.read.configured
         .flatMap((one) => one.symbols)
         .filter((symbol) => held.has(symbol.id))
         .map((symbol) => symbol.ref),

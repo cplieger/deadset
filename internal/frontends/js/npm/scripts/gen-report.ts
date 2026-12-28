@@ -6,7 +6,7 @@ import { format, resolveConfig } from "prettier";
  * Writes `src/contract/report.generated.ts`: the report document's types, one interface
  * per object of `contract/report.schema.json` and `contract/finding.schema.json` in the
  * schemas' member order, and the two schemas themselves, stripped of what no check reads,
- * for the validator in `src/report-schema.ts`.
+ * for the finding types the front end builds.
  */
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");

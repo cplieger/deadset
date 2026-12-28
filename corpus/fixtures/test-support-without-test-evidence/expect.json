@@ -1,6 +1,9 @@
 {
   "name": "test-support-without-test-evidence",
   "description": "Code only tests reach is test-support code only where it carries test evidence of its own language, so a Go package only a test imports whose files import no testing package is production code a test uses. A function of it a test calls and one only a test helper calls are reported as test-only use at the reachability class possible, a function of it nothing calls is reported as unused at certain, and the helper, which imports the testing package and calls only a function reported dead, is a test of dead code whose confidence its component lowers to possible.",
+  "rules": [
+    "confidence.21"
+  ],
   "languages": [
     "go"
   ],
@@ -43,5 +46,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "run", "dead": "Sample", "reason": { "root_class": "main" } }
   ]
 }

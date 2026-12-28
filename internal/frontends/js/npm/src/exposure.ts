@@ -43,7 +43,7 @@ import {
   type SourceFile,
 } from "@typescript/native/ast";
 import { aliasChains } from "./alias-chain.ts";
-import { OUTSIDE, type Graph } from "./liveness/graph.ts";
+import { OUTSIDE, type Graph } from "./graph/union.ts";
 import { nodeKey, type Inventory, type InventorySymbol, type SymbolKind } from "./inventory.ts";
 import { isAnswered, type Answer } from "./query.ts";
 import { typeNamesOf } from "./roots/published-reach.ts";

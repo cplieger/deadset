@@ -1,0 +1,14 @@
+{
+  "name": "generated-code-included-leaves-its-helper-dead",
+  "description": "Where generated files are analyzed, a declaration of a generated file nothing calls is reported with no fixability, and a hand-written helper only that declaration calls falls with it. A hand-written function the entry calls is not reported.",
+  "languages": ["go"],
+  "target_kind": "application",
+  "generated_files": "include",
+  "expect": [
+    { "symbol": "keep", "report": "none" },
+    { "symbol": "unusedGenerated", "report": "DS1002", "confidence": "certain" },
+    { "symbol": "pad", "report": "DS1002", "confidence": "certain" },
+    { "symbol": "spare", "report": "DS1002", "confidence": "certain" }
+  ],
+  "witnesses": [{ "live": "keep", "dead": "pad", "reason": { "root_class": "main" } }]
+}

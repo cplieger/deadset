@@ -28,5 +28,8 @@
       "symbol_kind": "function",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "unusedRequest", "dead": "lateHelper", "reason": { "exemption": "generated-file" } }
   ]
 }

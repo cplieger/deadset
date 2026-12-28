@@ -1,0 +1,59 @@
+A library's test calls an exported method of an unexported type. Nothing exported
+hands the type out, so no outside program can call the method: the test is one of dead
+code.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1001 go://example.com/app#Do possible lib.go:4",
+   "DS1002 go://example.com/app#box certain lib.go:6",
+   "DS1103 go://example.com/app#TestOpen certain lib_test.go:5"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1001 go://example.com/app#Do lib.go",
+  "DS1002 go://example.com/app#box lib.go",
+  "DS1103 go://example.com/app#TestOpen lib_test.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 3,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/lib.go --
+package app
+
+// Do does.
+func Do() {}
+
+type box struct{}
+
+// Open opens.
+func (*box) Open() {}
+-- target/lib_test.go --
+package app
+
+import "testing"
+
+func TestOpen(t *testing.T) { (&box{}).Open() }

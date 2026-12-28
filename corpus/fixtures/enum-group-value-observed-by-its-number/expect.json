@@ -26,5 +26,8 @@
     { "symbol": "Level.Mid", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "Mode.Mid", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "Linked.Mid", "report": "none", "retained_by": ["enum-group"] }
+  ],
+  "witnesses": [
+    { "live": "Printed.Mid", "dead": "Printed.Tail", "reason": { "exemption": "enum-group" } }
   ]
 }

@@ -24,8 +24,8 @@ func TestWritePrintsOneClassLine(t *testing.T) {
 			want:     "setup failure: no-program: a\nproduct-fault: b c\n",
 		},
 		{
-			failures: []failure.Failure{{Class: vocab.RunMissingAnalyzer, Detail: "a"}, {Class: vocab.SetupMissingModule, Detail: "b"}},
-			want:     "run failure: missing-analyzer: a\nmissing-module: b\n",
+			failures: []failure.Failure{{Class: vocab.RunMissingFrontend, Detail: "a"}, {Class: vocab.SetupMissingModule, Detail: "b"}},
+			want:     "run failure: missing-frontend: a\nmissing-module: b\n",
 		},
 	} {
 		var out strings.Builder
@@ -40,9 +40,9 @@ func TestWritePrintsOneClassLine(t *testing.T) {
 func TestOfNamesAProductFaultForAnUnclassedError(t *testing.T) {
 	t.Parallel()
 
-	wrapped := fmt.Errorf("context: %w", failure.New(vocab.RunUnresolvedEdge, "edge"))
-	if got := failure.Of(wrapped); len(got) != 1 || got[0].Class != vocab.RunUnresolvedEdge {
-		t.Errorf("Of(%v) = %v, want the unresolved-edge failure", wrapped, got)
+	wrapped := fmt.Errorf("context: %w", failure.New(vocab.RunInterruptedRun, "signal"))
+	if got := failure.Of(wrapped); len(got) != 1 || got[0].Class != vocab.RunInterruptedRun {
+		t.Errorf("Of(%v) = %v, want the interrupted-run failure", wrapped, got)
 	}
 	if got := failure.Of(errors.New("broke")); len(got) != 1 || got[0].Class != vocab.RunProductFault || !strings.HasPrefix(got[0].Detail, "broke; reinstall") {
 		t.Errorf("Of(an unclassed error) = %v, want a product fault naming it and the fix", got)
@@ -146,7 +146,7 @@ func TestNoProgramNamesWhatALanguageReadsAProgramFrom(t *testing.T) {
 	detail := failure.Wrap(vocab.SetupNoProgram, errors.New("the target cannot be read")).Failures[0].Detail
 	for _, name := range []string{
 		"go reads one from go.mod or a .go file", "ts reads one from tsconfig*.json or jsconfig*.json or a .js or .jsx or .mjs or .cjs file",
-		"proto reads one from buf.yaml or buf.work.yaml or a .proto file", "run from the directory", "analysis.languages",
+		"run from the directory", "analysis.languages",
 	} {
 		if !strings.Contains(detail, name) {
 			t.Errorf("the no-program failure %q, want it to name %q", detail, name)

@@ -11,31 +11,12 @@ package jsondoc
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/cplieger/deadset/v2/internal/document"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
-	"github.com/cplieger/go/filesafe"
 )
-
-// Read returns the bytes of the document at path, refusing one larger than limit
-// bytes, wrapping [filesafe.ErrFileTooLarge], without reading it whole. An
-// absent document is an error satisfying errors.Is(err, fs.ErrNotExist).
-func Read(ctx context.Context, path string, limit int64) ([]byte, error) {
-	file, err := exhaust.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-	body, err := exhaust.ReadBoundedFile(ctx, file, limit)
-	if errors.Is(err, filesafe.ErrFileTooLarge) {
-		return nil, fmt.Errorf("%w: %s is larger than %d bytes", filesafe.ErrFileTooLarge, path, limit)
-	}
-	return body, err
-}
 
 // Unmarshal decodes body, the document name names, into v as one strict
 // instance of schema. A refusal reads "<name>: <place>: <reason>", the place

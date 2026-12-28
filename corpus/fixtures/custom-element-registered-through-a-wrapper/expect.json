@@ -193,5 +193,8 @@
       "symbol_kind": "method",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "ByFunction.connectedCallback", "dead": "Described.connectedCallback", "reason": { "exemption": "framework-lifecycle" } }
   ]
 }

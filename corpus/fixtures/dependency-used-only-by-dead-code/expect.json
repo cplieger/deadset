@@ -99,5 +99,8 @@
         "symbol_count": 4
       }
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "first", "reason": { "root_class": "manifest-entry" } }
   ]
 }

@@ -1,0 +1,30 @@
+A main package whose string literal spells a type nothing references, which embeds a type a
+function nothing calls returns.
+
+-- fixture.json --
+{
+  "symbols": {
+    "token": { "file": "target/main.go", "line": 5 },
+    "outer": { "file": "target/main.go", "line": 7 },
+    "other": { "file": "target/main.go", "line": 9 },
+    "OuterLiteral": { "file": "target/main.go", "line": 12 }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "fmt"
+
+type token int
+
+type outer struct{ token }
+
+func other() token { return 0 }
+
+func main() {
+	fmt.Println("outer")
+}

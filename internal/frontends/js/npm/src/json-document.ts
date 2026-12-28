@@ -314,7 +314,7 @@ export function readStrict(text: string, records?: string): StrictDocument {
  * One offset of a document as a finding carries it: the line counted from one, and the
  * column counted from one in UTF-16 code units.
  */
-export function positionAt(text: string, file: string, offset: number): Position {
+function positionAt(text: string, file: string, offset: number): Position {
   const before = text.slice(0, offset);
   const lineStart = before.lastIndexOf("\n") + 1;
   return { path: file, line: before.split("\n").length, column: offset - lineStart + 1 };

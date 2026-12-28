@@ -55,5 +55,8 @@
       "symbol_kind": "constant",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "levelMid", "dead": "stepTwo", "reason": { "exemption": "enum-group" } }
   ]
 }

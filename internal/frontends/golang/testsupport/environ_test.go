@@ -111,7 +111,7 @@ func moduleRoot(t *testing.T) string {
 }
 
 // frontEndDirs are the directories, relative to the module root, of the Go front end.
-var frontEndDirs = []string{"internal/frontends/golang", "cmd/deadset-go"}
+var frontEndDirs = []string{"internal/frontends/golang"}
 
 // onFrontEndPath reports whether the directory rel is one of [frontEndDirs], below
 // one, or above one.

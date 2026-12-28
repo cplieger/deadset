@@ -88,19 +88,6 @@ type Source struct {
 	Languages []vocab.Language
 
 	Entry config.Provider
-
-	// Index is the entry's place in the provider list, -1 for an in-process
-	// reader.
-	Index int
-
-	// InProcess is a schema reader linked into this program, its entry the
-	// name and the language of its languages.json row, which no provider
-	// list holds.
-	InProcess bool
-
-	// Facts asks a process analyzer for a facts document beside its report:
-	// a schema language is in scope, whose reader the bindings decide.
-	Facts bool
 }
 
 // Dropped is a declared consumer the run leaves out, and every language it
@@ -211,8 +198,8 @@ func inScope(in *Input, tree Tree) ([]vocab.Language, error) {
 	return found, nil
 }
 
-// Quoted is languages quoted and joined by commas, as a line names them.
-func Quoted(languages []vocab.Language) string {
+// quoted is languages quoted and joined by commas, as a line names them.
+func quoted(languages []vocab.Language) string {
 	quoted := make([]string, len(languages))
 	for i, language := range languages {
 		quoted[i] = strconv.Quote(string(language))
@@ -238,13 +225,10 @@ func noProgram(root string) *failure.Error {
 }
 
 // claimed refuses a provider list that leaves languages in scope with no
-// analyzer; a language whose row is read in process needs none.
+// analyzer.
 func claimed(entries []config.Provider, languages []vocab.Language) error {
 	var unclaimed []vocab.Language
 	for _, language := range languages {
-		if row, _ := vocab.LanguageRowOf(language); row.InProcess() {
-			continue
-		}
 		if !slices.ContainsFunc(entries, func(e config.Provider) bool { return slices.Contains(e.Languages, string(language)) }) {
 			unclaimed = append(unclaimed, language)
 		}
@@ -253,19 +237,7 @@ func claimed(entries []config.Provider, languages []vocab.Language) error {
 		return nil
 	}
 	return &config.Error{Message: fmt.Sprintf("%s holds no entry claiming %s, in scope for this run: "+
-		"add an entry claiming each, or leave them out of scope", vocab.KeyProvidersAnalyzers, Quoted(unclaimed))}
-}
-
-// readers is an entry for each in-process language in scope: its row's
-// analyzer claiming it.
-func (p *Plan) readers() []config.Provider {
-	var held []config.Provider
-	for _, language := range p.Languages {
-		if row, _ := vocab.LanguageRowOf(language); row.InProcess() {
-			held = append(held, config.Provider{Name: row.Analyzer, Languages: []string{string(language)}})
-		}
-	}
-	return held
+		"add an entry claiming each, or leave them out of scope", vocab.KeyProvidersAnalyzers, quoted(unclaimed))}
 }
 
 // consumerLanguages is every language a census finds in the consumer at
@@ -313,26 +285,16 @@ func named(module scope.Module, languages []vocab.Language, target bool, tree Tr
 }
 
 // route hands each provider entry claiming a language in scope the consumers
-// holding one of its languages, held per consumer, plans the reader of each
-// in-process language in scope over the target alone, and refuses a consumer
-// no analyzer is handed. A process analyzer is asked for facts when an
-// in-process language is in scope.
+// holding one of its languages, held per consumer, and refuses a consumer
+// no analyzer is handed.
 func (p *Plan) route(entries []config.Provider, held [][]vocab.Language) error {
 	routed := make([]bool, len(held))
-	readers := p.readers()
-	for i, entry := range slices.Concat(entries, readers) {
+	for _, entry := range entries {
 		languages := slices.DeleteFunc(slices.Clone(p.Languages), func(l vocab.Language) bool { return !slices.Contains(entry.Languages, string(l)) })
 		if len(languages) == 0 {
 			continue
 		}
-		source := Source{Entry: entry, Index: i, Languages: languages, Facts: len(readers) > 0}
-		if i >= len(entries) {
-			own := p.Scope
-			own.Consumers = nil
-			source.Index, source.InProcess, source.Facts, source.Scope = -1, true, false, &own
-			p.Sources = append(p.Sources, source)
-			continue
-		}
+		source := Source{Entry: entry, Languages: languages}
 		var consumers []scope.Module
 		for j := range held {
 			if slices.ContainsFunc(held[j], func(l vocab.Language) bool { return slices.Contains(languages, l) }) {

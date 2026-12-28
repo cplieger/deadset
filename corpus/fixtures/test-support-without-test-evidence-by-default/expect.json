@@ -30,5 +30,8 @@
       "symbol": "Start",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "run", "dead": "Spare", "reason": { "root_class": "main" } }
   ]
 }

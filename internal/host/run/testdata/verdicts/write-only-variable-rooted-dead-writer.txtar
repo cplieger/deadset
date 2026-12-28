@@ -1,0 +1,53 @@
+The same variable rooted by a pattern. Its one write is in a dead function and
+nothing reads it, so it is reported as written and never read.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1002 go://example.com/app#store certain main.go:5",
+   "DS1301 go://example.com/app#value certain main.go:3"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0
+ },
+ "rows": [
+  "DS1301 go://example.com/app#value main.go",
+  "DS1002 go://example.com/app#store main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 2,
+  "withheld_possible": 0
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "roots": {
+  "patterns": [
+   "go://example.com/app#value"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+var value int
+
+func store() { value = 1 }
+
+func main() {}

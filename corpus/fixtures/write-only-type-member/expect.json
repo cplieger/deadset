@@ -49,5 +49,8 @@
       "reachability_class": "certain",
       "symbol_kind": "type-member"
     }
+  ],
+  "witnesses": [
+    { "live": "Entry.key", "dead": "Entry.spare", "reason": { "root_class": "manifest-entry" } }
   ]
 }

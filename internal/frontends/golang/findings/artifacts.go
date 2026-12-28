@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/buildconstraint"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/deps"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
@@ -178,12 +178,12 @@ func (f *artifactFacts) read(one *Configured) {
 		f.requires[i].add(f.configurations == 0, unit, func() []deps.Requirement { return deps.UnusedRequirements(m.File, unit) })
 		f.replaces[i].add(f.configurations == 0, unit, func() []deps.Replacement { return deps.NoopReplacements(m.File, unit) })
 	}
-	if f.in.Sweep != nil && one.Result != nil {
+	if one.Result != nil {
 		// A last use is a module's last use inside one unit, whose own module
 		// file is what the deletion leaves requiring it.
 		for i := range one.Result.Units {
 			unit := one.Result.Unit(one.Result.Units[i].Dir)
-			joinLastUses(f.last, deps.LastUses(unit, one.Resolve, f.in.Sweep.Candidates))
+			joinLastUses(f.last, deps.LastUses(unit, one.Resolve))
 		}
 	}
 	f.configurations++
@@ -274,62 +274,38 @@ func readIgnored(path, relative, pkgPath string) (ignoredFile, bool, error) {
 	}, true, nil
 }
 
-// fileNeverImported reports a source file of a package that no import reaches,
-// that no root names, and whose every declaration the sweep found dead: the file
-// falls with its package. A package main is built whatever imports it, and a test
-// package reaches its declarations through its test roots, so neither is a subject.
-func fileNeverImported(in *pass) ([]draft, error) {
-	if in == nil || in.Merged == nil || in.Sweep == nil {
-		return nil, nil
-	}
-	unreached := unreachedPackages(in)
-	var found []draft
-	for i := range in.Merged.Symbols {
-		symbol := &in.Merged.Symbols[i]
-		if symbol.Kind != inventory.KindFile || !unreached[in.packageOf(symbol)] {
-			continue
-		}
-		one, held := in.finding(symbol.ID, vocab.FileNeverImported,
-			"no import reaches the package file "+symbol.Name+" declares and no root names a declaration in it")
-		if !held {
-			continue
-		}
-		found = append(found, one)
-	}
-	return found, nil
-}
-
-// unreachedPackages is every package of the target, by [pass.packageKey], that no
-// import reaches, a left-out package's included, no root names, and whose every declaration is a candidate of the
-// sweep, a package whose files declare nothing among them. A declaration the sweep
-// did not judge dead keeps the package's files out of the set whatever held it
-// live, which for a package nothing imports is an exemption: a use no reference
-// names reaches that declaration, so the file it is written in does not fall.
-func unreachedPackages(in *pass) map[string]bool {
+// unimportedPackages is every package of the target holding a file, by
+// [pass.packageKey], that no import reaches, a left-out package's included, no
+// dropped module may import ([pass.unanalysedImports]), no root names and that
+// is no main package.
+func (in *pass) unimportedPackages() map[string]bool {
 	imported := in.importedPackages()
 	rooted := in.rootedPackages()
-
-	files := make(map[string]bool)
-	live := make(map[string]int)
+	unimported := make(map[string]bool)
 	for i := range in.Merged.Symbols {
 		symbol := &in.Merged.Symbols[i]
-		switch {
-		case symbol.Kind == inventory.KindFile:
-			files[in.packageOf(symbol)] = true
-		case symbol.Kind == inventory.KindPackage:
-		case in.candidateOf(symbol.ID) == nil:
-			live[in.packageOf(symbol)]++
+		if pkg := in.packageOf(symbol); symbol.Kind == inventory.KindFile && !imported[pkg] && !in.leftOutImported[pkg] && !in.unanalysedImports(symbol) && !rooted[pkg] && !in.mains[pkg] {
+			unimported[pkg] = true
 		}
 	}
+	return unimported
+}
 
-	unreached := make(map[string]bool, len(files))
-	for pkg := range files {
-		if imported[pkg] || in.leftOutImported[pkg] || rooted[pkg] || in.mains[pkg] {
-			continue
-		}
-		unreached[pkg] = live[pkg] == 0
+// unimportedFiles is every file symbol of a package [pass.unimportedPackages]
+// names: a file the graph reports as never imported when no declaration of its
+// package is live.
+func (in *pass) unimportedFiles() map[inventory.SymbolID]bool {
+	if in.Merged == nil {
+		return nil
 	}
-	return unreached
+	unimported := in.unimportedPackages()
+	files := make(map[inventory.SymbolID]bool)
+	for i := range in.Merged.Symbols {
+		if symbol := &in.Merged.Symbols[i]; symbol.Kind == inventory.KindFile && unimported[in.packageOf(symbol)] {
+			files[symbol.ID] = true
+		}
+	}
+	return files
 }
 
 // importedPackages is every package of the target, by [pass.packageKey], an
@@ -481,33 +457,6 @@ func (in *pass) directivePosition(m *ModuleFile, site token.Position) Position {
 		Line:    site.Line,
 		Column:  site.Column,
 		EndLine: site.Line,
-	}
-}
-
-// annotate names, on every deletion finding whose subject holds the last use of a
-// dependency, the modules that deletion removes the last use of.
-//
-// It is a completion step over the findings of every kind rather than a kind of
-// its own: the join is the same whichever code reports the declaration, and only a
-// deletable finding carries it, because narrowing a declaration or reporting a
-// live one removes no use of anything. A run completes its findings once, so this
-// runs after the pass that produced them.
-func (in *pass) annotate(findings []Finding) {
-	if len(findings) == 0 {
-		return
-	}
-	last := in.artifacts.last
-	if len(last) == 0 {
-		return
-	}
-	for i := range findings {
-		found := &findings[i]
-		if found.Fixability != vocab.Deletable || found.id == "" {
-			continue
-		}
-		if modules := last[found.id]; len(modules) > 0 {
-			found.Details.RemovesLastUseOf = modules
-		}
 	}
 }
 

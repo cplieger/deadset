@@ -190,9 +190,9 @@
   },
   {
     "set": "file-operand",
-    "spelled": "größe!~+.proto",
+    "spelled": "größe!~+.go",
     "canonical": true,
-    "raw_hex": "6772c3b6c39f65217e2b2e70726f746f",
+    "raw_hex": "6772c3b6c39f65217e2b2e676f",
     "reason": "Non-ASCII, !, ~ and + are spelled as themselves in a file operand."
   },
   {

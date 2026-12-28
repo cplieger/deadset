@@ -136,7 +136,7 @@ func TestLoadsKeepEveryConfigurationWithoutPressure(t *testing.T) {
 // Every stage after the load answers the same whether it reads the configurations
 // it kept or loads each again one at a time, so memory pressure changes how a run
 // goes and never what it finds.
-func TestFindingsUnderPressureAreTheFindingsWithout(t *testing.T) {
+func TestFactsUnderPressureAreTheFactsWithout(t *testing.T) {
 	root := platformTree(t)
 	compute := func(pressed bool) findings.Result {
 		loaded := loadedTree(t, root)
@@ -144,26 +144,22 @@ func TestFindingsUnderPressureAreTheFindingsWithout(t *testing.T) {
 			loaded.loads.pressed = func() bool { return true }
 			loaded.loads.drop()
 		}
-		prepared, err := loaded.Prepare(t.Context(), true)
+		prepared, err := loaded.Prepare(true)
 		if err != nil {
 			t.Fatalf("Prepare = %v", err)
 		}
-		swept, err := prepared.Sweep()
+		found, err := prepared.Facts(t.Context())
 		if err != nil {
-			t.Fatalf("Sweep = %v", err)
-		}
-		found, err := swept.Findings(t.Context())
-		if err != nil {
-			t.Fatalf("Findings = %v", err)
+			t.Fatalf("Facts = %v", err)
 		}
 		return found.Result
 	}
 	relieved, pressed := compute(false), compute(true)
-	if len(relieved.Findings) == 0 {
-		t.Fatal("Setup: the tree has no finding, so this test pins nothing")
+	if len(relieved.Spellings) == 0 {
+		t.Fatal("Setup: the tree has no declaration to spell, so this test pins nothing")
 	}
 	if !reflect.DeepEqual(relieved, pressed) {
-		t.Errorf("the findings under pressure = %+v, want the findings without: %+v", pressed.Findings, relieved.Findings)
+		t.Errorf("the facts under pressure = %+v, want the facts without: %+v", pressed.Spellings, relieved.Spellings)
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/cplieger/deadset/v2/internal/firstparty"
 )
 
 // module is the path of this module.
@@ -21,8 +23,8 @@ type listedPackage struct {
 
 // TestTheCommandLinksOnlyTheStandardLibraryAndFirstPartyModules lists every
 // package the deadset command links and finds each one in the standard library,
-// in golang.org/x, or in a first-party module, deadset-spec among them: no
-// third-party module, a JSON Schema validator included, is part of the binary.
+// in golang.org/x, or in a first-party module: no third-party module, a JSON
+// Schema validator included, is part of the binary.
 // No analyzer is a library dependency, so none is linked.
 func TestTheCommandLinksOnlyTheStandardLibraryAndFirstPartyModules(t *testing.T) {
 	t.Parallel()
@@ -60,7 +62,7 @@ func TestTheCommandLinksOnlyTheStandardLibraryAndFirstPartyModules(t *testing.T)
 }
 
 // allowedModule reports whether the command may link a package of one module:
-// golang.org/x, or a first-party github.com/cplieger module.
+// golang.org/x, or a first-party module (firstparty.Module).
 func allowedModule(path string) bool {
-	return strings.HasPrefix(path, "golang.org/x/") || strings.HasPrefix(path, "github.com/cplieger/")
+	return strings.HasPrefix(path, "golang.org/x/") || firstparty.Module(path)
 }

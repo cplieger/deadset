@@ -13,5 +13,9 @@
       "liveness_relation": "reference-counting"
     },
     { "symbol": "Production", "report": "none" }
+  ],
+  "witnesses": [
+    { "live": "Production", "dead": "OnlyTested", "reason": { "root_class": "main" }, "languages": ["go"] },
+    { "live": "Production", "dead": "OnlyTested", "reason": { "root_class": "manifest-entry" }, "languages": ["ts"] }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deadset conformance rendering manifest",
-  "description": "The manifest of one language rendering of a conformance fixture, fixture.json: a section of the Go or Protocol Buffers rendering's txtar archive, a file at the root of the TypeScript rendering's directory, one schema for all three. Its first job is the binding the expectation file cannot make: it maps every fixture-local logical name the expectation file uses to the file and the line where this rendering declares that subject, in whatever spelling this language uses. Every name the expectation file uses must appear here, and no other name may, so a manifest never carries a subject the corpus does not test. Its second job is the build matrix, which is a property of one rendering and not of the fixture: a rendering whose files carry build constraints declares the identifiers a run derives from them, and an expectation names configurations from that list. The manifest does not restate the fixture's name or description; those live once, in the expectation file.",
+  "description": "The manifest of one language rendering of a conformance fixture, fixture.json: a section of the Go rendering's txtar archive, a file at the root of the TypeScript rendering's directory, one schema for both. Its first job is the binding the expectation file cannot make: it maps every fixture-local logical name the expectation file uses to the file and the line where this rendering declares that subject, in whatever spelling this language uses. Every name the expectation file uses must appear here, and no other name may, so a manifest never carries a subject the corpus does not test. Its second job is the build matrix, which is a property of one rendering and not of the fixture: a rendering whose files carry build constraints declares the identifiers a run derives from them, and an expectation names configurations from that list. The manifest does not restate the fixture's name or description; those live once, in the expectation file.",
   "type": "object",
   "additionalProperties": false,
   "required": ["symbols"],
@@ -47,7 +47,7 @@
             "minimum": 1
           },
           "ref": {
-            "description": "The stable symbol reference this rendering spells for the subject, as contract/grammar/symbol-ref.md states it: present for a subject a facts entry of the expectation file names, because a binding record names its subject by reference and not by position, and allowed besides only for a subject a row reports a finding about other than a stale suppression, whose finding must then carry it as its symbol.ref. It is a reference of the rendering's own language in a form of the grammar, its path segments spelled canonically.",
+            "description": "The stable symbol reference this rendering spells for the subject, as contract/grammar/symbol-ref.md states it: allowed only for a subject a row reports a finding about other than a stale suppression, whose finding must then carry it as its symbol.ref. It is a reference of the rendering's own language in a form of the grammar, its path segments spelled canonically.",
             "type": "string",
             "minLength": 1
           }

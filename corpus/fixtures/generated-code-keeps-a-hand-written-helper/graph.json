@@ -1,0 +1,91 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/app#main",
+        "to": "go://example.com/app#keep",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/app#unusedGenerated",
+        "to": "go://example.com/app#pad",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/app#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/app#unusedGenerated",
+        "reason": "generated-file",
+        "tier": "exemption",
+        "caller": "observed",
+        "gives": [
+          "generated"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/app#keep",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#keep",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#pad",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#pad",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/app#spare",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/app#spare",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/app",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      }
+    ],
+    "live": [
+      "go://example.com/app#keep",
+      "go://example.com/app#pad",
+      "go://example.com/app#unusedGenerated"
+    ],
+    "dead": [
+      "go://example.com/app#spare"
+    ]
+  }
+}

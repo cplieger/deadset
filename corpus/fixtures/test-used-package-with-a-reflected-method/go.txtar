@@ -1,0 +1,61 @@
+The Go rendering: a command and its test, and a package only that test imports
+whose type has a method the encoding package reads by name. Nothing imports
+anything outside the standard library, so the rendering loads with no network
+access.
+
+-- fixture.json --
+{
+  "symbols": {
+    "run": { "file": "target/main.go", "line": 5 },
+    "MarshalJSON": { "file": "target/payload/payload.go", "line": 11 },
+    "Encode": { "file": "target/payload/payload.go", "line": 16 },
+    "Spare": { "file": "target/payload/payload.go", "line": 22 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/main.go --
+package main
+
+func main() { println(run()) }
+
+func run() int { return 1 }
+-- target/main_test.go --
+package main
+
+import (
+	"testing"
+
+	"example.com/target/payload"
+)
+
+func TestRun(t *testing.T) {
+	if run() != len(payload.Encode(payload.Payload{Name: "x"}))-2 {
+		t.Fail()
+	}
+}
+-- target/payload/payload.go --
+package payload
+
+import "encoding/json"
+
+// Payload is what the test encodes.
+type Payload struct {
+	Name string
+}
+
+// MarshalJSON is read by name by the encoding package.
+func (p Payload) MarshalJSON() ([]byte, error) {
+	return []byte(`"` + p.Name + `"`), nil
+}
+
+// Encode is called by a test alone.
+func Encode(p Payload) []byte {
+	b, _ := json.Marshal(p)
+	return b
+}
+
+// Spare is called by nothing.
+func Spare() int { return 2 }

@@ -32,18 +32,6 @@
       "summary": "The path the JSON report is written to."
     },
     {
-      "option": "facts",
-      "value": "path",
-      "repeatable": false,
-      "summary": "The path the facts document is written to, after the report; absent, the analyzer writes none and the report is the one it writes with it."
-    },
-    {
-      "option": "run-dir",
-      "value": "path",
-      "repeatable": false,
-      "summary": "The directory the orchestrator writes each analyzer's configuration, scope and report into; a fresh directory where absent."
-    },
-    {
       "option": "format",
       "value": "name",
       "repeatable": true,
@@ -63,10 +51,16 @@
       "summary": "The template the template format renders, read and parsed before any analysis."
     },
     {
-      "option": "baseline-write",
+      "option": "sarif",
       "value": "path",
       "repeatable": false,
-      "summary": "The baseline the run writes from its own findings."
+      "summary": "The path the SARIF rendering is written to, which the sarif format needs."
+    },
+    {
+      "option": "baseline-write",
+      "value": "switch",
+      "repeatable": false,
+      "summary": "on writes the baseline document at the target root from the run's own findings; off, the default, writes none."
     },
     {
       "option": "exit-code",
@@ -147,11 +141,11 @@
       "summary": "Analyze the target and write the report.",
       "arguments": [],
       "options": {
-        "go": ["target", "config", "central", "scope", "report", "facts", "format", "template", "baseline-write", "exit-code", "min-confidence", "sort", "cascade", "max-findings", "fail-on"],
-        "ts": ["target", "config", "central", "scope", "report", "facts", "format", "template", "baseline-write", "exit-code", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
+        "go": ["target", "config", "central", "scope", "report", "format", "template", "baseline-write", "exit-code", "min-confidence", "sort", "cascade", "max-findings", "fail-on"],
+        "ts": ["target", "config", "central", "scope", "report", "format", "template", "baseline-write", "exit-code", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
       },
       "stdout": "nothing",
-      "exit_codes": [0, 1, 2, 3, 4]
+      "exit_codes": [0, 1, 2, 3]
     },
     {
       "verb": "explain",
@@ -226,11 +220,19 @@
       "verbs": [
         {
           "verb": "analyze",
-          "summary": "Analyze every language in scope and write the merged report.",
+          "summary": "Analyze every language in scope and write the report on standard output.",
           "arguments": [],
-          "options": ["target", "scope", "central", "run-dir", "template", "exit-code", "languages", "min-confidence", "formats", "fail-on"],
+          "options": ["target", "scope", "central", "template", "sarif", "baseline-write", "exit-code", "languages", "min-confidence", "formats", "sort", "cascade", "max-findings", "fail-on"],
           "stdout": "renderings",
-          "exit_codes": [0, 1, 2, 3, 4]
+          "exit_codes": [0, 1, 2, 3]
+        },
+        {
+          "verb": "explain",
+          "summary": "Analyze every language in scope and say why the declarations one public ref names are live or dead, and which findings report them.",
+          "arguments": ["symbol"],
+          "options": ["target", "scope", "central", "languages", "min-confidence"],
+          "stdout": "explanation",
+          "exit_codes": [0, 2, 3]
         },
         {
           "verb": "print-config",
@@ -242,7 +244,7 @@
         },
         {
           "verb": "print-languages",
-          "summary": "Print the languages a run puts in scope, the analyzers it runs and the languages it leaves out, as one JSON object, an instance of contract/census.schema.json.",
+          "summary": "Print the languages a run puts in scope and the analyzers it runs, as one JSON object, an instance of contract/census.schema.json.",
           "arguments": [],
           "options": ["target", "scope", "central", "languages"],
           "stdout": "census",

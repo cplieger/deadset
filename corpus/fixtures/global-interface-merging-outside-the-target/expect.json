@@ -36,5 +36,8 @@
       "class": "serialization-contract",
       "reason": "Isolates DS1003; serialization-contract's open retention is pinned by its own fixtures."
     }
+  ],
+  "witnesses": [
+    { "live": "global", "dead": "chrome", "reason": { "root_class": "global-augmentation" } }
   ]
 }

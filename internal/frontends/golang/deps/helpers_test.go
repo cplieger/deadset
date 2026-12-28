@@ -54,7 +54,7 @@ func loadDir(t *testing.T, dir string) *load.Result {
 	if err != nil {
 		t.Fatalf("Setup: scope.ForDir(%s): %v", dir, err)
 	}
-	result, err := load.Load(t.Context(), testsupport.Topology(t.Context(), t, doc), &load.Configuration{
+	result, err := load.NewMatrix(testsupport.Topology(t.Context(), t, doc)).Load(t.Context(), &load.Configuration{
 		ID: fixtureOS + "-" + fixtureArch, OS: fixtureOS, Arch: fixtureArch,
 	})
 	if err != nil {

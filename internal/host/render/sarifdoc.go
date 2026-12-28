@@ -10,15 +10,9 @@ import (
 // never emits has no field.
 
 type sarifLog struct {
-	Schema     string              `json:"$schema"`
-	Version    string              `json:"version"`
-	Runs       []sarifRun          `json:"runs"`
-	Properties *sarifLogProperties `json:"properties,omitempty"`
-}
-
-type sarifLogProperties struct {
-	Totals   report.Totals `json:"totals"`
-	Withheld string        `json:"withheld,omitzero"`
+	Schema  string     `json:"$schema"`
+	Version string     `json:"version"`
+	Runs    []sarifRun `json:"runs"`
 }
 
 type sarifRun struct {

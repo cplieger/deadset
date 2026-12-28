@@ -1,0 +1,161 @@
+{
+  "go": {
+    "edges": [
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/broken#Run",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main",
+        "to": "go://example.com/target/sig#Watch",
+        "kind": "runtime",
+        "use": "discard-result",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main.go:file",
+        "to": "go://example.com/target/broken#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target#main.go:file",
+        "to": "go://example.com/target/sig#",
+        "kind": "runtime",
+        "use": "read",
+        "tier": "caller",
+        "reason": "reference"
+      },
+      {
+        "from": "go://example.com/target/sig#Watch",
+        "to": "go://example.com/target/sig#separator",
+        "kind": "runtime",
+        "use": "call",
+        "tier": "caller",
+        "reason": "reference"
+      }
+    ],
+    "roots": [
+      {
+        "ref": "go://example.com/target#main",
+        "reason": "main",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      },
+      {
+        "ref": "go://example.com/target/broken#Missing",
+        "reason": "type-error",
+        "tier": "caller",
+        "caller": "observed",
+        "gives": [
+          "reached"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target#main",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/broken#Missing",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/broken#Missing",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/broken#Run",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/broken#Run",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/sig#Reload",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/sig#Reload",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/sig#Watch",
+        "code": "DS1001"
+      },
+      {
+        "ref": "go://example.com/target/sig#Watch",
+        "code": "DS1102"
+      },
+      {
+        "ref": "go://example.com/target/sig#separator",
+        "code": "DS1002"
+      },
+      {
+        "ref": "go://example.com/target/sig#separator",
+        "code": "DS1102"
+      }
+    ],
+    "coverage": [
+      {
+        "subject": "example.com/target",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target",
+        "configuration": "windows-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/broken",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/broken",
+        "configuration": "windows-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/sig",
+        "configuration": "linux-amd64",
+        "state": "loaded"
+      },
+      {
+        "subject": "example.com/target/sig",
+        "configuration": "windows-amd64",
+        "state": "loaded"
+      }
+    ],
+    "questions": [
+      {
+        "scope": "nodes",
+        "reason": "type-error",
+        "refs": [
+          "go://example.com/target/broken#Missing"
+        ]
+      }
+    ],
+    "live": [
+      "go://example.com/target/broken#Missing"
+    ],
+    "dead": []
+  }
+}

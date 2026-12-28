@@ -21,5 +21,8 @@
       "symbol_kind": "method",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "seq.Range", "dead": "counter.Reset", "reason": { "exemption": "encoding-reflection" } }
   ]
 }

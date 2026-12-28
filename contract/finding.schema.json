@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deadset finding",
-  "description": "One finding: what an analyzer reports about one subject at one position, and the one object every reporter renders, so a text line, a SARIF result and the JSON report carry the same fields and a consumer reads one shape whichever surface it came from. The report that carries the findings array, the schema version that report declares, the edge-evaluation record that holds a pending finding and the stale-suppression record are declared in contract/report.schema.json. The order of the properties below is the order of the object's fields, so two runs over an unchanged tree write the same bytes. details is a per-kind object discriminated on code: each branch under allOf names the fields one set of codes carries and forbids those fields under every other code, so a code with no branch of its own carries an empty details, apart from removes_last_use_of on a deletable finding. One branch under allOf names no details field: it forbids liveness_relation on a finding whose subject is not a declaration and on the codes whose subject the analysis holds live, and requires it on every other finding. Two per-kind rules are the analyzer's rather than this schema's, because contract/kinds.json owns the vocabulary they read: that code names a live row of that file, and that confidence is not above that row's max_class.",
+  "description": "One finding: what an analyzer reports about one subject at one position, and the one object every reporter renders, so a text line, a SARIF result and the JSON report carry the same fields and a consumer reads one shape whichever surface it came from. The report that carries the findings array, the schema version that report declares and the stale-suppression record are declared in contract/report.schema.json. The order of the properties below is the order of the object's fields, so two runs over an unchanged tree write the same bytes. details is a per-kind object discriminated on code: each branch under allOf names the fields one set of codes carries and forbids those fields under every other code, so a code with no branch of its own carries an empty details, apart from removes_last_use_of on a deletable finding. One branch under allOf names no details field: it forbids liveness_relation on a finding whose subject is not a declaration and on the codes whose subject the analysis holds live, and requires it on every other finding. Two per-kind rules are the analyzer's rather than this schema's, because contract/kinds.json owns the vocabulary they read: that code names a live row of that file, and that confidence is not above that row's max_class.",
   "type": "object",
   "additionalProperties": false,
   "required": ["code", "kind", "language", "position", "symbol", "reachability_class", "confidence", "test_only", "generated", "component", "retained_by", "configurations", "consumers_loaded", "fixability", "severity", "message", "details"],
@@ -17,9 +17,9 @@
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
     "language": {
-      "description": "The language of the analysis that produced the finding, drawn from the languages contract/languages.json lists. A finding a merge emits for a declared cross-language edge carries the language of the side whose every evaluation is absent, and of the provides side where both sides are.",
+      "description": "The language of the analysis that produced the finding, drawn from the languages contract/languages.json lists. A DS9005 finding about a declared cross-language edge carries the language of its first absent side, provides before used_by.",
       "type": "string",
-      "enum": ["go", "ts", "proto"]
+      "enum": ["go", "ts"]
     },
     "position": {
       "description": "Where the subject is in the file the analysis read.",
@@ -36,9 +36,9 @@
           "$ref": "#/$defs/symbol_reference"
         },
         "kind": {
-          "description": "What the finding is about, from the closed vocabulary below: lowercase ASCII letters and hyphens, which a text line renders ahead of the symbol name. The value names the subject at the position, and where that subject has no reference of its own it is a part of the declaration symbol.ref names; a parameter has one, its declaration's reference followed by its name in parentheses, as contract/grammar/symbol-ref.md states. The values, each with the subject it names: function, a function declaration in either language; method, a method of a Go type or of a TypeScript class; type, a Go defined type or type alias, or a TypeScript type alias; class, a TypeScript class declaration; interface, an interface declaration in either language; enum, a TypeScript enum declaration, or a Protocol Buffers enum; namespace, a TypeScript namespace declaration; variable, a package-level Go variable or a module-level TypeScript variable; constant, a Go constant that is not a member of an enumerated type; export-alias, a TypeScript export specifier, a symbol of its own beside the declaration it names; import, a name a TypeScript import declaration binds, a symbol of its own file beside the declaration it imports; field, a field of a Go struct, or a Protocol Buffers field, oneof member, map field, group field or extension; class-member, a property or accessor of a TypeScript class, a private name included, or the member a parameter property declares; type-member, a member of a TypeScript interface, or of the object type a type alias declares; interface-method, a method an interface declares, in either language; enum-member, a member of a TypeScript enum, a Go constant of an enumerated type, or a Protocol Buffers enum value; message, a Protocol Buffers message; service, a Protocol Buffers service; rpc, a Protocol Buffers RPC of a service; satisfaction-assertion, a Go compile-time assertion that a type satisfies an interface; type-parameter, a type parameter of a function or method in either language; parameter, a parameter of a function or method in either language; receiver, the named receiver of a Go method; result, a result of a function or method in either language; statement, a statement of a function body in either language; case, a case clause of a switch in either language; store, a write to a local variable in either language; file, a source file in either language; dependency, a Go module requirement, or a TypeScript manifest dependency, development dependency or peer dependency; module-directive, a directive of a Go module file; suppression, an inline directive, an entry of the ignore file or a row of the baseline; root, a configured root, whether a reference or a pattern; configured-declaration, an entry of a configuration key that names a declaration; edge, a declared cross-language edge.",
+          "description": "What the finding is about, from the closed vocabulary below: lowercase ASCII letters and hyphens, which a text line renders ahead of the symbol name. The value names the subject at the position, and where that subject has no reference of its own it is a part of the declaration symbol.ref names; a parameter has one, its declaration's reference followed by its name in parentheses, as contract/grammar/symbol-ref.md states. The values, each with the subject it names: function, a function declaration in either language; method, a method of a Go type or of a TypeScript class; type, a Go defined type or type alias, or a TypeScript type alias; class, a TypeScript class declaration; interface, an interface declaration in either language; enum, a TypeScript enum declaration; namespace, a TypeScript namespace declaration; variable, a package-level Go variable or a module-level TypeScript variable; constant, a Go constant that is not a member of an enumerated type; export-alias, a TypeScript export specifier, a symbol of its own beside the declaration it names; import, a name a TypeScript import declaration binds, a symbol of its own file beside the declaration it imports; field, a field of a Go struct; class-member, a property or accessor of a TypeScript class, a private name included, or the member a parameter property declares; type-member, a member of a TypeScript interface, or of the object type a type alias declares; interface-method, a method an interface declares, in either language; enum-member, a member of a TypeScript enum or a Go constant of an enumerated type; satisfaction-assertion, a Go compile-time assertion that a type satisfies an interface; type-parameter, a type parameter of a function or method in either language; parameter, a parameter of a function or method in either language; receiver, the named receiver of a Go method; result, a result of a function or method in either language; statement, a statement of a function body in either language; case, a case clause of a switch in either language; store, a write to a local variable in either language; file, a source file in either language; dependency, a Go module requirement, or a TypeScript manifest dependency, development dependency or peer dependency; module-directive, a directive of a Go module file; suppression, an inline directive, an entry of the ignore file or a row of the baseline; root, a configured root, whether a reference or a pattern; configured-declaration, an entry of a configuration key that names a declaration; edge, a declared cross-language edge.",
           "type": "string",
-          "enum": ["function", "method", "type", "class", "interface", "enum", "namespace", "variable", "constant", "export-alias", "field", "class-member", "type-member", "interface-method", "enum-member", "message", "service", "rpc", "satisfaction-assertion", "type-parameter", "parameter", "receiver", "result", "statement", "case", "store", "file", "import", "dependency", "module-directive", "suppression", "root", "configured-declaration", "edge"]
+          "enum": ["function", "method", "type", "class", "interface", "enum", "namespace", "variable", "constant", "export-alias", "field", "class-member", "type-member", "interface-method", "enum-member", "satisfaction-assertion", "type-parameter", "parameter", "receiver", "result", "statement", "case", "store", "file", "import", "dependency", "module-directive", "suppression", "root", "configured-declaration", "edge"]
         },
         "name": {
           "description": "The display name of the subject, which a text line renders verbatim: a Go method as (*Catalog).ResolveAlias, a TypeScript member as Container.member, a part of a declaration as that part's own name, and a declared cross-language edge as the edge identifier. It holds no carriage return and no line feed, and it holds no colon followed by a space, which is the separator a text line writes after it: where the source text a name is spelled from would put either there, as a TypeScript string or computed key, a case's expression or a result's type can, a line break and the blanks around it are written as one space, and the spaces after a colon are not written, so `{ id: number }` is named `{ id:number }`.",
@@ -109,7 +109,7 @@
       "required": ["id", "root", "symbol_count", "deletable_lines"],
       "properties": {
         "id": {
-          "description": "The identifier of the component, minted by the analyzer that reported it: that analyzer's own name, a solidus, and c- followed by digits. The digit count is the minter's choice and carries no meaning: an identifier is compared as bytes, never as a number, so c-1 and c-0001 are two identifiers and neither form is canonical. An analyzer prefixes every identifier it mints with its own name, so a merge unions components without renaming one and two reports never collide on an identifier.",
+          "description": "The identifier of the component, minted by the product that wrote the report: its own name, a solidus, and c- followed by digits. The digit count is the minter's choice and carries no meaning: an identifier is compared as bytes, never as a number, so c-1 and c-0001 are two identifiers and neither form is canonical.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*/c-[0-9]+$"
         },
@@ -140,7 +140,7 @@
       }
     },
     "configurations": {
-      "description": "The identifiers of the build configurations in which the finding holds, each the id of an entry of the report's configurations array. Empty on a finding a merge emits, which no configuration produced.",
+      "description": "The identifiers of the build configurations in which the finding holds, each the id of an entry of the report's configurations array. Empty on a finding the product emits about a document, which no configuration produced.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -173,11 +173,6 @@
       "description": "The finding's own sentence, rendered verbatim by a text line, by a SARIF result and by a GitHub annotation. It names its subject by the word for the subject's kind followed by symbol.name, so a reader shown the message alone knows what it is about: a member by the name that holds its owner, as Payload.Secret, a part, whose symbol.name is its own, together with the declaration it is a part of, by that declaration's word and name, and a file, a dependency or a record by the name symbol.name gives it. It holds no carriage return and no line feed, and it does not end with a full stop, so a consumer appends a clause to the same sentence.",
       "type": "string",
       "pattern": "^[^\\r\\n]*[^.\\r\\n]$"
-    },
-    "analyzer": {
-      "description": "The name of the analyzer whose report carried this finding. Absent from an analyzer's own report, where the envelope's analyzer.name states it once for every record; present on a finding a merged report carries, which is what lets the canonical key order two analyzers' findings and a reader attribute one.",
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
     "details": {
       "description": "What only some kinds carry, discriminated on code by the branches under allOf. Every property below is declared here and each branch decides which codes carry it, so a field under a code that does not carry it is refused rather than ignored. An empty object is the value for every code with no branch of its own.",
@@ -264,16 +259,16 @@
           }
         },
         "edge": {
-          "description": "The identifier of the declared cross-language edge the finding reports, as the edges document at the target root spells it and as an edge evaluation carries it.",
+          "description": "The identifier of the declared cross-language edge the finding reports, as the edges document at the target root spells it.",
           "$ref": "#/$defs/edge_identifier"
         },
         "sides": {
-          "description": "Every side of the edge an analyzer evaluated, with the symbol that side names and the state the evaluation reported. A side no analyzer evaluated is absent from this list, which is not the same as a side an analyzer evaluated as absent.",
+          "description": "Both sides of the edge, each with the symbol it names and its state.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
           "items": {
-            "description": "One evaluated side of the edge.",
+            "description": "One side of the edge.",
             "type": "object",
             "additionalProperties": false,
             "required": ["side", "symbol", "state"],
@@ -288,7 +283,7 @@
                 "$ref": "#/$defs/reference"
               },
               "state": {
-                "description": "What the evaluation of this side reported: live, where the analyzer enumerates the symbol and holds no finding for it; dead, where it holds one; absent, where it enumerates no symbol under the reference.",
+                "description": "The side's state: live, where the run holds the symbol live; dead, where it does not; absent, where the front end of its language read the package the reference names completely and no declaration carries the reference.",
                 "type": "string",
                 "enum": ["live", "dead", "absent"]
               }
@@ -714,7 +709,7 @@
   ],
   "$defs": {
     "edge_identifier": {
-      "description": "The identifier of one declared cross-language edge: one or more solidus-separated segments of ASCII letters, digits, underscore, full stop and hyphen. The edges document writes each edge under it, and every edge evaluation and every finding about an edge names the edge by it.",
+      "description": "The identifier of one declared cross-language edge: one or more solidus-separated segments of ASCII letters, digits, underscore, full stop and hyphen. The edges document writes each edge under it, and every finding about an edge names the edge by it.",
       "type": "string",
       "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
     },
@@ -751,7 +746,7 @@
       "pattern": "^(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*$"
     },
     "reference": {
-      "description": "A stable symbol reference in the grammar contract/grammar/symbol-ref.md states for the language, which owns that grammar: go://<import-path>#<fragment> for Go, ts://<package-name>/<source-path>#<fragment> for TypeScript and proto://<package>#<fragment> for Protocol Buffers. A document checks its shape, the one expression REF_SHAPE that symbol-ref.md's section The shape every document checks writes from the grammar's building blocks, and the analyzer of its language checks its form. It is compared as bytes wherever two references meet.",
+      "description": "A stable symbol reference in the grammar contract/grammar/symbol-ref.md states for the language, which owns that grammar: go://<import-path>#<fragment> for Go and ts://<package-name>/<source-path>#<fragment> for TypeScript. A document checks its shape, the one expression REF_SHAPE that symbol-ref.md's section The shape every document checks writes from the grammar's building blocks, and the analyzer of its language checks its form. It is compared as bytes wherever two references meet.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*://(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩#%*]|%[0-9A-F]{2})+#(?:(?:[^\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩'\\[\\]*%]|%[0-9A-F]{2})|'(?:[^'\\\\\\x00-\\x08\\x0A-\\x1F\\x7F-\\x9F؜‎‏‪‫‬‭‮⁦⁧⁨⁩\u2028\u2029]|\\\\['\\\\nr]|\\\\u\\{(?:[0-8BCEF]|1[0-9A-F]|7F|[89][0-9A-F]|61C|200[EF]|202[89A-E]|206[6-9]|D[89A-F][0-9A-F]{2})\\})*'|\\[[^\\]\\x00-\\x20\\x7F-\\xA0            \u2028\u2029  　﻿؜‎‏‪‫‬‭‮⁦⁧⁨⁩]+\\])*$"
     },

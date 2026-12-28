@@ -1,5 +1,6 @@
 {
   "symbols": {
+    "label": { "file": "target/src/main.ts", "line": 5 },
     "orphan": {
       "file": "target/src/main.ts",
       "line": 1

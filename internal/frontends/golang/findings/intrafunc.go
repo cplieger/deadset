@@ -108,6 +108,15 @@ func unreachableCase(in *pass) ([]draft, error) {
 type intrafunc struct {
 	in *pass
 
+	// discarded is every call that drops every result, and dropped the
+	// indexes of the results each call reading the others drops, by where its
+	// callee is written: a line directive may render two calls at one position.
+	discarded map[inventory.Offset]bool
+	dropped   map[inventory.Offset][]uint32
+
+	// localAt is each local declaration's place in locals by its identifier.
+	localAt map[inventory.SymbolID]int
+
 	// compiled is every file by the configurations that compiled it, named as the
 	// file set names it before any line directive ([inventory.Offset]).
 	compiled map[string]inventory.ConfigSet
@@ -139,6 +148,10 @@ type intrafunc struct {
 	// configuration calls.
 	held   map[vocab.Code]*parts
 	called map[inventory.SymbolID]bool
+
+	// locals is every constant and type a walked body declares, in the
+	// order first walked ([pass.localsOf]).
+	locals []Local
 }
 
 // newIntrafunc prepares what these kinds read.
@@ -152,6 +165,7 @@ func newIntrafunc(in *pass) *intrafunc {
 		compiled:   make(map[string]inventory.ConfigSet),
 		held:       make(map[vocab.Code]*parts),
 		called:     make(map[inventory.SymbolID]bool),
+		localAt:    make(map[inventory.SymbolID]int),
 	}
 	for _, code := range []vocab.Code{
 		vocab.UnusedParameter, vocab.UnusedReceiver, vocab.UnusedResult, vocab.UnreachableStatement,
@@ -172,6 +186,7 @@ func newIntrafunc(in *pass) *intrafunc {
 				g.foreign[root.ID] = true
 			case roots.RootProgram:
 				g.programmed[root.ID] = true
+			default:
 			}
 		}
 		for i := range in.Merged.References {
@@ -214,7 +229,8 @@ func (g *intrafunc) twinned(id inventory.SymbolID, decl *ast.FuncDecl) bool {
 }
 
 // callersUnknown reports whether a program names one declaration, a left-out
-// package may call it ([pass.leftOutReaches]), or it is part of a library's
+// package or a dropped module may call it ([pass.leftOutReaches],
+// [pass.unanalysedReaches]), or it is part of a library's
 // importable surface, and so its callers are not all in the loaded graph, the
 // unused-result kind's precondition. It reads the narrowing kinds' completeness
 // declaration, because a consumer set loaded whole is every caller only where the
@@ -227,7 +243,7 @@ func (g *intrafunc) callersUnknown(id inventory.SymbolID) bool {
 	switch {
 	case symbol == nil:
 		return false
-	case g.in.leftOutReaches(symbol):
+	case g.in.leftOutReaches(symbol), g.in.unanalysedReaches(symbol):
 		return true
 	case !symbol.Exported || !g.in.importable(symbol):
 		return false
@@ -344,10 +360,8 @@ func comparePositions(a, b Position) int {
 // findings is the draft of every part each configuration that compiled its file
 // found, in position order: a part one configuration finds and another that
 // compiles the same file does not is no subject. The file is the one written, so a
-// line directive moving a part's position elsewhere does not drop it. A part of a
-// declaration the sweep judged dead is reported beside the declaration's own
-// finding, a part is never pending, and a declaration of test code nothing
-// references is the exception unjudged states.
+// line directive moving a part's position elsewhere does not drop it. Every part
+// is sent: the core withholds a part of test code whose declaration is dead.
 func (g *intrafunc) findings(held *parts) []draft {
 	slices.SortFunc(held.order, func(a, b partKey) int {
 		return cmp.Or(comparePositions(held.keyed[a].draft.Position, held.keyed[b].draft.Position),
@@ -357,24 +371,12 @@ func (g *intrafunc) findings(held *parts) []draft {
 	for _, at := range held.order {
 		one := held.keyed[at]
 		symbol := g.in.symbol(one.draft.decl)
-		if symbol == nil || g.unjudged(symbol, one.draft.decl) || one.found != g.compiled[one.file] {
+		if symbol == nil || one.found != g.compiled[one.file] {
 			continue
 		}
 		found = append(found, one.draft)
 	}
 	return found
-}
-
-// unjudged reports whether one declaration of test code is outside the reach of
-// the intra-function kinds: a declaration of test code is judged while test code
-// references it, and one nothing references, which the production sweep cannot
-// judge either, has none of its parts reported.
-func (g *intrafunc) unjudged(symbol *inventory.Symbol, id inventory.SymbolID) bool {
-	candidate := g.in.candidateOf(id)
-	if candidate == nil || (!symbol.InTestFile && !symbol.TestSupport) {
-		return false
-	}
-	return candidate.TestRefs == 0 || candidate.UnreferencedTest
 }
 
 // walked is one function the run compiled: its declaration, the type information
@@ -420,10 +422,54 @@ func (g *intrafunc) read(config int, one *Configured, files []typedFile) error {
 		g.compiled[file] = g.compiled[file].With(config)
 		w.read(typed.pkg.TypesInfo, typed.file)
 	}
-	for id := range w.calls {
+	collectConsumerCalls(one, w.calls)
+	for id, sites := range w.calls {
 		g.called[id] = true
+		for _, site := range sites {
+			g.discarding(one, site)
+		}
 	}
 	return g.answer(config, &w)
+}
+
+// discarding records where the callee of a call that drops every result is
+// written, which the graph's call edge from there names as discard-result,
+// and of one that drops some results and reads the others, with the
+// indexes it drops, which that edge names.
+func (g *intrafunc) discarding(one *Configured, site *callSite) {
+	at := one.Resolve.Positions().Offset(calleeName(site.call.Fun).Pos())
+	switch dropped := site.dropped(); {
+	case site.discardsAll():
+		if g.discarded == nil {
+			g.discarded = map[inventory.Offset]bool{}
+		}
+		g.discarded[at] = true
+	case len(dropped) > 0:
+		if g.dropped == nil {
+			g.dropped = map[inventory.Offset][]uint32{}
+		}
+		g.dropped[at] = dropped
+	}
+}
+
+// calleeName is the expression whose identifier a call's reference is made
+// at: the selected name, or the name past any parentheses and type
+// arguments.
+func calleeName(fun ast.Expr) ast.Expr {
+	for {
+		switch e := fun.(type) {
+		case *ast.ParenExpr:
+			fun = e.X
+		case *ast.IndexExpr:
+			fun = e.X
+		case *ast.IndexListExpr:
+			fun = e.X
+		case *ast.SelectorExpr:
+			return e.Sel
+		default:
+			return fun
+		}
+	}
 }
 
 // answer adds what each kind finds in one configuration's walk to its parts. A
@@ -761,8 +807,10 @@ func (g *intrafunc) resultsOf(c int, w *walk, fn *walked, held *parts) error {
 				return err
 			}
 			name, described := resultName(field, offset, index, count)
-			held.hold(c, w.one, position, fn.id, newPart(vocab.UnusedResult, symbol.Ref, resultSubject, name, site,
-				resultSubject+" "+described+" of "+namedSymbol(symbol)+" is discarded at every call site"))
+			found := newPart(vocab.UnusedResult, symbol.Ref, resultSubject, name, site,
+				resultSubject+" "+described+" of "+namedSymbol(symbol)+" is discarded at every call site")
+			found.result = index + 1
+			held.hold(c, w.one, position, fn.id, found)
 		}
 		at += names
 	}
@@ -797,6 +845,33 @@ func usedAtAnySite(sites []*callSite, index, count int) bool {
 type callSite struct {
 	parent ast.Node
 	call   *ast.CallExpr
+}
+
+// discardsAll reports whether the call stands in statement position, under go
+// or defer, which drops every result whatever their number.
+func (s *callSite) discardsAll() bool {
+	switch s.parent.(type) {
+	case *ast.ExprStmt, *ast.GoStmt, *ast.DeferStmt:
+		return true
+	}
+	return false
+}
+
+// dropped is the indexes of the results a call's assignment drops: the blank
+// targets, where the call is the whole right side and so has one target per
+// result.
+func (s *callSite) dropped() []uint32 {
+	parent, isAssign := s.parent.(*ast.AssignStmt)
+	if !isAssign || len(parent.Rhs) != 1 || parent.Rhs[0] != s.call {
+		return nil
+	}
+	var out []uint32
+	for i, lhs := range parent.Lhs {
+		if name, isName := lhs.(*ast.Ident); isName && name.Name == blankName {
+			out = append(out, uint32(i))
+		}
+	}
+	return out
 }
 
 // uses reports whether the call uses the result at one index of a signature
@@ -840,6 +915,24 @@ func collectCalls(one *Configured, info *types.Info, f *ast.File,
 		stack = append(stack, n)
 		return true
 	})
+}
+
+// collectConsumerCalls adds every call the loaded consumers make of the target's
+// functions: a result one of them reads is read.
+func collectConsumerCalls(one *Configured, calls map[inventory.SymbolID][]*callSite) {
+	if one.Result == nil {
+		return
+	}
+	for i := range one.Result.Consumers {
+		for _, p := range one.Result.Consumers[i].Packages {
+			if p.TypesInfo == nil {
+				continue
+			}
+			for _, f := range p.Syntax {
+				collectCalls(one, p.TypesInfo, f, calls)
+			}
+		}
+	}
 }
 
 // enclosing is the node one call's value flows into, skipping the parentheses that

@@ -47,64 +47,21 @@ type NoteKind string
 
 // The values of NoteKind.
 const (
-	NoteKindBindingUnsupported     NoteKind = "binding-unsupported"
-	NoteKindComputedLoad           NoteKind = "computed-load"
-	NoteKindGenerationConfigUnread NoteKind = "generation-config-unread"
-	NoteKindModuleNotLoaded        NoteKind = "module-not-loaded"
-	NoteKindPublishedPackage       NoteKind = "published-package"
-	NoteKindSchemaFindingsWithheld NoteKind = "schema-findings-withheld"
-	NoteKindSchemaUnparsed         NoteKind = "schema-unparsed"
-	NoteKindUnboundSchema          NoteKind = "unbound-schema"
-	NoteKindUnlistedCommand        NoteKind = "unlisted-command"
-	NoteKindUnmappedEntry          NoteKind = "unmapped-entry"
-	NoteKindUnreadCommand          NoteKind = "unread-command"
-	NoteKindUnreadEntry            NoteKind = "unread-entry"
-	NoteKindUnresolvedImport       NoteKind = "unresolved-import"
-	NoteKindUnresolvedSpecifier    NoteKind = "unresolved-specifier"
+	NoteKindComputedLoad        NoteKind = "computed-load"
+	NoteKindModuleNotLoaded     NoteKind = "module-not-loaded"
+	NoteKindPublishedPackage    NoteKind = "published-package"
+	NoteKindUnlistedCommand     NoteKind = "unlisted-command"
+	NoteKindUnmappedEntry       NoteKind = "unmapped-entry"
+	NoteKindUnreadCommand       NoteKind = "unread-command"
+	NoteKindUnreadEntry         NoteKind = "unread-entry"
+	NoteKindUnresolvedSpecifier NoteKind = "unresolved-specifier"
 )
 
 // Analyzer is the object at report.schema.json#/properties/analyzer.
 type Analyzer struct {
-	Name                   string           `json:"name"`
-	Version                string           `json:"version"`
-	Languages              []vocab.Language `json:"languages"`
-	SchemaVersionsAccepted []string         `json:"schema_versions_accepted"`
-}
-
-// BySeverity is the object at report.schema.json#/properties/totals/properties/by_severity.
-type BySeverity struct {
-	Allow int `json:"allow"`
-	Warn  int `json:"warn"`
-	Deny  int `json:"deny"`
-}
-
-// Withheld is the object at report.schema.json#/properties/totals/properties/withheld.
-type Withheld struct {
-	Certain  int `json:"certain"`
-	Probable int `json:"probable"`
-	Possible int `json:"possible"`
-}
-
-// Totals is the object at report.schema.json#/properties/totals.
-type Totals struct {
-	Findings             int        `json:"findings"`
-	BySeverity           BySeverity `json:"by_severity"`
-	DeletableLines       int        `json:"deletable_lines"`
-	SuppressionsInEffect int        `json:"suppressions_in_effect"`
-	ReasonsRecorded      int        `json:"reasons_recorded"`
-	StaleSuppressions    int        `json:"stale_suppressions"`
-	Pending              int        `json:"pending"`
-	Omitted              int        `json:"omitted"`
-	Withheld             Withheld   `json:"withheld"`
-}
-
-// InputReport is the object at report.schema.json#/properties/merged_from/items.
-type InputReport struct {
 	Name      string           `json:"name"`
 	Version   string           `json:"version"`
-	Digest    string           `json:"digest"`
 	Languages []vocab.Language `json:"languages"`
-	Totals    Totals           `json:"totals"`
 }
 
 // Target is the object at report.schema.json#/properties/target.
@@ -221,7 +178,6 @@ type Finding struct {
 	Fixability        vocab.Fixability `json:"fixability"`
 	Severity          vocab.Severity   `json:"severity"`
 	Message           string           `json:"message"`
-	Analyzer          string           `json:"analyzer,omitzero"`
 	Details           Details          `json:"details"`
 }
 
@@ -229,16 +185,6 @@ type Finding struct {
 type ComponentListing struct {
 	ID      string       `json:"id"`
 	Members []Positioned `json:"members"`
-}
-
-// EdgeEvaluation is the object at report.schema.json#/properties/edge_evaluations/items.
-type EdgeEvaluation struct {
-	Edge     string   `json:"edge"`
-	Side     Side     `json:"side"`
-	Symbol   string   `json:"symbol"`
-	State    State    `json:"state"`
-	Finding  *Finding `json:"finding,omitzero"`
-	Analyzer string   `json:"analyzer,omitzero"`
 }
 
 // SuppressionEntry is the object at report.schema.json#/properties/stale_suppressions/items/properties/entry.
@@ -264,16 +210,6 @@ type StaleSuppression struct {
 	Position  SuppressionPosition `json:"position"`
 	Symbol    string              `json:"symbol"`
 	Message   string              `json:"message"`
-	Analyzer  string              `json:"analyzer,omitzero"`
-}
-
-// DeclaredGap is the object at report.schema.json#/properties/declared_gaps/items.
-type DeclaredGap struct {
-	Fixture    string `json:"fixture"`
-	Symbol     string `json:"symbol,omitzero"`
-	Capability string `json:"capability"`
-	Reason     string `json:"reason"`
-	Analyzer   string `json:"analyzer,omitzero"`
 }
 
 // TestFileRule is the object at report.schema.json#/properties/test_file_rules/items.
@@ -312,21 +248,44 @@ type ConventionApplied struct {
 	Manifest string `json:"manifest"`
 }
 
+// BySeverity is the object at report.schema.json#/properties/totals/properties/by_severity.
+type BySeverity struct {
+	Allow int `json:"allow"`
+	Warn  int `json:"warn"`
+	Deny  int `json:"deny"`
+}
+
+// Withheld is the object at report.schema.json#/properties/totals/properties/withheld.
+type Withheld struct {
+	Certain  int `json:"certain"`
+	Probable int `json:"probable"`
+	Possible int `json:"possible"`
+}
+
+// Totals is the object at report.schema.json#/properties/totals.
+type Totals struct {
+	Findings             int        `json:"findings"`
+	BySeverity           BySeverity `json:"by_severity"`
+	DeletableLines       int        `json:"deletable_lines"`
+	SuppressionsInEffect int        `json:"suppressions_in_effect"`
+	ReasonsRecorded      int        `json:"reasons_recorded"`
+	StaleSuppressions    int        `json:"stale_suppressions"`
+	Omitted              int        `json:"omitted"`
+	Withheld             Withheld   `json:"withheld"`
+}
+
 // Report is the object at report.schema.json#.
 type Report struct {
 	SchemaVersion          string                  `json:"schema_version"`
 	ContractVersion        string                  `json:"contract_version"`
 	Analyzer               Analyzer                `json:"analyzer"`
-	MergedFrom             []InputReport           `json:"merged_from,omitzero"`
 	Target                 Target                  `json:"target"`
 	Configurations         []Configuration         `json:"configurations"`
 	ConfigurationsNotBuilt []ConfigurationNotBuilt `json:"configurations_not_built"`
 	Consumers              Consumers               `json:"consumers"`
 	Findings               []Finding               `json:"findings"`
 	Components             []ComponentListing      `json:"components,omitzero"`
-	EdgeEvaluations        []EdgeEvaluation        `json:"edge_evaluations"`
 	StaleSuppressions      []StaleSuppression      `json:"stale_suppressions"`
-	DeclaredGaps           []DeclaredGap           `json:"declared_gaps"`
 	ExcludedByCgo          []string                `json:"excluded_by_cgo"`
 	TestFileRules          []TestFileRule          `json:"test_file_rules"`
 	TypeErrorSkips         []TypeErrorSkip         `json:"type_error_skips"`

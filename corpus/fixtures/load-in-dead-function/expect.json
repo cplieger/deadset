@@ -95,5 +95,8 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    { "live": "EagerFile", "dead": "loadLiteral", "reason": { "root_class": "manifest-entry" } }
   ]
 }

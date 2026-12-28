@@ -167,6 +167,27 @@ func TestReadDocuments_readsTheRepositoryConfigurationInsideTheTarget(t *testing
 	}
 }
 
+// The central configuration is read at the path the command line names,
+// relative to the working directory or not, and only when it is a regular
+// file: a named pipe with no writer and an endless device are refused, never
+// waited on.
+func TestReadDocuments_readsTheCentralConfigurationOnlyFromARegularFile(t *testing.T) {
+	central := []byte(`{"target": {"kind": "library"}}`)
+	dir := t.TempDir()
+	writeFile(t, dir, "central.json", central)
+	t.Chdir(dir)
+	if _, got, err := config.ReadDocuments(t.Context(), t.TempDir(), "central.json"); err != nil || !bytes.Equal(got.Data, central) {
+		t.Errorf("ReadDocuments(a relative central path) = %q, error %v, want %q", got.Data, err, central)
+	}
+	pipe := filepath.Join(dir, "pipe.json")
+	mkfifo(t, pipe)
+	for _, named := range []string{pipe, "/dev/zero"} {
+		if _, got, err := config.ReadDocuments(t.Context(), t.TempDir(), named); err == nil || got.Data != nil {
+			t.Errorf("ReadDocuments(central %s) = %q, error %v, want an error and nothing read", named, got.Data, err)
+		}
+	}
+}
+
 // link makes name a symbolic link to target.
 func link(t *testing.T, target, name string) {
 	t.Helper()

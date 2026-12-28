@@ -1,11 +1,7 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { nodeHost } from "../bin/node-host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { runAnalysis } from "./analysis.ts";
-import { resolve } from "./resolve.ts";
-import { scopeForDir } from "./scope.ts";
-import { openEngine } from "./session.ts";
+import { readRunOf } from "../__test-helpers__/host.ts";
 
 const LOAD_TIMEOUT = 60_000;
 
@@ -15,28 +11,17 @@ function analyzed(files: Readonly<Record<string, string>>) {
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const host = nodeHost();
-  const { config, provenance } = resolve({
-    repository: {
-      text: JSON.stringify({
-        target: { kind: "application" },
-        analysis: { min_confidence: "possible" },
-        ts: { entry_files: ["app/main.ts"] },
-      }),
-      label: "deadset.json",
-    },
+  const analysis = readRunOf(root, {
+    document: JSON.stringify({
+      target: { kind: "application" },
+      analysis: { min_confidence: "possible" },
+      ts: { entry_files: ["app/main.ts"] },
+    }),
+    serialization: true,
   });
-  const analysis = runAnalysis(
-    openEngine({ collectTiming: false }),
-    host,
-    scopeForDir(host, root),
-    config,
-    provenance,
-    { production: true },
-  );
   return {
-    skips: analysis.run.typeErrorSkips,
-    findings: analysis.result.findings.map((one) => `${one.code} ${one.symbol.name}`).sort(),
+    skips: analysis.read.run.typeErrorSkips,
+    findings: analysis.report.findings.map((one) => `${one.code} ${one.symbol.name}`).sort(),
   };
 }
 

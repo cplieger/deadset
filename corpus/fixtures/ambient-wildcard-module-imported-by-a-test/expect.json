@@ -24,5 +24,8 @@
         "root": true
       }
     }
+  ],
+  "witnesses": [
+    { "live": "RawModule", "dead": "UnmatchedModule", "reason": { "root_class": "test-runner" } }
   ]
 }

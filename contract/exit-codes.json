@@ -1,10 +1,10 @@
 {
-  "description": "The exit codes every analyzer and the orchestrator return, so that one gate reads every product the same way. Codes 2 and 3 end a run before any verdict exists and print no finding list. Codes 4, 1 and 0 are verdicts about a complete report, and when more than one verdict condition holds the highest code wins: a pending finding outranks findings and stale suppressions, because an unmerged report cannot be read as an answer at all, and those outrank a clean result. A finding fails a run when its severity is at or above reporters.fail_on, deny by default, so under the default a finding whose severity is warn never fails a run. Every run that ends with code 3 prints exactly one class line on standard error, the line of the first failure that ended it in the order the product finds them: the line starts with the prefix of the class's group in failure_classes, then the class and \": \", and goes on to name what fails and the fix that class names. Each further failure that ended the run follows on a line of its own that holds its class, \": \" and what fails and the fix, with no group prefix, so a reader finds the class of the run in the one line a prefix opens and every cause to fix in the lines below it. A class of the setup group names a cause in the project, and a class of the run group a cause in the environment the run meets or in a product itself, so the prefix tells the user where the fix lies. An orchestrator finds its analyzers' failures in the order of the provider list, so the first analyzer whose run failed gives the class line: the class line it printed when it ended with code 3, or else the failure the orchestrator names for it. Every other failure line its analyzers printed when they ended with code 3, the first analyzer's further failures included, follows without its group prefix as a further failure, and every other line an analyzer printed, whatever its exit code and whichever verb printed it, is shown opened by the analyzer's name, a colon and a space, so no line but the class line opens with a group prefix. Each setup class lists the languages whose analysis can end with it, and each run class the products whose run can end with it, so a product implements the setup classes of its own languages and the run classes that name it.",
+  "description": "The exit codes every analyzer and the orchestrator return, so that one gate reads every product the same way. Codes 2 and 3 end a run before any verdict exists and print no finding list. Codes 1 and 0 are verdicts about a complete report: findings and stale suppressions outrank a clean result. A finding fails a run when its severity is at or above reporters.fail_on, deny by default, so under the default a finding whose severity is warn never fails a run. Every run that ends with code 3 prints exactly one class line on standard error, the line of the first failure that ended it in the order the product finds them: the line starts with the prefix of the class's group in failure_classes, then the class and \": \", and goes on to name what fails and the fix that class names. Each further failure that ended the run follows on a line of its own that holds its class, \": \" and what fails and the fix, with no group prefix, so a reader finds the class of the run in the one line a prefix opens and every cause to fix in the lines below it. A class of the setup group names a cause in the project, and a class of the run group a cause in the environment the run meets or in a product itself, so the prefix tells the user where the fix lies. An orchestrator finds its analyzers' failures in the order of the provider list, so the first analyzer whose run failed gives the class line: the class line it printed when it ended with code 3, or else the failure the orchestrator names for it. Every other failure line its analyzers printed when they ended with code 3, the first analyzer's further failures included, follows without its group prefix as a further failure, and every other line an analyzer printed, whatever its exit code and whichever verb printed it, is shown opened by the analyzer's name, a colon and a space, so no line but the class line opens with a group prefix. Each setup class lists the languages whose analysis can end with it, and each run class the products whose run can end with it, so a product implements the setup classes of its own languages and the run classes that name it.",
   "exit_codes": [
     {
       "code": 0,
       "name": "clean",
-      "meaning": "The report holds no finding at or above the failing severity, no stale suppression and no pending finding. Also the code a run returns when the exit code is configured off, while still printing the report."
+      "meaning": "The report holds no finding at or above the failing severity, and no stale suppression. Also the code a run returns when the exit code is configured off, while still printing the report."
     },
     {
       "code": 1,
@@ -19,12 +19,7 @@
     {
       "code": 3,
       "name": "failure",
-      "meaning": "The run cannot answer, for a cause a class of failure_classes names. A setup failure is a cause in the project: the run holds no program to analyze, a setup failure stops the analysis of a declared configuration or of every configuration the analysis derived, a declared consumer or a declared build configuration failed to load, a document the target holds at its root cannot be read, or a language in scope is one the orchestrator holds no reader of. A run failure is a cause in the environment or in a product: a document the run was asked to write cannot be produced or written, in which case a rendering that is not produced leaves the report already written, a path the report must name has no spelling the report admits, the analysis needs more memory than the machine makes available, the machine refused a resource the analysis needs to read the target, an analyzer could not be found or started, a pending finding met no other side at the merge, the run was interrupted, or a product failed for a cause in itself. A type error in source the program holds is none of these: it skips the function holding it, as grammar/analysis/program.md states, and the exit code follows the findings. The errors are printed, the one class line among them, and no finding list is, so a partial result is never read as a clean tree."
-    },
-    {
-      "code": 4,
-      "name": "pending",
-      "meaning": "The report holds at least one pending finding, a finding whose cross-language edge the other side has not evaluated, and the count of pending findings is named. A report with this code is an input to a merge, not an answer."
+      "meaning": "The run cannot answer, for a cause a class of failure_classes names. A setup failure is a cause in the project: the run holds no program to analyze, a setup failure stops the analysis of a declared configuration or of every configuration the analysis derived, a declared consumer or a declared build configuration failed to load, a document the target holds at its root cannot be read, or a language in scope is one the orchestrator holds no reader of. A run failure is a cause in the environment or in a product: a document the run was asked to write cannot be produced or written, in which case a rendering that is not produced leaves the report already written, a path the report must name has no spelling the report admits, the analysis needs more memory than the machine makes available, an analyzer could not be found or started, the run was interrupted, or a product failed for a cause in itself. A type error in source the program holds is none of these: it skips the function holding it, as grammar/analysis/program.md states, and the exit code follows the findings. The errors are printed, the one class line among them, and no finding list is, so a partial result is never read as a clean tree."
     }
   ],
   "failure_classes": {
@@ -51,6 +46,12 @@
           "fix": "Name the consumer and tell the user to check it out at that path and install its dependencies."
         },
         {
+          "class": "source-not-compiled",
+          "languages": ["go"],
+          "meaning": "A Go file of the target, or of a module its build reads from a local directory, does not parse, or a declared consumer does not compile, so the run cannot tell what that code uses. A type error in the target alone ends no run: it withholds findings, as grammar/analysis/program.md states.",
+          "fix": "Name each file with the compiler's error, and tell the user to correct it, or, for a consumer, to take it out of the scope document."
+        },
+        {
           "class": "workspace-member-without-source",
           "languages": ["ts"],
           "meaning": "An import resolves to a member of the workspace, and neither the file the default resolution reaches nor the member's manifest entry read back through its emit mappings is a source file of the member.",
@@ -71,7 +72,7 @@
         {
           "class": "unreadable-configuration",
           "languages": ["go", "ts"],
-          "meaning": "A compiler configuration the run opens is present and the compiler cannot read it: it does not parse, names an option or a value the compiler refuses, extends a file the compiler cannot read, or its extends chain returns to a configuration it already passed. For Go, the configuration is a module file or a workspace file the toolchain cannot parse, or a module file, a workspace file or a vendor list the toolchain reads that is no regular file, which the run refuses without opening it, since reading a pipe would block the toolchain and the run alike, or an entry the run hides from the toolchain because it is no regular file and that a load needs.",
+          "meaning": "A compiler configuration the run opens is present and the compiler cannot read it: it does not parse, names an option or a value the compiler refuses, extends a file the compiler cannot read, or its extends chain returns to a configuration it already passed. For Go, the configuration is a module file or a workspace file the toolchain cannot parse, a module file that names no module, or a module file, a workspace file or a vendor list the toolchain reads that is no regular file, which the run refuses without opening it, since reading a pipe would block the toolchain and the run alike, or an entry the run hides from the toolchain because it is no regular file and that a load needs.",
           "fix": "Name the configuration and the compiler's error, and tell the user to correct the configuration, or to name the configurations to analyze; for a file that is no regular file, name it and tell the user to replace it with a regular file."
         },
         {
@@ -79,24 +80,6 @@
           "languages": ["go", "ts"],
           "meaning": "A document the analysis reads at the target root, the ignore file, the baseline or the edges document, is present and cannot be read: its name resolves outside the target root or to anything but a regular file, or the read fails.",
           "fix": "Name the document and why it cannot be read, and tell the user to make it a regular file inside the target root that the run can read, or to remove it."
-        },
-        {
-          "class": "missing-import-path",
-          "languages": ["proto"],
-          "meaning": "A directory proto.import_paths names does not exist in the target.",
-          "fix": "Name the setting and the directory, and tell the user to create the directory or remove it from proto.import_paths."
-        },
-        {
-          "class": "binding-undecodable",
-          "languages": ["go", "ts"],
-          "meaning": "A generated file matches a generator row whose version interval holds the version the file states, and its bindings do not decode as the row states them, so the row is wrong for output it claims to cover.",
-          "fix": "Name the generated file and its generator row, and tell the user to regenerate the file, or to report the file to the analyzer's maintainers where freshly generated output fails the same way."
-        },
-        {
-          "class": "unsupported-language",
-          "languages": ["proto"],
-          "meaning": "A language in scope is one whose runner is in-process and whose reader the orchestrator does not hold: analysis.languages names it, or it is the only language the census of the target puts in scope.",
-          "fix": "Name the language, and tell the user to run a release of the orchestrator that holds its reader, or, where analysis.languages names it, to leave it out of analysis.languages."
         }
       ]
     },
@@ -129,16 +112,28 @@
           "fix": "Name the command and the search path, and tell the user to install the toolchain or to put the directory that holds its command on the search path."
         },
         {
-          "class": "missing-analyzer",
+          "class": "missing-frontend",
           "products": ["deadset"],
-          "meaning": "The command a provider entry names resolves to no executable on the local filesystem, or the executable does not start.",
-          "fix": "Name the provider entry and its command, and tell the user to install the analyzer or to correct the command."
+          "meaning": "The executable of a front end that runs as a worker process, deadset-ts for JavaScript and TypeScript, resolves to no executable on the search path, or the executable does not start.",
+          "fix": "Name the language, the executable and the search path, and tell the user to install the worker built from the same release as deadset."
         },
         {
-          "class": "unresolved-edge",
+          "class": "frontend-version",
           "products": ["deadset"],
-          "meaning": "A pending finding met no evaluation of its edge's other side at the merge, because no analyzer of the run evaluated that side.",
-          "fix": "Name the edge and the side no analyzer evaluated, and tell the user to run the analyzer of that side's language or to remove the edge from the edges document."
+          "meaning": "A front end's worker process names a build identity other than deadset's own, so the two were not built from one release.",
+          "fix": "Name both identities, and tell the user to install the worker built from the same release as deadset."
+        },
+        {
+          "class": "frontend-failed",
+          "products": ["deadset"],
+          "meaning": "A front end ended without a complete graph: its worker sent a record out of order, a count that differs from what arrived, a truncated or oversized frame or an unknown record, closed its output before the end record, or exited non-zero or by a signal; or an in-process front end failed or panicked.",
+          "fix": "Name the front end, the last complete fragment and what failed, and tell the user to reinstall deadset and its worker, and to report the fault to the maintainers where a reinstalled pair fails the same way."
+        },
+        {
+          "class": "baseline-conflict",
+          "products": ["deadset"],
+          "meaning": "A baseline write found the baseline changed on disk since the run read it, recomputed the rows against the changed document once, and found it changed again before the replacement, so it left the document as it found it.",
+          "fix": "Name the baseline document, and tell the user to run the baseline write again once nothing else edits the document."
         },
         {
           "class": "interrupted-run",
@@ -148,9 +143,9 @@
         },
         {
           "class": "unreadable-source",
-          "products": ["deadset-go"],
-          "meaning": "The machine refused the analysis a resource it needs to read the target's sources, directly or through the toolchain that lists them: an open file, for the process or the whole system, a process or thread, memory, or a read that failed with an input or output error. Such a refusal depends on how loaded the machine is, not on the target, so the run ends before it writes a report rather than answer from what it could read, and one target gives one report however loaded the machine is.",
-          "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes."
+          "products": ["deadset", "deadset-go", "deadset-ts"],
+          "meaning": "The machine refused the analysis a resource it needs to read the target's sources, directly or through the toolchain that lists them: an open file, for the process or the whole system, a process or thread, memory, or a read that failed with an input or output error. A source file larger than 128 MiB, which no run reads whole, ends it too. A refusal depends on how loaded the machine is, not on the target, so the run ends before it writes a report rather than answer from what it could read, and one target gives one report however loaded the machine is.",
+          "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes, or to exclude or split the file that is too large."
         },
         {
           "class": "product-fault",

@@ -41,11 +41,9 @@ const (
 var reportEnvelopeStates = []string{
 	"clean",
 	"configuration-not-built",
-	"declared-gaps",
 	"findings",
-	"merged",
-	"pending",
 	"stale-suppressions",
+	"two-languages",
 	"typescript-configurations",
 }
 
@@ -296,11 +294,7 @@ type exampleFinding struct {
 // so a count and the array it counts are compared, and carries every finding
 // the envelope holds so each is validated on its own as well.
 type exampleReport struct {
-	Findings        []json.RawMessage `json:"findings"`
-	EdgeEvaluations []struct {
-		Finding json.RawMessage `json:"finding"`
-		State   string          `json:"state"`
-	} `json:"edge_evaluations"`
+	Findings          []json.RawMessage `json:"findings"`
 	StaleSuppressions []json.RawMessage `json:"stale_suppressions"`
 	Consumers         struct {
 		Loaded      []json.RawMessage `json:"loaded"`
@@ -310,7 +304,6 @@ type exampleReport struct {
 	Totals struct {
 		Findings          int `json:"findings"`
 		StaleSuppressions int `json:"stale_suppressions"`
-		Pending           int `json:"pending"`
 		Omitted           int `json:"omitted"`
 	} `json:"totals"`
 	Configurations []struct {
@@ -415,14 +408,6 @@ func TestReportExamplesAreInstancesOfTheReportSchema(t *testing.T) {
 	}
 }
 
-func TestFactsExamplesAreInstancesOfTheFactsSchema(t *testing.T) {
-	for _, file := range exampleFiles(t, "facts") {
-		t.Run(exampleName(file), func(t *testing.T) {
-			validateAgainst(t, "contract/facts.schema.json", readExample(t, "facts", file))
-		})
-	}
-}
-
 func TestEveryFindingInsideAReportExampleIsAnInstanceOfTheFindingSchema(t *testing.T) {
 	for _, file := range exampleFiles(t, "reports") {
 		t.Run(exampleName(file), func(t *testing.T) {
@@ -430,14 +415,6 @@ func TestEveryFindingInsideAReportExampleIsAnInstanceOfTheFindingSchema(t *testi
 			for i, finding := range report.Findings {
 				t.Run(fmt.Sprintf("findings_%d", i), func(t *testing.T) {
 					validateAgainst(t, findingSchemaPath, finding)
-				})
-			}
-			for i, evaluation := range report.EdgeEvaluations {
-				if len(evaluation.Finding) == 0 {
-					continue
-				}
-				t.Run(fmt.Sprintf("edge_evaluations_%d", i), func(t *testing.T) {
-					validateAgainst(t, findingSchemaPath, evaluation.Finding)
 				})
 			}
 		})
@@ -465,9 +442,6 @@ func TestReportExampleTotalsCountTheirOwnArrays(t *testing.T) {
 			}
 			if got, want := report.Totals.StaleSuppressions, len(report.StaleSuppressions); got != want {
 				t.Errorf("%s totals.stale_suppressions = %d, want len(stale_suppressions), %d", file, got, want)
-			}
-			if got, want := report.Totals.Pending, countDeadEvaluations(report); got != want {
-				t.Errorf("%s totals.pending = %d, want the number of dead edge evaluations, %d", file, got, want)
 			}
 			consumers := report.Consumers
 			if got, want := consumers.Declared, len(consumers.Loaded)+len(consumers.Unavailable); got != want {
@@ -497,18 +471,6 @@ func TestReportExampleConfigurationsNotBuiltNameNoBuiltConfiguration(t *testing.
 			}
 		})
 	}
-}
-
-// countDeadEvaluations is the number of edge evaluations whose state is dead,
-// which is the number of pending findings a report holds.
-func countDeadEvaluations(report exampleReport) int {
-	dead := 0
-	for _, evaluation := range report.EdgeEvaluations {
-		if evaluation.State == "dead" {
-			dead++
-		}
-	}
-	return dead
 }
 
 // loadReportExample decodes one report example into the fields this suite

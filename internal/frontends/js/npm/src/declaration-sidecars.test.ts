@@ -1,8 +1,7 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
+import { hostFindings } from "../__test-helpers__/host.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { resolve } from "./resolve.ts";
 
 /** A source module and the declaration file beside it that types it, as their extensions. */
 interface Pair {
@@ -42,19 +41,13 @@ function findings(
     ...files,
   });
   try {
-    const { config } = resolve({
-      repository: {
-        text: JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: entries },
-        }),
-        label: "deadset.json",
-      },
-    });
-    return findingsOf(emitterInputOf(root, config)).map(
-      (finding) => `${finding.code} ${finding.position.path} ${finding.symbol.name}`,
-    );
+    return hostFindings(root, {
+      document: JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: entries },
+      }),
+    }).map((finding) => `${finding.code} ${finding.position.path} ${finding.symbol.name}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

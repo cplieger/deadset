@@ -13,5 +13,8 @@
     { "symbol": "note.IsTransient", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" },
     { "symbol": "flaky.Error", "report": "none" },
     { "symbol": "flaky.IsTransient", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" }
+  ],
+  "witnesses": [
+    { "live": "upstream.IsTransient", "dead": "upstream.Hint", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }

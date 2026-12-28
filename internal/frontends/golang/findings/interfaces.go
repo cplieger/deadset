@@ -2,7 +2,6 @@ package findings
 
 import (
 	"cmp"
-	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -11,9 +10,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/liveness"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // satisfactionAssertionSubject is what the subject vocabulary calls a compile-time
@@ -33,111 +30,6 @@ const (
 	uncalledInterfaceMethodMessage     = "no call site invokes or selects %s through the interface"
 	unusedSatisfactionAssertionMessage = "the assertion is the only thing that names interface %s as a type"
 )
-
-// unusedInterface reports an interface declaration no symbol names as a type,
-// naming the concrete types that implement it and where each is written. The
-// subject is the sweep's own candidate, so a loaded consumer's use holds it live; a
-// satisfaction assertion is a use, so an interface used only by one is live and the
-// assertion is reported. Its members fall with it inside its component. An
-// interface a test file declares is not reported, because a production sweep
-// drops every reference such a declaration can have.
-func unusedInterface(in *pass) ([]draft, error) {
-	if in == nil || in.Sweep == nil {
-		return nil, nil
-	}
-	known := in.interfaces
-
-	var found []draft
-	for i := range in.Sweep.Candidates {
-		candidate := &in.Sweep.Candidates[i]
-		symbol := in.symbol(candidate.ID)
-		if symbol == nil || !interfaceSubject(symbol, inventory.KindInterface) {
-			continue
-		}
-		one, held := in.finding(candidate.ID, vocab.UnusedInterface, fmt.Sprintf(unusedInterfaceMessage, in.named(candidate.ID)))
-		if !held {
-			continue
-		}
-		if candidate.Relation == liveness.Reachability {
-			one.Message = fmt.Sprintf(unusedInterfaceDeadMessage, in.named(candidate.ID))
-		}
-		one.TestOnly = testOnly(candidate)
-		one.Details.Implementations = known.implementationsOf(candidate.ID)
-		found = append(found, one)
-	}
-	return found, nil
-}
-
-// uncalledInterfaceMethod reports a method an interface declares that no call site
-// of production code invokes and no expression selects through the interface,
-// whatever the number of implementations; a call on a concrete value invokes that
-// type's own method. [interfaceFacts.exempt] owns the exempt shapes. A method of an
-// interface that is itself a candidate falls with the interface, one only test code
-// invokes is [pass.testCalledInterfaceMethod]'s, and one an interface of a test file
-// declares is not judged by a production sweep.
-func uncalledInterfaceMethod(in *pass) ([]draft, error) {
-	if in == nil || in.Sweep == nil {
-		return nil, nil
-	}
-	known := in.interfaces
-
-	var found []draft
-	for i := range in.Sweep.Candidates {
-		candidate := &in.Sweep.Candidates[i]
-		symbol := in.symbol(candidate.ID)
-		if symbol == nil || !interfaceSubject(symbol, inventory.KindInterfaceMethod) {
-			continue
-		}
-		if in.fallsWithInterface(symbol) || known.exempt(candidate.ID) || testOnly(candidate) {
-			continue
-		}
-		one, held := in.finding(candidate.ID, vocab.UncalledInterfaceMethod, fmt.Sprintf(uncalledInterfaceMethodMessage, in.named(candidate.ID)))
-		if !held {
-			continue
-		}
-		one.Details.Implementations = known.implementationsOfAll(symbol.Parents)
-		found = append(found, one)
-	}
-	return found, nil
-}
-
-// unusedSatisfactionAssertion reports a compile-time satisfaction assertion, a
-// package-level blank declaration typed as an interface of the target with a value of
-// a concrete type, when nothing but such assertions names that interface as a type.
-// Each assertion is one finding at its own position, whatever number of platform
-// alternatives of the interface its configurations name, because every blank
-// declaration renders as its package's reference. An assertion of a test file, one an
-// exemption retained, and one an alternative keeps ([pass.assertedAlternatives]) are
-// not reported.
-func unusedSatisfactionAssertion(in *pass) ([]draft, error) {
-	if in == nil {
-		return nil, nil
-	}
-	known := in.interfaces
-
-	var found []draft
-	for _, asserted := range known.assertions {
-		symbol := in.symbol(asserted.Var)
-		if symbol == nil || symbol.InTestFile || in.retained[asserted.Var] {
-			continue
-		}
-		ifaces, kept, unseen := in.assertedAlternatives(asserted)
-		if len(ifaces) == 0 || kept {
-			continue
-		}
-		one, held := in.finding(asserted.Var, vocab.UnusedSatisfactionAssertion,
-			fmt.Sprintf(unusedSatisfactionAssertionMessage, ifaces[0].Name))
-		if !held {
-			continue
-		}
-		one.Symbol.Kind = satisfactionAssertionSubject
-		one.Symbol.Ref, one.Symbol.Name = ifaces[0].Ref, ifaces[0].Name
-		one.unseen = unseen
-		one.Details.Implementations = known.implementationsOfAll(asserted.Interfaces)
-		found = append(found, one)
-	}
-	return found, nil
-}
 
 // assertedAlternatives reads the interface alternatives of one assertion the
 // inventory holds and whether any keeps the assertion: one something else names as
@@ -176,12 +68,6 @@ type assertion struct {
 type assertedVar struct {
 	Var        inventory.SymbolID
 	Interfaces []inventory.SymbolID
-}
-
-// interfaceSubject reports whether one declaration is of the kind an interface kind
-// judges and declared outside a test file, whose references a production sweep drops.
-func interfaceSubject(symbol *inventory.Symbol, kind inventory.SymbolKind) bool {
-	return symbol.Kind == kind && !symbol.InTestFile
 }
 
 // interfaceFacts is what the three interface kinds read, computed over the matrix
@@ -290,7 +176,7 @@ func (f *interfaceFacts) addImplementation(in *pass, iface, concrete inventory.S
 	}
 	f.implementations[iface][concrete] = positioned{
 		Ref:      cmp.Or(in.Refs[concrete], symbol.Ref),
-		Name:     DisplayName(symbol.Kind, symbol.Name),
+		Name:     displayName(symbol.Kind, symbol.Name),
 		Position: positionOf(symbol),
 	}
 }
@@ -366,25 +252,6 @@ func (f *interfaceFacts) exempt(method inventory.SymbolID) bool {
 	}
 	m := f.methods[method]
 	return m != nil && m.Fixed()
-}
-
-// testCalledInterfaceMethod reports whether one candidate is an interface method
-// only test code invokes through the interface and that the uncalled-method kind's
-// precondition does not exempt, which the test-only kind reports as it reports any
-// declaration only tests reference. A method of an interface that is itself a
-// candidate falls with the interface.
-func (in *pass) testCalledInterfaceMethod(candidate *liveness.Candidate, symbol *inventory.Symbol) bool {
-	if symbol.Kind != inventory.KindInterfaceMethod || !testOnly(candidate) || in.fallsWithInterface(symbol) {
-		return false
-	}
-	return !in.interfaces.exempt(candidate.ID)
-}
-
-// fallsWithInterface reports whether an interface method falls with its interface,
-// which a pass with every mark withdrawn never reports ([pass.withdrawn]).
-func (in *pass) fallsWithInterface(method *inventory.Symbol) bool {
-	container := in.container(method)
-	return !in.withdrawnMarks && container != nil && in.candidateOf(container.ID) != nil
 }
 
 // implementationsOf returns the concrete implementations of one interface, in the

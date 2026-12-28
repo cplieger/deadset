@@ -42,5 +42,6 @@
     },
     { "symbol": "sizerSlots", "report": "none", "retained_by": ["enum-group"] },
     { "symbol": "slotIndex", "report": "none" }
-  ]
+  ],
+  "witnesses": [{ "live": "sizerSlots", "dead": "Low", "reason": { "exemption": "enum-group" } }]
 }

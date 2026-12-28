@@ -265,11 +265,12 @@ func repeatBounds(re *syntax.Regexp) (low, high int) {
 		return 1, 1 + drawMaxExtra
 	case syntax.OpQuest:
 		return 0, 1
+	default:
+		if re.Max < 0 {
+			return re.Min, re.Min + drawMaxExtra
+		}
+		return re.Min, min(re.Max, re.Min+drawMaxExtra)
 	}
-	if re.Max < 0 {
-		return re.Min, re.Min + drawMaxExtra
-	}
-	return re.Min, min(re.Max, re.Min+drawMaxExtra)
 }
 
 // The shape admits every string every per-form expression admits, so a document

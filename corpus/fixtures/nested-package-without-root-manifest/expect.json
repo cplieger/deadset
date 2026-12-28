@@ -54,5 +54,8 @@
       "symbol": "LintToolDependency",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    { "live": "Live", "dead": "ResetForTest", "reason": { "root_class": "manifest-entry" } }
   ]
 }

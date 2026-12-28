@@ -1,6 +1,7 @@
 package suppress
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -9,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -34,21 +34,13 @@ type Provenance struct {
 	Version  string
 }
 
-// Recordable reports whether a round records a row for a reported finding: one
-// whose subject a baseline row can name, as kinds.json's remedies state, since
-// any other row would be stale on the first read back.
-func Recordable(found *report.Finding) bool {
-	subject, _ := vocab.SubjectOf(found.Symbol.Kind)
-	return names(subject, Baseline)
-}
-
-// Fixpoint runs the rounds of a baseline write: the first reads no row, each
+// fixpoint runs the rounds of a baseline write: the first reads no row, each
 // later one reads back the rows recorded so far. A round answers the rows it
 // records, in report order, and the rows it reports stale. Each round appends
 // the rows not already held and not removed earlier, and removes the stale
 // ones, and the write ends with the first round that records and removes
 // nothing, so N distinct rows end within 2N + 1 rounds.
-func Fixpoint(round func(read []Recorded) (recorded, stale []Recorded, err error)) ([]Recorded, error) {
+func fixpoint(round func(read []Recorded) (recorded, stale []Recorded, err error)) ([]Recorded, error) {
 	rows := []Recorded{}
 	removed := map[Recorded]bool{}
 	for {
@@ -76,18 +68,6 @@ func Fixpoint(round func(read []Recorded) (recorded, stale []Recorded, err error
 	}
 }
 
-// OtherRows is every entry of a baseline not of scheme, the scheme of the rows a
-// write records, in document order, which the write keeps member for member.
-func OtherRows(entries []Entry, scheme string) []Entry {
-	var kept []Entry
-	for i := range entries {
-		if !ofScheme(entries[i].Symbol, scheme) {
-			kept = append(kept, entries[i])
-		}
-	}
-	return kept
-}
-
 // WriteBaseline writes the baseline document: one row per recorded finding, in
 // the order given, each carrying the provenance as its reason, and every row of
 // another scheme the document keeps, the rows ordered by their scheme compared
@@ -111,10 +91,19 @@ func WriteBaseline(w io.Writer, recorded []Recorded, p Provenance, others []Entr
 	}
 	slices.SortStableFunc(rows, func(a, b wireRow) int { return cmp.Compare(schemeOf(a.Symbol), schemeOf(b.Symbol)) })
 
-	encoder := json.NewEncoder(w)
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
 	if err := encoder.Encode(wireBaseline{Description: baselineDescription, Baseline: rows}); err != nil {
+		return fmt.Errorf("suppress: write %s: %w", BaselineFileName, err)
+	}
+	// A row the reader refuses (a path holding a C0 control) would refuse every
+	// later run, so the document is written only when it reads back.
+	if _, err := ReadBaseline(out.Bytes()); err != nil {
+		return fmt.Errorf("suppress: write %s: the document would not read back: %v", BaselineFileName, err)
+	}
+	if _, err := w.Write(out.Bytes()); err != nil {
 		return fmt.Errorf("suppress: write %s: %w", BaselineFileName, err)
 	}
 	return nil

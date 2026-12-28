@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isIdentifier, isVariableDeclaration, type Node } from "@typescript/native/ast";
-import { nodeHost } from "../../bin/node-host.ts";
+import { nodeHost } from "../node-host.ts";
 import { targetConfigFiles, writeProject } from "../../__test-helpers__/projects.ts";
 import { typesAt } from "../class-members.ts";
 import { discoverProjects } from "../load/discover.ts";

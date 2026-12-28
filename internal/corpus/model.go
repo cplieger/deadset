@@ -13,8 +13,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-
-	"github.com/cplieger/deadset/v2/internal/facts"
 )
 
 // The paths of the corpus documents inside the spec module's corpus tree.
@@ -24,10 +22,12 @@ const (
 	ManifestSchemaPath = "corpus/fixture.schema.json"
 	FixturesDir        = "corpus/fixtures"
 	ExpectFile         = "expect.json"
+	GraphFile          = "graph.json"
 	ManifestFile       = "fixture.json"
 	TargetDir          = "target"
 	InstalledDir       = "installed"
 	reportNone         = "none"
+	targetApplication  = "application"
 )
 
 // Document is corpus/corpus.json.
@@ -97,22 +97,46 @@ type Expectation struct {
 	Description            string                           `json:"description"`
 	Pending                string                           `json:"pending"`
 	MinConfidence          string                           `json:"min_confidence"`
+	GeneratedFiles         string                           `json:"generated_files"`
 	ConsumerTests          string                           `json:"consumer_tests"`
 	Languages              []string                         `json:"languages"`
 	Rules                  []string                         `json:"rules"`
 	Consumers              []string                         `json:"consumers"`
 	ClosedWorld            []string                         `json:"closed_world"`
-	EdgeEvaluations        []Evaluation                     `json:"edge_evaluations"`
-	Facts                  []FactRow                        `json:"facts"`
-	Generated              []facts.Generated                `json:"generated"`
 	TypeErrorSkips         []string                         `json:"type_error_skips"`
 	Notes                  []Note                           `json:"notes"`
 	ConventionsApplied     []Convention                     `json:"conventions_applied"`
 	EntryFiles             []string                         `json:"entry_files"`
-	ImportPaths            []string                         `json:"import_paths"`
 	DisabledConventions    []string                         `json:"disabled_conventions"`
 	DisabledExemptions     []DisabledExemption              `json:"disabled_exemptions"`
 	Expect                 []Row                            `json:"expect"`
+	Witnesses              []Witness                        `json:"witnesses"`
+}
+
+// Witness is a fixture's independent answer for the core: a subject the
+// analysis must hold live, a dead neighbour, and the reason the live one is
+// held, which the runner checks against the core's explanation; one naming
+// Languages applies to those renderings alone.
+type Witness struct {
+	Reason    WitnessReason `json:"reason"`
+	Live      string        `json:"live"`
+	Dead      string        `json:"dead"`
+	Languages []string      `json:"languages"`
+}
+
+// AppliesTo reports whether the witness is answered by the rendering of
+// language.
+func (w *Witness) AppliesTo(language string) bool {
+	return len(w.Languages) == 0 || slices.Contains(w.Languages, language)
+}
+
+// WitnessReason is what holds a witness's live subject, exactly one of: the
+// class of the root its explanation starts at, the exemption class of that
+// root, or the role of a boundary endpoint the explanation crosses.
+type WitnessReason struct {
+	Root      string `json:"root_class,omitempty"`
+	Exemption string `json:"exemption,omitempty"`
+	Boundary  string `json:"boundary,omitempty"`
 }
 
 // The facts a closed_world member may name.
@@ -165,50 +189,6 @@ func (d ConfiguredDeclaration) Ref() string {
 		return module + "#" + d.Entry["name"]
 	}
 	return "#" + d.Entry["global"]
-}
-
-// Evaluation is one edge_evaluations entry.
-type Evaluation struct {
-	Edge   string `json:"edge"`
-	Side   string `json:"side"`
-	State  string `json:"state"`
-	Symbol string `json:"symbol"`
-	Report string `json:"report"`
-}
-
-// FactRow is one facts entry: a binding record named by its role and by the
-// logical name of its subject. Unlike a Row, a member it omits is one the record
-// must not carry, but for GeneratedFile, whose omission on a consumer or a
-// fallback names the file its subject is declared in. An Absent entry states that
-// no such record exists, and an entry naming Languages applies to those
-// renderings alone.
-type FactRow struct {
-	Symbol        string        `json:"symbol"`
-	Role          string        `json:"role"`
-	Schema        string        `json:"schema"`
-	State         string        `json:"state"`
-	Report        string        `json:"report"`
-	Cap           string        `json:"cap"`
-	GeneratedFile string        `json:"generated_file"`
-	Scope         string        `json:"scope"`
-	Via           []string      `json:"via"`
-	Uses          []string      `json:"uses"`
-	Members       []string      `json:"members"`
-	Carried       []FactFinding `json:"carried"`
-	Languages     []string      `json:"languages"`
-	Absent        bool          `json:"absent"`
-}
-
-// FactFinding is one finding a dead implementer's carried list holds: its
-// subject's logical name and its code, at the subject's position.
-type FactFinding struct {
-	Symbol string `json:"symbol"`
-	Report string `json:"report"`
-}
-
-// appliesTo reports whether the entry is answered by the rendering of language.
-func (f *FactRow) appliesTo(language string) bool {
-	return len(f.Languages) == 0 || slices.Contains(f.Languages, language)
 }
 
 // Row is one expectation; a member it omits states nothing and is not compared.

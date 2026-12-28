@@ -10,8 +10,8 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
+	"github.com/cplieger/deadset/v2/internal/host/run"
 	"github.com/cplieger/deadset/v2/internal/plan"
-	"github.com/cplieger/deadset/v2/internal/run"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -55,10 +55,6 @@ func (*command) bindPrintLanguages(set *flag.FlagSet) runner {
 type census struct {
 	Languages []censusLanguage `json:"languages"`
 	Analyzers []censusAnalyzer `json:"analyzers"`
-
-	// LeftOut is always empty: census.schema.json leaves out only a language
-	// whose reader the orchestrator lacks, and deadset links every reader.
-	LeftOut []struct{} `json:"left_out"`
 }
 
 type censusLanguage struct {
@@ -76,14 +72,12 @@ func censusOf(resolved *config.Resolved, planned *plan.Plan) *census {
 	if !planned.Detected {
 		provenance = resolved.Provenance(vocab.KeyAnalysisLanguages)
 	}
-	c := &census{Languages: []censusLanguage{}, Analyzers: []censusAnalyzer{}, LeftOut: []struct{}{}}
+	c := &census{Languages: []censusLanguage{}, Analyzers: []censusAnalyzer{}}
 	for _, language := range planned.Languages {
 		c.Languages = append(c.Languages, censusLanguage{Language: language, Provenance: provenance})
 	}
 	for i := range planned.Sources {
-		if !planned.Sources[i].InProcess {
-			c.Analyzers = append(c.Analyzers, censusAnalyzer{Name: planned.Sources[i].Entry.Name, Languages: planned.Sources[i].Languages})
-		}
+		c.Analyzers = append(c.Analyzers, censusAnalyzer{Name: planned.Sources[i].Entry.Name, Languages: planned.Sources[i].Languages})
 	}
 	return c
 }

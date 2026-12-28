@@ -27,6 +27,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/vocab"
+	"golang.org/x/tools/go/packages"
 )
 
 // Detectors is every class this analyzer computes, mapped to its detection. A test
@@ -56,13 +57,9 @@ func goClasses() []vocab.Exemption {
 }
 
 // Options is the configured half of an exemption run: what the maintainer turned
-// off, the settings the two classes that read files need, and the declared edges'
-// Go sides. Nothing else about the configuration reaches a class.
+// off and the settings the two classes that read files need. Nothing else about
+// the configuration reaches a class.
 type Options struct {
-	// EdgeSides is the reference every Go side of a declared cross-language edge
-	// names, which the generated class does not retain.
-	EdgeSides map[string]bool
-
 	// Disabled are the classes that do not run, so that an exemption suspected
 	// of hiding a defect can be tested. A class named twice is disabled once,
 	// and a name Compute does not run disables nothing, a class the vocabulary
@@ -146,18 +143,17 @@ type Exemption struct {
 }
 
 // RetainedLocal is one constant a function body declares that a class retains:
-// the exemption names the declaration enclosing it as its ID, and Declared and At
-// are where the constant itself is declared, as a byte of its file and rendered.
+// the exemption names the declaration enclosing it as its ID, and Declared is
+// the byte of its file the constant itself is declared at.
 type RetainedLocal struct {
 	Declared inventory.Offset
-	At       token.Position
 	Exemption
 }
 
-// Fact is what one exemption states, with the site left out: this class holds this
+// fact is what one exemption states, with the site left out: this class holds this
 // symbol for this reason while these holders are live. A class that finds the same
-// fact at several sites found it once, and the sweep records it once.
-type Fact struct {
+// fact at several sites found it once, and it is kept once.
+type fact struct {
 	id        inventory.SymbolID
 	class     string
 	detail    string
@@ -165,9 +161,9 @@ type Fact struct {
 	coHolders string
 }
 
-// Fact is the fact the exemption states.
-func (e *Exemption) Fact() Fact {
-	return Fact{id: e.ID, class: e.Class, detail: e.Detail, holder: e.Holder, coHolders: joinedIDs(e.CoHolders)}
+// stated is the fact the exemption states.
+func (e *Exemption) stated() fact {
+	return fact{id: e.ID, class: e.Class, detail: e.Detail, holder: e.Holder, coHolders: joinedIDs(e.CoHolders)}
 }
 
 // joinedIDs spells a list of identifiers as one comparable value.
@@ -289,11 +285,12 @@ func NewProgram(l *Loaded) (*Program, error) {
 		return nil, fmt.Errorf("%w: no file set", inventory.ErrIncompleteLoad)
 	}
 	p := &Program{Loaded: *l, sources: l.Result.Sources()}
-	p.allConversions = facts.Conversions(p.Resolve.Positions(), p.Result.Packages)
+	groups := programGroups(p.Result)
+	p.allConversions = facts.Conversions(p.Resolve.Positions(), groups[0])
 	p.conversions = concrete(p.allConversions)
 	p.programConversions = slices.Clone(p.conversions)
-	for _, consumer := range p.Result.Referencing() {
-		p.programConversions = append(p.programConversions, concrete(facts.Conversions(p.Resolve.Positions(), consumer.Packages))...)
+	for _, pkgs := range groups[1:] {
+		p.programConversions = append(p.programConversions, concrete(facts.Conversions(p.Resolve.Positions(), pkgs))...)
 	}
 	p.published = publishedConversions(p)
 	p.functions = programFunctions(p)
@@ -301,6 +298,19 @@ func NewProgram(l *Loaded) (*Program, error) {
 	p.assert = newAssertable(p)
 	p.assertions = satisfactionAssertions(p)
 	return p, nil
+}
+
+// programGroups is the target's packages, then each loaded consumer's: every group
+// is read on its own, each file once under the variant that compiles it first
+// ([inventory.Sources]), so a file two groups load is read in each.
+func programGroups(r *load.Result) [][]*packages.Package {
+	consumers := r.Referencing()
+	groups := make([][]*packages.Package, 0, 1+len(consumers))
+	groups = append(groups, r.Packages)
+	for _, consumer := range consumers {
+		groups = append(groups, consumer.Packages)
+	}
+	return groups
 }
 
 // Detector is one class's detection over one loaded configuration. It returns
@@ -369,6 +379,7 @@ func Compute(in *Program, detectors map[vocab.Exemption]Detector) (Computed, err
 				evidence = append(evidence, *e)
 			case recordFilled:
 				filled = append(filled, *e)
+			default:
 			}
 		}
 	}
@@ -425,11 +436,11 @@ func testDeclarations(symbols []inventory.Symbol) map[inventory.SymbolID]bool {
 // order given, which after the sort by evidence is the one at the earliest
 // rendered site.
 func firstPerFact(found []Exemption) []Exemption {
-	seen := make(map[Fact]bool, len(found))
+	seen := make(map[fact]bool, len(found))
 	kept := found[:0]
 	for ix := range found {
 		e := &found[ix]
-		stated := e.Fact()
+		stated := e.stated()
 		if seen[stated] {
 			continue
 		}

@@ -17,3 +17,9 @@ class BetweenDecoratorAndClass {}
 
 @sealed // deadset:ignore DS1002 -- Registered by name in the plugin table.
 class TrailingDecorator {}
+
+function tick(): number {
+  return 1;
+}
+
+console.log(tick());

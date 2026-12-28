@@ -38,7 +38,6 @@ import {
   type OutsideModule,
   type ParseFile,
 } from "./entries/configuration-files.ts";
-import type { FindingPosition } from "./finding.ts";
 import type { Host } from "./host.ts";
 import { declarationBindings } from "./import-bindings.ts";
 import { nodeKey, type Inventory } from "./inventory.ts";
@@ -52,6 +51,7 @@ import {
   resolvePath,
 } from "./paths.ts";
 import type { DependencySection, Module } from "./ref.ts";
+import type { SpanPosition } from "./position.ts";
 import { UNANSWERED } from "./query.ts";
 import type { Handle, ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
@@ -94,7 +94,7 @@ interface DeclaredDependency {
   readonly name: string;
   readonly section: DependencySection;
   /** Where the manifest writes the dependency's key, below the target root. */
-  readonly position: FindingPosition;
+  readonly position: SpanPosition;
   /** The scope the dependency's reference is written in: its manifest's. */
   readonly manifest: Module;
 }
@@ -163,8 +163,15 @@ export interface Dependencies {
    */
   readonly unbuilt: ReadonlySet<string>;
   /**
-   * Per deletion candidate, the declared dependencies whose last use in the target is
-   * written inside it, sorted bytewise; a candidate holding no last use has no entry.
+   * The needed declared dependencies, by {@link declarationKey}, each with the owners
+   * {@link ProjectNeeds.uses} holds its uses by, sorted bytewise: none that a command runs,
+   * that an unanswered specifier may need, that an import none of whose bindings is used
+   * names, or that a dependency so needed names as a peer.
+   */
+  readonly heldBy: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Per declaration, the declared dependencies whose last use in the target is written
+   * inside it, sorted bytewise; a declaration holding no last use has no entry.
    */
   readonly lastUses: ReadonlyMap<string, readonly string[]>;
   /**
@@ -172,13 +179,6 @@ export interface Dependencies {
    * in the target is written in it, sorted bytewise, which deleting the file removes.
    */
   readonly fileLastUses: ReadonlyMap<string, readonly string[]>;
-  /**
-   * The needed declared dependencies, by {@link declarationKey}, each with the owners
-   * {@link ProjectNeeds.uses} holds its uses by, sorted bytewise: none that a command runs,
-   * that an unanswered specifier may need, that an import none of whose bindings is used
-   * names, or that a dependency so needed names as a peer.
-   */
-  readonly heldBy: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -1033,7 +1033,7 @@ function addNeededPeers(
 /**
  * The run's dependency evidence over the target's manifest and those of `members` and
  * `nested` packages below the root: each declared dependency's position, what the projects,
- * scripts and workflow steps need, and each deletion candidate's last uses. A member in
+ * scripts and workflow steps need, and what holds each needed one. A member in
  * `unbuilt` holds source only in configurations the run could not build. An unreadable
  * manifest declares nothing, nor does a nested package's uninstalled dependency, because
  * no run requires a nested package to be installed.
@@ -1043,7 +1043,6 @@ export function dependenciesOf(
   targetRoot: string,
   workflows: Workflows,
   perProject: readonly ProjectNeeds[],
-  candidates: readonly string[],
   members: readonly string[] = [],
   unbuiltMembers: readonly string[] = [],
   nested: readonly string[] = [],
@@ -1162,14 +1161,12 @@ export function dependenciesOf(
   }
   const names = new Set(declared.map((dependency) => dependency.name));
   const lastUses = new Map<string, readonly string[]>();
-  for (const id of candidates) {
-    const sole = [...(uses.get(id) ?? [])].filter((one) => users.get(one) === 1 && names.has(one));
-    if (sole.length > 0) {
-      lastUses.set(id, sole.sort(bytewise));
-    }
-  }
   const owners = new Map<string, Set<string>>();
   for (const [owner, used] of uses) {
+    const sole = [...used].filter((one) => users.get(one) === 1 && names.has(one));
+    if (sole.length > 0 && owner !== PROJECT_OWNER) {
+      lastUses.set(owner, sole.sort(bytewise));
+    }
     for (const one of used) {
       if (names.has(one)) {
         owners.set(one, (owners.get(one) ?? new Set<string>()).add(owner));
@@ -1184,5 +1181,5 @@ export function dependenciesOf(
       fileLastUses.set(path, [...(fileLastUses.get(path) ?? []), one]);
     }
   }
-  return { declared, needed, ran, unbuilt, lastUses, fileLastUses, heldBy };
+  return { declared, needed, ran, unbuilt, heldBy, lastUses, fileLastUses };
 }

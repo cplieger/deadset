@@ -15,7 +15,7 @@ func RegisterFlags(set *flag.FlagSet, options []string) {
 	keys := vocab.ConfigKeys()
 	for i := range keys {
 		if key := &keys[i]; key.Option != "" && slices.Contains(options, key.Option) {
-			option, _ := vocab.OptionOf(key.Option)
+			option := vocab.OptionOf(key.Option)
 			set.String(option.Name, "", option.Summary)
 		}
 	}
@@ -50,7 +50,7 @@ func optionKey(name string) (vocab.Key, bool) {
 // flagValue is the JSON value the text an option of that name was given
 // supplies.
 func flagValue(name, text string) json.RawMessage {
-	option, _ := vocab.OptionOf(name)
+	option := vocab.OptionOf(name)
 	var value any = text
 	switch option.Value {
 	case "list":
@@ -65,6 +65,7 @@ func flagValue(name, text string) json.RawMessage {
 		if json.Valid([]byte(text)) {
 			return json.RawMessage(text)
 		}
+	default:
 	}
 	encoded, _ := json.Marshal(value) // a string or a list of strings always encodes
 	return encoded

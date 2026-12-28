@@ -8,13 +8,6 @@
   "entry_files": [
     "src/main.ts"
   ],
-  "edge_evaluations": [
-    {
-      "edge": "headers/content-type",
-      "side": "provides",
-      "state": "live"
-    }
-  ],
   "expect": [
     {
       "symbol": "Headers",

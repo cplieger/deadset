@@ -45,28 +45,19 @@ func Text(w io.Writer, r *report.Report) error {
 	return err
 }
 
-// Summary writes the summary of r, which is no finding line: on a merged
-// report one line per analyzer it was merged from, naming its version and its
-// artifact's digest, then the summary line over every count but the withheld
-// ones, which on a merged report ends with the languages it covers.
+// Summary writes the summary line of r, which is no finding line, over every
+// count but the withheld ones.
 func Summary(w io.Writer, r *report.Report) error {
 	var text strings.Builder
-	for i := range r.MergedFrom {
-		ran := &r.MergedFrom[i]
-		fmt.Fprintf(&text, "analyzer %s %s %s\n", ran.Name, ran.Version, ran.Digest)
-	}
 	totals := &r.Totals
-	fmt.Fprintf(&text, "summary: %s (%d allow, %d warn, %d deny), %s, %s, %s, %s, %d pending, %d omitted",
+	fmt.Fprintf(&text, "summary: %s (%d allow, %d warn, %d deny), %s, %s, %s, %s, %d omitted",
 		counted(totals.Findings, "finding", "findings"),
 		totals.BySeverity.Allow, totals.BySeverity.Warn, totals.BySeverity.Deny,
 		counted(totals.DeletableLines, "deletable line", "deletable lines"),
 		counted(totals.SuppressionsInEffect, "suppression in effect", "suppressions in effect"),
 		counted(totals.ReasonsRecorded, "reason recorded", "reasons recorded"),
 		counted(totals.StaleSuppressions, "stale suppression", "stale suppressions"),
-		totals.Pending, totals.Omitted)
-	if r.MergedFrom != nil {
-		text.WriteString(", across " + sentence(r.Analyzer.Languages))
-	}
+		totals.Omitted)
 	text.WriteString("\n")
 	_, err := io.WriteString(w, text.String())
 	return err
@@ -78,22 +69,6 @@ func counted(n int, one, many string) string {
 		return strconv.Itoa(n) + " " + one
 	}
 	return strconv.Itoa(n) + " " + many
-}
-
-// sentence joins languages as a sentence lists them: "no language", "go",
-// "go and ts".
-func sentence(languages []vocab.Language) string {
-	names := make([]string, len(languages))
-	for i, language := range languages {
-		names[i] = string(language)
-	}
-	switch len(names) {
-	case 0:
-		return "no language"
-	case 1:
-		return names[0]
-	}
-	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // Annotations writes the workflow commands contract/grammar/annotations.md
