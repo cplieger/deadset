@@ -218,7 +218,7 @@ func (r methodReach) reads(m *types.Func) bool {
 // ([storedTypes]), and a promoted method is retained where the embedded type is.
 func EncodingReflectionDetector(in *Program) ([]Exemption, error) {
 	f := &encodingFlow{
-		conversions:  in.programConversions,
+		conversions:  in.conversions,
 		readings:     in.Facts.Readings(),
 		kept:         newRetention(in, vocab.EncodingReflection),
 		filled:       newRetention(in, vocab.EncodingReflection),

@@ -1,0 +1,135 @@
+Eighteen tests assert a store to an interface with Delete, and one function of
+the program does, on what it asserted to another interface before. However many
+tests assert, the program's own assertion counts, so nothing is reported.
+-- want.json --
+{
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import (
+	"example.com/app/internal/menu"
+	"example.com/app/internal/store"
+	"example.com/app/internal/wipe"
+)
+
+func main() {
+	m := menu.New(store.New())
+	wipe.All(m)
+	println(m.Shown.Get())
+}
+-- target/internal/store/store.go --
+package store
+
+type Store struct{ n int }
+
+func New() *Store { return &Store{n: 1} }
+
+func (s *Store) Get() int { return s.n }
+
+func (s *Store) Delete() { s.n = 0 }
+
+func (s *Store) Mark() { s.n++ }
+-- target/internal/menu/menu.go --
+package menu
+
+type Reader interface{ Get() int }
+
+type Menu struct{ Shown Reader }
+
+func New(shown Reader) *Menu { return &Menu{Shown: shown} }
+-- target/internal/menu/menu_test.go --
+package menu_test
+
+import (
+	"testing"
+
+	"example.com/app/internal/menu"
+	"example.com/app/internal/store"
+	"example.com/app/internal/wipe"
+)
+
+func TestDeleted1(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted2(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted3(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted4(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted5(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted6(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted7(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted8(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted9(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted10(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted11(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted12(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted13(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted14(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted15(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted16(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted17(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+
+func TestDeleted18(t *testing.T) { menu.New(store.New()).Shown.(wipe.Deleter).Delete() }
+-- target/internal/wipe/wipe.go --
+package wipe
+
+import "example.com/app/internal/menu"
+
+type Deleter interface{ Delete() }
+
+type marker interface{ Mark() }
+
+func All(m *menu.Menu) {
+	marked := m.Shown.(marker)
+	marked.Mark()
+	marked.(Deleter).Delete()
+}

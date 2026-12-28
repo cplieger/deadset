@@ -13,7 +13,7 @@ import (
 // The bounds of a chain search and of the sites one assertion derives. Past
 // maxRoutes or maxDepth a search answers one route with no site of its own, and
 // past maxDerived a type and an asserted interface keep one further site held by
-// the assertion alone: each drops holders it could not enumerate, which retains
+// one declaration alone, test code's sites and the others counted apart: each drops holders it could not enumerate, which retains
 // more and never less.
 const (
 	maxRoutes  = 32
@@ -165,7 +165,6 @@ type derivable struct {
 	key   string      // the identity of from
 	held  []token.Pos // one position per declaration of decls, in decls' order
 	decls []token.Pos
-	group int // the last of the groups holding a declaration of decls
 }
 
 // joined is e reached at assertion a, whose interface's method set is to in e's
@@ -178,12 +177,10 @@ func (s *conversionScan) joined(e *derivable, a *assertion, to *types.Interface,
 		to:    to,
 		held:  slices.Clone(e.held),
 		decls: slices.Clone(e.decls),
-		group: max(e.group, a.group),
 	}
 	d.add(a.holder, a.site)
 	for _, hop := range hops {
 		d.add(s.holders[hop], s.sites[hop].Site)
-		d.group = max(d.group, s.groups[hop])
 	}
 	return d
 }
@@ -212,8 +209,8 @@ func (d *derivable) declsKey() string {
 // value reaches K, through a site converting it to K or to an interface a chain of
 // sites leads from to K, converts to J, held by the assertion's declaration and by
 // every declaration holding a site it derives from. A derived site is a site of the
-// set, so the derivation runs until no site joins. It returns each site's group too.
-func (s *conversionScan) asserted() ([]Conversion, []int) {
+// set, so the derivation runs until no site joins.
+func (s *conversionScan) asserted() []Conversion {
 	chains := NewChains(s.at.Fset, s.sites, func(i int) string { return strconv.Itoa(int(s.holders[i])) })
 	var queue []derivable
 	for i := range s.sites {
@@ -227,7 +224,6 @@ func (s *conversionScan) asserted() ([]Conversion, []int) {
 			key:   chains.readings.identity(c.From),
 			held:  []token.Pos{c.Site},
 			decls: []token.Pos{s.holders[i]},
-			group: s.groups[i],
 		})
 	}
 	names := make([]string, len(s.assertions))
@@ -250,7 +246,7 @@ func (s *conversionScan) asserted() ([]Conversion, []int) {
 			queue = append(queue, run.derive(&e, i, to)...)
 		}
 	}
-	return run.derived, run.groups
+	return run.derived
 }
 
 // derivation is the state of one fixed point of [conversionScan.asserted].
@@ -259,23 +255,29 @@ type derivation struct {
 	chains     *Chains
 	implements map[implementsPair]bool
 	seen       map[string]bool // the derived sites kept, by type, interface and holders
-	counts     map[string]int  // the derived sites kept, by type and interface
+	counts     map[string]int  // the derived sites kept, by type, interface and whether test code holds one
 	names      []string
 	derived    []Conversion
-	groups     []int // per derived site, its group
 }
 
 // derive adds the sites one site of the set derives at one assertion, whose
 // interface's method set is to in e's reading, one per chain from its interface to
-// the operand's, and returns them.
+// the operand's, and returns them. A derived site names the interface as the
+// assertion writes it, which is the type its own package's code spells. Its position
+// is the first site it derives from that test code holds, because it is then a
+// test's evidence, and the assertion's otherwise.
 func (r *derivation) derive(e *derivable, assertion int, to *types.Interface) []derivable {
 	a := &r.scan.assertions[assertion]
-	pair := e.key + "\x00" + r.names[assertion]
 	var added []derivable
 	for _, route := range r.chains.indexRoutes(e.to, a.operand) {
 		d := r.scan.joined(e, a, to, route)
+		site, holder, test := a.site, a.holder, false
+		if at := slices.IndexFunc(d.held, r.scan.test); at >= 0 {
+			site, holder, test = d.held[at], d.decls[at], true
+		}
+		pair := e.key + "\x00" + r.names[assertion] + "\x00" + strconv.FormatBool(test)
 		if r.counts[pair] >= maxDerived {
-			d.held, d.decls, d.group = []token.Pos{a.site}, []token.Pos{a.holder}, a.group
+			d.held, d.decls = []token.Pos{site}, []token.Pos{holder}
 		}
 		key := pair + "\x00" + d.declsKey()
 		if r.seen[key] || r.counts[pair] > maxDerived {
@@ -283,7 +285,7 @@ func (r *derivation) derive(e *derivable, assertion int, to *types.Interface) []
 		}
 		r.seen[key] = true
 		r.counts[pair]++
-		r.derived, r.groups = append(r.derived, r.scan.derivedSite(&d, a)), append(r.groups, d.group)
+		r.derived = append(r.derived, Conversion{From: d.from, Interface: a.to, To: d.to, Name: spell(a.to), Site: site, Held: slices.Clone(d.held)})
 		added = append(added, d)
 	}
 	return added
@@ -305,20 +307,4 @@ func implementsOnce(held map[implementsPair]bool, key string, assertion int, fro
 		held[pair] = answer
 	}
 	return answer
-}
-
-// derivedSite is the site one derivation adds. It names the interface as the
-// assertion writes it, which is the type its own package's code spells, and holds
-// d's method set, stated in the reading of d's type, as To. Its position is the
-// first site it derives from that a test file holds, because the derived site is then
-// a test's evidence, and the assertion's otherwise.
-func (s *conversionScan) derivedSite(d *derivable, a *assertion) Conversion {
-	site := a.site
-	for _, at := range d.held {
-		if s.at.InTestFile(at) {
-			site = at
-			break
-		}
-	}
-	return Conversion{From: d.from, Interface: a.to, To: d.to, Name: spell(a.to), Site: site, Held: slices.Clone(d.held)}
 }

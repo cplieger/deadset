@@ -51,7 +51,7 @@ func mayReadWithin(in *Program, support map[load.PackageID]bool, limit int) []in
 		if slices.ContainsFunc(s.lost, func(at token.Pos) bool { return inRanges(merged, at) }) {
 			return everyField(in)
 		}
-		s.boxedInside(merged, in.programConversions, s.unlisted)
+		s.boxedInside(merged, in.conversions, s.unlisted)
 	}
 
 	w := &mayReadWalk{in: in, seen: make(map[types.Type]bool), found: make(map[inventory.SymbolID]bool), limit: limit}

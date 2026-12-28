@@ -226,18 +226,15 @@ type Loaded struct {
 // memoises a pure answer per outside package on first ask, so the classes must
 // run on one goroutine.
 type Program struct {
-	// conversions is every site where a value of a concrete type reaches a
-	// position typed as an interface ([facts.Conversions]); a site converting an
-	// interface value is the interface kinds' subject rather than an exemption's.
+	// conversions is every site of the target and of each loaded consumer where a
+	// value of a concrete type reaches a position typed as an interface
+	// ([facts.Conversions]); a site converting an interface value is the interface
+	// kinds' subject rather than an exemption's.
 	conversions []facts.Conversion
 
 	// allConversions is every site, a site converting an interface value
 	// included, which is what a chain of sites between two interfaces is read from.
 	allConversions []facts.Conversion
-
-	// programConversions is conversions followed by every concrete site each
-	// loaded consumer writes, in the order the scope declares the consumers.
-	programConversions []facts.Conversion
 
 	// published is [publishedConversions]' sites.
 	published []facts.Conversion
@@ -285,19 +282,28 @@ func NewProgram(l *Loaded) (*Program, error) {
 		return nil, fmt.Errorf("%w: no file set", inventory.ErrIncompleteLoad)
 	}
 	p := &Program{Loaded: *l, sources: l.Result.Sources()}
-	sites := facts.Conversions(p.Resolve.Positions(), programGroups(p.Result)...)
-	p.allConversions = sites[0]
+	p.allConversions = facts.Conversions(p.Resolve.Positions(), p.testCode, programGroups(p.Result)...)
 	p.conversions = concrete(p.allConversions)
-	p.programConversions = slices.Clone(p.conversions)
-	for _, consumer := range sites[1:] {
-		p.programConversions = append(p.programConversions, concrete(consumer)...)
-	}
 	p.published = publishedConversions(p)
 	p.functions = programFunctions(p)
 	p.outside = p.Facts.Outside()
 	p.assert = newAssertable(p)
 	p.assertions = satisfactionAssertions(p)
 	return p, nil
+}
+
+// testCode reports whether a position is in test code ([load.Build.TestCode]).
+func (in *Program) testCode(at token.Pos) bool {
+	return in.Resolve.Build(at).TestCode(in.Resolve.Positions().InTestFile(at))
+}
+
+// evidence is an exemption with evidence at one position, and nothing else set.
+func (in *Program) evidence(at token.Pos) (Exemption, error) {
+	consumer, site, err := in.Resolve.Site(at)
+	if err != nil {
+		return Exemption{}, err
+	}
+	return Exemption{Consumer: consumer, Site: site, File: in.Resolve.File(at), Build: in.Resolve.Build(at)}, nil
 }
 
 // programGroups is the target's packages, then each loaded consumer's: each file

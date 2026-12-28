@@ -578,11 +578,7 @@ func (s *enumGroupScan) render(site *egSite) (Exemption, error) {
 	if site.rendered != nil {
 		return *site.rendered, nil
 	}
-	consumer, at, err := s.in.Resolve.Site(site.pos)
-	if err != nil {
-		return Exemption{}, err
-	}
-	return Exemption{Consumer: consumer, Site: at, File: s.in.Resolve.File(site.pos), Build: s.in.Resolve.Build(site.pos)}, nil
+	return s.in.evidence(site.pos)
 }
 
 // published reports whether one package variant of the target is an importable

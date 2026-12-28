@@ -1,0 +1,89 @@
+A loaded consumer converts an error type of the library to error, which the
+library itself never does, and compares it with errors.Is. errors.Is calls the
+type's own Is, so it is in use.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "consumers": {
+  "complete": true
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import (
+	"errors"
+	"io"
+
+	"example.com/target"
+)
+
+func read() error { return target.Fault{Code: 1} }
+
+func main() {
+	if err := read(); errors.Is(err, io.EOF) {
+		println("ended")
+	}
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/fault.go --
+// Package target names faults.
+package target
+
+import "io"
+
+// Fault is a failed read.
+type Fault struct {
+	// Code is what the device answered.
+	Code int
+}
+
+// Error names the fault.
+func (f Fault) Error() string { return "fault " + string(rune('0'+f.Code)) }
+
+// Is reports a fault without a code as the end of the input.
+func (f Fault) Is(target error) bool { return f.Code == 0 && target == io.EOF }
