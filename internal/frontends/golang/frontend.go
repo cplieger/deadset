@@ -67,6 +67,9 @@ func classed(ctx context.Context, err error) error {
 		}
 		return hostfailure.Carried(failures, err)
 	}
+	if e, ok := errors.AsType[*load.Error](err); ok {
+		return hostfailure.Wrap(vocab.SetupSourceNotCompiled, e)
+	}
 	return hostfailure.Wrap(vocab.RunProductFault, err)
 }
 

@@ -1,10 +1,12 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/cplieger/deadset/v2/internal/detect"
+	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/gomod"
 	"github.com/cplieger/deadset/v2/internal/pkgjson"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -92,5 +94,9 @@ func (Disk) Name(dir string, source vocab.IdentitySource) (name string, found bo
 	if !known {
 		return "", false, fmt.Errorf("plan: no reader of the %s of %s", source.Field, source.File)
 	}
-	return read(dir)
+	name, found, err = read(dir)
+	if errors.Is(err, gomod.ErrUnnamed) {
+		return "", false, failure.Wrap(vocab.SetupUnreadableConfiguration, err)
+	}
+	return name, found, err
 }

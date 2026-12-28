@@ -276,3 +276,36 @@ func TestAnalyzeReportsAWriteOnlyVariableBesideAnUnboundMessage(t *testing.T) {
 		t.Errorf("findings %q, want %q among them", codes, want)
 	}
 }
+
+// Code of the project that does not compile, and a module file that names no
+// module, end the run as failures of the project, each with its own fix.
+func TestAnalyzeNamesBrokenSourceAsTheProjects(t *testing.T) {
+	t.Parallel()
+	const uses = "module example.com/use\n\ngo 1.24\n\nrequire example.com/app v0.0.0\n\nreplace example.com/app => ../app\n"
+	for _, c := range []struct {
+		name     string
+		target   map[string]string
+		consumer map[string]string
+		want     string
+	}{
+		{name: "a file of the target that does not parse", target: map[string]string{"bad.go": "package main\n\nfunc broken( {}\n"}, want: "setup failure: source-not-compiled: load "},
+		{name: "a target module without a name", target: map[string]string{"go.mod": "go 1.24\n"}, want: "setup failure: unreadable-configuration: "},
+		{name: "a consumer that does not type-check", consumer: map[string]string{"go.mod": uses, "main.go": "package main\n\nfunc main() { var n int = \"s\"; _ = n }\n"}, want: "setup failure: source-not-compiled: load "},
+		{name: "a consumer module without a name", consumer: map[string]string{"go.mod": "go 1.24\n", "main.go": "package main\n\nfunc main() {}\n"}, want: "setup failure: unreadable-configuration: "},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			target, extra := programAt(t, c.target), []string{}
+			if c.consumer != nil {
+				consumer := programAt(t, c.consumer)
+				scope := filepath.Join(t.TempDir(), "scope.json")
+				writeFile(t, scope, []byte(`{"target": {"path": "`+target+`"}, "consumers": [{"path": "`+consumer+`"}]}`))
+				extra = append(extra, "--scope="+scope)
+			}
+			got := analyzeWith(t, &command{frontEnds: goOnly}, target, append(extra, "--languages=go")...)
+			if got.code != vocab.ExitFailure || !strings.HasPrefix(got.stderr, c.want) || strings.Contains(got.stderr, "reinstall") {
+				t.Errorf("exit %d, stderr %q, want %d and %q", got.code, got.stderr, vocab.ExitFailure, c.want)
+			}
+		})
+	}
+}

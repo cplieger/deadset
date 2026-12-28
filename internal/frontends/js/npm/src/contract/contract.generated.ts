@@ -1442,6 +1442,7 @@ export const FAILURE_CLASSES = {
   "missing-module": "setup",
   "incomplete-module-sum": "setup",
   "missing-consumer": "setup",
+  "source-not-compiled": "setup",
   "workspace-member-without-source": "setup",
   "convention-not-literal": "setup",
   "no-program": "setup",

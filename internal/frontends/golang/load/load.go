@@ -609,13 +609,17 @@ func unlistedDirs(unlisted []*packages.Package) []string {
 func linkRefusal(e packages.Error) bool { return strings.HasSuffix(e.Msg, externalLinkRefusal) }
 
 // listFailure is the failure of a load of spec whose listing failed with listed:
-// the setup failure of an entry the run hid that it needs, or of a configuration
-// file it cannot read, else listed itself.
+// the setup failure of an entry the run hid that it needs, of a configuration
+// file it cannot read or of a module that is not installed, else listed itself.
 func listFailure(spec *loadSpec, listed *listError) error {
 	if refused := spec.top.hiddenCause(spec, listed.Error(), nil); refused != nil {
 		return refused
 	}
 	if refused := unreadableConfiguration(listed, spec.top.Rel(spec.dir)); refused != nil {
+		return refused
+	}
+	_, message, _ := strings.Cut(listed.Error(), "stderr: ")
+	if refused := setupFailures([]Diagnostic{{Position: spec.top.Rel(spec.dir), Message: strings.TrimSpace(message)}}, nil); refused != nil {
 		return refused
 	}
 	return listed

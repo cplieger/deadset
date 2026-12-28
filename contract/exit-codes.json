@@ -46,6 +46,12 @@
           "fix": "Name the consumer and tell the user to check it out at that path and install its dependencies."
         },
         {
+          "class": "source-not-compiled",
+          "languages": ["go"],
+          "meaning": "A Go file of the target does not parse, or a declared consumer does not compile, so the run cannot tell what that code uses. A type error in the target alone ends no run: it withholds findings, as grammar/analysis/program.md states.",
+          "fix": "Name each file with the compiler's error, and tell the user to correct it, or, for a consumer, to take it out of the scope document."
+        },
+        {
           "class": "workspace-member-without-source",
           "languages": ["ts"],
           "meaning": "An import resolves to a member of the workspace, and neither the file the default resolution reaches nor the member's manifest entry read back through its emit mappings is a source file of the member.",
@@ -66,7 +72,7 @@
         {
           "class": "unreadable-configuration",
           "languages": ["go", "ts"],
-          "meaning": "A compiler configuration the run opens is present and the compiler cannot read it: it does not parse, names an option or a value the compiler refuses, extends a file the compiler cannot read, or its extends chain returns to a configuration it already passed. For Go, the configuration is a module file or a workspace file the toolchain cannot parse, or a module file, a workspace file or a vendor list the toolchain reads that is no regular file, which the run refuses without opening it, since reading a pipe would block the toolchain and the run alike, or an entry the run hides from the toolchain because it is no regular file and that a load needs.",
+          "meaning": "A compiler configuration the run opens is present and the compiler cannot read it: it does not parse, names an option or a value the compiler refuses, extends a file the compiler cannot read, or its extends chain returns to a configuration it already passed. For Go, the configuration is a module file or a workspace file the toolchain cannot parse, a module file that names no module, or a module file, a workspace file or a vendor list the toolchain reads that is no regular file, which the run refuses without opening it, since reading a pipe would block the toolchain and the run alike, or an entry the run hides from the toolchain because it is no regular file and that a load needs.",
           "fix": "Name the configuration and the compiler's error, and tell the user to correct the configuration, or to name the configurations to analyze; for a file that is no regular file, name it and tell the user to replace it with a regular file."
         },
         {

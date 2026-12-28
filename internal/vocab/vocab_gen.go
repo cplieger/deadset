@@ -775,6 +775,7 @@ const (
 	SetupMissingModule                = "missing-module"
 	SetupIncompleteModuleSum          = "incomplete-module-sum"
 	SetupMissingConsumer              = "missing-consumer"
+	SetupSourceNotCompiled            = "source-not-compiled"
 	SetupWorkspaceMemberWithoutSource = "workspace-member-without-source"
 	SetupConventionNotLiteral         = "convention-not-literal"
 	SetupNoProgram                    = "no-program"
@@ -810,6 +811,7 @@ var setupClasses = []SetupClass{
 	{Name: SetupMissingModule, Languages: []Language{Go, TS}},
 	{Name: SetupIncompleteModuleSum, Languages: []Language{Go}},
 	{Name: SetupMissingConsumer, Languages: []Language{Go, TS}},
+	{Name: SetupSourceNotCompiled, Languages: []Language{Go}},
 	{Name: SetupWorkspaceMemberWithoutSource, Languages: []Language{TS}},
 	{Name: SetupConventionNotLiteral, Languages: []Language{TS}},
 	{Name: SetupNoProgram, Languages: []Language{Go, TS}},

@@ -47,15 +47,17 @@ func (e *Error) Setup() bool { return isSetup(e.Failures[0].Class) }
 
 // fixes is the fix each class deadset names itself states after what fails.
 var fixes = map[string]string{
-	vocab.SetupNoProgram:          noProgramFix(vocab.LanguageRows()),
-	vocab.SetupUnreadableDocument: "make it a regular file inside the target root that the run can read, or remove it",
-	vocab.RunUnwrittenOutput:      "name a path the run can write, or correct the template that renders it",
-	vocab.RunMissingFrontend:      "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
-	vocab.RunFrontendVersion:      "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
-	vocab.RunFrontendFailed:       "reinstall deadset and its worker, and report the fault to the maintainers where a reinstalled pair fails the same way",
-	vocab.RunInterruptedRun:       "run it again without interrupting it",
-	vocab.RunUnreadableSource:     "split the file, or leave it out of the target",
-	vocab.RunProductFault:         "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",
+	vocab.SetupNoProgram:               noProgramFix(vocab.LanguageRows()),
+	vocab.SetupUnreadableDocument:      "make it a regular file inside the target root that the run can read, or remove it",
+	vocab.SetupSourceNotCompiled:       "correct the code at each position, or take a consumer that does not compile out of the scope document",
+	vocab.SetupUnreadableConfiguration: "correct the module file",
+	vocab.RunUnwrittenOutput:           "name a path the run can write, or correct the template that renders it",
+	vocab.RunMissingFrontend:           "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
+	vocab.RunFrontendVersion:           "install the worker built from the same release as deadset (docs/install-dev.md for a dev tag)",
+	vocab.RunFrontendFailed:            "reinstall deadset and its worker, and report the fault to the maintainers where a reinstalled pair fails the same way",
+	vocab.RunInterruptedRun:            "run it again without interrupting it",
+	vocab.RunUnreadableSource:          "split the file, or leave it out of the target",
+	vocab.RunProductFault:              "reinstall deadset and its analyzers, and report the fault to their maintainers where a reinstalled product fails the same way",
 }
 
 // noProgramFix is the fix of the setup failure no-program over rows: the
