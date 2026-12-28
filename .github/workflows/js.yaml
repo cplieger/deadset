@@ -118,6 +118,7 @@ jobs:
         working-directory: .
         env:
           DEADSET_TS: ${{ github.workspace }}/internal/frontends/js/npm/bin/deadset-ts.ts
+          DEADSET_TS_BUILD: unbuilt
         run: go test -count=1 -timeout 60m -run '^(TestCorpus|TestHarness)$' . ./internal/corpus
 
       - name: Rehearse the release pack
