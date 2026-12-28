@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/pkgjson"
 )
 
@@ -38,9 +39,9 @@ func TestNameReadsTheNameMember(t *testing.T) {
 					t.Fatalf("Setup: write package.json: %v", err)
 				}
 			}
-			got, named := pkgjson.Name(dir)
-			if got != c.want || named != c.named {
-				t.Errorf("Name over %q = %q, %t, want %q, %t", c.file, got, named, c.want, c.named)
+			got, named, err := pkgjson.Name(dir)
+			if got != c.want || named != c.named || err != nil {
+				t.Errorf("Name over %q = %q, %t, %v, want %q, %t", c.file, got, named, err, c.want, c.named)
 			}
 		})
 	}
@@ -58,7 +59,23 @@ func TestNameReadsNoParent(t *testing.T) {
 	if err := os.Mkdir(below, 0o750); err != nil {
 		t.Fatalf("Setup: create %s: %v", below, err)
 	}
-	if got, named := pkgjson.Name(below); named {
+	if got, named, _ := pkgjson.Name(below); named {
 		t.Errorf("Name(%s) = %q, true, want no name", below, got)
+	}
+}
+
+// A manifest the machine refuses to hand out may name a package, so it is an
+// error and never a package without a name.
+func TestNameReportsARefusalOfTheMachine(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "package.json")
+	if err := os.WriteFile(path, []byte(`{"name": "@example/web"}`), 0o600); err != nil {
+		t.Fatalf("Setup: write package.json: %v", err)
+	}
+	t.Cleanup(exhaust.Refuse(path))
+	if name, named, err := pkgjson.Name(dir); err == nil || named {
+		t.Errorf("Name over a refused manifest = %q, %t, %v, want an error", name, named, err)
 	}
 }

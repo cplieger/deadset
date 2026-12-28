@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/deadline"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/testsupport/sandbox"
 	"github.com/cplieger/deadset/v2/internal/vocab"

@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"

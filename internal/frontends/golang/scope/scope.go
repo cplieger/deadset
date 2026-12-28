@@ -14,7 +14,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/document"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/jsondoc"
 )
 

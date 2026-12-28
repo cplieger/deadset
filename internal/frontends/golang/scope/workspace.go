@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/failure"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/mod/modfile"

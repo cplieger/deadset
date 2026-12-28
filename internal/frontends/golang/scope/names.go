@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 )
 
 // namesChecked is whether [Root.Parse] fails the run on a file parsed by a name

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/cplieger/deadset/v2/internal/detect"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/gomod"
 	"github.com/cplieger/deadset/v2/internal/pkgjson"
@@ -81,11 +82,8 @@ func (Disk) Languages(dir string) ([]vocab.Language, error) {
 
 // readers reads, per identity source, the name it declares for a module.
 var readers = map[vocab.IdentitySource]func(dir string) (string, bool, error){
-	{File: "go.mod", Field: "module"}: gomod.Path,
-	{File: "package.json", Field: "name"}: func(dir string) (string, bool, error) {
-		name, named := pkgjson.Name(dir)
-		return name, named, nil
-	},
+	{File: "go.mod", Field: "module"}:     gomod.Path,
+	{File: "package.json", Field: "name"}: pkgjson.Name,
 }
 
 // Name reads the name source declares for the module at dir.
@@ -95,7 +93,10 @@ func (Disk) Name(dir string, source vocab.IdentitySource) (name string, found bo
 		return "", false, fmt.Errorf("plan: no reader of the %s of %s", source.Field, source.File)
 	}
 	name, found, err = read(dir)
-	if errors.Is(err, gomod.ErrUnnamed) {
+	switch {
+	case exhaust.Is(err):
+		return "", false, failure.Wrap(vocab.RunUnreadableSource, err)
+	case errors.Is(err, gomod.ErrUnnamed):
 		return "", false, failure.Wrap(vocab.SetupUnreadableConfiguration, err)
 	}
 	return name, found, err

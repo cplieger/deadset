@@ -29,7 +29,7 @@ var unrecorded = map[string][]string{
 // read no target, testsupport and memory, are left out, and so is every test.
 func TestEveryReadOfTheTargetGoesThroughExhaust(t *testing.T) {
 	t.Parallel()
-	frontEnd, err := filepath.Abs("..")
+	frontEnd, err := filepath.Abs(filepath.Join("..", "frontends", "golang"))
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestEveryReadOfTheTargetGoesThroughExhaust(t *testing.T) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case "exhaust", "testsupport", "memory", "testdata":
+			case "testsupport", "memory", "testdata":
 				return filepath.SkipDir
 			}
 			return nil
@@ -105,7 +105,7 @@ func directReads(f *ast.File) []directRead {
 			return true
 		}
 		path, name := pkgFunc(e)
-		return strings.HasSuffix(path, "/internal/frontends/golang/exhaust") && name == "OpenFile"
+		return strings.HasSuffix(path, "/internal/exhaust") && name == "OpenFile"
 	}
 	var found []directRead
 	for _, decl := range f.Decls {

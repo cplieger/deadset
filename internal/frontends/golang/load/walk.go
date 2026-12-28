@@ -7,7 +7,7 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/exhaust"
+	"github.com/cplieger/deadset/v2/internal/exhaust"
 )
 
 // Kind is what one entry of a tree is to every walk of it, decided before anything
