@@ -44,7 +44,6 @@ import {
 import { SymbolFlags, type Type } from "@typescript/native/sync";
 import { modifiersOf } from "../inventory.ts";
 import { keyName } from "../property-keys.ts";
-import { must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { checkedTypes, ERASED } from "./value-reach.ts";
 import { parenthesesRemoved } from "../unwrap.ts";
@@ -392,7 +391,6 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
   const standard = new Set(
     queries
       .symbolsAt(assigns)
-      .map(must)
       .flatMap((symbol, at) =>
         symbol !== undefined &&
         symbol.declarations.length > 0 &&
@@ -405,20 +403,17 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
     (one) => one.copiedBy === undefined || standard.has(one.copiedBy),
   );
   const contextual = stores.filter((one) => one.contextual);
-  const contexts = queries.contextualTypes(contextual.map((one) => one.container)).map(must);
+  const contexts = queries.contextualTypes(contextual.map((one) => one.container));
   const containerOf = new Map<Store, Type | undefined>(
     contextual.map((one, at) => [one, contexts[at]]),
   );
   const typed = stores.filter((one) => !one.contextual);
-  queries
-    .typesAt(typed.map((one) => one.container))
-    .map(must)
-    .forEach((type, at) => {
-      const one = typed[at];
-      if (one !== undefined) {
-        containerOf.set(one, type);
-      }
-    });
+  queries.typesAt(typed.map((one) => one.container)).forEach((type, at) => {
+    const one = typed[at];
+    if (one !== undefined) {
+      containerOf.set(one, type);
+    }
+  });
 
   const slotTypes = new Map<string, Type | undefined>();
   /** The type a slot of one object type holds: a property's, else the string index's, else an element's. */
@@ -431,22 +426,20 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
     const property =
       name === undefined
         ? undefined
-        : must(queries.propertiesOf(type)).find((one) => keyName(one) === name);
+        : queries.propertiesOf(type).find((one) => keyName(one) === name);
     if (property !== undefined) {
       found =
-        (property.flags & SymbolFlags.Property) !== 0
-          ? must(queries.typeOfSymbol(property))
-          : undefined;
-    } else if (type.isTypeReference() && must(queries.isArray(type))) {
-      found = must(queries.typeArguments(type))[0];
+        (property.flags & SymbolFlags.Property) !== 0 ? queries.typeOfSymbol(property) : undefined;
+    } else if (type.isTypeReference() && queries.isArray(type)) {
+      found = queries.typeArguments(type)[0];
     } else {
-      found = must(queries.indexInfosOf(type))[0]?.valueType;
+      found = queries.indexInfosOf(type)[0]?.valueType;
     }
     slotTypes.set(key, found);
     return found;
   };
   const declaredOutside = (type: Type): boolean => {
-    const symbol = must(queries.symbolOfType(type));
+    const symbol = queries.symbolOfType(type);
     return (
       symbol !== undefined &&
       symbol.declarations.length > 0 &&
@@ -469,9 +462,7 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
     return queries
       .typesAt(stored.map((one) => one.value))
       .map((type, at) =>
-        [must(type), ...(checked[at] ?? [])].flatMap(
-          (one) => partOf(one, stored[at]?.path ?? []) ?? [],
-        ),
+        [type, ...(checked[at] ?? [])].flatMap((one) => partOf(one, stored[at]?.path ?? []) ?? []),
       );
   };
   const valueTypes = storedTypes(stores);
@@ -485,7 +476,7 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
     }
     const parts =
       container.isUnionType() || container.isIntersectionType()
-        ? must(queries.constituents(container))
+        ? queries.constituents(container)
         : [container];
     for (const part of parts) {
       if (!part.isObjectType()) {
@@ -504,7 +495,7 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
   const targets = assigned.map((one) =>
     isVariableDeclaration(one.target) ? one.target.name : one.target,
   );
-  const symbols = queries.symbolsAt(targets).map(must);
+  const symbols = queries.symbolsAt(targets);
   const slots = new Set(slotVariables);
   const declarationOf = (symbol: (typeof symbols)[number]): Node | undefined => {
     const handle = symbol?.valueDeclaration ?? canonicalDeclarations(symbol)[0];
@@ -526,7 +517,7 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
       if (byVariable.size === 0 || !isIdentifier(node)) {
         return undefined;
       }
-      const [symbol] = queries.symbolsAt([node]).map(must);
+      const [symbol] = queries.symbolsAt([node]);
       const declaration = declarationOf(symbol);
       return declaration === undefined ? undefined : byVariable.get(declaration);
     },

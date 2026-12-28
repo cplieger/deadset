@@ -5,15 +5,8 @@
  */
 
 import {
-  isExportAssignment,
-  isExportSpecifier,
-  isIdentifier,
-  isImportClause,
-  isImportSpecifier,
   isModuleBlock,
   isModuleDeclaration,
-  isNamespaceExport,
-  isNamespaceImport,
   isSourceFile,
   SyntaxKind,
   type Node,
@@ -21,7 +14,6 @@ import {
 import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
 import { isParameterProperty, nodeKey, type Inventory } from "./inventory.ts";
 import { boundValue, declaredTypeOnly } from "./namespace-objects.ts";
-import { must, UNANSWERED, type Answer } from "./query.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -30,11 +22,6 @@ export interface ChainTarget {
   readonly id: string;
   /** False for a declaration the head symbol itself is, true for one a link stands for. */
   readonly stepped: boolean;
-  /**
-   * True where the compiler did not answer a step and the declaration is one the link
-   * may stand for by the name it carries.
-   */
-  readonly guessed: boolean;
 }
 
 /** The chain walks over one project's aliases, each step asked of the compiler once. */
@@ -59,19 +46,18 @@ export interface AliasChains {
   /**
    * The namespace one symbol stands for as a value: a module, whose namespace object it binds
    * (references-ts.3), or a `namespace` declaration. It is the symbol the alias chain ends at,
-   * every step answered and no link declared type-only, where that is either; `UNANSWERED` where
-   * a step is, and undefined where the chain ends elsewhere or a link is type-only, which binds
-   * no value. A variable or parameter that binds a namespace value (`boundValue`) stands for it
+   * no link declared type-only, where that is either, and undefined where the chain ends
+   * elsewhere or a link is type-only, which binds no value. A variable or parameter that binds a namespace value (`boundValue`) stands for it
    * where nothing exports the binding.
    */
-  namespaceOf(symbol: TSSymbol): Answer<TSSymbol | undefined>;
+  namespaceOf(symbol: TSSymbol): TSSymbol | undefined;
   /**
    * Whether an answer resolves to no declaration of the program, so an `eval` callee is the global
-   * one: an unanswered or empty answer, an alias, a symbol with no declaration, or one declared
+   * one: an empty answer, an alias, a symbol with no declaration, or one declared
    * outside the project's own non-declaration files. A symbol that is not an alias, and whose
    * declarations are all in the project's own non-declaration files, does not.
    */
-  undeclared(answer: Answer<TSSymbol | undefined>): boolean;
+  undeclared(answer: TSSymbol | undefined): boolean;
 }
 
 /**
@@ -84,7 +70,7 @@ export interface AliasChains {
  */
 export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory): AliasChains {
   const ownFiles = project.ownPaths();
-  const steps = new Map<number, Answer<TSSymbol | undefined>>();
+  const steps = new Map<number, TSSymbol | undefined>();
   const chains = new Map<number, readonly ChainTarget[]>();
 
   const declarationsOf = (symbol: TSSymbol): string[] => {
@@ -114,7 +100,7 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
    * expression is written in an alias form and names nothing declared elsewhere, so its
    * chain ends at itself.
    */
-  const stepOf = (symbol: TSSymbol): Answer<TSSymbol | undefined> => {
+  const stepOf = (symbol: TSSymbol): TSSymbol | undefined => {
     if ((symbol.flags & SymbolFlags.Alias) === 0) {
       return undefined;
     }
@@ -126,9 +112,7 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     return next;
   };
 
-  const files = held.symbols.filter((one) => one.kind === "file").map((one) => one.id);
-
-  const endOf = (symbol: TSSymbol): Answer<TSSymbol | undefined> => {
+  const endOf = (symbol: TSSymbol): TSSymbol | undefined => {
     const walked = new Set<number>();
     let at = symbol;
     while ((at.flags & SymbolFlags.Alias) !== 0) {
@@ -137,8 +121,8 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
       }
       walked.add(at.id);
       const next = stepOf(at);
-      if (next === UNANSWERED || next === undefined) {
-        return next;
+      if (next === undefined) {
+        return undefined;
       }
       at = next;
     }
@@ -149,8 +133,8 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
   const typeOnly = (symbol: TSSymbol): boolean => {
     const walked = new Set<number>();
     for (
-      let at: Answer<TSSymbol | undefined> = symbol;
-      typeof at === "object" && (at.flags & SymbolFlags.Alias) !== 0 && !walked.has(at.id);
+      let at: TSSymbol | undefined = symbol;
+      at !== undefined && (at.flags & SymbolFlags.Alias) !== 0 && !walked.has(at.id);
       at = stepOf(at)
     ) {
       walked.add(at.id);
@@ -165,8 +149,8 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     return false;
   };
 
-  const undeclared = (answer: Answer<TSSymbol | undefined>): boolean =>
-    typeof answer !== "object" ||
+  const undeclared = (answer: TSSymbol | undefined): boolean =>
+    answer === undefined ||
     // An imported `eval` may be the global one.
     (answer.flags & SymbolFlags.Alias) !== 0 ||
     answer.declarations.length === 0 ||
@@ -174,14 +158,11 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
       (handle) => !ownFiles.has(handle.path) || /\.d\.[^/]*ts$/.test(handle.path),
     );
 
-  /** The symbols the entries of one export table end at, `UNANSWERED` where any entry's end is. */
-  const endsOf = (table: readonly TSSymbol[]): Answer<ReadonlySet<number>> => {
+  /** The symbols the entries of one export table end at. */
+  const endsOf = (table: readonly TSSymbol[]): ReadonlySet<number> => {
     const ids = new Set<number>();
     for (const entry of table) {
       const end = endOf(entry);
-      if (end === UNANSWERED) {
-        return UNANSWERED;
-      }
       if (end !== undefined) {
         ids.add(end.id);
       }
@@ -189,22 +170,22 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     return ids;
   };
 
-  const tables = new Map<number, Answer<ReadonlySet<number>>>();
-  /** The symbols one container's export table ends at, its table read once; `UNANSWERED` where any step is. */
-  const exportedBy = (container: TSSymbol): Answer<ReadonlySet<number>> => {
+  const tables = new Map<number, ReadonlySet<number>>();
+  /** The symbols one container's export table ends at, its table read once. */
+  const exportedBy = (container: TSSymbol): ReadonlySet<number> => {
     const known = tables.get(container.id);
     if (known !== undefined) {
       return known;
     }
-    const table = project.queries.exportsOfModule(container);
-    const ends = table === UNANSWERED ? UNANSWERED : endsOf(table);
+    const ends = endsOf(project.queries.exportsOfModule(container));
     tables.set(container.id, ends);
     return ends;
   };
 
   /**
    * Whether a binding a module's or a namespace's top level holds is exported, by its modifier or
-   * by an entry of its container's export table that ends at it; an unanswered table may export it.
+   * by an entry of its container's export table that ends at it. One a script's top level holds
+   * has no container and is seen from every file.
    */
   const exportedBinding = (symbol: TSSymbol, declaration: Node): boolean => {
     const statement = declaration.parent.parent;
@@ -220,8 +201,7 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
         : undefined;
     const container =
       holder === undefined ? undefined : project.symbolsAt([project.handle(holder)])[0];
-    const ends = typeof container === "object" ? exportedBy(container) : UNANSWERED;
-    return ends === UNANSWERED || ends.has(symbol.id);
+    return container === undefined || exportedBy(container).has(symbol.id);
   };
 
   /**
@@ -241,17 +221,15 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     if (node === undefined || bound === undefined) {
       return undefined;
     }
-    // A question about the binding left unanswered leaves it a holder, read whole where given.
     const value = project.symbolsAt([project.handle(bound.node)])[0];
-    const namespace = typeof value === "object" ? namespaceOf(value) : undefined;
-    if (typeof namespace !== "object") {
-      return undefined;
-    }
-    return bound.held && exportedBinding(symbol, node) ? undefined : namespace;
+    const namespace = value === undefined ? undefined : namespaceOf(value);
+    return namespace !== undefined && bound.held && exportedBinding(symbol, node)
+      ? undefined
+      : namespace;
   };
 
-  const namespaces = new Map<number, Answer<TSSymbol | undefined>>();
-  const namespaceOf = (symbol: TSSymbol): Answer<TSSymbol | undefined> => {
+  const namespaces = new Map<number, TSSymbol | undefined>();
+  const namespaceOf = (symbol: TSSymbol): TSSymbol | undefined => {
     if (namespaces.has(symbol.id)) {
       return namespaces.get(symbol.id);
     }
@@ -260,45 +238,13 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     const end = typeOnly(symbol) ? undefined : endOf(symbol);
     // A module and a `namespace` are both value modules.
     const namespace =
-      end === UNANSWERED || (typeof end === "object" && (end.flags & SymbolFlags.ValueModule) !== 0)
+      end === undefined || (end.flags & SymbolFlags.ValueModule) !== 0
         ? end
-        : typeof end === "object" && (end.flags & SymbolFlags.Variable) !== 0
+        : (end.flags & SymbolFlags.Variable) !== 0
           ? boundNamespace(end)
           : undefined;
     namespaces.set(symbol.id, namespace);
     return namespace;
-  };
-
-  /**
-   * The declarations an alias whose step went unanswered may stand for: every one the
-   * inventory holds under its own name or the name it carries forward, and every file
-   * where it carries a module, so a use through it still counts for what it reaches.
-   */
-  const sameNamed = (alias: TSSymbol): readonly ChainTarget[] => {
-    const names = new Set([alias.name]);
-    let module = false;
-    for (const handle of canonicalDeclarations(alias)) {
-      const node = ownFiles.has(handle.path) ? project.declarationAt(handle)?.node : undefined;
-      if (node === undefined) {
-        continue;
-      }
-      if ((isImportSpecifier(node) || isExportSpecifier(node)) && node.propertyName !== undefined) {
-        names.add(node.propertyName.text);
-      } else if (isImportClause(node)) {
-        names.add("default");
-      } else if (isNamespaceImport(node) || isNamespaceExport(node)) {
-        module = true;
-      } else if (isExportAssignment(node) && isIdentifier(node.expression)) {
-        names.add(node.expression.text);
-      }
-    }
-    const byName = held.byName;
-    const ids = [...names].flatMap((name) => byName.get(name) ?? []);
-    return [...new Set([...ids, ...(module ? files : [])])].map((id) => ({
-      id,
-      stepped: true,
-      guessed: true,
-    }));
   };
 
   const chainOf = (symbol: TSSymbol): readonly ChainTarget[] => {
@@ -307,27 +253,17 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
       return cached;
     }
     const targets: ChainTarget[] = [];
-    const add = (id: string, stepped: boolean, guessed = false): void => {
-      if (!targets.some((target) => target.id === id)) {
-        targets.push({ id, stepped, guessed });
-      }
-    };
     const walked = new Set<number>();
     let at: TSSymbol | undefined = symbol;
     let stepped = false;
     while (at !== undefined && !walked.has(at.id)) {
       walked.add(at.id);
       for (const id of declarationsOf(at)) {
-        add(id, stepped);
-      }
-      const next = stepOf(at);
-      if (next === UNANSWERED) {
-        for (const target of sameNamed(at)) {
-          add(target.id, true, true);
+        if (!targets.some((target) => target.id === id)) {
+          targets.push({ id, stepped });
         }
-        break;
       }
-      at = next;
+      at = stepOf(at);
       stepped = true;
     }
     chains.set(symbol.id, targets);
@@ -336,18 +272,13 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
 
   const nextDeclared = (symbol: TSSymbol): readonly ChainTarget[] => {
     const walked = new Set<number>([symbol.id]);
-    let from = symbol;
     let at = stepOf(symbol);
-    while (at !== undefined && (at === UNANSWERED || !walked.has(at.id))) {
-      if (at === UNANSWERED) {
-        return sameNamed(from);
-      }
+    while (at !== undefined && !walked.has(at.id)) {
       walked.add(at.id);
       const ids = declarationsOf(at);
       if (ids.length > 0) {
-        return ids.map((id) => ({ id, stepped: true, guessed: false }));
+        return ids.map((id) => ({ id, stepped: true }));
       }
-      from = at;
       at = stepOf(at);
     }
     return [];
@@ -365,8 +296,7 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
 /**
  * What each of a batch of nodes resolves to, every alias followed to the declaration
  * it stands for. A node the checker resolves to nothing, and an alias that resolves
- * to nothing, are absent from the answer. Each alias is followed once. A question the
- * checker does not answer stops the pass, as {@link must} stops.
+ * to nothing, are absent from the answer. Each alias is followed once.
  */
 export function resolvedTargets<Brand>(
   project: ProjectView<Brand>,
@@ -374,25 +304,22 @@ export function resolvedTargets<Brand>(
 ): ReadonlyMap<Node, TSSymbol> {
   const followed = new Map<number, TSSymbol | undefined>();
   const targets = new Map<Node, TSSymbol>();
-  project
-    .symbolsAt(nodes.map((node) => project.handle(node)))
-    .map(must)
-    .forEach((symbol, index) => {
-      const node = nodes[index];
-      if (symbol === undefined || node === undefined) {
-        return;
+  project.symbolsAt(nodes.map((node) => project.handle(node))).forEach((symbol, index) => {
+    const node = nodes[index];
+    if (symbol === undefined || node === undefined) {
+      return;
+    }
+    let target: TSSymbol | undefined = symbol;
+    if ((symbol.flags & SymbolFlags.Alias) !== 0) {
+      if (!followed.has(symbol.id)) {
+        const aliased = project.queries.aliased(symbol);
+        followed.set(symbol.id, aliased.declarations.length === 0 ? undefined : aliased);
       }
-      let target: TSSymbol | undefined = symbol;
-      if ((symbol.flags & SymbolFlags.Alias) !== 0) {
-        if (!followed.has(symbol.id)) {
-          const aliased = must(project.queries.aliased(symbol));
-          followed.set(symbol.id, aliased.declarations.length === 0 ? undefined : aliased);
-        }
-        target = followed.get(symbol.id);
-      }
-      if (target !== undefined) {
-        targets.set(node, target);
-      }
-    });
+      target = followed.get(symbol.id);
+    }
+    if (target !== undefined) {
+      targets.set(node, target);
+    }
+  });
   return targets;
 }

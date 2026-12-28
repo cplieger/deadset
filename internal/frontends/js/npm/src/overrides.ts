@@ -20,7 +20,6 @@ import {
 import { memberComponent } from "./class-members.ts";
 import { nodeKey, type InventorySymbol } from "./inventory.ts";
 import { SymbolFlags, type Symbol as TSSymbol, type Type } from "@typescript/native/sync";
-import { UNANSWERED } from "./query.ts";
 import { keyName } from "./property-keys.ts";
 import { nameComponent } from "./ref.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
@@ -54,8 +53,7 @@ interface Extending {
  * extend another class of the target, and each class makes of its members that override a
  * member of a class declared outside the target. A member a nearer base already overrides is
  * reached through that override. A private member is not overridden. Each read is placed at
- * the override. A class whose base the checker leaves unanswered holds every member it could
- * override.
+ * the override.
  */
 export const overrides: ReadRule = {
   start() {
@@ -101,14 +99,9 @@ export const overrides: ReadRule = {
         const outsideBases = new Map<string, TSSymbol>();
         const fileOf = new Map(classes.map((one) => [one.id, one.file]));
         const own = project.ownPaths();
-        const unanswered = new Set<string>();
         const symbols = project.symbolsAt(classes.map((one) => project.handle(one.base)));
         classes.forEach(({ id }, index) => {
           const symbol = symbols[index];
-          if (symbol === UNANSWERED) {
-            unanswered.add(id);
-            return;
-          }
           if (symbol === undefined) {
             return;
           }
@@ -119,10 +112,6 @@ export const overrides: ReadRule = {
           bases.set(id, inTarget);
           const declared =
             (symbol.flags & SymbolFlags.Alias) === 0 ? symbol : project.queries.aliased(symbol);
-          if (declared === UNANSWERED) {
-            unanswered.add(id);
-            return;
-          }
           if (
             inTarget.length === 0 &&
             (((declared.flags & SymbolFlags.Class) !== 0 &&
@@ -158,7 +147,6 @@ export const overrides: ReadRule = {
           const file = fileOf.get(classId);
           if (file !== undefined) {
             found.push({
-              kind: "named",
               from,
               to: member.id,
               file,
@@ -168,12 +156,7 @@ export const overrides: ReadRule = {
             });
           }
         };
-        const outside = outsideMemberNames(project, bases, outsideBases);
-        for (const classId of [...unanswered, ...outside.unanswered]) {
-          const ids = [...(members.get(classId)?.values() ?? [])].map((member) => member.id);
-          found.push({ kind: "held", from: classId, ids });
-        }
-        for (const [classId, names] of outside.names) {
+        for (const [classId, names] of outsideMemberNames(project, bases, outsideBases)) {
           for (const [component, member] of members.get(classId) ?? []) {
             if (names.has(component)) {
               read(classId, classId, member);
@@ -203,28 +186,16 @@ function outsideMemberNames<Brand>(
   project: ProjectView<Brand>,
   bases: ReadonlyMap<string, readonly string[]>,
   outsideBases: ReadonlyMap<string, TSSymbol>,
-): {
-  readonly names: ReadonlyMap<string, ReadonlySet<string>>;
-  readonly unanswered: readonly string[];
-} {
+): ReadonlyMap<string, ReadonlySet<string>> {
   const direct = new Map<string, ReadonlySet<string>>();
-  const unanswered: string[] = [];
   const error = errorType(project);
   for (const [classId, base] of outsideBases) {
     const instance = project.queries.declaredTypeOf(base);
     const statics = project.queries.typeOfSymbol(base);
-    if (
-      instance === UNANSWERED ||
-      statics === UNANSWERED ||
-      project.queries.propertiesOf(instance) === UNANSWERED ||
-      (statics !== undefined && project.queries.propertiesOf(statics) === UNANSWERED)
-    ) {
-      unanswered.push(classId);
-    }
     const components = [
-      ...namesOf(project, instance === UNANSWERED ? undefined : instance).map(nameComponent),
-      ...(instance !== UNANSWERED && reaches(project, instance, error) ? ["toString"] : []),
-      ...namesOf(project, statics === UNANSWERED ? undefined : statics).map(
+      ...namesOf(project, instance).map(nameComponent),
+      ...(reaches(project, instance, error) ? ["toString"] : []),
+      ...(statics === undefined ? [] : namesOf(project, statics)).map(
         (name) => `${nameComponent(name)}:static`,
       ),
     ];
@@ -249,17 +220,13 @@ function outsideMemberNames<Brand>(
       names.set(classId, found);
     }
   }
-  return { names, unanswered };
+  return names;
 }
 
 /** The global `Error` instance type's identifier, where the program's library declares one. */
 function errorType<Brand>(project: ProjectView<Brand>): number | undefined {
   const symbol = project.queries.resolveName("Error", SymbolFlags.Type, undefined, false);
-  if (symbol === UNANSWERED || symbol === undefined) {
-    return undefined;
-  }
-  const type = project.queries.declaredTypeOf(symbol);
-  return type === UNANSWERED ? undefined : type.id;
+  return symbol === undefined ? undefined : project.queries.declaredTypeOf(symbol).id;
 }
 
 /**
@@ -279,18 +246,13 @@ function reaches<Brand>(
     }
     if (!seen.has(next.id)) {
       seen.add(next.id);
-      const bases = project.queries.baseTypes(next);
-      pending.push(...(bases === UNANSWERED ? [] : bases));
+      pending.push(...project.queries.baseTypes(next));
     }
   }
   return false;
 }
 
-/**
- * The names of a type's properties other than its `#` members, whose names no subclass member
- * shares; none where the type or its properties are unanswered.
- */
-function namesOf<Brand>(project: ProjectView<Brand>, type: Type | undefined): readonly string[] {
-  const properties = type === undefined ? UNANSWERED : project.queries.propertiesOf(type);
-  return properties === UNANSWERED ? [] : properties.flatMap((property) => keyName(property) ?? []);
+/** The names of a type's properties other than its `#` members, whose names no subclass member shares. */
+function namesOf<Brand>(project: ProjectView<Brand>, type: Type): readonly string[] {
+  return project.queries.propertiesOf(type).flatMap((property) => keyName(property) ?? []);
 }

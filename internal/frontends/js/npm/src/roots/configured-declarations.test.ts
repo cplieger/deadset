@@ -18,7 +18,6 @@ import {
 import { discoverProjects } from "../load/discover.ts";
 import { type Inventory } from "../inventory.ts";
 import { inventory } from "../inventory/enumerate.ts";
-import { Unanswerable } from "../query.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine, type ProjectView } from "../session.ts";
 import { runSession } from "../../__test-helpers__/session.ts";
@@ -237,10 +236,7 @@ function resolveAll(): {
   });
 }
 
-/**
- * A client whose checker, once `failing.on` is set, fails every symbol question: with a
- * server panic, which leaves the question unanswered, or with any other error.
- */
+/** A client whose checker, once `failing.on` is set, fails every symbol question. */
 function failingEngine(message: string): {
   readonly engine: Engine;
   readonly failing: { on: boolean };
@@ -347,17 +343,7 @@ describe("the declarations a configuration names", () => {
     });
   });
 
-  it("each count as naming one where the checker leaves a question of the resolution unanswered", () => {
-    const { engine, failing } = failingEngine("panic: runtime error");
-    const named = inProject((project, held) => {
-      failing.on = true;
-      return declarationsNamed(project, held, CONFIGURED);
-    }, engine);
-
-    expect(named).toEqual(ENTRIES.map(() => true));
-  });
-
-  it("fail the resolution on a checker failure that is no unanswered question", () => {
+  it("fail the resolution on a checker failure", () => {
     const { engine, failing } = failingEngine("the client lost its connection");
 
     expect(() =>
@@ -404,7 +390,7 @@ describe("the declarations a configuration names", () => {
   });
 
   it("ask the checker nothing at a name node where no entry names a declaration", () => {
-    const { engine, failing } = failingEngine("panic: runtime error");
+    const { engine, failing } = failingEngine("the client lost its connection");
     const found = inProject((project, held) => {
       const resolved = resolveEntries(
         project,
@@ -418,11 +404,7 @@ describe("the declarations a configuration names", () => {
         .flatMap((call) => nameOf(call.expression) ?? []);
       const chains = aliasChains(project, held);
       failing.on = true;
-      try {
-        return entriesAt(project, chains, nodes, resolved).size;
-      } catch (error: unknown) {
-        return error instanceof Unanswerable ? "unanswerable" : "failed";
-      }
+      return entriesAt(project, chains, nodes, resolved).size;
     }, engine);
 
     expect(found).toBe(0);

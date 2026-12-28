@@ -29,7 +29,7 @@ function inventoryOf(files: Readonly<Record<string, string>>): Inventory | undef
  */
 function declared(files: Readonly<Record<string, string>>, path: string): string[] {
   const held = inventoryOf(files);
-  const unknown = new Set(held?.unanswered ?? []);
+  const unknown = new Set(held?.tableHeld ?? []);
   const symbols = (held?.symbols ?? []).filter((symbol) => symbol.position.path === path);
   const open = symbols.some(
     (symbol) => symbol.kind === "file" && held?.openTables.has(symbol.id) === true,

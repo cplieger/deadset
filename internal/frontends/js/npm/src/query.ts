@@ -1,14 +1,12 @@
 /**
  * The one way the analysis asks a project's checker anything. A question the compiler
- * server panics on, or one at a node inside a `with` body, answers {@link UNANSWERED}, and a
- * batch it panics on whole is asked again one question at a time; every caller reads an
- * unanswered question as keeping a declaration live, and each is recorded once so a run can say
- * where it was partial.
+ * server panics on ends the run (program.33), so no caller meets a missing answer; a batch it
+ * panics on is asked again in parts, so the failure names the one question that fails alone.
  * Questions of one accessor about many locations go out together, through the array
  * form where it has one and otherwise as one batch, one round trip per capped run.
  */
 
-import { isIdentifier, NodeFlags, type Expression, type Node } from "@typescript/native/ast";
+import { isIdentifier, type Expression, type Node } from "@typescript/native/ast";
 import {
   IndexKind,
   type APIRequestGenerator,
@@ -22,53 +20,19 @@ import {
   type Type,
 } from "@typescript/native/sync";
 import { canonicalSymbols, canonicalTable, canonicalTypes } from "./canonical-order.ts";
+import { failureExit, productFault } from "./failure.ts";
+import { startLine, writtenOffset } from "./position.ts";
+import { PRODUCT } from "./product.ts";
 
 /** The most locations one batched request asks about, so one answer's size stays bounded. */
 export const DEFAULT_BATCH_CAP = 4096;
 
-/** The answer to a question the checker could not answer. */
-export const UNANSWERED: unique symbol = Symbol("unanswered");
-
-/** A checker's answer, or {@link UNANSWERED} where the server panicked on the question. */
-export type Answer<T> = T | typeof UNANSWERED;
-
-/** An answer put in an order deadset-ts defines, {@link UNANSWERED} as it is. */
-function ordered<T, U>(answer: Answer<T>, order: (value: T) => U): Answer<U> {
-  return isAnswered(answer) ? order(answer) : UNANSWERED;
-}
-
-/** Whether one answer is an answer. */
-export function isAnswered<T>(answer: Answer<T>): answer is T {
-  return answer !== UNANSWERED;
-}
-
-/**
- * The stop a pass raises where it cannot go on without an answer the checker did not
- * give. Whoever runs the pass catches it and keeps live everything the pass could
- * have kept live, so a pass that throws it never computes a finding from the gap.
- */
-export class Unanswerable extends Error {
-  constructor() {
-    super("the checker did not answer a question this pass needs");
-    this.name = "Unanswerable";
-  }
-}
-
-/** The answer itself, or the stop of a pass that cannot go on without it. */
-export function must<T>(answer: Answer<T>): T {
-  if (answer === UNANSWERED) {
-    throw new Unanswerable();
-  }
-  return answer;
-}
-
 /**
  * Whether one failure is the server's report that a question panicked. The server
- * recovers the panic and answers the question with its text, so the session
- * survives it; any other failure, a closed channel among them, is not one this layer
- * contains.
+ * recovers the panic and answers the question with its text, so the session survives it
+ * and the question can be found; any other failure is a closed channel or a fault.
  */
-function panicked(error: unknown): boolean {
+function panicked(error: unknown): error is Error {
   return error instanceof Error && error.message.startsWith("panic:");
 }
 
@@ -83,44 +47,19 @@ type Ask = <T>(accessor: string, locations: () => readonly string[], question: (
 
 const ASK_DIRECTLY: Ask = (_accessor, _locations, question) => question();
 
-/** One question the checker left unanswered, by the project it was asked in. */
-export interface UnansweredQuestion {
-  /** The compiler configuration file of the project the question was asked in. */
-  readonly configFile: string;
-  /** The accessor that panicked. */
-  readonly accessor: string;
-  /** What was asked about: a file and offset, or a symbol's or a type's identity. */
-  readonly location: string;
-}
+/**
+ * What a question is asked about, as a failure names it. A type or a signature has no place of
+ * its own, so it is named by the last node a question was asked about.
+ */
+type Subject = Node | TSSymbol | Type | typeof A_SIGNATURE | typeof A_NAME;
 
-/** What one run could not ask, each question once. */
-export class UnansweredLog {
-  readonly #seen = new Map<string, UnansweredQuestion>();
+const A_SIGNATURE = "a signature";
+const A_NAME = "a name";
 
-  /** Records one question, once however many times it is asked. */
-  note(question: UnansweredQuestion): void {
-    const key = [question.configFile, question.accessor, question.location].join("\u0000");
-    if (!this.#seen.has(key)) {
-      this.#seen.set(key, question);
-    }
-  }
+const itself = <T>(item: T): T => item;
 
-  /** Every question recorded, in the order first asked. */
-  get questions(): readonly UnansweredQuestion[] {
-    return [...this.#seen.values()];
-  }
-}
-
-function nodeLocation(node: Node): string {
-  return `${node.getSourceFile().fileName}:${String(node.pos)}`;
-}
-
-function symbolLocation(symbol: TSSymbol): string {
-  return `symbol ${String(symbol.id)} ${symbol.name}`;
-}
-
-function typeLocation(type: Type): string {
-  return `type ${String(type.id)}`;
+function isNode(subject: Subject): subject is Node {
+  return typeof subject === "object" && "getSourceFile" in subject;
 }
 
 /** One assignability question. */
@@ -136,12 +75,12 @@ interface Assignability {
  */
 export interface PropertyTables {
   /** One type's properties, and whether this call was the one that asked for them. */
-  of(type: Type): { readonly properties: Answer<readonly TSSymbol[]>; readonly asked: boolean };
+  of(type: Type): { readonly properties: readonly TSSymbol[]; readonly asked: boolean };
 }
 
 /** The property tables over one project's questions. */
 export function propertyTables(queries: Pick<Queries, "propertiesOf">): PropertyTables {
-  const held = new Map<number, Answer<readonly TSSymbol[]>>();
+  const held = new Map<number, readonly TSSymbol[]>();
   return {
     of: (type) => {
       const known = held.get(type.id);
@@ -158,67 +97,67 @@ export function propertyTables(queries: Pick<Queries, "propertiesOf">): Property
 /** The questions one project's analysis asks, each guarded. */
 export interface Queries {
   /** The symbol each node resolves to. */
-  symbolsAt(nodes: readonly Node[], cap?: number): Answer<TSSymbol | undefined>[];
+  symbolsAt(nodes: readonly Node[], cap?: number): (TSSymbol | undefined)[];
   /** The symbol one identifier names by name lookup at its position; nothing for another node. */
-  resolvedSymbol(node: Node): Answer<TSSymbol | undefined>;
+  resolvedSymbol(node: Node): TSSymbol | undefined;
   /** The symbol the value of one shorthand property assignment names. */
-  shorthandValue(node: Node): Answer<TSSymbol | undefined>;
+  shorthandValue(node: Node): TSSymbol | undefined;
   /** The symbol one alias names, one link along. */
-  immediateAliased(symbol: TSSymbol): Answer<TSSymbol | undefined>;
+  immediateAliased(symbol: TSSymbol): TSSymbol | undefined;
   /** The symbol at the end of one alias's chain. */
-  aliased(symbol: TSSymbol): Answer<TSSymbol>;
+  aliased(symbol: TSSymbol): TSSymbol;
   resolveName(
     name: string,
     meaning: SymbolFlags,
     location: Node | undefined,
     excludeGlobals: boolean,
-  ): Answer<TSSymbol | undefined>;
+  ): TSSymbol | undefined;
   /** A module's exports, in canonical order (canonical-order.ts), as every symbol list here is. */
-  exportsOfModule(module: TSSymbol): Answer<readonly TSSymbol[]>;
+  exportsOfModule(module: TSSymbol): readonly TSSymbol[];
   /** Every symbol of `meaning` visible at one node, globals included. */
-  symbolsInScope(node: Node, meaning: SymbolFlags): Answer<readonly TSSymbol[]>;
+  symbolsInScope(node: Node, meaning: SymbolFlags): readonly TSSymbol[];
   /** One symbol's member table, its entries in canonical order. */
-  membersOf(symbol: TSSymbol): Answer<ReadonlyMap<string, TSSymbol>>;
+  membersOf(symbol: TSSymbol): ReadonlyMap<string, TSSymbol>;
   /** One symbol's export table, its entries in canonical order. */
-  exportsOf(symbol: TSSymbol): Answer<ReadonlyMap<string, TSSymbol>>;
+  exportsOf(symbol: TSSymbol): ReadonlyMap<string, TSSymbol>;
   /** The symbol that declares one symbol as a member. */
-  parentOf(symbol: TSSymbol): Answer<TSSymbol | undefined>;
+  parentOf(symbol: TSSymbol): TSSymbol | undefined;
   /** The documentation tags of each symbol. */
-  jsDocTags(symbols: readonly TSSymbol[], cap?: number): Answer<readonly JSDocTagInfo[]>[];
+  jsDocTags(symbols: readonly TSSymbol[], cap?: number): (readonly JSDocTagInfo[])[];
   /** The type at each node. */
-  typesAt(nodes: readonly Node[], cap?: number): Answer<Type | undefined>[];
-  typeAt(node: Node): Answer<Type | undefined>;
+  typesAt(nodes: readonly Node[], cap?: number): (Type | undefined)[];
+  typeAt(node: Node): Type | undefined;
   /** The type of each symbol. */
-  typesOfSymbols(symbols: readonly TSSymbol[], cap?: number): Answer<Type | undefined>[];
-  typeOfSymbol(symbol: TSSymbol): Answer<Type | undefined>;
-  declaredTypeOf(symbol: TSSymbol): Answer<Type>;
+  typesOfSymbols(symbols: readonly TSSymbol[], cap?: number): (Type | undefined)[];
+  typeOfSymbol(symbol: TSSymbol): Type | undefined;
+  declaredTypeOf(symbol: TSSymbol): Type;
   /** The type each value position expects. */
-  contextualTypes(nodes: readonly Expression[], cap?: number): Answer<Type | undefined>[];
+  contextualTypes(nodes: readonly Expression[], cap?: number): (Type | undefined)[];
   /** A type's properties, in canonical order. */
-  propertiesOf(type: Type): Answer<readonly TSSymbol[]>;
-  indexInfosOf(type: Type): Answer<readonly IndexInfo[]>;
+  propertiesOf(type: Type): readonly TSSymbol[];
+  indexInfosOf(type: Type): readonly IndexInfo[];
   /** The type arguments of a type reference; none for another type. */
-  typeArguments(type: Type): Answer<readonly Type[]>;
-  nonNullable(type: Type): Answer<Type>;
-  isArray(type: Type): Answer<boolean>;
+  typeArguments(type: Type): readonly Type[];
+  nonNullable(type: Type): Type;
+  isArray(type: Type): boolean;
   /** Whether each source is assignable to its target. */
-  assignableEach(pairs: readonly Assignability[], cap?: number): Answer<boolean>[];
+  assignableEach(pairs: readonly Assignability[], cap?: number): boolean[];
   /** The base types of a class or an interface, in canonical order; none for another type. */
-  baseTypes(type: Type): Answer<readonly Type[]>;
+  baseTypes(type: Type): readonly Type[];
   /** The constituents of a union or an intersection; the type itself for another type. */
-  constituents(type: Type): Answer<readonly Type[]>;
+  constituents(type: Type): readonly Type[];
   /** The generic type a type reference instantiates; the type itself for another type. */
-  targetOf(type: Type): Answer<Type>;
+  targetOf(type: Type): Type;
   /** The constraint of a type parameter, where it declares one; none for another type. */
-  constraintOf(type: Type): Answer<Type | undefined>;
+  constraintOf(type: Type): Type | undefined;
   /**
    * The type a type the checker leaves generic is at most, its constraints resolved, such
    * as a type parameter, an indexed access, a generic tuple or a union of them; none for
    * an object type that is not generic.
    */
-  baseConstraintOf(type: Type): Answer<Type | undefined>;
+  baseConstraintOf(type: Type): Type | undefined;
   /** The object and the index of an indexed-access type; none for another type. */
-  indexedAccessOf(type: Type): Answer<{ readonly object: Type; readonly index: Type } | undefined>;
+  indexedAccessOf(type: Type): { readonly object: Type; readonly index: Type } | undefined;
   /**
    * The types one type is spelled from besides its constituents, type arguments and members:
    * a type parameter's constraint and default, a conditional's check, extends, true
@@ -226,39 +165,39 @@ export interface Queries {
    * object and index, the operand of `keyof` or of a string mapping, a template literal's
    * spans and a substitution's base and constraint. None for another type.
    */
-  partsOf(type: Type): Answer<readonly Type[]>;
+  partsOf(type: Type): readonly Type[];
   /** The type parameters of a signature, its `this` parameter's type and its predicate's type. */
-  signaturePartsOf(signature: Signature): Answer<readonly Type[]>;
+  signaturePartsOf(signature: Signature): readonly Type[];
   /** The symbol a type is declared by. */
-  symbolOfType(type: Type): Answer<TSSymbol | undefined>;
+  symbolOfType(type: Type): TSSymbol | undefined;
   /** The type alias a type was instantiated from, where it was. */
-  aliasSymbolOf(type: Type): Answer<TSSymbol | undefined>;
+  aliasSymbolOf(type: Type): TSSymbol | undefined;
   /** The type arguments the alias a type was instantiated from was given. */
-  aliasArgumentsOf(type: Type): Answer<readonly Type[]>;
-  signaturesOf(type: Type, kind: SignatureKind): Answer<readonly Signature[]>;
-  resolvedSignature(node: Node): Answer<Signature | undefined>;
+  aliasArgumentsOf(type: Type): readonly Type[];
+  signaturesOf(type: Type, kind: SignatureKind): readonly Signature[];
+  resolvedSignature(node: Node): Signature | undefined;
   /** The signature each call-like node resolves to. */
-  resolvedSignatures(nodes: readonly Node[], cap?: number): Answer<Signature | undefined>[];
-  parameterType(signature: Signature, index: number): Answer<Type | undefined>;
+  resolvedSignatures(nodes: readonly Node[], cap?: number): (Signature | undefined)[];
+  parameterType(signature: Signature, index: number): Type | undefined;
   /** The generic signature an instantiated one instantiates; none for another signature. */
-  genericOf(signature: Signature): Answer<Signature | undefined>;
+  genericOf(signature: Signature): Signature | undefined;
   /** The type of the parameter an argument at one position binds, a rest element's included. */
-  typeAtPosition(signature: Signature, index: number): Answer<Type>;
+  typeAtPosition(signature: Signature, index: number): Type;
   /**
    * The type of a signature's rest parameter: an array, a tuple, or another type such as
    * a type parameter or a union of tuples; none where it has none.
    */
-  restTypeOf(signature: Signature): Answer<Type | undefined>;
+  restTypeOf(signature: Signature): Type | undefined;
   /**
    * The type a number index of a type reads, which holds every element type of an array,
    * a tuple or an array-like interface; none where the type has no number index.
    */
-  numberIndexOf(type: Type): Answer<Type | undefined>;
+  numberIndexOf(type: Type): Type | undefined;
   /** The type of one named property of a type, its apparent members included; none where it has none. */
-  propertyTypeOf(type: Type, name: string): Answer<Type | undefined>;
-  signatureOf(declaration: Node): Answer<Signature | undefined>;
-  returnTypeOf(signature: Signature): Answer<Type | undefined>;
-  typeToString(type: Type): Answer<string>;
+  propertyTypeOf(type: Type, name: string): Type | undefined;
+  signatureOf(declaration: Node): Signature | undefined;
+  returnTypeOf(signature: Signature): Type | undefined;
+  typeToString(type: Type): string;
 }
 
 /** How to read the types one type is spelled from, as {@link Queries.partsOf} names them. */
@@ -293,149 +232,86 @@ function partQuestion(type: Type): (() => readonly (Type | undefined)[]) | undef
 }
 
 /**
- * The guarded questions over one project's checker. `configFile` names the project
- * in the log, `batch` sends many questions in one round trip, `log` is the run's,
- * shared by every project, and every question is put through `ask`.
+ * The guarded questions over one project's checker. `configFile` names the project in a
+ * failure, `batch` sends many questions in one round trip, and every question is put
+ * through `ask`.
  */
 export function queriesOf(
   checker: Checker,
   configFile: string,
   batch: Batch,
-  log: UnansweredLog,
   ask: Ask = ASK_DIRECTLY,
 ): Queries {
-  const note = (accessor: string, location: string): void => {
-    log.note({ configFile, accessor, location });
-  };
-
-  /**
-   * The checker answers no question at a node inside a `with` body, whose names resolve against
-   * the statement's object first: the compiler flags each such node `InWithStatement` and its
-   * symbol, type and scope answers there are empty. The question is unanswered (program.33).
-   */
-  const blind = (accessor: string, node: Node | undefined): boolean => {
-    if (node === undefined || (node.flags & NodeFlags.InWithStatement) === 0) {
-      return false;
+  /** The last node a question was asked about: the nearest place to a type, which has none. */
+  let near: Node | undefined;
+  const place = (subject: Subject): string => {
+    if (isNode(subject)) {
+      const file = subject.getSourceFile();
+      return `${file.fileName}:${String(startLine(file, writtenOffset(file, subject.pos)))}`;
     }
-    note(accessor, nodeLocation(node));
-    return true;
-  };
-
-  /** One accessor's answers for `nodes`, `ask` given only the nodes the checker can answer for. */
-  const sighted = <In extends Node, Out>(
-    accessor: string,
-    nodes: readonly In[],
-    ask: (run: readonly In[]) => Answer<Out>[],
-  ): Answer<Out>[] => {
-    const blinded = nodes.map((node) => blind(accessor, node));
-    if (!blinded.includes(true)) {
-      return ask(nodes);
+    if (typeof subject === "object" && "declarations" in subject) {
+      return `the symbol ${subject.name} of ${subject.declarations[0]?.path ?? "no file"}`;
     }
-    const answers = ask(nodes.filter((_, index) => !blinded[index]));
-    let next = 0;
-    return blinded.map((one) => (one ? UNANSWERED : (answers[next++] as Answer<Out>)));
+    const what = typeof subject === "string" ? subject : "a type";
+    return near === undefined ? what : `${what} met after ${place(near)}`;
   };
 
-  const one = <T>(accessor: string, location: () => string, question: () => T): Answer<T> => {
+  /** The failure of the run a question the server panicked on is, any other error as it is. */
+  const failed = (error: unknown, accessor: string, subject: Subject): unknown =>
+    panicked(error)
+      ? failureExit(
+          "unanswered-question",
+          `the type checker failed on ${accessor} for ${place(subject)} in the project ${configFile} (${error.message.split("\n", 1)[0] ?? ""}): leave the file out of the compiler configuration, or name the other languages alone with --languages, and report this line to the maintainers of ${PRODUCT}`,
+        )
+      : error;
+
+  const one = <T>(accessor: string, subject: Subject, question: () => T): T => {
+    near = isNode(subject) ? subject : near;
     try {
-      return ask(accessor, () => [location()], question);
+      return ask(accessor, () => [place(subject)], question);
     } catch (error: unknown) {
-      if (!panicked(error)) {
-        throw error;
-      }
-      note(accessor, location());
-      return UNANSWERED;
+      throw failed(error, accessor, subject);
     }
   };
 
   /**
-   * One question per item of `items`, in runs of at most `cap`, each run in one
-   * round trip. A run fails as a whole only where the server panics outside any one
-   * question, and is then asked one question at a time.
-   */
-  const each = <In, Out>(
-    accessor: string,
-    items: readonly In[],
-    cap: number,
-    locate: (item: In) => string,
-    question: (item: In) => APIRequestGenerator<Out>,
-    alone: (item: In) => Out,
-  ): Answer<Out>[] => {
-    function* guarded(item: In): APIRequestGenerator<Answer<Out>> {
-      try {
-        return yield* ask(
-          accessor,
-          () => [locate(item)],
-          () => question(item),
-        );
-      } catch (error: unknown) {
-        if (!panicked(error)) {
-          throw error;
-        }
-        note(accessor, locate(item));
-        return UNANSWERED;
-      }
-    }
-    const answers: Answer<Out>[] = [];
-    for (let from = 0; from < items.length; from += cap) {
-      const run = items.slice(from, from + cap);
-      try {
-        answers.push(...batch(run.map(guarded)));
-      } catch (error: unknown) {
-        if (!panicked(error)) {
-          throw error;
-        }
-        answers.push(
-          ...run.map((item) =>
-            one(
-              accessor,
-              () => locate(item),
-              () => alone(item),
-            ),
-          ),
-        );
-      }
-    }
-    return answers;
-  };
-
-  /**
-   * One accessor's array form over `items`, in runs of at most `cap`. A run the server
-   * panics on is asked again as two halves, down to one item, so the items it can
-   * answer are answered and only an item that panics alone is unanswered.
+   * The answers to `question` about `items`, asked in runs of at most `cap`. A run the server
+   * panics on is asked again as two halves, down to the one item that fails alone.
    */
   const many = <In, Out>(
     accessor: string,
     items: readonly In[],
     cap: number,
-    locate: (item: In) => string,
+    subjectOf: (item: In) => Subject,
     question: (run: readonly In[]) => readonly Out[],
-  ): Answer<Out>[] => {
-    const answers: Answer<Out>[] = [];
+  ): Out[] => {
+    const answers: Out[] = [];
     const settle = (run: readonly In[]): void => {
+      const [first] = run.map(subjectOf);
+      if (first === undefined) {
+        return;
+      }
+      near = isNode(first) ? first : near;
       try {
-        answers.push(
-          ...ask(
-            accessor,
-            () => run.map(locate),
-            () => question(run),
-          ),
+        const answered = ask(
+          accessor,
+          () => run.map((item) => place(subjectOf(item))),
+          () => question(run),
         );
-        return;
-      } catch (error: unknown) {
-        if (!panicked(error)) {
-          throw error;
+        if (answered.length !== run.length) {
+          throw productFault(
+            `got ${String(answered.length)} answers to ${String(run.length)} questions of ${accessor}`,
+          );
         }
+        answers.push(...answered);
+      } catch (error: unknown) {
+        if (!panicked(error) || run.length === 1) {
+          throw failed(error, accessor, first);
+        }
+        const half = Math.ceil(run.length / 2);
+        settle(run.slice(0, half));
+        settle(run.slice(half));
       }
-      const [only] = run;
-      if (run.length === 1 && only !== undefined) {
-        note(accessor, locate(only));
-        answers.push(UNANSWERED);
-        return;
-      }
-      const half = Math.ceil(run.length / 2);
-      settle(run.slice(0, half));
-      settle(run.slice(half));
     };
     for (let from = 0; from < items.length; from += cap) {
       settle(items.slice(from, from + cap));
@@ -443,378 +319,171 @@ export function queriesOf(
     return answers;
   };
 
+  /** {@link many} for a question that takes one item, a run's questions in one round trip. */
+  const each = <In, Out>(
+    accessor: string,
+    items: readonly In[],
+    cap: number,
+    subjectOf: (item: In) => Subject,
+    question: (item: In) => APIRequestGenerator<Out>,
+  ): Out[] => many(accessor, items, cap, subjectOf, (run) => batch(run.map(question)));
+
   return {
     symbolsAt: (nodes, cap = DEFAULT_BATCH_CAP) =>
-      sighted("getSymbolAtLocation", nodes, (asked) =>
-        many("getSymbolAtLocation", asked, cap, nodeLocation, (run) =>
-          checker.getSymbolAtLocation(run),
-        ),
-      ),
+      many("getSymbolAtLocation", nodes, cap, itself, (run) => checker.getSymbolAtLocation(run)),
     resolvedSymbol: (node) =>
-      blind("getResolvedSymbol", node)
-        ? UNANSWERED
-        : isIdentifier(node)
-          ? one(
-              "getResolvedSymbol",
-              () => nodeLocation(node),
-              () => checker.getResolvedSymbol(node),
-            )
-          : undefined,
+      isIdentifier(node)
+        ? one("getResolvedSymbol", node, () => checker.getResolvedSymbol(node))
+        : undefined,
     shorthandValue: (node) =>
-      blind("getShorthandAssignmentValueSymbol", node)
-        ? UNANSWERED
-        : one(
-            "getShorthandAssignmentValueSymbol",
-            () => nodeLocation(node),
-            () => checker.getShorthandAssignmentValueSymbol(node),
-          ),
+      one("getShorthandAssignmentValueSymbol", node, () =>
+        checker.getShorthandAssignmentValueSymbol(node),
+      ),
     immediateAliased: (symbol) =>
-      one(
-        "getImmediateAliasedSymbol",
-        () => symbolLocation(symbol),
-        () => checker.getImmediateAliasedSymbol(symbol),
-      ),
-    aliased: (symbol) =>
-      one(
-        "getAliasedSymbol",
-        () => symbolLocation(symbol),
-        () => checker.getAliasedSymbol(symbol),
-      ),
+      one("getImmediateAliasedSymbol", symbol, () => checker.getImmediateAliasedSymbol(symbol)),
+    aliased: (symbol) => one("getAliasedSymbol", symbol, () => checker.getAliasedSymbol(symbol)),
     resolveName: (name, meaning, location, excludeGlobals) =>
-      blind("resolveName", location)
-        ? UNANSWERED
-        : one(
-            "resolveName",
-            () => (location === undefined ? `name ${name}` : nodeLocation(location)),
-            () => checker.resolveName(name, meaning, location, excludeGlobals),
-          ),
+      one("resolveName", location ?? A_NAME, () =>
+        checker.resolveName(name, meaning, location, excludeGlobals),
+      ),
     exportsOfModule: (module) =>
-      ordered(
-        one(
-          "getExportsOfModule",
-          () => symbolLocation(module),
-          () => checker.getExportsOfModule(module),
-        ),
-        canonicalSymbols,
-      ),
+      canonicalSymbols(one("getExportsOfModule", module, () => checker.getExportsOfModule(module))),
     symbolsInScope: (node, meaning) =>
-      blind("getSymbolsInScope", node)
-        ? UNANSWERED
-        : ordered(
-            one(
-              "getSymbolsInScope",
-              () => nodeLocation(node),
-              () => checker.getSymbolsInScope(node, meaning),
-            ),
-            canonicalSymbols,
-          ),
-    membersOf: (symbol) =>
-      ordered(
-        one(
-          "getMembers",
-          () => symbolLocation(symbol),
-          () => symbol.getMembers(),
-        ),
-        canonicalTable,
+      canonicalSymbols(
+        one("getSymbolsInScope", node, () => checker.getSymbolsInScope(node, meaning)),
       ),
-    exportsOf: (symbol) =>
-      ordered(
-        one(
-          "getExports",
-          () => symbolLocation(symbol),
-          () => symbol.getExports(),
-        ),
-        canonicalTable,
-      ),
-    parentOf: (symbol) =>
-      one(
-        "getParent",
-        () => symbolLocation(symbol),
-        () => symbol.getParent(),
-      ),
+    membersOf: (symbol) => canonicalTable(one("getMembers", symbol, () => symbol.getMembers())),
+    exportsOf: (symbol) => canonicalTable(one("getExports", symbol, () => symbol.getExports())),
+    parentOf: (symbol) => one("getParent", symbol, () => symbol.getParent()),
     jsDocTags: (symbols, cap = DEFAULT_BATCH_CAP) =>
-      each(
-        "getJsDocTags",
-        symbols,
-        cap,
-        symbolLocation,
-        (symbol) => symbol.getJsDocTags.gen(checker),
-        (symbol) => symbol.getJsDocTags(checker),
-      ),
+      each("getJsDocTags", symbols, cap, itself, (symbol) => symbol.getJsDocTags.gen(checker)),
     typesAt: (nodes, cap = DEFAULT_BATCH_CAP) =>
-      sighted("getTypeAtLocation", nodes, (asked) =>
-        many("getTypeAtLocation", asked, cap, nodeLocation, (run) =>
-          checker.getTypeAtLocation(run),
-        ),
-      ),
-    typeAt: (node) =>
-      blind("getTypeAtLocation", node)
-        ? UNANSWERED
-        : one(
-            "getTypeAtLocation",
-            () => nodeLocation(node),
-            () => checker.getTypeAtLocation(node),
-          ),
+      many("getTypeAtLocation", nodes, cap, itself, (run) => checker.getTypeAtLocation(run)),
+    typeAt: (node) => one("getTypeAtLocation", node, () => checker.getTypeAtLocation(node)),
     typesOfSymbols: (symbols, cap = DEFAULT_BATCH_CAP) =>
-      many("getTypeOfSymbol", symbols, cap, symbolLocation, (run) => checker.getTypeOfSymbol(run)),
-    typeOfSymbol: (symbol) =>
-      one(
-        "getTypeOfSymbol",
-        () => symbolLocation(symbol),
-        () => checker.getTypeOfSymbol(symbol),
-      ),
+      many("getTypeOfSymbol", symbols, cap, itself, (run) => checker.getTypeOfSymbol(run)),
+    typeOfSymbol: (symbol) => one("getTypeOfSymbol", symbol, () => checker.getTypeOfSymbol(symbol)),
     declaredTypeOf: (symbol) =>
-      one(
-        "getDeclaredTypeOfSymbol",
-        () => symbolLocation(symbol),
-        () => checker.getDeclaredTypeOfSymbol(symbol),
-      ),
+      one("getDeclaredTypeOfSymbol", symbol, () => checker.getDeclaredTypeOfSymbol(symbol)),
     contextualTypes: (nodes, cap = DEFAULT_BATCH_CAP) =>
-      sighted("getContextualType", nodes, (asked) =>
-        each(
-          "getContextualType",
-          asked,
-          cap,
-          nodeLocation,
-          (node) => checker.getContextualType.gen(node),
-          (node) => checker.getContextualType(node),
-        ),
-      ),
+      each("getContextualType", nodes, cap, itself, (node) => checker.getContextualType.gen(node)),
     propertiesOf: (type) =>
-      ordered(
-        one(
-          "getPropertiesOfType",
-          () => typeLocation(type),
-          () => checker.getPropertiesOfType(type),
-        ),
-        canonicalSymbols,
-      ),
+      canonicalSymbols(one("getPropertiesOfType", type, () => checker.getPropertiesOfType(type))),
     indexInfosOf: (type) =>
-      one(
-        "getIndexInfosOfType",
-        () => typeLocation(type),
-        () => checker.getIndexInfosOfType(type),
-      ),
+      one("getIndexInfosOfType", type, () => checker.getIndexInfosOfType(type)),
     typeArguments: (type) =>
       type.isTypeReference()
-        ? one(
-            "getTypeArguments",
-            () => typeLocation(type),
-            () => checker.getTypeArguments(type),
-          )
+        ? one("getTypeArguments", type, () => checker.getTypeArguments(type))
         : [],
-    nonNullable: (type) =>
-      one(
-        "getNonNullableType",
-        () => typeLocation(type),
-        () => checker.getNonNullableType(type),
-      ),
-    isArray: (type) =>
-      one(
-        "isArrayType",
-        () => typeLocation(type),
-        () => checker.isArrayType(type),
-      ),
+    nonNullable: (type) => one("getNonNullableType", type, () => checker.getNonNullableType(type)),
+    isArray: (type) => one("isArrayType", type, () => checker.isArrayType(type)),
     assignableEach: (pairs, cap = DEFAULT_BATCH_CAP) =>
       each(
         "isTypeAssignableTo",
         pairs,
         cap,
-        (pair) => `${typeLocation(pair.source)} to ${typeLocation(pair.target)}`,
+        (pair) => pair.source,
         (pair) => checker.isTypeAssignableTo.gen(pair.source, pair.target),
-        (pair) => checker.isTypeAssignableTo(pair.source, pair.target),
       ),
-    baseTypes: (type) =>
-      type.isClassOrInterface()
-        ? ordered(
-            one(
-              "getBaseTypes",
-              () => typeLocation(type),
-              () => checker.getBaseTypes(type),
-            ),
-            (bases) =>
-              canonicalTypes(bases, (base) => {
-                const symbol = one(
-                  "getSymbol",
-                  () => typeLocation(base),
-                  () => base.getSymbol(),
-                );
-                return symbol === UNANSWERED ? undefined : symbol;
-              }),
-          )
-        : [],
+    baseTypes: (type) => {
+      const bases = type.isClassOrInterface()
+        ? one("getBaseTypes", type, () => checker.getBaseTypes(type))
+        : [];
+      return bases.length < 2
+        ? bases
+        : canonicalTypes(bases, (base) => one("getSymbol", base, () => base.getSymbol()));
+    },
     constituents: (type) =>
       type.isUnionType() || type.isIntersectionType()
-        ? one(
-            "getTypes",
-            () => typeLocation(type),
-            () => type.getTypes(),
-          )
+        ? one("getTypes", type, () => type.getTypes())
         : [type],
     targetOf: (type) =>
-      type.isTypeReference()
-        ? one(
-            "getTarget",
-            () => typeLocation(type),
-            () => type.getTarget(),
-          )
-        : type,
+      type.isTypeReference() ? one("getTarget", type, () => type.getTarget()) : type,
     constraintOf: (type) =>
-      type.isTypeParameter()
-        ? one(
-            "getConstraint",
-            () => typeLocation(type),
-            () => type.getConstraint(),
-          )
-        : undefined,
+      type.isTypeParameter() ? one("getConstraint", type, () => type.getConstraint()) : undefined,
     baseConstraintOf: (type) =>
-      one(
-        "getBaseConstraintOfType",
-        () => typeLocation(type),
-        () => checker.getBaseConstraintOfType(type),
-      ),
+      one("getBaseConstraintOfType", type, () => checker.getBaseConstraintOfType(type)),
     indexedAccessOf: (type) =>
       type.isIndexedAccessType()
-        ? one(
-            "getObjectType",
-            () => typeLocation(type),
-            () => ({ object: type.getObjectType(), index: type.getIndexType() }),
-          )
+        ? {
+            object: one("getObjectType", type, () => type.getObjectType()),
+            index: one("getIndexType", type, () => type.getIndexType()),
+          }
         : undefined,
     partsOf: (type) => {
       const parts = partQuestion(type);
       return parts === undefined
         ? []
-        : one(
-            "getParts",
-            () => typeLocation(type),
-            () => parts().filter((part) => part !== undefined),
-          );
+        : one("getParts", type, () => parts().filter((part) => part !== undefined));
     },
     signaturePartsOf: (signature) =>
-      one(
-        "getSignatureParts",
-        () => `signature ${String(signature.id)}`,
-        () => {
-          const self =
-            signature.thisParameter === undefined ? undefined : signature.getThisParameter();
-          return [
-            ...((signature.typeParameters ?? []).length === 0 ? [] : signature.getTypeParameters()),
-            self === undefined ? undefined : checker.getTypeOfSymbol(self),
-            checker.getTypePredicateOfSignature(signature)?.type,
-          ].filter((part) => part !== undefined);
-        },
-      ),
-    symbolOfType: (type) =>
-      one(
-        "getSymbol",
-        () => typeLocation(type),
-        () => type.getSymbol(),
-      ),
-    aliasSymbolOf: (type) =>
-      one(
-        "getAliasSymbol",
-        () => typeLocation(type),
-        () => type.getAliasSymbol(),
-      ),
+      one("getSignatureParts", A_SIGNATURE, () => {
+        const self =
+          signature.thisParameter === undefined ? undefined : signature.getThisParameter();
+        return [
+          ...((signature.typeParameters ?? []).length === 0 ? [] : signature.getTypeParameters()),
+          self === undefined ? undefined : checker.getTypeOfSymbol(self),
+          checker.getTypePredicateOfSignature(signature)?.type,
+        ].filter((part) => part !== undefined);
+      }),
+    symbolOfType: (type) => one("getSymbol", type, () => type.getSymbol()),
+    aliasSymbolOf: (type) => one("getAliasSymbol", type, () => type.getAliasSymbol()),
     aliasArgumentsOf: (type) =>
       // The type object reports whether the alias was given arguments, so a type without
       // them asks nothing.
       ((type as { readonly aliasTypeArguments?: readonly number[] }).aliasTypeArguments ?? [])
         .length === 0
         ? []
-        : one(
-            "getAliasTypeArguments",
-            () => typeLocation(type),
-            () => type.getAliasTypeArguments(),
-          ),
+        : one("getAliasTypeArguments", type, () => type.getAliasTypeArguments()),
     signaturesOf: (type, kind) =>
-      one(
-        "getSignaturesOfType",
-        () => typeLocation(type),
-        () => checker.getSignaturesOfType(type, kind),
-      ),
+      one("getSignaturesOfType", type, () => {
+        try {
+          return checker.getSignaturesOfType(type, kind);
+        } catch (error: unknown) {
+          // The server panics on a signature no file writes, such as the one it checks a
+          // decorator against (https://github.com/microsoft/TypeScript/issues/64863). No
+          // declaration gives such a type, so none is lost with it.
+          if (panicked(error) && type.getSymbol() === undefined) {
+            return [];
+          }
+          throw error;
+        }
+      }),
     resolvedSignature: (node) =>
-      blind("getResolvedSignature", node)
-        ? UNANSWERED
-        : one(
-            "getResolvedSignature",
-            () => nodeLocation(node),
-            () => checker.getResolvedSignature(node),
-          ),
+      one("getResolvedSignature", node, () => checker.getResolvedSignature(node)),
     resolvedSignatures: (nodes, cap = DEFAULT_BATCH_CAP) =>
-      sighted("getResolvedSignature", nodes, (asked) =>
-        each(
-          "getResolvedSignature",
-          asked,
-          cap,
-          nodeLocation,
-          (node) => checker.getResolvedSignature.gen(node),
-          (node) => checker.getResolvedSignature(node),
-        ),
+      each("getResolvedSignature", nodes, cap, itself, (node) =>
+        checker.getResolvedSignature.gen(node),
       ),
     parameterType: (signature, index) =>
-      one(
-        "getParameterType",
-        () => `signature ${String(signature.id)} parameter ${String(index)}`,
-        () => checker.getParameterType(signature, index),
-      ),
+      one("getParameterType", A_SIGNATURE, () => checker.getParameterType(signature, index)),
     genericOf: (signature) =>
       signature.target === undefined
         ? undefined
-        : one(
-            "getTarget",
-            () => `signature ${String(signature.id)}`,
-            () => signature.getTarget(),
-          ),
+        : one("getTarget", A_SIGNATURE, () => signature.getTarget()),
     typeAtPosition: (signature, index) =>
-      one(
-        "getTypeParameterAtPosition",
-        () => `signature ${String(signature.id)} position ${String(index)}`,
-        () => signature.getTypeParameterAtPosition(index),
+      one("getTypeParameterAtPosition", A_SIGNATURE, () =>
+        signature.getTypeParameterAtPosition(index),
       ),
     restTypeOf: (signature) =>
       signature.hasRestParameter
-        ? one(
-            "getTypeOfSymbol",
-            () => `signature ${String(signature.id)} rest parameter`,
-            () => {
-              const rest = signature.getParameters().at(-1);
-              return rest === undefined ? undefined : checker.getTypeOfSymbol(rest);
-            },
-          )
+        ? one("getTypeOfSymbol", A_SIGNATURE, () => {
+            const rest = signature.getParameters().at(-1);
+            return rest === undefined ? undefined : checker.getTypeOfSymbol(rest);
+          })
         : undefined,
     numberIndexOf: (type) =>
-      one(
-        "getIndexTypeOfType",
-        () => typeLocation(type),
-        () => checker.getIndexTypeOfType(type, IndexKind.Number),
-      ),
+      one("getIndexTypeOfType", type, () => checker.getIndexTypeOfType(type, IndexKind.Number)),
     propertyTypeOf: (type, name) =>
-      one(
-        "getTypeOfPropertyOfType",
-        () => `${typeLocation(type)} property ${name}`,
-        () => checker.getTypeOfPropertyOfType(type, name),
-      ),
+      one("getTypeOfPropertyOfType", type, () => checker.getTypeOfPropertyOfType(type, name)),
     signatureOf: (declaration) =>
-      blind("getSignatureFromDeclaration", declaration)
-        ? UNANSWERED
-        : one(
-            "getSignatureFromDeclaration",
-            () => nodeLocation(declaration),
-            () => checker.getSignatureFromDeclaration(declaration),
-          ),
+      one("getSignatureFromDeclaration", declaration, () =>
+        checker.getSignatureFromDeclaration(declaration),
+      ),
     returnTypeOf: (signature) =>
-      one(
-        "getReturnTypeOfSignature",
-        () => `signature ${String(signature.id)}`,
-        () => checker.getReturnTypeOfSignature(signature),
+      one("getReturnTypeOfSignature", A_SIGNATURE, () =>
+        checker.getReturnTypeOfSignature(signature),
       ),
-    typeToString: (type) =>
-      one(
-        "typeToString",
-        () => typeLocation(type),
-        () => checker.typeToString(type),
-      ),
+    typeToString: (type) => one("typeToString", type, () => checker.typeToString(type)),
   };
 }

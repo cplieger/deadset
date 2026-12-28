@@ -15,7 +15,6 @@ import { nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
 import type { Manifest, ManifestEntry } from "./manifest.ts";
 import { ancestors, dirnamePath, relativePath, resolvePath } from "../paths.ts";
 import { byPosition } from "../position.ts";
-import { UNANSWERED } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { sourceFilesOf, type SourceFiles } from "../source-files.ts";
 import { typeQueryAliases } from "../type-query-alias.ts";
@@ -116,13 +115,8 @@ export interface Roots {
    * test reference (tests.3), so only the run that counts test references reads these.
    */
   readonly reachedByTests: readonly Root[];
-  /**
-   * Every declaration of the project, where the checker left the module or export table
-   * of an entry or a published file unanswered, since which of them that file exports is
-   * unknown; otherwise each one an unanswered published type name may name. Beside them, each
-   * file of {@link heldScripts} and every declaration its export table names.
-   */
-  readonly unanswered: readonly string[];
+  /** Each file of {@link heldScripts} and every declaration its export table names. */
+  readonly commandHeld: readonly string[];
   /** Every manifest entry naming a file to import or run that reads back to no file of this project. */
   readonly unmappedEntries: readonly ManifestEntry[];
   /** Every package whose command strings, in what no command reader understands, name an own file no root enters with all it exports. */
@@ -557,11 +551,7 @@ export function rootSet<Brand>(
   );
   typeQueryRoots(files, held.declarations, add);
 
-  const {
-    tables: exportsOf,
-    named,
-    answered,
-  } = exportTables(project, held, [
+  const { tables: exportsOf, named } = exportTables(project, held, [
     ...entered.filter((entry) => entry.exports).map((entry) => entry.file),
     ...published,
     ...heldFiles,
@@ -598,14 +588,11 @@ export function rootSet<Brand>(
   }
   // The code loading an entry file may name any member of what its exports hold
   // (references-ts.43); an enum's members are no such names.
-  const reach =
-    handedOut.size > 0
-      ? reachedTypes(project, held, files.byPath, [...handedOut])
-      : { ids: [], guessed: [] };
+  const reach = handedOut.size > 0 ? reachedTypes(project, held, files.byPath, [...handedOut]) : [];
   const enumMembers = new Set(
     held.symbols.filter((one) => one.kind === "enum-member").map((one) => one.id),
   );
-  for (const id of reach.ids) {
+  for (const id of reach) {
     if (!handedOut.has(id) && !enumMembers.has(id)) {
       add(id, "entry-reach", "");
     }
@@ -621,8 +608,8 @@ export function rootSet<Brand>(
   const api =
     published.length > 0 || tagged.length > 0
       ? publishedAPI(project, published, exportsOf, held, files.byPath, tagged)
-      : { ids: [], guessed: [] };
-  for (const id of api.ids) {
+      : [];
+  for (const id of api) {
     add(id, "published-api", "");
   }
 
@@ -639,15 +626,12 @@ export function rootSet<Brand>(
       tested.map((id) => ({ id, kind: "test-reach", source: "" })),
       held,
     ),
-    unanswered: [
-      ...(answered ? [...api.guessed, ...reach.guessed] : held.symbols.map((symbol) => symbol.id)),
-      // A command runs a held file and may read any export of it, so the file, which reaches its
-      // top level, and its exports are held; a declaration neither reaches is still dead.
-      ...heldFiles.flatMap((file) => {
-        const id = fileIds.get(file.fileName);
-        return [...(id === undefined ? [] : [id]), ...(exportsOf.get(file.fileName) ?? [])];
-      }),
-    ],
+    // A command runs a held file and may read any export of it, so the file, which reaches its
+    // top level, and its exports are held; a declaration neither reaches is still dead.
+    commandHeld: heldFiles.flatMap((file) => {
+      const id = fileIds.get(file.fileName);
+      return [...(id === undefined ? [] : [id]), ...(exportsOf.get(file.fileName) ?? [])];
+    }),
     unmappedEntries,
     heldScripts,
   };
@@ -683,7 +667,7 @@ function testReach<Brand>(
   if (called.size === 0) {
     return [];
   }
-  return reachedTypes(project, held, files.byPath, [...called]).ids.filter((id) => !called.has(id));
+  return reachedTypes(project, held, files.byPath, [...called]).filter((id) => !called.has(id));
 }
 
 /**
@@ -692,7 +676,6 @@ function testReach<Brand>(
  * whose declaration is outside the project's own files names nothing here. One batch
  * resolves every file to its module and one request per module reads its export
  * table, star re-exports resolved into it. A file that is no module exports nothing.
- * `answered` is false where the checker left a table or a link of a chain unanswered.
  */
 function exportTables<Brand>(
   project: ProjectView<Brand>,
@@ -700,41 +683,28 @@ function exportTables<Brand>(
   wanted: readonly SourceFile[],
 ): {
   readonly tables: ReadonlyMap<string, readonly string[]>;
-  /** Per file whose table the checker answered, the declarations each export name reaches. */
+  /** Per module, the declarations each export name reaches. */
   readonly named: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>;
-  readonly answered: boolean;
 } {
   const unique = [...new Map(wanted.map((file) => [file.fileName, file])).values()];
   const tables = new Map<string, readonly string[]>();
   const named = new Map<string, Map<string, string[]>>();
-  let answered = true;
   if (unique.length === 0) {
-    return { tables, named, answered };
+    return { tables, named };
   }
   const modules = project.symbolsAt(unique.map((file) => project.handle(file)));
   const chains = aliasChains(project, held);
 
-  const topLevel = (file: SourceFile): readonly string[] => {
-    const fileId = held.declarations.get(nodeKey(file, file));
-    return held.symbols.filter((symbol) => symbol.parent === fileId).map((symbol) => symbol.id);
-  };
   unique.forEach((file, index) => {
     const module = modules[index];
     if (module === undefined) {
       tables.set(file.fileName, []);
       return;
     }
-    const table = module === UNANSWERED ? UNANSWERED : project.queries.exportsOfModule(module);
-    if (table === UNANSWERED) {
-      answered = false;
-      tables.set(file.fileName, topLevel(file));
-      return;
-    }
     const ids = new Set<string>();
     const byName = new Map<string, string[]>();
-    for (const exported of table) {
+    for (const exported of project.queries.exportsOfModule(module)) {
       for (const target of chains.chainOf(exported)) {
-        answered &&= !target.guessed;
         ids.add(target.id);
         byName.set(exported.name, [...(byName.get(exported.name) ?? []), target.id]);
       }
@@ -742,7 +712,7 @@ function exportTables<Brand>(
     tables.set(file.fileName, [...ids]);
     named.set(file.fileName, byName);
   });
-  return { tables, named, answered };
+  return { tables, named };
 }
 
 /**

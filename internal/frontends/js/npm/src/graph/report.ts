@@ -8,6 +8,7 @@ import type { RunAnalysis } from "../analysis.ts";
 import { displayName } from "../inventory.ts";
 import type { kindOf } from "../config.ts";
 import { dirnamePath, normalizePath, relativePath } from "../paths.ts";
+import { positionKey } from "../position.ts";
 import { bytewise } from "../text/compare.ts";
 import type { RecordValue } from "./frame.ts";
 
@@ -109,15 +110,22 @@ function notes(analysis: RunAnalysis, root: string): ReportRecord[] {
 }
 
 /**
- * Per configuration with questions the checker left unanswered, how many and how many
- * declarations an answer could have kept live.
+ * Per configuration in which the analysis left a question open, how many and how many
+ * declarations an answer could keep live: a manifest it cannot read, a package whose command
+ * strings may name a file, and each place a name may stand for whatever bears it.
  */
 function unanswered(analysis: RunAnalysis): ReportRecord[] {
   const held = analysis.input.run.held;
   const { run } = analysis;
   return run.projects.flatMap((project) => {
+    const configured = analysis.configured.find((one) => one.configuration === project.id);
+    const spelled = new Set(
+      (configured?.references ?? [])
+        .filter((one) => one.guessed === true)
+        .map((one) => positionKey(one.position)),
+    );
     const questions =
-      run.unanswered.filter((one) => one.configFile === project.configFile).length +
+      spelled.size +
       run.unread.filter((one) => one.kind === "manifest" && one.configFile === project.configFile)
         .length +
       run.heldScripts.filter((one) => one.configFile === project.configFile && one.files.length > 0)
@@ -125,8 +133,9 @@ function unanswered(analysis: RunAnalysis): ReportRecord[] {
     if (questions === 0) {
       return [];
     }
-    const symbols = analysis.configured.find((one) => one.configuration === project.id)?.symbols;
-    const declarations = new Set((symbols ?? []).map((one) => one.id).filter((id) => held.has(id)));
+    const declarations = new Set(
+      (configured?.symbols ?? []).map((one) => one.id).filter((id) => held.has(id)),
+    );
     return [
       {
         type: "report",

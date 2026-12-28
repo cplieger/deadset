@@ -7,7 +7,6 @@
 import { isClassDeclaration, isClassExpression, type Node } from "@typescript/native/ast";
 import type { Symbol as TSSymbol, SymbolFlags, Type } from "@typescript/native/sync";
 import { nodeKey, type Inventory, type InventorySymbol } from "./inventory.ts";
-import { must } from "./query.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -53,7 +52,7 @@ export function typesAt<Brand>(
   project: ProjectView<Brand>,
   nodes: readonly Node[],
 ): (Type | undefined)[] {
-  return project.queries.typesAt(nodes).map(must);
+  return project.queries.typesAt(nodes);
 }
 
 /**
@@ -68,9 +67,9 @@ function sideTypes<Brand>(
   if (side === "instance") {
     return typesAt(project, nodes);
   }
-  const symbols = project.symbolsAt(nodes.map((node) => project.handle(node))).map(must);
+  const symbols = project.symbolsAt(nodes.map((node) => project.handle(node)));
   const present = symbols.filter((symbol): symbol is TSSymbol => symbol !== undefined);
-  const types = project.queries.typesOfSymbols(present).map(must);
+  const types = project.queries.typesOfSymbols(present);
   let next = 0;
   return symbols.map((symbol) => (symbol === undefined ? undefined : types[next++]));
 }
@@ -101,7 +100,7 @@ export function classMembers<Brand>(
       return;
     }
     const found: ClassMember[] = [];
-    for (const property of must(project.queries.propertiesOf(type))) {
+    for (const property of project.queries.propertiesOf(type)) {
       for (const handle of canonicalDeclarations(property)) {
         if (!own.has(handle.path)) {
           continue;

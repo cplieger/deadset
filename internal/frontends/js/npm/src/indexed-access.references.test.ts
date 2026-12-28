@@ -7,7 +7,7 @@ import { discoverProjects } from "./load/discover.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { references } from "./references.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, type Engine } from "./session.ts";
+import { openEngine } from "./session.ts";
 import { runSession } from "../__test-helpers__/session.ts";
 
 const TSCONFIG = JSON.stringify({
@@ -17,45 +17,29 @@ const TSCONFIG = JSON.stringify({
 
 /**
  * The references to members the project `main` is the one file of makes, each as
- * `<from> -> <to>` by declaration name, while the checker panics on every question
- * through the accessor `unanswered`.
+ * `<from> -> <to>` by declaration name.
  */
-function referencesOf(main: string, unanswered?: string): readonly string[] {
+function referencesOf(main: string): readonly string[] {
   const root = writeProject({ "tsconfig.json": TSCONFIG, "main.ts": main });
   try {
     const host = nodeHost();
-    const opened = openEngine({ collectTiming: false });
-    let reading = false;
-    const engine: Engine = {
-      ...opened,
-      ask: (accessor, locations, question) => {
-        if (reading && accessor === unanswered) {
-          throw new Error(`panic: ${accessor}`);
-        }
-        return opened.ask(accessor, locations, question);
-      },
-    };
+    const engine = openEngine({ collectTiming: false });
     const configFiles = targetConfigFiles(discoverProjects(engine, host, scopeForDir(host, root)));
     const found = new Set<string>();
     runSession(engine, configFiles, (project) => {
       const held = inventory(project, host, root);
       const names = new Map(held.symbols.map((symbol) => [symbol.id, symbol.name]));
-      reading = true;
-      try {
-        const read = references(project, held, root, {
-          testFile: () => false,
-          directories: runDirectories(host, root, (fileName, text) =>
-            opened.parseSourceFile(fileName, text),
-          ),
-        });
-        for (const one of read.references) {
-          const to = names.get(one.to) ?? one.to;
-          if (to.includes(".")) {
-            found.add(`${names.get(one.from) ?? one.from} -> ${to}`);
-          }
+      const read = references(project, held, root, {
+        testFile: () => false,
+        directories: runDirectories(host, root, (fileName, text) =>
+          engine.parseSourceFile(fileName, text),
+        ),
+      });
+      for (const one of read.references) {
+        const to = names.get(one.to) ?? one.to;
+        if (to.includes(".")) {
+          found.add(`${names.get(one.from) ?? one.from} -> ${to}`);
         }
-      } finally {
-        reading = false;
       }
       return held;
     });
@@ -97,19 +81,5 @@ describe("the references an indexed access makes", () => {
         ].join("\n"),
       ),
     ).toEqual(expect.arrayContaining(["read -> Payload.a", "read -> Payload.b"]));
-  });
-
-  it("read a union the checker cannot split as one type", () => {
-    expect(
-      referencesOf(
-        [
-          "interface Left { shared: string; left: string }",
-          "interface Right { shared: string; right: string }",
-          'export const read: (Left | Right)["shared"] = "";',
-          "",
-        ].join("\n"),
-        "getTypes",
-      ),
-    ).toEqual(["read -> Left.shared", "read -> Right.shared"]);
   });
 });

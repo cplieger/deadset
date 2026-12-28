@@ -13,7 +13,6 @@ import {
 import { packageScope, packageTypeIsModule } from "../load/package-scope.ts";
 import { relativePath } from "../paths.ts";
 import { renderPosition } from "../position.ts";
-import { isAnswered, UNANSWERED } from "../query.ts";
 import type { Handle, ProjectView } from "../session.ts";
 import { declarationOf } from "../entries/static-module.ts";
 import { commonJS, type Resolved } from "./commonjs.ts";
@@ -98,19 +97,6 @@ function readTables<Brand>(
       symbolOf.set(node, symbol);
     }
   });
-  // A scope or a container whose symbol or table went unanswered keeps what its syntax
-  // declares, and everything under it is recorded unanswered.
-  scopes.forEach((scope, index) => {
-    if (resolved[index] === UNANSWERED) {
-      into.unanswered(scope.owner);
-    }
-  });
-  named.forEach((container, index) => {
-    if (resolved[scopes.length + index] === UNANSWERED) {
-      into.unanswered(container.owner);
-    }
-  });
-
   let exportTables = 0;
   for (const scope of scopes) {
     const symbol = symbolOf.get(scope.nameNode);
@@ -118,12 +104,7 @@ function readTables<Brand>(
       continue;
     }
     exportTables += 1;
-    const table = project.queries.exportsOf(symbol);
-    if (!isAnswered(table)) {
-      into.unanswered(scope.owner);
-      continue;
-    }
-    for (const [, exported] of table) {
+    for (const [, exported] of project.queries.exportsOf(symbol)) {
       for (const declaration of canonicalDeclarations(exported)) {
         const held = project.declarationAt(declaration);
         const record = held === undefined ? undefined : into.recordAt(held.node);
@@ -168,21 +149,11 @@ function readTables<Brand>(
     if (symbol !== undefined) {
       if (!isEnum) {
         memberTables += 1;
-        const table = project.queries.membersOf(symbol);
-        if (isAnswered(table)) {
-          readTable(container, table, seen, false);
-        } else {
-          into.unanswered(container.owner);
-        }
+        readTable(container, project.queries.membersOf(symbol), seen, false);
       }
       if (isEnum || isClass) {
         memberTables += 1;
-        const table = project.queries.exportsOf(symbol);
-        if (isAnswered(table)) {
-          readTable(container, table, seen, isClass);
-        } else {
-          into.unanswered(container.owner);
-        }
+        readTable(container, project.queries.exportsOf(symbol), seen, isClass);
       }
     }
     // A member whose key is computed is bound to the container's type later than the

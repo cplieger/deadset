@@ -10,15 +10,15 @@ import { partialNotes } from "./partial.ts";
 import { relativePath } from "./paths.ts";
 
 /**
- * Every diagnostic line of `run`, each without a prefix: the configurations dropped and the
- * questions left unanswered, the configurations whose component files or libraries were not
+ * Every diagnostic line of `run`, each without a prefix: the configurations dropped, the
+ * configurations whose component files or libraries were not
  * read, the inputs that could not be read, and the component start tags no block was read
  * for. `targetRoot` is absolute, and every path is named below it.
  */
 export function diagnostics(run: RunAnalysis["run"], targetRoot: string): readonly string[] {
   const below = (path: string): string => relativePath(targetRoot, path) ?? path;
   return [
-    ...partialNotes({ notBuilt: run.notBuilt, unanswered: run.unanswered, targetRoot }),
+    ...partialNotes(run.notBuilt),
     ...run.componentsUnread.map(
       ({ configFile, reason }) =>
         `${below(configFile)}: its component files are not read: ${reason}`,

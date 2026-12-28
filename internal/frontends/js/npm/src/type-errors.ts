@@ -11,10 +11,9 @@ import {
   type PropertyAccessExpression,
   type SourceFile,
 } from "@typescript/native/ast";
-import type { Symbol as TSSymbol, Type } from "@typescript/native/sync";
+import type { Type } from "@typescript/native/sync";
 import { nodeKey, type Inventory } from "./inventory.ts";
 import { relativePath } from "./paths.ts";
-import { isAnswered } from "./query.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -138,17 +137,15 @@ export function skippedRoots<Brand>(
     return [...kept];
   }
   const names = project.symbolsAt(selections.map((node) => project.handle(node.name)));
-  // A name the checker did not answer for may have named any member, as an unresolved one may.
-  const operands = selections.flatMap((node, at) => {
-    const name = names[at];
-    return name === undefined || !isAnswered(name) ? [node.expression] : [];
-  });
+  // A name the checker resolves to nothing may have named any member.
+  const operands = selections.flatMap((node, at) =>
+    names[at] === undefined ? [node.expression] : [],
+  );
   const own = project.ownPaths();
   const keepMembers = (type: Type): void => {
     const parts = type.isUnionType() ? project.queries.constituents(type) : [type];
-    for (const part of isAnswered(parts) ? parts : []) {
-      const properties = project.queries.propertiesOf(part);
-      for (const property of isAnswered(properties) ? properties : ([] as TSSymbol[])) {
+    for (const part of parts) {
+      for (const property of project.queries.propertiesOf(part)) {
         for (const handle of canonicalDeclarations(property)) {
           const node = own.has(handle.path) ? project.declarationAt(handle)?.node : undefined;
           const id =
@@ -163,7 +160,7 @@ export function skippedRoots<Brand>(
     }
   };
   for (const type of project.queries.typesAt(operands)) {
-    if (type !== undefined && isAnswered(type)) {
+    if (type !== undefined) {
       keepMembers(type);
     }
   }

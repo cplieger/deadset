@@ -10,7 +10,6 @@
 
 import { isSpreadElement, type Expression } from "@typescript/native/ast";
 import { ElementFlags, type Signature, type Type } from "@typescript/native/sync";
-import { must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 
 /** The places one argument fills. */
@@ -55,7 +54,7 @@ export interface Layout {
 
 /** The element flags of a tuple type; none for another type. */
 function elementFlags<Brand>(project: ProjectView<Brand>, type: Type): readonly ElementFlags[] {
-  const target = type.isTupleType() ? must(project.queries.targetOf(type)) : undefined;
+  const target = type.isTupleType() ? project.queries.targetOf(type) : undefined;
   return target?.isTupleTypeTarget() === true ? target.elementFlags : [];
 }
 
@@ -75,16 +74,16 @@ function spread<Brand>(
   if (type.isTupleType()) {
     const flags = elementFlags(project, type);
     return {
-      types: must(queries.typeArguments(type)).slice(0, flags.length),
+      types: queries.typeArguments(type).slice(0, flags.length),
       fixed: flags.every((flag) => (flag & ElementFlags.Required) !== 0),
       least: flags.filter((flag) => (flag & ElementFlags.Required) !== 0).length,
     };
   }
-  if (must(queries.isArray(type))) {
-    return { types: must(queries.typeArguments(type)), fixed: false, least: 0 };
+  if (queries.isArray(type)) {
+    return { types: queries.typeArguments(type), fixed: false, least: 0 };
   }
   // Another iterable's elements are read off its type arguments, as `Set<T>` holds `T`.
-  return { types: [type, ...must(queries.typeArguments(type))], fixed: false, least: 0 };
+  return { types: [type, ...queries.typeArguments(type)], fixed: false, least: 0 };
 }
 
 /** The element types of a tuple of `count` required elements; none for another type. */
@@ -138,12 +137,12 @@ export function spansOf<Brand>(
 export function layoutOf<Brand>(project: ProjectView<Brand>, signature: Signature): Layout {
   const { queries } = project;
   const fixed = signature.parameters.length;
-  const rest = must(queries.restTypeOf(signature));
+  const rest = queries.restTypeOf(signature);
   if (rest === undefined) {
     return { count: fixed, repeats: false };
   }
-  const length = must(queries.propertyTypeOf(rest, "length"));
-  const lengths = length === undefined ? [] : must(queries.constituents(length));
+  const length = queries.propertyTypeOf(rest, "length");
+  const lengths = length === undefined ? [] : queries.constituents(length);
   const bounds = lengths.flatMap((one) => (one.isNumberLiteralType() ? [one.value] : []));
   if (bounds.length > 0 && bounds.length === lengths.length) {
     return { count: fixed - 1 + Math.max(...bounds), repeats: false };

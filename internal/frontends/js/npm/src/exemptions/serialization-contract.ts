@@ -105,7 +105,6 @@ import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { heldName, nodeKey, type Inventory } from "../inventory.ts";
 import { renderPosition, type Position } from "../position.ts";
 import { keyName } from "../property-keys.ts";
-import { must, Unanswerable } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { erasedStores, type ErasedStores } from "./erased-stores.ts";
 import type { CallSite, ParameterSite, ProjectSites } from "./sites.ts";
@@ -162,9 +161,9 @@ function primitive<Brand>(project: ProjectView<Brand>, types: readonly Type[]): 
   return (
     types.length > 0 &&
     types.every((type) =>
-      must(project.queries.constituents(type)).every(
-        (part) => (part.flags & (TypeFlags.Primitive | TypeFlags.Never)) !== 0,
-      ),
+      project.queries
+        .constituents(type)
+        .every((part) => (part.flags & (TypeFlags.Primitive | TypeFlags.Never)) !== 0),
     )
   );
 }
@@ -202,9 +201,9 @@ function keepsNoName<Brand>(project: ProjectView<Brand>, type: Type): boolean {
   if ((type.flags & TypeFlags.Object) === 0) {
     return false;
   }
-  return must(project.queries.indexInfosOf(type)).some(
-    (info) => (info.keyType.flags & TypeFlags.String) !== 0,
-  );
+  return project.queries
+    .indexInfosOf(type)
+    .some((info) => (info.keyType.flags & TypeFlags.String) !== 0);
 }
 
 /**
@@ -230,18 +229,15 @@ function erasedParameters<Brand>(
       return keepsNoName(project, type);
     }
     const element =
-      (type.flags & TypeFlags.Instantiable) === 0
-        ? must(project.queries.numberIndexOf(type))
-        : undefined;
+      (type.flags & TypeFlags.Instantiable) === 0 ? project.queries.numberIndexOf(type) : undefined;
     return (
       element !== undefined &&
-      must(project.queries.constituents(element)).some((part) => keepsNoName(project, part))
+      project.queries.constituents(element).some((part) => keepsNoName(project, part))
     );
   });
   const bySymbol = new Map<number, ParameterSite>();
   project
     .symbolsAt(erased.map((parameter) => project.handle(parameter.name)))
-    .map(must)
     .forEach((symbol, index) => {
       const parameter = erased[index];
       if (symbol !== undefined && parameter !== undefined) {
@@ -256,8 +252,8 @@ function erasedParameters<Brand>(
  * none where it has no rest or the type no number index.
  */
 function restElementOf<Brand>(project: ProjectView<Brand>, signature: Signature): Type | undefined {
-  const rest = must(project.queries.restTypeOf(signature));
-  return rest === undefined ? undefined : must(project.queries.numberIndexOf(rest));
+  const rest = project.queries.restTypeOf(signature);
+  return rest === undefined ? undefined : project.queries.numberIndexOf(rest);
 }
 
 /** Whether one node is a function, whose body runs only where something calls it. */
@@ -353,13 +349,12 @@ function enumeratedParameters<Brand>(
     };
     fn.forEachChild(visit);
   }
-  const symbols = project.symbolsAt(asked.map((one) => project.handle(one.node))).map(must);
+  const symbols = project.symbolsAt(asked.map((one) => project.handle(one.node)));
   const objects = asked.flatMap((one) => (one.object === undefined ? [] : [one.object]));
   const own = project.ownPaths();
   const standard = new Set(
     project
       .symbolsAt(objects.map((node) => project.handle(node)))
-      .map(must)
       .flatMap((symbol, at) =>
         symbol?.declarations.every((handle) => !own.has(handle.path)) === true ? [objects[at]] : [],
       ),
@@ -397,11 +392,11 @@ function handedOn<Brand>(
       ),
   );
   const plain = candidates.filter((one) => !one.value.shorthand);
-  const resolved = project.symbolsAt(plain.map((one) => project.handle(one.value.name))).map(must);
+  const resolved = project.symbolsAt(plain.map((one) => project.handle(one.value.name)));
   const symbolOf = new Map(plain.map((one, index) => [one, resolved[index]]));
   return candidates.flatMap((one) => {
     const symbol = one.value.shorthand
-      ? must(project.shorthandValueAt(project.handle(one.value.name)))
+      ? project.shorthandValueAt(project.handle(one.value.name))
       : symbolOf.get(one);
     const parameter = symbol === undefined ? undefined : erased.get(symbol.id);
     return parameter === undefined ? [] : [{ parameter, site: one.site, argument: one.argument }];
@@ -458,15 +453,15 @@ function implementedOwners<Brand>(
     const pending = typesAt(project, naming).filter((type) => type !== undefined);
     const seen = new Set<number>();
     for (let type = pending.pop(); type !== undefined; type = pending.pop()) {
-      for (const part of must(queries.constituents(type))) {
-        const target = must(queries.targetOf(part));
+      for (const part of queries.constituents(type)) {
+        const target = queries.targetOf(part);
         if (!seen.has(target.id)) {
           seen.add(target.id);
-          const symbol = must(queries.symbolOfType(target));
+          const symbol = queries.symbolOfType(target);
           if (symbol !== undefined) {
             found.add(symbol.id);
           }
-          pending.push(...must(queries.baseTypes(target)));
+          pending.push(...queries.baseTypes(target));
         }
       }
     }
@@ -544,7 +539,7 @@ function destinations<Brand>(
       if (!settled || !(isInterfaceDeclaration(node.parent) || isTypeLiteralNode(node.parent))) {
         return true;
       }
-      const owner = must(queries.parentOf(target));
+      const owner = queries.parentOf(target);
       return owner === undefined || !implemented().has(owner.id);
     });
   /**
@@ -594,14 +589,14 @@ function destinations<Brand>(
       return false;
     }
     const inner_ = [
-      ...(type.isUnionType() || type.isIntersectionType() ? must(queries.constituents(type)) : []),
-      ...must(queries.typeArguments(type)),
-      ...must(queries.signaturesOf(type, SignatureKind.Call)).flatMap((signature) => [
-        ...signature.parameters.map((_parameter, at) =>
-          must(queries.typeAtPosition(signature, at)),
-        ),
-        ...[must(queries.returnTypeOf(signature))].filter((one) => one !== undefined),
-      ]),
+      ...(type.isUnionType() || type.isIntersectionType() ? queries.constituents(type) : []),
+      ...queries.typeArguments(type),
+      ...queries
+        .signaturesOf(type, SignatureKind.Call)
+        .flatMap((signature) => [
+          ...signature.parameters.map((_parameter, at) => queries.typeAtPosition(signature, at)),
+          ...[queries.returnTypeOf(signature)].filter((one) => one !== undefined),
+        ]),
     ];
     return inner_.some((one) => mentions(one, parameter, depth + 1));
   };
@@ -621,7 +616,7 @@ function destinations<Brand>(
       // mapped type the checker infers a copy without the class's non-public members, so a
       // place that meets one hands nothing back, and a walk cut short keeps nothing.
       const erasedConstraint = (generic: Type): boolean => {
-        const constraint = must(queries.baseConstraintOf(generic));
+        const constraint = queries.baseConstraintOf(generic);
         return constraint === undefined || (constraint.flags & ERASED) !== 0;
       };
       const handsBack = (parameters: readonly Type[], result: Type | undefined): boolean =>
@@ -645,23 +640,23 @@ function destinations<Brand>(
         if (declared === undefined) {
           return false;
         }
-        const result = must(queries.returnTypeOf(declared));
+        const result = queries.returnTypeOf(declared);
         if (!placed.rest) {
-          const parameter = must(queries.parameterType(declared, placed.place));
-          return (parameter === undefined ? [] : must(queries.constituents(parameter))).some(
-            (part) => keepsNothing(part, result),
+          const parameter = queries.parameterType(declared, placed.place);
+          return (parameter === undefined ? [] : queries.constituents(parameter)).some((part) =>
+            keepsNothing(part, result),
           );
         }
-        const rest = must(queries.restTypeOf(declared));
+        const rest = queries.restTypeOf(declared);
         const element = restElementOf(project, declared);
         if (rest?.isTypeParameter() === true && handsBack([rest], result)) {
           return false;
         }
         return (
           element === undefined ||
-          must(queries.constituents(element)).some(
-            (part) => (part.flags & ERASED) !== 0 || keepsNothing(part, result),
-          )
+          queries
+            .constituents(element)
+            .some((part) => (part.flags & ERASED) !== 0 || keepsNothing(part, result))
         );
       };
       const found = new Set<string>();
@@ -689,7 +684,7 @@ function destinations<Brand>(
             ? undefined
             : rest
               ? restElementOf(project, one.signature)
-              : must(queries.parameterType(one.signature, place));
+              : queries.parameterType(one.signature, place);
           if (
             (rest && !own && parameter === undefined) ||
             (parameter !== undefined && (parameter.flags & ERASED) !== 0) ||
@@ -789,9 +784,9 @@ function destinations<Brand>(
       return target !== undefined && outside(target, true, calledDeclarations(node, target));
     }
     const name = nameOf(node.expression);
-    let [symbol] = name === undefined ? [] : project.symbolsAt([project.handle(name)]).map(must);
+    let [symbol] = name === undefined ? [] : project.symbolsAt([project.handle(name)]);
     if (symbol !== undefined && (symbol.flags & SymbolFlags.Alias) !== 0) {
-      symbol = must(queries.aliased(symbol));
+      symbol = queries.aliased(symbol);
     }
     return symbol !== undefined && outside(symbol, true);
   };
@@ -964,12 +959,12 @@ function widenedValues<Brand>(
       ? []
       : [{ flow, type }];
   });
-  const positions = queries.contextualTypes(carrying.map((one) => one.flow.value)).map(must);
+  const positions = queries.contextualTypes(carrying.map((one) => one.flow.value));
   const constituents = new Map<number, readonly Type[]>();
   const partsOf = (type: Type): readonly Type[] => {
     let known = constituents.get(type.id);
     if (known === undefined) {
-      known = type.isUnionType() ? must(queries.constituents(type)) : [type];
+      known = type.isUnionType() ? queries.constituents(type) : [type];
       constituents.set(type.id, known);
     }
     return known;
@@ -978,9 +973,9 @@ function widenedValues<Brand>(
   const resultsOf = (type: Type): readonly Type[] => {
     let known = results.get(type.id);
     if (known === undefined) {
-      known = must(queries.signaturesOf(type, SignatureKind.Call)).flatMap(
-        (signature) => must(queries.returnTypeOf(signature)) ?? [],
-      );
+      known = queries
+        .signaturesOf(type, SignatureKind.Call)
+        .flatMap((signature) => queries.returnTypeOf(signature) ?? []);
       results.set(type.id, known);
     }
     return known;
@@ -989,7 +984,7 @@ function widenedValues<Brand>(
   const typeArgumentsOf = (type: Type): readonly Type[] => {
     let known = argumentsOf.get(type.id);
     if (known === undefined) {
-      known = must(queries.typeArguments(type));
+      known = queries.typeArguments(type);
       argumentsOf.set(type.id, known);
     }
     return known;
@@ -1293,9 +1288,9 @@ function functionCalls<Brand>(
               (one) => isPropertyAccessExpression(one.parent) && one.parent.name === one,
             )
           : (() => {
-              const symbols = project
-                .symbolsAt([self_, ...references].map((one) => project.handle(one)))
-                .map(must);
+              const symbols = project.symbolsAt(
+                [self_, ...references].map((one) => project.handle(one)),
+              );
               const [self] = symbols;
               return references.filter((_one, at) => {
                 const symbol = symbols[at + 1];
@@ -1796,7 +1791,7 @@ function inflowReader<Brand>(
       }
     });
     const plain = named.filter((one) => !one.shorthand);
-    const resolved = project.symbolsAt(plain.map((one) => project.handle(one.value))).map(must);
+    const resolved = project.symbolsAt(plain.map((one) => project.handle(one.value)));
     const symbolOf = new Map(plain.map((one, at) => [one, resolved[at]]));
     for (const one of named) {
       const vertex = vertices[one.at];
@@ -1817,10 +1812,10 @@ function inflowReader<Brand>(
         join(info, vertex.inside ? reach.heldBy(type) : stored, !stored.concrete);
       }
       let symbol = one.shorthand
-        ? must(project.shorthandValueAt(project.handle(one.value.parent)))
+        ? project.shorthandValueAt(project.handle(one.value.parent))
         : symbolOf.get(one);
       if (symbol !== undefined && (symbol.flags & SymbolFlags.Alias) !== 0) {
-        symbol = must(queries.aliased(symbol));
+        symbol = queries.aliased(symbol);
       }
       for (const handle of canonicalDeclarations(symbol)) {
         let node = project.declarationAt(handle)?.node;
@@ -2025,18 +2020,18 @@ function parameterBinder<Brand>(
   const argumentsOf = (type: Type, target: Type, index: number): readonly Type[] => {
     const found: Type[] = [];
     const met = new Set<number>();
-    const queue = [...must(queries.constituents(type))];
+    const queue = [...queries.constituents(type)];
     for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
       if (met.has(next.id) || !next.isObjectType()) {
         continue;
       }
       met.add(next.id);
-      const generic = must(queries.targetOf(next));
-      const given = must(queries.typeArguments(next))[index];
+      const generic = queries.targetOf(next);
+      const given = queries.typeArguments(next)[index];
       if (generic.id === target.id && given !== undefined) {
         found.push(given);
       } else {
-        queue.push(...must(queries.baseTypes(generic)));
+        queue.push(...queries.baseTypes(generic));
       }
     }
     return found;
@@ -2050,7 +2045,7 @@ function parameterBinder<Brand>(
         continue;
       }
       seen.add(key);
-      const symbol = must(queries.symbolOfType(parameter));
+      const symbol = queries.symbolOfType(parameter);
       const [handle] = canonicalDeclarations(symbol);
       const declaration = handle === undefined ? undefined : project.declarationAt(handle)?.node;
       const owner = declaration?.parent;
@@ -2113,7 +2108,7 @@ function parameterBinder<Brand>(
             isFunctionLikeDeclaration(member) ? calls.of(member) : [],
           )
         : calls.of(owner);
-      const ownSignature = isClass ? undefined : must(queries.signatureOf(owner));
+      const ownSignature = isClass ? undefined : queries.signatureOf(owner);
       const dispatched = (one: Binding): boolean =>
         !isClass && ((one.declared ?? one.signature).typeParameters ?? []).length <= index;
       // A method's written type arguments are its own, never its class's.
@@ -2157,7 +2152,7 @@ function parameterBinder<Brand>(
             const types = placed.uncovered
               ? []
               : [
-                  must(queries.parameterType(declared, placed.place)),
+                  queries.parameterType(declared, placed.place),
                   ...(placed.rest ? [restElementOf(project, declared)] : []),
                 ].filter((type) => type !== undefined);
             const argument = args[placed.argument];
@@ -2221,7 +2216,7 @@ function parameterBinder<Brand>(
       const slot =
         target === undefined
           ? -1
-          : must(queries.typeArguments(target)).findIndex((one) => one.id === parameter.id);
+          : queries.typeArguments(target).findIndex((one) => one.id === parameter.id);
       if (target === undefined || slot < 0) {
         continue;
       }
@@ -2280,24 +2275,24 @@ function bound<Brand>(
     one === undefined || given === undefined ? [] : bound(project, one, given, parameter, seen);
   // A place of a rest the parameter types is declared as an indexed access over it, and
   // what the call passes there is one element of the type it binds.
-  if (must(queries.indexedAccessOf(declared))?.object.id === parameter) {
+  if (queries.indexedAccessOf(declared)?.object.id === parameter) {
     return [instantiated];
   }
   if (declared.isUnionType()) {
-    const parts = must(queries.constituents(declared));
+    const parts = queries.constituents(declared);
     if (parts.some((part) => part.id === parameter)) {
       const kept = new Set(parts.map((part) => part.id));
       const given = instantiated.isUnionType()
-        ? must(queries.constituents(instantiated))
+        ? queries.constituents(instantiated)
         : [instantiated];
       return given.filter((part) => !kept.has(part.id));
     }
   }
   if (declared.isIntersectionType()) {
-    return must(queries.constituents(declared)).flatMap((part) => deeper(part, instantiated));
+    return queries.constituents(declared).flatMap((part) => deeper(part, instantiated));
   }
-  const declaredArguments = must(queries.typeArguments(declared));
-  const givenArguments = must(queries.typeArguments(instantiated));
+  const declaredArguments = queries.typeArguments(declared);
+  const givenArguments = queries.typeArguments(instantiated);
   const found =
     declaredArguments.length !== givenArguments.length
       ? []
@@ -2305,28 +2300,25 @@ function bound<Brand>(
   if (!declared.isObjectType() || !instantiated.isObjectType() || declaredArguments.length > 0) {
     return found;
   }
-  const [signature] = must(queries.signaturesOf(declared, SignatureKind.Call));
-  const [instance] = must(queries.signaturesOf(instantiated, SignatureKind.Call));
+  const [signature] = queries.signaturesOf(declared, SignatureKind.Call);
+  const [instance] = queries.signaturesOf(instantiated, SignatureKind.Call);
   if (signature !== undefined && instance !== undefined) {
     found.push(
-      ...deeper(must(queries.returnTypeOf(signature)), must(queries.returnTypeOf(instance))),
+      ...deeper(queries.returnTypeOf(signature), queries.returnTypeOf(instance)),
       ...signature.parameters.flatMap((_one, at) =>
         at < instance.parameters.length
-          ? deeper(
-              must(queries.typeAtPosition(signature, at)),
-              must(queries.typeAtPosition(instance, at)),
-            )
+          ? deeper(queries.typeAtPosition(signature, at), queries.typeAtPosition(instance, at))
           : [],
       ),
     );
   }
-  const properties = must(queries.propertiesOf(declared));
-  const types = queries.typesOfSymbols(properties).map(must);
+  const properties = queries.propertiesOf(declared);
+  const types = queries.typesOfSymbols(properties);
   // The checker finds no private member by name, and a string key of its text is another member.
   properties.forEach((property, at) => {
     const key = keyName(property);
     if (key !== undefined) {
-      found.push(...deeper(types[at], must(queries.propertyTypeOf(instantiated, key))));
+      found.push(...deeper(types[at], queries.propertyTypeOf(instantiated, key)));
     }
   });
   return found;
@@ -2423,12 +2415,12 @@ function callBindings<Brand>(
     if (resolved === undefined) {
       return [];
     }
-    const declared = must(queries.genericOf(resolved));
+    const declared = queries.genericOf(resolved);
     const placed = once(() => placesIn(spans(call), layout(resolved)));
     return [{ call, signature: resolved, declared, placed, written: call.typeArguments }];
   };
   const indirect = (call: CallExpression, callee: Type | undefined): readonly Binding[] =>
-    (callee === undefined ? [] : must(queries.signaturesOf(callee, SignatureKind.Call))).map(
+    (callee === undefined ? [] : queries.signaturesOf(callee, SignatureKind.Call)).map(
       (signature) => {
         const placed = once(() => placesIn(spans(call), layout(signature)));
         return { call, signature, declared: signature, placed, written: undefined };
@@ -2439,8 +2431,8 @@ function callBindings<Brand>(
     if (bound === undefined) {
       const invoked = invocation(call);
       bound = invoked.indirect
-        ? indirect(call, must(queries.typeAt(invoked.callee)))
-        : direct(call, must(queries.resolvedSignature(call)));
+        ? indirect(call, queries.typeAt(invoked.callee))
+        : direct(call, queries.resolvedSignature(call));
       known.set(call, bound);
     }
     return bound;
@@ -2448,15 +2440,12 @@ function callBindings<Brand>(
   const all = (calls: readonly CallExpression[]): readonly Binding[] => {
     const asked = calls.filter((call) => !known.has(call));
     const plain = asked.filter((call) => !invocation(call).indirect);
-    queries
-      .resolvedSignatures(plain)
-      .map(must)
-      .forEach((resolved, at) => {
-        const call = plain[at];
-        if (call !== undefined) {
-          known.set(call, direct(call, resolved));
-        }
-      });
+    queries.resolvedSignatures(plain).forEach((resolved, at) => {
+      const call = plain[at];
+      if (call !== undefined) {
+        known.set(call, direct(call, resolved));
+      }
+    });
     const through = asked.filter((call) => invocation(call).indirect);
     const callees = typesAt(
       project,
@@ -2621,8 +2610,6 @@ export interface Decoded {
   readonly parsed: readonly string[];
   /** Those a spread or `Object.assign` copies from a value whose type has a member of the name. */
   readonly copied: readonly string[];
-  /** Every data member of the project, where the checker left a question unanswered. */
-  readonly unanswered: readonly string[];
 }
 
 /**
@@ -2631,7 +2618,7 @@ export interface Decoded {
  * untyped as its own type parameter, fills what a type parameter no parameter names binds
  * where the awaited result holds it in data members, not only naming it as a store's
  * methods do: no argument hands the value over, so it is filled out of sight and may be
- * read. Where the checker leaves a question unanswered, every data member is `unanswered`.
+ * read.
  */
 export function decodedMembers<Brand>(
   project: ProjectView<Brand>,
@@ -2639,29 +2626,6 @@ export function decodedMembers<Brand>(
   files: readonly SourceFile[],
   consumers: readonly string[],
 ): Decoded {
-  try {
-    return { ...decodedOf(project, held, files, consumers), unanswered: [] };
-  } catch (error: unknown) {
-    if (!(error instanceof Unanswerable)) {
-      throw error;
-    }
-    return {
-      filled: [],
-      parsed: [],
-      copied: [],
-      unanswered: held.symbols
-        .filter((symbol) => symbol.kind === "class-member" || symbol.kind === "type-member")
-        .map((symbol) => symbol.id),
-    };
-  }
-}
-
-function decodedOf<Brand>(
-  project: ProjectView<Brand>,
-  held: Inventory,
-  files: readonly SourceFile[],
-  consumers: readonly string[],
-): Omit<Decoded, "unanswered"> {
   const { queries } = project;
   const own = project.ownPaths();
   const inAnalysis = (path: string): boolean =>
@@ -2696,10 +2660,9 @@ function decodedOf<Brand>(
   // client of what made the value, and fills what that parameter binds as an outside one does.
   const clients = new Set(read.made.flatMap((type) => (type.isTypeParameter() ? [type.id] : [])));
   const filled: { readonly carried: Type; readonly types: readonly Type[] }[] = [];
-  const resolved = queries.resolvedSignatures(calls).map(must);
+  const resolved = queries.resolvedSignatures(calls);
   for (const signature of resolved) {
-    const declared =
-      signature?.target === undefined ? undefined : must(queries.genericOf(signature));
+    const declared = signature?.target === undefined ? undefined : queries.genericOf(signature);
     const declaration = declared?.declaration;
     const generic = declared?.typeParameters ?? [];
     if (signature === undefined || declared === undefined || generic.length === 0) {
@@ -2714,14 +2677,14 @@ function decodedOf<Brand>(
     ) {
       continue;
     }
-    const result = must(queries.returnTypeOf(declared));
-    const given = must(queries.returnTypeOf(signature));
+    const result = queries.returnTypeOf(declared);
+    const given = queries.returnTypeOf(signature);
     if (result === undefined || given === undefined) {
       continue;
     }
     const passed = new Set(
       declared.parameters.flatMap((_parameter, at) => {
-        const type = must(queries.parameterType(declared, at));
+        const type = queries.parameterType(declared, at);
         return type === undefined
           ? []
           : reachOf()
@@ -2778,8 +2741,8 @@ function decodedOf<Brand>(
     copied: [
       ...new Set(
         copies.flatMap(({ into, names }) =>
-          must(queries.constituents(into)).flatMap((part) =>
-            must(queries.propertiesOf(part)).flatMap((property) => {
+          queries.constituents(into).flatMap((part) =>
+            queries.propertiesOf(part).flatMap((property) => {
               const key = keyName(property);
               return (property.flags & SymbolFlags.Property) !== 0 &&
                 key !== undefined &&
@@ -2894,7 +2857,6 @@ function readTypes<Brand>(
   const standard = new Set(
     project
       .symbolsAt(globals.map((global) => project.handle(global)))
-      .map(must)
       .flatMap((symbol, at) =>
         symbol?.declarations.every((handle) => !own.has(handle.path)) === true ? [globals[at]] : [],
       ),
@@ -2923,7 +2885,6 @@ function readTypes<Brand>(
     ).map((type, at) => ({ type, parsed: typed[at]?.parsed })),
     ...project.queries
       .contextualTypes(placed.map((one) => one.node))
-      .map(must)
       .map((type, at) => ({ type, parsed: placed[at]?.parsed })),
   ];
   const typesWhere = (parsed: boolean): Type[] =>
@@ -2953,7 +2914,6 @@ function copiedNames<Brand>(
   });
   const standard = project
     .symbolsAt(assigns.map((one) => project.handle(one.global)))
-    .map(must)
     .map((symbol) => symbol?.declarations.every((handle) => !own.has(handle.path)) === true);
   const assigned = assigns.filter((_one, at) => standard[at] === true);
   const literals = spreads.flatMap((spread) =>
@@ -2961,7 +2921,7 @@ function copiedNames<Brand>(
       ? [{ literal: spread.parent, source: spread.expression }]
       : [],
   );
-  const contexts = project.queries.contextualTypes(literals.map((one) => one.literal)).map(must);
+  const contexts = project.queries.contextualTypes(literals.map((one) => one.literal));
   const targets = typesAt(
     project,
     assigned.map((one) => one.target),
@@ -2976,7 +2936,7 @@ function copiedNames<Brand>(
       types.flatMap((type) =>
         type === undefined
           ? []
-          : must(project.queries.propertiesOf(type)).flatMap((property) => keyName(property) ?? []),
+          : project.queries.propertiesOf(type).flatMap((property) => keyName(property) ?? []),
       ),
     );
   const found: { readonly into: Type; readonly names: ReadonlySet<string> }[] = [];
@@ -3000,8 +2960,8 @@ function awaited<Brand>(project: ProjectView<Brand>, type: Type): Type {
   let at = type;
   for (const seen = new Set<number>(); !seen.has(at.id);) {
     seen.add(at.id);
-    const symbol = must(queries.symbolOfType(at));
-    const [resolved] = must(queries.typeArguments(at));
+    const symbol = queries.symbolOfType(at);
+    const [resolved] = queries.typeArguments(at);
     const standard =
       symbol !== undefined &&
       PROMISES.has(symbol.name) &&

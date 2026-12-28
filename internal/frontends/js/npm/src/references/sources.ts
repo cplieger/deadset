@@ -16,7 +16,7 @@ import {
 import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
 import type { AliasChains, ChainTarget } from "../alias-chain.ts";
 import { amdPath, amdPlatform } from "../amd.ts";
-import { nameText, type destructuring } from "../destructuring.ts";
+import { BY_NAME, nameText, type destructuring } from "../destructuring.ts";
 import { specifierCandidates } from "../entries/configuration-files.ts";
 import type { RunDirectories } from "../entries/run-directories.ts";
 import { bindingsOf, importedNames } from "../import-bindings.ts";
@@ -32,6 +32,7 @@ import { nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
 import { JAVASCRIPT_FILE } from "../javascript-file.ts";
 import {
   indexedBy,
+  inWithBody,
   judged,
   judgedProperty,
   NONE,
@@ -49,7 +50,6 @@ import {
 } from "../paths.ts";
 import { callsPlatform, isPlatformGlobal, startsThread } from "../platform-symbols.ts";
 import { isComponentFile, type Position } from "../position.ts";
-import { UNANSWERED, type Answer } from "../query.ts";
 import { heldLiteral } from "../unwrap.ts";
 import type { Resolution } from "../references.ts";
 import { computedLoadsOf, type ComputedLoad } from "../roots/unseen-loads.ts";
@@ -94,14 +94,8 @@ export interface Pass<Brand> {
   /** What an import {@link possibleLoad} retries names: its file and what it binds there. */
   readonly possiblyLoaded: Set<string>;
   readonly declaredIn: (moduleId: string) => readonly InventorySymbol[];
-  /**
-   * The read set of one whole use of a namespace value, under both relations: `candidates` are
-   * what a name the checker left unanswered may stand for (`references.ts`).
-   */
-  readonly exportsRead: (
-    module: Answer<TSSymbol>,
-    candidates?: readonly string[],
-  ) => readonly ChainTarget[];
+  /** The read set of one whole use of a namespace value, under both relations. */
+  readonly exportsRead: (module: TSSymbol) => readonly ChainTarget[];
   /**
    * The member one namespace value's export table holds under `name`, along its alias chain, and
    * the namespace value that member is, where it is one.
@@ -111,20 +105,15 @@ export interface Pass<Brand> {
     name: string,
   ) => {
     readonly targets: readonly ChainTarget[];
-    readonly inner: Answer<TSSymbol | undefined>;
+    readonly inner: TSSymbol | undefined;
   };
-  readonly named: (node: Node) => readonly ChainTarget[];
+  /** Every declaration one name or text in a `with` body may be a use of. */
+  readonly named: (node: Node) => readonly Target[];
   readonly targetsOf: (symbol: TSSymbol) => readonly ChainTarget[];
   readonly throughAliases: (targets: readonly ChainTarget[]) => readonly ChainTarget[];
   readonly ownFiles: () => SourceFiles;
   /** The symbol the value of one shorthand property assignment names, asked once per assignment. */
-  readonly shorthandValue: (assignment: Node) => Answer<TSSymbol | undefined>;
-  /**
-   * The declarations a name the checker left unanswered may stand for where one may be a namespace
-   * value (a file, a namespace import, a value `namespace`, an alias, or a namespace binding its
-   * file declares under that name), and undefined where none may.
-   */
-  readonly candidates: (node: Node) => readonly string[] | undefined;
+  readonly shorthandValue: (assignment: Node) => TSSymbol | undefined;
   /** Whether one declaration's name binds a namespace value (`AliasChains.namespaceOf`). */
   readonly binding: (name: Node) => boolean;
 }
@@ -144,11 +133,7 @@ function settled<Brand>(pass: Pass<Brand>, judgement: Judgement): Judgement {
 /** One form of site, and the uses it makes once the file's batch has answered. */
 interface ReferenceSource {
   batched?<Brand>(walked: WalkedFile, pass: Pass<Brand>): Iterable<Node>;
-  emit<Brand>(
-    walked: WalkedFile,
-    answered: ReadonlyMap<Node, Answer<TSSymbol>>,
-    pass: Pass<Brand>,
-  ): void;
+  emit<Brand>(walked: WalkedFile, answered: ReadonlyMap<Node, TSSymbol>, pass: Pass<Brand>): void;
 }
 
 /** The file of the target a relative specifier written in `file` names, by its source or output name. */
@@ -204,36 +189,25 @@ const parameterWrites: ReferenceSource = {
 /**
  * A re-export references the first declaration its alias chain carries forward that the
  * inventory declares, one link per re-export, or for a bare star the module it names. A
- * whole-module re-export the checker did not answer for may carry any file. A re-export is
- * no use by itself (`references-ts.4`), and one of a namespace object reads no export.
+ * re-export is no use by itself (`references-ts.4`), and one of a namespace object reads no export.
  */
 const links: ReferenceSource = {
   batched: ({ links: found }) => found.map((link) => link.node),
-  emit({ file, links: found }, answered, { sink, chains, named, fileIds }) {
+  emit({ file, links: found }, answered, { sink, chains }) {
     for (const link of found) {
       const symbol = answered.get(link.node);
       if (symbol === undefined) {
         continue;
       }
-      const carried: readonly Target[] =
-        symbol !== UNANSWERED
-          ? marked(carriedBy(chains, link, symbol), namespaceAt(chains, symbol), true)
-          : link.module
-            ? [...fileIds].map((id) => ({ id, guessed: true }))
-            : named(link.at);
+      const carried = marked(
+        carriedBy(chains, link, symbol),
+        chains.namespaceOf(symbol) !== undefined,
+        true,
+      );
       sink.add(file, link.at, link.from, carried, "read", link.alias ? "alias" : "batch");
     }
   },
 };
-
-/**
- * Whether one symbol stands, every step answered, for a namespace value, a module's object or a
- * `namespace` declaration (`AliasChains.namespaceOf`).
- */
-function namespaceAt(chains: AliasChains, symbol: TSSymbol): boolean {
-  const namespace = chains.namespaceOf(symbol);
-  return namespace !== undefined && namespace !== UNANSWERED;
-}
 
 /**
  * One use's targets, marked as reading a namespace object where `namespace`, whose uses the
@@ -253,81 +227,53 @@ function marked<One extends Target>(
     : targets;
 }
 
-/**
- * The namespace what may be a namespace value stands for, by the checker's answer for what names
- * it: `UNANSWERED` where the checker did not answer, which may be any module, undefined where
- * it is none.
- */
-function namespaceNamed(
-  chains: AliasChains,
-  answer: Answer<TSSymbol | undefined>,
-): Answer<TSSymbol | undefined> {
-  return answer === undefined || answer === UNANSWERED ? answer : chains.namespaceOf(answer);
-}
-
 /** One use of a namespace value that reads it whole. */
 interface WholeUse {
-  readonly namespace: Answer<TSSymbol>;
+  readonly namespace: TSSymbol;
   readonly at: Node;
   readonly from: string;
-  /** Where the checker left the name unanswered, the declarations it may stand for. */
-  readonly candidates?: readonly string[];
   /** An object pattern of names read from the value by name instead (`Judgement.pattern`). */
   readonly pattern?: ObjectBindingPattern;
 }
 
 /**
  * What one use of a name the checker resolved to `symbol` reads as a namespace value, a module's
- * object or a `namespace` declaration, where `namespaceOf` says it is one or `guessed`, the
- * declarations a name the checker failed on may stand for, says it may be: whether it is one, the
- * marks its targets carry, and the whole reads `judge`'s judgement adds to `wholes`. A namespace
- * left unanswered may be any of them, so it marks nothing (`references-ts.3`).
+ * object or a `namespace` declaration (`references-ts.3`): the marks its targets carry, and the
+ * whole reads `judge`'s judgement adds to `wholes`.
  */
 function namespaceRead(
   chains: AliasChains,
-  symbol: Answer<TSSymbol | undefined>,
-  guessed: readonly string[] | undefined,
+  symbol: TSSymbol,
   judge: () => Judgement,
   from: string,
   wholes: WholeUse[],
-): { readonly resolved: boolean; readonly namespace: boolean; readonly reexport: boolean } {
-  const answered = typeof symbol === "object";
-  const namespace = answered
-    ? chains.namespaceOf(symbol)
-    : guessed === undefined
-      ? undefined
-      : UNANSWERED;
+): { readonly namespace: boolean; readonly reexport: boolean } {
+  const namespace = chains.namespaceOf(symbol);
   if (namespace === undefined) {
-    return { resolved: false, namespace: false, reexport: false };
+    return { namespace: false, reexport: false };
   }
   const judgement = judge();
-  const unanswered = answered || guessed === undefined ? {} : { candidates: guessed };
   for (const at of judgement.whole) {
-    wholes.push({ namespace, at, from, ...unanswered });
+    wholes.push({ namespace, at, from });
   }
   const pattern = judgement.pattern;
   if (pattern !== undefined) {
-    wholes.push({ namespace, at: pattern, from, pattern, ...unanswered });
+    wholes.push({ namespace, at: pattern, from, pattern });
   }
-  return {
-    resolved: true,
-    namespace: namespace !== UNANSWERED,
-    reexport: judgement.passes && answered,
-  };
+  return { namespace: true, reexport: judgement.passes };
 }
 
 /**
  * The whole reads of a file's namespace values, each reading every export (`references-ts.5`),
- * and its object patterns read by name from a value the checker answered (`references-ts.4`).
+ * and its object patterns read by name (`references-ts.4`).
  */
 function readWholes<Brand>(file: SourceFile, uses: readonly WholeUse[], pass: Pass<Brand>): void {
   for (const use of uses) {
-    if (use.pattern !== undefined && use.namespace !== UNANSWERED) {
+    if (use.pattern !== undefined) {
       readPattern(file, use.namespace, use.pattern, use.from, pass);
       continue;
     }
-    const read = pass.exportsRead(use.namespace, use.candidates);
-    pass.sink.add(file, use.at, use.from, read, "read", "batch");
+    pass.sink.add(file, use.at, use.from, pass.exportsRead(use.namespace), "read", "batch");
   }
 }
 
@@ -365,7 +311,7 @@ function readPattern<Brand>(
 function carriedBy(chains: AliasChains, link: Link, symbol: TSSymbol): readonly ChainTarget[] {
   return link.alias
     ? chains.nextDeclared(symbol).map((target) => ({ ...target, stepped: false }))
-    : chains.declarationsOf(symbol).map((id) => ({ id, stepped: false, guessed: false }));
+    : chains.declarationsOf(symbol).map((id) => ({ id, stepped: false }));
 }
 
 /**
@@ -374,7 +320,7 @@ function carriedBy(chains: AliasChains, link: Link, symbol: TSSymbol): readonly 
  */
 function loading<Brand>(
   evaluation: Evaluation,
-  answered: ReadonlyMap<Node, Answer<TSSymbol>>,
+  answered: ReadonlyMap<Node, TSSymbol>,
   project: ProjectView<Brand>,
 ): boolean {
   const { require } = evaluation;
@@ -462,14 +408,7 @@ const evaluations: ReferenceSource = {
       if (module === undefined) {
         continue;
       }
-      // A module the checker could not resolve may be any file of the target.
-      const evaluated: readonly Target[] =
-        module === UNANSWERED
-          ? [...fileIds].map((id) => ({ id, guessed: true }))
-          : chains
-              .declarationsOf(module)
-              .flatMap((id) => (fileIds.has(id) ? [id] : []))
-              .map((id) => ({ id }));
+      const evaluated = chains.declarationsOf(module).filter((id) => fileIds.has(id));
       sink.add(file, evaluation.node, evaluation.from, evaluated, "evaluation", "batch");
     }
     const modules = project.symbolsAt(
@@ -632,7 +571,7 @@ const loads: ReferenceSource = {
 /**
  * A use of the namespace object a dynamic `import()` gives that may read every export of the
  * module reads them all. A re-export of one passes it on: it reads the module's file as a
- * re-export does, and every export where the module went unanswered.
+ * re-export does.
  */
 const wholes: ReferenceSource = {
   batched: ({ wholes: found }) => found.map((whole) => whole.specifier),
@@ -640,7 +579,8 @@ const wholes: ReferenceSource = {
     const { sink, chains } = pass;
     const uses: WholeUse[] = [];
     for (const whole of found) {
-      const namespace = namespaceNamed(chains, answered.get(whole.specifier));
+      const named = answered.get(whole.specifier);
+      const namespace = named === undefined ? undefined : chains.namespaceOf(named);
       if (namespace === undefined) {
         continue;
       }
@@ -649,10 +589,8 @@ const wholes: ReferenceSource = {
       if (binding === NONE) {
         continue;
       }
-      if ((whole.passes === true || binding === PASSES) && namespace !== UNANSWERED) {
-        const files = chains
-          .declarationsOf(namespace)
-          .map((id) => ({ id, stepped: false, guessed: false }));
+      if (whole.passes === true || binding === PASSES) {
+        const files = chains.declarationsOf(namespace).map((id) => ({ id }));
         sink.add(file, whole.at, whole.from, marked(files, true, true), "read", "batch");
         continue;
       }
@@ -679,10 +617,6 @@ const dynamics: ReferenceSource = {
         continue;
       }
       const visible = project.queries.symbolsInScope(at, SymbolFlags.Value | SymbolFlags.Alias);
-      if (visible === UNANSWERED) {
-        sink.add(file, at, from, exportsRead(UNANSWERED), "read", "batch");
-        continue;
-      }
       for (const symbol of visible) {
         if (!symbol.declarations.some((handle) => own.has(handle.path))) {
           continue;
@@ -707,7 +641,7 @@ const markup: ReferenceSource = {
     if (!written) {
       return;
     }
-    const { sink, chains, named, declaredIn } = pass;
+    const { sink, chains, declaredIn } = pass;
     for (const symbol of declaredIn(fileId)) {
       sink.add(file, symbol.position, fileId, [symbol.id], "read", "syntax");
     }
@@ -716,9 +650,7 @@ const markup: ReferenceSource = {
       if (symbol === undefined) {
         continue;
       }
-      const chained: readonly Target[] =
-        symbol === UNANSWERED ? named(binding) : chains.chainOf(symbol);
-      const targets = chained.flatMap((target) => [
+      const targets = chains.chainOf(symbol).flatMap((target) => [
         target,
         ...declaredIn(target.id)
           .filter((one) => one.exported)
@@ -743,27 +675,29 @@ const patterns: ReferenceSource = {
       if (symbol === undefined || read === undefined) {
         return;
       }
+      if (symbol === BY_NAME) {
+        const ids = held.byName.get(read.name) ?? [];
+        const guessed = ids.map((id) => ({ id, guessed: true }));
+        sink.add(file, read.key, read.from, guessed, "read", "destructured");
+        return;
+      }
       const holding =
-        typeof symbol === "object" && chains.namespaceOf(symbol) !== undefined
-          ? held.declarations.get(nodeKey(file, read.key.parent))
-          : undefined;
+        chains.namespaceOf(symbol) === undefined
+          ? undefined
+          : held.declarations.get(nodeKey(file, read.key.parent));
       const from = holding ?? read.from;
       const { namespace } = namespaceRead(
         chains,
         symbol,
-        undefined,
         () => judgedProperty(read),
         from,
         wholeUses,
       );
-      const targets: readonly Target[] =
-        symbol === UNANSWERED
-          ? (held.byName.get(read.name) ?? []).map((id) => ({ id, guessed: true }))
-          : marked(
-              targetsOf(symbol).map((target) => ({ ...target, stepped: false })),
-              namespace,
-              false,
-            );
+      const targets = marked(
+        targetsOf(symbol).map((target) => ({ ...target, stepped: false })),
+        namespace,
+        false,
+      );
       sink.add(file, read.key, from, targets, "read", "destructured");
     });
     readWholes(file, wholeUses, pass);
@@ -779,7 +713,7 @@ const keyed: ReferenceSource = {
         isIdentifier(access.key) && keyNames.has(access.key.text)
           ? answered.get(access.key)
           : undefined;
-      return typeof symbol === "object" ? [{ access, symbol }] : [];
+      return symbol === undefined ? [] : [{ access, symbol }];
     });
     for (const { access, ids } of keyedUses(project, chains, resolvedKeys, tables, cap)) {
       for (const use of access.use === "both" ? (["read", "write"] as const) : [access.use]) {
@@ -805,45 +739,36 @@ const names: ReferenceSource = {
         : [site.node, ...(site.through === undefined ? [] : [site.through])],
     ),
   emit({ file, uses }, answered, pass) {
-    const { project, sink, chains, named, targetsOf, throughAliases, candidates } = pass;
+    const { project, sink, chains, targetsOf, throughAliases } = pass;
     const wholeUses: WholeUse[] = [];
     for (const site of uses) {
-      const receiver =
-        site.through === undefined ? undefined : namespaceNamed(chains, answered.get(site.through));
+      if (inWithBody(site.node)) {
+        continue;
+      }
+      const through = site.through === undefined ? undefined : answered.get(site.through);
+      const receiver = through === undefined ? undefined : chains.namespaceOf(through);
       if (site.through !== undefined && receiver === undefined) {
         continue;
       }
       const symbol = symbolFor(pass, site, answered);
-      if (receiver !== undefined && (symbol === undefined || symbol === UNANSWERED)) {
-        const through = site.through;
-        const candidates =
-          receiver === UNANSWERED && through !== undefined && answered.get(through) === UNANSWERED
-            ? named(through).map(({ id }) => id)
-            : undefined;
-        wholeUses.push({
-          namespace: receiver,
-          at: site.node,
-          from: site.from,
-          ...(candidates === undefined ? {} : { candidates }),
-        });
-        continue;
-      }
       if (symbol === undefined) {
+        if (receiver !== undefined) {
+          wholeUses.push({ namespace: receiver, at: site.node, from: site.from });
+        }
         continue;
       }
       const direct: Resolution =
         site.shorthand !== undefined
           ? "shorthand"
-          : typeof answered.get(site.node) === "object"
+          : answered.has(site.node)
             ? "batch"
             : "resolved-symbol";
       // A store into an element of a namespace value reads the value; a write of the binding
       // itself is a use that reads every export.
       const receives = site.use === "write" && indexedBy(site.node) !== undefined;
-      const { resolved, namespace, reexport } = namespaceRead(
+      const { namespace, reexport } = namespaceRead(
         chains,
         symbol,
-        symbol === UNANSWERED ? candidates(site.node) : undefined,
         () =>
           site.use === "write" && !receives
             ? { passes: false, whole: [site.node] }
@@ -851,14 +776,8 @@ const names: ReferenceSource = {
         site.from,
         wholeUses,
       );
-      const targets = throughAliases(
-        marked(
-          symbol === UNANSWERED ? named(site.node) : targetsOf(symbol),
-          symbol !== UNANSWERED && namespace,
-          symbol !== UNANSWERED && reexport,
-        ),
-      );
-      const use = receives && resolved ? "read" : site.use;
+      const targets = throughAliases(marked(targetsOf(symbol), namespace, reexport));
+      const use = receives && namespace ? "read" : site.use;
       const value = use === "write" ? storedValue(site.node) : undefined;
       sink.add(file, site.node, site.from, targets, use, direct, value);
       if (site.receiver === true && !holdsOwnCollection(project, symbol)) {
@@ -869,21 +788,24 @@ const names: ReferenceSource = {
   },
 };
 
+/** A name or a text in a `with` body may be a use of whatever bears it (program.33). */
+const spelledNames: ReferenceSource = {
+  emit({ file, spelled }, _answered, { sink, named }) {
+    for (const { node, from } of spelled) {
+      sink.add(file, node, from, named(node), "read", "syntax");
+    }
+  },
+};
+
 /**
  * Whether a name an element access stores through holds a collection no other name can:
  * one declared with the literal it holds for its whole life, as `heldLiteral` reads it.
  * Any other value can be one that another name reads, so the store reads the name.
  */
-function holdsOwnCollection<Brand>(
-  project: ProjectView<Brand>,
-  symbol: Answer<TSSymbol | undefined>,
-): boolean {
-  if (symbol === UNANSWERED || symbol === undefined) {
-    return false;
-  }
+function holdsOwnCollection<Brand>(project: ProjectView<Brand>, symbol: TSSymbol): boolean {
   const target =
     (symbol.flags & SymbolFlags.Alias) !== 0 ? project.queries.aliased(symbol) : symbol;
-  if (target === UNANSWERED || target.declarations.length !== 1) {
+  if (target.declarations.length !== 1) {
     return false;
   }
   const [handle] = canonicalDeclarations(target);
@@ -895,21 +817,18 @@ function holdsOwnCollection<Brand>(
 function symbolFor<Brand>(
   { project, shorthandValue }: Pass<Brand>,
   site: Site,
-  answered: ReadonlyMap<Node, Answer<TSSymbol>>,
-): Answer<TSSymbol | undefined> {
+  answered: ReadonlyMap<Node, TSSymbol>,
+): TSSymbol | undefined {
   if (site.shorthand !== undefined) {
     return shorthandValue(site.shorthand);
   }
-  const batched = answered.get(site.node);
-  if (batched === UNANSWERED || typeof batched === "object") {
-    return batched;
-  }
-  return project.resolvedSymbolAt(project.handle(site.node));
+  return answered.get(site.node) ?? project.resolvedSymbolAt(project.handle(site.node));
 }
 
 /** Every per-file source, in the order the pass asks their nodes. */
 const REFERENCE_SOURCES: readonly ReferenceSource[] = [
   names,
+  spelledNames,
   links,
   evaluations,
   wholes,
@@ -950,7 +869,7 @@ export function emitFile<Brand>(walked: WalkedFile, pass: Pass<Brand>): void {
   const batching = [
     ...new Set(REFERENCE_SOURCES.flatMap((source) => [...(source.batched?.(walked, pass) ?? [])])),
   ];
-  const answered = new Map<Node, Answer<TSSymbol>>();
+  const answered = new Map<Node, TSSymbol>();
   for (let from = 0; from < batching.length; from += cap) {
     const run = batching.slice(from, from + cap);
     const answers = project.symbolsAt(

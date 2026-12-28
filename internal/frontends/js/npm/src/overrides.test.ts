@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeProject, type AnalyzeOptions } from "../__test-helpers__/projects.ts";
+import { analyzeProject } from "../__test-helpers__/projects.ts";
 
 /** A dependency declaring one class with an instance and a static member. */
 const DEPENDENCY = {
@@ -15,14 +15,8 @@ function lines(...text: readonly string[]): string {
 }
 
 /** Each override reference of one written project, as the names it joins. */
-function overridesOf(
-  files: Readonly<Record<string, string>>,
-  panicsOn?: AnalyzeOptions["panicsOn"],
-): string[] {
-  const analyzed = analyzeProject(
-    { ...DEPENDENCY, ...files },
-    { references: { testFiles: [] }, ...(panicsOn === undefined ? {} : { panicsOn }) },
-  );
+function overridesOf(files: Readonly<Record<string, string>>): string[] {
+  const analyzed = analyzeProject({ ...DEPENDENCY, ...files }, { references: { testFiles: [] } });
   const symbols = analyzed.inventories[0]?.symbols ?? [];
   const name = (id: string): string => symbols.find((symbol) => symbol.id === id)?.name ?? id;
   return (analyzed.references[0]?.references ?? [])
@@ -115,24 +109,6 @@ describe("the overrides of a class the target declares", () => {
         ),
       }),
     ).toEqual(["A.m -> C.m"]);
-  });
-
-  it("are read against the target's class of the same name where an imported base's step goes unanswered", () => {
-    expect(
-      overridesOf(
-        {
-          "src/other.ts": lines("export class Base {", "  run(): void {}", "}"),
-          "src/main.ts": lines(
-            'import { Base } from "base-pkg";',
-            "export class C extends Base {",
-            "  run(): void {}",
-            "}",
-            "console.log(new C());",
-          ),
-        },
-        (accessor) => accessor === "getImmediateAliasedSymbol",
-      ),
-    ).toEqual(["Base.run -> C.run"]);
   });
 });
 

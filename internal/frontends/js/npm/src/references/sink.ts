@@ -52,7 +52,6 @@ export class Sink {
   readonly #declaredAt: (node: Node) => string | undefined;
   readonly #valued = new Map<SourceFile, Valued[]>();
   readonly #named = new Map<SourceFile, Named[]>();
-  readonly #held = new Set<string>();
 
   constructor(
     root: string,
@@ -140,13 +139,6 @@ export class Sink {
     return false;
   }
 
-  /** Holds declarations an unanswered question could have made live, and the one whose read asked it. */
-  hold(ids: Iterable<string>): void {
-    for (const id of ids) {
-      this.#held.add(id);
-    }
-  }
-
   /** The records made so far, before {@link finish} orders them. */
   get made(): readonly Reference[] {
     return this.#found;
@@ -159,13 +151,9 @@ export class Sink {
 
   /**
    * The records in position order, then the declaration named, the referencing declaration
-   * and the use, each write marked with the import bindings only its values use, and the
-   * held declarations. `usesOf` gives each walked file's name sites.
+   * and the use, each write marked with the import bindings only its values use. `usesOf` gives each walked file's name sites.
    */
-  finish(usesOf: ReadonlyMap<SourceFile, readonly Site[]>): {
-    readonly references: readonly Reference[];
-    readonly held: readonly string[];
-  } {
+  finish(usesOf: ReadonlyMap<SourceFile, readonly Site[]>): readonly Reference[] {
     const found = this.#found;
     for (const [file, writes] of this.#valued) {
       for (const { index, names } of aloneIn(file, usesOf.get(file) ?? [], writes, found)) {
@@ -191,13 +179,9 @@ export class Sink {
         bytewise(a.use, b.use),
     );
     const consumer = this.#consumer;
-    return {
-      references:
-        consumer === undefined
-          ? found
-          : found.map((reference) => ({ ...reference, consumer: consumer.id })),
-      held: [...this.#held].sort(bytewise),
-    };
+    return consumer === undefined
+      ? found
+      : found.map((reference) => ({ ...reference, consumer: consumer.id }));
   }
 }
 

@@ -30,13 +30,7 @@ import {
   type Symbol as TSSymbol,
   type Type,
 } from "@typescript/native/sync";
-import {
-  isAnswered,
-  propertyTables,
-  UNANSWERED,
-  type Answer,
-  type PropertyTables,
-} from "./query.ts";
+import { propertyTables, type PropertyTables } from "./query.ts";
 import { keyName } from "./property-keys.ts";
 import type { ProjectView } from "./session.ts";
 
@@ -214,18 +208,21 @@ function sourceOf(target: Node): Source | undefined {
   }
 }
 
+/** The read of a property more than one member may be: whoever resolves it goes by its name. */
+export const BY_NAME: unique symbol = Symbol("by name");
+
 /** Resolves property reads to the symbols the destructured values' types declare. */
 interface Destructuring {
   /**
    * The property symbol each read names, in the order given, `undefined` where the
    * destructured value's type declares no property of that name or is not known, and
-   * {@link UNANSWERED} where a question about the value's type went unanswered.
+   * {@link BY_NAME} where the value's type is one of several.
    */
-  resolve(reads: readonly PropertyRead[]): readonly Answer<TSSymbol | undefined>[];
+  resolve(reads: readonly PropertyRead[]): readonly (TSSymbol | undefined | typeof BY_NAME)[];
 }
 
-/** A type along a destructuring, or the mark that a question about it went unanswered. */
-type Found = Answer<Type | undefined>;
+/** A type along a destructuring, or the mark that it is one of several. */
+type Found = Type | undefined | typeof BY_NAME;
 
 /**
  * The resolution over one project, its batches capped at `cap`. Property tables are
@@ -238,92 +235,58 @@ export function destructuring<Brand>(
   properties: PropertyTables = propertyTables(project.queries),
 ): Destructuring {
   const queries = project.queries;
-  const tables = new Map<number, Answer<ReadonlyMap<string, TSSymbol>>>();
+  const tables = new Map<number, ReadonlyMap<string, TSSymbol>>();
 
   // A pattern's key never reaches a private member, so a table holds none.
-  const tableOf = (type: Type): Answer<ReadonlyMap<string, TSSymbol>> => {
+  const tableOf = (type: Type): ReadonlyMap<string, TSSymbol> => {
     const known = tables.get(type.id);
     if (known !== undefined) {
       return known;
     }
-    let table: Answer<ReadonlyMap<string, TSSymbol>> = new Map<string, TSSymbol>();
-    if ((type.flags & TypeFlags.AnyOrUnknown) === 0) {
-      const read = properties.of(type);
-      table = isAnswered(read.properties)
-        ? new Map(
-            read.properties.flatMap((property) => {
-              const key = keyName(property);
-              return key === undefined ? [] : [[key, property] as const];
-            }),
-          )
-        : UNANSWERED;
-    }
+    const declared =
+      (type.flags & TypeFlags.AnyOrUnknown) === 0 ? properties.of(type).properties : [];
+    const table = new Map(
+      declared.flatMap((property) => {
+        const key = keyName(property);
+        return key === undefined ? [] : [[key, property] as const];
+      }),
+    );
     tables.set(type.id, table);
     return table;
   };
 
-  const definedOf = (type: Type): Found => {
-    if ((type.flags & TypeFlags.Union) === 0) {
-      return type;
-    }
-    return queries.nonNullable(type);
-  };
+  const definedOf = (type: Type): Type =>
+    (type.flags & TypeFlags.Union) === 0 ? type : queries.nonNullable(type);
 
   /**
    * The type one element of an array or tuple value has: a tuple's element at `index`,
    * an array's element type at any index, and `undefined` for a tuple iterated whole.
    */
-  const elementOf = (type: Type, index: number | undefined): Found => {
+  const elementOf = (type: Type, index: number | undefined): Type | undefined => {
     if (!type.isTypeReference()) {
       return undefined;
     }
     if (type.isTupleType()) {
-      if (index === undefined) {
-        return undefined;
-      }
-      const elements = queries.typeArguments(type);
-      return isAnswered(elements) ? elements[index] : UNANSWERED;
+      return index === undefined ? undefined : queries.typeArguments(type)[index];
     }
-    const array = queries.isArray(type);
-    if (!isAnswered(array)) {
-      return UNANSWERED;
-    }
-    if (!array) {
-      return undefined;
-    }
-    const elements = queries.typeArguments(type);
-    return isAnswered(elements) ? elements[0] : UNANSWERED;
+    return queries.isArray(type) ? queries.typeArguments(type)[0] : undefined;
   };
 
-  /** The type of the one property of a type that `matches` accepts, unanswered where two do. */
+  /** The type of the property of a type that `matches` accepts, {@link BY_NAME} where two do. */
   const propertyTypeOf = (owner: Type, matches: (property: TSSymbol) => boolean): Found => {
-    const table = tableOf(owner);
-    if (!isAnswered(table)) {
-      return UNANSWERED;
-    }
-    const [property, ...more] = [...table.values()].filter(matches);
+    const [property, ...more] = [...tableOf(owner).values()].filter(matches);
     if (property === undefined) {
       return undefined;
     }
-    if (more.length > 0) {
-      return UNANSWERED;
-    }
-    return queries.typeOfSymbol(property);
+    return more.length > 0 ? BY_NAME : queries.typeOfSymbol(property);
   };
 
   const resultOf = (callee: Found): Found => {
-    if (callee === undefined || callee === UNANSWERED) {
+    if (callee === undefined || callee === BY_NAME) {
       return callee;
     }
-    const signatures = queries.signaturesOf(callee, SignatureKind.Call);
-    if (!isAnswered(signatures)) {
-      return UNANSWERED;
-    }
-    const [signature] = signatures;
-    if (signature === undefined) {
-      return undefined;
-    }
-    return queries.returnTypeOf(signature);
+    const [signature] = queries.signaturesOf(callee, SignatureKind.Call);
+    return signature === undefined ? undefined : queries.returnTypeOf(signature);
   };
 
   const iterations = new Map<number, Found>();
@@ -331,8 +294,7 @@ export function destructuring<Brand>(
    * The type a `for…of` takes from one iterable that is no array, read through the
    * iteration protocol: the `value` of what the `next()` of its `[Symbol.iterator]()`
    * answers. A constituent of that answer whose value is {@link NO_ELEMENT} carries no
-   * element; where more than one carries one, the element is left unanswered, so a read
-   * through it is resolved by name.
+   * element; where more than one carries one, the element is {@link BY_NAME}.
    */
   const iteratedOf = (type: Type): Found => {
     if (iterations.has(type.id)) {
@@ -347,24 +309,18 @@ export function destructuring<Brand>(
       propertyTypeOf(type, (one) => one.escapedName.startsWith("__@iterator@")),
     );
     const result =
-      iterator === undefined || iterator === UNANSWERED
+      iterator === undefined || iterator === BY_NAME
         ? iterator
         : resultOf(propertyTypeOf(iterator, (one) => one.name === "next"));
     let found: Found = result;
-    if (result !== undefined && result !== UNANSWERED) {
-      let parts: Answer<readonly Type[]> = [result];
-      if (result.isUnionType()) {
-        parts = queries.constituents(result);
-      }
-      const values: readonly Found[] = isAnswered(parts)
-        ? parts.map((part) => propertyTypeOf(part, (one) => one.name === "value"))
-        : [UNANSWERED];
-      const carried = values.filter(
-        (value): value is Answer<Type> =>
-          value === UNANSWERED || (value !== undefined && (value.flags & NO_ELEMENT) === 0),
-      );
-      const [only, ...more] = carried;
-      found = more.length > 0 ? UNANSWERED : only;
+    if (result !== undefined && result !== BY_NAME) {
+      const parts = result.isUnionType() ? queries.constituents(result) : [result];
+      const [only, ...more] = parts
+        .map((part) => propertyTypeOf(part, (one) => one.name === "value"))
+        .filter(
+          (value) => value === BY_NAME || (value !== undefined && (value.flags & NO_ELEMENT) === 0),
+        );
+      found = more.length > 0 ? BY_NAME : only;
     }
     iterations.set(type.id, found);
     return found;
@@ -372,27 +328,19 @@ export function destructuring<Brand>(
 
   const step = (type: Type, next: Step): Found => {
     const defined = definedOf(type);
-    if (defined === undefined || defined === UNANSWERED) {
-      return defined;
-    }
     if (next.kind === "iterated") {
       return elementOf(defined, undefined) ?? iteratedOf(defined);
     }
     if (next.kind === "property") {
-      const table = tableOf(defined);
-      if (!isAnswered(table)) {
-        return UNANSWERED;
-      }
-      const property = table.get(next.name);
-      if (property === undefined) {
-        return undefined;
-      }
-      return queries.typeOfSymbol(property);
+      const property = tableOf(defined).get(next.name);
+      return property === undefined ? undefined : queries.typeOfSymbol(property);
     }
     return elementOf(defined, next.index);
   };
 
-  const resolve = (reads: readonly PropertyRead[]): readonly Answer<TSSymbol | undefined>[] => {
+  const resolve = (
+    reads: readonly PropertyRead[],
+  ): readonly (TSSymbol | undefined | typeof BY_NAME)[] => {
     const patterns = [...new Set(reads.map((read) => read.pattern))];
     const sources = new Map<Node, Source | undefined>();
     const asking = new Set<Node>();
@@ -424,22 +372,18 @@ export function destructuring<Brand>(
       }
       let type = answered.get(source.expression);
       for (const next of source.steps) {
-        type = type === undefined || type === UNANSWERED ? type : step(type, next);
+        type = type === undefined || type === BY_NAME ? type : step(type, next);
       }
-      patternTypes.set(pattern, type === undefined || type === UNANSWERED ? type : definedOf(type));
+      patternTypes.set(pattern, type === undefined || type === BY_NAME ? type : definedOf(type));
     }
     return reads.map((read) => {
       const type = patternTypes.get(read.pattern);
-      if (type === undefined || type === UNANSWERED) {
-        return type;
-      }
-      const table = tableOf(type);
-      return isAnswered(table) ? table.get(read.name) : UNANSWERED;
+      return type === undefined || type === BY_NAME ? type : tableOf(type).get(read.name);
     });
   };
 
   // A pattern's read is asked by the holders of namespace objects first and its file's own pass after.
-  const known = new Map<Node, Answer<TSSymbol | undefined>>();
+  const known = new Map<Node, TSSymbol | undefined | typeof BY_NAME>();
   return {
     resolve: (reads) => {
       const asked = [...new Set(reads.filter((read) => !known.has(read.key)))];

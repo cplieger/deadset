@@ -18,7 +18,6 @@ import { positionKey } from "../position.ts";
 import type { Inventory, InventorySymbol } from "../inventory.ts";
 import type { Position } from "../position.ts";
 import type { Reference } from "../references.ts";
-import { Unanswerable } from "../query.ts";
 import { resolve } from "../resolve.ts";
 import type { Exemption } from "./lifecycle.ts";
 import type { Mode } from "../tests/file-class.ts";
@@ -26,14 +25,6 @@ import type { Mode } from "../tests/file-class.ts";
 const PRODUCTION: Mode = { production: true };
 const PLAIN: Mode = { production: false };
 const SITE: Position = { path: "src/a.ts", line: 1, column: 1 };
-
-/** The records one project's detectors found, with no class switched off. */
-function recordsOf<Brand>(
-  input: Omit<DetectorInput<Brand>, "sites">,
-  detectors: Detectors,
-): readonly Exemption[] {
-  return exemptionsOf(detect(input, detectors, new Set()));
-}
 
 describe("the class registry", () => {
   const contract = contractDocument("exemptions.json")["exemptions"] as {
@@ -107,71 +98,6 @@ function record(
 ): Exemption {
   return { id, class: exemptionClass, detail, site: { path, line, column: 1 } };
 }
-
-describe("a detector the checker leaves without an answer", () => {
-  /** One declaration of the given kind at its own line of `src/a.ts`. */
-  const ofKind = (name: string, kind: InventorySymbol["kind"], line: number): InventorySymbol => ({
-    id: `src/a.ts:${String(line)}:1`,
-    ref: `ts://@example/memory/src/a.ts#${name}`,
-    name,
-    kind,
-    position: { path: "src/a.ts", line, column: 1 },
-    endLine: line,
-    parent: "src/a.ts:1:1",
-    exported: false,
-    visibility: "public",
-    static: false,
-  });
-
-  it("holds back every declaration of the project its class could hold back", () => {
-    const symbols = [
-      ofKind("run", "function", 2),
-      ofKind("Shape.area", "method", 3),
-      ofKind("Shape.label", "class-member", 4),
-      ofKind("Color.Red", "enum-member", 5),
-    ];
-    const stopped: Detector = () => {
-      throw new Unanswerable();
-    };
-    // A test fake: the detector stops before it reads the project, so only the
-    // declarations are read.
-    const input = { held: { symbols } } as unknown as Omit<DetectorInput<never>, "sites">;
-
-    const held = recordsOf(input, new Map([["interface-satisfaction", stopped]]));
-
-    expect(
-      held.map((one) => `${one.id} ${one.class} ${one.detail} ${String(one.unanswered)}`),
-    ).toEqual([
-      "src/a.ts:3:1 interface-satisfaction kept live by a question the checker did not answer true",
-      "src/a.ts:4:1 interface-satisfaction kept live by a question the checker did not answer true",
-    ]);
-  });
-
-  it("holds back every declaration but a file where its class names no kinds", () => {
-    const symbols = [
-      ofKind("src/a.ts", "file", 1),
-      ofKind("run", "function", 2),
-      ofKind("Shape.area", "method", 3),
-    ];
-    const stopped: Detector = () => {
-      throw new Unanswerable();
-    };
-    const input = { held: { symbols } } as unknown as Omit<DetectorInput<never>, "sites">;
-
-    const held = recordsOf(input, new Map([["decorator", stopped]]));
-
-    expect(held.map((one) => one.id)).toEqual(["src/a.ts:2:1", "src/a.ts:3:1"]);
-  });
-
-  it("lets any other failure end the run", () => {
-    const broken: Detector = () => {
-      throw new Error("the compiler server closed its channel");
-    };
-    const input = { held: { symbols: [] } } as unknown as Omit<DetectorInput<never>, "sites">;
-
-    expect(() => recordsOf(input, new Map([["enum-group", broken]]))).toThrow("closed its channel");
-  });
-});
 
 describe("the records a run holds", () => {
   it("keeps one record per declaration, class and detail, the one at the first site", () => {
@@ -460,27 +386,6 @@ describe("the framework over a project", () => {
 
   it("holds by the gap nothing a detector found evidence for", () => {
     expect(sweepFixture(PRODUCTION).held).toEqual([]);
-  });
-
-  it("holds by the gap every production declaration a detector that could not finish holds back", () => {
-    const stopped: Detectors = new Map<TSExemptionClass, Detector>([
-      [
-        "decorator",
-        () => {
-          throw new Unanswerable();
-        },
-      ],
-    ]);
-    const swept = sweepFixture(PRODUCTION, TARGET, stopped);
-    const nameOf = (id: string): string =>
-      swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
-
-    expect(swept.held.map(nameOf)).toEqual([
-      "heldTwice",
-      "keptByHeld",
-      "liveAnyway",
-      "heldByDisabled",
-    ]);
   });
 });
 

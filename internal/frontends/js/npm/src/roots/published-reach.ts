@@ -35,8 +35,7 @@ import {
 import { objectLiteralOf } from "../unwrap.ts";
 import { aliasChains } from "../alias-chain.ts";
 import { isGlobalBlock } from "../augmentations.ts";
-import { heldName, nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
-import { UNANSWERED } from "../query.ts";
+import { nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
 import type { ProjectView } from "../session.ts";
 import {
   SymbolFlags,
@@ -95,9 +94,8 @@ const EXPORTING_CONTAINERS: ReadonlySet<string> = new Set(["file", "namespace"])
  * Every declaration a consumer of the library can name, a published file itself excluded:
  * what the published files export, with a namespace's exported members and any other
  * declaration's public and protected ones; a declaration a published one's type names; an
- * exported declaration a release tag marks; each declaration a `declare global` block holds
- * in a published file or one holding a published declaration; and, as `guessed`, each
- * declaration spelled as a type name the checker leaves unanswered.
+ * exported declaration a release tag marks; and each declaration a `declare global` block
+ * holds in a published file or one holding a published declaration.
  */
 export function publishedAPI<Brand>(
   project: ProjectView<Brand>,
@@ -106,7 +104,7 @@ export function publishedAPI<Brand>(
   held: Inventory,
   byPath: ReadonlyMap<string, SourceFile>,
   tagged: readonly string[],
-): { readonly ids: readonly string[]; readonly guessed: readonly string[] } {
+): readonly string[] {
   const byId = new Map(held.symbols.map((symbol) => [symbol.id, symbol]));
   const children = childrenOf(held);
   const files = new Set(held.symbols.filter((one) => one.kind === "file").map((one) => one.id));
@@ -139,9 +137,8 @@ export function publishedAPI<Brand>(
  * Every declaration a value of the `seeds` carries to code that holds it, the seeds
  * included and a file excluded: a namespace's or a file's exported members and any other
  * declaration's public and protected ones, but for those an object type intersected with
- * a primitive declares; a declaration one reached writes as a type outside such an object
- * type, or the compiler infers for it; and, as `guessed`, each declaration spelled as a
- * type name the checker leaves unanswered. `grow`, called each time the walk runs out, may
+ * a primitive declares; and a declaration one reached writes as a type outside such an
+ * object type, or the compiler infers for it. `grow`, called each time the walk runs out, may
  * reach more, and the walk goes on while it does.
  */
 export function reachedTypes<Brand>(
@@ -150,14 +147,13 @@ export function reachedTypes<Brand>(
   byPath: ReadonlyMap<string, SourceFile>,
   seeds: readonly string[],
   grow?: (reached: ReadonlySet<string>, reach: (id: string) => void) => void,
-): { readonly ids: readonly string[]; readonly guessed: readonly string[] } {
+): readonly string[] {
   const byId = new Map(held.symbols.map((symbol) => [symbol.id, symbol]));
   const children = childrenOf(held);
   const nodes = declarationNodes(held, byPath);
   const chains = aliasChains(project, held);
   const reached = new Set<string>();
   const entered = new Set<string>();
-  const guessed = new Set<string>();
   const pending: string[] = [];
   const reach = (id: string): void => {
     const file = byId.get(id)?.kind === "file";
@@ -238,14 +234,8 @@ export function reachedTypes<Brand>(
           }
         }
       }
-      project.symbolsAt(named.map((node) => project.handle(node))).forEach((symbol, index) => {
-        if (symbol === UNANSWERED) {
-          const node = named[index];
-          for (const id of node === undefined ? [] : (held.byName.get(heldName(node)) ?? [])) {
-            guessed.add(id);
-            reach(id);
-          }
-        } else if (symbol !== undefined) {
+      project.symbolsAt(named.map((node) => project.handle(node))).forEach((symbol) => {
+        if (symbol !== undefined) {
           for (const target of chains.chainOf(symbol)) {
             reach(target.id);
           }
@@ -253,7 +243,7 @@ export function reachedTypes<Brand>(
       });
     }
   } while (grown());
-  return { ids: [...reached], guessed: [...guessed] };
+  return [...reached];
 }
 
 /**
@@ -342,8 +332,7 @@ function carriedParts(type: Type, parts: readonly Type[]): readonly Type[] {
 /**
  * The constituents of the intersections among `written` whose types are a primitive
  * intersected with object types, and whose own types are object types: only the type
- * system sees them, so no value carries a member they declare or a type they name. A
- * question the checker leaves unanswered makes nothing type-only.
+ * system sees them, so no value carries a member they declare or a type they name.
  */
 function typeOnlyParts<Brand>(
   project: ProjectView<Brand>,
@@ -361,24 +350,21 @@ function typeOnlyParts<Brand>(
     const own = asked.slice(next, next + node.types.length);
     next += node.types.length;
     const type = asked[index];
-    if (type === UNANSWERED || type === undefined) {
+    if (type === undefined) {
       return;
     }
     // A union of literals or `boolean` intersected with an object type is distributed into
     // a union of intersections, one per literal.
     const intersections = type.isUnionType() ? queries.constituents(type) : [type];
     if (
-      intersections === UNANSWERED ||
-      !intersections.every((one) => {
-        const constituents = one.isIntersectionType() ? queries.constituents(one) : UNANSWERED;
-        return constituents !== UNANSWERED && brandsAPrimitive(constituents);
-      })
+      !intersections.every(
+        (one) => one.isIntersectionType() && brandsAPrimitive(queries.constituents(one)),
+      )
     ) {
       return;
     }
     node.types.forEach((part, at) => {
-      const one = own[at];
-      if (one !== UNANSWERED && one?.isObjectType() === true) {
+      if (own[at]?.isObjectType() === true) {
         found.push(part);
       }
     });
@@ -504,7 +490,7 @@ function functionOf(node: Node): FunctionLikeDeclaration | undefined {
  * types its type arguments, its union or intersection constituents and, for an object or
  * array literal's type, its properties name, to a fixed depth, so a class a literal holds
  * is reached by its constructor type; and as `members` the properties of each returned
- * value's type. A question the checker leaves unanswered names nothing.
+ * value's type.
  */
 function inferredTypeSymbols<Brand>(
   project: ProjectView<Brand>,
@@ -528,7 +514,7 @@ function inferredTypeSymbols<Brand>(
   const types: Type[] = [];
   const returnedTypes: Type[] = [];
   queries.typesAt([...valued, ...returned]).forEach((type, at) => {
-    if (type !== UNANSWERED && type !== undefined) {
+    if (type !== undefined) {
       (at < valued.length ? types : returnedTypes).push(type);
     }
   });
@@ -540,9 +526,8 @@ function inferredTypeSymbols<Brand>(
       continue;
     }
     const typed = queries.signatureOf(signature);
-    const result =
-      typed === UNANSWERED || typed === undefined ? undefined : queries.returnTypeOf(typed);
-    if (result !== UNANSWERED && result !== undefined) {
+    const result = typed === undefined ? undefined : queries.returnTypeOf(typed);
+    if (result !== undefined) {
       types.push(result);
     }
   }
@@ -556,16 +541,14 @@ function inferredTypeSymbols<Brand>(
     }
     seen.set(type, depth);
     const symbol = queries.symbolOfType(type);
-    if (symbol !== UNANSWERED && symbol !== undefined) {
+    if (symbol !== undefined) {
       found.set(symbol.id, symbol);
     }
     const parts = queries.constituents(type);
     const args = queries.typeArguments(type);
     for (const next of [
-      ...(parts === UNANSWERED || (parts.length === 1 && parts[0] === type)
-        ? []
-        : carriedParts(type, parts)),
-      ...(args === UNANSWERED ? [] : args),
+      ...(parts.length === 1 && parts[0] === type ? [] : carriedParts(type, parts)),
+      ...args,
       ...propertyTypes(type, symbol),
     ]) {
       visit(next, depth + 1);
@@ -573,17 +556,13 @@ function inferredTypeSymbols<Brand>(
   };
   // An anonymous literal type has no declaration of its own to reach, so its properties'
   // types are read here; a named type's properties are its members, which the walk reaches.
-  const propertyTypes = (type: Type, symbol: TSSymbol | undefined | typeof UNANSWERED): Type[] => {
-    if (symbol === UNANSWERED || symbol === undefined || (symbol.flags & LITERAL_SYMBOLS) === 0) {
-      return [];
-    }
-    const properties = queries.propertiesOf(type);
-    if (properties === UNANSWERED) {
+  const propertyTypes = (type: Type, symbol: TSSymbol | undefined): Type[] => {
+    if (symbol === undefined || (symbol.flags & LITERAL_SYMBOLS) === 0) {
       return [];
     }
     return queries
-      .typesOfSymbols(properties)
-      .flatMap((one) => (one === UNANSWERED || one === undefined ? [] : [one]));
+      .typesOfSymbols(queries.propertiesOf(type))
+      .flatMap((one) => (one === undefined ? [] : [one]));
   };
   types.forEach((type) => {
     visit(type, 0);
@@ -592,13 +571,10 @@ function inferredTypeSymbols<Brand>(
   // an intersection merges included, which no type name reaches, but none of the object
   // types a primitive is intersected with, alone or as a union's constituent.
   const members = new Map<number, TSSymbol>();
-  const brand = (one: Type): boolean => {
-    const parts = one.isIntersectionType() ? queries.constituents(one) : UNANSWERED;
-    return parts !== UNANSWERED && brandsAPrimitive(parts);
-  };
+  const brand = (one: Type): boolean =>
+    one.isIntersectionType() && brandsAPrimitive(queries.constituents(one));
   const carriedBy = (type: Type): readonly Type[] => {
-    const asked = queries.constituents(type);
-    const parts = asked === UNANSWERED ? [] : asked;
+    const parts = queries.constituents(type);
     if (brand(type)) {
       return carriedParts(type, parts);
     }
@@ -606,8 +582,7 @@ function inferredTypeSymbols<Brand>(
   };
   for (const type of returnedTypes) {
     for (const one of carriedBy(type)) {
-      const properties = queries.propertiesOf(one);
-      for (const property of properties === UNANSWERED ? [] : properties) {
+      for (const property of queries.propertiesOf(one)) {
         members.set(property.id, property);
       }
     }

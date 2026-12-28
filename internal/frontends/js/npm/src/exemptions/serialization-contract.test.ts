@@ -6,10 +6,6 @@ import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings as isolatedTreeFindings } from "../../__test-helpers__/tree-findings.ts";
 import { detected, type Detected } from "../../__test-helpers__/detected.ts";
-import { readFindings } from "../../__test-helpers__/host.ts";
-import { DETECTORS } from "./detectors.ts";
-import type { Detectors } from "./lifecycle.ts";
-import { Unanswerable } from "../query.ts";
 
 /** Each finding of a written tree with serialization-contract on, the class these cases read. */
 function treeFindings(files: Readonly<Record<string, string>>): readonly string[] {
@@ -2203,63 +2199,6 @@ describe.each([
     });
   },
 );
-
-/** A configuration at the lowest floor, and the same with DS1003 and DS1301 at allow. */
-const POSSIBLE = {
-  target: { kind: "application" },
-  analysis: { min_confidence: "possible" },
-  ts: { entry_files: ["main.ts"] },
-};
-
-/**
- * The open retention silences a retained member's own finding as an `allow` severity
- * would, through the dials, so the sweep, each component and each confidence stay the
- * run's own: these pin the cases where seeding liveness from a retained member changed
- * another declaration's answer.
- */
-describe("serialization-contract's open retention as a dial", () => {
-  it(
-    "holds every data member back where the precise walk cannot finish",
-    () => {
-      const root = writeProject({
-        "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
-        "p.test.ts": "export class P { wire = 0; }\n",
-        "main.ts": [
-          'import { P } from "./p.test.js";',
-          "const p = new P();",
-          "p.wire = 1;",
-          'export const out = JSON["stringify"](p);',
-          "",
-        ].join("\n"),
-      });
-      try {
-        // The walk stops on a question the checker leaves unanswered, as `must` stops it; the
-        // open retention asks the checker nothing.
-        const detectors: Detectors = new Map([
-          ...DETECTORS,
-          [
-            "serialization-contract",
-            () => {
-              throw new Unanswerable();
-            },
-          ],
-        ]);
-        const swept = detected(root, { document: JSON.stringify(POSSIBLE), detectors });
-        const wire = swept.matrix.union.symbols.find((symbol) => symbol.name === "P.wire");
-        expect(wire === undefined ? false : swept.opened.has(wire.id)).toBe(true);
-        // Through the findings stage: the production write leaves no write-only finding.
-        expect(
-          readFindings(root, { document: JSON.stringify(POSSIBLE), serialization: true, detectors })
-            .filter((finding) => finding.symbol.name === "P.wire")
-            .map((finding) => finding.code),
-        ).toEqual([]);
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    },
-    LOAD_TIMEOUT,
-  );
-});
 
 describe("serialization-contract's open retention", () => {
   it("still reports an unread #private field, which no serializer emits", () => {

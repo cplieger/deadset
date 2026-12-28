@@ -7,7 +7,6 @@ import { targetConfigFiles, TSCONFIG, writeProject } from "../__test-helpers__/p
 import { treeFindings } from "../__test-helpers__/tree-findings.ts";
 import { discoverProjects } from "./load/discover.ts";
 import { isPrivateMember, keyName, writtenKey } from "./property-keys.ts";
-import { must } from "./query.ts";
 import { scopeForDir } from "./scope.ts";
 import { openEngine } from "./session.ts";
 import { runSession } from "../__test-helpers__/session.ts";
@@ -48,16 +47,14 @@ describe("the key a checker property is reached by", () => {
       const [declaration] = project.program.getSourceFile(join(root, "keys.ts"))?.statements ?? [];
       const name =
         declaration !== undefined && isClassDeclaration(declaration) ? declaration.name : undefined;
-      const [keys] = name === undefined ? [] : project.symbolsAt([project.handle(name)]).map(must);
-      const type = keys === undefined ? undefined : must(project.queries.declaredTypeOf(keys));
-      return (type === undefined ? [] : must(project.queries.propertiesOf(type))).map(
-        (property) => ({
-          name: property.name,
-          private: isPrivateMember(property),
-          key: keyName(property),
-          written: writtenKey(property.name) === property.escapedName,
-        }),
-      );
+      const [keys] = name === undefined ? [] : project.symbolsAt([project.handle(name)]);
+      const type = keys === undefined ? undefined : project.queries.declaredTypeOf(keys);
+      return (type === undefined ? [] : project.queries.propertiesOf(type)).map((property) => ({
+        name: property.name,
+        private: isPrivateMember(property),
+        key: keyName(property),
+        written: writtenKey(property.name) === property.escapedName,
+      }));
     });
 
     expect(projects).toEqual([

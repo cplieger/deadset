@@ -444,19 +444,3 @@ describe("a use of a property an object literal declares", () => {
     ]);
   });
 });
-
-describe("a destructured property the checker leaves unanswered", () => {
-  it("reads by name every declaration bearing its name, and nothing where none does", () => {
-    expect(
-      onLine(
-        [
-          "export const length = 1;",
-          "declare const source: { length: number; size: number };",
-          "export const { length: count, size: total } = source;",
-        ],
-        3,
-        { panicsOn: (accessor) => accessor === "getTypeAtLocation" },
-      ),
-    ).toEqual(["16 length read by-name", "47 source read batch"]);
-  });
-});

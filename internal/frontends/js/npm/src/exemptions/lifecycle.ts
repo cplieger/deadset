@@ -8,11 +8,9 @@
  * the composition hands it the table of the classes it has.
  */
 
-import { EXEMPTION_CLASSES } from "../contract/contract.generated.ts";
 import type { ResolvedConfig } from "../config.ts";
 import type { Inventory, Visibility } from "../inventory.ts";
 import { byPosition, type Position } from "../position.ts";
-import { Unanswerable } from "../query.ts";
 import type { Reference } from "../references.ts";
 import type { ProjectView } from "../session.ts";
 import type { Mode } from "../tests/file-class.ts";
@@ -60,8 +58,6 @@ export interface Evidence {
   readonly implementing?: Implementing;
   /** Whether the record holds only where a write the mode counts stores into the declaration. */
   readonly whileWritten?: true;
-  /** Whether a detector the checker left without an answer holds it, rather than evidence. */
-  readonly unanswered?: true;
   /**
    * Whether the record is the open retention's (references-ts.41): it holds nothing live,
    * settles against nothing, and the findings stage withholds its member's own finding as
@@ -113,42 +109,6 @@ function retainable(allowed: TypeScriptVisibility, visibility: Visibility | unde
   return true;
 }
 
-/** The kinds of declaration each class can hold back, which a detector that stops holds back whole. */
-const RETAINABLE: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  EXEMPTION_CLASSES.flatMap((row) =>
-    "ts" in row.retainsKinds ? [[row.class, new Set<string>(row.retainsKinds.ts)] as const] : [],
-  ),
-);
-
-/**
- * What one detector holds back over one project. A detector that stops because the
- * checker left a question it needs unanswered holds back every declaration of the
- * project its class could hold back, each recorded at its own position, so the gap
- * never yields a finding.
- */
-function detected<Brand>(
-  exemptionClass: TSExemptionClass,
-  detect: Detector,
-  input: DetectorInput<Brand>,
-): readonly Evidence[] {
-  try {
-    return detect(input);
-  } catch (error: unknown) {
-    if (!(error instanceof Unanswerable)) {
-      throw error;
-    }
-    const kinds = RETAINABLE.get(exemptionClass);
-    return input.held.symbols
-      .filter((symbol) => kinds?.has(symbol.kind) === true)
-      .map((symbol) => ({
-        id: symbol.id,
-        detail: "kept live by a question the checker did not answer",
-        site: symbol.position,
-        unanswered: true,
-      }));
-  }
-}
-
 /**
  * Every record one project's detectors found, one per piece of evidence, before the run
  * settles which of them hold. Classes run in the vocabulary's order and a switched-off
@@ -168,7 +128,7 @@ export function detect<Brand>(
       return [];
     }
     const allowed = typescriptVisibilityOf(exemptionClass);
-    return detected(exemptionClass, run, sited).flatMap((evidence) =>
+    return run(sited).flatMap((evidence) =>
       retainable(allowed, visibility.get(evidence.id))
         ? [{ ...evidence, class: exemptionClass }]
         : [],

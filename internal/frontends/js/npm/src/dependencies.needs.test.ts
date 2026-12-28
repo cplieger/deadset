@@ -4,7 +4,6 @@ import {
   needsOf as projectNeedsOf,
   type Needs,
 } from "../__test-helpers__/project-needs.ts";
-import { openEngine, type Engine } from "./session.ts";
 
 /** Installed packages, each exporting `pad` and `join` and, as its default, `pad`. */
 const INSTALLED = Object.fromEntries(
@@ -18,53 +17,11 @@ const INSTALLED = Object.fromEntries(
 );
 
 /**
- * The full start of the first `token` in `text`, leading whitespace included, which is
- * where the checker locates the node the token begins.
- */
-function startOf(text: string, token: string): number {
-  let at = text.indexOf(token);
-  while (at > 0 && /\s/u.test(text.charAt(at - 1))) {
-    at -= 1;
-  }
-  return at;
-}
-
-/**
- * An engine whose checker panics on the symbol at each offset of `src/main.ts` in
- * `panics` while `armed()` holds, and answers everything else.
- */
-function panicking(panics: readonly number[], armed: () => boolean): Engine {
-  const opened = openEngine({ collectTiming: false });
-  const suffixes = panics.map((offset) => `/src/main.ts:${String(offset)}`);
-  return {
-    ...opened,
-    ask: (accessor, locations, question) => {
-      if (
-        armed() &&
-        accessor === "getSymbolAtLocation" &&
-        locations().some((location) => suffixes.some((suffix) => location.endsWith(suffix)))
-      ) {
-        throw new Error(`panic: ${accessor}`);
-      }
-      return opened.ask(accessor, locations, question);
-    },
-  };
-}
-
-/**
  * The needs of the one project `main` (written as `src/main.ts`) and `files` make, beside
- * the installed packages, with the checker panicking on the symbols at `panics` while the
- * needs are read.
+ * the installed packages.
  */
-function needsOf(
-  main: string,
-  panics: readonly string[] = [],
-  files: Readonly<Record<string, string>> = {},
-): Needs {
-  const offsets = panics.map((token) => startOf(main, token));
-  return projectNeedsOf({ ...INSTALLED, ...files, "src/main.ts": main }, (armed) =>
-    panicking(offsets, armed),
-  );
+function needsOf(main: string, files: Readonly<Record<string, string>> = {}): Needs {
+  return projectNeedsOf({ ...INSTALLED, ...files, "src/main.ts": main });
 }
 
 const IMPORTS = [
@@ -92,7 +49,6 @@ describe("what one project's files need", () => {
           "src/main.ts:6:17": ["left-pad"],
         },
         at: { "src/main.ts": ["left-pad", "pathy", "polyfill"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -135,46 +91,6 @@ describe("what one project's files need", () => {
   );
 
   it(
-    "holds a binding the checker leaves unanswered by every declaration spelling its name, and the file's specifiers answered",
-    () => {
-      const main = [
-        ...IMPORTS,
-        "declare const loose: any;",
-        'export function padded(): string { return pad("a"); }',
-        "export function spelled(): unknown { return loose.pad; }",
-        "",
-      ].join("\n");
-
-      expect(needsOf(main, [" pad }"])).toEqual({
-        uses: {
-          "src/main.ts:1:1": ["polyfill"],
-          "src/main.ts:6:17": ["left-pad"],
-          "src/main.ts:7:17": ["left-pad"],
-        },
-        at: { "src/main.ts": ["left-pad", "pathy", "polyfill"] },
-        unanswered: [],
-      });
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "holds a use the checker leaves unanswered by its declaration, the package its literal argument names by live code, and the file's specifiers answered",
-    () => {
-      const main = [...IMPORTS, 'export function padded(): string { return pad("a"); }', ""].join(
-        "\n",
-      );
-
-      expect(needsOf(main, ['pad("a")'])).toEqual({
-        uses: { "": ["a"], "src/main.ts:1:1": ["polyfill"], "src/main.ts:5:17": ["left-pad"] },
-        at: { "src/main.ts": ["a", "left-pad", "pathy", "polyfill"] },
-        unanswered: [],
-      });
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
     "holds the package a types reference directive reads by the file",
     () => {
       const main = ['/// <reference types="globals" />', "export const one = 1;", ""].join("\n");
@@ -182,7 +98,6 @@ describe("what one project's files need", () => {
       expect(needsOf(main)).toEqual({
         uses: { "src/main.ts:1:1": ["@types/globals"] },
         at: { "src/main.ts": ["@types/globals"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -201,7 +116,6 @@ describe("what one project's files need", () => {
       expect(needsOf(main)).toEqual({
         uses: { "src/main.ts:1:1": ["@types/absent", "@types/missing", "missing"] },
         at: { "src/main.ts": ["@types/absent", "@types/missing", "missing"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -222,7 +136,6 @@ describe("what one project's files need", () => {
       expect(needsOf(main)).toEqual({
         uses: { "src/main.ts:4:17": ["left-pad"], "src/main.ts:5:17": ["pathy"] },
         at: { "src/main.ts": ["left-pad", "pathy"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -242,10 +155,9 @@ describe("what one project's files need", () => {
         "",
       ].join("\n");
 
-      expect(needsOf(main, [], { "src/local.ts": 'export const local = "a";\n' })).toEqual({
+      expect(needsOf(main, { "src/local.ts": 'export const local = "a";\n' })).toEqual({
         uses: {},
         at: {},
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -269,7 +181,6 @@ describe("what one project's files need", () => {
           "src/main.ts:2:13": ["pathy"],
         },
         at: { "src/main.ts": ["left-pad", "pathy", "polyfill"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -321,10 +232,9 @@ describe("what the type packages a compiler includes automatically declare", () 
         "",
       ].join("\n");
 
-      expect(needsOf(main, [], AUTOMATIC)).toEqual({
+      expect(needsOf(main, AUTOMATIC)).toEqual({
         uses: { "src/main.ts:2:17": ["@types/augment", "@types/runner"] },
         at: { "src/main.ts": ["@types/augment", "@types/runner"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -339,9 +249,10 @@ describe("what the type packages a compiler includes automatically declare", () 
         include: ["src"],
       };
 
-      expect(
-        needsOf(main, [], { ...AUTOMATIC, "tsconfig.json": JSON.stringify(tsconfig) }),
-      ).toEqual({ uses: {}, at: {}, unanswered: [] });
+      expect(needsOf(main, { ...AUTOMATIC, "tsconfig.json": JSON.stringify(tsconfig) })).toEqual({
+        uses: {},
+        at: {},
+      });
     },
     LOAD_TIMEOUT,
   );
@@ -402,7 +313,7 @@ describe("what a require through another name needs", () => {
         "",
       ].join("\n");
 
-      expect(needsOf(main, [], files).at).toEqual({
+      expect(needsOf(main, files).at).toEqual({
         "src/main.ts": ["left-pad", "pathy", "polyfill"],
       });
     },
@@ -420,7 +331,7 @@ describe("what a require through another name needs", () => {
         "",
       ].join("\n");
 
-      expect(needsOf(main, [], files).at).toEqual({ "src/main.ts": ["left-pad"] });
+      expect(needsOf(main, files).at).toEqual({ "src/main.ts": ["left-pad"] });
     },
     LOAD_TIMEOUT,
   );
@@ -458,26 +369,7 @@ describe("what a require through another name needs", () => {
         "",
       ].join("\n");
 
-      expect(needsOf(main, [], { "src/own.ts": own }).at).toEqual({});
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "holds the package a call names where the checker leaves its callee unanswered",
-    () => {
-      const main = [
-        "declare const loader: (id: string) => unknown;",
-        'export const loaded = loader("left-pad");',
-        "",
-      ].join("\n");
-
-      expect(needsOf(main).at, "a callee the checker answers as no require").toEqual({});
-      expect(needsOf(main, ['loader("left-pad")'])).toEqual({
-        uses: { "": ["left-pad"] },
-        at: { "src/main.ts": ["left-pad"] },
-        unanswered: [],
-      });
+      expect(needsOf(main, { "src/own.ts": own }).at).toEqual({});
     },
     LOAD_TIMEOUT,
   );
@@ -500,7 +392,7 @@ describe("what a script runs outside the program needs", () => {
         ".github/workflows/ci.yml": "jobs:\n  a:\n    steps:\n      - run: node scripts/ci.js\n",
       };
 
-      expect(needsOf("export const one = 1;\n", [], files).at).toEqual({
+      expect(needsOf("export const one = 1;\n", files).at).toEqual({
         "package.json": ["bundler", "ci"],
       });
     },

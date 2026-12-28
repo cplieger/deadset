@@ -25,7 +25,6 @@ import type { AliasChains } from "../alias-chain.ts";
 import { typesAt } from "../class-members.ts";
 import { packageOfPath } from "../dependencies.ts";
 import type { Inventory } from "../inventory.ts";
-import { must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { objectLiteralOf, parenthesesRemoved, unwrapped } from "../unwrap.ts";
 import { spansOf } from "./argument-places.ts";
@@ -124,7 +123,7 @@ function writerOf<Brand>(project: ProjectView<Brand>, method: TSSymbol): Writer 
     const standard = method.declarations.some(
       (handle) => project.program.getSourceFileMetadata(handle.path)?.isDefaultLibrary === true,
     );
-    return standard && must(project.queries.parentOf(method))?.name === "ObjectConstructor"
+    return standard && project.queries.parentOf(method)?.name === "ObjectConstructor"
       ? DEFINE
       : undefined;
   }
@@ -189,13 +188,13 @@ export function installedGlobals<Brand>(
   if (writes.length === 0) {
     return [];
   }
-  const global = must(queries.resolveName("globalThis", SymbolFlags.Value, undefined, false));
-  const globalType = global === undefined ? undefined : must(queries.typeOfSymbol(global));
+  const global = queries.resolveName("globalThis", SymbolFlags.Value, undefined, false);
+  const globalType = global === undefined ? undefined : queries.typeOfSymbol(global);
   if (global === undefined || globalType === undefined) {
     return [];
   }
   const properties = new Map(
-    must(queries.propertiesOf(globalType)).map((property) => [property.name, property]),
+    queries.propertiesOf(globalType).map((property) => [property.name, property]),
   );
   const keyed = writes.filter((write) => properties.has(write.key));
   const objects = keyed.flatMap((write) =>
@@ -212,8 +211,8 @@ export function installedGlobals<Brand>(
     let known = globals.get(type.id);
     if (known === undefined) {
       const parts =
-        type.isUnionType() || type.isIntersectionType() ? must(queries.constituents(type)) : [type];
-      known = parts.some((part) => must(queries.symbolOfType(part))?.id === global.id);
+        type.isUnionType() || type.isIntersectionType() ? queries.constituents(type) : [type];
+      known = parts.some((part) => queries.symbolOfType(part)?.id === global.id);
       globals.set(type.id, known);
     }
     return known;
@@ -229,10 +228,10 @@ export function installedGlobals<Brand>(
     let made = instances.get(key);
     if (made === undefined) {
       const property = properties.get(key);
-      const type = property === undefined ? undefined : must(queries.typeOfSymbol(property));
+      const type = property === undefined ? undefined : queries.typeOfSymbol(property);
       made = (
-        type === undefined ? [] : must(queries.signaturesOf(type, SignatureKind.Construct))
-      ).flatMap((signature) => must(queries.returnTypeOf(signature)) ?? []);
+        type === undefined ? [] : queries.signaturesOf(type, SignatureKind.Construct)
+      ).flatMap((signature) => queries.returnTypeOf(signature) ?? []);
       instances.set(key, made);
     }
     return made;

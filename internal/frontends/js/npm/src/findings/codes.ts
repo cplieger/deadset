@@ -54,14 +54,8 @@ function topLevelExport(s: Subjects, at: number, symbol: InventorySymbol): boole
   return symbol.exported && parent !== OUTSIDE && s.union.symbols[parent]?.kind === "file";
 }
 
-/**
- * Whether an interface method has implementations and every one has an empty body, or is
- * one whose implementations the run could not read in full.
- */
+/** Whether an interface method has implementations and every one has an empty body. */
 export function marker(input: EmitterInput, method: string): boolean {
-  if (input.implementations.unknown.has(method)) {
-    return true;
-  }
   const bodies = [...(input.implementations.bodies.get(method)?.values() ?? [])];
   return bodies.length > 0 && bodies.every((empty) => empty);
 }
@@ -81,7 +75,7 @@ export function unreachable(s: Subjects, at: number, symbol: InventorySymbol): b
 /** What the narrowing kinds read about the run's consumers. */
 interface World {
   readonly closed: boolean;
-  readonly exposed: ReadonlySet<string> | "every";
+  readonly exposed: ReadonlySet<string>;
 }
 
 function worldOf(s: Subjects): World {

@@ -149,7 +149,6 @@ describe("dependenciesOf", () => {
     const plugin: ProjectNeeds = {
       uses: new Map([["x.ts:1:1", new Set(["plugin"])]]),
       at: usesAt({ "/repo/x.ts": ["plugin"] }),
-      unanswered: [],
     };
 
     expect(
@@ -227,7 +226,6 @@ describe("dependenciesOf", () => {
     const plugin: ProjectNeeds = {
       uses: new Map([["x.ts:1:1", new Set(["plugin"])]]),
       at: usesAt({ "/repo/x.ts": ["plugin"] }),
-      unanswered: [],
     };
 
     expect(used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), [plugin]))).toEqual([
@@ -260,31 +258,6 @@ describe("dependenciesOf", () => {
     ).toEqual(["package.json rooted", "pins/package.json present"]);
   });
 
-  it("holds for an unanswered specifier only the dependencies a manifest at or above its file declares", () => {
-    const host = hostWith({
-      "/repo/package.json": '{ "dependencies": { "top": "1" } }',
-      "/repo/a/package.json": '{ "dependencies": { "near": "1" } }',
-      "/repo/b/package.json": '{ "dependencies": { "far": "1" } }',
-    });
-    const unanswered: ProjectNeeds = {
-      uses: new Map(),
-      at: new Map(),
-      unanswered: ["/repo/a/src/x.ts"],
-    };
-
-    expect(
-      used(
-        dependenciesOf(
-          host,
-          "/repo",
-          readWorkflows(host, "/repo"),
-          [unanswered],
-          ["/repo/a", "/repo/b"],
-        ),
-      ),
-    ).toEqual(["a/package.json near", "package.json top"]);
-  });
-
   it("needs a dependency of a nested manifest only by a use at or below its directory, and its peers only from it or above", () => {
     const host = hostWith({
       "/repo/package.json": '{ "dependencies": { "shared": "1", "plugin": "1", "host": "1" } }',
@@ -305,7 +278,6 @@ describe("dependenciesOf", () => {
         "/repo/main.ts": ["shared", "plugin"],
         "/repo/nested/src/a.ts": ["own", "nplugin"],
       }),
-      unanswered: [],
     };
 
     expect(
@@ -341,7 +313,6 @@ describe("dependenciesOf", () => {
     const project: ProjectNeeds = {
       uses: new Map([["x.ts:1:1", new Set(["charts", "rooted"])]]),
       at: usesAt({ "/repo/nested/src/a.ts": ["charts", "rooted"] }),
-      unanswered: [],
     };
 
     expect(
@@ -387,7 +358,6 @@ describe("dependenciesOf last uses", () => {
     const project = (uses: Record<string, string[]>): ProjectNeeds => ({
       uses: new Map(Object.entries(uses).map(([id, named]) => [id, new Set(named)])),
       at: usesAt({ "": Object.values(uses).flat() }),
-      unanswered: [],
     });
     const perProject = [
       project({ "x.ts:1:1": ["a", "b", "undeclared"] }),

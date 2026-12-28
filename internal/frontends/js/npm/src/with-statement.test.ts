@@ -1,0 +1,70 @@
+import { rmSync } from "node:fs";
+import { afterAll, describe, expect, it } from "vitest";
+import { readRunOf } from "../__test-helpers__/host.ts";
+import { writeProject } from "../__test-helpers__/projects.ts";
+
+const roots: string[] = [];
+afterAll(() => {
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** What a run reports about one classic script, each finding as its code and the name it is about. */
+function reported(
+  script: string,
+  dependencies: Readonly<Record<string, string>> = {},
+): readonly string[] {
+  const root = writeProject({
+    "package.json": `${JSON.stringify({ name: "legacy", version: "1.0.0", private: true, main: "src/legacy.cjs", dependencies })}\n`,
+    "tsconfig.json": `${JSON.stringify({
+      compilerOptions: { allowJs: true, checkJs: false, noEmit: true, target: "ES2022", types: [] },
+      include: ["src"],
+    })}\n`,
+    "src/legacy.cjs": script,
+  });
+  roots.push(root);
+  const { report } = readRunOf(root, {
+    document: JSON.stringify({ target: { kind: "application" } }),
+  });
+  return report.findings.map(
+    (finding) => `${finding.code} ${finding.symbol.ref.replace(/^.*#/u, "")}`,
+  );
+}
+
+describe("a name in the body of a `with` statement", () => {
+  it("holds each declaration it may stand for, what those reach, and the code around it", () => {
+    const found = reported(`
+function named() { return reached(); }
+function reached() { return 1; }
+function assigned() { return 2; }
+function spelled() { return 3; }
+function unnamed() { return 4; }
+class Box { open() { return 5; } }
+class Shut { open2() { return 6; } }
+function run(o) {
+  let kept = 0;
+  with (o) {
+    kept = named();
+    assigned = Box;
+    use("spelled");
+  }
+  new Shut();
+}
+run({});
+`);
+
+    expect(found).toEqual(["DS1002 unnamed", "DS1003 Shut.open2"]);
+  });
+
+  it("keeps the package a call in the body names", () => {
+    const found = reported(`with ({ load: require }) { load("left-pad"); }\n`, {
+      "left-pad": "1.0.0",
+      "right-pad": "1.0.0",
+    });
+
+    expect(found.filter((one) => one.includes("pad"))).toEqual([
+      expect.stringContaining("right-pad"),
+    ]);
+  });
+});

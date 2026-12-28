@@ -17,7 +17,7 @@ import {
 } from "./roots/configured-declarations.ts";
 import { configurationNeeds, dependenciesOf, projectNeeds } from "./dependencies.ts";
 import { carriersOf, NO_CARRIERS, type Carriers } from "./exposure.ts";
-import { deprecatedDeclarations, type Deprecation } from "./deprecation.ts";
+import { deprecatedDeclarations } from "./deprecation.ts";
 import { moduleIdentity, type LoadedConsumer, type NotBuilt } from "./load/discover.ts";
 import type { LibraryUnfound } from "./load/classify.ts";
 import { loadRun, type LoadedRun } from "./load/load.ts";
@@ -47,7 +47,6 @@ import {
   relativePath,
   resolvePath,
 } from "./paths.ts";
-import type { UnansweredQuestion } from "./query.ts";
 import { isComponentFile } from "./position.ts";
 import type { TypeErrorSkip } from "./type-errors.ts";
 import { skippedUnits, type SkippedUnit } from "./type-errors.ts";
@@ -120,7 +119,6 @@ interface ProjectsRead<Answer> {
   /** Every reference a consumer makes to a declaration of the target, each once. */
   readonly references: readonly Reference[];
   /** The declarations a consumer's read rules held, each once. */
-  readonly consumerHeld: readonly string[];
   /** The test files below the target root no project the run reads holds, parsed. */
   readonly outsideTests: readonly OutsideTest[];
   /** The target root's workflow steps, git hooks and makefile, read once for every project. */
@@ -194,15 +192,11 @@ function readProjects<Answer>(
       return stage(project, { configuration: planned.id, read });
     });
     const consumed = new Map<string, Reference>();
-    const consumerHeld = new Set<string>();
     for (const { project, consumer } of classified.consumed) {
       const side = { id: consumer.id, root: consumer.path };
       const read = consumerReferences(project, host, targetRoot, side, config, parse);
       for (const reference of read.references) {
         consumed.set(referenceKey(reference), reference);
-      }
-      for (const id of read.held) {
-        consumerHeld.add(id);
       }
     }
     const outsideTests = testFilesAt(
@@ -216,7 +210,6 @@ function readProjects<Answer>(
     return {
       answers,
       references: [...consumed.values()],
-      consumerHeld: [...consumerHeld],
       outsideTests,
       workflows,
     };
@@ -236,12 +229,9 @@ export interface RunGraph {
   readonly matrix: Matrix;
   /** Every exemption record the detectors found, each once. */
   readonly exempt: readonly Exemption[];
-  /** The declarations of the run an unanswered question could have kept live, each once. */
-  readonly unanswered: readonly string[];
-  /**
-   * Every declaration an unanswered question or a guessed reference holds, and every one
-   * those reach: what an answer could keep live.
-   */
+  /** The declarations of the run whose use the analysis cannot tell, each once. */
+  readonly uncertain: readonly string[];
+  /** Each of {@link uncertain}, both ends of a guessed reference, and all those reach. */
   readonly held: ReadonlySet<string>;
   readonly mode: Mode;
   /** The data members the open retention holds back, whose own findings the transfer withholds. */
@@ -270,8 +260,11 @@ interface SweptProject<Extra> {
    * findings stage withholds each member's own finding.
    */
   readonly opened: readonly Exemption[];
-  /** The declarations of the project an unanswered question could have kept live. */
-  readonly unanswered: readonly string[];
+  /**
+   * The declarations of the project whose use the analysis cannot tell: what a command string
+   * may name, an entry of a CommonJS export table, and what a guessed reference names.
+   */
+  readonly uncertain: readonly string[];
   /** The data members a generic declared outside the analysis fills, which it may read. */
   readonly filledOutside: readonly string[];
   /** What only a bundler's retry of an import Node leaves unresolved names (program.38). */
@@ -291,8 +284,6 @@ interface SweptProject<Extra> {
 interface ReadProject<Extra> {
   readonly projectRead: ProjectRead;
   readonly references: readonly Reference[];
-  /** The declarations its read rules held where the checker did not answer. */
-  readonly held: readonly string[];
   readonly possiblyLoaded: readonly string[];
   readonly testFiles: readonly string[];
   readonly evidence: readonly Exemption[];
@@ -311,8 +302,8 @@ interface ReadRun<Extra> {
   readonly exempt: readonly Exemption[];
   /** Every project's open retention records. */
   readonly opened: readonly Exemption[];
-  /** The declarations of the run an unanswered question could have kept live, each once. */
-  readonly unansweredHeld: readonly string[];
+  /** The declarations of the run whose use the analysis cannot tell, each once. */
+  readonly uncertain: readonly string[];
   readonly projects: readonly SweptProject<Extra>[];
   /** Every declared consumer, each loaded, in the scope's order. */
   readonly consumers: readonly LoadedConsumer[];
@@ -320,8 +311,6 @@ interface ReadRun<Extra> {
   readonly declaresConsumers: boolean;
   /** The derived configurations the run dropped. */
   readonly notBuilt: readonly NotBuilt[];
-  /** Every question the checker could not answer, each once. */
-  readonly unanswered: readonly UnansweredQuestion[];
   /** Per configuration whose component files the run cannot read, the reason. */
   readonly componentsUnread: readonly ComponentsUnread[];
   /** Per analyzed configuration, each library it names that the compiler cannot find. */
@@ -433,7 +422,6 @@ function readRun<Extra>(
     return {
       projectRead,
       references: resolved.references,
-      held: resolved.held,
       possiblyLoaded: resolved.possiblyLoaded,
       testFiles,
       evidence,
@@ -561,13 +549,10 @@ function readRun<Extra>(
       configured,
       exempt,
       opened: one.evidence.filter((record) => record.open !== undefined),
-      unanswered: [
-        ...projectRead.held.unanswered,
-        ...projectRead.rooted.unanswered,
+      uncertain: [
+        ...projectRead.held.tableHeld,
+        ...projectRead.rooted.commandHeld,
         ...made.filter((reference) => reference.guessed === true).map((reference) => reference.to),
-        ...one.held,
-        ...exempt.filter((record) => record.unanswered === true).map((record) => record.id),
-        ...one.decoded.unanswered,
       ],
       filledOutside: one.decoded.filled,
       possiblyLoaded: one.possiblyLoaded,
@@ -596,18 +581,16 @@ function readRun<Extra>(
     matrix: matrixOf(projects.map((one) => one.configured)),
     exempt: exemptionsOf(projects.flatMap((one) => one.exempt)),
     opened: projects.flatMap((one) => one.opened),
-    unansweredHeld: [
+    uncertain: [
       ...new Set([
-        ...answers.flatMap((one) => one.unanswered),
+        ...answers.flatMap((one) => one.uncertain),
         ...consumed.filter((one) => one.guessed === true).map((one) => one.to),
-        ...read.result.consumerHeld,
       ]),
     ],
     projects,
     consumers: read.plan.discovery.consumers,
     declaresConsumers: scope.consumers.length > 0,
     notBuilt: read.classified.notBuilt,
-    unanswered: read.unanswered,
     componentsUnread: read.plan.workspace?.componentsUnread ?? [],
     librariesUnfound: read.classified.librariesUnfound,
     unresolvedSpecifiers: read.classified.unresolvedSpecifiers,
@@ -641,8 +624,8 @@ function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
   return {
     matrix: read.matrix,
     exempt: read.exempt,
-    unanswered: read.unansweredHeld,
-    held: questionReach(read.matrix, read.unansweredHeld),
+    uncertain: read.uncertain,
+    held: uncertainReach(read.matrix, read.uncertain),
     mode,
     opened: new Set(read.opened.map((record) => record.id)),
     componentFiles: new Set(read.projects.flatMap((one) => one.componentFiles)),
@@ -652,7 +635,7 @@ function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
 
 /** What each project contributes to the facts the graph transfer reads beside the graph. */
 interface EmitterExtra {
-  readonly deprecation: Deprecation;
+  readonly deprecated: readonly string[];
   readonly accessors: ReturnType<typeof accessorsOf>;
   readonly needs: ReturnType<typeof projectNeeds>;
   readonly implementations: ReturnType<typeof implementations>;
@@ -698,7 +681,7 @@ export function readEmitterRun(
     (project, read, references, testFiles, unseenLoads) => {
       const parts = projectParts(project, read.held, references, targetRoot);
       return {
-        deprecation: deprecatedDeclarations(project, read.held),
+        deprecated: deprecatedDeclarations(project, read.held),
         accessors: accessorsOf(project, read.held),
         needs: projectNeeds(
           project,
@@ -724,12 +707,7 @@ export function readEmitterRun(
       };
     },
   );
-  // Whether a declaration carries the marker decides its code, so one whose answer went
-  // unread is reported by nothing.
-  const unread = run.projects.flatMap((one) => one.extra.deprecation.unanswered);
-  return unread.length === 0
-    ? run
-    : { ...run, unansweredHeld: [...new Set([...run.unansweredHeld, ...unread])] };
+  return run;
 }
 
 /**
@@ -780,13 +758,12 @@ function nearestManifestDir(host: Host, root: string, file: string): string {
 }
 
 /**
- * Every declaration an unanswered question or a guessed reference could hold, and every
- * one those reach: a question's answer could keep live anything it reaches, so no part of
- * one is judged free.
+ * Each of `uncertain`, both ends of every guessed reference, and every declaration those reach,
+ * since one that is used keeps live what it reaches.
  */
-function questionReach(matrix: Matrix, unanswered: readonly string[]): ReadonlySet<string> {
+function uncertainReach(matrix: Matrix, uncertain: readonly string[]): ReadonlySet<string> {
   const graph = matrix.union;
-  const seeds = new Set(unanswered);
+  const seeds = new Set(uncertain);
   for (const reference of graph.references) {
     if (reference.guessed === true) {
       seeds.add(reference.from);
@@ -823,7 +800,7 @@ function emitterInputOver(
   return {
     config,
     run,
-    deprecated: new Set(projects.flatMap((one) => one.extra.deprecation.deprecated)),
+    deprecated: new Set(projects.flatMap((one) => one.extra.deprecated)),
     stores: storesOf(
       projects.map((one) => ({
         references: one.configured.references,
@@ -877,7 +854,6 @@ function emitterInputOver(
             ),
           ].map(([id, entries]) => [id, [...new Set(entries.flatMap(([, named]) => named))]]),
         ),
-        unread: new Set(projects.flatMap((one) => [...one.extra.carriers.unread])),
       },
     },
     intraFunction: intraFunctionFacts(
@@ -926,8 +902,6 @@ interface RunFacts {
   readonly consumers: readonly LoadedConsumer[];
   /** The derived configurations the run dropped. */
   readonly notBuilt: readonly NotBuilt[];
-  /** Every question the checker could not answer, each once. */
-  readonly unanswered: readonly UnansweredQuestion[];
   /** Every type error that skipped a unit, in the run's order. */
   readonly typeErrorSkips: readonly TypeErrorSkip[];
   /** Every `<script` start tag a component file holds that no block was read for, each once. */
@@ -1014,7 +988,6 @@ function runFactsOf(config: ResolvedConfig, read: ReadRun<EmitterExtra>): RunFac
     ],
     consumers: read.consumers,
     notBuilt: read.notBuilt,
-    unanswered: read.unanswered,
     componentsUnread: read.componentsUnread,
     librariesUnfound: read.librariesUnfound,
     unresolvedSpecifiers: read.unresolvedSpecifiers,

@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { NodeFlags, SyntaxKind, type Expression, type Node } from "@typescript/native/ast";
+import { SyntaxKind, type Expression, type Node } from "@typescript/native/ast";
 import type {
   APIRequestGenerator,
   Checker,
@@ -12,26 +12,41 @@ import type {
 import { nodeHost } from "./node-host.ts";
 import { targetConfigFiles, writeProject } from "../__test-helpers__/projects.ts";
 import { discoverProjects } from "./load/discover.ts";
-import {
-  isAnswered,
-  must,
-  propertyTables,
-  queriesOf,
-  Unanswerable,
-  UNANSWERED,
-  UnansweredLog,
-  type Batch,
-} from "./query.ts";
+import { FailureExit } from "./failure.ts";
+import { propertyTables, queriesOf, type Batch, type Queries } from "./query.ts";
 import { scopeForDir } from "./scope.ts";
 import { openEngine, openSession } from "./session.ts";
 
 /** The text the compiler server answers a question with when the question panicked. */
 const PANIC = "panic: interface conversion: checker.TypeData is *checker.TypeReference";
 
-/** One node of a fake program: a file name and an offset are all the layer reads of it. */
+/** The file of a fake program, whose every line holds ten characters. */
+const FILE = {
+  fileName: "/src/a.ts",
+  text: "x".repeat(100),
+  getLineAndCharacterOfPosition: (offset: number) => ({
+    line: Math.floor(offset / 10),
+    character: offset % 10,
+  }),
+};
+
+/** One node of a fake program: its file and its offset are all the layer reads of it. */
 function nodeAt(pos: number): Node {
   // A test fake: the layer reads only the file a node is in and its offset.
-  return { pos, getSourceFile: () => ({ fileName: "/src/a.ts" }) } as unknown as Node;
+  return { pos, getSourceFile: () => FILE } as unknown as Node;
+}
+
+/** The failure one question ends the run with, as its class and its detail. */
+function failureOf(ask: () => unknown): readonly [string, string] {
+  try {
+    ask();
+  } catch (error: unknown) {
+    if (error instanceof FailureExit) {
+      return [error.failures[0].failureClass, error.failures[0].detail];
+    }
+    throw error;
+  }
+  throw new Error("the question was answered");
 }
 
 /** One symbol of a fake checker, named for the offset it answers for. */
@@ -67,8 +82,7 @@ const runEach: Batch = <T>(questions: readonly APIRequestGenerator<T>[]): T[] =>
  * asked over holds the node at `poisoned`, as the compiler server does on a type it
  * cannot convert.
  */
-function panickingAt(poisoned: number): { checker: Checker; alone: Node[] } {
-  const alone: Node[] = [];
+function panickingAt(poisoned: number): Checker {
   const panicsOn = (nodes: readonly Node[]): void => {
     if (nodes.some((node) => node.pos === poisoned)) {
       throw new Error(PANIC);
@@ -79,168 +93,124 @@ function panickingAt(poisoned: number): { checker: Checker; alone: Node[] } {
     return typeFor(node);
   };
   // A test fake: only the accessors the cases below ask are present.
-  const checker = {
+  return {
     getSymbolAtLocation: (nodes: readonly Node[]) => {
       panicsOn(nodes);
       return nodes.map(symbolFor);
     },
-    getContextualType: Object.assign(
-      (node: Node) => {
-        alone.push(node);
-        return contextual(node);
-      },
-      { gen: (node: Node) => answered(() => contextual(node)) },
-    ),
+    getContextualType: { gen: (node: Node) => answered(() => contextual(node)) },
   } as unknown as Checker;
-  return { checker, alone };
 }
 
 const NODES = [nodeAt(10), nodeAt(20), nodeAt(30), nodeAt(40), nodeAt(50)];
 
-describe("a guarded question", () => {
-  it("answers every location of an array question but the one the server panics on", () => {
-    const log = new UnansweredLog();
-    const queries = queriesOf(panickingAt(30).checker, "/src/tsconfig.json", runEach, log);
+describe("a question the server panics on", () => {
+  const CONTEXT = NODES as unknown as readonly Expression[];
 
-    const answers = queries.symbolsAt(NODES);
-
-    expect(answers.map((answer) => (answer === UNANSWERED ? "unanswered" : answer?.name))).toEqual([
-      "at10",
-      "at20",
-      "unanswered",
-      "at40",
-      "at50",
-    ]);
-  });
-
-  it("records each location it could not answer once, by project, accessor and place", () => {
-    const log = new UnansweredLog();
-    const queries = queriesOf(panickingAt(30).checker, "/src/tsconfig.json", runEach, log);
-
-    queries.symbolsAt(NODES);
-    queries.symbolsAt(NODES, 2);
-
-    expect(log.questions).toEqual([
-      {
-        configFile: "/src/tsconfig.json",
-        accessor: "getSymbolAtLocation",
-        location: "/src/a.ts:30",
+  it("ends the run, and its failure names the question, the place, the project and the panic", () => {
+    // A test fake: the one accessor asked panics.
+    const checker = {
+      getTypeAtLocation: () => {
+        throw new Error(`${PANIC}\n\ngoroutine 1 [running]`);
       },
+    } as unknown as Checker;
+    const queries = queriesOf(checker, "/src/tsconfig.json", runEach);
+
+    expect(failureOf(() => queries.typeAt(nodeAt(25)))).toEqual([
+      "unanswered-question",
+      `the type checker failed on getTypeAtLocation for /src/a.ts:3 in the project /src/tsconfig.json (${PANIC}): leave the file out of the compiler configuration, or name the other languages alone with --languages, and report this line to the maintainers of deadset-ts`,
     ]);
   });
 
-  it("answers every single question of one batch but the one that panics, in that batch", () => {
-    const log = new UnansweredLog();
-    const fake = panickingAt(20);
-    const queries = queriesOf(fake.checker, "/src/tsconfig.json", runEach, log);
+  it.each([
+    ["an array question", (queries: Queries) => queries.symbolsAt(NODES)],
+    ["a batch of questions", (queries: Queries) => queries.contextualTypes(CONTEXT)],
+  ])("is found among the others of %s", (_name, ask) => {
+    const queries = queriesOf(panickingAt(30), "/src/tsconfig.json", runEach);
 
-    const answers = queries.contextualTypes(NODES as unknown as readonly Expression[]);
-
-    expect(answers.map((answer) => (answer === UNANSWERED ? "unanswered" : answer?.id))).toEqual([
-      10,
-      "unanswered",
-      30,
-      40,
-      50,
-    ]);
-    expect(fake.alone, "no question is asked again on its own").toEqual([]);
-    expect(log.questions).toEqual([
-      {
-        configFile: "/src/tsconfig.json",
-        accessor: "getContextualType",
-        location: "/src/a.ts:20",
-      },
-    ]);
+    expect(failureOf(() => ask(queries))[1]).toContain(" for /src/a.ts:4 in the project ");
   });
 
-  it("asks a batch the server fails as a whole again one question at a time", () => {
-    const log = new UnansweredLog();
-    const failing: Batch = () => {
+  it("ends no run where only the batch panics and each part of it is answered", () => {
+    const runs: number[] = [];
+    const failing: Batch = (questions) => {
+      runs.push(questions.length);
+      if (questions.length > 1) {
+        throw new Error(PANIC);
+      }
+      return runEach(questions);
+    };
+    const queries = queriesOf(panickingAt(-1), "/src/tsconfig.json", failing);
+
+    const answers = queries.contextualTypes(CONTEXT.slice(0, 3));
+
+    expect(answers.map((answer) => answer?.id)).toEqual([10, 20, 30]);
+    expect(runs).toEqual([3, 2, 1, 1, 1]);
+  });
+
+  it("is named by the last node asked about where a type or a signature has no place", () => {
+    const panics = (): never => {
       throw new Error(PANIC);
     };
-    const fake = panickingAt(40);
-    const queries = queriesOf(fake.checker, "/src/tsconfig.json", failing, log);
-
-    const answers = queries.contextualTypes(NODES as unknown as readonly Expression[]);
-
-    expect(answers.map((answer) => (answer === UNANSWERED ? "unanswered" : answer?.id))).toEqual([
-      10,
-      20,
-      30,
-      "unanswered",
-      50,
-    ]);
-    expect(fake.alone.map((node) => node.pos)).toEqual([10, 20, 30, 40, 50]);
-  });
-
-  it("lets a failure that is no panic end the run", () => {
-    // A test fake: the one accessor asked fails as a closed channel does.
-    const closed = {
-      getSymbolAtLocation: () => {
-        throw new Error("the compiler server closed its channel");
-      },
+    // A test fake: every accessor but the first panics.
+    const checker = {
+      getTypeAtLocation: () => undefined,
+      getPropertiesOfType: panics,
+      getReturnTypeOfSignature: panics,
+      getAliasedSymbol: panics,
+      resolveName: panics,
     } as unknown as Checker;
-    const queries = queriesOf(closed, "/src/tsconfig.json", runEach, new UnansweredLog());
+    const queries = queriesOf(checker, "/src/tsconfig.json", runEach);
+    const place = (ask: () => unknown): string =>
+      / for (.*) in the project /u.exec(failureOf(ask)[1])?.[1] ?? "";
+    const type = { id: 1 } as unknown as Type;
 
-    expect(() => queries.symbolsAt(NODES)).toThrow("closed its channel");
-  });
-
-  it("stops a pass that needs the answer it did not get", () => {
-    expect(() => must(UNANSWERED)).toThrow(Unanswerable);
-  });
-
-  it("tells an answer, an absent one among them, from a question the checker did not answer", () => {
-    expect([isAnswered(UNANSWERED), isAnswered(undefined), isAnswered(0)]).toEqual([
-      false,
-      true,
-      true,
-    ]);
-  });
-
-  it("lets a failure that is no panic end the run from a single question", () => {
-    // A test fake: the one accessor asked fails as a closed channel does.
-    const closed = {
-      getTypeAtLocation: () => {
-        throw new Error("the compiler server closed its channel");
-      },
-    } as unknown as Checker;
-    const log = new UnansweredLog();
-    const queries = queriesOf(closed, "/src/tsconfig.json", runEach, log);
-
-    expect(() => queries.typeAt(nodeAt(10))).toThrow("closed its channel");
-    expect(log.questions).toEqual([]);
-  });
-
-  it("lets a failure that is no panic end the run from one question of a batch", () => {
-    // A test fake: the contextual lookup fails as a closed channel does.
-    const closed = {
-      getContextualType: {
-        gen: function* (): APIRequestGenerator<Type> {
-          yield* [];
-          throw new Error("the compiler server closed its channel");
-        },
-      },
-    } as unknown as Checker;
-    const log = new UnansweredLog();
-    const queries = queriesOf(closed, "/src/tsconfig.json", runEach, log);
-
-    expect(() => queries.contextualTypes(NODES as unknown as readonly Expression[])).toThrow(
-      "closed its channel",
+    expect(place(() => queries.propertiesOf(type))).toBe("a type");
+    queries.typeAt(nodeAt(40));
+    expect(place(() => queries.propertiesOf(type))).toBe("a type met after /src/a.ts:5");
+    expect(place(() => queries.returnTypeOf({ id: 2 } as unknown as Signature))).toBe(
+      "a signature met after /src/a.ts:5",
     );
-    expect(log.questions).toEqual([]);
+    expect(place(() => queries.resolveName("n", 0, undefined, false))).toBe(
+      "a name met after /src/a.ts:5",
+    );
+    const symbol = { name: "lost", declarations: [{ path: "/src/b.ts" }] } as unknown as TSSymbol;
+    expect(place(() => queries.aliased(symbol))).toBe("the symbol lost of /src/b.ts");
+  });
+});
+
+describe("a server that breaks its protocol", () => {
+  it("ends the run where it answers fewer questions than it was asked", () => {
+    // A test fake: the array lookup drops its last answer.
+    const checker = {
+      getSymbolAtLocation: (nodes: readonly Node[]) => nodes.slice(1).map(symbolFor),
+    } as unknown as Checker;
+    const queries = queriesOf(checker, "/src/tsconfig.json", runEach);
+
+    const [failureClass, detail] = failureOf(() => queries.symbolsAt(NODES));
+
+    expect(failureClass).toBe("product-fault");
+    expect(detail).toContain("got 4 answers to 5 questions of getSymbolAtLocation");
   });
 
-  it("lets a batch the server fails with no panic end the run", () => {
-    const closed: Batch = () => {
+  it.each([
+    ["an array question", (queries: Queries) => queries.symbolsAt(NODES)],
+    ["a single question", (queries: Queries) => queries.typeAt(nodeAt(10))],
+    ["a batch", (queries: Queries) => queries.contextualTypes(NODES as unknown as Expression[])],
+  ])("ends the run with its own error where the channel closes on %s", (_name, ask) => {
+    const closes = (): never => {
       throw new Error("the compiler server closed its channel");
     };
-    const fake = panickingAt(-1);
-    const queries = queriesOf(fake.checker, "/src/tsconfig.json", closed, new UnansweredLog());
+    // A test fake: every accessor asked fails as a closed channel does.
+    const checker = {
+      getSymbolAtLocation: closes,
+      getTypeAtLocation: closes,
+      getContextualType: { gen: closes },
+    } as unknown as Checker;
 
-    expect(() => queries.contextualTypes(NODES as unknown as readonly Expression[])).toThrow(
-      "closed its channel",
+    expect(() => ask(queriesOf(checker, "/src/tsconfig.json", runEach))).toThrow(
+      /^the compiler server closed its channel$/u,
     );
-    expect(fake.alone, "no question is asked again on its own").toEqual([]);
   });
 });
 
@@ -251,16 +221,11 @@ describe("questions over many locations", () => {
       runs.push(questions.length);
       return runEach(questions);
     };
-    const queries = queriesOf(
-      panickingAt(-1).checker,
-      "/src/tsconfig.json",
-      counting,
-      new UnansweredLog(),
-    );
+    const queries = queriesOf(panickingAt(-1), "/src/tsconfig.json", counting);
     const ids = (nodes: readonly Node[], cap: number): unknown[] =>
       queries
         .contextualTypes(nodes as unknown as readonly Expression[], cap)
-        .map((answer) => (answer === UNANSWERED ? "unanswered" : answer?.id));
+        .map((answer) => answer?.id);
 
     expect(ids(NODES, 2)).toEqual([10, 20, 30, 40, 50]);
     expect(ids(NODES.slice(0, 4), 2)).toEqual([10, 20, 30, 40]);
@@ -277,27 +242,20 @@ describe("questions over many locations", () => {
         return nodes.map(symbolFor);
       },
     } as unknown as Checker;
-    const queries = queriesOf(checker, "/src/tsconfig.json", runEach, new UnansweredLog());
+    const queries = queriesOf(checker, "/src/tsconfig.json", runEach);
 
     const answers = queries.symbolsAt(NODES, 2);
 
-    expect(answers.map((answer) => (answer === UNANSWERED ? "unanswered" : answer?.name))).toEqual([
-      "at10",
-      "at20",
-      "at30",
-      "at40",
-      "at50",
-    ]);
+    expect(answers.map((answer) => answer?.name)).toEqual(["at10", "at20", "at30", "at40", "at50"]);
     expect(runs).toEqual([[10, 20], [30, 40], [50]]);
   });
 
-  it("put each question of a batch through the run's ask, naming its own location", () => {
+  it("put each run through the run's ask, naming the place of each of its questions", () => {
     const asked: string[] = [];
     const queries = queriesOf(
-      panickingAt(-1).checker,
+      panickingAt(-1),
       "/src/tsconfig.json",
       runEach,
-      new UnansweredLog(),
       (accessor, locations, question) => {
         asked.push(`${accessor} ${locations().join(" ")}`);
         return question();
@@ -306,55 +264,7 @@ describe("questions over many locations", () => {
 
     queries.contextualTypes(NODES.slice(0, 2) as unknown as readonly Expression[]);
 
-    expect(asked).toEqual(["getContextualType /src/a.ts:10", "getContextualType /src/a.ts:20"]);
-  });
-});
-
-describe("a question at a node inside a with body", () => {
-  /** One node of a fake program that a `with` statement's body holds, as the parser flags it. */
-  const blindAt = (pos: number): Node =>
-    // A test fake: the layer reads a node's flags, file and offset.
-    ({ ...nodeAt(pos), flags: NodeFlags.InWithStatement }) as unknown as Node;
-
-  it("goes unanswered without being asked, is recorded, and leaves the rest of its run asked", () => {
-    const asked: number[][] = [];
-    // A test fake: only the accessors the case asks are present.
-    const checker = {
-      getSymbolAtLocation: (nodes: readonly Node[]) => {
-        asked.push(nodes.map((node) => node.pos));
-        return nodes.map(symbolFor);
-      },
-      getSymbolsInScope: () => {
-        asked.push([-1]);
-        return [];
-      },
-      getResolvedSymbol: (node: Node) => {
-        asked.push([node.pos]);
-        return symbolFor(node);
-      },
-    } as unknown as Checker;
-    const log = new UnansweredLog();
-    const queries = queriesOf(checker, "/src/tsconfig.json", runEach, log);
-    const identifier = { ...blindAt(60), kind: SyntaxKind.Identifier } as unknown as Node;
-
-    const answers = queries.symbolsAt([nodeAt(10), blindAt(20), nodeAt(30), blindAt(40)]);
-    const scope = queries.symbolsInScope(blindAt(50), 0);
-    const resolved = queries.resolvedSymbol(identifier);
-
-    expect(answers.map((answer) => (answer === UNANSWERED ? "unanswered" : answer?.name))).toEqual([
-      "at10",
-      "unanswered",
-      "at30",
-      "unanswered",
-    ]);
-    expect([scope, resolved]).toEqual([UNANSWERED, UNANSWERED]);
-    expect(asked, "only the nodes outside the body are asked").toEqual([[10, 30]]);
-    expect(log.questions.map((one) => `${one.accessor} ${one.location}`)).toEqual([
-      "getSymbolAtLocation /src/a.ts:20",
-      "getSymbolAtLocation /src/a.ts:40",
-      "getSymbolsInScope /src/a.ts:50",
-      "getResolvedSymbol /src/a.ts:60",
-    ]);
+    expect(asked).toEqual(["getContextualType /src/a.ts:2 /src/a.ts:3"]);
   });
 });
 
@@ -368,7 +278,7 @@ describe("the questions a fake checker answers", () => {
         return symbolFor(node);
       },
     } as unknown as Checker;
-    const queries = queriesOf(checker, "/src/tsconfig.json", runEach, new UnansweredLog());
+    const queries = queriesOf(checker, "/src/tsconfig.json", runEach);
     // A test fake: the layer reads a node's kind, file and offset.
     const identifier = { ...nodeAt(10), kind: SyntaxKind.Identifier } as unknown as Node;
     const call = { ...nodeAt(20), kind: SyntaxKind.CallExpression } as unknown as Node;
@@ -383,7 +293,7 @@ describe("the questions a fake checker answers", () => {
   });
 
   it("answer a type that is no union or intersection as its own one constituent", () => {
-    const queries = queriesOf({} as Checker, "/src/tsconfig.json", runEach, new UnansweredLog());
+    const queries = queriesOf({} as Checker, "/src/tsconfig.json", runEach);
     // A test fake: the layer reads only what kind of type it is and its constituents.
     const plain = { id: 1, isUnionType: () => false, isIntersectionType: () => false };
     const parts = [{ id: 2 }, { id: 3 }];
@@ -394,7 +304,7 @@ describe("the questions a fake checker answers", () => {
   });
 
   it("answer no generic signature for a signature that instantiates none, asking nothing", () => {
-    const queries = queriesOf({} as Checker, "/src/tsconfig.json", runEach, new UnansweredLog());
+    const queries = queriesOf({} as Checker, "/src/tsconfig.json", runEach);
     const generic = { id: 1 };
     // A test fake: the layer reads a signature's target and asks for it.
     const instantiated = { id: 2, target: generic, getTarget: () => generic };
@@ -411,26 +321,8 @@ describe("the questions a fake checker answers", () => {
   });
 });
 
-describe("the run's record of unanswered questions", () => {
-  it("keeps questions apart that differ in project, accessor or place", () => {
-    const log = new UnansweredLog();
-    const first = { configFile: "/a/tsconfig.json", accessor: "getSymbol", location: "type 1" };
-    const others = [
-      { ...first, configFile: "/b/tsconfig.json" },
-      { ...first, accessor: "getTypes" },
-      { ...first, location: "type 2" },
-    ];
-
-    for (const question of [first, ...others, first]) {
-      log.note(question);
-    }
-
-    expect(log.questions).toEqual([first, ...others]);
-  });
-});
-
 describe("the property tables", () => {
-  it("ask for one type's properties once, an unanswered answer included", () => {
+  it("ask for one type's properties once", () => {
     const asked: number[] = [];
     // A test fake: a type is read by its identity number only.
     const type = (id: number): Type => ({ id }) as unknown as Type;
@@ -438,7 +330,7 @@ describe("the property tables", () => {
     const tables = propertyTables({
       propertiesOf: (one) => {
         asked.push(one.id);
-        return one.id === 2 ? UNANSWERED : [property];
+        return one.id === 2 ? [] : [property];
       },
     });
 
@@ -447,8 +339,8 @@ describe("the property tables", () => {
     expect(reads).toEqual([
       { properties: [property], asked: true },
       { properties: [property], asked: false },
-      { properties: UNANSWERED, asked: true },
-      { properties: UNANSWERED, asked: false },
+      { properties: [], asked: true },
+      { properties: [], asked: false },
     ]);
     expect(asked).toEqual([1, 2]);
   });
@@ -461,41 +353,41 @@ afterAll(() => {
   }
 });
 
-describe("a question the compiler server panics on", () => {
-  it("goes unanswered, and the session answers the next question", () => {
+describe("a question the compiler server itself panics on", () => {
+  it("ends the run, and the session answers the next question", () => {
     const root = writeProject({ "src/a.ts": "export const value: string = 'x';\n" });
     roots.push(root);
     const host = nodeHost();
     const engine = openEngine({ collectTiming: false });
     const configFiles = targetConfigFiles(discoverProjects(engine, host, scopeForDir(host, root)));
 
-    const { projects, unanswered } = openSession(engine, configFiles, {}, (opened, asked) => ({
-      projects: opened.views.map((project) => {
+    const answers = openSession(engine, configFiles, {}, (opened) =>
+      opened.views.map((project) => {
         const file = project.ownSourceFiles().find((one) => one.fileName.endsWith("a.ts"));
-        if (file === undefined) {
-          throw new Error("the project holds src/a.ts");
-        }
-        const [module] = project.symbolsAt([project.handle(file)]);
-        const table = typeof module === "object" ? project.queries.exportsOf(module) : UNANSWERED;
-        const value = table === UNANSWERED ? undefined : table.get("value");
+        const module =
+          file === undefined ? undefined : project.symbolsAt([project.handle(file)])[0];
+        const value =
+          module === undefined ? undefined : project.queries.exportsOf(module).get("value");
         if (value === undefined) {
           throw new Error("the module exports value");
         }
         // The server asserts that the symbol it is asked to step along is an alias.
-        const stepped = project.queries.immediateAliased(value);
+        const failure = failureOf(() => project.queries.immediateAliased(value));
         const type = project.queries.typeOfSymbol(value);
-        return {
-          stepped: stepped === UNANSWERED ? "unanswered" : "answered",
-          type:
-            type === UNANSWERED || type === undefined ? "none" : project.queries.typeToString(type),
-        };
+        return [failure, type === undefined ? "none" : project.queries.typeToString(type)];
       }),
-      unanswered: asked(),
-    }));
+    );
 
-    expect(projects).toEqual([{ stepped: "unanswered", type: "string" }]);
-    expect(unanswered.map((one) => [one.configFile, one.accessor])).toEqual([
-      [join(root, "tsconfig.json"), "getImmediateAliasedSymbol"],
+    expect(answers).toEqual([
+      [
+        [
+          "unanswered-question",
+          expect.stringContaining(
+            `failed on getImmediateAliasedSymbol for the symbol value of ${join(root, "src/a.ts")} in the project ${join(root, "tsconfig.json")} (panic: `,
+          ),
+        ],
+        "string",
+      ],
     ]);
   });
 });

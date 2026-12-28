@@ -37,7 +37,6 @@ import {
 import { resolvedTargets, type AliasChains } from "../alias-chain.ts";
 import { carriedValues, nameOf, type CarriedValue } from "../index/values.ts";
 import type { Inventory } from "../inventory.ts";
-import { must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { arrayLiteralOf, parenthesesRemoved, unwrapped } from "../unwrap.ts";
 import type { ProjectSites } from "./sites.ts";
@@ -174,7 +173,7 @@ export function invocations<Brand>(
   const standard = (method: TSSymbol): boolean =>
     method.declarations.some(
       (handle) => project.program.getSourceFileMetadata(handle.path)?.isDefaultLibrary === true,
-    ) && FUNCTION_INTERFACES.has(must(project.queries.parentOf(method))?.name ?? "");
+    ) && FUNCTION_INTERFACES.has(project.queries.parentOf(method)?.name ?? "");
   const of = (call: CallExpression): Invocation => {
     const form = forms.get(call);
     const method = form === undefined ? undefined : callees.get(form.method);
@@ -193,11 +192,11 @@ export function invocations<Brand>(
 
 /** The declaration a shorthand property's value resolves to, an import followed to what it names. */
 function shorthandTarget<Brand>(project: ProjectView<Brand>, node: Node): TSSymbol | undefined {
-  const value = must(project.shorthandValueAt(project.handle(node)));
+  const value = project.shorthandValueAt(project.handle(node));
   if (value === undefined || (value.flags & SymbolFlags.Alias) === 0) {
     return value;
   }
-  const aliased = must(project.queries.aliased(value));
+  const aliased = project.queries.aliased(value);
   return aliased.declarations.length === 0 ? undefined : aliased;
 }
 
@@ -322,17 +321,17 @@ export function classesCarried<Brand>(
  * anonymous type its declaration's symbol names, which an instance's type is not.
  */
 function constructedAt<Brand>(project: ProjectView<Brand>, written: Node): readonly TSSymbol[] {
-  return heldIn(project, must(project.queries.typeAt(unwrapped(written))));
+  return heldIn(project, project.queries.typeAt(unwrapped(written)));
 }
 
 /** The classes and functions one type holds as values, as {@link constructedAt} reads them. */
 function heldIn<Brand>(project: ProjectView<Brand>, type: Type | undefined): readonly TSSymbol[] {
   const { queries } = project;
-  return (type === undefined ? [] : must(queries.constituents(type))).flatMap((part) => {
+  return (type === undefined ? [] : queries.constituents(type)).flatMap((part) => {
     if (!part.isObjectType() || (part.objectFlags & ObjectFlags.Anonymous) === 0) {
       return [];
     }
-    return must(queries.symbolOfType(part)) ?? [];
+    return queries.symbolOfType(part) ?? [];
   });
 }
 
@@ -357,11 +356,11 @@ function boundTo<Brand>(project: ProjectView<Brand>, node: Node): Bound {
     if (key === undefined || !isIdentifier(key)) {
       return { symbols: [] };
     }
-    const source = must(project.queries.typeAt(node.parent));
+    const source = project.queries.typeAt(node.parent);
     const property =
       source === undefined
         ? undefined
-        : must(project.queries.propertiesOf(source)).find((one) => one.name === key.text);
+        : project.queries.propertiesOf(source).find((one) => one.name === key.text);
     return { symbols: property === undefined ? [] : [property] };
   }
   const written = initializerOf(node);
@@ -426,7 +425,7 @@ function callsByDeclaration<Brand>(
   const types = new Map(
     project.queries
       .typesAt(typed.map((call) => unwrapped(invoked.of(call).callee)))
-      .map((type, index) => [typed[index], must(type)]),
+      .map((type, index) => [typed[index], type]),
   );
   const found = new Map<string, CallExpression[]>();
   for (const call of calls) {

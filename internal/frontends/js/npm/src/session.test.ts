@@ -11,7 +11,6 @@ import type { Host } from "./host.ts";
 import { diagnosticErrors } from "./load/diagnostics.ts";
 import { discoverProjects } from "./load/discover.ts";
 import { scopeForDir } from "./scope.ts";
-import { isAnswered } from "./query.ts";
 import {
   diagnosticsOf,
   openEngine,
@@ -425,7 +424,7 @@ describe("a project's view", () => {
           throw new Error("the project holds main.ts");
         }
         const symbol = project.resolvedSymbolAt(project.handle(identifierIn(file, "total")));
-        return isAnswered(symbol) ? symbol?.name : "unanswered";
+        return symbol?.name;
       },
     );
 
@@ -446,26 +445,22 @@ describe("a project's view", () => {
         if (main === undefined || lib === undefined) {
           throw new Error("the project holds main.ts and lib.ts");
         }
-        const [imported, required, declared] = project
-          .symbolsAt([
-            project.handle(identifierIn(main, "value")),
-            project.handle(identifierIn(main, "gone")),
-            project.handle(identifierIn(lib, "value")),
-          ])
-          .map((symbol) => (isAnswered(symbol) ? symbol : undefined));
-        const step = (symbol: TSSymbol | undefined): TSSymbol | undefined | "unanswered" => {
-          const next = symbol === undefined ? undefined : project.aliasStepOf(symbol);
-          return isAnswered(next) ? next : "unanswered";
-        };
-        const named = (symbol: ReturnType<typeof step>): string =>
-          typeof symbol === "object"
-            ? `${symbol.name} in ${basename(symbol.declarations[0]?.path ?? "")}`
-            : String(symbol);
+        const [imported, required, declared] = project.symbolsAt([
+          project.handle(identifierIn(main, "value")),
+          project.handle(identifierIn(main, "gone")),
+          project.handle(identifierIn(lib, "value")),
+        ]);
+        const step = (symbol: TSSymbol | undefined): TSSymbol | undefined =>
+          symbol === undefined ? undefined : project.aliasStepOf(symbol);
+        const named = (symbol: TSSymbol | undefined): string =>
+          symbol === undefined
+            ? "undefined"
+            : `${symbol.name} in ${basename(symbol.declarations[0]?.path ?? "")}`;
         const assignment = step(required);
         return [
           named(step(imported)),
           named(assignment),
-          named(typeof assignment === "object" ? step(assignment) : assignment),
+          named(step(assignment)),
           named(step(declared)),
         ];
       },
@@ -512,9 +507,6 @@ describe("a symbol's declaration", () => {
         return [];
       }
       const [module] = project.symbolsAt([project.handle(file)]);
-      if (!isAnswered(module)) {
-        throw new Error("the checker did not answer for the module");
-      }
       return [...(module?.getExports() ?? [])].flatMap(([, symbol]) =>
         symbol.declarations.map((handle) => {
           const held = project.declarationAt(handle);

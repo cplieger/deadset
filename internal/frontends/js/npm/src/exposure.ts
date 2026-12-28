@@ -45,7 +45,6 @@ import {
 import { aliasChains } from "./alias-chain.ts";
 import { OUTSIDE, type Graph } from "./graph/union.ts";
 import { nodeKey, type Inventory, type InventorySymbol, type SymbolKind } from "./inventory.ts";
-import { isAnswered, type Answer } from "./query.ts";
 import { typeNamesOf } from "./roots/published-reach.ts";
 import type { Handle, ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
@@ -92,12 +91,10 @@ const SCOPES: ReadonlySet<SymbolKind> = new Set<SymbolKind>(["file", "namespace"
 export interface Carriers {
   /** Per declaration, the declarations of the target it carries, each once. */
   readonly named: ReadonlyMap<string, readonly string[]>;
-  /** The declarations whose surface the checker left unread, which may carry any type. */
-  readonly unread: ReadonlySet<string>;
 }
 
 /** What a project whose carriers no rule reads carries: nothing. */
-export const NO_CARRIERS: Carriers = { named: new Map(), unread: new Set() };
+export const NO_CARRIERS: Carriers = { named: new Map() };
 
 /** Whether a member is named from outside its type: neither `private` nor a private name. */
 function exportedMember(symbol: InventorySymbol): boolean {
@@ -256,15 +253,6 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
     file.forEachChild(visit);
   }
 
-  const unread = new Set<string>();
-  let reading = "";
-  const answer = <T>(found: Answer<T>, otherwise: T): T => {
-    if (isAnswered(found)) {
-      return found;
-    }
-    unread.add(reading);
-    return otherwise;
-  };
   const typesOf = (symbol: TSSymbol): readonly string[] =>
     chains.declarationsOf(symbol).filter((id) => TYPES.has(kinds.get(id) ?? "file"));
   // The declaration output prints an anonymous type or a literal's member by its own
@@ -282,12 +270,12 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
 
   const signatures = (type: Type, into: Set<string>, seen: Set<number>): void => {
     for (const kind of [SignatureKind.Call, SignatureKind.Construct]) {
-      for (const signature of answer(queries.signaturesOf(type, kind), [])) {
+      for (const signature of queries.signaturesOf(type, kind)) {
         signature.parameters.forEach((_parameter, index) => {
-          walk(answer(queries.parameterType(signature, index), undefined), into, seen);
+          walk(queries.parameterType(signature, index), into, seen);
         });
-        walk(answer(queries.returnTypeOf(signature), undefined), into, seen);
-        for (const part of answer(queries.signaturePartsOf(signature), [])) {
+        walk(queries.returnTypeOf(signature), into, seen);
+        for (const part of queries.signaturePartsOf(signature)) {
           walk(part, into, seen);
         }
       }
@@ -295,24 +283,24 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
   };
   // The parts of a type that spell other types, not counting the type itself.
   const structure = (type: Type, into: Set<string>, seen: Set<number>): void => {
-    for (const part of answer(queries.constituents(type), [])) {
+    for (const part of queries.constituents(type)) {
       if (part.id !== type.id) {
         walk(part, into, seen);
       }
     }
-    for (const argument of answer(queries.typeArguments(type), [])) {
+    for (const argument of queries.typeArguments(type)) {
       walk(argument, into, seen);
     }
-    for (const part of answer(queries.partsOf(type), [])) {
+    for (const part of queries.partsOf(type)) {
       walk(part, into, seen);
     }
-    const symbol = answer(queries.symbolOfType(type), undefined);
+    const symbol = queries.symbolOfType(type);
     if (symbol !== undefined && (symbol.flags & LITERAL) !== 0) {
-      for (const property of answer(queries.propertiesOf(type), [])) {
+      for (const property of queries.propertiesOf(type)) {
         meet(property);
-        walk(answer(queries.typeOfSymbol(property), undefined), into, seen);
+        walk(queries.typeOfSymbol(property), into, seen);
       }
-      for (const info of answer(queries.indexInfosOf(type), [])) {
+      for (const info of queries.indexInfosOf(type)) {
         walk(info.valueType, into, seen);
       }
     }
@@ -329,11 +317,11 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
   // output prints the union it was resolved from, as `keyof readonly T0[]`, which the API
   // does not expose: the printed union names the target's types that text spells.
   const printedKeys = (type: Type, into: Set<string>): void => {
-    const keys = answer(queries.constituents(type), []);
+    const keys = queries.constituents(type);
     if (keys.length === 0 || keys.some((key) => (key.flags & KEYS) === 0)) {
       return;
     }
-    const printed = answer(queries.typeToString(type), "");
+    const printed = queries.typeToString(type);
     if (/\bkeyof\b/u.test(printed)) {
       for (const [word] of printed.replace(PRINTED_LITERAL, " ").matchAll(PRINTED_NAME)) {
         for (const id of TYPE_OPERATORS.has(word) ? [] : (typeNames.get(word) ?? [])) {
@@ -350,25 +338,25 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
     if (type.isUnionType()) {
       printedKeys(type, into);
     }
-    const alias = answer(queries.aliasSymbolOf(type), undefined);
+    const alias = queries.aliasSymbolOf(type);
     if (alias !== undefined) {
       for (const id of typesOf(alias)) {
         into.add(id);
       }
-      for (const argument of answer(queries.aliasArgumentsOf(type), [])) {
+      for (const argument of queries.aliasArgumentsOf(type)) {
         walk(argument, into, seen);
       }
       if (typesOf(alias).length > 0) {
         return;
       }
     }
-    const symbol = answer(queries.symbolOfType(type), undefined);
+    const symbol = queries.symbolOfType(type);
     const named = symbol === undefined ? [] : typesOf(symbol);
     if (named.length > 0) {
       for (const id of named) {
         into.add(id);
       }
-      for (const argument of answer(queries.typeArguments(type), [])) {
+      for (const argument of queries.typeArguments(type)) {
         walk(argument, into, seen);
       }
       return;
@@ -385,31 +373,28 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
     // A class's or an interface's own definition: its properties are members, which carry
     // on their own, so only its bases, signatures and index signatures are read here.
     const own = (type: Type): void => {
-      for (const info of answer(queries.indexInfosOf(type), [])) {
+      for (const info of queries.indexInfosOf(type)) {
         walk(info.valueType, into, seen);
       }
       signatures(type, into, seen);
     };
     if (kind === "class" || kind === "interface") {
-      const instance = answer(queries.declaredTypeOf(symbol), undefined);
-      const statics =
-        kind === "class" ? answer(queries.typeOfSymbol(symbol), undefined) : undefined;
+      const instance = queries.declaredTypeOf(symbol);
+      const statics = kind === "class" ? queries.typeOfSymbol(symbol) : undefined;
       const sides = [instance, statics].filter((side) => side !== undefined);
       for (const side of sides) {
         seen.add(side.id);
       }
-      for (const base of instance === undefined ? [] : answer(queries.baseTypes(instance), [])) {
+      for (const base of queries.baseTypes(instance)) {
         walk(base, into, seen);
       }
       sides.forEach(own);
     } else if (kind === "type") {
-      const aliased = answer(queries.declaredTypeOf(symbol), undefined);
-      if (aliased !== undefined) {
-        seen.add(aliased.id);
-        structure(aliased, into, seen);
-      }
+      const aliased = queries.declaredTypeOf(symbol);
+      seen.add(aliased.id);
+      structure(aliased, into, seen);
     } else if (kind !== "enum") {
-      walk(answer(queries.typeOfSymbol(symbol), undefined), into, seen);
+      walk(queries.typeOfSymbol(symbol), into, seen);
     }
   };
 
@@ -417,9 +402,8 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
   const spelled = project.symbolsAt(declared.flatMap((one) => one.written));
   const reached: { readonly id: string; readonly into: Set<string>; readonly met: NodeHandle[] }[] =
     [];
-  const add = (answered: Answer<TSSymbol | undefined>, into: Set<string>): void => {
-    const name = answer(answered, undefined);
-    for (const target of name === undefined ? [] : chains.chainOf(name)) {
+  const add = (answered: TSSymbol | undefined, into: Set<string>): void => {
+    for (const target of answered === undefined ? [] : chains.chainOf(answered)) {
       if (TYPES.has(kinds.get(target.id) ?? "file")) {
         into.add(target.id);
       }
@@ -427,14 +411,13 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
   };
   let from = 0;
   declared.forEach(({ id, written }, index) => {
-    reading = id;
     const into = new Set<string>();
     for (const answered of spelled.slice(from, from + written.length)) {
       add(answered, into);
     }
     from += written.length;
     meeting = new Map();
-    const symbol = answer(symbols[index], undefined);
+    const symbol = symbols[index];
     if (symbol !== undefined) {
       definition(symbol, kinds.get(id), into);
     }
@@ -462,7 +445,6 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
   const named = new Map<string, readonly string[]>();
   from = 0;
   reached.forEach(({ id, into }, index) => {
-    reading = id;
     const count = metNames[index]?.length ?? 0;
     for (const answered of metSpelled.slice(from, from + count)) {
       add(answered, into);
@@ -471,7 +453,7 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
     into.delete(id);
     named.set(id, [...into]);
   });
-  return { named, unread };
+  return { named };
 }
 
 /**
@@ -486,7 +468,7 @@ export function exposedTypes(
   graph: Graph,
   outside: readonly boolean[],
   carriers: Carriers | undefined,
-): ReadonlySet<string> | "every" {
+): ReadonlySet<string> {
   const { symbols, parent } = graph;
   const members: number[][] = symbols.map(() => []);
   symbols.forEach((symbol, at) => {
@@ -513,9 +495,6 @@ export function exposedTypes(
     if (symbol === undefined) {
       continue;
     }
-    if (carriers?.unread.has(symbol.id) === true) {
-      return "every";
-    }
     for (const id of carriers?.named.get(symbol.id) ?? []) {
       join(graph.at(id));
     }
@@ -534,6 +513,6 @@ export function exposedTypes(
 }
 
 /** Whether code outside the package holds values of a type through the package's declarations. */
-export function exposes(exposed: ReadonlySet<string> | "every", symbol: InventorySymbol): boolean {
-  return TYPES.has(symbol.kind) && (exposed === "every" || exposed.has(symbol.id));
+export function exposes(exposed: ReadonlySet<string>, symbol: InventorySymbol): boolean {
+  return TYPES.has(symbol.kind) && exposed.has(symbol.id);
 }

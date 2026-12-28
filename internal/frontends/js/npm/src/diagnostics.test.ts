@@ -4,7 +4,6 @@ import { diagnostics } from "./diagnostics.ts";
 
 const read = {
   notBuilt: [],
-  unanswered: [],
   componentsUnread: [{ configFile: "/t/tsconfig.json", reason: "the mapper did not start" }],
   librariesUnfound: [{ configFile: "/t/tsconfig.json", error: "TS2318: Cannot find lib" }],
   unread: [

@@ -679,7 +679,7 @@
       }
     },
     "unanswered_questions": {
-      "description": "One entry per configuration in which at least one question the analysis asked its type checker went unanswered, ordered by configuration compared bytewise, then by the bytewise comparison of the entries' compact encodings in the property order of this schema. grammar/analysis/program.md states what an unanswered question holds. Empty for a run whose every question was answered.",
+      "description": "One entry per configuration in which the analysis left at least one question open: what a manifest it cannot read declares, which file a command string names, or which declaration a name stands for that may stand for several. Ordered by configuration compared bytewise, then by the bytewise comparison of the entries' compact encodings in the property order of this schema. grammar/analysis/program.md and grammar/analysis/roots.md state what each holds.",
       "type": "array",
       "uniqueItems": true,
       "items": {

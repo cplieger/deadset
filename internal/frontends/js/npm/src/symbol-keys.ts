@@ -24,7 +24,7 @@ import { parenthesesRemoved } from "./unwrap.ts";
 import type { Symbol as TSSymbol, Type } from "@typescript/native/sync";
 import type { AliasChains } from "./alias-chain.ts";
 import type { InventorySymbol } from "./inventory.ts";
-import { isAnswered, UNANSWERED, type PropertyTables } from "./query.ts";
+import type { PropertyTables } from "./query.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
@@ -116,8 +116,7 @@ export function keyedUses<Brand>(
     }
     let found: readonly Type[] = [];
     if (type.isUnionType() || type.isIntersectionType()) {
-      const constituents = queries.constituents(type);
-      found = isAnswered(constituents) ? constituents.flatMap(partsOf) : [];
+      found = queries.constituents(type).flatMap(partsOf);
     } else if (type.isObjectType()) {
       found = [type];
     }
@@ -134,8 +133,7 @@ export function keyedUses<Brand>(
       return known;
     }
     const found: { property: TSSymbol; key: Node }[] = [];
-    const read = properties.of(type);
-    for (const property of isAnswered(read.properties) ? read.properties : []) {
+    for (const property of properties.of(type).properties) {
       const handle = canonicalDeclarations(property).find((one) => ownPaths.has(one.path));
       const node = handle === undefined ? undefined : project.declarationAt(handle)?.node;
       const name = (node as { readonly name?: Node } | undefined)?.name;
@@ -150,7 +148,7 @@ export function keyedUses<Brand>(
 
   const perAccess = resolved.map((_one, index) => {
     const type = types[index];
-    return type === undefined || !isAnswered(type) ? [] : partsOf(type).flatMap(candidatesOf);
+    return type === undefined ? [] : partsOf(type).flatMap(candidatesOf);
   });
   const keyOf = new Map<Node, number>();
   const asked = [...new Set(keyNodes)];
@@ -162,7 +160,7 @@ export function keyedUses<Brand>(
       )
   ).forEach((symbol, index) => {
     const node = asked[index];
-    if (node !== undefined && symbol !== undefined && isAnswered(symbol)) {
+    if (node !== undefined && symbol !== undefined) {
       keyOf.set(node, symbol.id);
     }
   });
@@ -196,8 +194,7 @@ function wellKnownName(name: Node | undefined): string | undefined {
  * The reads the iterations of a side's files make of the iteration members of the values they
  * iterate: a `for…of` statement and a spread element read `[Symbol.iterator]`, and a
  * `for await…of` statement reads `[Symbol.asyncIterator]` and, which it falls back to,
- * `[Symbol.iterator]`. Each is made by the declaration holding it. A value whose type or
- * members the checker leaves unanswered holds the members those names could spell.
+ * `[Symbol.iterator]`. Each is made by the declaration holding it.
  */
 export const iteration: ReadRule = {
   start() {
@@ -227,16 +224,15 @@ export const iteration: ReadRule = {
         const types = queries.typesAt(iterated.map((one) => one.operand));
         const members = new Map<
           number,
-          readonly { readonly name: string; readonly ids: readonly string[] }[] | typeof UNANSWERED
+          readonly { readonly name: string; readonly ids: readonly string[] }[]
         >();
         const membersOf = (type: Type) => {
           const known = members.get(type.id);
           if (known !== undefined) {
             return known;
           }
-          const properties = queries.propertiesOf(type);
           const keyed: { name: string; ids: readonly string[] }[] = [];
-          for (const property of isAnswered(properties) ? properties : []) {
+          for (const property of queries.propertiesOf(type)) {
             for (const handle of canonicalDeclarations(property)) {
               const node = ownPaths.has(handle.path)
                 ? project.declarationAt(handle)?.node
@@ -248,37 +244,23 @@ export const iteration: ReadRule = {
               }
             }
           }
-          const result = isAnswered(properties) ? keyed : UNANSWERED;
-          members.set(type.id, result);
-          return result;
+          members.set(type.id, keyed);
+          return keyed;
         };
-        // A member a well-known symbol keys is named by the symbol's computed name.
-        const spelled = (protocols: readonly Protocol[]): readonly string[] =>
-          protocols.map((protocol) => `Symbol.${protocol}`);
         iterated.forEach((one, index) => {
           const type = types[index];
-          if (type === UNANSWERED) {
-            found.push({ kind: "held", from: one.from, names: spelled(one.protocols) });
-            return;
-          }
           if (type === undefined) {
             return;
           }
           const parts =
             type.isUnionType() || type.isIntersectionType() ? queries.constituents(type) : [type];
-          for (const part of isAnswered(parts) ? parts : [type]) {
-            const keyed = membersOf(part);
-            if (keyed === UNANSWERED) {
-              found.push({ kind: "held", from: one.from, names: spelled(one.protocols) });
-              continue;
-            }
-            for (const member of keyed) {
+          for (const part of parts) {
+            for (const member of membersOf(part)) {
               if (!(one.protocols as readonly string[]).includes(member.name)) {
                 continue;
               }
               for (const to of member.ids) {
                 found.push({
-                  kind: "named",
                   from: one.from,
                   to,
                   file: one.file,

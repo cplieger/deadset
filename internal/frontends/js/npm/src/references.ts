@@ -6,7 +6,7 @@
  * counts is the sweep's reading of this set.
  */
 
-import { SyntaxKind, type Node, type SourceFile } from "@typescript/native/ast";
+import { SyntaxKind, type Node } from "@typescript/native/ast";
 import type { Symbol as TSSymbol } from "@typescript/native/sync";
 import { aliasChains, type ChainTarget } from "./alias-chain.ts";
 import { augmentationReferences, mergedGlobalInterfaces } from "./augmentations.ts";
@@ -15,22 +15,14 @@ import { destructuring } from "./destructuring.ts";
 import type { RunDirectories } from "./entries/run-directories.ts";
 import { bindingsOf } from "./import-bindings.ts";
 import { sitesOf } from "./index/sites.ts";
-import {
-  heldName,
-  nameNodeOf,
-  nodeKey,
-  type Inventory,
-  type InventorySymbol,
-} from "./inventory.ts";
-import { OUTSIDE, wholeReads } from "./graph/union.ts";
+import { heldName, nodeKey, type Inventory, type InventorySymbol } from "./inventory.ts";
 import { relativePath } from "./paths.ts";
 import type { Position } from "./position.ts";
-import { DEFAULT_BATCH_CAP, propertyTables, UNANSWERED, type Answer } from "./query.ts";
-import { heldBy, READ_RULES } from "./references/read-rules.ts";
-import { Sink } from "./references/sink.ts";
+import { DEFAULT_BATCH_CAP, propertyTables } from "./query.ts";
+import { READ_RULES } from "./references/read-rules.ts";
+import { Sink, type Target } from "./references/sink.ts";
 import { emitFile, prepared, type Pass } from "./references/sources.ts";
 import type { ProjectView } from "./session.ts";
-import { boundValue } from "./namespace-objects.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { bytewise } from "./text/compare.ts";
 import type { TestFile } from "./tests/file-class.ts";
@@ -52,7 +44,7 @@ export type Use = "read" | "write" | "evaluation" | "decorator";
  * `alias`, a step along an import or export chain; `syntax`, the tree alone; `destructured`,
  * the property a pattern names; `contextual`, the member a literal property writes or a
  * value's position reads; `override`, the override a base call dispatches to; `keyed`, the
- * member a key selects; `by-name`, each declaration so spelled, where the checker failed.
+ * member a key selects; `by-name`, each declaration so spelled, where no one of them is named.
  */
 export type Resolution =
   | "batch"
@@ -138,11 +130,6 @@ export interface ConsumerSide {
 /** One side's references, in position order. */
 export interface References {
   readonly references: readonly Reference[];
-  /**
-   * The declarations a read rule's unanswered question could have made live, and those
-   * making such a read, each once, ascending: the run holds them (program.33).
-   */
-  readonly held: readonly string[];
   /**
    * Each load by a computed path a production file of the target writes whose files the
    * analysis cannot name (confidence.26), in file then source order; none for a consumer.
@@ -241,88 +228,13 @@ export function references<Brand>(
     }
     return moduleBodies.get(moduleId) ?? [];
   };
-  const positions = new Map(held.symbols.map((symbol, place) => [symbol.id, place]));
-  let inventoryReads: readonly (readonly number[])[] | undefined;
+  const closures = new Map<number, readonly ChainTarget[]>();
   /**
-   * Every declaration a whole read of each of `ids` references by the inventory alone
-   * (`wholeReads`), each member read whole in turn: the read where the checker leaves a table
-   * unanswered, so each target is guessed.
-   */
-  const inventoryRead = (ids: Iterable<string>): readonly ChainTarget[] => {
-    inventoryReads ??= wholeReads(
-      held.symbols,
-      held.symbols.map((symbol) => positions.get(symbol.parent) ?? OUTSIDE),
-    );
-    const reads = inventoryReads;
-    const queue = [...ids].flatMap((id) => positions.get(id) ?? []);
-    const seen = new Set(queue);
-    const found: ChainTarget[] = [];
-    // An array's iterator reads its length at each step, so the members queued here are read too.
-    for (const at of queue) {
-      for (const member of reads[at] ?? []) {
-        const symbol = held.symbols[member];
-        if (!seen.has(member) && symbol !== undefined) {
-          seen.add(member);
-          queue.push(member);
-          found.push({ id: symbol.id, stepped: false, guessed: true });
-        }
-      }
-    }
-    return found;
-  };
-
-  let sourceById: ReadonlyMap<string, SourceFile> | undefined;
-  const declarationNodes = new Map<string, ReadonlyMap<string, Node>>();
-  const declarationSymbols = new Map<string, Answer<TSSymbol | undefined>>();
-  /** The symbol the checker gives one declaration of the inventory at its own name. */
-  const declarationSymbol = (id: string): Answer<TSSymbol | undefined> => {
-    if (!declarationSymbols.has(id)) {
-      sourceById ??= new Map(
-        project.ownSourceFiles().flatMap((file) => {
-          const fileId = declaredAt(file);
-          return fileId === undefined ? [] : [[fileId, file] as const];
-        }),
-      );
-      let fileId = id;
-      while (!fileIds.has(fileId) && positions.has(fileId)) {
-        fileId = held.symbols[positions.get(fileId) ?? OUTSIDE]?.parent ?? "";
-      }
-      const file = sourceById.get(fileId);
-      if (file !== undefined && !declarationNodes.has(fileId)) {
-        const nodes = new Map<string, Node>();
-        const visit = (node: Node): void => {
-          const declared = declaredAt(node);
-          if (declared !== undefined && !nodes.has(declared)) {
-            nodes.set(declared, node);
-          }
-          node.forEachChild(visit);
-        };
-        file.forEachChild(visit);
-        declarationNodes.set(fileId, nodes);
-      }
-      const node = declarationNodes.get(fileId)?.get(id);
-      const name = node === undefined ? undefined : nameNodeOf(node);
-      declarationSymbols.set(
-        id,
-        name === undefined ? UNANSWERED : project.symbolsAt([project.handle(name)])[0],
-      );
-    }
-    return declarationSymbols.get(id);
-  };
-
-  /** One namespace value's read set before an entry the checker left unanswered adds any module's. */
-  interface Closure {
-    readonly read: readonly ChainTarget[];
-    /** Whether an entry's chain went unanswered, so the read also takes in any module's. */
-    readonly anyModule: boolean;
-  }
-  const closures = new Map<number, Closure>();
-  /**
-   * The read set of one namespace value the checker answers (references-ts.3, .5): every entry
-   * of its export table along its alias chain, and the read set of each entry that is a namespace
+   * The read set of one namespace value (references-ts.3, .5), the one the pass gives every
+   * whole use of it under both relations: every entry of its export table along its alias chain, and the read set of each entry that is a namespace
    * value the inventory declares, through every level, each value once.
    */
-  const closureOf = (module: TSSymbol): Closure => {
+  const exportsRead = (module: TSSymbol): readonly ChainTarget[] => {
     const known = closures.get(module.id);
     if (known !== undefined) {
       return known;
@@ -337,147 +249,54 @@ export function references<Brand>(
     };
     const seen = new Set([module.id]);
     const queue = [module];
-    let anyModule = false;
     for (const namespace of queue) {
-      const table = project.queries.exportsOfModule(namespace);
-      if (table === UNANSWERED) {
-        add(inventoryRead(chains.declarationsOf(namespace)));
-        continue;
-      }
-      for (const exported of table) {
+      for (const exported of project.queries.exportsOfModule(namespace)) {
         add(chains.chainOf(exported));
         const inner = chains.namespaceOf(exported);
-        if (inner === UNANSWERED) {
-          anyModule = true;
-        } else if (
-          inner !== undefined &&
-          !seen.has(inner.id) &&
-          chains.declarationsOf(inner).length > 0
-        ) {
+        if (inner !== undefined && !seen.has(inner.id) && chains.declarationsOf(inner).length > 0) {
           seen.add(inner.id);
           queue.push(inner);
         }
       }
     }
-    const closure = { read: [...found.values()], anyModule };
-    closures.set(module.id, closure);
-    return closure;
+    const read = [...found.values()];
+    closures.set(module.id, read);
+    return read;
   };
 
-  /** Whether one declaration of the inventory is a value `namespace`. */
-  const valueNamespace = (id: string): boolean => {
-    const symbol = held.symbols[positions.get(id) ?? OUTSIDE];
-    return symbol?.kind === "namespace" && symbol.block === undefined;
-  };
-  /** Whether one declaration of the inventory is an alias, which records no target it stands for. */
-  const alias = (id: string): boolean =>
-    held.symbols[positions.get(id) ?? OUTSIDE]?.kind === "export-alias";
-  /** The read set of one value `namespace` of the inventory. */
-  const namespaceSet = (id: string): readonly ChainTarget[] => {
-    const symbol = declarationSymbol(id);
-    return typeof symbol === "object" ? closureOf(symbol).read : inventoryRead([id]);
-  };
-
-  let everyFile: readonly ChainTarget[] | undefined;
-  /** The read set of every module of the target, each file by its module symbol. */
-  const everyFileRead = (): readonly ChainTarget[] => {
-    if (everyFile === undefined) {
-      const owned = project.ownSourceFiles().flatMap((file) => {
-        const fileId = declaredAt(file);
-        return fileId !== undefined && fileIds.has(fileId) ? [{ file, fileId }] : [];
-      });
-      const modules = project.symbolsAt(
-        owned.map(({ file }) => project.handle(file)),
-        cap,
-      );
-      everyFile = owned.flatMap(({ fileId }, index) => {
-        const module = modules[index];
-        return typeof module === "object" ? closureOf(module).read : inventoryRead([fileId]);
-      });
-    }
-    return everyFile;
-  };
-  /**
-   * What a whole use whose name the checker left unanswered reads: whatever the name may stand
-   * for (references-ts.5, program.33). A candidate that is a file or an alias, whose target the
-   * inventory does not record, or no candidate list, may be any module or any value `namespace`;
-   * a value `namespace` among `candidates`, through which a merged class, function or enum is
-   * named too, reads its own set. Every target is guessed.
-   */
-  const unansweredRead = (candidates?: readonly string[]): readonly ChainTarget[] => {
-    const found = new Map<string, ChainTarget>();
-    const add = (targets: readonly ChainTarget[]): void => {
-      for (const target of targets) {
-        if (!found.has(target.id)) {
-          found.set(target.id, { ...target, guessed: true });
-        }
-      }
-    };
-    const any = candidates === undefined || candidates.some((id) => fileIds.has(id) || alias(id));
-    if (any) {
-      add(everyFileRead());
-    }
-    const namespaces = any
-      ? held.symbols.flatMap((symbol) => (valueNamespace(symbol.id) ? [symbol.id] : []))
-      : candidates.filter(valueNamespace);
-    for (const id of namespaces) {
-      add(namespaceSet(id));
-    }
-    return [...found.values()];
-  };
   /** The member one namespace value's export table holds under `name` (`Pass.memberOf`). */
   const memberOf = (
     namespace: TSSymbol,
     name: string,
-  ): { readonly targets: readonly ChainTarget[]; readonly inner: Answer<TSSymbol | undefined> } => {
-    const table = project.queries.exportsOfModule(namespace);
-    if (table === UNANSWERED) {
-      return { targets: inventoryRead(chains.declarationsOf(namespace)), inner: undefined };
-    }
-    const exported = table.find((one) => one.name === name);
+  ): { readonly targets: readonly ChainTarget[]; readonly inner: TSSymbol | undefined } => {
+    const exported = project.queries.exportsOfModule(namespace).find((one) => one.name === name);
     return exported === undefined
       ? { targets: [], inner: undefined }
       : { targets: chains.chainOf(exported), inner: chains.namespaceOf(exported) };
   };
   /**
-   * The read set of one whole use of a namespace value (references-ts.5), the one the reference
-   * pass gives every such use under both relations; `candidates` are the declarations an
-   * unanswered name may stand for.
+   * Every declaration bearing the text one node spells, or the name an import of its file binds
+   * that text to, and all that is declared under one, which is what a `with` body may use
+   * (program.33). A name a namespace import binds may be a use of any file.
    */
-  const exportsRead = (
-    module: Answer<TSSymbol>,
-    candidates?: readonly string[],
-  ): readonly ChainTarget[] => {
-    if (module === UNANSWERED) {
-      return unansweredRead(candidates);
-    }
-    const { read, anyModule } = closureOf(module);
-    if (!anyModule) {
-      return read;
-    }
-    const ids = new Set(read.map((target) => target.id));
-    return [...read, ...unansweredRead().filter((target) => !ids.has(target.id))];
-  };
-
-  /**
-   * Every declaration bearing the name one node spells, or the name an import of its file
-   * binds that name to, which is what a reference the checker could not resolve is counted
-   * as (program.33): it may be a use of any of them. A name a namespace import binds may be
-   * a use of any file.
-   */
-  const named = (node: Node): readonly ChainTarget[] => {
+  const named = (node: Node): readonly Target[] => {
     const text = heldName(node);
     const imported = bindingsOf(node.getSourceFile()).filter(
       (binding) => binding.name.text === text,
     );
-    return [
-      ...new Set([
-        ...(held.byName.get(text) ?? []),
-        ...imported.flatMap((binding) =>
-          binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
-        ),
-      ]),
-    ].map((id) => ({ id, stepped: false, guessed: true }));
+    const ids = new Set([
+      ...(held.byName.get(text) ?? []),
+      ...imported.flatMap((binding) =>
+        binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
+      ),
+    ]);
+    // The inventory is in position order, so a declaration comes after the one that holds it.
+    for (const symbol of ids.size === 0 ? [] : held.symbols) {
+      if (ids.has(symbol.parent)) {
+        ids.add(symbol.id);
+      }
+    }
+    return [...ids].map((id) => ({ id, guessed: true }));
   };
 
   // A type-query alias's own type names its export without using it; a use of the
@@ -495,13 +314,7 @@ export function references<Brand>(
       }
       aliased.set(
         id,
-        symbol === UNANSWERED
-          ? (held.byName.get(alias.name) ?? []).map((one) => ({
-              id: one,
-              stepped: true,
-              guessed: true,
-            }))
-          : chains.chainOf(symbol).map((target) => ({ ...target, stepped: true })),
+        chains.chainOf(symbol).map((target) => ({ ...target, stepped: true })),
       );
     });
   }
@@ -576,7 +389,7 @@ export function references<Brand>(
         node === undefined ? undefined : writtenBy.get(nodeKey(node.getSourceFile(), node));
       for (const id of ids ?? []) {
         if (!found.some((target) => target.id === id)) {
-          found.push({ id, stepped: true, guessed: false });
+          found.push({ id, stepped: true });
         }
       }
     }
@@ -590,33 +403,13 @@ export function references<Brand>(
     let known = bindings.get(name);
     if (known === undefined) {
       const symbol = project.symbolsAt([project.handle(name)])[0];
-      known = typeof symbol === "object" && typeof chains.namespaceOf(symbol) === "object";
+      known = symbol !== undefined && chains.namespaceOf(symbol) !== undefined;
       bindings.set(name, known);
     }
     return known;
   };
-  const namesBound = new Map<SourceFile, ReadonlySet<string>>();
-  /** The names one file's declarations that may bind a namespace value bind (`boundValue`). */
-  const bindingNames = (file: SourceFile): ReadonlySet<string> => {
-    let names = namesBound.get(file);
-    if (names === undefined) {
-      const found = new Set<string>();
-      const visit = (node: Node): void => {
-        const name = (node as { readonly name?: Node }).name;
-        if (name !== undefined && boundValue(node) !== undefined) {
-          found.add(heldName(name));
-        }
-        node.forEachChild(visit);
-      };
-      file.forEachChild(visit);
-      names = found;
-      namesBound.set(file, names);
-    }
-    return names;
-  };
-
   let ownFiles: SourceFiles | undefined;
-  const shorthands = new Map<Node, Answer<TSSymbol | undefined>>();
+  const shorthands = new Map<Node, TSSymbol | undefined>();
   const pass: Pass<Brand> = {
     project,
     held,
@@ -645,15 +438,6 @@ export function references<Brand>(
     },
     throughAliases,
     ownFiles: () => (ownFiles ??= sourceFilesOf(project, targetRoot)),
-    candidates: (node) => {
-      const ids = named(node).map(({ id }) => id);
-      if (ids.some((id) => fileIds.has(id) || valueNamespace(id) || alias(id))) {
-        return ids;
-      }
-      const file = node.getSourceFile();
-      // A namespace binding may be any module or namespace, which a file candidate stands for.
-      return bindingNames(file).has(heldName(node)) ? [...ids, declaredAt(file) ?? ""] : undefined;
-    },
     binding,
     shorthandValue: (assignment) => {
       if (!shorthands.has(assignment)) {
@@ -676,28 +460,23 @@ export function references<Brand>(
   const context = { project, held, chains };
   for (const rule of rules) {
     for (const read of rule.reads(context)) {
-      if (read.kind === "named") {
-        sink.add(
-          read.file,
-          read.at,
-          read.from,
-          [read.namespace === true ? { id: read.to, namespace: true } : read.to],
-          read.use,
-          read.via,
-          undefined,
-          read.production,
-        );
-      } else {
-        sink.hold(heldBy(read, context));
-      }
+      sink.add(
+        read.file,
+        read.at,
+        read.from,
+        [read.namespace === true ? { id: read.to, namespace: true } : read.to],
+        read.use,
+        read.via,
+        undefined,
+        read.production,
+      );
     }
   }
 
   const merges = mergedGlobalInterfaces(project, held, pass.ownFiles());
   sink.extend(augmentationReferences(held, sink.made, merges.scripts, merges.interfaces));
-  const finished = sink.finish(new Map(sites.map((one) => [one.file, one.uses])));
   return {
-    ...finished,
+    references: sink.finish(new Map(sites.map((one) => [one.file, one.uses]))),
     unseenLoads: pass.unseenLoads,
     possiblyLoaded: [...pass.possiblyLoaded].sort(bytewise),
   };

@@ -344,46 +344,6 @@ describe("the reference table of every reference form", () => {
   });
 });
 
-describe("a namespace import of a module a `declare module` declares, handed on whole", () => {
-  const files = {
-    "package.json": '{ "name": "@example/modules", "type": "module" }\n',
-    "ambient.d.ts": 'declare module "foo" {\n  export const x: number;\n  const y: number;\n}\n',
-    "main.ts": 'import * as foo from "foo";\nconsole.log(foo);\n',
-  };
-
-  /** The declarations the references at the use name, by display name and resolution. */
-  function readAtUse(analyzed: Analyzed): string[] {
-    const held = analyzed.inventories[0]?.symbols ?? [];
-    return (analyzed.references[0]?.references ?? [])
-      .filter((reference) => positionKey(reference.position) === "main.ts:2:13")
-      .map(
-        (reference) =>
-          `${held.find((symbol) => symbol.id === reference.to)?.name ?? reference.to} ${reference.resolution}`,
-      )
-      .sort();
-  }
-
-  it("reads the module's exports by name where the checker leaves its export table unanswered", () => {
-    const answered = readAtUse(analyzeProject(files, { references: { testFiles: [] } }));
-    const unanswered = readAtUse(
-      analyzeProject(files, {
-        references: { testFiles: [] },
-        panicsOn: (accessor) => accessor === "getExportsOfModule",
-      }),
-    );
-
-    expect(answered, "an answered table names each export of the module's body").toEqual([
-      "foo alias",
-      "foo.x batch",
-      "foo.y batch",
-    ]);
-    expect(
-      unanswered,
-      "and an unanswered one reads the same declarations, each guessed by name",
-    ).toEqual(["foo alias", "foo.x by-name", "foo.y by-name"]);
-  });
-});
-
 describe("the three default-export forms", () => {
   /** The declarations the references written at one position of the fixture name. */
   function targetsAt(at: string): string[] {
