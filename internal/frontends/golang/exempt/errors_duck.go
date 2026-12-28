@@ -205,11 +205,15 @@ func (s *errorsDuckScan) throughChains(chains *facts.Chains, c *facts.Conversion
 // the program writes to error, and once per method and set of holders for a held one.
 func (s *errorsDuckScan) conversion(c *errorsDuckSite) error {
 	for sel := range types.NewMethodSet(c.from).Methods() {
-		detail, matched := s.form(sel.Obj().(*types.Func))
+		method, isFunc := sel.Obj().(*types.Func)
+		if !isFunc {
+			continue
+		}
+		detail, matched := s.form(method)
 		if !matched {
 			continue
 		}
-		for _, member := range append([]types.Object{sel.Obj()}, fieldObjects(embeddedPath(c.from, sel.Index()))...) {
+		for _, member := range append([]types.Object{method}, fieldObjects(embeddedPath(c.from, sel.Index()))...) {
 			id, held := s.in.Resolve.Object(member)
 			if !held || !s.first(id, c) {
 				continue
