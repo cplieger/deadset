@@ -23,12 +23,20 @@ export interface ClassMember {
 /** Which side of a class a reading asks for: its instances, or the class itself. */
 export type ClassSide = "instance" | "static";
 
+/** What {@link classNames} found, since a pass asks once for each type it reads. */
+const namesOf = new WeakMap<Inventory, ReadonlyMap<string, Node>>();
+
 /** The name node of each class declaration of the target, by the class's identifier. */
 export function classNames<Brand>(
   project: ProjectView<Brand>,
   held: Inventory,
 ): ReadonlyMap<string, Node> {
+  const known = namesOf.get(held);
+  if (known !== undefined) {
+    return known;
+  }
   const names = new Map<string, Node>();
+  namesOf.set(held, names);
   for (const file of project.ownSourceFiles()) {
     const visit = (node: Node): void => {
       if ((isClassDeclaration(node) || isClassExpression(node)) && node.name !== undefined) {

@@ -159,6 +159,7 @@ describe("the records the run settles", () => {
           records,
           held: { symbols: [...held.symbols, testSource] } as unknown as Inventory,
           testFiles: new Set(["src/a.test.ts"]),
+          support: new Set<string>(),
         },
       ],
       { references: calls, written: new Set(written), mode },

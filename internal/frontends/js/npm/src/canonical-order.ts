@@ -22,6 +22,11 @@ export function canonicalDeclarations(symbol: TSSymbol | undefined): TSSymbol["d
   if (symbol === undefined) {
     return [];
   }
+  // Nearly every symbol has one declaration at most, and a large project more symbols than a
+  // map can hold.
+  if (symbol.declarations.length < 2) {
+    return symbol.declarations;
+  }
   const known = sorted.get(symbol);
   if (known !== undefined) {
     return known;

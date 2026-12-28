@@ -54,7 +54,7 @@ func writeLaunchers(dir string) error {
 	}
 	modes := []string{
 		"ok", "exit1", "after-end", "other-build", "truncated", "oversize", "unknown", "counts",
-		"no-hello", "chunks", "early", "killed", "stderr", "failure", "failure-exit0", "hang", "stubborn", "env",
+		"no-hello", "chunks", "early", "killed", "heap", "stderr", "failure", "failure-exit0", "hang", "stubborn", "env",
 	}
 	scripts := map[string]string{"unstartable": "#!/nonexistent/interpreter\n"}
 	for _, mode := range modes {
@@ -92,6 +92,7 @@ func fakeWorker(mode string) int {
 				return 8
 			}
 		}
+		fmt.Fprintln(os.Stderr, os.Getenv(nodeOptions))
 		mode = "ok"
 	}
 	out := os.Stdout
@@ -131,6 +132,11 @@ func fakeWorker(mode string) int {
 	case "killed":
 		hello(hostIdentity)
 		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		time.Sleep(time.Minute)
+	case "heap":
+		hello(hostIdentity)
+		fmt.Fprintln(os.Stderr, "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory")
+		_ = syscall.Kill(os.Getpid(), syscall.SIGABRT)
 		time.Sleep(time.Minute)
 	case "stderr":
 		fmt.Fprintln(os.Stderr, "boom")
@@ -278,6 +284,33 @@ func TestAWorkerOfAnotherBuildIsRefused(t *testing.T) {
 	_, err := analyze(t.Context(), worker(launcher(t, "other-build")), []byte("SCOPE"))
 	if classOf(err) != vocab.RunFrontendVersion || !strings.Contains(err.Error(), hostIdentity) || !strings.Contains(err.Error(), "devel+ffff") {
 		t.Fatalf("Analyze = %v, want %s naming both builds", err, vocab.RunFrontendVersion)
+	}
+}
+
+// The worker's heap may take a share of the machine's memory, unless
+// NODE_OPTIONS already sets its size.
+func TestAWorkerGetsAShareOfTheMachinesMemory(t *testing.T) {
+	for given, want := range map[string]string{
+		"":                                   heapOption,
+		"--no-warnings":                      "--no-warnings " + heapOption,
+		"--max-old-space-size=4096":          "--max-old-space-size=4096",
+		"--max-old-space-size-percentage=80": "--max-old-space-size-percentage=80",
+	} {
+		t.Setenv(nodeOptions, given)
+		var printed strings.Builder
+		w := worker(launcher(t, "env"))
+		w.Printed = &printed
+		if _, err := analyze(t.Context(), w, []byte("SCOPE")); err != nil || !strings.Contains(printed.String(), "deadset-ts: "+want+"\n") {
+			t.Errorf("with NODE_OPTIONS %q the worker prints %q, %v, want it given %q", given, printed.String(), err, want)
+		}
+	}
+}
+
+func TestAWorkerWhoseHeapIsFullNeedsMoreMemory(t *testing.T) {
+	t.Parallel()
+	_, err := analyze(t.Context(), worker(launcher(t, "heap")), []byte("SCOPE"))
+	if classOf(err) != vocab.RunMemoryExhausted || !strings.Contains(err.Error(), "run on a machine with more memory") {
+		t.Fatalf("Analyze = %v, want %s", err, vocab.RunMemoryExhausted)
 	}
 }
 

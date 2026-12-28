@@ -101,9 +101,9 @@
         },
         {
           "class": "memory-exhausted",
-          "products": ["deadset-go"],
+          "products": ["deadset-go", "deadset-ts"],
           "meaning": "The analysis needs more memory than the machine makes available, even once it holds one build configuration at a time, runs one task at a time and keeps nothing it can rebuild, which it does under memory pressure before it judges whether the run fits. A run that fits only that way finishes slower and writes the same report. The run ends before it writes a report.",
-          "fix": "Open with \"at least N GB were needed, M GB are available\", where N is the least memory the analysis would have fitted in when it stopped, rounded up, and M is the memory the machine made available to it, rounded down, each a decimal number with at most one digit after the point, so N is greater than M, and tell the user to run on a machine with more memory or to narrow the scope."
+          "fix": "Open with \"at least N GB were needed, M GB are available\", where N is the least memory the analysis would have fitted in when it stopped, rounded up, and M is the memory the machine made available to it, rounded down, each a decimal number with at most one digit after the point, so N is greater than M, and tell the user to run on a machine with more memory or to narrow the scope. For the worker of JavaScript and TypeScript, whose heap may take a share of the machine's memory, name the worker and how to raise the share instead of the two numbers."
         },
         {
           "class": "missing-toolchain",

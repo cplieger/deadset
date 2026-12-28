@@ -226,6 +226,7 @@ export function valueReach<Brand>(
   const holds = new Map<number, readonly Type[]>();
   const targets = new Map<number, Type>();
   const generic = new Map<number, ReadonlyMap<string, number | undefined>>();
+  const open = new Map<number, boolean>();
   const reached = new Map<string, Reached>();
   const holding = new Map<string, Reached>();
   const exact = new Map<string, Reached>();
@@ -516,6 +517,57 @@ export function valueReach<Brand>(
           ((property.flags & CONVERSION_MEMBERS) !== 0 && CONVERSION_NAMES.has(property.name)),
       );
 
+  /** Whether one type names no class but through a type parameter, so an instantiation over it is unresolved. */
+  const isOpen = (type: Type): boolean => {
+    const known = open.get(type.id);
+    if (known !== undefined) {
+      return known;
+    }
+    // A type met again below itself decides nothing there.
+    open.set(type.id, true);
+    let answer: boolean;
+    if (type.isUnionType() || type.isIntersectionType()) {
+      answer = queries.constituents(type).every(isOpen);
+    } else if (type.isObjectType()) {
+      const given = [...queries.typeArguments(type), ...queries.aliasArgumentsOf(type)];
+      answer = given.length > 0 && given.every(isOpen);
+    } else {
+      answer = true;
+    }
+    open.set(type.id, answer);
+    return answer;
+  };
+
+  /**
+   * The generic one type instantiates over open arguments alone, with those arguments: a type
+   * alias by its symbol, a mapped type by its own symbol, given by the type whose keys it maps,
+   * since a union keeps no alias of what it joins, else a class or an interface by its generic
+   * type.
+   */
+  const openInstance = (
+    type: Type,
+  ): { readonly generic: string; readonly given: readonly Type[] } | undefined => {
+    const aliased = queries.aliasArgumentsOf(type);
+    if (aliased.length > 0) {
+      const alias = aliased.every(isOpen) ? queries.aliasSymbolOf(type) : undefined;
+      return alias === undefined
+        ? undefined
+        : { generic: `alias ${String(alias.id)}`, given: aliased };
+    }
+    if (type.isMappedType()) {
+      const [keys] = queries.partsOf(type);
+      const symbol = keys !== undefined && isOpen(keys) ? queries.symbolOfType(type) : undefined;
+      return keys === undefined || symbol === undefined
+        ? undefined
+        : { generic: `mapped ${String(symbol.id)}`, given: [keys] };
+    }
+    const target = type.isObjectType() && !isList(type) ? targetOf(type) : type;
+    const given = target.id === type.id ? [] : queries.typeArguments(type);
+    return given.length > 0 && given.every(isOpen)
+      ? { generic: `type ${String(target.id)}`, given }
+      : undefined;
+  };
+
   /**
    * The types a value of one type holds, read once per type, and at a generic type its
    * parts and alias arguments.
@@ -602,6 +654,7 @@ export function valueReach<Brand>(
     const parameters = new Map<number, Type>();
     const declaredHere = new Set<number>(bound);
     const instances = new Map<number, number>();
+    const opened = new Set<string>();
     let mapped = false;
     let complete = true;
     const seen = new Set<number>();
@@ -640,6 +693,16 @@ export function valueReach<Brand>(
       seen.add(next.id);
       if (next.isTypeParameter() && declaredHere.has(next.id)) {
         continue;
+      }
+      // What a generic is written from is read at its first open instance; another says no more
+      // than its arguments, and a recursive generic makes one afresh at each step.
+      const instance = openInstance(next);
+      if (instance !== undefined) {
+        if (opened.has(instance.generic)) {
+          pending.push(...instance.given);
+          continue;
+        }
+        opened.add(instance.generic);
       }
       if (next.isObjectType() && (next.objectFlags & ObjectFlags.Reference) !== 0) {
         const target = targetOf(next).id;
@@ -684,14 +747,31 @@ export function valueReach<Brand>(
     return { classes, found, parameters, mapped, complete };
   };
 
+  const places = new Map([...every].map((id, at) => [id, at]));
+  const sets = new Map<string, ReadonlySet<string>>();
+  /** The one set of these classes, which the walks from thousands of types end with. */
+  const shared = (ids: ReadonlySet<string>): ReadonlySet<string> => {
+    const bits = new Uint16Array(Math.ceil(places.size / 16));
+    for (const id of ids) {
+      const at = places.get(id) ?? 0;
+      bits[at >> 4] = (bits[at >> 4] ?? 0) | (1 << (at & 15));
+    }
+    const key = String.fromCharCode(...bits);
+    const known = sets.get(key);
+    if (known === undefined) {
+      sets.set(key, ids);
+    }
+    return known ?? ids;
+  };
+
   const over = (start: readonly Type[], exact: boolean, bound: readonly number[]): Reached => {
     const held = walk(start, "members", exact, bound);
     const naming = walk(start, "naming", exact, bound);
     const complete = held.complete && naming.complete;
     return {
-      classes: held.classes,
+      classes: shared(held.classes),
       members: held.found,
-      named: complete ? naming.classes : every,
+      named: complete ? shared(naming.classes) : every,
       concrete: complete && start.every((one) => isConcrete(one, exact)),
       parameters: [...naming.parameters.values()],
     };

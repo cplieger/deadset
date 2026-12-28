@@ -44,8 +44,13 @@ export interface Evidence {
   readonly id: string;
   /** One clause naming the relation, then the thing it relates to: `passed to JSON.stringify`. */
   readonly detail: string;
-  /** Where the evidence is written. */
+  /** Where the evidence is written, the first place where {@link sites} lists more. */
   readonly site: Position;
+  /**
+   * Every place of evidence written at more than one, in position order. All the declarations
+   * held back at the same places share one list.
+   */
+  readonly sites?: readonly Position[];
   /**
    * The component file, below the target root, whose markup holds the evidence. The
    * record holds only while that file is live.
@@ -140,8 +145,10 @@ export function detect<Brand>(
 interface ProjectRecords {
   readonly records: readonly Exemption[];
   readonly held: Inventory;
-  /** The paths of the project's test files and of the run's test-support files. */
+  /** The paths of the project's test files, those of test-support files aside. */
   readonly testFiles: ReadonlySet<string>;
+  /** The paths of the run's test-support files. */
+  readonly support: ReadonlySet<string>;
 }
 
 /** What the run settles every project's records against. */
@@ -170,7 +177,8 @@ interface Settled {
  * A record whose member implements only interface methods nothing calls is dropped,
  * unless every implementation of such a method is empty. Under a production mode a
  * record whose evidence a test file writes holds nothing, and is a test reference to its
- * declaration, as a reference the test file wrote would be.
+ * declaration, as a reference the test file wrote would be: one from each test-support file
+ * and one from the first other test file, since a runner runs all of those alike.
  */
 export function settle(projects: readonly ProjectRecords[], run: Settling): readonly Settled[] {
   const written = projects.map((one) =>
@@ -200,6 +208,17 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
     );
     const kept: Exemption[] = [];
     const references: Reference[] = [];
+    const places = new Map<readonly Position[], Places>();
+    const placesOf = (record: Exemption): Places => {
+      const sites = record.sites ?? [record.site];
+      const known = places.get(sites);
+      if (known !== undefined) {
+        return known;
+      }
+      const found = placed(sites, project, run.mode);
+      places.set(sites, found);
+      return found;
+    };
     const tested: Reference[] = [];
     for (const record of written[index] ?? []) {
       const implemented = record.implementing?.methods ?? [];
@@ -214,25 +233,51 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
             test: false,
           })),
         );
-      } else if (run.mode.production && project.testFiles.has(record.site.path)) {
-        const from = files.get(record.site.path);
+        continue;
+      }
+      const { production, tests } = placesOf(record);
+      for (const position of tests) {
+        const from = files.get(position.path);
         if (from !== undefined) {
           tested.push({
             from,
             to: record.id,
-            position: record.site,
+            position,
             use: "read",
             resolution: "syntax",
             test: true,
             evidence: true,
           });
         }
-      } else {
-        kept.push(record);
+      }
+      if (production !== undefined) {
+        const { sites: _sites, ...one } = record;
+        kept.push({ ...one, site: production });
       }
     }
     return { records: exemptionsOf(kept), references: [...references, ...tested] };
   });
+}
+
+/** Where one list of places leaves its evidence: the first production place, and the test ones. */
+interface Places {
+  readonly production: Position | undefined;
+  readonly tests: readonly Position[];
+}
+
+function placed(sites: readonly Position[], project: ProjectRecords, mode: Mode): Places {
+  const tests = new Map<string, Position>();
+  let production: Position | undefined;
+  for (const site of sites) {
+    const support = project.support.has(site.path);
+    if (!mode.production || (!support && !project.testFiles.has(site.path))) {
+      production ??= site;
+    } else {
+      const file = support ? site.path : "";
+      tests.set(file, tests.get(file) ?? site);
+    }
+  }
+  return { production, tests: [...tests.values()] };
 }
 
 /**

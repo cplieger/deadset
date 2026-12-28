@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -31,7 +32,9 @@ const stderrKept = 1 << 20
 const requestChunk = 1 << 20
 
 // passedEnv is every variable of the host's environment a worker is given.
-var passedEnv = []string{"PATH", "HOME", "NODE_OPTIONS", "TMPDIR", "LANG"}
+var passedEnv = []string{"PATH", "HOME", nodeOptions, "TMPDIR", "LANG"}
+
+const nodeOptions = "NODE_OPTIONS"
 
 // Worker is a front end that runs as a worker process: the host writes the
 // request on its standard input and decodes the frames of its standard
@@ -127,10 +130,13 @@ func (w *Worker) Analyze(ctx context.Context, in *Input, out graph.Sink) error {
 	return w.copyPrinted(name, stderr.bytes())
 }
 
+// heapExhausted is what V8 prints before it aborts a process whose heap is full.
+const heapExhausted = "JavaScript heap out of memory"
+
 // ended is how a worker's run ended: nil for a transfer through its end
 // record and exit code 0, else the first failure in this order: a cancelled
-// run, another build, an unreadable transfer, a relayed failure, a non-zero
-// exit, a transfer cut short, an unwritten request.
+// run, another build, an unreadable transfer, a relayed failure, a full heap,
+// a non-zero exit, a transfer cut short, an unwritten request.
 func (w *Worker) ended(ctx context.Context, name string, t *transfer, state *os.ProcessState, printed []byte, readErr, waitErr, writeErr error) error {
 	switch {
 	case ctx.Err() != nil:
@@ -141,6 +147,9 @@ func (w *Worker) ended(ctx context.Context, name string, t *transfer, state *os.
 		return w.failed(name, t.last, printed, readErr)
 	case t.relayed != nil:
 		return t.relay(name, state, printed)
+	case waitErr != nil && bytes.Contains(printed, []byte(heapExhausted)):
+		return failure.New(vocab.RunMemoryExhausted, fmt.Sprintf("front end %s (%s) filled the memory its heap may take; run on a machine with more memory, "+
+			"narrow the scope, or set NODE_OPTIONS=--max-old-space-size-percentage above 60", name, w.Lang))
 	case waitErr != nil:
 		return w.failed(name, t.last, printed, exitOf(state, waitErr))
 	case !t.ended:
@@ -163,11 +172,21 @@ func (w *Worker) copyPrinted(name string, printed []byte) error {
 	return nil
 }
 
-// cleanEnv is the worker's environment: each passed variable the host has.
+// heapOption is the share of the machine's memory Node.js may fill with the
+// worker's heap, which it stops at 4 GB without one. The compiler's own process
+// and the host take the rest.
+const heapOption = "--max-old-space-size-percentage=60"
+
+// cleanEnv is the worker's environment: each passed variable the host has, and
+// [heapOption] where NODE_OPTIONS sets no size of its own.
 func cleanEnv() []string {
 	var env []string
 	for _, key := range passedEnv {
-		if value, ok := os.LookupEnv(key); ok {
+		value, ok := os.LookupEnv(key)
+		if key == nodeOptions && !strings.Contains(value, "--max-old-space-size") {
+			value, ok = strings.TrimSpace(value+" "+heapOption), true
+		}
+		if ok {
 			env = append(env, key+"="+value)
 		}
 	}
