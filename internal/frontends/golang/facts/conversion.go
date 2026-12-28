@@ -36,22 +36,35 @@ type Conversion struct {
 	Site token.Pos
 }
 
-// Conversions returns every conversion site of one loaded configuration's
-// packages, each file walked once ([inventory.Sources]), ordered by position, then
-// by the type converted and the interface reached.
+// Conversions returns every conversion site of each group of one loaded
+// configuration's packages, the target's or a consumer's, each file of a group
+// walked once ([inventory.Sources]), ordered by position, then by the type
+// converted and the interface reached.
 //
 // A type assertion takes a value out of an interface, so it is no site itself; a
 // concrete type whose value reaches the operand's interface and that implements the
-// asserted one reaches the asserted interface there ([conversionScan.asserted]).
-func Conversions(at *inventory.Positions, pkgs []*packages.Package) []Conversion {
+// asserted one reaches the asserted interface there ([conversionScan.asserted]). A
+// value one group converts another may assert, so the assertions of every group
+// read the sites of all, and a site two groups derive together is the later one's.
+func Conversions(at *inventory.Positions, groups ...[]*packages.Package) [][]Conversion {
 	s := &conversionScan{at: at}
-	for p, f := range inventory.Sources(pkgs, at.Fset) {
-		s.info = p.TypesInfo
-		s.walk(f)
+	for i, pkgs := range groups {
+		s.group = i
+		for p, f := range inventory.Sources(pkgs, at.Fset) {
+			s.info = p.TypesInfo
+			s.walk(f)
+		}
 	}
-	s.sites = append(s.sites, s.asserted()...)
-	slices.SortFunc(s.sites, s.bySite)
-	return s.sites
+	derived, of := s.asserted()
+	s.sites, s.groups = append(s.sites, derived...), append(s.groups, of...)
+	sites := make([][]Conversion, len(groups))
+	for i := range s.sites {
+		sites[s.groups[i]] = append(sites[s.groups[i]], s.sites[i])
+	}
+	for _, group := range sites {
+		slices.SortFunc(group, s.bySite)
+	}
+	return sites
 }
 
 // conversionsIn returns the conversion sites one declaration's syntax holds,
@@ -70,8 +83,10 @@ type conversionScan struct {
 	results    []types.Type   // the result types of the enclosing function
 	sites      []Conversion
 	holders    []token.Pos // per site, the start of the top-level declaration or specification holding it
+	groups     []int       // per site, the group of packages that writes it
 	assertions []assertion
 	holder     token.Pos
+	group      int
 }
 
 // walk visits one file a top-level declaration, or a specification of a group, at
@@ -98,6 +113,7 @@ type assertion struct {
 	to      types.Type
 	site    token.Pos
 	holder  token.Pos
+	group   int
 }
 
 // bySite orders two conversions by where they are written, then by the type
@@ -282,7 +298,7 @@ func (s *conversionScan) errorsAs(c *ast.CallExpr) {
 		return
 	}
 	errorType, _ := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
-	s.assertions = append(s.assertions, assertion{operand: errorType, to: target, site: c.Pos(), holder: s.holder})
+	s.assertions = append(s.assertions, assertion{operand: errorType, to: target, site: c.Pos(), holder: s.holder, group: s.group})
 }
 
 // ErrorsAsTarget is the type a call of errors.As or errors.AsType asserts its error
@@ -486,7 +502,7 @@ func (s *conversionScan) keep(dst, from types.Type, pos token.Pos) {
 		return
 	}
 	s.sites = append(s.sites, Conversion{From: from, Interface: dst, To: iface, Name: spell(dst), Site: pos, Callee: s.callee})
-	s.holders = append(s.holders, s.holder)
+	s.holders, s.groups = append(s.holders, s.holder), append(s.groups, s.group)
 }
 
 // interfaceOf returns the interface dst is, and nil when it is not one. The
@@ -551,7 +567,7 @@ func (s *conversionScan) instance(id *ast.Ident) {
 		}
 		if required := requiredMethods(constraint, params, inst.TypeArgs); required != nil {
 			s.sites = append(s.sites, Conversion{From: from, Interface: constraint, To: required, Name: spell(constraint), Site: id.Pos()})
-			s.holders = append(s.holders, s.holder)
+			s.holders, s.groups = append(s.holders, s.holder), append(s.groups, s.group)
 		}
 	}
 }
@@ -661,7 +677,7 @@ func (s *conversionScan) assert(operand, asserted ast.Expr) {
 	if from == nil || interfaceOf(to) == nil {
 		return
 	}
-	s.assertions = append(s.assertions, assertion{operand: from, to: to, site: asserted.Pos(), holder: s.holder})
+	s.assertions = append(s.assertions, assertion{operand: from, to: to, site: asserted.Pos(), holder: s.holder, group: s.group})
 }
 
 // typeSwitch keeps every interface case of one type switch.

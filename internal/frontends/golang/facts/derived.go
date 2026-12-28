@@ -165,6 +165,7 @@ type derivable struct {
 	key   string      // the identity of from
 	held  []token.Pos // one position per declaration of decls, in decls' order
 	decls []token.Pos
+	group int // the last of the groups holding a declaration of decls
 }
 
 // joined is e reached at assertion a, whose interface's method set is to in e's
@@ -177,10 +178,12 @@ func (s *conversionScan) joined(e *derivable, a *assertion, to *types.Interface,
 		to:    to,
 		held:  slices.Clone(e.held),
 		decls: slices.Clone(e.decls),
+		group: max(e.group, a.group),
 	}
 	d.add(a.holder, a.site)
 	for _, hop := range hops {
 		d.add(s.holders[hop], s.sites[hop].Site)
+		d.group = max(d.group, s.groups[hop])
 	}
 	return d
 }
@@ -209,8 +212,8 @@ func (d *derivable) declsKey() string {
 // value reaches K, through a site converting it to K or to an interface a chain of
 // sites leads from to K, converts to J, held by the assertion's declaration and by
 // every declaration holding a site it derives from. A derived site is a site of the
-// set, so the derivation runs until no site joins.
-func (s *conversionScan) asserted() []Conversion {
+// set, so the derivation runs until no site joins. It returns each site's group too.
+func (s *conversionScan) asserted() ([]Conversion, []int) {
 	chains := NewChains(s.at.Fset, s.sites, func(i int) string { return strconv.Itoa(int(s.holders[i])) })
 	var queue []derivable
 	for i := range s.sites {
@@ -224,6 +227,7 @@ func (s *conversionScan) asserted() []Conversion {
 			key:   chains.readings.identity(c.From),
 			held:  []token.Pos{c.Site},
 			decls: []token.Pos{s.holders[i]},
+			group: s.groups[i],
 		})
 	}
 	names := make([]string, len(s.assertions))
@@ -246,7 +250,7 @@ func (s *conversionScan) asserted() []Conversion {
 			queue = append(queue, run.derive(&e, i, to)...)
 		}
 	}
-	return run.derived
+	return run.derived, run.groups
 }
 
 // derivation is the state of one fixed point of [conversionScan.asserted].
@@ -258,6 +262,7 @@ type derivation struct {
 	counts     map[string]int  // the derived sites kept, by type and interface
 	names      []string
 	derived    []Conversion
+	groups     []int // per derived site, its group
 }
 
 // derive adds the sites one site of the set derives at one assertion, whose
@@ -270,7 +275,7 @@ func (r *derivation) derive(e *derivable, assertion int, to *types.Interface) []
 	for _, route := range r.chains.indexRoutes(e.to, a.operand) {
 		d := r.scan.joined(e, a, to, route)
 		if r.counts[pair] >= maxDerived {
-			d.held, d.decls = []token.Pos{a.site}, []token.Pos{a.holder}
+			d.held, d.decls, d.group = []token.Pos{a.site}, []token.Pos{a.holder}, a.group
 		}
 		key := pair + "\x00" + d.declsKey()
 		if r.seen[key] || r.counts[pair] > maxDerived {
@@ -278,7 +283,7 @@ func (r *derivation) derive(e *derivable, assertion int, to *types.Interface) []
 		}
 		r.seen[key] = true
 		r.counts[pair]++
-		r.derived = append(r.derived, r.scan.derivedSite(&d, a))
+		r.derived, r.groups = append(r.derived, r.scan.derivedSite(&d, a)), append(r.groups, d.group)
 		added = append(added, d)
 	}
 	return added

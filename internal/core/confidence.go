@@ -217,12 +217,12 @@ func (r *Result) testUsedNext(i int) []int {
 	return out
 }
 
-// reachedUnits is every unit a production declaration of reaches or
-// exposes to outside programs, by the unit's ref prefix.
+// reachedUnits is every unit production code reaches, one it only loads
+// among them, or exposes to outside programs, by the unit's ref prefix.
 func (r *Result) reachedUnits() map[string]bool {
 	reached := map[string]bool{}
 	for i := range r.nreal {
-		if !r.Test(i) && r.declaration(i) && (r.reachesUnit(i) || r.exposed[i]) {
+		if !r.Test(i) && (r.declaration(i) || r.c.str[r.c.nodes[i].kind].Value == "file") && (r.reachesUnit(i) || r.exposed[i]) {
 			reached[unitOf(r.Ref(i).Value)] = true
 		}
 	}

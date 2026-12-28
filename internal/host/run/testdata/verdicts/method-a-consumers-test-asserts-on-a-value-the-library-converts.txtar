@@ -1,0 +1,108 @@
+A library returns its store as an interface without Delete, and a loaded
+consumer's test asserts that value to an interface with it. The conversion is
+the library's and the assertion the consumer's test's, so Delete is a method
+only tests call.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [
+   "DS1102 go://example.com/target/internal/store#Store.Delete certain internal/store/store.go:9"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [
+  "DS1102 go://example.com/target/internal/store#Store.Delete internal/store/store.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ },
+ "consumers": {
+  "complete": true
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() { println(target.New().Get()) }
+-- consumer/main_test.go --
+package main
+
+import (
+	"testing"
+
+	"example.com/target"
+)
+
+type deleter interface{ Delete() }
+
+func TestDeleted(t *testing.T) {
+	r := target.New()
+	r.(deleter).Delete()
+	if r.Get() != 0 {
+		t.Error("kept")
+	}
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/target.go --
+// Package target hands out a store.
+package target
+
+import "example.com/target/internal/store"
+
+// Reader reads a store.
+type Reader interface {
+	// Get is the store's value.
+	Get() int
+}
+
+// New returns a store.
+func New() Reader { return store.New() }
+-- target/internal/store/store.go --
+package store
+
+type Store struct{ n int }
+
+func New() *Store { return &Store{n: 1} }
+
+func (s *Store) Get() int { return s.n }
+
+func (s *Store) Delete() { s.n = 0 }

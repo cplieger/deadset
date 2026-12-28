@@ -124,16 +124,7 @@ type Step struct {
 // gives in the unmarked view comes before one of test code, which keeps nothing
 // from a finding. It is empty for a node that holds no fact.
 func (r *Result) Explain(n int) []Step {
-	best, bt := -1, none
-	for f := range nfacts {
-		t := r.tier[n*nfacts+f]
-		if (f == factTest || f == factTestWhole) && r.production(n, tierExemption) {
-			continue
-		}
-		if t < bt {
-			best, bt = f, t
-		}
-	}
+	best := r.strongest(n)
 	if best < 0 {
 		return nil
 	}
@@ -164,6 +155,22 @@ func (r *Result) Explain(n int) []Step {
 		x = r.predItem[x]
 	}
 	return steps
+}
+
+// strongest is the fact node n holds at the strongest tier, one of production
+// code's in the unmarked view before a test's, or -1 where it holds none.
+func (r *Result) strongest(n int) int {
+	best, bt := -1, none
+	production := r.production(n, tierExemption)
+	for f := range nfacts {
+		if production && (f == factTest || f == factTestWhole) {
+			continue
+		}
+		if t := r.tier[n*nfacts+f]; t < bt {
+			best, bt = f, t
+		}
+	}
+	return best
 }
 
 // Retainers is the reason of every seed of node n, of every adjacency entry

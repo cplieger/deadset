@@ -839,10 +839,15 @@ export function graphTransfer(
     }
   };
 
+  const testNamed = new Set<number>();
   // A guessed reference is held by the question its own answer left, not followed.
   graph.out.forEach((edges, from) => {
     for (const edge of edges) {
-      if (edge.guessed || (edge.test && kindJudged(graph, edge.to))) {
+      if (edge.guessed) {
+        continue;
+      }
+      if (edge.test && kindJudged(graph, edge.to)) {
+        testNamed.add(edge.to);
         continue;
       }
       const reference = graph.references[edge.reference];
@@ -976,11 +981,13 @@ export function graphTransfer(
       continue;
     }
     const test = edgeWithheldBy(mode, edge);
+    if (test && kindJudged(graph, edge.to)) {
+      testNamed.add(edge.to);
+      continue;
+    }
     const gives: Fact[] = test ? ["test"] : ["reached", "used"];
-    if (!test && edge.reads === "whole") {
-      gives.push("whole");
-    } else if (!test && edge.reads === "passes") {
-      gives.push("passed");
+    if (edge.reads === "whole" || edge.reads === "passes") {
+      gives.push(test ? "test-whole" : edge.reads === "whole" ? "whole" : "passed");
     }
     addRoot(edge.to, "caller", gives, "consumer");
   }
@@ -1140,13 +1147,6 @@ export function graphTransfer(
       return symbol !== undefined && unreachable(subjects, at, symbol);
     },
   };
-  const testNamed = new Set(
-    graph.out.flatMap((edges, from) =>
-      graph.test[from] === true
-        ? edges.flatMap((edge) => (!edge.guessed && kindJudged(graph, edge.to) ? [edge.to] : []))
-        : [],
-    ),
-  );
   for (const fragment of ordered) {
     sendFragment(
       {

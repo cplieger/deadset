@@ -285,12 +285,12 @@ func NewProgram(l *Loaded) (*Program, error) {
 		return nil, fmt.Errorf("%w: no file set", inventory.ErrIncompleteLoad)
 	}
 	p := &Program{Loaded: *l, sources: l.Result.Sources()}
-	groups := programGroups(p.Result)
-	p.allConversions = facts.Conversions(p.Resolve.Positions(), groups[0])
+	sites := facts.Conversions(p.Resolve.Positions(), programGroups(p.Result)...)
+	p.allConversions = sites[0]
 	p.conversions = concrete(p.allConversions)
 	p.programConversions = slices.Clone(p.conversions)
-	for _, pkgs := range groups[1:] {
-		p.programConversions = append(p.programConversions, concrete(facts.Conversions(p.Resolve.Positions(), pkgs))...)
+	for _, consumer := range sites[1:] {
+		p.programConversions = append(p.programConversions, concrete(consumer)...)
 	}
 	p.published = publishedConversions(p)
 	p.functions = programFunctions(p)
@@ -300,8 +300,8 @@ func NewProgram(l *Loaded) (*Program, error) {
 	return p, nil
 }
 
-// programGroups is the target's packages, then each loaded consumer's: every group
-// is read on its own, each file once under the variant that compiles it first
+// programGroups is the target's packages, then each loaded consumer's: each file
+// of a group is read once under the variant that compiles it first
 // ([inventory.Sources]), so a file two groups load is read in each.
 func programGroups(r *load.Result) [][]*packages.Package {
 	consumers := r.Referencing()

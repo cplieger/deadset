@@ -155,7 +155,7 @@ func TestTopLevelCallOfATestUsedFileIsPossible(t *testing.T) {
 		f.edge(test, file)
 		f.edge(file, warm, when(graph.FactReached), gives(graph.FactReached))
 		if exempt {
-			f.root(file, graph.TierExemption, graph.FactEvaluated)
+			f.roots = append(f.roots, graph.Root{Node: file, Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactEvaluated}, Reason: f.n(string(vocab.SerializationContract))})
 		}
 		f.cand(warm, "DS1001")
 		for _, fd := range solve(t, f).Findings() {

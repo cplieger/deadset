@@ -1,6 +1,6 @@
 {
   "name": "errors-as-asserts-an-interface",
-  "description": "A call of errors.As whose second argument points to an interface, and a call of errors.AsType instantiated with one, assert that interface on the error they are handed. In the program the assertion converts each type the program converts to error that implements the interface, held by the declaration that converts the type and by the one that asserts it, each alone, so a method a live declaration converts keeps its methods even where only an uncalled function or a test asserts the interface. A type that implements error and the interface but enters only another interface keeps no method on that account. In the source of a package that declares an interface the program converts a value to, such a call is one of the assertions that keep that value's methods, and a value that enters only an interface of a package whose source asserts nothing keeps no method on that account.",
+  "description": "A call of errors.As whose second argument points to an interface, and a call of errors.AsType instantiated with one, assert that interface on the error they are handed. In the program the assertion converts each type the program converts to error that implements the interface, held by the declaration that converts the type and by the one that asserts it, each alone, so a value a live declaration converts keeps its methods even where only an uncalled function asserts the interface, and a method only a test asserts is used by tests alone. A type that implements error and the interface but enters only another interface keeps no method on that account. In the source of a package that declares an interface the program converts a value to, such a call is one of the assertions that keep that value's methods, and a value that enters only an interface of a package whose source asserts nothing keeps no method on that account.",
   "languages": ["go"],
   "target_kind": "application",
   "expect": [
@@ -14,7 +14,7 @@
     { "symbol": "fault.Close", "report": "none", "retained_by": ["interface-satisfaction"] },
     { "symbol": "fault.Flush", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" },
     { "symbol": "recorder.Close", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" },
-    { "symbol": "busy.Pause", "report": "none" },
+    { "symbol": "busy.Pause", "report": "DS1102", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" },
     { "symbol": "stamp.Show", "report": "none", "retained_by": ["interface-satisfaction"] },
     { "symbol": "stamp.Label", "report": "DS1101", "confidence": "certain", "reachability_class": "certain", "symbol_kind": "method" }
   ],

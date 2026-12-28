@@ -51,7 +51,7 @@ The differences below are those against deadset v2.0.0-dev.59 with deadset-go v2
 
 Each is held by a rule that keeps a declaration live where the earlier analyzers' separate passes could prove it dead, so it is never a wrong deletion; the finding the earlier releases gave was true.
 
-- Go, DS1101 and DS1102: a method several declarations hold through one exemption is held by each holder alone (corpus `errors-as-asserts-an-interface`: `busy.Remaining` DS1101, `busy.Pause` DS1102; `errors-duck-typing-through-an-interface`: `rejected.Unwrap` DS1101).
+- Go, DS1101 and DS1102: a method several declarations hold through one exemption is held by each holder alone (corpus `errors-as-asserts-an-interface`: `busy.Remaining` DS1101; `errors-duck-typing-through-an-interface`: `rejected.Unwrap` DS1101).
 - Go, DS1002: a test-file declaration a test reaches is live test code (corpus `test-reached-code-test-file-helpers`: `base`, `helper`).
 - Go, DS1501: a reference from another package counts as an outside use whether its source is live or dead (corpus `satisfaction-assertion-published-interface`: `InternalInterface`).
 - TypeScript, DS1002: a mark holds the declaration in the marked view (corpus `declaration-file-beside-an-edge-side`: `helper`).

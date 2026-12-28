@@ -8,6 +8,7 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -75,6 +76,7 @@ type errorsDuckSite struct {
 	holder    inventory.SymbolID
 	coHolders []inventory.SymbolID
 	file      string // [Exemption.File]
+	build     load.Build
 	at        token.Position
 }
 
@@ -138,10 +140,10 @@ func (s *errorsDuckScan) sites(conversions []facts.Conversion) ([]errorsDuckSite
 		if err != nil {
 			return nil, err
 		}
-		sites = append(sites, errorsDuckSite{from: c.From, at: at, file: s.in.Resolve.File(c.Site)})
+		sites = append(sites, errorsDuckSite{from: c.From, at: at, file: s.in.Resolve.File(c.Site), build: s.in.Resolve.Build(c.Site)})
 	}
 	rank := func(site *errorsDuckSite) int {
-		if holdsInMode(&Exemption{File: site.file, Site: site.at}, s.in.Mode) {
+		if holdsInMode(&Exemption{File: site.file, Build: site.build}, s.in.Mode) {
 			return 0
 		}
 		return 1
@@ -192,7 +194,7 @@ func (s *errorsDuckScan) throughChains(chains *facts.Chains, c *facts.Conversion
 		if err != nil {
 			return err
 		}
-		site := errorsDuckSite{from: c.From, holder: holder, coHolders: coHolders, at: at, file: s.in.Resolve.File(evidence)}
+		site := errorsDuckSite{from: c.From, holder: holder, coHolders: coHolders, at: at, file: s.in.Resolve.File(evidence), build: s.in.Resolve.Build(evidence)}
 		if err := s.conversion(&site); err != nil {
 			return err
 		}
@@ -241,6 +243,7 @@ func (s *errorsDuckScan) conversion(c *errorsDuckSite) error {
 				ID:        id,
 				Class:     string(vocab.ErrorsDuckTyping),
 				File:      c.file,
+				Build:     c.build,
 				Site:      c.at,
 				Detail:    detail,
 				Holder:    c.holder,
