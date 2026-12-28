@@ -64,6 +64,7 @@ type pass struct {
 	// seenLiterals is every literal site [readLiterals] kept, so a file two
 	// configurations compile counts its literals once.
 	seenLiterals map[inventory.Offset]bool
+	writes       map[inventory.SymbolID][]Position // [targetWrites]
 	interfaces   *interfaceFacts
 	fixed        map[inventory.SymbolID]bool // [readFixed]
 	exempted     map[inventory.SymbolID]bool // every declaration of Exempt
@@ -160,6 +161,7 @@ func newPass(in *Input) (*pass, error) {
 		a.referenced = referencedSymbols(a)
 		a.counted = writesAndReads(a)
 		a.writeOnly = writeOnlySubjects(a)
+		a.writes = targetWrites(in.Merged.References)
 	}
 	a.skipped = make(map[inventory.SymbolID]bool)
 	for i := range in.TypeErrorSkips {

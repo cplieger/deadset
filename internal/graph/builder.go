@@ -32,8 +32,8 @@ type Sink interface {
 
 // FragmentBuilder receives one fragment's records. Nodes and candidates carry
 // their local ids, which must follow the canonical order (graph.md "Local
-// ids"); every other list is sorted by the canonical encoding. It copies what
-// it keeps, so a caller may reuse its buffers after each call.
+// ids"). It copies what it keeps, so a caller may reuse its buffers after each
+// call.
 type FragmentBuilder interface {
 	InputsPart(*InputsPart) error
 	Names(first uint32, strings []Str) error
@@ -677,7 +677,7 @@ func conditionShape(code Str, c *Candidate, names []Str) string {
 func sortedConjunction(condition []Predicate) []Predicate {
 	out := make([]Predicate, len(condition))
 	for i, p := range condition {
-		out[i] = Predicate{Op: p.Op, Uses: sorted(p.Uses)}
+		out[i] = Predicate{Op: p.Op, Uses: slices.Sorted(slices.Values(p.Uses))}
 	}
 	slices.SortFunc(out, func(x, y Predicate) int { return strings.Compare(string(x.Op), string(y.Op)) })
 	return out
@@ -843,11 +843,6 @@ func (f *fragmentBuilder) Complete(want Counts) error {
 	}
 	if err := f.localIDs(); err != nil {
 		return err
-	}
-	// The canonical encoding refuses two equal records of one type, so the
-	// counts count distinct records; nothing in this build reads its digest.
-	if _, err := canonical(f.built); err != nil {
-		return f.b.refuse("complete", "%v", err)
 	}
 	f.complete = true
 	f.b.open = nil

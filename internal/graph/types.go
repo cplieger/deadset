@@ -1,7 +1,6 @@
 // Package graph is the format every front end writes its language in: the
-// record types of contract/graph.schema.json, the builder that checks a
-// transfer is complete, and the canonical encoding each fragment's digest is
-// taken over. contract/grammar/graph.md states what each record means.
+// record types of contract/graph.schema.json and the builder that checks a
+// transfer is complete. contract/grammar/graph.md states what each record means.
 package graph
 
 import (
@@ -17,8 +16,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
-// version is graph_version: it moves when a record changes, so a digest names
-// the format it was taken in.
+// version is graph_version: it moves when a record changes.
 const version = 1
 
 // Form is how a string's value is held: well-formed Unicode, UTF-16 code units

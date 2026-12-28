@@ -182,6 +182,17 @@ func (in *pass) spellAssertion(d *draft, id inventory.SymbolID) bool {
 	return false
 }
 
+// targetWrites is every write the target's own build makes, by what it writes.
+func targetWrites(references []facts.Reference) map[inventory.SymbolID][]Position {
+	out := map[inventory.SymbolID][]Position{}
+	for i := range references {
+		if r := &references[i]; r.Kind == facts.RefWrite && r.Build == load.TargetBuild {
+			out[r.To] = append(out[r.To], positionAt(r.Pos))
+		}
+	}
+	return out
+}
+
 // spellWriteOnly spells the write-only subject as its emitter does, from the
 // writes the counted references make; a subject they read, which the core
 // may still find write-only, is spelled from every write of the target.
@@ -192,13 +203,7 @@ func (in *pass) spellWriteOnly(d *draft, symbol *inventory.Symbol) {
 			return
 		}
 	}
-	var writes []Position
-	for i := range in.Merged.References {
-		if r := &in.Merged.References[i]; r.To == symbol.ID && r.Kind == facts.RefWrite && r.Build == load.TargetBuild {
-			writes = append(writes, positionAt(r.Pos))
-		}
-	}
-	writes = distinctPositions(writes)
+	writes := distinctPositions(in.writes[symbol.ID])
 	d.Message = in.word(symbol.ID) + " " + symbol.Name + " is written " + writeCount(len(writes)) + " and never read"
 	d.Details.WritePositions = writes
 }

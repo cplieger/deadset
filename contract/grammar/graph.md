@@ -1,6 +1,6 @@
 # The graph
 
-Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members, and [`boundary.md`](boundary.md) states how fragments of different languages link. `graph_version` 1 is the format this page describes; it moves when a record changes, so a fragment's digest names the format it was taken in.
+Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members, and [`boundary.md`](boundary.md) states how fragments of different languages link. `graph_version` 1 is the format this page describes; it moves when a record changes.
 
 ## Transfer
 
@@ -17,7 +17,6 @@ A fragment is one package instance under one reading: a Go package as the go com
 - a node or candidate id out of the canonical order (Local ids);
 - a boundary endpoint with an unknown protocol, proto namespace or fallback scope, or with the role `edge-side`, which only the host writes ([`boundary.md`](boundary.md));
 - counts that differ from what arrived;
-- two equal records of one type in a fragment, so the counts count distinct records;
 - a candidate whose code has no row in Conditions, whose row is `host`, or whose condition is not that row's conjunction;
 - a remote endpoint naming a fragment the transfer does not hold, or a ref no node of that fragment carries, checked at `end`;
 - a coverage chunk out of its numbering, a reading with two entries, or a `loaded` target reading that no complete fragment serves (its package under one of its configurations); a declared consumer's uses may arrive as roots of target nodes, so its reading needs no fragment;
@@ -170,7 +169,3 @@ Every array of the report is a total order over its records, with no input from 
 ## Inputs
 
 A fragment's `inputs` record states how it was produced: every source and generated file read with its SHA-256; the compiler identity and the effective build options as settings; the front end's build identity; the conventions data version and the rows that activated; the resolver settings; each consumed dependency by its key with the SHA-256 of its own source files; and every directory listing, symlink resolution and failed lookup whose outcome could change if a file were added. Settings that only shape the report are left out. A reading that read something the front end cannot account for sets `reusable` to false.
-
-## Digest
-
-A fragment's digest is the SHA-256 of its canonical encoding, taken by the host from the records it received wherever something reads one; nothing in this version does, and the builder reads the encoding only to refuse two equal records of one type. The encoding is JSON with sorted object keys and no insignificant whitespace; every string is resolved from the table to its form; nodes and candidates are in id order; every other list is sorted by its own key and then by its encoded bytes. So two discovery orders of one fragment give one digest. No front end computes a digest and none crosses the worker boundary.

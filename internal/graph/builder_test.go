@@ -1,13 +1,8 @@
 package graph
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"os"
-	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -173,158 +168,6 @@ func TestABuilderAcceptsACompleteTransfer(t *testing.T) {
 	}
 	if len(g.Fragments) != 1 || len(g.Fragments[0].Nodes) != 2 || len(g.Coverage) != 1 {
 		t.Fatalf("graph holds %d fragments and %d coverage entries, want 1 and 1", len(g.Fragments), len(g.Coverage))
-	}
-}
-
-// reversed is f discovered in the opposite order: its string table, edges,
-// roots, notes and every list field reversed. Node and candidate ids are the
-// canonical order, so they stay.
-func reversed(f fixture) fixture {
-	n := len(f.names)
-	remap := func(x Name) Name { return Name(n - 1 - int(x)) }
-	out := f
-	out.names = make([]Str, n)
-	for i, s := range f.names {
-		out.names[n-1-i] = s
-	}
-	out.nodes = nil
-	for _, nd := range f.nodes {
-		nd.Ref, nd.Kind = remap(nd.Ref), remap(nd.Kind)
-		nd.Spans = append([]Span(nil), nd.Spans...)
-		for i := range nd.Spans {
-			nd.Spans[i].Path = remap(nd.Spans[i].Path)
-		}
-		out.nodes = append(out.nodes, nd)
-	}
-	out.edges = nil
-	for _, e := range slices.Backward(f.edges) {
-		e.Reason = remap(e.Reason)
-		if e.Site != nil {
-			s := *e.Site
-			s.Path = remap(s.Path)
-			e.Site = &s
-		}
-		e.Gives = reverse(e.Gives)
-		out.edges = append(out.edges, e)
-	}
-	out.roots = nil
-	for _, r := range slices.Backward(f.roots) {
-		r.Reason = remap(r.Reason)
-		out.roots = append(out.roots, r)
-	}
-	out.candidates = nil
-	for _, c := range f.candidates {
-		c.Code, c.Site.Path = remap(c.Code), remap(c.Site.Path)
-		c.Finding.Name, c.Finding.Message = remap(c.Finding.Name), remap(c.Finding.Message)
-		out.candidates = append(out.candidates, c)
-	}
-	out.marks = nil
-	for _, m := range f.marks {
-		m.Record.Path, m.Text, m.Mechanism, m.Reason = remap(m.Record.Path), remap(m.Text), remap(m.Mechanism), remap(m.Reason)
-		codes := []Name{}
-		for _, v := range slices.Backward(m.Codes) {
-			codes = append(codes, remap(v))
-		}
-		m.Codes = codes
-		out.marks = append(out.marks, m)
-	}
-	out.notes = nil
-	for _, nt := range slices.Backward(f.notes) {
-		nt.Code, nt.Path, nt.Text = remap(nt.Code), remap(nt.Path), remap(nt.Text)
-		out.notes = append(out.notes, nt)
-	}
-	return out
-}
-
-func reverse[T any](s []T) []T {
-	out := make([]T, 0, len(s))
-	for _, v := range slices.Backward(s) {
-		out = append(out, v)
-	}
-	return out
-}
-
-// digestOf is a fragment's digest: the SHA-256 of its canonical encoding
-// (graph.md "Digest").
-func digestOf(t *testing.T, b *Built) [sha256.Size]byte {
-	t.Helper()
-	data, err := canonical(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sha256.Sum256(data)
-}
-
-func TestTwoDiscoveryOrdersGiveOneDigest(t *testing.T) {
-	t.Parallel()
-	f := sample(sampleNames)
-	first, err := send(t, f, 3)
-	if err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	second, err := send(t, reversed(f), 5)
-	if err != nil {
-		t.Fatalf("send reversed: %v", err)
-	}
-	if digestOf(t, first.Fragments[0]) != digestOf(t, second.Fragments[0]) {
-		a, _ := canonical(first.Fragments[0])
-		b, _ := canonical(second.Fragments[0])
-		t.Fatalf("digests differ across discovery orders:\n%s\n%s", a, b)
-	}
-}
-
-// TestTheCanonicalEncodingIsPinned holds the sample's canonical bytes and
-// digest to testdata/sample.canonical.json, so a second implementation of
-// graph.md "Digest" can be checked byte for byte.
-func TestTheCanonicalEncodingIsPinned(t *testing.T) {
-	t.Parallel()
-	g, err := send(t, sample(sampleNames), 4)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := os.ReadFile(filepath.Join("testdata", "sample.canonical.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := canonical(g.Fragments[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, bytes.TrimSuffix(want, []byte("\n"))) {
-		t.Errorf("canonical encoding\n%s\nwant\n%s", got, want)
-	}
-	if digest := digestOf(t, g.Fragments[0]); hex.EncodeToString(digest[:]) != "bbf4cd2d758e5d9770afbf557f1ca53cf0bff49a3de1147d31eedeff6b25c7a0" {
-		t.Errorf("digest %x", digest)
-	}
-}
-
-func TestADigestMovesWithEveryRecordAndStringForm(t *testing.T) {
-	t.Parallel()
-	base, err := send(t, sample(sampleNames), 4)
-	if err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	changes := map[string]func(*fixture){
-		"an edge's use":     func(f *fixture) { f.edges[0].Use = UseRead },
-		"a root's tier":     func(f *fixture) { f.roots[0].Tier = TierMark },
-		"a node's test bit": func(f *fixture) { f.nodes[1].Test = true },
-		"a dropped note":    func(f *fixture) { f.notes = f.notes[:1] },
-		"an input file":     func(f *fixture) { f.fragment.Inputs.Files[0].SHA256 = strings.Repeat("1", 64) },
-		"a byte name":       func(f *fixture) { f.names[11] = Str{Value: "second\xff", Form: FormBytes} },
-		"a utf16 name":      func(f *fixture) { f.names[11] = Str{Value: "\x00s\xd8\x00", Form: FormUTF16} },
-	}
-	for name, change := range changes {
-		f := sample(sampleNames)
-		f.fragment.Inputs.Files = append([]FileDigest(nil), f.fragment.Inputs.Files...)
-		change(&f)
-		g, err := send(t, f, 4)
-		if err != nil {
-			t.Errorf("%s: send: %v", name, err)
-			continue
-		}
-		if digestOf(t, g.Fragments[0]) == digestOf(t, base.Fragments[0]) {
-			t.Errorf("%s leaves the digest unchanged", name)
-		}
 	}
 }
 
@@ -508,12 +351,6 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 		},
 		"a remote endpoint naming a ref no node of its fragment carries": func(t *testing.T) error {
 			return sendPair(t, "go://example.com/b#gone")
-		},
-		"two equal roots": func(t *testing.T) error {
-			f := sample(sampleNames)
-			f.roots = append(f.roots, f.roots[0])
-			_, err := send(t, f, 4)
-			return err
 		},
 		"a dead code with another code's condition": func(t *testing.T) error {
 			f := sample(sampleNames)
@@ -789,7 +626,7 @@ func TestABuilderCopiesWhatItKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := kept.Fragments[0]
-	if digestOf(t, got) != digestOf(t, want.Fragments[0]) {
+	if !reflect.DeepEqual(got, want.Fragments[0]) {
 		t.Fatal("a buffer changed after its call reached the accepted fragment")
 	}
 }
