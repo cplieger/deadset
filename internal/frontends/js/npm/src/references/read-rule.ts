@@ -12,7 +12,7 @@ interface ReadSite {
 }
 
 /** What a read rule reads its answers through, after the walk of every file of the side. */
-export interface ReadContext<Brand> {
+interface ReadContext<Brand> {
   readonly project: ProjectView<Brand>;
   readonly held: Inventory;
   readonly chains: AliasChains;

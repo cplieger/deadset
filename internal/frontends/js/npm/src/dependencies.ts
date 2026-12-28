@@ -652,7 +652,7 @@ function fileNeeds<Brand>(
     if (symbol === undefined) {
       automatic.modules.get(specifier.text)?.forEach((one) => named.add(one));
     }
-    for (const declaration of typeof symbol === "object" ? canonicalDeclarations(symbol) : []) {
+    for (const declaration of symbol === undefined ? [] : canonicalDeclarations(symbol)) {
       const byPath = packageOfPath(declaration.path);
       if (byPath !== undefined) {
         named.add(byPath);

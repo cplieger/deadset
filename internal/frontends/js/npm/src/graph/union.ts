@@ -203,7 +203,7 @@ function valueNamespace(symbol: InventorySymbol): boolean {
  * class's static members and the enum's members. Nothing else is read here: a nested namespace value is read
  * whole in turn by whoever expands it. `parent` gives each declaration's container's position.
  */
-export function wholeReads(
+function wholeReads(
   symbols: readonly InventorySymbol[],
   parent: readonly number[],
 ): readonly (readonly number[])[] {

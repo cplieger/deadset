@@ -128,8 +128,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     ...flows.filter((flow) => flow.self === undefined).map((flow) => flow.value),
   ];
   const typeAt = new Map<Node, Type>();
-  queries.typesAt(asked).forEach((answer, index) => {
-    const type = answer;
+  queries.typesAt(asked).forEach((type, index) => {
     const node = asked[index];
     if (type !== undefined && node !== undefined) {
       typeAt.set(node, type);

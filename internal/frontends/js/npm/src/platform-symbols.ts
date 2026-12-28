@@ -77,7 +77,7 @@ function boundBy<Brand>(
   project: ProjectView<Brand>,
   symbol: TSSymbol | undefined,
 ): Bound | undefined {
-  if (typeof symbol !== "object") {
+  if (symbol === undefined) {
     return undefined;
   }
   const names = new Set<string>();
@@ -92,8 +92,7 @@ function boundBy<Brand>(
     if ((at.flags & SymbolFlags.Alias) === 0) {
       return { names, own, provenOwn: own.some(writesBody) };
     }
-    const next = project.aliasStepOf(at);
-    at = typeof next === "object" ? next : undefined;
+    at = project.aliasStepOf(at);
   }
   return { names, own: [], provenOwn: false };
 }
@@ -167,19 +166,18 @@ export function startsThread<Brand>(
 ): boolean {
   const bindingOf = checkerBinding(project);
   const declared = (one: TSSymbol | undefined, member: string): boolean =>
-    typeof one === "object" &&
+    one !== undefined &&
     ownDeclarations(project, one).some((node) =>
       boundExports(node, (specifier) => THREADS.has(specifier), bindingOf).includes(member),
     );
   if (declared(symbol, "Worker") || declared(holder, NAMESPACE)) {
     return true;
   }
-  const named = typeof symbol === "object" ? dealiased(project, symbol) : undefined;
+  const named = symbol === undefined ? undefined : dealiased(project, symbol);
   return (
-    typeof named === "object" &&
-    named.declarations.some((handle) => {
+    named?.declarations.some((handle) => {
       const node = project.declarationAt(handle)?.node;
       return node !== undefined && inThreadsModule(node);
-    })
+    }) === true
   );
 }

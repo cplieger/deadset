@@ -100,8 +100,7 @@ function walk<Brand>(
 /** The type at each node. */
 function typesAt<Brand>(project: ProjectView<Brand>, nodes: readonly Node[]): Map<Node, Type> {
   const typeAt = new Map<Node, Type>();
-  project.queries.typesAt(nodes).forEach((answer, index) => {
-    const type = answer;
+  project.queries.typesAt(nodes).forEach((type, index) => {
     const node = nodes[index];
     if (type !== undefined && node !== undefined) {
       typeAt.set(node, type);
@@ -142,19 +141,9 @@ export function implementations<Brand>(
 ): Implementations {
   const classes = new Map<string, Set<string>>();
   const bodies = new Map<string, Map<string, boolean>>();
-  implementedIn(project, held, classes, bodies);
-  return { classes, bodies };
-}
-
-function implementedIn<Brand>(
-  project: ProjectView<Brand>,
-  held: Inventory,
-  classes: Map<string, Set<string>>,
-  bodies: Map<string, Map<string, boolean>>,
-): void {
   const walked = walk(project, held);
   if (walked.interfaces.length === 0 || walked.classes.length === 0) {
-    return;
+    return { classes, bodies };
   }
 
   const queries = project.queries;
@@ -278,6 +267,7 @@ function implementedIn<Brand>(
       pair(one.at, one.implementer);
     }
   });
+  return { classes, bodies };
 }
 
 /** Every project's answers as one run's, each implementation once. */

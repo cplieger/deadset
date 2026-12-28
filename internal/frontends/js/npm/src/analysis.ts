@@ -38,7 +38,7 @@ import { type Inventory } from "./inventory.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { readManifest, type ManifestEntry } from "./roots/manifest.ts";
 import { matrixOf, referenceKey, type Configured, type Matrix } from "./graph/matrix.ts";
-import { OUTSIDE } from "./graph/union.ts";
+import { OUTSIDE, type Graph } from "./graph/union.ts";
 import {
   ancestors,
   dirnamePath,
@@ -118,7 +118,6 @@ interface ProjectsRead<Answer> {
   readonly answers: readonly Answer[];
   /** Every reference a consumer makes to a declaration of the target, each once. */
   readonly references: readonly Reference[];
-  /** The declarations a consumer's read rules held, each once. */
   /** The test files below the target root no project the run reads holds, parsed. */
   readonly outsideTests: readonly OutsideTest[];
   /** The target root's workflow steps, git hooks and makefile, read once for every project. */
@@ -621,11 +620,19 @@ function countedWrites(
 
 /** The merged reference graph of a read run, with the records the transfer sends beside it. */
 function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
+  const graph = read.matrix.union;
+  const anyUse = graph.references.filter((one) => one.anyUse === true).map((one) => one.to);
+  const uncertain = [
+    ...new Set([...read.uncertain, ...(anyUse.length === 0 ? [] : reached(graph, anyUse, true))]),
+  ];
+  const guessed = graph.references.flatMap((one) =>
+    one.guessed === true ? [one.from, one.to] : [],
+  );
   return {
     matrix: read.matrix,
     exempt: read.exempt,
-    uncertain: read.uncertain,
-    held: uncertainReach(read.matrix, read.uncertain),
+    uncertain,
+    held: new Set(reached(graph, [...uncertain, ...guessed], false)),
     mode,
     opened: new Set(read.opened.map((record) => record.id)),
     componentFiles: new Set(read.projects.flatMap((one) => one.componentFiles)),
@@ -671,7 +678,7 @@ export function readEmitterRun(
   detectors: Detectors,
 ): ReadRun<EmitterExtra> {
   const targetRoot = scope.target.path;
-  const run = readRun(
+  return readRun(
     engine,
     host,
     scope,
@@ -707,7 +714,6 @@ export function readEmitterRun(
       };
     },
   );
-  return run;
 }
 
 /**
@@ -758,28 +764,25 @@ function nearestManifestDir(host: Host, root: string, file: string): string {
 }
 
 /**
- * Each of `uncertain`, both ends of every guessed reference, and every declaration those reach,
- * since one that is used keeps live what it reaches.
+ * `seeds` and every declaration those reach, since one that is used keeps live what it
+ * reaches, and with `inside` also every one declared inside a declaration so reached.
  */
-function uncertainReach(matrix: Matrix, uncertain: readonly string[]): ReadonlySet<string> {
-  const graph = matrix.union;
-  const seeds = new Set(uncertain);
-  for (const reference of graph.references) {
-    if (reference.guessed === true) {
-      seeds.add(reference.from);
-      seeds.add(reference.to);
+function reached(graph: Graph, seeds: readonly string[], inside: boolean): readonly string[] {
+  const within = new Map<number, number[]>();
+  graph.parent.forEach((parent, at) => {
+    if (inside) {
+      within.set(parent, [...(within.get(parent) ?? []), at]);
     }
-  }
-  const reached = new Set<number>();
-  const pending = [...seeds].map((id) => graph.at(id)).filter((at) => at !== OUTSIDE);
+  });
+  const found = new Set<number>();
+  const pending = seeds.map((id) => graph.at(id)).filter((at) => at !== OUTSIDE);
   for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
-    if (reached.has(at)) {
-      continue;
+    if (!found.has(at)) {
+      found.add(at);
+      pending.push(...(graph.out[at] ?? []).map((edge) => edge.to), ...(within.get(at) ?? []));
     }
-    reached.add(at);
-    pending.push(...(graph.out[at] ?? []).map((edge) => edge.to));
   }
-  return new Set([...seeds, ...[...reached].flatMap((at) => graph.symbols[at]?.id ?? [])]);
+  return [...found].flatMap((at) => graph.symbols[at]?.id ?? []);
 }
 
 /**

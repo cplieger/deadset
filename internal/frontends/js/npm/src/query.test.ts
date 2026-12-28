@@ -155,6 +155,7 @@ describe("a question the server panics on", () => {
     // A test fake: every accessor but the first panics.
     const checker = {
       getTypeAtLocation: () => undefined,
+      getSymbolAtLocation: (nodes: readonly Node[]) => nodes.map(symbolFor),
       getPropertiesOfType: panics,
       getReturnTypeOfSignature: panics,
       getAliasedSymbol: panics,
@@ -168,6 +169,13 @@ describe("a question the server panics on", () => {
     expect(place(() => queries.propertiesOf(type))).toBe("a type");
     queries.typeAt(nodeAt(40));
     expect(place(() => queries.propertiesOf(type))).toBe("a type met after /src/a.ts:5");
+    const declared = {
+      id: 3,
+      getSymbol: () => ({ name: "State", declarations: [{ path: "/src/b.ts" }] }),
+    } as unknown as Type;
+    expect(place(() => queries.propertiesOf(declared))).toBe(
+      "the type State of /src/b.ts met after /src/a.ts:5",
+    );
     expect(place(() => queries.returnTypeOf({ id: 2 } as unknown as Signature))).toBe(
       "a signature met after /src/a.ts:5",
     );
@@ -176,6 +184,33 @@ describe("a question the server panics on", () => {
     );
     const symbol = { name: "lost", declarations: [{ path: "/src/b.ts" }] } as unknown as TSSymbol;
     expect(place(() => queries.aliased(symbol))).toBe("the symbol lost of /src/b.ts");
+    queries.symbolsAt(NODES);
+    expect(place(() => queries.propertiesOf(type))).toBe("a type met after /src/a.ts:6");
+  });
+
+  it.each([
+    ["the file that fails alone", [false, true], "/src/two.ts:1"],
+    ["the whole program where each file is answered alone", [false, false], "the whole program"],
+  ])("about every file at once is named by %s", (_name, fails, place) => {
+    const files = ["/src/one.ts", "/src/two.ts"].map(
+      (fileName) =>
+        // A test fake: the layer reads a file's name and where its first line begins.
+        ({ ...FILE, fileName, pos: 0, getSourceFile: () => ({ ...FILE, fileName }) }) as never,
+    );
+    const queries = queriesOf({} as Checker, "/src/tsconfig.json", runEach);
+
+    const failure = failureOf(() =>
+      queries.overFiles("getSemanticDiagnostics", files, (file) => {
+        if (file === undefined || fails[files.indexOf(file as never)] === true) {
+          throw new Error(PANIC);
+        }
+      }),
+    );
+
+    expect(failure).toEqual([
+      "unanswered-question",
+      expect.stringContaining(` failed on getSemanticDiagnostics for ${place} in the project `),
+    ]);
   });
 });
 

@@ -108,7 +108,7 @@ export interface Pass<Brand> {
     readonly inner: TSSymbol | undefined;
   };
   /** Every declaration one name or text in a `with` body may be a use of. */
-  readonly named: (node: Node) => readonly Target[];
+  readonly named: (node: Node) => readonly string[];
   readonly targetsOf: (symbol: TSSymbol) => readonly ChainTarget[];
   readonly throughAliases: (targets: readonly ChainTarget[]) => readonly ChainTarget[];
   readonly ownFiles: () => SourceFiles;
@@ -138,11 +138,11 @@ interface ReferenceSource {
 
 /** The file of the target a relative specifier written in `file` names, by its source or output name. */
 function fileNamed(
-  file: SourceFile,
+  dir: string,
   specifier: string,
   fileIdByName: ReadonlyMap<string, string>,
 ): string | undefined {
-  return specifierCandidates(dirnamePath(file.fileName), specifier)
+  return specifierCandidates(dir, specifier)
     .map((path) => fileIdByName.get(path))
     .find((id) => id !== undefined);
 }
@@ -393,7 +393,7 @@ const evaluations: ReferenceSource = {
         module === undefined &&
         isLiteralText(evaluation.node) &&
         startsRelativePath(evaluation.node.text)
-          ? fileNamed(file, evaluation.node.text, fileIdByName)
+          ? fileNamed(dirnamePath(file.fileName), evaluation.node.text, fileIdByName)
           : undefined);
       if (script === undefined && module === undefined) {
         possibleLoad(file, evaluation, pass);
@@ -441,7 +441,7 @@ function possibleLoad<Brand>(file: SourceFile, evaluation: Evaluation, pass: Pas
   ) {
     return;
   }
-  const loaded = fileNamed(file, node.text, pass.fileIdByName);
+  const loaded = fileNamed(dirnamePath(file.fileName), node.text, pass.fileIdByName);
   if (loaded === undefined) {
     return;
   }
@@ -468,7 +468,8 @@ const urls: ReferenceSource = {
         continue;
       }
       const path = relativeURLPath(dirnamePath(file.fileName), url.specifier);
-      const loaded = path === undefined ? undefined : fileNamed(file, path, fileIdByName);
+      const loaded =
+        path === undefined ? undefined : fileNamed(dirnamePath(file.fileName), path, fileIdByName);
       if (loaded !== undefined) {
         sink.add(file, url.at, url.from, [loaded], "evaluation", "syntax");
       }
@@ -788,11 +789,27 @@ const names: ReferenceSource = {
   },
 };
 
-/** A name or a text in a `with` body may be a use of whatever bears it (program.33). */
+/**
+ * A name or a text in a `with` body may be a use of whatever bears it, and a text one of the
+ * file it leads to from its own file's directory or from the one the program starts in
+ * (program.33).
+ */
 const spelledNames: ReferenceSource = {
-  emit({ file, spelled }, _answered, { sink, named }) {
-    for (const { node, from } of spelled) {
-      sink.add(file, node, from, named(node), "read", "syntax");
+  emit({ file, spelled }, _answered, { sink, named, directories, fileIdByName }) {
+    const from = [dirnamePath(file.fileName), directories.workingDirectoryOf(file.fileName)];
+    for (const { node, from: holder } of spelled) {
+      const files = isLiteralText(node)
+        ? from.flatMap((dir) => fileNamed(dir, node.text, fileIdByName) ?? [])
+        : [];
+      const ids = new Set([...named(node), ...files]);
+      sink.add(
+        file,
+        node,
+        holder,
+        [...ids].map((id) => ({ id, guessed: true, anyUse: true })),
+        "read",
+        "syntax",
+      );
     }
   },
 };

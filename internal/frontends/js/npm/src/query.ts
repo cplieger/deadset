@@ -6,7 +6,7 @@
  * form where it has one and otherwise as one batch, one round trip per capped run.
  */
 
-import { isIdentifier, type Expression, type Node } from "@typescript/native/ast";
+import { isIdentifier, type Expression, type Node, type SourceFile } from "@typescript/native/ast";
 import {
   IndexKind,
   type APIRequestGenerator,
@@ -51,10 +51,11 @@ const ASK_DIRECTLY: Ask = (_accessor, _locations, question) => question();
  * What a question is asked about, as a failure names it. A type or a signature has no place of
  * its own, so it is named by the last node a question was asked about.
  */
-type Subject = Node | TSSymbol | Type | typeof A_SIGNATURE | typeof A_NAME;
+type Subject = Node | TSSymbol | Type | typeof A_SIGNATURE | typeof A_NAME | typeof A_PROGRAM;
 
 const A_SIGNATURE = "a signature";
 const A_NAME = "a name";
+const A_PROGRAM = "the whole program";
 
 const itself = <T>(item: T): T => item;
 
@@ -198,6 +199,15 @@ export interface Queries {
   signatureOf(declaration: Node): Signature | undefined;
   returnTypeOf(signature: Signature): Type | undefined;
   typeToString(type: Type): string;
+  /**
+   * What `question` answers about every file of the program at once. Where the checker fails on
+   * it, each of `files` is asked about alone, so the failure names the file at fault.
+   */
+  overFiles<T>(
+    accessor: string,
+    files: readonly SourceFile[],
+    question: (file?: SourceFile) => T,
+  ): T;
 }
 
 /** How to read the types one type is spelled from, as {@link Queries.partsOf} names them. */
@@ -244,6 +254,18 @@ export function queriesOf(
 ): Queries {
   /** The last node a question was asked about: the nearest place to a type, which has none. */
   let near: Node | undefined;
+  /** A type by the symbol that declares it, where the server still says which that is. */
+  const declaredType = (type: Type): string => {
+    try {
+      const symbol = type.getSymbol();
+      const path = symbol?.declarations[0]?.path;
+      return symbol === undefined || path === undefined
+        ? "a type"
+        : `the type ${symbol.name} of ${path}`;
+    } catch {
+      return "a type";
+    }
+  };
   const place = (subject: Subject): string => {
     if (isNode(subject)) {
       const file = subject.getSourceFile();
@@ -252,8 +274,8 @@ export function queriesOf(
     if (typeof subject === "object" && "declarations" in subject) {
       return `the symbol ${subject.name} of ${subject.declarations[0]?.path ?? "no file"}`;
     }
-    const what = typeof subject === "string" ? subject : "a type";
-    return near === undefined ? what : `${what} met after ${place(near)}`;
+    const what = typeof subject === "string" ? subject : declaredType(subject);
+    return near === undefined || subject === A_PROGRAM ? what : `${what} met after ${place(near)}`;
   };
 
   /** The failure of the run a question the server panicked on is, any other error as it is. */
@@ -287,11 +309,11 @@ export function queriesOf(
   ): Out[] => {
     const answers: Out[] = [];
     const settle = (run: readonly In[]): void => {
-      const [first] = run.map(subjectOf);
-      if (first === undefined) {
+      const last = run.map(subjectOf).at(-1);
+      if (last === undefined) {
         return;
       }
-      near = isNode(first) ? first : near;
+      near = isNode(last) ? last : near;
       try {
         const answered = ask(
           accessor,
@@ -306,7 +328,7 @@ export function queriesOf(
         answers.push(...answered);
       } catch (error: unknown) {
         if (!panicked(error) || run.length === 1) {
-          throw failed(error, accessor, first);
+          throw failed(error, accessor, last);
         }
         const half = Math.ceil(run.length / 2);
         settle(run.slice(0, half));
@@ -317,6 +339,27 @@ export function queriesOf(
       settle(items.slice(from, from + cap));
     }
     return answers;
+  };
+
+  const overFiles = <T>(
+    accessor: string,
+    files: readonly SourceFile[],
+    question: (file?: SourceFile) => T,
+  ): T => {
+    try {
+      return ask(
+        accessor,
+        () => [configFile],
+        () => question(),
+      );
+    } catch (error: unknown) {
+      if (panicked(error)) {
+        for (const file of files) {
+          one(accessor, file, () => question(file));
+        }
+      }
+      throw failed(error, accessor, A_PROGRAM);
+    }
   };
 
   /** {@link many} for a question that takes one item, a run's questions in one round trip. */
@@ -485,5 +528,6 @@ export function queriesOf(
         checker.getReturnTypeOfSignature(signature),
       ),
     typeToString: (type) => one("typeToString", type, () => checker.typeToString(type)),
+    overFiles,
   };
 }

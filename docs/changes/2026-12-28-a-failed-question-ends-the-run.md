@@ -11,7 +11,7 @@ A failure of this kind is a fault of the checker, not of your code. The one dead
 
 ## `with` statements
 
-TypeScript names nothing inside the body of a `with` statement, because each name may belong to the statement's object. Such a run goes on. Every declaration that has a name or a text written in the body is kept, with all that is declared inside it and everything it uses, and so is the code that holds the statement. A value stored under such a name is not judged. Before, only names counted, and the members of a named class or enum could be reported.
+TypeScript names nothing inside the body of a `with` statement, because each name may belong to the statement's object. Such a run goes on. Every declaration that has a name or a text written in the body is kept, with everything it uses and all that is declared inside that, and so is the function that holds the statement. The same goes for a file that a text in the body names, such as a worker's. A value stored under such a name is not judged. Before, only names counted, and the members of a named class or enum could be reported.
 
 ## What the report says
 

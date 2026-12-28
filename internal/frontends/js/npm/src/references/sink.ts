@@ -18,6 +18,8 @@ import { bytewise } from "../text/compare.ts";
 export interface Target {
   readonly id: string;
   readonly guessed?: boolean;
+  /** `Reference.anyUse`. */
+  readonly anyUse?: boolean;
   readonly stepped?: boolean;
   /** `Reference.namespace`. */
   readonly namespace?: boolean;
@@ -102,6 +104,7 @@ export class Sink {
         resolution: target.guessed === true ? "by-name" : target.stepped === true ? "alias" : via,
         test,
         ...(target.guessed === true ? { guessed: true as const } : {}),
+        ...(target.anyUse === true ? { anyUse: true as const } : {}),
         ...(target.namespace === true ? { namespace: true as const } : {}),
         ...(target.reexport === true ? { reexport: true as const } : {}),
       });

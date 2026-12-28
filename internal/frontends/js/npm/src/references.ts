@@ -20,7 +20,7 @@ import { relativePath } from "./paths.ts";
 import type { Position } from "./position.ts";
 import { DEFAULT_BATCH_CAP, propertyTables } from "./query.ts";
 import { READ_RULES } from "./references/read-rules.ts";
-import { Sink, type Target } from "./references/sink.ts";
+import { Sink } from "./references/sink.ts";
 import { emitFile, prepared, type Pass } from "./references/sources.ts";
 import type { ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
@@ -80,6 +80,11 @@ export interface Reference {
    * reference may be a use of any declaration so spelled, so the run holds what it names.
    */
   readonly guessed?: true;
+  /**
+   * Present on a reference of a `with` body, where the checker types nothing: the value may be
+   * used in any way, so all that is declared inside what it reaches is held too (program.33).
+   */
+  readonly anyUse?: true;
   /**
    * Present on each read a use of a namespace value makes, the checker resolving the use to a
    * module or a `namespace` declaration, where the pass judges every use where it is read and
@@ -276,27 +281,19 @@ export function references<Brand>(
   };
   /**
    * Every declaration bearing the text one node spells, or the name an import of its file binds
-   * that text to, and all that is declared under one, which is what a `with` body may use
-   * (program.33). A name a namespace import binds may be a use of any file.
+   * that text to (program.33). A name a namespace import binds may be a use of any file.
    */
-  const named = (node: Node): readonly Target[] => {
+  const named = (node: Node): readonly string[] => {
     const text = heldName(node);
     const imported = bindingsOf(node.getSourceFile()).filter(
       (binding) => binding.name.text === text,
     );
-    const ids = new Set([
+    return [
       ...(held.byName.get(text) ?? []),
       ...imported.flatMap((binding) =>
         binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
       ),
-    ]);
-    // The inventory is in position order, so a declaration comes after the one that holds it.
-    for (const symbol of ids.size === 0 ? [] : held.symbols) {
-      if (ids.has(symbol.parent)) {
-        ids.add(symbol.id);
-      }
-    }
-    return [...ids].map((id) => ({ id, guessed: true }));
+    ];
   };
 
   // A type-query alias's own type names its export without using it; a use of the

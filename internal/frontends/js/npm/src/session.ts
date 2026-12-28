@@ -438,7 +438,7 @@ function viewOf<Brand>(project: Project, configFile: string, engine: Engine): Pr
       // An alias that resolves to nothing answers with the checker's own unknown
       // symbol, which declares nothing; a symbol that is no alias answers with
       // nothing at all.
-      return typeof held === "object" && held.declarations.length === 0 ? undefined : held;
+      return held?.declarations.length === 0 ? undefined : held;
     },
     declarationAt: (handle) => {
       const node = handle.resolve(project);
@@ -532,7 +532,11 @@ function unplacedOf(program: Program): readonly Diagnostic[] {
 export function diagnosticsOf<Brand>(project: ProjectView<Brand>): ProjectDiagnostics {
   return {
     syntactic: project.program.getSyntacticDiagnostics(),
-    semantic: project.program.getSemanticDiagnostics(),
+    semantic: project.queries.overFiles(
+      "getSemanticDiagnostics",
+      project.ownSourceFiles(),
+      (file) => project.program.getSemanticDiagnostics(file?.fileName),
+    ),
     configParsing: project.program.getConfigFileParsingDiagnostics(),
     unplaced: unplacedOf(project.program),
     locate: (fileName, offset) => {

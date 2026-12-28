@@ -62,11 +62,11 @@ function resolvedIn<Brand>(project: ProjectView<Brand>): Resolved {
       const symbol = isShorthandPropertyAssignment(occurrence.parent)
         ? project.shorthandValueAt(project.handle(occurrence.parent))
         : symbols[index];
-      return typeof symbol === "object"
-        ? canonicalDeclarations(symbol).flatMap(
+      return symbol === undefined
+        ? []
+        : canonicalDeclarations(symbol).flatMap(
             (declaration) => project.declarationAt(declaration)?.node ?? [],
-          )
-        : [];
+          );
     });
   };
 }
@@ -93,7 +93,7 @@ function readTables<Brand>(
   const symbolOf = new Map<Node, TSSymbol>();
   batched.forEach((node, index) => {
     const symbol = resolved[index];
-    if (typeof symbol === "object") {
+    if (symbol !== undefined) {
       symbolOf.set(node, symbol);
     }
   });

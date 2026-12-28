@@ -14,6 +14,7 @@ afterAll(() => {
 function reported(
   script: string,
   dependencies: Readonly<Record<string, string>> = {},
+  files: Readonly<Record<string, string>> = {},
 ): readonly string[] {
   const root = writeProject({
     "package.json": `${JSON.stringify({ name: "legacy", version: "1.0.0", private: true, main: "src/legacy.cjs", dependencies })}\n`,
@@ -22,13 +23,14 @@ function reported(
       include: ["src"],
     })}\n`,
     "src/legacy.cjs": script,
+    ...files,
   });
   roots.push(root);
   const { report } = readRunOf(root, {
     document: JSON.stringify({ target: { kind: "application" } }),
   });
   return report.findings.map(
-    (finding) => `${finding.code} ${finding.symbol.ref.replace(/^.*#/u, "")}`,
+    (finding) => `${finding.code} ${finding.symbol.ref.replace(/^.*#(?=.)/u, "")}`,
   );
 }
 
@@ -55,6 +57,51 @@ run({});
 `);
 
     expect(found).toEqual(["DS1002 unnamed", "DS1003 Shut.open2"]);
+  });
+
+  it("holds the members of what a value named there is made of, however the body uses it", () => {
+    const found = reported(`
+class State {
+  count = 1;
+  onOpen() { return new Inner(); }
+  *[Symbol.iterator]() { yield 1; }
+}
+class Inner { deep() { return 1; } }
+class Other { never() { return 1; } }
+const state = new State();
+function start(o, key) {
+  with (o) {
+    JSON.stringify(state);
+    state[key]();
+    for (const one of state) { use(one); }
+  }
+}
+start({}, "onOpen");
+new Other();
+`);
+
+    expect(found).toEqual(["DS1003 Other.never"]);
+  });
+
+  it("holds a file a text in the body names, with all it declares", () => {
+    const found = reported(
+      `
+with ({ use() {} }) {
+  new Worker("./job.js");
+  navigator.serviceWorker.register("./sw.js");
+  import("./lib.mjs").then(use);
+}
+`,
+      {},
+      {
+        "src/job.js": "function atWork() { return 1; }\n",
+        "src/sw.js": "function onFetch() { return 1; }\n",
+        "src/lib.mjs": "export function viaImport() { return 1; }\n",
+        "src/left.mjs": "export function nobody() { return 1; }\n",
+      },
+    );
+
+    expect(found).toEqual([expect.stringContaining("src/left.mjs"), "DS1001 nobody"]);
   });
 
   it("keeps the package a call in the body names", () => {

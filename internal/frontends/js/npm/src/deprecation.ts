@@ -73,8 +73,8 @@ export function deprecatedDeclarations<Brand>(
       const symbols = project.symbolsAt(named.map((one) => one.handle));
       return named.flatMap((one, at) => {
         const symbol = symbols[at];
-        return typeof symbol === "object" &&
-          symbol.declarations.some((declaration) => markedPaths.has(declaration.path))
+        return symbol?.declarations.some((declaration) => markedPaths.has(declaration.path)) ===
+          true
           ? [{ id: one.id, symbol }]
           : [];
       });
