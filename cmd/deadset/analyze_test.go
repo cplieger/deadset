@@ -309,3 +309,14 @@ func TestAnalyzeNamesBrokenSourceAsTheProjects(t *testing.T) {
 		})
 	}
 }
+
+// A variable a dead function reads is not called never read, whatever keeps
+// the function that writes it.
+func TestAnalyzeSaysWhoReadsAWriteOnlyVariable(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{"main.go": "package main\n\nfunc main() {}\n\nvar miss int\n\n//deadset:ignore DS1002 -- kept\nfunc bump() { miss++ }\n\nfunc read() int { return miss }\n"})
+	got := analyzeWith(t, &command{frontEnds: goOnly}, dir, "--languages=go")
+	if want := "variable miss is written once and read only from declarations nothing references"; !strings.Contains(got.stdout, want) {
+		t.Errorf("stdout %q, want %q", got.stdout, want)
+	}
+}

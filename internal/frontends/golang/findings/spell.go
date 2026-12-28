@@ -204,6 +204,6 @@ func (in *pass) spellWriteOnly(d *draft, symbol *inventory.Symbol) {
 		}
 	}
 	writes := distinctPositions(in.writes[symbol.ID])
-	d.Message = in.word(symbol.ID) + " " + symbol.Name + " is written " + writeCount(len(writes)) + " and never read"
+	d.Message = in.word(symbol.ID) + " " + symbol.Name + " is written " + writeCount(len(writes)) + readClause(in.counted[symbol.ID])
 	d.Details.WritePositions = writes
 }

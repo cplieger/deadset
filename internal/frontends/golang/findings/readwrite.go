@@ -17,22 +17,27 @@ const enumMemberSubject = "enum-member"
 
 // writeOnly is the finding about one subject of the write-only kind.
 func writeOnly(in *pass, symbol *inventory.Symbol, u *uses) (draft, bool) {
-	read := " and never read"
-	switch {
-	case u.deadReads > 0:
-		read = " and read only from declarations nothing references"
-	case u.testReads > 0:
-		read = " and read only from test files"
-	}
 	cascade := writeCascade(in, symbol)
 	finding, names := in.finding(symbol.ID, vocab.WriteOnlySymbol, in.word(symbol.ID)+" "+symbol.Name+
-		" is written "+writeCount(len(u.writes))+read+cascadeClause(cascade))
+		" is written "+writeCount(len(u.writes))+readClause(u)+cascadeClause(cascade))
 	if !names {
 		return draft{}, false
 	}
 	finding.TestOnly = u.production == 0 && u.test > 0
 	finding.Details.WritePositions = distinctPositions(u.writes)
 	return finding, true
+}
+
+// readClause says who reads a write-only subject with the uses u: a read of
+// production code is one of a declaration nothing references.
+func readClause(u *uses) string {
+	switch {
+	case u != nil && u.reads+u.deadReads > 0:
+		return " and read only from declarations nothing references"
+	case u != nil && u.testReads > 0:
+		return " and read only from test files"
+	}
+	return " and never read"
 }
 
 // writeOnlySubject reports whether the counted references store into one
