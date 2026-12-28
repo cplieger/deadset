@@ -9,11 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
-	"sync"
 
-	"github.com/cplieger/deadset/v2/internal/contract"
-	"github.com/cplieger/deadset/v2/internal/document"
 	"github.com/cplieger/deadset/v2/internal/graph"
 )
 
@@ -26,7 +22,7 @@ var (
 	errOversize = errors.New("frame larger than 16 MiB")
 	// errTruncated is a stream that ends inside a frame.
 	errTruncated = errors.New("stream ends inside a frame")
-	// errRecord is a payload that is not one record graph.schema.json admits.
+	// errRecord is a payload that is not one record of graph.schema.json.
 	errRecord = errors.New("frame is not a graph record")
 )
 
@@ -207,119 +203,29 @@ var records = map[string]func() any{
 	"end-request": func() any { return &endRequestRecord{} },
 }
 
-// recordSchemas compiles each record type's own schema, $defs/record-<type>,
-// so a payload is checked against the one record its type names.
-var recordSchemas = sync.OnceValues(func() (map[string]*document.Schema, error) {
-	schemas := make(map[string]*document.Schema, len(records))
-	for kind := range records {
-		schema, err := document.Compile(contract.FS, "contract/graph.schema.json#/$defs/record-"+kind)
-		if err != nil {
-			return nil, err
-		}
-		schemas[kind] = schema
-	}
-	return schemas, nil
-})
-
 // Decode reads one payload as the record its type names, a pointer to one of
-// this package's record types. A payload graph.schema.json refuses (an unknown
-// type or member, a missing required member, a value out of range, a string
-// in the wrong form) wraps ErrRecord.
+// this package's record types. A payload that is no JSON object, or holds an
+// unknown type or member or a value of another type, wraps errRecord. What a
+// record's values may be is the builder's to refuse, whichever front end sent
+// it: a worker is always of the host's own build.
 func Decode(payload []byte) (any, error) {
-	schemas, err := recordSchemas()
-	if err != nil {
-		return nil, err
+	var head struct {
+		Type string `json:"type"`
 	}
-	if refused := checkShape(payload); refused != nil {
-		return nil, fmt.Errorf("%w: %w", errRecord, refused)
-	}
-	value, err := document.Decode(payload)
-	if err != nil {
+	if err := json.Unmarshal(payload, &head); err != nil {
 		return nil, fmt.Errorf("%w: %w", errRecord, err)
 	}
-	object, _ := value.(map[string]any)
-	kind, _ := object["type"].(string)
-	schema, known := schemas[kind]
+	construct, known := records[head.Type]
 	if !known {
-		return nil, fmt.Errorf("%w: no record type %q", errRecord, kind)
+		return nil, fmt.Errorf("%w: no record type %q", errRecord, head.Type)
 	}
-	if refused := schema.FirstRefusal(value); refused != nil {
-		return nil, fmt.Errorf("%w: %s: %w", errRecord, kind, refused)
-	}
-	record := records[kind]()
+	record := construct()
 	dec := json.NewDecoder(bytes.NewReader(payload))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(record); err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", errRecord, kind, err)
+		return nil, fmt.Errorf("%w: %s: %w", errRecord, head.Type, err)
 	}
 	return record, nil
-}
-
-// maxDepth bounds how deeply a record nests; the deepest record type nests
-// five levels, and decoding and checking walk a payload recursively.
-const maxDepth = 8
-
-// maxDigits bounds a number: every number of a record is an integer below 2^31.
-const maxDigits = 10
-
-// checkShape refuses a payload nested deeper than maxDepth or holding a number
-// that is not an integer of at most maxDigits digits with no sign, fraction,
-// exponent or leading zero, before any decoder spends work on it. The TS codec
-// (src/graph/frame.ts checkShape) applies the same rule.
-func checkShape(payload []byte) error {
-	depth := 0
-	for i := 0; i < len(payload); i++ {
-		switch c := payload[i]; {
-		case c == '"':
-			i = stringEnd(payload, i)
-		case c == '{' || c == '[':
-			depth++
-			if depth > maxDepth {
-				return fmt.Errorf("nested deeper than %d", maxDepth)
-			}
-		case c == '}' || c == ']':
-			depth--
-		case c == '-' || (c >= '0' && c <= '9'):
-			end := numberEnd(payload, i)
-			if !integer(payload[i:end]) {
-				return fmt.Errorf("number %.20q is not an integer of at most %d digits", payload[i:end], maxDigits)
-			}
-			i = end - 1
-		}
-	}
-	return nil
-}
-
-// stringEnd is the index of the quote closing the string opened at open.
-func stringEnd(payload []byte, open int) int {
-	i := open + 1
-	for ; i < len(payload) && payload[i] != '"'; i++ {
-		if payload[i] == '\\' {
-			i++
-		}
-	}
-	return i
-}
-
-// numberEnd is the index after the number token starting at start.
-func numberEnd(payload []byte, start int) int {
-	i := start + 1
-	for i < len(payload) && strings.IndexByte("0123456789+-.eE", payload[i]) >= 0 {
-		i++
-	}
-	return i
-}
-
-func integer(token []byte) bool {
-	if len(token) == 0 || len(token) > maxDigits || (token[0] == '0' && len(token) > 1) {
-		return false
-	}
-	for _, c := range token {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 // Encode is the payload of one record: its JSON with object keys sorted, the

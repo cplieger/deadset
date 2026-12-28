@@ -228,6 +228,21 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			_, err := send(t, f, 4)
 			return err
 		},
+		"an unknown fact": func(t *testing.T) error {
+			f := sample(sampleNames)
+			f.roots[0].Gives = []Fact{"seen"}
+			_, err := send(t, f, 4)
+			return err
+		},
+		"an endpoint of two forms": func(t *testing.T) error {
+			f := sample(sampleNames)
+			f.edges[0].From.Remote = &Remote{}
+			_, err := send(t, f, 4)
+			return err
+		},
+		"a coverage state outside the set": func(t *testing.T) error {
+			return newBuilder().Coverage(0, 1, []CoverageEntry{{Subject: Text("p"), Configuration: Text("c"), State: "partial"}})
+		},
 		"a names chunk out of order": func(t *testing.T) error {
 			b := newBuilder()
 			fb, err := b.Fragment(new(sample(sampleNames).fragment))

@@ -101,33 +101,25 @@ func TestTheGoldenStringsKeepTheirForms(t *testing.T) {
 	}
 }
 
-func TestDecodeRefusesWhatTheSchemaRefuses(t *testing.T) {
+func TestDecodeRefusesWhatIsNoRecord(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"an unknown type":                  `{"type":"cache"}`,
-		"no type":                          `{}`,
-		"a type that is not a string":      `{"type":1}`,
-		"a payload that is not an object":  `["end"]`,
-		"a payload nested past the bound":  `{"type":"names","first":0,"strings":[[[[[[[["a"]]]]]]]]}`,
-		"a number with a fraction":         `{"type":"names","first":0.0,"strings":[]}`,
-		"a number with an exponent":        `{"type":"names","first":0e0,"strings":[]}`,
-		"a number with a leading zero":     `{"type":"names","first":01,"strings":[]}`,
-		"a number of 11 digits":            `{"type":"names","first":10000000000,"strings":[]}`,
-		"a local id at 2^31 - 1":           `{"type":"root","node":2147483647,"tier":"caller","caller":"observed","reason":0,"gives":["reached"]}`,
-		"an unknown member":                `{"type":"end","extra":1}`,
-		"a missing member":                 `{"type":"hello"}`,
-		"a lone surrogate as text":         `{"type":"names","first":0,"strings":["a\ud800"]}`,
-		"a well-formed utf16 form":         `{"type":"names","first":0,"strings":[{"utf16":"AGE="}]}`,
-		"a bytes form that is UTF-8":       `{"type":"names","first":0,"strings":[{"bytes":"YQ=="}]}`,
-		"a form that is not base64":        `{"type":"names","first":0,"strings":[{"bytes":"!!"}]}`,
-		"an id at 2^31":                    `{"type":"root","node":2147483648,"tier":"caller","caller":"observed","reason":0,"gives":["reached"]}`,
-		"an unknown fact":                  `{"type":"root","node":0,"tier":"caller","caller":"observed","reason":0,"gives":["seen"]}`,
-		"two endpoint forms":               `{"type":"edge","from":{"node":0,"remote":{"language":0,"package":0,"reading":0,"ref":0}},"to":{"node":1},"kind":"requires","tier":"caller","reason":0,"test":false}`,
-		"a value of the wrong type":        `{"type":"complete","counts":"all"}`,
-		"a member named twice":             `{"type":"end","type":"end"}`,
-		"data after the record":            `{"type":"end"} {}`,
-		"an empty candidate condition":     `{"type":"candidate","id":0,"subject":{"node":0},"code":0,"site":{"path":0,"line":1,"column":1},"condition":[]}`,
-		"a coverage state outside the set": `{"type":"coverage","entries":[{"subject":"a","configuration":"b","state":"partial"}]}`,
+		"an unknown type":                 `{"type":"cache"}`,
+		"no type":                         `{}`,
+		"a type that is not a string":     `{"type":1}`,
+		"a payload that is not an object": `["end"]`,
+		"a payload nested past the bound": `{"type":"names","first":0,"strings":[[[[[[[["a"]]]]]]]]}`,
+		"a number with a fraction":        `{"type":"names","first":0.0,"strings":[]}`,
+		"a number with an exponent":       `{"type":"names","first":0e0,"strings":[]}`,
+		"a number with a leading zero":    `{"type":"names","first":01,"strings":[]}`,
+		"a number of 11 digits":           `{"type":"names","first":10000000000,"strings":[]}`,
+		"an unknown member":               `{"type":"end","extra":1}`,
+		"a lone surrogate as text":        `{"type":"names","first":0,"strings":["a\ud800"]}`,
+		"a well-formed utf16 form":        `{"type":"names","first":0,"strings":[{"utf16":"AGE="}]}`,
+		"a bytes form that is UTF-8":      `{"type":"names","first":0,"strings":[{"bytes":"YQ=="}]}`,
+		"a form that is not base64":       `{"type":"names","first":0,"strings":[{"bytes":"!!"}]}`,
+		"a value of the wrong type":       `{"type":"complete","counts":"all"}`,
+		"data after the record":           `{"type":"end"} {}`,
 	}
 	for name, payload := range cases {
 		if _, err := Decode([]byte(payload)); !errors.Is(err, errRecord) {
