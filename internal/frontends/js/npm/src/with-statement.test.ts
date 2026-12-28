@@ -67,6 +67,7 @@ class State {
   *[Symbol.iterator]() { yield 1; }
 }
 class Inner { deep() { return 1; } }
+class Numbered { 1() { return 1; } }
 class Other { never() { return 1; } }
 const state = new State();
 function start(o, key) {
@@ -77,6 +78,7 @@ function start(o, key) {
   }
 }
 start({}, "onOpen");
+with ({ value: new Numbered() }) { value[1](); }
 new Other();
 `);
 
@@ -105,10 +107,10 @@ with ({ use() {} }) {
   });
 
   it("keeps the package a call in the body names", () => {
-    const found = reported(`with ({ load: require }) { load("left-pad"); }\n`, {
-      "left-pad": "1.0.0",
-      "right-pad": "1.0.0",
-    });
+    const found = reported(
+      `with ({ all: { load: require } }) { all["load"]("left-pad"); (0, all.load)("mid-pad"); }\n`,
+      { "left-pad": "1.0.0", "mid-pad": "1.0.0", "right-pad": "1.0.0" },
+    );
 
     expect(found.filter((one) => one.includes("pad"))).toEqual([
       expect.stringContaining("right-pad"),

@@ -2,12 +2,13 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SyntaxKind, type Expression, type Node } from "@typescript/native/ast";
-import type {
-  APIRequestGenerator,
-  Checker,
-  Signature,
-  Symbol as TSSymbol,
-  Type,
+import {
+  SignatureKind,
+  type APIRequestGenerator,
+  type Checker,
+  type Signature,
+  type Symbol as TSSymbol,
+  type Type,
 } from "@typescript/native/sync";
 import { nodeHost } from "./node-host.ts";
 import { targetConfigFiles, writeProject } from "../__test-helpers__/projects.ts";
@@ -148,6 +149,25 @@ describe("a question the server panics on", () => {
     expect(runs).toEqual([3, 2, 1, 1, 1]);
   });
 
+  it("answers no signature for a type the checker made up alone", () => {
+    // A test fake: the server panics on every type's signatures.
+    const checker = {
+      getSignaturesOfType: () => {
+        throw new Error(PANIC);
+      },
+    } as unknown as Checker;
+    const queries = queriesOf(checker, "/src/tsconfig.json", runEach);
+    const type = (object: boolean, symbol?: object): Type =>
+      ({ id: 1, isObjectType: () => object, getSymbol: () => symbol }) as unknown as Type;
+
+    expect(queries.signaturesOf(type(true), SignatureKind.Call)).toEqual([]);
+    for (const written of [type(false), type(true, { name: "__type", declarations: [] })]) {
+      expect(failureOf(() => queries.signaturesOf(written, SignatureKind.Call))[0]).toBe(
+        "unanswered-question",
+      );
+    }
+  });
+
   it("is named by the last node asked about where a type or a signature has no place", () => {
     const panics = (): never => {
       throw new Error(PANIC);
@@ -180,7 +200,7 @@ describe("a question the server panics on", () => {
       "a signature met after /src/a.ts:5",
     );
     expect(place(() => queries.resolveName("n", 0, undefined, false))).toBe(
-      "a name met after /src/a.ts:5",
+      "the name n met after /src/a.ts:5",
     );
     const symbol = { name: "lost", declarations: [{ path: "/src/b.ts" }] } as unknown as TSSymbol;
     expect(place(() => queries.aliased(symbol))).toBe("the symbol lost of /src/b.ts");

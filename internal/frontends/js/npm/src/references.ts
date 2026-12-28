@@ -12,11 +12,12 @@ import { aliasChains, type ChainTarget } from "./alias-chain.ts";
 import { augmentationReferences, mergedGlobalInterfaces } from "./augmentations.ts";
 import { contextualUses } from "./contextual-uses.ts";
 import { destructuring } from "./destructuring.ts";
+import { specifierCandidates } from "./entries/configuration-files.ts";
 import type { RunDirectories } from "./entries/run-directories.ts";
 import { bindingsOf } from "./import-bindings.ts";
-import { sitesOf } from "./index/sites.ts";
+import { isLiteralText, sitesOf } from "./index/sites.ts";
 import { heldName, nodeKey, type Inventory, type InventorySymbol } from "./inventory.ts";
-import { relativePath } from "./paths.ts";
+import { dirnamePath, relativePath, resolvePath } from "./paths.ts";
 import type { Position } from "./position.ts";
 import { DEFAULT_BATCH_CAP, propertyTables } from "./query.ts";
 import { READ_RULES } from "./references/read-rules.ts";
@@ -198,6 +199,7 @@ export function references<Brand>(
   const chains = aliasChains(project, held);
   const tables = propertyTables(project.queries);
   const consumer = options.consumer;
+  const directories = options.directories;
   const files =
     consumer === undefined
       ? project.ownSourceFiles()
@@ -279,20 +281,39 @@ export function references<Brand>(
       ? { targets: [], inner: undefined }
       : { targets: chains.chainOf(exported), inner: chains.namespaceOf(exported) };
   };
+  let heldFiles: ReadonlyMap<string, string> | undefined;
   /**
-   * Every declaration bearing the text one node spells, or the name an import of its file binds
-   * that text to (program.33). A name a namespace import binds may be a use of any file.
+   * What one name or text of a `with` body may be a use of (program.33): each declaration
+   * bearing it, or the name an import of its file binds it to, any file where a namespace import
+   * binds it, and each file of the target a text leads to from the directory of its own file or
+   * from the one the program starts in.
    */
   const named = (node: Node): readonly string[] => {
     const text = heldName(node);
+    const { fileName } = node.getSourceFile();
     const imported = bindingsOf(node.getSourceFile()).filter(
       (binding) => binding.name.text === text,
     );
-    return [
-      ...(held.byName.get(text) ?? []),
-      ...imported.flatMap((binding) =>
-        binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
+    const files = (heldFiles ??= new Map(
+      held.symbols.flatMap((symbol) =>
+        symbol.kind === "file"
+          ? [[resolvePath(targetRoot, symbol.position.path), symbol.id] as const]
+          : [],
       ),
+    ));
+    const paths = isLiteralText(node)
+      ? [dirnamePath(fileName), directories.workingDirectoryOf(fileName)].flatMap((dir) =>
+          specifierCandidates(dir, node.text),
+        )
+      : [];
+    return [
+      ...new Set([
+        ...(held.byName.get(text) ?? []),
+        ...imported.flatMap((binding) =>
+          binding.imported === undefined ? [...fileIds] : (held.byName.get(binding.imported) ?? []),
+        ),
+        ...paths.flatMap((path) => files.get(path) ?? []),
+      ]),
     ];
   };
 
@@ -350,7 +371,6 @@ export function references<Brand>(
   const loadable = sites
     .filter((one) => fileIds.has(one.fileId))
     .map(({ file, fileId }) => ({ file, fileId }));
-  const directories = options.directories;
   const contextual = contextualUses(
     project,
     held,

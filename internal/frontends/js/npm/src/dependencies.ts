@@ -708,8 +708,6 @@ function fileNeeds<Brand>(
   for (const reference of file.typeReferenceDirectives) {
     use(ownersOf(file, held, file), typePackages(reference.fileName, programPackages));
   }
-  // A callee in a `with` body may be a require, so its call holds the dependency it names
-  // (program.33).
   const calleesAt = unresolvedAt + globals.length;
   const decided = new Map<string, boolean>();
   const requires = new Set<Identifier>();
@@ -732,8 +730,6 @@ function fileNeeds<Brand>(
   for (const { specifier, named, callees: through } of loads) {
     if (through.length === 0 || through.some((one) => requires.has(one))) {
       use(ownersOf(file, held, specifier), [named]);
-    } else if (through.some(inWithBody)) {
-      use([PROJECT_OWNER], [named]);
     }
   }
 }
@@ -769,6 +765,12 @@ function runtimeLoads(file: SourceFile): readonly RuntimeLoad[] {
         if (named !== undefined) {
           found.push({ specifier: id, named, callees: [amd.callee], amd: true });
         }
+      }
+    } else if (isLiteralText(node) && inWithBody(node)) {
+      // Whatever takes a text there may be a `require` (program.33).
+      const named = packageOfSpecifier(node.text);
+      if (named !== undefined) {
+        found.push({ specifier: node, named, callees: [], amd: false });
       }
     } else if (isCallExpression(node)) {
       const [argument] = node.arguments;

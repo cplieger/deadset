@@ -51,10 +51,9 @@ const ASK_DIRECTLY: Ask = (_accessor, _locations, question) => question();
  * What a question is asked about, as a failure names it. A type or a signature has no place of
  * its own, so it is named by the last node a question was asked about.
  */
-type Subject = Node | TSSymbol | Type | typeof A_SIGNATURE | typeof A_NAME | typeof A_PROGRAM;
+type Subject = Node | TSSymbol | Type | string;
 
 const A_SIGNATURE = "a signature";
-const A_NAME = "a name";
 const A_PROGRAM = "the whole program";
 
 const itself = <T>(item: T): T => item;
@@ -283,7 +282,7 @@ export function queriesOf(
     panicked(error)
       ? failureExit(
           "unanswered-question",
-          `the type checker failed on ${accessor} for ${place(subject)} in the project ${configFile} (${error.message.split("\n", 1)[0] ?? ""}): leave the file out of the compiler configuration, or name the other languages alone with --languages, and report this line to the maintainers of ${PRODUCT}`,
+          `the type checker failed on ${accessor} for ${place(subject)} in the project ${configFile} (${error.message.split("\n", 1)[0] ?? ""}): ${subject === A_PROGRAM ? "" : "leave the file out of the compiler configuration, or "}name the other languages alone with --languages, and report this line to the maintainers of ${PRODUCT}`,
         )
       : error;
 
@@ -386,7 +385,7 @@ export function queriesOf(
       one("getImmediateAliasedSymbol", symbol, () => checker.getImmediateAliasedSymbol(symbol)),
     aliased: (symbol) => one("getAliasedSymbol", symbol, () => checker.getAliasedSymbol(symbol)),
     resolveName: (name, meaning, location, excludeGlobals) =>
-      one("resolveName", location ?? A_NAME, () =>
+      one("resolveName", location ?? `the name ${name}`, () =>
         checker.resolveName(name, meaning, location, excludeGlobals),
       ),
     exportsOfModule: (module) =>
@@ -483,10 +482,10 @@ export function queriesOf(
         try {
           return checker.getSignaturesOfType(type, kind);
         } catch (error: unknown) {
-          // The server panics on a signature no file writes, such as the one it checks a
-          // decorator against (https://github.com/microsoft/TypeScript/issues/64863). No
-          // declaration gives such a type, so none is lost with it.
-          if (panicked(error) && type.getSymbol() === undefined) {
+          // The server panics on the signature it makes up to check a decorator against
+          // (https://github.com/microsoft/TypeScript/issues/64863). An object type a file
+          // writes has a symbol, so no signature of the program is lost with it.
+          if (panicked(error) && type.isObjectType() && type.getSymbol() === undefined) {
             return [];
           }
           throw error;

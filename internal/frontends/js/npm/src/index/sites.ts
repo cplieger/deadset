@@ -762,7 +762,7 @@ export function sitesOf(
     if (callee !== undefined) {
       dynamics.push({ callee, from: enclosing });
     }
-    if (inWithBody(node) && (isIdentifier(node) || isLiteralText(node))) {
+    if (inWithBody(node) && (isIdentifier(node) || isLiteralText(node) || isNumericLiteral(node))) {
       spelled.push({ node, from: enclosing });
     }
   };
