@@ -292,6 +292,23 @@ func (at *scratch) prepare(expect *Expectation, rendering *Rendering, language s
 	return before, nil
 }
 
+// Render writes one fixture's rendering for the language into dir as a run
+// answers it, with its configuration and scope documents, and returns the
+// options a run passes every verb, whose relative paths are read from dir.
+//
+//deadset:ignore DS1102 -- the explain test of cmd/deadset runs the program over a fixture through it
+func Render(fixture *Fixture, language, dir string) ([]string, error) {
+	rendering, ok := fixture.Renderings[language]
+	if !ok {
+		return nil, fmt.Errorf("fixture %s has no %s rendering", fixture.Name, language)
+	}
+	at := &scratch{dir: dir, rendering: filepath.Join(dir, renderingDir), scope: len(fixture.Expect.Consumers) > 0}
+	if _, err := at.prepare(&fixture.Expect, rendering, language); err != nil {
+		return nil, err
+	}
+	return at.options(), nil
+}
+
 // fixtureResult is the fixture's row from its decided expectations and the
 // fixture-level members its first report answers.
 func (r *runner) fixtureResult(fixture *Fixture, sites map[string]lineSite, first *analysis, held []ExpectationResult) FixtureResult {
