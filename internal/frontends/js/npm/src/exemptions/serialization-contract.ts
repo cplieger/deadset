@@ -8,6 +8,8 @@
  * function invoked through `call`, `apply` or `bind` is the callee.
  */
 
+import { createHash } from "node:crypto";
+
 import {
   isArrayLiteralExpression,
   isArrowFunction,
@@ -2624,15 +2626,12 @@ function walked<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
   });
 }
 
-/** What one flow holds back, as a text two flows that hold back the same classes and members share. */
+/** What one flow holds back, as a digest two flows that hold back the same classes and members share. */
 function contentKey(flow: Flow): string {
-  let sum = 0;
-  let mix = 0;
-  for (const { id } of flow.members) {
-    sum = (sum + Math.imul(id, 0x9e3779b1)) | 0;
-    mix ^= Math.imul(id ^ (id >>> 15), 0x85ebca6b);
-  }
-  return `${[...flow.classes].sort(bytewise).join(" ")}\u0000${String(flow.members.length)}:${String(sum)}:${String(mix)}`;
+  return createHash("sha256")
+    .update(Int32Array.from(flow.members, (member) => member.id).sort())
+    .update([...flow.classes].sort(bytewise).join(" "))
+    .digest("base64");
 }
 
 /** The data members the decodes and copies of a project's production code fill. */

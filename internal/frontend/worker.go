@@ -183,7 +183,8 @@ func cleanEnv() []string {
 	var env []string
 	for _, key := range passedEnv {
 		value, ok := os.LookupEnv(key)
-		if key == nodeOptions && !strings.Contains(value, "--max-old-space-size") {
+		// Node.js reads an underscore in an option's name as a dash.
+		if key == nodeOptions && !strings.Contains(strings.ReplaceAll(value, "_", "-"), "--max-old-space-size") {
 			value, ok = strings.TrimSpace(value+" "+heapOption), true
 		}
 		if ok {

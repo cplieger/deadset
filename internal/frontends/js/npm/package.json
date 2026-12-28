@@ -9,7 +9,7 @@
     "deadset-ts": "./dist/bin/deadset-ts.js"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.11"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

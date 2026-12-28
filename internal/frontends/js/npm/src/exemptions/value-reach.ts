@@ -753,7 +753,10 @@ export function valueReach<Brand>(
   const shared = (ids: ReadonlySet<string>): ReadonlySet<string> => {
     const bits = new Uint16Array(Math.ceil(places.size / 16));
     for (const id of ids) {
-      const at = places.get(id) ?? 0;
+      const at = places.get(id);
+      if (at === undefined) {
+        return ids;
+      }
       bits[at >> 4] = (bits[at >> 4] ?? 0) | (1 << (at & 15));
     }
     const key = String.fromCharCode(...bits);

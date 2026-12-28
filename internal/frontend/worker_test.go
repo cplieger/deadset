@@ -294,6 +294,7 @@ func TestAWorkerGetsAShareOfTheMachinesMemory(t *testing.T) {
 		"":                                   heapOption,
 		"--no-warnings":                      "--no-warnings " + heapOption,
 		"--max-old-space-size=4096":          "--max-old-space-size=4096",
+		"--max_old_space_size=4096":          "--max_old_space_size=4096",
 		"--max-old-space-size-percentage=80": "--max-old-space-size-percentage=80",
 	} {
 		t.Setenv(nodeOptions, given)

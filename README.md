@@ -4,7 +4,7 @@
 
 deadset finds dead code in repositories that mix Go and TypeScript, and counts a Go type as used while the TypeScript generated from it is in use.
 
-It reads Go, TypeScript and JavaScript into one graph and decides once, for all of them, what is dead. deadset supports Linux only, builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later. TypeScript and JavaScript are read by a worker, `deadset-ts`, which needs Node.js 24 or later.
+It reads Go, TypeScript and JavaScript into one graph and decides once, for all of them, what is dead. deadset supports Linux only, builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later. TypeScript and JavaScript are read by a worker, `deadset-ts`, which needs Node.js 24.11 or later.
 
 ## Why use it
 

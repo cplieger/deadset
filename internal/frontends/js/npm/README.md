@@ -2,7 +2,7 @@
 
 deadset-ts is the TypeScript and JavaScript front end of [deadset](https://github.com/cplieger/deadset). The `deadset` command runs it as a worker process: deadset-ts reads your `tsconfig.json` and `jsconfig.json` projects, a JavaScript package with neither, and Vue, Svelte and Astro scripts, with the type information of TypeScript 7.1.0-dev.20261130.1, its one dependency, and sends deadset the declarations and references it found. deadset decides what is dead and writes the report.
 
-The package has no commands for users and no library API. Install it beside the `deadset` host it was packed with: a worker from another build is refused, and the error names the install command. [Installing a dev tag](https://github.com/cplieger/deadset/blob/dev/docs/install-dev.md) gives the commands. It needs Node.js 24 or later and is licensed under GPL-3.0-or-later.
+The package has no commands for users and no library API. Install it beside the `deadset` host it was packed with: a worker from another build is refused, and the error names the install command. [Installing a dev tag](https://github.com/cplieger/deadset/blob/dev/docs/install-dev.md) gives the commands. It needs Node.js 24.11 or later and is licensed under GPL-3.0-or-later.
 
 ## Documentation
 
