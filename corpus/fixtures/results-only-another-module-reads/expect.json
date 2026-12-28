@@ -1,0 +1,84 @@
+{
+  "name": "results-only-another-module-reads",
+  "description": "A type that leaves the program only as the result of a function handed to another module, where a generic of a package that encodes binds the type and hands no value of it back, is read there, so its fields are not written and never read: a function, a method and a literal, one in a list, one a generic type holds, and a method the generic calls through an interface. So is what a function handed over returns as any. A generic that hands the value back or on to a function of the program, one of a package that encodes nothing, and a function the program calls itself read nothing more than the program does.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "handled.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "method.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "literal.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "listed.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "made.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "routed.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "erased.Greeting",
+      "report": "none"
+    },
+    {
+      "symbol": "kept.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "visited.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "plain.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "direct.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    }
+  ]
+}

@@ -131,6 +131,9 @@ func (f *encodingFlow) readInstances(info *types.Info, imports map[string][]stri
 		if a, reaches := f.typeArgumentArrival(info, id, imports); reaches {
 			f.graph.typeArgs = append(f.graph.typeArgs, a)
 		}
+		if a, encodes := f.encodedOutside(info, id, imports); encodes {
+			f.graph.typeArgs = append(f.graph.typeArgs, a)
+		}
 	}
 }
 

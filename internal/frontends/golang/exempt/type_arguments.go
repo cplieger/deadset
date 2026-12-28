@@ -67,6 +67,10 @@ func typeParamsIn(t types.Type) []*types.TypeParam {
 			stack = append(stack, u.Elem())
 		case *types.Map:
 			stack = append(stack, u.Key(), u.Elem())
+		case *types.Tuple:
+			for v := range u.Variables() {
+				stack = append(stack, v.Type())
+			}
 		case *types.Struct:
 			for field := range u.Fields() {
 				stack = append(stack, field.Type())
@@ -122,6 +126,89 @@ func (f *encodingFlow) madeOutside(info *types.Info, id *ast.Ident) (arrival, bo
 		}
 	}
 	return a, len(a.types) > 0
+}
+
+// encodedOutside is the type arguments of one instantiated generic function, method
+// or type of a package outside the program whose own imports name a standard encoder,
+// each bound to a type parameter whose values the generic never hands back
+// ([handedBack]): the program sees no such value again, so what the package reads of
+// it is what an encoder does.
+func (f *encodingFlow) encodedOutside(info *types.Info, id *ast.Ident, imports map[string][]string) (arrival, bool) {
+	object := info.Uses[id]
+	if object == nil || object.Pkg() == nil || f.own[object.Pkg().Path()] || namedDestination(object.Pkg().Path()) {
+		return arrival{}, false
+	}
+	var encoded reach
+	for _, path := range imports[object.Pkg().Path()] {
+		if row := destinations[path]; row.methods&reachEncoding != 0 {
+			encoded = encoded.union(entryPoint(&row, "Encode", false))
+		}
+	}
+	if !encoded.fields {
+		return arrival{}, false
+	}
+	a := arrival{d: destination{detail: "passed as a type argument to " + object.Pkg().Path() + "." + object.Name(), reach: encoded}, at: id.Pos()}
+	params, back := handedBack(object)
+	args := info.Instances[id].TypeArgs
+	for i := range min(params.Len(), args.Len()) {
+		if !back[params.At(i)] {
+			a.types = append(a.types, args.At(i))
+		}
+	}
+	return a, len(a.types) > 0
+}
+
+// handedBack is the type parameters of one generic function, method or type, and
+// which of them the generic hands values of to the code using it: through a result, or a
+// parameter of a function it is given, of the function or of a method of the type, or
+// through an exported field.
+func handedBack(object types.Object) (*types.TypeParamList, map[*types.TypeParam]bool) {
+	back := make(map[*types.TypeParam]bool)
+	hand := func(t types.Type) {
+		for _, tp := range typeParamsIn(t) {
+			back[tp] = true
+		}
+	}
+	through := func(sig *types.Signature) {
+		for v := range sig.Results().Variables() {
+			hand(v.Type())
+			if made, isFunc := v.Type().Underlying().(*types.Signature); isFunc {
+				hand(made.Results())
+			}
+		}
+		for v := range sig.Params().Variables() {
+			given := v.Type().Underlying()
+			if list, isList := given.(*types.Slice); isList {
+				given = list.Elem().Underlying()
+			}
+			if called, isFunc := given.(*types.Signature); isFunc {
+				hand(called.Params())
+			}
+		}
+	}
+	if fn, isFunc := object.(*types.Func); isFunc {
+		through(fn.Signature())
+		return fn.Signature().TypeParams(), back
+	}
+	named, isNamed := types.Unalias(object.Type()).(*types.Named)
+	if !isNamed {
+		return nil, back
+	}
+	params := named.TypeParams()
+	for method := range named.Methods() {
+		through(method.Signature())
+		for i := range min(params.Len(), method.Signature().RecvTypeParams().Len()) {
+			back[params.At(i)] = back[params.At(i)] || back[method.Signature().RecvTypeParams().At(i)]
+		}
+	}
+	if st, isStruct := named.Underlying().(*types.Struct); isStruct {
+		for field := range st.Fields() {
+			if field.Exported() {
+				hand(field.Type())
+			}
+		}
+	}
+	return params, back
 }
 
 // typeArgumentDestination is what a type argument of one instantiated generic

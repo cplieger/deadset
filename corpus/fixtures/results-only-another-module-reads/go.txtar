@@ -1,0 +1,196 @@
+A main package whose types leave through the results of functions it hands to generics of a
+dependency module, beside types those generics hand back.
+
+-- fixture.json --
+{
+  "symbols": {
+    "handled.Greeting": {
+      "file": "target/model.go",
+      "line": 4
+    },
+    "method.Greeting": {
+      "file": "target/model.go",
+      "line": 7
+    },
+    "literal.Greeting": {
+      "file": "target/model.go",
+      "line": 10
+    },
+    "listed.Greeting": {
+      "file": "target/model.go",
+      "line": 13
+    },
+    "made.Greeting": {
+      "file": "target/model.go",
+      "line": 16
+    },
+    "routed.Greeting": {
+      "file": "target/model.go",
+      "line": 19
+    },
+    "erased.Greeting": {
+      "file": "target/model.go",
+      "line": 22
+    },
+    "kept.Unread": {
+      "file": "target/model.go",
+      "line": 27
+    },
+    "visited.Unread": {
+      "file": "target/model.go",
+      "line": 33
+    },
+    "plain.Unread": {
+      "file": "target/model.go",
+      "line": 39
+    },
+    "direct.Unread": {
+      "file": "target/model.go",
+      "line": 43
+    }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+
+require example.com/lib v0.0.0
+
+replace example.com/lib => ../lib
+-- target/main.go --
+package main
+
+import (
+	"context"
+
+	"example.com/lib"
+	"example.com/lib/list"
+)
+
+type in struct{ Name string }
+
+func hello(_ context.Context, i in) (handled, error) { return handled{Greeting: i.Name}, nil }
+
+type server struct{}
+
+func (server) hello(_ context.Context, i in) (method, error) { return method{Greeting: i.Name}, nil }
+
+func all() []listed { return []listed{{Greeting: "hi"}} }
+
+type maker struct{}
+
+func (maker) Make() made { return made{Greeting: "hi"} }
+
+func route() routed { return routed{Greeting: "hi"} }
+
+func erase() any { return erased{Greeting: "hi"} }
+
+func call() any { return direct{Unread: "hi"} }
+
+func main() {
+	lib.Do(hello)
+	lib.Do(server{}.hello)
+	lib.Do(func(_ context.Context, i in) (literal, error) { return literal{Greeting: i.Name}, nil })
+	lib.All(all)
+	lib.Use(maker{})
+	lib.Route[routed]{Fn: route}.Run()
+	lib.Any(erase)
+	println(lib.Keep(kept{Name: "k", Unread: "u"}).Name)
+	lib.Each([]visited{{Name: "v", Unread: "u"}}, func(v visited) { println(v.Name) })
+	println(list.Len(plain{Name: "p", Unread: "u"}), plain{}.Name)
+	println(call() != nil)
+}
+-- target/model.go --
+package main
+
+// handled is returned by a function handed to a generic of another module.
+type handled struct{ Greeting string }
+
+// method is returned by a method handed to it.
+type method struct{ Greeting string }
+
+// literal is returned by a function literal handed to it.
+type literal struct{ Greeting string }
+
+// listed is the element of what a function handed over in a list returns.
+type listed struct{ Greeting string }
+
+// made is returned by a method another module calls through its generic interface.
+type made struct{ Greeting string }
+
+// routed is returned by a function a generic type of another module holds.
+type routed struct{ Greeting string }
+
+// erased is returned as any by a function handed to another module.
+type erased struct{ Greeting string }
+
+// kept is handed to a generic that hands it back.
+type kept struct {
+	Name   string
+	Unread string
+}
+
+// visited is handed to a function of the program by a generic.
+type visited struct {
+	Name   string
+	Unread string
+}
+
+// plain is handed to a generic of a package that encodes nothing.
+type plain struct {
+	Name   string
+	Unread string
+}
+
+// direct is returned as any by a function the program calls itself.
+type direct struct{ Unread string }
+-- lib/go.mod --
+module example.com/lib
+
+go 1.27.0
+-- lib/lib.go --
+package lib
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+)
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func Do[In, Out any](fn func(context.Context, In) (Out, error)) {
+	var in In
+	_ = json.NewDecoder(os.Stdin).Decode(&in)
+	out, _ := fn(context.Background(), in)
+	write(out)
+}
+
+func Any(fn func() any) { write(fn()) }
+
+func All[Out any](fns ...func() Out) {
+	for _, fn := range fns {
+		write(fn())
+	}
+}
+
+type Maker[Out any] interface{ Make() Out }
+
+func Use[Out any](m Maker[Out]) { write(m.Make()) }
+
+type Route[Out any] struct{ Fn func() Out }
+
+func (r Route[Out]) Run() { write(r.Fn()) }
+
+func Keep[T any](v T) T { return v }
+
+func Each[T any](all []T, fn func(T)) {
+	for _, one := range all {
+		fn(one)
+	}
+}
+-- lib/list/list.go --
+package list
+
+func Len[T any](all ...T) int { return len(all) }
