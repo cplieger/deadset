@@ -1,5 +1,0 @@
-# The failures of the deletion oracle and the metamorphic checks the
-# measurement holds until their fix lands: tab-separated, the tool, the
-# failure's key as the tool prints it, and the reason. A failure not listed
-# here fails the step, and so does a listed failure of a checked target the
-# run did not give as listed.

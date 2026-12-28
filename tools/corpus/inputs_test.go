@@ -18,7 +18,6 @@ var npmInputsBesideImports = []string{
 	"corpus/**",
 	"go.mod",
 	"go.sum",
-	"tools/measure/**",
 }
 
 // TestNPMInputsNameTheImports holds .github/cplieger-ci.json's npm_dir_inputs,

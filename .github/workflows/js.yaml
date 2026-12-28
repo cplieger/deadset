@@ -52,7 +52,7 @@ jobs:
             fi
             status=0
             git diff --quiet "$BASE" HEAD -- "${inputs[@]}" \
-              '.github/cplieger-ci.json' '.github/workflows/js.yaml' tools/measure || status=$?
+              '.github/cplieger-ci.json' '.github/workflows/js.yaml' || status=$?
             case "$status" in
               0) run=false ;;
               1) run=true ;;

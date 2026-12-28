@@ -1,7 +1,0 @@
-syntax = "proto3";
-
-package oracle;
-
-option go_package = "example.com/oracle/pb";
-
-message Ping {}

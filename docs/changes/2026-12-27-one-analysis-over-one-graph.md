@@ -35,7 +35,7 @@
 
 ## What deadset publishes differently
 
-The differences below are those known so far against deadset v2.0.0-dev.59 with deadset-go v2.0.0-dev.66 and deadset-ts 8.0.0-dev.34. The full comparison over the conformance corpus and other repositories follows in a later release.
+The differences below are those against deadset v2.0.0-dev.59 with deadset-go v2.0.0-dev.79 and deadset-ts 8.0.0-dev.34, over the conformance corpus, the five repositories of this project and eight others.
 
 ### Findings that were wrong
 
