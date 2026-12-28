@@ -120,12 +120,17 @@ type Step struct {
 }
 
 // Explain is the path that gives node n its strongest fact, from the node
-// back to its seed: each step's fact, tier and reason. It is empty for a node
-// that holds no fact.
+// back to its seed: each step's fact, tier and reason. A fact production code
+// gives in the unmarked view comes before one of test code, which keeps nothing
+// from a finding. It is empty for a node that holds no fact.
 func (r *Result) Explain(n int) []Step {
 	best, bt := -1, none
 	for f := range nfacts {
-		if t := r.tier[n*nfacts+f]; t < bt {
+		t := r.tier[n*nfacts+f]
+		if (f == factTest || f == factTestWhole) && r.production(n, tierExemption) {
+			continue
+		}
+		if t < bt {
 			best, bt = f, t
 		}
 	}

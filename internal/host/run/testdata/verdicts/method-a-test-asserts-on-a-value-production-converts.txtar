@@ -1,0 +1,90 @@
+Production code hands a store on as an interface without Delete, and a test
+asserts that value to an interface with it. The assertion is the test's, so
+Delete is a method only tests call, whatever production code converts.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1102 go://example.com/app/internal/store#Store.Delete certain internal/store/store.go:9"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ },
+ "rows": [
+  "DS1102 go://example.com/app/internal/store#Store.Delete internal/store/store.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import (
+	"example.com/app/internal/menu"
+	"example.com/app/internal/store"
+)
+
+func main() { println(menu.New(store.New()).Shown.Get()) }
+-- target/internal/store/store.go --
+package store
+
+type Store struct{ n int }
+
+func New() *Store { return &Store{n: 1} }
+
+func (s *Store) Get() int { return s.n }
+
+func (s *Store) Delete() { s.n = 0 }
+-- target/internal/menu/menu.go --
+package menu
+
+type Reader interface{ Get() int }
+
+type Menu struct{ Shown Reader }
+
+func New(shown Reader) *Menu { return &Menu{Shown: shown} }
+-- target/internal/menu/menu_test.go --
+package menu
+
+import (
+	"testing"
+
+	"example.com/app/internal/store"
+)
+
+type deleter interface{ Delete() }
+
+func TestDeleted(t *testing.T) {
+	m := New(store.New())
+	m.Shown.(deleter).Delete()
+	if m.Shown.Get() != 0 {
+		t.Error("kept")
+	}
+}

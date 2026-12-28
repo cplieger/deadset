@@ -746,7 +746,8 @@ func (e *emission) rootOf(kind roots.RootKind, s *inventory.Symbol, fo *fragOut,
 // exemptions writes every exemption under each configuration its symbol
 // exists in: a root at tier exemption, or an edge from each holder, and a
 // test file's evidence as test code's. A holder with co-holders is an edge
-// from each, which holds at least what the gate on all of them held. A
+// from each, which holds at least what the gate on all of them held; a test
+// file's evidence with a production co-holder is still test code's alone. A
 // satisfaction assertion DS1203 judges takes none: its targets are rooted
 // in its place.
 func (e *emission) exemptions() {
@@ -785,10 +786,14 @@ func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 			if from == nil {
 				continue
 			}
-			from.add(&graph.Edge{
+			edge := graph.Edge{
 				From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
 				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.m.Symbols[fi].InTestFile,
-			})
+			}
+			if evidence {
+				edge.When, edge.Gives = []graph.Fact{graph.FactTest}, []graph.Fact{graph.FactTest}
+			}
+			from.add(&edge)
 		}
 	}
 }
