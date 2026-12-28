@@ -43,8 +43,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # The package's inputs are npm_dir_inputs in cplieger-ci.json, whose
             # Go paths tools/corpus's test holds equal to that runner's imports:
-            # the TS conformance test runs that corpus runner from this tree. The
-            # measurement harness runs the package too.
+            # the packages the conformance step below runs with this worker.
             mapfile -t inputs < <(jq -r '.npm_dir_inputs[]' .github/cplieger-ci.json)
             if [ "${#inputs[@]}" -eq 0 ]; then
               echo ".github/cplieger-ci.json names no npm_dir_inputs" >&2
@@ -111,6 +110,15 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         working-directory: .
         run: go test -count=1 -run '^TestCommandLineVectors$' ./cmd/deadset
+
+      # The timeout covers every TypeScript project of corpus/fixtures on the
+      # runner's four cores.
+      - name: Test the conformance corpus with the worker
+        if: steps.changed.outputs.run == 'true'
+        working-directory: .
+        env:
+          DEADSET_TS: ${{ github.workspace }}/internal/frontends/js/npm/bin/deadset-ts.ts
+        run: go test -count=1 -timeout 60m -run '^(TestCorpus|TestHarness)$' . ./internal/corpus
 
       - name: Rehearse the release pack
         if: steps.changed.outputs.pack == 'true'
