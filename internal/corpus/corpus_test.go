@@ -10,7 +10,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang"
-	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -39,12 +38,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// hostRegistry is the front end of every language the host runs: Go and
-// proto in this process, and the worker tsVariable names, without which a
+// hostRegistry is the front end of every language the host runs: Go in
+// this process, and the worker tsVariable names, without which a
 // TypeScript fixture is skipped.
 func hostRegistry(t *testing.T) *frontend.Registry {
 	t.Helper()
-	fronts := []frontend.FrontEnd{golang.New(), schema.New()}
+	fronts := []frontend.FrontEnd{golang.New()}
 	if ts, ok := commands[string(vocab.TS)]; ok {
 		fronts = append(fronts, &frontend.Worker{Lang: vocab.TS, Command: ts, Identity: cmp.Or(os.Getenv(tsBuildVariable), "unbuilt")})
 	}

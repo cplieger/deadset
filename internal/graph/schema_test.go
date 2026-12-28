@@ -144,12 +144,6 @@ func TestTheGraphSchemaNamesTheGoVocabularies(t *testing.T) {
 		{"predicate", sortedStrings(enumAt(record("candidate"), "properties", "condition", "items", "properties", "op")), conditionOps()},
 		{"state", enumAt(defs["coverage_entry"].(map[string]any), "properties", "state"), str(allStates)},
 	}
-	endpoint := defs["endpoint"].(map[string]any)["oneOf"].([]any)[2].(map[string]any)
-	cases = append(cases, struct {
-		name string
-		got  []string
-		want []string
-	}{"role", enumAt(endpoint, "properties", "boundary", "properties", "role"), str(allRoles)})
 	for _, c := range cases {
 		if !slices.Equal(c.got, c.want) {
 			t.Errorf("graph.schema.json %s %v, the Go list %v", c.name, c.got, c.want)

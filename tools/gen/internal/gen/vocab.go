@@ -49,26 +49,6 @@ type (
 		ContractVersion string   `json:"contract_version"`
 		SchemaVersions  []string `json:"schema_versions"`
 	}
-	generatorsDoc struct {
-		PluginTokens        []string       `json:"plugin_tokens"`
-		HTTPExposurePlugins []string       `json:"http_exposure_plugins"`
-		Generators          []generatorDoc `json:"generators"`
-	}
-	generatorDoc struct {
-		Versions *struct {
-			Min string `json:"min"`
-			Max string `json:"max"`
-		} `json:"versions"`
-		ID            string `json:"id"`
-		Plugin        string `json:"plugin"`
-		Language      string `json:"language"`
-		Header        string `json:"header"`
-		RuntimeImport string `json:"runtime_import"`
-		Cell          string `json:"cell"`
-		Roles         struct {
-			Registration []string `json:"registration"`
-		} `json:"roles"`
-	}
 	confidenceDoc struct {
 		Evidence []evidenceRow `json:"evidence"`
 	}
@@ -424,7 +404,7 @@ func ident(s string) string {
 }
 
 // languageIdent spells a language id as a Go identifier: a short id with no
-// vowel is an initialism (ts, js), any other a word (go, proto).
+// vowel is an initialism (ts, js), any other a word (go).
 func languageIdent(l string) string {
 	if len(l) <= 3 && !strings.ContainsAny(l, "aeiou") {
 		return strings.ToUpper(l)
@@ -472,31 +452,4 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	slices.Sort(keys)
 	return keys
-}
-
-const generatorsPath = "contract/generators.json"
-
-func (g *generatorsDoc) ids() []string {
-	ids := make([]string, 0, len(g.Generators))
-	for i := range g.Generators {
-		ids = append(ids, g.Generators[i].ID)
-	}
-	return ids
-}
-
-// plugins is every name proto.plugins admits: each row's plugin once, in row
-// order, then the tokens and the HTTP exposure plugins no row names.
-func (g *generatorsDoc) plugins() []string {
-	var names []string
-	for i := range g.Generators {
-		if !slices.Contains(names, g.Generators[i].Plugin) {
-			names = append(names, g.Generators[i].Plugin)
-		}
-	}
-	for _, name := range slices.Concat(g.HTTPExposurePlugins, g.PluginTokens) {
-		if !slices.Contains(names, name) {
-			names = append(names, name)
-		}
-	}
-	return names
 }

@@ -1,9 +1,0 @@
-{
-  "name": "proto-facts-leave-report-unchanged-go",
-  "description": "Beside a protoc-gen-go file a row binds, a protoc-gen-go-grpc v1.0.1 file, whose output states no version, is read under the fallback row and binds no schema declaration of its own: graph.json pins what the Go front end emits for both.",
-  "rules": ["bindings.1"],
-  "languages": ["go"],
-  "target_kind": "application",
-  "min_confidence": "possible",
-  "expect": []
-}

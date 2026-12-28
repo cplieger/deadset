@@ -140,17 +140,7 @@ describe("a key only another product reads", () => {
   const unread = SETTINGS.filter((row) => !row.read).map((row) => row.key);
 
   it("is one the table names", () => {
-    expect(unread).toEqual([
-      "analysis.languages",
-      "providers",
-      "providers.analyzers",
-      "go",
-      "proto",
-      "proto.closed",
-      "proto.plugins",
-      "proto.import_paths",
-      "proto.vendored_paths",
-    ]);
+    expect(unread).toEqual(["analysis.languages", "providers", "providers.analyzers", "go"]);
   });
 
   it.each(unread)("is accepted unread, whatever %s holds", (key) => {

@@ -258,8 +258,8 @@ func TestReportSchemaVocabulariesAreTheContractVocabularies(t *testing.T) {
 	}
 
 	t.Run("target_language_kinds", func(t *testing.T) {
-		if got := propertyNames(schema, "properties/target/properties/language_kinds"); !slices.Equal(got, slices.Sorted(slices.Values(targetKindLanguages()))) {
-			t.Errorf("propertyNames(%s, language_kinds) = %v, want the languages %s declares taking a target kind, %v", reportSchemaPath, got, languagesPath, targetKindLanguages())
+		if got := propertyNames(schema, "properties/target/properties/language_kinds"); !slices.Equal(got, slices.Sorted(slices.Values(contractLanguages()))) {
+			t.Errorf("propertyNames(%s, language_kinds) = %v, want the languages %s declares, %v", reportSchemaPath, got, languagesPath, contractLanguages())
 		}
 	})
 

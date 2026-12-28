@@ -108,12 +108,12 @@ func TestALivenessRecordIsInEffectOnlyUnderTheCodeItsDeclarationWouldCarry(t *te
 	}
 	want := []string{
 		"lib/lib.go:3", "main.go:7", "main.go:12", "main.go:15", "main.go:18",
-		"main.go:21", "main.go:24", "main.go:27", "main.go:30", "main.go:33",
+		"main.go:21", "main.go:24", "main.go:27", "main.go:30",
 	}
 	if !slices.Equal(got.stale, want) {
 		t.Errorf("stale suppressions = %q, want %q: each record names a code its declaration would not carry", got.stale, want)
 	}
-	reports := []string{"DS1001", "DS1002", "DS1104", "DS1002", "DS1002", "DS1002", "DS1101", "DS1002", "DS1002", "DS1002"}
+	reports := []string{"DS1001", "DS1002", "DS1104", "DS1002", "DS1002", "DS1002", "DS1101", "DS1002", "DS1002"}
 	for i, message := range got.messages {
 		if i < len(reports) && !strings.Contains(message, " matches no current finding, and its declaration reports "+reports[i]+" at ") {
 			t.Errorf("stale message at %s = %q, want it to name %s, the code its declaration reports", got.stale[i], message, reports[i])

@@ -4,7 +4,7 @@
 
 deadset finds dead code in repositories that mix Go and TypeScript, and counts a Go type as used while the TypeScript generated from it is in use.
 
-It reads Go, TypeScript, JavaScript and Protocol Buffers into one graph and decides once, for all of them, what is dead. deadset supports Linux only, builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later. TypeScript and JavaScript are read by a worker, `deadset-ts`, which needs Node.js 24 or later.
+It reads Go, TypeScript and JavaScript into one graph and decides once, for all of them, what is dead. deadset supports Linux only, builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later. TypeScript and JavaScript are read by a worker, `deadset-ts`, which needs Node.js 24 or later.
 
 ## Why use it
 
@@ -13,7 +13,6 @@ deadset is built for a CI gate on dead code where Go and TypeScript meet.
 - It detects the languages from file names and starts the worker only where it needs it, so a Go-only tree never needs Node.js.
 - You pair a Go declaration with its generated TypeScript in `deadset-edges.json`, and deadset reports the pair only when neither side is used.
 - It also checks the repositories that use a library, so an export they call is not reported as dead.
-- It reads the repository's Protocol Buffers schemas itself and reports what no generated Go code uses.
 - It writes one report as text, JSON, GitHub annotations, SARIF 2.1.0 or your own template.
 - It only reports, makes no network request and starts only the Go toolchain and its own worker. The repository it checks cannot name another program to run.
 
@@ -103,7 +102,7 @@ deadset is a command, and its interface is its verbs, the JSON report and the ex
 - `analyze` reads every language in scope, prints the report and exits with the verdict.
 - `explain` prints why one declaration is kept or reported, across languages.
 - `print-config` prints the resolved configuration with the source of each setting, and `version` prints the deadset and contract versions.
-- `print-languages` prints the languages a run puts in scope and those it leaves out, as JSON, without analyzing anything.
+- `print-languages` prints the languages a run puts in scope and the analyzers it runs, as JSON, without analyzing anything.
 - The run exits 0 when nothing fails it and 1 for a failing finding or a stale suppression. It exits 2 on a usage error or a `--fix` flag, and 3 when it cannot produce an answer.
 
 The report follows version 8.2.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the output files and the exit codes.
@@ -147,4 +146,4 @@ This project was built with AI assistance. The human maintainer defines architec
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
 
-Third-party attributions are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Third-party attributions of the JavaScript and TypeScript worker are in [its THIRD_PARTY_NOTICES.md](internal/frontends/js/npm/THIRD_PARTY_NOTICES.md).

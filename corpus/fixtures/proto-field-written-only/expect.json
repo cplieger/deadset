@@ -1,9 +1,0 @@
-{
-  "name": "proto-field-written-only",
-  "description": "A field hand code only writes, through a literal or an assignment, is unreferenced, while the literal keeps the message type's own consumer live.",
-  "rules": ["bindings.14"],
-  "languages": ["go", "ts"],
-  "target_kind": "application",
-  "min_confidence": "possible",
-  "expect": []
-}

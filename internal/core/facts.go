@@ -15,10 +15,6 @@ type factSet uint16
 
 var allFacts factSet = 1<<nfacts - 1
 
-// bindingFacts are the facts a binds or uses endpoint fires on: never
-// generated or held, so only hand-written code binds a generated declaration.
-var bindingFacts = setOf([]graph.Fact{graph.FactReached, graph.FactTest, graph.FactEvaluated, graph.FactEscaped, graph.FactWhole, graph.FactPassed, graph.FactUsed})
-
 var (
 	factReached = slices.Index(facts, graph.FactReached)
 	factTest    = slices.Index(facts, graph.FactTest)

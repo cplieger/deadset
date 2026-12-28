@@ -1,3 +1,0 @@
-analyzer deadset 2.0.0
-proto/b/v1/service.proto:5:3 DS1801 unused-schema-type deny proto
-1 findings, 0 stale, 0 omitted

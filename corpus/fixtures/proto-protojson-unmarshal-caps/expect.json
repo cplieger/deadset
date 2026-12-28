@@ -1,9 +1,0 @@
-{
-  "name": "proto-protojson-unmarshal-caps",
-  "description": "Hand code decoding a message from ProtoJSON without discarding unknown fields gives every consumer of that message the persistence cap, whatever its state: the message, the field read after decoding and the field only the decoding writes. A message decoded with unknown fields discarded carries no cap.",
-  "rules": ["bindings.16"],
-  "languages": ["go", "ts"],
-  "target_kind": "application",
-  "min_confidence": "possible",
-  "expect": []
-}

@@ -14,7 +14,7 @@ A suppression record does two things, and the second is what covers a kind neith
 
 A narrowing candidate and a write-only member are referenced, so the mark alone would change nothing about them. A record is in effect when it did either and stale when it did neither, and staleness is therefore one question asked once over every kind. A record binds to a declaration, so a finding about a part of one is withheld through the declaration the part belongs to. A finding about a row of a document has no suppression at all.
 
-A record for a part kind, a code from `DS1800` to `DS1899`, does the second alone. It withholds the part's finding and marks nothing. It says the part is wanted, not that the declaration holding it is. So a directive for an unused parameter of a function nothing calls leaves the function reported as dead, with everything only it references.
+A record for a part kind, a code from `DS1400` to `DS1499`, does the second alone. It withholds the part's finding and marks nothing. It says the part is wanted, not that the declaration holding it is. So a directive for an unused parameter of a function nothing calls leaves the function reported as dead, with everything only it references.
 
 The two are different sets, and the difference is the point. A symbol referenced only by an unreachable symbol is live under reference counting and dead under reachability. A symbol dead under both is reported under the stronger claim.
 

@@ -27,8 +27,8 @@ requires.
 A finding here is a complete finding: every field
 [`../contract/finding.schema.json`](../../../../contract/finding.schema.json) requires, the optional fields
 a real analyzer writes where the subject has them, and values drawn from the contract's
-vocabularies. The module and package paths are neutral: `example.com/app` for Go, `@example/app`
-for TypeScript, `example.v1` for Protocol Buffers.
+vocabularies. The module and package paths are neutral: `example.com/app` for Go and `@example/app`
+for TypeScript.
 
 ## reports/
 

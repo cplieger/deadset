@@ -15,14 +15,13 @@ const (
 	seedQuestion
 	seedMark
 	seedLostReading
-	seedBoundary
 	seedEdgeSide
 	seedUserRoot
 	seedEligible
 )
 
 // seed gives facts to a node with no predecessor: a root, a question's hold,
-// a mark, a lost reading's hold, a boundary or edges-file hold, a configured
+// a mark, a lost reading's hold, an edges-file hold, a configured
 // root or an eligibility round's hold.
 type seed struct {
 	node   int
@@ -42,7 +41,6 @@ type Result struct {
 	lost     map[int]bool
 	byKey    map[[3]int]int
 	refIndex map[int][]int
-	boundary *boundaries
 	stale    []int
 	// paired is each node an edges-file entry names as a side.
 	paired    map[int]bool
@@ -84,7 +82,6 @@ func (c *Core) solve(reverse bool) (*Result, error) {
 	r.resolveRecords()
 	var pairs [][3]int
 	r.refNodes(&pairs)
-	r.linkBoundaries()
 	r.linkEntries(&pairs)
 	r.linkEdges(&pairs)
 	r.csr(pairs)
@@ -263,16 +260,13 @@ func sortBy[T any](items []T, frag func(*T) *int, rank []int) {
 	slices.SortStableFunc(items, func(a, b T) int { return cmp.Compare(*frag(&a), *frag(&b)) })
 }
 
-// resolve is the nodes an edge end names: a local node, every node of the
-// named fragment carrying the remote ref, or a boundary identity's nodes.
+// resolve is the nodes an edge end names: a local node, or every node of the
+// named fragment carrying the remote ref.
 func (r *Result) resolve(end int) []int {
 	if end >= 0 {
 		return []int{end}
 	}
 	ep := &r.c.ends[-end-1]
-	if ep.boundary {
-		return r.boundary.nodesOf(-end - 1)
-	}
 	f, ok := r.byKey[[3]int{ep.language, ep.pkg, ep.reading}]
 	if !ok {
 		return nil
@@ -437,7 +431,7 @@ func (r *Result) seedRoots() {
 }
 
 // seed lists every seed: the observed roots, the questions' holds, the exact
-// marks, the lost readings' holds, the boundary holds and the configured
+// marks, the lost readings' holds, the edges-file holds and the configured
 // roots, in the fixed order.
 func (r *Result) seed() {
 	c := r.c
@@ -461,7 +455,6 @@ func (r *Result) seed() {
 		}
 	}
 	r.lostReadings()
-	r.boundary.seed(r)
 	r.userRootSeeds()
 	r.sortSeeds()
 }

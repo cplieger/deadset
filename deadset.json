@@ -22,8 +22,5 @@
     "entry_files": [
       "internal/frontends/js/npm/bin/deadset-ts.ts"
     ]
-  },
-  "proto": {
-    "import_paths": ["internal/frontends/proto/proto/include"]
   }
 }

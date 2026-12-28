@@ -116,16 +116,6 @@ const PARAMETERS: readonly { holder: string; name: string; input: string }[] = [
  * written by hand into an ignore entry match one this analyzer emits.
  */
 const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[] = [
-  {
-    module: { package: "@example/app", path: "gen/v1/service_pb.ts" },
-    fragment: declaration([name("Backrest"), name("getConfig")]),
-    input: "ts://@example/app/gen/v1/service_pb.ts#Backrest.getConfig",
-  },
-  {
-    module: { package: "@example/app", path: "gen/eliza_connect.ts" },
-    fragment: declaration([name("ElizaService"), name("methods"), name("say")]),
-    input: "ts://@example/app/gen/eliza_connect.ts#ElizaService.methods.say",
-  },
   { module: APP, fragment: { of: "module" }, input: "ts://@example/app/src/wire.ts#" },
   {
     module: APP,
@@ -141,6 +131,11 @@ const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[]
     module: TABS,
     fragment: declaration([name("GAP")]),
     input: "ts://@example/app/src/features/tabs/index.ts#GAP",
+  },
+  {
+    module: { package: "@example/app", path: "src/headers.ts" },
+    fragment: declaration([name("Headers"), name("content type")]),
+    input: "ts://@example/app/src/headers.ts#Headers.'content type'",
   },
   {
     module: { package: "@example/app", path: "src/App.tsx" },
@@ -430,11 +425,6 @@ const RENDERED: readonly { module: Module; fragment: Fragment; input: string }[]
     input: "ts://./src/größe.ts#X",
   },
   {
-    module: { package: ".", path: "src/h.ts" },
-    fragment: declaration([name("Headers"), name("content type")]),
-    input: "ts://./src/h.ts#Headers.'content type'",
-  },
-  {
     module: { package: ".", path: "my tools/package.json" },
     fragment: { of: "dependency", name: "lodash", section: "dependency" },
     input: "ts://./my%20tools/package.json#lodash:dependency",
@@ -477,11 +467,8 @@ describe("the canonical spelling of one reference", () => {
       IMPORT_BINDING,
       ...PARAMETERS.map((row) => row.input),
     ]);
-    // No declaration this analyzer reads is a union constituent yet, so it renders no case reference.
     const accepted = corpus()
-      .filter(
-        (token) => token.language === "ts" && token.accepted && token.form !== "case-constituent",
-      )
+      .filter((token) => token.language === "ts" && token.accepted)
       .map((token) => token.input);
 
     expect([...rendered].sort()).toEqual([...accepted].sort());

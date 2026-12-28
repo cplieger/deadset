@@ -40,9 +40,6 @@ func Exported() {}
 //deadset:ignore DS1005 -- would be DS1002
 func notAnEnum() {}
 
-//deadset:ignore DS1801 -- no Go kind reports it
-func notASchema() {}
-
 //deadset:ignore DS1503 -- no finding about it is possible
 func unexported() {}
 -- lib/lib.go --

@@ -19,7 +19,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang"
-	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
@@ -120,7 +119,7 @@ func TestGraphConformance(t *testing.T) {
 			wants[[2]string{language, f.Name}] = want
 		}
 	}
-	for _, language := range []string{string(vocab.Go), string(vocab.Proto), string(vocab.TS)} {
+	for _, language := range []string{string(vocab.Go), string(vocab.TS)} {
 		t.Run(language, func(t *testing.T) {
 			if _, ok := commands[language]; !ok && language == string(vocab.TS) {
 				t.Skipf("%s names no deadset-ts executable", tsVariable)
@@ -211,31 +210,19 @@ func emitGraph(t *testing.T, fixture *corpus.Fixture, language string) (*emitted
 	if err != nil {
 		return nil, err
 	}
-	return emitRendered(t, dir, options, language, nil, languagesOf(fixture))
-}
-
-// languagesOf is every language the fixture renders, which the host's plan
-// would analyze.
-func languagesOf(fixture *corpus.Fixture) []vocab.Language {
-	out := make([]vocab.Language, 0, len(fixture.Expect.Languages))
-	for _, l := range fixture.Expect.Languages {
-		out = append(out, vocab.Language(l))
-	}
-	return out
+	return emitRendered(t, dir, options, language, nil)
 }
 
 // emitRendered is emitGraph over a fixture rendered into dir with options,
-// through the front end the host runs for language: the Go and proto front
-// ends in this process, the Go one with env set in the environment, so a
-// caller passing env runs serially, and the TS worker as a child; languages
-// is every language the run analyzes.
-func emitRendered(t *testing.T, dir string, options []string, language string, env []string, languages []vocab.Language) (*emitted, error) {
+// through the front end the host runs for language: the Go front end in this
+// process, with env set in the environment, so a caller passing env runs
+// serially, and the TS worker as a child.
+func emitRendered(t *testing.T, dir string, options []string, language string, env []string) (*emitted, error) {
 	t.Helper()
 	in, err := inputOf(dir, options)
 	if err != nil {
 		return nil, err
 	}
-	in.Languages = languages
 	var fe frontend.FrontEnd
 	switch language {
 	case string(vocab.TS):
@@ -246,8 +233,6 @@ func emitRendered(t *testing.T, dir string, options []string, language string, e
 			t.Setenv(name, value)
 		}
 		fe = golang.New()
-	case string(vocab.Proto):
-		fe = schema.New()
 	default:
 		return nil, fmt.Errorf("no front end reads %s", language)
 	}
@@ -348,8 +333,7 @@ func fold(language string, feed func(*graph.Builder) error) (*emitted, error) {
 			targets++
 		}
 	}
-	// A code front end states its target once; the schema front end has none.
-	if targets > 1 || (language != string(vocab.Proto) && targets == 0) {
+	if targets != 1 {
 		return nil, fmt.Errorf("the %s front end stated its target %d times", language, targets)
 	}
 	r, err := c.Solve()
@@ -365,13 +349,10 @@ func siteKey(path string, line uint32) string { return fmt.Sprintf("%s:%d", path
 // add records one fragment's edges, roots and candidates by public ref.
 func (g *graphWant) add(f *graph.Built) {
 	ref := func(e graph.Endpoint) string {
-		switch {
-		case e.Node != nil:
+		if e.Node != nil {
 			return f.Names[f.Nodes[*e.Node].Ref].Value
-		case e.Remote != nil:
-			return f.Names[e.Remote.Ref].Value
 		}
-		return string(e.Boundary.Role) + ":" + f.Names[e.Boundary.Name].Value
+		return f.Names[e.Remote.Ref].Value
 	}
 	for _, e := range f.Edges {
 		g.Edges = append(g.Edges, graphEdge{From: ref(e.From), To: ref(e.To), Kind: string(e.Kind), Use: string(e.Use), Tier: string(e.Tier), Reason: f.Names[e.Reason].Value, Test: e.Test})

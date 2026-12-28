@@ -189,8 +189,7 @@ func loadDocsData(fsys fs.FS) (*docsData, error) {
 			return nil, err
 		}
 	}
-	for i := range ranges.Ranges {
-		r := ranges.Ranges[i]
+	for _, r := range slices.DeleteFunc(ranges.Ranges, func(r rangeRow) bool { return r.Status == "retired" }) {
 		for j := range d.Kinds.Kinds {
 			if code := d.Kinds.Kinds[j].Code; code >= r.Start && code <= r.End {
 				r.Kinds = append(r.Kinds, d.Kinds.Kinds[j])

@@ -13,7 +13,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang"
-	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/host/run"
 	"github.com/cplieger/deadset/v2/internal/report"
 	"github.com/cplieger/deadset/v2/internal/scope"
@@ -75,7 +74,7 @@ func TestHarness(t *testing.T) {
 	if command == "" {
 		t.Skipf("the harness runs the JavaScript worker: set %s to its command and %s to its build identity", workerVariable, workerBuildVariable)
 	}
-	registry, err := frontend.NewRegistry(golang.New(), schema.New(),
+	registry, err := frontend.NewRegistry(golang.New(),
 		&frontend.Worker{Lang: vocab.TS, Command: command, Identity: os.Getenv(workerBuildVariable)})
 	if err != nil {
 		t.Fatalf("Setup: %v", err)

@@ -12,7 +12,7 @@
       "unknown command \"describe\"",
       "analyze          Analyze every language in scope and write the report on standard output.",
       "print-config     Print the resolved configuration with the provenance of every setting.",
-      "print-languages  Print the languages a run puts in scope, the analyzers it runs and the languages it leaves out, as one JSON object, an instance of contract/census.schema.json.",
+      "print-languages  Print the languages a run puts in scope and the analyzers it runs, as one JSON object, an instance of contract/census.schema.json.",
       "version          Print the product's version and the Contract version it implements."
     ]
   }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deadset configuration",
-  "description": "The closed key list every deadset product reads. A repository configuration (deadset.json at the target root) and a central configuration (the file the invocation names) are both instances of this schema; a command-line flag outranks the repository configuration, which outranks the central configuration, which outranks the default each key declares here. Each source is optional and neither has to be complete on its own, so no key is required at the root; the resolved configuration is what must name a target kind, and a run whose sources all omit it exits with the usage code. A key this list does not declare fails the decode of every product that reads the section holding it and exits with the usage code, so no product implements a parser or a validator for it. An analyzer checks and resolves only what its own language's analysis reads: the keys contract/settings.json's read_by names its language for and, of a key written per language, its own language's member. Every other key this list declares it accepts unread, checking nothing of its value, and its resolved configuration does not name it; the orchestrator checks the whole document. Every key carries its JSON type, its default where it has one, the product that reads it under x-owner (product: every product, read by the analyzer of each language of kind analyzed; analyzer: the analyzer of each language of kind analyzed; analysis: the analysis of every language contract/languages.json names an analyzer for, a reader the orchestrator runs in process included; orchestrator: the orchestrator; <language>-analyzer: the analyzer of that language, one contract/languages.json lists), and whether it is required through the enclosing object's required array. No key admits arbitrary nesting: every object closes with additionalProperties false. An object marked x-setting is one setting: a higher-ranked source replaces it whole, it carries the default a run uses when no source names it, it carries one provenance entry under its own dotted path, and every member it declares is required and carries no default of its own. A key whose value takes one of several shapes, the branches of its oneOf, is one setting too, whichever shape a source writes: a higher-ranked source replaces its whole value, and it carries one provenance entry under its own dotted path. An object one of those shapes declares is neither a section nor a setting of its own, so its members carry no default and no provenance entry. An object without the mark is a section, whose keys a higher-ranked source replaces one by one and which carries one provenance entry per key; a section of declared keys carries no default, because each of its keys carries its own, and a section keyed by a pattern carries the default a run uses when no source names a key. The one key resolution ignores is provenance, marked x-ignored-by-resolution. A key of type integer takes a number written as an optional minus sign and digits alone, with no fraction and no exponent: 100.0 and 1e2 are refused naming the key with the usage code, although each denotes an integer and JSON Schema's integer type admits both. A value of a type its key does not admit is refused naming the key with the usage code, null included: no key admits null, so a source writing a key as null is refused rather than read as a source that omits the key. A refusal of one entry of an array names the entry rather than the key alone: the key, the entry's index in square brackets counted from zero, and the path within the entry where the entry is an object, so the refusal of the second analyzer's name reads providers.analyzers[1].name. x-delivered on a key names the languages whose analyzers receive it in the document an orchestrator writes for each: an analyzer receives the keys every analyzer or every product reads and the section of its own language, and an orchestrator keeps the keys it alone reads and the reporter settings it applies to the merged report. Every closed list a value or a member name is drawn from another Contract document is written in here from that document: the languages contract/languages.json lists, the classes contract/exemptions.json declares, the severities, reachability classes and target kinds contract/kinds.json lists, and the severity keys, each the code of a live kind of contract/kinds.json whose severity the Contract does not fix or the family key of a range holding a live kind and no kind whose severity the Contract fixes. contract/settings.json lists every key of this schema with what a product reads of it, the vocabulary its entries or member names are drawn from and that vocabulary's values among them. x-max-bytes bounds the input documents a run is given: a configuration document, a scope document, and the ignore file, the baseline and the edges document at the target root; one larger is refused without being read whole. A report an analyzer writes and a package manifest are not among them.",
+  "description": "The closed key list every deadset product reads. A repository configuration (deadset.json at the target root) and a central configuration (the file the invocation names) are both instances of this schema; a command-line flag outranks the repository configuration, which outranks the central configuration, which outranks the default each key declares here. Each source is optional and neither has to be complete on its own, so no key is required at the root; the resolved configuration is what must name a target kind, and a run whose sources all omit it exits with the usage code. A key this list does not declare fails the decode of every product that reads the section holding it and exits with the usage code, so no product implements a parser or a validator for it. An analyzer checks and resolves only what its own language's analysis reads: the keys contract/settings.json's read_by names its language for and, of a key written per language, its own language's member. Every other key this list declares it accepts unread, checking nothing of its value, and its resolved configuration does not name it; the orchestrator checks the whole document. Every key carries its JSON type, its default where it has one, the product that reads it under x-owner (product: every product, read by the analyzer of each language; analyzer: the analyzer of each language; orchestrator: the orchestrator; <language>-analyzer: the analyzer of that language, one contract/languages.json lists), and whether it is required through the enclosing object's required array. No key admits arbitrary nesting: every object closes with additionalProperties false. An object marked x-setting is one setting: a higher-ranked source replaces it whole, it carries the default a run uses when no source names it, it carries one provenance entry under its own dotted path, and every member it declares is required and carries no default of its own. A key whose value takes one of several shapes, the branches of its oneOf, is one setting too, whichever shape a source writes: a higher-ranked source replaces its whole value, and it carries one provenance entry under its own dotted path. An object one of those shapes declares is neither a section nor a setting of its own, so its members carry no default and no provenance entry. An object without the mark is a section, whose keys a higher-ranked source replaces one by one and which carries one provenance entry per key; a section of declared keys carries no default, because each of its keys carries its own, and a section keyed by a pattern carries the default a run uses when no source names a key. The one key resolution ignores is provenance, marked x-ignored-by-resolution. A key of type integer takes a number written as an optional minus sign and digits alone, with no fraction and no exponent: 100.0 and 1e2 are refused naming the key with the usage code, although each denotes an integer and JSON Schema's integer type admits both. A value of a type its key does not admit is refused naming the key with the usage code, null included: no key admits null, so a source writing a key as null is refused rather than read as a source that omits the key. A refusal of one entry of an array names the entry rather than the key alone: the key, the entry's index in square brackets counted from zero, and the path within the entry where the entry is an object, so the refusal of the second analyzer's name reads providers.analyzers[1].name. x-delivered on a key names the languages whose analyzers receive it in the document an orchestrator writes for each: an analyzer receives the keys every analyzer or every product reads and the section of its own language, and an orchestrator keeps the keys it alone reads and the reporter settings it applies to the merged report. Every closed list a value or a member name is drawn from another Contract document is written in here from that document: the languages contract/languages.json lists, the classes contract/exemptions.json declares, the severities, reachability classes and target kinds contract/kinds.json lists, and the severity keys, each the code of a live kind of contract/kinds.json whose severity the Contract does not fix or the family key of a range holding a live kind and no kind whose severity the Contract fixes. contract/settings.json lists every key of this schema with what a product reads of it, the vocabulary its entries or member names are drawn from and that vocabulary's values among them. x-max-bytes bounds the input documents a run is given: a configuration document, a scope document, and the ignore file, the baseline and the edges document at the target root; one larger is refused without being read whole. A report an analyzer writes and a package manifest are not among them.",
   "type": "object",
   "additionalProperties": false,
   "x-max-bytes": 16777216,
@@ -20,7 +20,7 @@
       "x-owner": "product",
       "properties": {
         "kind": {
-          "description": "Whether the target is an application, whose every caller is in the analyzed graph, or a library, whose published API has callers outside it, written as one kind for the whole target or as one kind per language. Required with no default, and never inferred from the presence of an executable entry point: a library that also ships a command would be misclassified. A string is the kind of every language of the target. The object names the kind of each language contract/languages.json marks takes_target_kind, every member required, because a kind is never defaulted or inferred: a language analysis.languages leaves out is named too, and a run that wants one kind writes the string. Every rule that reads the target kind reads, for a declaration, the kind of the declaration's language, as grammar/analysis/program.md states. Either shape is one setting: a higher-ranked source replaces the whole value whatever shape each source writes, no member is taken from a lower-ranked source, and the resolved configuration holds the value the winning source wrote, in its shape, under one provenance entry, target.kind. A string and an object whose members are equal are both accepted, and neither is rewritten as the other. A run whose sources both omit it exits with the usage code naming this key. An object is refused with the usage code, before any analysis, where it names a member this key does not declare, leaves a language out, or gives a language a value other than application or library. An analyzer reads its own language's member alone: it refuses a member this key does not declare and its own member left out or refused, and accepts every other language's member unread. The refusal names the first fault in that order: the first undeclared member by ascending name, then the first language left out, then the first language whose value is refused, the languages taken in the order contract/languages.json lists them, each named by its dotted path, as target.kind.ts names the TypeScript member. A member named twice is refused as every key named twice is, before any of these. The message names the source, the path and the values the path admits.",
+          "description": "Whether the target is an application, whose every caller is in the analyzed graph, or a library, whose published API has callers outside it, written as one kind for the whole target or as one kind per language. Required with no default, and never inferred from the presence of an executable entry point: a library that also ships a command would be misclassified. A string is the kind of every language of the target. The object names the kind of each language contract/languages.json lists, every member required, because a kind is never defaulted or inferred: a language analysis.languages leaves out is named too, and a run that wants one kind writes the string. Every rule that reads the target kind reads, for a declaration, the kind of the declaration's language, as grammar/analysis/program.md states. Either shape is one setting: a higher-ranked source replaces the whole value whatever shape each source writes, no member is taken from a lower-ranked source, and the resolved configuration holds the value the winning source wrote, in its shape, under one provenance entry, target.kind. A string and an object whose members are equal are both accepted, and neither is rewritten as the other. A run whose sources both omit it exits with the usage code naming this key. An object is refused with the usage code, before any analysis, where it names a member this key does not declare, leaves a language out, or gives a language a value other than application or library. An analyzer reads its own language's member alone: it refuses a member this key does not declare and its own member left out or refused, and accepts every other language's member unread. The refusal names the first fault in that order: the first undeclared member by ascending name, then the first language left out, then the first language whose value is refused, the languages taken in the order contract/languages.json lists them, each named by its dotted path, as target.kind.ts names the TypeScript member. A member named twice is refused as every key named twice is, before any of these. The message names the source, the path and the values the path admits.",
           "oneOf": [
             {
               "description": "One kind for every language of the target.",
@@ -28,11 +28,10 @@
               "x-enum": "target-kinds"
             },
             {
-              "description": "The kind of each language of the target, one member per language contract/languages.json marks takes_target_kind, each required.",
+              "description": "The kind of each language of the target, one member per language contract/languages.json lists, each required.",
               "type": "object",
               "additionalProperties": false,
               "x-per-language": {
-                "when": "takes_target_kind",
                 "member": {
                   "description": "The kind of the target's {name} code.",
                   "type": "string",
@@ -50,7 +49,7 @@
       "description": "How the analysis is scoped and filtered.",
       "type": "object",
       "additionalProperties": false,
-      "x-owner": "analysis",
+      "x-owner": "analyzer",
       "properties": {
         "languages": {
           "description": "The languages in scope. An empty array, the default, means the orchestrator detects them from the target tree; a non-empty array replaces detection.",
@@ -65,7 +64,7 @@
           "type": "string",
           "x-enum": "reachability-classes",
           "default": "probable",
-          "x-owner": "analysis"
+          "x-owner": "analyzer"
         },
         "generated_files": {
           "description": "Whether declarations in generated files are analyzed. exclude, the default, retains every declaration in a generated file under the generated-file exemption; include reports them, with every such finding marked as one no mechanical edit may act on.",
@@ -212,7 +211,7 @@
       "description": "Symbols the analysis treats as live without a reference, in addition to the roots the analysis marks itself.",
       "type": "object",
       "additionalProperties": false,
-      "x-owner": "analysis",
+      "x-owner": "analyzer",
       "properties": {
         "patterns": {
           "description": "Symbol references, or patterns over them, in the grammar contract/grammar/symbol-ref.md states. Each entry is matched against the reference of every symbol the analysis enumerates: `*` matches any run of characters including the solidus, `?` matches exactly one character counted as a Unicode code point, no other character is special, and an entry holding neither wildcard matches only the symbol whose reference it spells exactly. `?` counts a code point, so an implementation on UTF-16 strings matches with a code-point-aware engine (the ECMAScript `u` flag) and never a unit-wise one. Every symbol an entry matches is a root, and an entry matching no symbol is reported as a finding (DS9004) rather than silently ignored.",
@@ -220,7 +219,7 @@
           "uniqueItems": true,
           "items": { "type": "string", "minLength": 1 },
           "default": [],
-          "x-owner": "analysis"
+          "x-owner": "analyzer"
         }
       }
     },
@@ -236,13 +235,13 @@
         }
       },
       "default": {},
-      "x-owner": "analysis"
+      "x-owner": "analyzer"
     },
     "exemptions": {
       "description": "Switches over the computed exemption classes.",
       "type": "object",
       "additionalProperties": false,
-      "x-owner": "analysis",
+      "x-owner": "analyzer",
       "properties": {
         "disabled": {
           "description": "Exemption classes switched off, by the class names contract/exemptions.json declares, so that an exemption suspected of hiding a defect can be tested. A disabled class retains nothing.",
@@ -250,7 +249,7 @@
           "uniqueItems": true,
           "items": { "type": "string", "x-enum": "exemption-classes" },
           "default": [],
-          "x-owner": "analysis"
+          "x-owner": "analyzer"
         }
       }
     },
@@ -506,53 +505,6 @@
         }
       }
     },
-    "proto": {
-      "description": "The section deadset's Protocol Buffers reader owns, grammar/analysis/schemas.md. The orchestrator checks it against this schema and reads it, and no analyzer receives any of its keys.",
-      "type": "object",
-      "additionalProperties": false,
-      "x-owner": "proto-analyzer",
-      "properties": {
-        "closed": {
-          "description": "Every reader and writer of the target's schemas, stored data and outside callers included, is in this target. A schema finding then reaches certain where every language that binds its declaration is an application, and no cap of grammar/analysis/schemas.md lowers it, a binding's cap included, which the merge then disregards.",
-          "type": "boolean",
-          "default": false,
-          "x-owner": "proto-analyzer"
-        },
-        "plugins": {
-          "description": "The plugins the target's schemas are generated with, for a target whose generation no buf.gen.yaml states: each a plugin contract/generators.json lists, or a token standing for a plugin that writes a language the suite does not analyze. Empty, the reader reads every buf.gen.yaml of the target.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "x-enum": "proto-plugins"
-          },
-          "default": [],
-          "x-owner": "proto-analyzer"
-        },
-        "import_paths": {
-          "description": "The import roots, each a directory relative to the target root, inside it. Empty, the roots are the module roots of the target's buf.yaml files and the directories its buf.work.yaml files list, as buf computes them, and otherwise, as buf reads a directory with neither, the target root, after the directory each kept copy of an upstream schema lies below, holding those copies alone; an import none of those roots holds then fails its file. A root that names no directory is the setup failure missing-import-path.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "pattern": "^(?:\\.|(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*)$"
-          },
-          "default": [],
-          "x-owner": "proto-analyzer"
-        },
-        "vendored_paths": {
-          "description": "Patterns, in the syntax of roots.patterns, over the target-relative paths of schema files that are copies of a dependency's schema, beyond the upstream files grammar/analysis/schemas.md lists. A declaration of such a file is kept live.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "default": [],
-          "x-owner": "proto-analyzer"
-        }
-      }
-    },
     "provenance": {
       "description": "The source of each resolved setting, as the resolved-configuration printout writes it: a key is a setting's dotted path (target.kind, severity.DS1501) and a value is default, or repository, central or flag followed by a colon, a space and the file or flag that supplied the value. Accepted on input so that a printed resolved configuration reads back as a repository configuration, and ignored by resolution, so its presence in any source changes no resolved value.",
       "type": "object",
@@ -564,7 +516,7 @@
         }
       },
       "x-ignored-by-resolution": true,
-      "x-owner": "analysis"
+      "x-owner": "analyzer"
     }
   },
   "$defs": {
@@ -621,18 +573,17 @@
       ]
     },
     "provider_name": {
-      "description": "The analyzer's name, as its report's analyzer.name spells it: lowercase words joined by single hyphens, and never the name of a reader the orchestrator runs in process, which names that reader's report and run-directory entry.",
+      "description": "The analyzer's name, as its report's analyzer.name spells it: lowercase words joined by single hyphens.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
-      "not": { "x-enum": "in-process-analyzers" },
       "x-owner": "orchestrator"
     },
     "provider_languages": {
-      "description": "The languages the analyzer claims, drawn from the languages contract/languages.json lists whose runner is process: a language the orchestrator reads in process is claimed by no provider entry.",
+      "description": "The languages the analyzer claims, drawn from the languages contract/languages.json lists.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "$ref": "#/$defs/process_language" },
+      "items": { "$ref": "#/$defs/language" },
       "x-owner": "orchestrator"
     },
     "provider_command": {
@@ -644,10 +595,6 @@
     "language": {
       "type": "string",
       "x-enum": "languages"
-    },
-    "process_language": {
-      "type": "string",
-      "x-enum": "process-languages"
     }
   }
 }

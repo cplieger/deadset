@@ -31,7 +31,7 @@ func TestWitness(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: corpus.Load: %v", err)
 	}
-	for _, language := range []string{string(vocab.Go), string(vocab.Proto), string(vocab.TS)} {
+	for _, language := range []string{string(vocab.Go), string(vocab.TS)} {
 		t.Run(language, func(t *testing.T) {
 			if _, ok := commands[language]; !ok && language == string(vocab.TS) {
 				t.Skipf("%s names no deadset-ts executable", tsVariable)

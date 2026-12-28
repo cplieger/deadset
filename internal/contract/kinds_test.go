@@ -298,8 +298,8 @@ func TestKindsRetiredCodesAreNotReassigned(t *testing.T) {
 
 func TestKindsEveryLiveRowIsCompleteAndInVocabulary(t *testing.T) {
 	doc := loadKinds(t)
-	if got := len(doc.Kinds); got != 38 {
-		t.Errorf("len(Kinds(%s)) = %d, want 38", kindsPath, got)
+	if got := len(doc.Kinds); got != 33 {
+		t.Errorf("len(Kinds(%s)) = %d, want 33", kindsPath, got)
 	}
 	for _, k := range doc.Kinds {
 		t.Run(k.Code, func(t *testing.T) {

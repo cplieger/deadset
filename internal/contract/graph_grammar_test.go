@@ -7,9 +7,8 @@ import (
 )
 
 const (
-	graphPagePath    = "contract/grammar/graph.md"
-	boundaryPagePath = "contract/grammar/boundary.md"
-	graphSchemaPath  = "contract/graph.schema.json"
+	graphPagePath   = "contract/grammar/graph.md"
+	graphSchemaPath = "contract/graph.schema.json"
 )
 
 // tableRows reads the rows of every markdown table in a section as their cells,
@@ -49,13 +48,8 @@ func enumOf(t *testing.T, schema map[string]any, path ...string) []string {
 	t.Helper()
 	var node any = schema
 	for _, p := range path {
-		switch n := node.(type) {
-		case map[string]any:
-			node = n[p]
-		case []any:
-			i := int(p[0] - '0')
-			node = n[i]
-		}
+		members, _ := node.(map[string]any)
+		node = members[p]
 	}
 	values, ok := node.(map[string]any)["enum"].([]any)
 	if !ok {
@@ -125,9 +119,9 @@ func TestGraphPageGivesEveryKindItsCondition(t *testing.T) {
 	}
 }
 
-// TestGraphPagesNameTheSchemaVocabularies ties the facts of graph.md and the
-// roles of boundary.md to the enums of graph.schema.json.
-func TestGraphPagesNameTheSchemaVocabularies(t *testing.T) {
+// TestGraphPageNamesTheSchemaFacts ties the facts of graph.md to the enum of
+// graph.schema.json.
+func TestGraphPageNamesTheSchemaFacts(t *testing.T) {
 	schema := decodeContractSchema(t, graphSchemaPath)
 	first := func(page, heading string) []string {
 		var out []string
@@ -138,9 +132,5 @@ func TestGraphPagesNameTheSchemaVocabularies(t *testing.T) {
 	}
 	if got, want := first(graphPagePath, "## Facts"), enumOf(t, schema, "$defs", "fact"); !slices.Equal(got, want) {
 		t.Errorf("%s Facts lists %v, %s declares %v", graphPagePath, got, graphSchemaPath, want)
-	}
-	roles := enumOf(t, schema, "$defs", "endpoint", "oneOf", "2", "properties", "boundary", "properties", "role")
-	if got := first(boundaryPagePath, "## Roles"); !slices.Equal(got, roles) {
-		t.Errorf("%s Roles lists %v, %s declares %v", boundaryPagePath, got, graphSchemaPath, roles)
 	}
 }

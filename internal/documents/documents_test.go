@@ -43,7 +43,7 @@ func TestCheck(t *testing.T) {
 		{name: "encoded-segments-and-a-quoted-member-with-a-space", files: map[string]string{
 			"deadset-ignore.json":   `{"ignore": [{"code": "DS1001", "symbol": "ts://./src/my%20file.ts#unused", "path": "src/my file.ts", "reason": "r"}]}`,
 			"deadset-baseline.json": `{"baseline": [{"code": "DS1601", "symbol": "go://example.com/app#100%25_x.go:file", "path": "100%_x.go", "reason": "r"}]}`,
-			"deadset-edges.json": `{"edges": {"w/a": {"provides": "ts://./src/h.ts#Headers.'content type'", "used_by": "proto://v1#my%20protos/a%20b.proto:file"}, ` +
+			"deadset-edges.json": `{"edges": {"w/a": {"provides": "ts://./src/h.ts#Headers.'content type'", "used_by": "go://v1#my%20files/a%20b.go:file"}, ` +
 				`"w/b": {"provides": "go://example.com/app/c%2B%2B#Run", "used_by": "ts://./src/a%23b.ts#X"}}}`,
 		}},
 		{name: "ignore-raw-space-in-a-scope", files: map[string]string{"deadset-ignore.json": `{"ignore": [{"code": "DS1001", "symbol": "ts://./src/my file.ts#unused", "path": "src/my file.ts", "reason": "r"}]}`}, refuses: "deadset-ignore.json"},

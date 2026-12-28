@@ -1,9 +1,0 @@
-{
-  "name": "proto-go-generated-fact",
-  "description": "A Go file the analysis recognises as generated, whatever wrote it and wherever a leading comment puts its header line, holds its declarations by the generated-file exemption: graph.json pins a generated-file root on each declaration of the protoc-gen-go output and of the MockGen file.",
-  "rules": ["references-go.9"],
-  "languages": ["go"],
-  "target_kind": "application",
-  "min_confidence": "possible",
-  "expect": []
-}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -46,16 +47,13 @@ type languageRow struct {
 	IdentitySource     map[string]string `json:"identity_source"`
 	Language           string            `json:"language"`
 	Name               string            `json:"name"`
-	Kind               string            `json:"kind"`
 	Scheme             string            `json:"scheme"`
-	Runner             string            `json:"runner"`
 	Analyzer           string            `json:"analyzer"`
 	Markers            []string          `json:"markers"`
 	Extensions         []string          `json:"extensions"`
 	SkippedFiles       []string          `json:"skipped_files"`
 	SkippedDirectories []string          `json:"skipped_directories"`
 	WorkspaceFiles     []string          `json:"workspace_files"`
-	TakesTargetKind    bool              `json:"takes_target_kind"`
 }
 
 // TestEveryLanguageRowHoldsItsClosedValues pins each languages.json row to its
@@ -65,14 +63,8 @@ func TestEveryLanguageRowHoldsItsClosedValues(t *testing.T) {
 	strictDecode(t, languagesPath, &doc)
 	for _, row := range doc.Languages {
 		t.Run(row.Language, func(t *testing.T) {
-			if row.Kind != "analyzed" && row.Kind != "schema" {
-				t.Errorf("%s kind = %q, want analyzed or schema", row.Language, row.Kind)
-			}
-			if row.Runner != "process" && row.Runner != "in-process" {
-				t.Errorf("%s runner = %q, want process or in-process", row.Language, row.Runner)
-			}
-			if row.Runner == "process" && row.Analyzer == "" {
-				t.Errorf("%s runs as a process and names no analyzer", row.Language)
+			if row.Analyzer == "" {
+				t.Errorf("%s names no analyzer", row.Language)
 			}
 			if len(row.Markers) == 0 && len(row.Extensions) == 0 {
 				t.Errorf("%s has no marker and no extension, so nothing puts it in scope", row.Language)
@@ -94,10 +86,8 @@ func TestEveryLanguageRowHoldsItsClosedValues(t *testing.T) {
 				t.Errorf("%s name is empty, want how a sentence names the language", row.Language)
 			}
 			switch {
-			case row.Kind == "analyzed" && (row.IdentitySource["file"] == "" || row.IdentitySource["field"] == ""):
+			case row.IdentitySource["file"] == "" || row.IdentitySource["field"] == "":
 				t.Errorf("%s identity_source = %v, want a file and a field on an analyzed row", row.Language, row.IdentitySource)
-			case row.Kind == "schema" && row.IdentitySource != nil:
-				t.Errorf("%s identity_source = %v, want none on a schema row", row.Language, row.IdentitySource)
 			}
 		})
 	}
@@ -243,6 +233,33 @@ func analysisRuleIDs(t *testing.T) []string {
 	return ids
 }
 
+// retiredRules is the ids of the page called name that its opening line lists
+// as retired, each named alone or as the ends of a range.
+func retiredRules(t *testing.T, name, opening string) map[int]bool {
+	t.Helper()
+	out := map[int]bool{}
+	_, list, ok := strings.Cut(opening, "[the analysis](../analysis.md). `")
+	if !ok {
+		return out
+	}
+	list, _, ok = strings.Cut("`"+list, " retired.")
+	if !ok {
+		t.Fatalf("Setup: %q names ids and does not say they are retired", opening)
+	}
+	number := regexp.MustCompile("`" + name + `\.([0-9]+)` + "`(?: to `" + name + `\.([0-9]+)` + "`)?")
+	for _, m := range number.FindAllStringSubmatch(list, -1) {
+		first, _ := strconv.Atoi(m[1])
+		end := first
+		if m[2] != "" {
+			end, _ = strconv.Atoi(m[2])
+		}
+		for i := first; i <= end; i++ {
+			out[i] = true
+		}
+	}
+	return out
+}
+
 // TestAnalysisRulesAreNumberedInOrder pins the rule ids of every page: each is
 // the page's own name and a number, the numbers run from 1 without a gap, and
 // the page's opening line states the range, so a rule cited by id names one
@@ -259,14 +276,35 @@ func TestAnalysisRulesAreNumberedInOrder(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Setup: fs.ReadFile(%s): %v", page, err)
 			}
-			matches := ruleID.FindAllStringSubmatch(string(data), -1)
-			for i, m := range matches {
-				if m[1] != name || m[2] != strconv.Itoa(i+1) {
-					t.Errorf("rule %d of %s is %s.%s, want %s.%d", i+1, page, m[1], m[2], name, i+1)
+			opening := ""
+			for line := range strings.Lines(string(data)) {
+				if strings.HasPrefix(line, "Rules `") {
+					opening = line
+					break
 				}
 			}
-			want := "Rules `" + name + ".1` to `" + name + "." + strconv.Itoa(len(matches)) + "`"
-			if !strings.Contains(string(data), want) {
+			retired := retiredRules(t, name, opening)
+			last := 0
+			next := func() int {
+				last++
+				for retired[last] {
+					delete(retired, last)
+					last++
+				}
+				return last
+			}
+			live := 0
+			for _, m := range ruleID.FindAllStringSubmatch(string(data), -1) {
+				live = next()
+				if m[1] != name || m[2] != strconv.Itoa(live) {
+					t.Fatalf("%s holds the rule %s.%s, want %s.%d", page, m[1], m[2], name, live)
+				}
+			}
+			next()
+			if len(retired) > 0 {
+				t.Errorf("%s retires %v, want ids between its rules or right after them", page, slices.Sorted(maps.Keys(retired)))
+			}
+			if want := "Rules `" + name + ".1` to `" + name + "." + strconv.Itoa(live) + "`"; !strings.HasPrefix(opening, want) {
 				t.Errorf("%s does not open with %q", page, want)
 			}
 		})

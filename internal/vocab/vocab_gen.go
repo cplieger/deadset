@@ -11,9 +11,8 @@ const (
 
 // The languages the vocabularies name.
 const (
-	Go    Language = "go"
-	TS    Language = "ts"
-	Proto Language = "proto"
+	Go Language = "go"
+	TS Language = "ts"
 )
 
 // The subjects a finding is about.
@@ -105,11 +104,6 @@ const (
 	FileNeverImported              Code = "DS1602"
 	UnusedDependency               Code = "DS1701"
 	UnusedModuleDirective          Code = "DS1702"
-	UnusedSchemaType               Code = "DS1801"
-	UnreadSchemaField              Code = "DS1802"
-	UnusedSchemaEnumValue          Code = "DS1803"
-	UnusedSchemaService            Code = "DS1804"
-	UncalledSchemaOperation        Code = "DS1805"
 	SuppressionWithoutReason       Code = "DS9001"
 	UnscopedIgnoreEntry            Code = "DS9002"
 	StaleSuppression               Code = "DS9003"
@@ -325,9 +319,8 @@ var kinds = []Kind{
 		MaxClass:        Certain,
 		Fixability:      Manual,
 		Overlap: map[Language][]string{
-			Go:    []string{"revive unused-parameter", "gopls unusedparams", "unparam"},
-			Proto: []string{"not applicable"},
-			TS:    []string{"tsc --noUnusedParameters", "@typescript-eslint/no-unused-vars"},
+			Go: []string{"revive unused-parameter", "gopls unusedparams", "unparam"},
+			TS: []string{"tsc --noUnusedParameters", "@typescript-eslint/no-unused-vars"},
 		},
 		Fixed: false,
 	},
@@ -344,9 +337,8 @@ var kinds = []Kind{
 		MaxClass:        Certain,
 		Fixability:      Deletable,
 		Overlap: map[Language][]string{
-			Go:    []string{"revive unused-receiver"},
-			Proto: []string{"not applicable"},
-			TS:    []string{"not applicable"},
+			Go: []string{"revive unused-receiver"},
+			TS: []string{"not applicable"},
 		},
 		Fixed: false,
 	},
@@ -363,9 +355,8 @@ var kinds = []Kind{
 		MaxClass:        Certain,
 		Fixability:      Manual,
 		Overlap: map[Language][]string{
-			Go:    []string{"unparam"},
-			Proto: []string{"not applicable"},
-			TS:    []string{"none known"},
+			Go: []string{"unparam"},
+			TS: []string{"none known"},
 		},
 		Fixed: false,
 	},
@@ -382,9 +373,8 @@ var kinds = []Kind{
 		MaxClass:        Certain,
 		Fixability:      Deletable,
 		Overlap: map[Language][]string{
-			Go:    []string{"ineffassign", "wastedassign", "staticcheck SA4006"},
-			Proto: []string{"not applicable"},
-			TS:    []string{"eslint no-useless-assignment", "@typescript-eslint/no-unused-vars"},
+			Go: []string{"ineffassign", "wastedassign", "staticcheck SA4006"},
+			TS: []string{"eslint no-useless-assignment", "@typescript-eslint/no-unused-vars"},
 		},
 		Fixed: false,
 	},
@@ -400,9 +390,8 @@ var kinds = []Kind{
 		MaxClass:        Certain,
 		Fixability:      Deletable,
 		Overlap: map[Language][]string{
-			Go:    []string{"go vet unreachable"},
-			Proto: []string{"not applicable"},
-			TS:    []string{"tsc allowUnreachableCode", "eslint no-unreachable"},
+			Go: []string{"go vet unreachable"},
+			TS: []string{"tsc allowUnreachableCode", "eslint no-unreachable"},
 		},
 		Fixed: false,
 	},
@@ -418,9 +407,8 @@ var kinds = []Kind{
 		MaxClass:        Certain,
 		Fixability:      Deletable,
 		Overlap: map[Language][]string{
-			Go:    []string{"staticcheck SA4020"},
-			Proto: []string{"not applicable"},
-			TS:    []string{"none known"},
+			Go: []string{"staticcheck SA4020"},
+			TS: []string{"none known"},
 		},
 		Fixed: false,
 	},
@@ -521,69 +509,9 @@ var kinds = []Kind{
 		Fixed:           false,
 	},
 	{
-		Code:            UnusedSchemaType,
-		Name:            "unused-schema-type",
-		Languages:       []Language{Proto},
-		Subject:         SubjectDeclaration,
-		HoldsLive:       false,
-		Rule:            "A schema message or enum that no binding in any analyzed language references, that no live schema declaration uses, and none of whose members is live.",
-		DefaultSeverity: Deny,
-		MaxClass:        Certain,
-		Fixability:      Deletable,
-		Fixed:           false,
-	},
-	{
-		Code:            UnreadSchemaField,
-		Name:            "unread-schema-field",
-		Languages:       []Language{Proto},
-		Subject:         SubjectDeclaration,
-		HoldsLive:       false,
-		Rule:            "A schema field that no binding of it reads in any analyzed language: a field, a oneof member, a map field, a group field or an extension. A write is no read, because a field only written carries information no reader receives. Generated transport's encoding of it is no read, and a hand-code serializer's encoding is.",
-		DefaultSeverity: Deny,
-		MaxClass:        Certain,
-		Fixability:      Manual,
-		Fixed:           false,
-	},
-	{
-		Code:            UnusedSchemaEnumValue,
-		Name:            "unused-schema-enum-value",
-		Languages:       []Language{Proto},
-		Subject:         SubjectDeclaration,
-		HoldsLive:       false,
-		Rule:            "A schema enum value that no binding names, of an enum whose name conversion no hand code reaches. A value that shares its number with another is never reported.",
-		DefaultSeverity: Deny,
-		MaxClass:        Certain,
-		Fixability:      Manual,
-		Fixed:           false,
-	},
-	{
-		Code:            UnusedSchemaService,
-		Name:            "unused-schema-service",
-		Languages:       []Language{Proto},
-		Subject:         SubjectDeclaration,
-		HoldsLive:       false,
-		Rule:            "A schema service none of whose operations any client binding calls and none of whose service bindings hand code uses other than through a registration form. Its operations fall with it.",
-		DefaultSeverity: Deny,
-		MaxClass:        Certain,
-		Fixability:      Manual,
-		Fixed:           false,
-	},
-	{
-		Code:            UncalledSchemaOperation,
-		Name:            "uncalled-schema-operation",
-		Languages:       []Language{Proto},
-		Subject:         SubjectDeclaration,
-		HoldsLive:       false,
-		Rule:            "A schema operation that no client binding in any analyzed language calls. Each hand-written method implementing it that nothing else keeps falls in this finding's component, under the code its own references select.",
-		DefaultSeverity: Warn,
-		MaxClass:        Certain,
-		Fixability:      Manual,
-		Fixed:           false,
-	},
-	{
 		Code:            SuppressionWithoutReason,
 		Name:            "suppression-without-reason",
-		Languages:       []Language{Go, TS, Proto},
+		Languages:       []Language{Go, TS},
 		Subject:         SubjectRecord,
 		HoldsLive:       false,
 		Rule:            "A suppression that carries no reason, in any of the three documents: an inline directive, an ignore-file entry or a baseline row. For the ignore file and the baseline, an entry or a row whose reason field is absent, empty or whitespace only is refused and reported rather than matched.",
@@ -596,7 +524,7 @@ var kinds = []Kind{
 	{
 		Code:            UnscopedIgnoreEntry,
 		Name:            "unscoped-ignore-entry",
-		Languages:       []Language{Go, TS, Proto},
+		Languages:       []Language{Go, TS},
 		Subject:         SubjectRecord,
 		HoldsLive:       false,
 		Rule:            "An ignore-file entry or a baseline row that names a symbol and no file path. The entry is reported rather than matched, so a bare name cannot mask a match anywhere else in the project. The inline directive is scoped by its position and cannot be unscoped.",
@@ -609,7 +537,7 @@ var kinds = []Kind{
 	{
 		Code:            StaleSuppression,
 		Name:            "stale-suppression",
-		Languages:       []Language{Go, TS, Proto},
+		Languages:       []Language{Go, TS},
 		Subject:         SubjectRecord,
 		HoldsLive:       false,
 		Rule:            "A suppression record that is stale, as grammar/suppression.md defines it, at either mechanism and in the baseline alike. The run exits with the findings code when at least one is reported. The kind is fixed on at deny: no flag, no severity setting and no per-mechanism exception reduces it below a finding, and a configuration naming this code under a severity key is an unimplemented key.",
@@ -622,7 +550,7 @@ var kinds = []Kind{
 	{
 		Code:            UnmatchedRoot,
 		Name:            "unmatched-root",
-		Languages:       []Language{Go, TS, Proto},
+		Languages:       []Language{Go, TS},
 		Subject:         SubjectRecord,
 		HoldsLive:       false,
 		Rule:            "A configured root that matches no symbol, or a configured root pattern that matches no symbol. A root set nobody checks silently changes every result, so a stale one is a finding. The kind is fixed on at deny: no flag, no severity setting and no exception reduces it below a finding, and a configuration naming this code under a severity key is an unimplemented key.",
@@ -677,9 +605,6 @@ var symbolKinds = map[string]Subject{
 	"type-member":            SubjectDeclaration,
 	"interface-method":       SubjectDeclaration,
 	"enum-member":            SubjectDeclaration,
-	"message":                SubjectDeclaration,
-	"service":                SubjectDeclaration,
-	"rpc":                    SubjectDeclaration,
 	"satisfaction-assertion": SubjectDeclaration,
 	"type-parameter":         SubjectDeclaration,
 	"parameter":              SubjectPart,
@@ -698,7 +623,7 @@ var symbolKinds = map[string]Subject{
 	"edge":                   SubjectRecord,
 }
 
-var symbolKindOrder = []string{"function", "method", "type", "class", "interface", "enum", "namespace", "variable", "constant", "export-alias", "field", "class-member", "type-member", "interface-method", "enum-member", "message", "service", "rpc", "satisfaction-assertion", "type-parameter", "parameter", "receiver", "result", "statement", "case", "store", "file", "import", "dependency", "module-directive", "suppression", "root", "configured-declaration", "edge"}
+var symbolKindOrder = []string{"function", "method", "type", "class", "interface", "enum", "namespace", "variable", "constant", "export-alias", "field", "class-member", "type-member", "interface-method", "enum-member", "satisfaction-assertion", "type-parameter", "parameter", "receiver", "result", "statement", "case", "store", "file", "import", "dependency", "module-directive", "suppression", "root", "configured-declaration", "edge"}
 
 // The exemption classes, of every language.
 const (
@@ -715,9 +640,6 @@ const (
 	InjectionContainer    Exemption = "injection-container"
 	FrameworkLifecycle    Exemption = "framework-lifecycle"
 	SerializationContract Exemption = "serialization-contract"
-	SchemaOption          Exemption = "schema-option"
-	SchemaVendored        Exemption = "schema-vendored"
-	SchemaDefaultValue    Exemption = "schema-default-value"
 )
 
 var exemptionClasses = []ExemptionClass{
@@ -734,9 +656,6 @@ var exemptionClasses = []ExemptionClass{
 	{Name: InjectionContainer, Languages: []Language{TS}, RetainsKinds: map[Language][]string{TS: []string{"method", "class-member"}}},
 	{Name: FrameworkLifecycle, Languages: []Language{TS}, RetainsKinds: map[Language][]string{TS: []string{"method", "class-member"}}},
 	{Name: SerializationContract, Languages: []Language{TS}, RetainsKinds: map[Language][]string{TS: []string{"method", "class-member", "interface-method", "type-member"}}},
-	{Name: SchemaOption, Languages: []Language{Proto}, RetainsKinds: map[Language][]string{Proto: []string{"field", "message", "enum", "enum-member"}}},
-	{Name: SchemaVendored, Languages: []Language{Proto}, RetainsKinds: map[Language][]string{Proto: []string{"message", "enum", "field", "enum-member", "service", "rpc"}}},
-	{Name: SchemaDefaultValue, Languages: []Language{Proto}, RetainsKinds: map[Language][]string{Proto: []string{"enum-member"}}},
 }
 
 var evidence = []Evidence{
@@ -753,13 +672,6 @@ var evidence = []Evidence{
 	{Name: "roots-incomplete", Languages: []Language{TS}, Codes: []Code{UnusedExported, UnusedUnexported, UnusedMember, UnusedImport, UnusedEnumMember, UnusedTypeParameter, UnreachableExport, TestOnlyUse, TestOfDeadCode, DeprecatedUnused, UnusedInterface, UncalledInterfaceMethod, UnusedSatisfactionAssertion, WriteOnlySymbol, UnnecessaryExport, UnnecessaryExposure, RedundantExportKeyword, FileNeverImported}},
 	{Name: "computed-load", Languages: []Language{TS}, Codes: []Code{UnusedExported, UnusedUnexported, UnusedMember, UnusedImport, UnusedEnumMember, UnusedTypeParameter, UnreachableExport, TestOnlyUse, TestOfDeadCode, DeprecatedUnused, UnusedInterface, UncalledInterfaceMethod, UnusedSatisfactionAssertion, WriteOnlySymbol, UnnecessaryExport, UnnecessaryExposure, RedundantExportKeyword, FileNeverImported}},
 	{Name: "unwritten-run-path", Languages: []Language{TS}, Codes: []Code{FileNeverBuilt, FileNeverImported}},
-	{Name: "schema-operation-default", Languages: []Language{Proto}, Codes: []Code{UnusedSchemaService, UncalledSchemaOperation}},
-	{Name: "http-exposure", Languages: []Language{Proto}, Codes: []Code{UnusedSchemaType, UnreadSchemaField, UnusedSchemaEnumValue, UnusedSchemaService, UncalledSchemaOperation}},
-	{Name: "descriptor-exposure", Languages: []Language{Proto}, Codes: []Code{UnusedSchemaType, UnreadSchemaField, UnusedSchemaEnumValue, UnusedSchemaService, UncalledSchemaOperation}},
-	{Name: "persistence", Languages: []Language{Proto}, Codes: []Code{UnreadSchemaField, UnusedSchemaEnumValue}},
-	{Name: "explicit-json-name", Languages: []Language{Proto}, Codes: []Code{UnreadSchemaField, UnusedSchemaEnumValue}},
-	{Name: "generation-config-unknown", Languages: []Language{Proto}, Codes: []Code{UnusedSchemaType, UnreadSchemaField, UnusedSchemaEnumValue, UnusedSchemaService, UncalledSchemaOperation}},
-	{Name: "library-language", Languages: []Language{Proto}, Codes: []Code{UnusedSchemaType, UnreadSchemaField, UnusedSchemaEnumValue, UnusedSchemaService, UncalledSchemaOperation}},
 }
 
 // The exit codes a product ends with.
@@ -781,9 +693,6 @@ const (
 	SetupNoProgram                    = "no-program"
 	SetupUnreadableConfiguration      = "unreadable-configuration"
 	SetupUnreadableDocument           = "unreadable-document"
-	SetupMissingImportPath            = "missing-import-path"
-	SetupBindingUndecodable           = "binding-undecodable"
-	SetupUnsupportedLanguage          = "unsupported-language"
 )
 
 // The run-failure classes.
@@ -817,9 +726,6 @@ var setupClasses = []SetupClass{
 	{Name: SetupNoProgram, Languages: []Language{Go, TS}},
 	{Name: SetupUnreadableConfiguration, Languages: []Language{Go, TS}},
 	{Name: SetupUnreadableDocument, Languages: []Language{Go, TS}},
-	{Name: SetupMissingImportPath, Languages: []Language{Proto}},
-	{Name: SetupBindingUndecodable, Languages: []Language{Go, TS}},
-	{Name: SetupUnsupportedLanguage, Languages: []Language{Proto}},
 }
 
 var runClasses = []RunClass{
@@ -852,7 +758,6 @@ var options = []Option{
 	{Name: "config", Value: OptionValuePath, Summary: "The configuration document an orchestrator writes for this analyzer, read in place of the repository configuration."},
 	{Name: "central", Value: OptionValuePath, Summary: "The central configuration, resolved below the repository configuration."},
 	{Name: "report", Value: OptionValuePath, Summary: "The path the JSON report is written to."},
-	{Name: "facts", Value: OptionValuePath, Summary: "The path the facts document is written to, after the report; absent, the analyzer writes none and the report is the one it writes with it."},
 	{Name: "format", Value: OptionValueName, Summary: "One rendering written beside the report, named by its format."},
 	{Name: "formats", Value: OptionValueList, Summary: "The renderings the run writes, comma-separated."},
 	{Name: "template", Value: OptionValuePath, Summary: "The template the template format renders, read and parsed before any analysis."},
@@ -875,6 +780,6 @@ var orchestratorVerbs = []Verb{
 	{Name: "analyze", Summary: "Analyze every language in scope and write the report on standard output.", ExitCodes: []int{0, 1, 2, 3}, Arguments: []string{}, Options: []string{"target", "scope", "central", "template", "sarif", "baseline-write", "exit-code", "languages", "min-confidence", "formats", "sort", "cascade", "max-findings", "fail-on"}},
 	{Name: "explain", Summary: "Analyze every language in scope and say why the declarations one public ref names are live or dead, and which findings report them.", ExitCodes: []int{0, 2, 3}, Arguments: []string{"symbol"}, Options: []string{"target", "scope", "central", "languages", "min-confidence"}},
 	{Name: "print-config", Summary: "Print the resolved configuration with the provenance of every setting.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{"target", "central", "languages", "min-confidence", "formats", "fail-on"}},
-	{Name: "print-languages", Summary: "Print the languages a run puts in scope, the analyzers it runs and the languages it leaves out, as one JSON object, an instance of contract/census.schema.json.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{"target", "scope", "central", "languages"}},
+	{Name: "print-languages", Summary: "Print the languages a run puts in scope and the analyzers it runs, as one JSON object, an instance of contract/census.schema.json.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{"target", "scope", "central", "languages"}},
 	{Name: "version", Summary: "Print the product's version and the Contract version it implements.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{}},
 }

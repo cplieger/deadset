@@ -200,16 +200,16 @@ const (
 	FactReached   Fact = "reached"
 	FactTest      Fact = "test"
 	FactEvaluated Fact = "evaluated"
-	FactEscaped   Fact = "escaped"
+	factEscaped   Fact = "escaped"
 	FactWhole     Fact = "whole"
-	FactPassed    Fact = "passed"
+	factPassed    Fact = "passed"
 	FactUsed      Fact = "used"
 	FactGenerated Fact = "generated"
 	FactHeld      Fact = "held"
 )
 
 // allFacts lists every fact.
-var allFacts = []Fact{FactReached, FactTest, FactEvaluated, FactEscaped, FactWhole, FactPassed, FactUsed, FactGenerated, FactHeld}
+var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, factPassed, FactUsed, FactGenerated, FactHeld}
 
 // Facts is every fact in graph.md's order, the order a reader numbers them in.
 func Facts() []Fact { return slices.Clone(allFacts) }
@@ -264,22 +264,12 @@ var allUses = []Use{UseCall, UseRead, UseWrite, UseType, UseAssert, UseDiscardRe
 // Uses is every use, in graph.md's order.
 func Uses() []Use { return slices.Clone(allUses) }
 
-// Role is what a boundary endpoint is to its identity.
+// Role is what an edges-file entry's link is to the entry.
 type Role string
 
-// The boundary roles of contract/grammar/boundary.md.
-const (
-	RoleDeclares  Role = "declares"
-	RoleBinds     Role = "binds"
-	RoleUses      Role = "uses"
-	RoleProvides  Role = "provides"
-	RoleRegisters Role = "registers"
-	RoleFallback  Role = "fallback"
-	RoleEdgeSide  Role = "edge-side"
-)
-
-// allRoles lists every role.
-var allRoles = []Role{RoleDeclares, RoleBinds, RoleUses, RoleProvides, RoleRegisters, RoleFallback, RoleEdgeSide}
+// RoleEdgeSide is a link between the two sides of an edges-file entry, which
+// the host makes.
+const RoleEdgeSide Role = "edge-side"
 
 // Hazard is an edit hazard that vetoes deletable for a node's component.
 type Hazard string
@@ -463,24 +453,11 @@ type Remote struct {
 	Ref      Name `json:"ref"`
 }
 
-// Boundary is a boundary identity endpoint with its role.
-type Boundary struct {
-	Scope *Name `json:"scope,omitempty"`
-	// Cap is the class a binds endpoint caps the declared proto node at.
-	Cap       *Name `json:"cap,omitempty"`
-	Role      Role  `json:"role"`
-	Protocol  Name  `json:"protocol"`
-	Namespace Name  `json:"namespace"`
-	Name      Name  `json:"name"`
-	File      Name  `json:"file"`
-}
-
-// Endpoint is one end of an edge: exactly one of a local node, a node of
-// another fragment, or a boundary identity.
+// Endpoint is one end of an edge: exactly one of a local node and a node of
+// another fragment.
 type Endpoint struct {
-	Node     *uint32   `json:"node,omitempty"`
-	Remote   *Remote   `json:"remote,omitempty"`
-	Boundary *Boundary `json:"boundary,omitempty"`
+	Node   *uint32 `json:"node,omitempty"`
+	Remote *Remote `json:"remote,omitempty"`
 }
 
 // Local is the endpoint of the local node id.

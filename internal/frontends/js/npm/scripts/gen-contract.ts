@@ -131,17 +131,6 @@ export async function generated(read: Reader): Promise<string> {
     contract_version: string;
     schema_versions: readonly string[];
   };
-  const generators = doc("contract/generators.json") as {
-    generators: readonly {
-      id: string;
-      plugin: string;
-      language: string;
-      versions?: { min: string; max: string };
-      header: string;
-      runtime_import?: string;
-      cell: string;
-    }[];
-  };
   const exemptions = doc("contract/exemptions.json") as {
     exemptions: readonly Readonly<Record<string, unknown>>[];
   };
@@ -302,20 +291,6 @@ export async function generated(read: Reader): Promise<string> {
         ]),
       ),
     )} as const;`,
-    "",
-    "/** The generators whose TypeScript output a generated file is matched against, in the document's order. */",
-    `export const GENERATORS = ${JSON.stringify(
-      generators.generators
-        .filter((row) => row.language === "ts")
-        .map((row) => ({
-          id: row.id,
-          plugin: row.plugin,
-          header: row.header,
-          ...(row.runtime_import === undefined ? {} : { runtimeImport: row.runtime_import }),
-          ...(row.versions === undefined ? {} : { versions: row.versions }),
-          cell: row.cell,
-        })),
-    )} as const satisfies readonly { readonly id: string; readonly plugin: string; readonly header: string; readonly runtimeImport?: string; readonly versions?: { readonly min: string; readonly max: string }; readonly cell: string }[];`,
     "",
     "/** symbol-ref.md's unsafe set, one inclusive range of code points per row of its table. */",
     `export const UNSAFE_RANGES = ${JSON.stringify(unsafeRanges(read("contract/grammar/symbol-ref.md")))} as const;`,

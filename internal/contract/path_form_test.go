@@ -20,7 +20,6 @@ type pathMember struct {
 var pathMembers = []pathMember{
 	{schema: findingSchemaPath, at: "/" + findingPathDefPath + "/pattern"},
 	{schema: configSchemaPath, at: "/properties/analysis/properties/configurations/items/oneOf/1/properties/project/pattern"},
-	{schema: configSchemaPath, at: "/properties/proto/properties/import_paths/items/pattern", dot: true},
 	{schema: reportSchemaPath, at: "/properties/target/properties/root/pattern", dot: true},
 	{schema: reportSchemaPath, at: "/" + reportConfigurationProjectPath + "/properties/project/pattern"},
 	{schema: reportSchemaPath, at: "/" + reportNotBuiltProjectPath + "/properties/project/pattern"},

@@ -1,2 +1,0 @@
-// Package gofeaturespb stands in for the Go features of editions.
-package gofeaturespb

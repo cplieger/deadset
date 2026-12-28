@@ -19,7 +19,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 	"github.com/cplieger/deadset/v2/internal/frontends/js"
-	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/host/render"
 	"github.com/cplieger/deadset/v2/internal/host/run"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
@@ -140,7 +139,7 @@ func (c *command) run(ctx context.Context, stderr io.Writer, req *run.Request, s
 	return result, nil
 }
 
-// defaultFrontEnds is the front end of every language: Go and proto in this
+// defaultFrontEnds is the front end of every language: Go in this
 // process, and the JavaScript worker, which must be the build of this host;
 // what a worker prints goes to stderr.
 func defaultFrontEnds(stderr io.Writer) (*frontend.Registry, error) {
@@ -150,7 +149,7 @@ func defaultFrontEnds(stderr io.Writer) (*frontend.Registry, error) {
 	}
 	worker := js.New(identity)
 	worker.Printed = stderr
-	return frontend.NewRegistry(golang.New(), schema.New(), worker)
+	return frontend.NewRegistry(golang.New(), worker)
 }
 
 // checkSARIF refuses a sarif format with no path to write it to, and a path

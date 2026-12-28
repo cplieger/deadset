@@ -194,14 +194,6 @@ export function isUnsafe(point: number): boolean {
 }
 
 /**
- * The spelling of a key's value in quotes whatever it holds, as a case constituent's
- * discriminant takes it.
- */
-export function quotedComponent(name: string): string {
-  return quoted(name);
-}
-
-/**
  * A value in quotes: a quote and a backslash escaped, LF as `\n`, CR as `\r`, a tab as
  * itself, and every other character of the unsafe set as `\u{H}` in uppercase hexadecimal
  * with no leading zero, so every value has one spelling and no reference carries a

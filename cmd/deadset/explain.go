@@ -144,7 +144,7 @@ func writeDeclaration(text *strings.Builder, res *core.Result, n int) {
 }
 
 // writeStep writes one step of an explanation: the seed the path starts at,
-// or the edge from another node, with the boundary role it crosses.
+// or the edge from another node, with its role where the core made it.
 func writeStep(text *strings.Builder, res *core.Result, s *core.Step) {
 	crossing := ""
 	if s.Role != "" {

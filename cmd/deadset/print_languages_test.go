@@ -27,7 +27,6 @@ import (
 type printedCensus struct {
 	Languages []printedLanguage `json:"languages"`
 	Analyzers []printedAnalyzer `json:"analyzers"`
-	LeftOut   []json.RawMessage `json:"left_out"`
 }
 
 type printedLanguage struct {
@@ -149,8 +148,8 @@ var both = []provider{
 
 // print-languages prints the plan analyze makes over the same command line:
 // the languages contract/languages.json puts in scope with what put them
-// there, the provider entries analyze then opens, in the provider list's
-// order, never the in-process reader, and no language left out.
+// there, and the provider entries analyze then opens, in the provider list's
+// order.
 func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 	t.Parallel()
 
@@ -163,6 +162,7 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 		want  printedCensus
 	}{
 		{name: "go-module", want: printedCensus{Languages: []printedLanguage{{"go", "detected"}}, Analyzers: []printedAnalyzer{goEntry}}},
+		{name: "go-module-beside-a-proto-file", files: []string{"schemas/m.proto"}, want: printedCensus{Languages: []printedLanguage{{"go", "detected"}}, Analyzers: []printedAnalyzer{goEntry}}},
 		{
 			name: "go-module-beside-javascript", files: []string{"web/app.mjs"},
 			want: printedCensus{Languages: []printedLanguage{{"go", "detected"}, {"ts", "detected"}}, Analyzers: []printedAnalyzer{goEntry, tsEntry}},
@@ -170,10 +170,6 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 		{
 			name: "languages-option", files: []string{"web/app.mjs"}, extra: []string{"--languages=ts"},
 			want: printedCensus{Languages: []printedLanguage{{"ts", "flag: --languages"}}, Analyzers: []printedAnalyzer{tsEntry}},
-		},
-		{
-			name: "schema-file-beside-the-module", files: []string{"schemas/m.proto"},
-			want: printedCensus{Languages: []printedLanguage{{"go", "detected"}, {"proto", "detected"}}, Analyzers: []printedAnalyzer{goEntry}},
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -190,7 +186,7 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 				t.Fatalf("print-languages = %d, stderr %q, want %d and nothing on stderr", printed.code, printed.stderr, vocab.ExitClean)
 			}
 			got := decodedCensus(t, printed.stdout)
-			if !censusEqual(got, want) || got.LeftOut == nil || len(got.LeftOut) != 0 {
+			if !censusEqual(got, want) {
 				t.Errorf("print-languages = %+v, want %+v", got, want)
 			}
 
@@ -206,10 +202,9 @@ func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 	}
 }
 
-// The reader reads the target's schema files alone, so a declared consumer
-// holding only schema files is refused once, however many scope entries
-// resolve to it.
-func TestPrintLanguagesRefusesASchemaOnlyConsumer(t *testing.T) {
+// A declared consumer holding only a language out of scope is refused once,
+// however many scope entries resolve to it.
+func TestPrintLanguagesRefusesAConsumerOfALanguageOutOfScopeOnce(t *testing.T) {
 	t.Parallel()
 
 	for _, c := range []struct {
@@ -217,20 +212,19 @@ func TestPrintLanguagesRefusesASchemaOnlyConsumer(t *testing.T) {
 		declared func(consumer string) string
 	}{
 		{name: "declared-once", declared: func(consumer string) string { return fmt.Sprintf(`{"path": %q}`, consumer) }},
-		{name: "declared-twice", declared: func(string) string { return `{"path": "schema"}, {"path": "./schema/"}` }},
+		{name: "declared-twice", declared: func(string) string { return `{"path": "web"}, {"path": "./web/"}` }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
 			target := goTarget(t, both, "")
-			writeFile(t, filepath.Join(target, "schemas", "m.proto"), []byte("x\n"))
-			consumer := filepath.Join(filepath.Dir(target), "schema")
-			writeFile(t, filepath.Join(consumer, "m.proto"), []byte("syntax = \"proto3\";\n"))
+			consumer := filepath.Join(filepath.Dir(target), "web")
+			writeFile(t, filepath.Join(consumer, "app.mjs"), []byte("x\n"))
 			scopePath := filepath.Join(filepath.Dir(target), "scope.json")
 			writeFile(t, scopePath, fmt.Appendf(nil, `{"target": {"path": %q}, "consumers": [%s]}`, target, c.declared(consumer)))
 
 			printed := printLanguages(t, target, "--scope="+scopePath)
-			refusal := "the consumer " + consumer + " holds proto, and no analyzer of the run claims a language of it"
+			refusal := "the consumer " + consumer + " holds ts, and no analyzer of the run claims a language of it"
 			if printed.code != vocab.ExitUsage || strings.Count(printed.stderr, refusal) != 1 || printed.stdout != "" {
 				t.Errorf("print-languages = %d, stdout %q, stderr %q; want %d and one refusal %q", printed.code, printed.stdout, printed.stderr, vocab.ExitUsage, refusal)
 			}

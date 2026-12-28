@@ -86,18 +86,17 @@ func Check(fsys fs.FS) []error {
 // environment is what the fixture checks read from the Contract and the
 // expectation schema.
 type environment struct {
-	kindLanguages       map[string][]string
-	fixabilities        map[string][]string
-	targetKinds         []string
-	livenessRelations   []string
-	admittedDetails     []string
-	languages           []string
-	targetKindLanguages []string
-	settable            []string
-	classes             []string
-	exemptions          []string
-	exemptionLanguages  map[string][]string
-	symbolKinds         []string
+	kindLanguages      map[string][]string
+	fixabilities       map[string][]string
+	targetKinds        []string
+	livenessRelations  []string
+	admittedDetails    []string
+	languages          []string
+	settable           []string
+	classes            []string
+	exemptions         []string
+	exemptionLanguages map[string][]string
+	symbolKinds        []string
 }
 
 func checkEnvironment(fsys fs.FS) (*environment, error) {
@@ -118,9 +117,6 @@ func checkEnvironment(fsys fs.FS) (*environment, error) {
 	rows := vocab.LanguageRows()
 	for i := range rows {
 		env.languages = append(env.languages, string(rows[i].Language))
-		if rows[i].TakesTargetKind {
-			env.targetKindLanguages = append(env.targetKindLanguages, string(rows[i].Language))
-		}
 	}
 	env.contractVocabularies()
 	for name, set := range map[string][]string{"target_kind": env.targetKinds, "liveness_relation": env.livenessRelations, "details": env.admittedDetails} {
@@ -652,9 +648,9 @@ func checkVocabularies(doc *Expectation, env *environment) []error {
 	v := &vocabularyCheck{}
 	if per := doc.TargetKind.PerLanguage; per != nil {
 		for _, language := range slices.Sorted(maps.Keys(per)) {
-			v.value("fixture", "target_kind language", language, env.targetKindLanguages)
+			v.value("fixture", "target_kind language", language, env.languages)
 		}
-		for _, language := range env.targetKindLanguages {
+		for _, language := range env.languages {
 			v.value("fixture", "target_kind."+language, per[language], env.targetKinds)
 		}
 	} else {

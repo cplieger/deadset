@@ -362,7 +362,7 @@ func TestValidReference(t *testing.T) {
 		"go://example.com/app#!":              false,
 		"ts://@x/y/a.ts#f":                    true,
 		"ts://no-file#f":                      false,
-		"proto://pkg#Message":                 true,
+		"proto://pkg#Message":                 false,
 		"rust://crate#f":                      false,
 		"go:example.com/app#helper":           false,
 		"go://example.com/app#helper(unused)": true,

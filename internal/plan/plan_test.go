@@ -198,20 +198,13 @@ func TestMakeDropsAConsumerOfOnlyALanguageLeftOut(t *testing.T) {
 
 // A census every language of which the run left out plans a run of no
 // language: no source runs, every declared consumer is dropped and the target
-// is named "."; where the census then holds only a schema language, the plan
-// is its reader alone.
+// is named ".".
 func TestMakePlansNoLanguageWhereTheRunLeftOutEveryLanguageOfTheCensus(t *testing.T) {
 	t.Parallel()
 
 	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both"), Omitted: both, Providers: []config.Provider{goEntry, tsEntry}}, workspace())
 	if err != nil || len(got.Languages) != 0 || len(got.Sources) != 0 || got.Scope.Target.ID != "." || len(got.Scope.Consumers) != 0 || len(got.Dropped) != 3 {
 		t.Errorf("Make(every language left out) = %+v, %v, want no language, no source, the target named \".\" and every consumer dropped", got, err)
-	}
-	census := workspace()
-	census.languages["/w/app"] = []vocab.Language{vocab.TS, vocab.Proto}
-	got, err = plan.Make(&plan.Input{Scope: declared(), Omitted: []vocab.Language{vocab.TS}, Providers: []config.Provider{tsEntry}}, census)
-	if err != nil || !slices.Equal(got.Languages, []vocab.Language{vocab.Proto}) || len(got.Sources) != 1 || !got.Sources[0].InProcess {
-		t.Errorf("Make(ts left out beside proto) = %+v, %v, want proto alone, read by the in-process reader", got, err)
 	}
 }
 
@@ -318,37 +311,19 @@ func TestMakeRefuses(t *testing.T) {
 			names: []string{"providers.analyzers", `"go"`},
 		},
 		{
-			name: "configured-run-consumer-of-a-schema-language-out-of-scope", scope: declared("schema"), languages: []string{"go"},
-			edit:  func(t *tree) { t.languages["/w/schema"] = []vocab.Language{vocab.Proto} },
+			name: "configured-run-consumer-of-a-language-out-of-scope", scope: declared("web"), languages: []string{"go"},
+			edit:  func(t *tree) { t.languages["/w/web"] = []vocab.Language{vocab.TS} },
 			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"/w/schema holds proto", "no analyzer of the run claims"},
+			names: []string{"/w/web holds ts", "no analyzer of the run claims"},
 		},
 		{
-			name: "detected-run-consumer-of-a-schema-language-out-of-scope", scope: declared("schema"),
+			name: "detected-run-consumer-of-a-language-out-of-scope", scope: declared("web"),
 			edit: func(t *tree) {
 				t.languages["/w/app"] = []vocab.Language{vocab.Go}
-				t.languages["/w/schema"] = []vocab.Language{vocab.Proto}
+				t.languages["/w/web"] = []vocab.Language{vocab.TS}
 			},
 			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"the consumer /w/schema holds proto", "no analyzer of the run claims"},
-		},
-		{
-			name: "consumer-of-only-a-schema-language-in-scope", scope: declared("schema"), providers: []config.Provider{goEntry},
-			edit: func(t *tree) {
-				t.languages["/w/app"] = []vocab.Language{vocab.Go, vocab.Proto}
-				t.languages["/w/schema"] = []vocab.Language{vocab.Proto}
-			},
-			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"the consumer /w/schema holds proto", "no analyzer of the run claims"},
-		},
-		{
-			name: "consumer-of-languages-out-of-scope", scope: declared("schema"),
-			edit: func(t *tree) {
-				t.languages["/w/app"] = []vocab.Language{vocab.Go}
-				t.languages["/w/schema"] = []vocab.Language{vocab.TS, vocab.Proto}
-			},
-			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"the consumer /w/schema holds ts, proto", "no analyzer of the run claims"},
+			names: []string{"the consumer /w/web holds ts", "no analyzer of the run claims"},
 		},
 		{name: "consumer-absent", scope: declared("gone"), check: setupClass(vocab.SetupMissingConsumer), names: []string{"/w/gone", "cannot be read"}},
 		{name: "consumer-of-no-language", scope: declared("docs"), check: setupClass(vocab.SetupMissingConsumer), names: []string{"/w/docs", "no language"}},
@@ -406,80 +381,6 @@ func TestDiskReadsEveryRowsIdentitySource(t *testing.T) {
 		}
 		if _, _, err := (plan.Disk{}).Name(t.TempDir(), row.IdentitySource); err != nil {
 			t.Errorf("Disk.Name(%s's %+v) = %v, want a reader", row.Language, row.IdentitySource, err)
-		}
-	}
-}
-
-// A schema language in scope needs no provider entry: it is planned as the
-// in-process reader its row names, and every process analyzer is asked for
-// facts; with none in scope no analyzer is.
-func TestMakePlansTheInProcessReader(t *testing.T) {
-	t.Parallel()
-
-	for _, c := range []struct {
-		name       string
-		languages  []vocab.Language
-		configured []string
-		want       []string
-	}{
-		{name: "schema-only", languages: []vocab.Language{vocab.Proto}, want: []string{"deadset-proto"}},
-		{name: "go-and-proto", languages: []vocab.Language{vocab.Go, vocab.Proto}, want: []string{"deadset-go", "deadset-proto"}},
-		{name: "go-only", languages: []vocab.Language{vocab.Go}, want: []string{"deadset-go"}},
-		{name: "configured-proto", languages: []vocab.Language{vocab.Go}, configured: []string{"go", "proto"}, want: []string{"deadset-go", "deadset-proto"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-
-			tr := workspace()
-			tr.languages["/w/app"] = c.languages
-			got, err := plan.Make(&plan.Input{Scope: declared(), Languages: c.configured, Providers: []config.Provider{goEntry}}, tr)
-			if err != nil {
-				t.Fatalf("Make() = %v", err)
-			}
-			var names []string
-			for _, s := range got.Sources {
-				names = append(names, s.Entry.Name)
-				if s.InProcess != (s.Entry.Name == "deadset-proto") {
-					t.Errorf("source %s = in-process %t, want in-process only for the schema reader", s.Entry.Name, s.InProcess)
-				}
-			}
-			if !slices.Equal(names, c.want) {
-				t.Errorf("Make() plans %q, want %q", names, c.want)
-			}
-		})
-	}
-}
-
-// The reader reads the target alone: a consumer holding schema files beside
-// Go is handed to the Go analyzer, and the reader is handed no consumer.
-func TestMakeHandsTheReaderNoConsumer(t *testing.T) {
-	t.Parallel()
-
-	tr := workspace()
-	tr.languages["/w/app"] = []vocab.Language{vocab.Go, vocab.Proto}
-	tr.languages["/w/gp"] = []vocab.Language{vocab.Go, vocab.Proto}
-	got, err := plan.Make(&plan.Input{Scope: declared("gp", "go"), Providers: []config.Provider{goEntry}}, tr)
-	if err != nil {
-		t.Fatalf("Make() = %v", err)
-	}
-	if len(got.Dropped) != 0 || len(got.Scope.Consumers) != 2 || len(got.Sources) != 2 {
-		t.Fatalf("Make() = %+v, want both consumers kept and two sources", got)
-	}
-	for _, s := range got.Sources {
-		own := &got.Scope
-		if s.Scope != nil {
-			own = s.Scope
-		}
-		var handed []string
-		for _, m := range own.Consumers {
-			handed = append(handed, m.Path)
-		}
-		want := []string{"/w/gp", "/w/go"}
-		if s.InProcess {
-			want = nil
-		}
-		if !slices.Equal(handed, want) {
-			t.Errorf("source %s is handed %q, want %q", s.Entry.Name, handed, want)
 		}
 	}
 }

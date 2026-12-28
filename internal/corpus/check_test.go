@@ -894,8 +894,7 @@ func TestCorpusRowsNameASubjectKindEveryListedLanguageDeclares(t *testing.T) {
 		{name: "a_typescript_subject_in_a_two_language_fixture", kind: "class", languages: []string{"go", "ts"}, wantMsg: `"class", a subject only ts declares`},
 		{name: "a_subject_of_either_language_in_a_two_language_fixture", kind: "function", languages: []string{"go", "ts"}},
 		{name: "a_subject_both_languages_name_in_a_two_language_fixture", kind: "enum-member", languages: []string{"go", "ts"}},
-		{name: "a_go_and_proto_subject_in_a_two_language_fixture", kind: "field", languages: []string{"go", "ts"}, wantMsg: `"field", a subject only go and proto declare`},
-		{name: "a_proto_subject_in_a_proto_fixture", kind: "message", languages: []string{"proto"}},
+		{name: "a_field_in_a_two_language_fixture", kind: "field", languages: []string{"go", "ts"}, wantMsg: `"field", a subject only go declares`},
 	}
 	for _, tc := range planted {
 		t.Run("planted_"+tc.name, func(t *testing.T) {

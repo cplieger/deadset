@@ -10,7 +10,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/report"
-	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
 // target is what a report says was analyzed: the declared kind, the target's
@@ -99,11 +98,6 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 		return nil, err
 	}
 	notes = append(notes, f.unreadNotes()...)
-	unsupported, err := f.unsupportedNotes()
-	if err != nil {
-		return nil, err
-	}
-	notes = append(notes, unsupported...)
 	items := []graph.ReportItem{{Target: &graph.ReportTarget{Kind: target.Kind, Identity: target.Identity}}}
 	for _, c := range configurationsReported(f.Configurations) {
 		items = append(items, graph.ReportItem{Configuration: &c})
@@ -132,36 +126,6 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 		items = append(items, graph.ReportItem{Note: &notes[i]})
 	}
 	return items, nil
-}
-
-// bindingUnsupportedMessage is bindings.20's text of a binding-unsupported note.
-const bindingUnsupportedMessage = "the generator of this file is outside every supported version or option set, so no declaration of it binds"
-
-// unsupportedNotes is one binding-unsupported note per generated file any
-// configuration compiles whose generator row's cell is unsupported, once per
-// path. The host keeps them only where a schema language is analyzed.
-func (l *Loaded) unsupportedNotes() ([]report.Note, error) {
-	unsupported := map[string]bool{}
-	rows := vocab.GeneratorRows()
-	for i := range rows {
-		unsupported[rows[i].ID] = rows[i].Cell == "unsupported"
-	}
-	var out []report.Note
-	seen := map[string]bool{}
-	for i := range l.loads.Len() {
-		one, err := l.loads.At(i)
-		if err != nil {
-			return nil, err
-		}
-		generated := one.Facts.Generated()
-		for j := range generated {
-			if g := &generated[j]; unsupported[g.Generator] && !seen[g.Path] {
-				seen[g.Path] = true
-				out = append(out, report.Note{Kind: report.NoteKindBindingUnsupported, Path: g.Path, Message: bindingUnsupportedMessage})
-			}
-		}
-	}
-	return out, nil
 }
 
 // consumersFromRoot is every consumer the load answered, at its directory

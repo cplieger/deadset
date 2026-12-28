@@ -27,9 +27,6 @@ export interface FindingSymbol {
     | "type-member"
     | "interface-method"
     | "enum-member"
-    | "message"
-    | "service"
-    | "rpc"
     | "satisfaction-assertion"
     | "type-parameter"
     | "parameter"
@@ -104,7 +101,7 @@ export interface Details {
 export interface Finding {
   readonly code: string;
   readonly kind: string;
-  readonly language: "go" | "ts" | "proto";
+  readonly language: "go" | "ts";
   readonly position: Position;
   readonly symbol: FindingSymbol;
   readonly reachability_class: "certain" | "probable" | "possible";
@@ -126,7 +123,7 @@ export interface Finding {
 export interface Analyzer {
   readonly name: string;
   readonly version: string;
-  readonly languages: readonly ("go" | "ts" | "proto")[];
+  readonly languages: readonly ("go" | "ts")[];
 }
 
 /** The object at report.schema.json#/properties/target/properties/language_kinds. */
@@ -241,22 +238,16 @@ export interface TypeErrorSkipsEntry {
 /** The object at report.schema.json#/properties/notes/items. */
 export interface NotesEntry {
   readonly kind:
-    | "binding-unsupported"
     | "computed-load"
-    | "generation-config-unread"
     | "module-not-loaded"
     | "published-package"
-    | "schema-findings-withheld"
-    | "schema-unparsed"
-    | "unbound-schema"
     | "unlisted-command"
     | "unmapped-entry"
     | "unread-command"
     | "unread-entry"
-    | "unresolved-import"
     | "unresolved-specifier";
   readonly path: string;
-  readonly key?: "proto.import_paths" | "proto.plugins" | "roots.patterns" | "ts.entry_files";
+  readonly key?: "roots.patterns" | "ts.entry_files";
   readonly message: string;
 }
 
@@ -352,10 +343,7 @@ export const REPORT_SCHEMAS = {
         if: {
           required: ["analyzer"],
           properties: {
-            analyzer: {
-              required: ["languages"],
-              properties: { languages: { items: { enum: ["proto"] } } },
-            },
+            analyzer: { required: ["languages"], properties: { languages: { maxItems: 0 } } },
           },
         },
         then: {
@@ -383,7 +371,7 @@ export const REPORT_SCHEMAS = {
           languages: {
             type: "array",
             uniqueItems: true,
-            items: { type: "string", enum: ["go", "ts", "proto"] },
+            items: { type: "string", enum: ["go", "ts"] },
           },
         },
       },
@@ -645,30 +633,6 @@ export const REPORT_SCHEMAS = {
               then: { not: { required: ["key"] } },
             },
             {
-              if: { properties: { kind: { const: "unbound-schema" } } },
-              then: { required: ["key"] },
-            },
-            {
-              if: { properties: { kind: { const: "unresolved-import" } } },
-              then: { required: ["key"] },
-            },
-            {
-              if: { properties: { kind: { const: "generation-config-unread" } } },
-              then: { required: ["key"] },
-            },
-            {
-              if: { properties: { kind: { const: "binding-unsupported" } } },
-              then: { not: { required: ["key"] } },
-            },
-            {
-              if: { properties: { kind: { const: "schema-unparsed" } } },
-              then: { not: { required: ["key"] } },
-            },
-            {
-              if: { properties: { kind: { const: "schema-findings-withheld" } } },
-              then: { not: { required: ["key"] } },
-            },
-            {
               if: { properties: { kind: { const: "unread-command" } } },
               then: { not: { required: ["key"] } },
             },
@@ -689,19 +653,13 @@ export const REPORT_SCHEMAS = {
             kind: {
               type: "string",
               enum: [
-                "binding-unsupported",
                 "computed-load",
-                "generation-config-unread",
                 "module-not-loaded",
                 "published-package",
-                "schema-findings-withheld",
-                "schema-unparsed",
-                "unbound-schema",
                 "unlisted-command",
                 "unmapped-entry",
                 "unread-command",
                 "unread-entry",
-                "unresolved-import",
                 "unresolved-specifier",
               ],
             },
@@ -710,10 +668,7 @@ export const REPORT_SCHEMAS = {
               pattern:
                 "^(?:\\.|(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*)$",
             },
-            key: {
-              type: "string",
-              enum: ["proto.import_paths", "proto.plugins", "roots.patterns", "ts.entry_files"],
-            },
+            key: { type: "string", enum: ["roots.patterns", "ts.entry_files"] },
             message: { type: "string", minLength: 1, pattern: "^[^\\r\\n]+$" },
           },
         },
@@ -820,7 +775,7 @@ export const REPORT_SCHEMAS = {
     properties: {
       code: { type: "string", pattern: "^DS[0-9]{4}$" },
       kind: { type: "string", pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
-      language: { type: "string", enum: ["go", "ts", "proto"] },
+      language: { type: "string", enum: ["go", "ts"] },
       position: { $ref: "#/$defs/position" },
       symbol: {
         type: "object",
@@ -846,9 +801,6 @@ export const REPORT_SCHEMAS = {
               "type-member",
               "interface-method",
               "enum-member",
-              "message",
-              "service",
-              "rpc",
               "satisfaction-assertion",
               "type-parameter",
               "parameter",

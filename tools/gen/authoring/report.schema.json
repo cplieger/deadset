@@ -31,9 +31,7 @@
             "required": ["languages"],
             "properties": {
               "languages": {
-                "items": {
-                  "x-enum": "schema-languages"
-                }
+                "maxItems": 0
               }
             }
           }
@@ -109,7 +107,7 @@
       }
     },
     "target": {
-      "description": "What was analyzed, one target per report: its root, its identity and the kind the run gives each language it covers. A report whose analyzer.languages are all schema languages, rows of kind schema in contract/languages.json, or that names no language, carries neither kind nor language_kinds, because a schema language takes no target kind; every other report carries kind.",
+      "description": "What was analyzed, one target per report: its root, its identity and the kind the run gives each language it covers. A report that names no language carries neither kind nor language_kinds; every other report carries kind.",
       "type": "object",
       "additionalProperties": false,
       "required": ["root", "identity"],
@@ -140,7 +138,6 @@
           "additionalProperties": false,
           "minProperties": 2,
           "x-per-language": {
-            "when": "takes_target_kind",
             "optional": true,
             "member": {
               "description": "The kind of the target's {name} code.",
@@ -162,7 +159,7 @@
       }
     },
     "configurations": {
-      "description": "The build matrix the analysis ran, one entry per configuration, ordered by id compared bytewise. An entry takes one of two shapes, the shape of the thing that decides what the analyzed language builds: a platform, which is an operating system and an architecture with the build tags in effect, or a project, which is one compiler configuration file. An entry carries one shape or the other and never a member of both, so a reader tells the two apart by the members present. How the entries combine into one answer is grammar/analysis/matrix.md's: a symbol is reported only when it is dead in every entry, and each finding names the configurations in which it holds. A configuration the analysis derived and could not build is named by configurations_not_built rather than here, so this array is the matrix the analysis ran. A report of schema languages alone, or of no language, runs no build matrix and lists none; every other report lists at least one.",
+      "description": "The build matrix the analysis ran, one entry per configuration, ordered by id compared bytewise. An entry takes one of two shapes, the shape of the thing that decides what the analyzed language builds: a platform, which is an operating system and an architecture with the build tags in effect, or a project, which is one compiler configuration file. An entry carries one shape or the other and never a member of both, so a reader tells the two apart by the members present. How the entries combine into one answer is grammar/analysis/matrix.md's: a symbol is reported only when it is dead in every entry, and each finding names the configurations in which it holds. A configuration the analysis derived and could not build is named by configurations_not_built rather than here, so this array is the matrix the analysis ran. A report of no language runs no build matrix and lists none; every other report lists at least one.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -603,84 +600,6 @@
             "if": {
               "properties": {
                 "kind": {
-                  "const": "unbound-schema"
-                }
-              }
-            },
-            "then": {
-              "required": ["key"]
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "kind": {
-                  "const": "unresolved-import"
-                }
-              }
-            },
-            "then": {
-              "required": ["key"]
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "kind": {
-                  "const": "generation-config-unread"
-                }
-              }
-            },
-            "then": {
-              "required": ["key"]
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "kind": {
-                  "const": "binding-unsupported"
-                }
-              }
-            },
-            "then": {
-              "not": {
-                "required": ["key"]
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "kind": {
-                  "const": "schema-unparsed"
-                }
-              }
-            },
-            "then": {
-              "not": {
-                "required": ["key"]
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "kind": {
-                  "const": "schema-findings-withheld"
-                }
-              }
-            },
-            "then": {
-              "not": {
-                "required": ["key"]
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "kind": {
                   "const": "unread-command"
                 }
               }
@@ -736,9 +655,9 @@
         ],
         "properties": {
           "kind": {
-            "description": "What the note is about, from a closed set. computed-load: a TypeScript load by a computed path the analysis cannot resolve, which grammar/analysis/notes.md defines. module-not-loaded: a Go module below the target root that the run dropped because it does not load, or one the workspace listing the target lists outside it whose go.mod the go command reads and the analysis cannot, which grammar/analysis/notes.md defines. published-package: a package of an application that no other package of the target imports and that outside programs may import, which grammar/analysis/notes.md defines. unmapped-entry: a manifest entry that reads back to no source file of the target, which grammar/analysis/notes.md defines. binding-unsupported: a generated file whose generator row is unsupported, which grammar/analysis/bindings.md defines. generation-config-unread: a generation or module configuration outside the subset the schema reader reads, which grammar/analysis/schemas.md defines. schema-unparsed: a schema file that does not parse, link or validate, which grammar/analysis/schemas.md defines. schema-findings-withheld: a target holding a schema file not read cleanly, one that does not compile, holds an import or a name no import root or scope resolves, or is shadowed, so no schema declaration of it is reported unused, which grammar/analysis/schemas.md defines. unbound-schema: a schema file a declaration of which no analyzed language binds, which grammar/analysis/schemas.md defines. unlisted-command: a Go configuration whose toolchain refuses to list a command it builds, which grammar/analysis/notes.md defines. unresolved-import: an import of a schema file that names no file of the import roots, which grammar/analysis/schemas.md defines. unread-command: a package whose command strings name files the analysis holds without reading the commands, which grammar/analysis/notes.md defines. unread-entry: a directory or a file that the Go analysis cannot read, a pipe, a device, a socket or a go env file the run hides from the go command, or the directory of a package a load compiles that the run leaves out, which grammar/analysis/notes.md defines. unresolved-specifier: a relative module specifier of a JavaScript file that resolves to no file, which grammar/analysis/notes.md defines.",
+            "description": "What the note is about, from a closed set. computed-load: a TypeScript load by a computed path the analysis cannot resolve, which grammar/analysis/notes.md defines. module-not-loaded: a Go module below the target root that the run dropped because it does not load, or one the workspace listing the target lists outside it whose go.mod the go command reads and the analysis cannot, which grammar/analysis/notes.md defines. published-package: a package of an application that no other package of the target imports and that outside programs may import, which grammar/analysis/notes.md defines. unmapped-entry: a manifest entry that reads back to no source file of the target, which grammar/analysis/notes.md defines. unlisted-command: a Go configuration whose toolchain refuses to list a command it builds, which grammar/analysis/notes.md defines. unread-command: a package whose command strings name files the analysis holds without reading the commands, which grammar/analysis/notes.md defines. unread-entry: a directory or a file that the Go analysis cannot read, a pipe, a device, a socket or a go env file the run hides from the go command, or the directory of a package a load compiles that the run leaves out, which grammar/analysis/notes.md defines. unresolved-specifier: a relative module specifier of a JavaScript file that resolves to no file, which grammar/analysis/notes.md defines.",
             "type": "string",
-            "enum": ["binding-unsupported", "computed-load", "generation-config-unread", "module-not-loaded", "published-package", "schema-findings-withheld", "schema-unparsed", "unbound-schema", "unlisted-command", "unmapped-entry", "unread-command", "unread-entry", "unresolved-import", "unresolved-specifier"]
+            "enum": ["computed-load", "module-not-loaded", "published-package", "unlisted-command", "unmapped-entry", "unread-command", "unread-entry", "unresolved-specifier"]
           },
           "path": {
             "description": "The file or the directory the note is about, relative to the target root, in the path form: segments joined by /, none of them empty, . or .., so never absolute, with no leading ./ and no trailing /; no control character, U+0000 to U+001F or U+007F; every other character, a space, a backslash, which is no separator, a +, a $, a bracket, a parenthesis or one outside ASCII, written as it is; the target root itself is a single dot, so a note about the package at the root names it as .",
@@ -746,9 +665,9 @@
             "pattern": "^(?:\\.|(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+)(?:/(?:[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.[^/.\\x00-\\x1f\\x7f][^/\\x00-\\x1f\\x7f]*|\\.\\.[^/\\x00-\\x1f\\x7f]+))*)$"
           },
           "key": {
-            "description": "The configuration key that settles the note, as a dotted path of contract/config.schema.json: present on a published-package, an unmapped-entry, an unbound-schema, an unresolved-import and a generation-config-unread note, and absent on a computed-load, a module-not-loaded, a binding-unsupported, a schema-findings-withheld, a schema-unparsed, an unlisted-command, an unread-command, an unread-entry and an unresolved-specifier note, which no key settles.",
+            "description": "The configuration key that settles the note, as a dotted path of contract/config.schema.json: present on a published-package and an unmapped-entry note, and absent on a computed-load, a module-not-loaded, an unlisted-command, an unread-command, an unread-entry and an unresolved-specifier note, which no key settles.",
             "type": "string",
-            "enum": ["proto.import_paths", "proto.plugins", "roots.patterns", "ts.entry_files"]
+            "enum": ["roots.patterns", "ts.entry_files"]
           },
           "message": {
             "description": "The note in words, on one line and never empty, naming what the analysis could not tell and the key that tells it where one does.",
@@ -887,7 +806,7 @@
           "minimum": 0
         },
         "withheld": {
-          "description": "How many findings analysis.min_confidence withheld, per confidence: each finding this run does not report because its confidence is below the minimum, counted once at the confidence this run assigns it, so lowering the minimum to a level shows the findings counted at that level and every level above it. A finding a suppression would bind at that minimum is not counted, and neither is one whose severity is allow. Every count is 0 under the minimum possible. A schema finding a binding's cap lowers below the minimum is counted the same way, at the confidence the cap gives it (contract/grammar/boundary.md, Linking rules 4 and 5).",
+          "description": "How many findings analysis.min_confidence withheld, per confidence: each finding this run does not report because its confidence is below the minimum, counted once at the confidence this run assigns it, so lowering the minimum to a level shows the findings counted at that level and every level above it. A finding a suppression would bind at that minimum is not counted, and neither is one whose severity is allow. Every count is 0 under the minimum possible.",
           "type": "object",
           "additionalProperties": false,
           "required": [

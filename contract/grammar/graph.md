@@ -1,6 +1,6 @@
 # The graph
 
-Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members, and [`boundary.md`](boundary.md) states how fragments of different languages link.
+Every front end turns its language into fragments of one graph, and one reachability pass over the graph of every language in a run decides which declarations are live, which dead declarations are deleted together, and how confident each finding is. This page states what each record means. [`graph.schema.json`](../graph.schema.json) declares each record's members.
 
 ## Transfer
 
@@ -8,14 +8,13 @@ A front end's transfer is its fragments, then its coverage, then its `report` re
 
 A worker reads its request first: the host writes `request` records on the worker's standard input, the scope document's chunks then the worker's configuration's, each chunk numbered from 0 within its document and naming the document's total, then `end-request`, and closes standard input. The joined texts are the documents as the host would write them to files, run in the target root: a relative path of the scope document is read from the target root, and an empty scope document is the target root alone with no consumer. A worker that reads a chunk out of its numbering, a document without its chunks, or a record after `end-request` sends a `failure` record.
 
-A fragment is one package instance under one reading: a Go package as the go command resolved it, type-checked under one configuration; one JS module file within one project; one proto file. Two configurations share one fragment only when their whole reading is equal, which the fragment's `inputs` record states. A fragment is its `fragment` record, then its `names`, `inputs-part`, `node`, `edge`, `root`, `candidate`, `question`, `unread`, `mark` and `note` records, then a `complete` record whose counts equal the records received. The builder refuses, and the run fails naming the front end and the record:
+A fragment is one package instance under one reading: a Go package as the go command resolved it, type-checked under one configuration; one JS module file within one project. Two configurations share one fragment only when their whole reading is equal, which the fragment's `inputs` record states. A fragment is its `fragment` record, then its `names`, `inputs-part`, `node`, `edge`, `root`, `candidate`, `question`, `unread`, `mark` and `note` records, then a `complete` record whose counts equal the records received. The builder refuses, and the run fails naming the front end and the record:
 
 - a record after `complete`, or a fragment opened before the previous one is complete;
 - a key sent twice, or a fragment after coverage;
 - a `names` chunk that does not start at the number of strings received so far;
 - a string index outside the table, or a local id outside the fragment;
 - a node or candidate id out of the canonical order (Local ids);
-- a boundary endpoint with an unknown protocol, proto namespace or fallback scope, or with the role `edge-side`, which only the host writes ([`boundary.md`](boundary.md));
 - counts that differ from what arrived;
 - a candidate whose code has no row in Conditions, whose row is `host`, or whose condition is not that row's conjunction;
 - a remote endpoint naming a fragment the transfer does not hold, or a ref no node of that fragment carries, checked at `end`;
@@ -71,7 +70,15 @@ The tiers, strongest first, are `caller`, `exemption` and `mark`. The unmarked v
 
 ## Edges
 
-An edge's `kind` is `runtime` (a reference that executes), `requires` (a compile-time requirement: a method an interface needs, a type a signature names) or `together` (two declarations removed in one edit). `runtime` and `requires` edges propagate facts; a `together` edge propagates none and has no `use`. An edge fires when its source holds every fact in `when`, or any fact when `when` is empty, and gives its target each fact in `gives` at the weaker of the edge's tier and the tier at which the source holds the facts it fired on. A node that is not test code passes `test` along none of its edges, so `test` marks what test code names, not what that code reaches in turn. An edge with no `gives` gives the facts it fired on: the fact the source took when `when` is empty, else the facts of `when`, so an ordinary reference passes every fact on with one edge, but for `used`, which such an edge gives as `reached`: code the analysis does not see uses the source, and reaches what the source references as production code does. A `runtime` edge names its `use`: `call`, `read`, `write`, `type`, `assert`, `discard-result` or `other`. A `call` edge that reads some of its callee's results and drops the others names the dropped results' indexes in `discards`; a call that drops every result is `discard-result`. The pass counts the live in-edges of each node by use, production and test apart, and the conditions read those counts. An endpoint is a node of the fragment, a node of another fragment by its public ref, or a boundary identity with its role ([`boundary.md`](boundary.md)).
+An edge's `kind` is `runtime` (a reference that executes), `requires` (a compile-time requirement: a method an interface needs, a type a signature names) or `together` (two declarations removed in one edit). `runtime` and `requires` edges propagate facts; a `together` edge propagates none and has no `use`. An edge fires when its source holds every fact in `when`, or any fact when `when` is empty, and gives its target each fact in `gives` at the weaker of the edge's tier and the tier at which the source holds the facts it fired on. A node that is not test code passes `test` along none of its edges, so `test` marks what test code names, not what that code reaches in turn. An edge with no `gives` gives the facts it fired on: the fact the source took when `when` is empty, else the facts of `when`, so an ordinary reference passes every fact on with one edge, but for `used`, which such an edge gives as `reached`: code the analysis does not see uses the source, and reaches what the source references as production code does. A `runtime` edge names its `use`: `call`, `read`, `write`, `type`, `assert`, `discard-result` or `other`. A `call` edge that reads some of its callee's results and drops the others names the dropped results' indexes in `discards`; a call that drops every result is `discard-result`. The pass counts the live in-edges of each node by use, production and test apart, and the conditions read those counts. An endpoint is a node of the fragment, or a node of another fragment by its public ref.
+
+## Declared edges
+
+An entry of the edges file ([`edges.schema.json`](../edges.schema.json)) links the declarations its two public refs name, in whatever languages they are. The host makes the link after every fragment is read; no front end writes one.
+
+1. A live side holds every node of the other side at tier `exemption`, whichever side it is. Two dead sides hold nothing and fall together, in one component.
+2. A side is absent only when its language's front end read the package the ref names completely, in every applicable configuration, and no node carries the ref; then the edge is reported under DS9005 and the other side is held. A side whose package is unread, failed or out of scope never establishes absence, and the other side is held too.
+3. A dead side whose finding the publication minimum or a severity withholds reads as live for the other side.
 
 ## Roots
 
@@ -138,11 +145,6 @@ Each code of [`kinds.json`](../kinds.json) has one row. A front end's candidate 
 | DS1602 | `dead` |
 | DS1701 | `dead` |
 | DS1702 | `dead` |
-| DS1801 | `dead` |
-| DS1802 | `dead` |
-| DS1803 | `dead` |
-| DS1804 | `dead` |
-| DS1805 | `dead` |
 | DS9001 | host |
 | DS9002 | host |
 | DS9003 | host |

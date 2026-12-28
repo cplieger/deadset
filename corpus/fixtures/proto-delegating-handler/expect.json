@@ -1,9 +1,0 @@
-{
-  "name": "proto-delegating-handler",
-  "description": "A decorator holding the inner handler in a field of the server interface type calls it through that interface, a hand-written selection that reaches the method of every implementer of the interface method. Both are implementers: the decorator's method is dead, the inner method is dead with via naming the decorator's, and the request field only the inner method reads is live with via naming both.",
-  "rules": ["references-go.10"],
-  "languages": ["go"],
-  "target_kind": "application",
-  "min_confidence": "possible",
-  "expect": []
-}

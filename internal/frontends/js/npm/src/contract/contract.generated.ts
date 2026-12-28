@@ -6,13 +6,13 @@ export const SCHEMA_VERSION = "11.0.0";
 export const CODE_PREFIX = "DS";
 export const FAMILY_KEY_LENGTH = 4;
 
-export type Language = "go" | "ts" | "proto";
+export type Language = "go" | "ts";
 export type Severity = "allow" | "warn" | "deny";
 export type Confidence = "certain" | "probable" | "possible";
 export type Fixability = "deletable" | "narrowable" | "manual" | "none";
 export type Subject = "declaration" | "binding" | "part" | "file" | "dependency" | "record";
 export type Format = "text" | "json" | "github" | "sarif" | "template";
-export const LANGUAGES = ["go", "ts", "proto"] as const satisfies readonly Language[];
+export const LANGUAGES = ["go", "ts"] as const satisfies readonly Language[];
 export const SEVERITIES = ["allow", "warn", "deny"] as const satisfies readonly Severity[];
 export const CONFIDENCES = [
   "certain",
@@ -40,12 +40,6 @@ export const LANGUAGE_ROWS = {
     markers: ["tsconfig*.json", "jsconfig*.json"],
     skippedDirectories: ["node_modules", ".git"],
     skippedFiles: ["*.min.js", "*.min.cjs", "*.min.mjs"],
-  },
-  proto: {
-    analyzer: "deadset-proto",
-    markers: ["buf.yaml", "buf.work.yaml"],
-    skippedDirectories: ["__fixtures__", "fixtures", "node_modules", "testdata", "vendor", ".*"],
-    skippedFiles: [],
   },
 } as const satisfies Readonly<
   Partial<
@@ -319,7 +313,6 @@ export const KIND_ROWS = [
     overlap: {
       go: ["revive unused-parameter", "gopls unusedparams", "unparam"],
       ts: ["tsc --noUnusedParameters", "@typescript-eslint/no-unused-vars"],
-      proto: ["not applicable"],
     },
     fixed: false,
   },
@@ -337,7 +330,7 @@ export const KIND_ROWS = [
     defaultSeverity: "warn",
     maxClass: "certain",
     fixability: "deletable",
-    overlap: { go: ["revive unused-receiver"], ts: ["not applicable"], proto: ["not applicable"] },
+    overlap: { go: ["revive unused-receiver"], ts: ["not applicable"] },
     fixed: false,
   },
   {
@@ -354,7 +347,7 @@ export const KIND_ROWS = [
     defaultSeverity: "warn",
     maxClass: "certain",
     fixability: "manual",
-    overlap: { go: ["unparam"], ts: ["none known"], proto: ["not applicable"] },
+    overlap: { go: ["unparam"], ts: ["none known"] },
     fixed: false,
   },
   {
@@ -374,7 +367,6 @@ export const KIND_ROWS = [
     overlap: {
       go: ["ineffassign", "wastedassign", "staticcheck SA4006"],
       ts: ["eslint no-useless-assignment", "@typescript-eslint/no-unused-vars"],
-      proto: ["not applicable"],
     },
     fixed: false,
   },
@@ -393,7 +385,6 @@ export const KIND_ROWS = [
     overlap: {
       go: ["go vet unreachable"],
       ts: ["tsc allowUnreachableCode", "eslint no-unreachable"],
-      proto: ["not applicable"],
     },
     fixed: false,
   },
@@ -409,7 +400,7 @@ export const KIND_ROWS = [
     defaultSeverity: "deny",
     maxClass: "certain",
     fixability: "deletable",
-    overlap: { go: ["staticcheck SA4020"], ts: ["none known"], proto: ["not applicable"] },
+    overlap: { go: ["staticcheck SA4020"], ts: ["none known"] },
     fixed: false,
   },
   {
@@ -523,74 +514,9 @@ export const KIND_ROWS = [
     fixed: false,
   },
   {
-    code: "DS1801",
-    name: "unused-schema-type",
-    languages: ["proto"],
-    subject: "declaration",
-    holdsLive: false,
-    rule: "A schema message or enum that no binding in any analyzed language references, that no live schema declaration uses, and none of whose members is live.",
-    defaultEnabled: true,
-    defaultSeverity: "deny",
-    maxClass: "certain",
-    fixability: "deletable",
-    fixed: false,
-  },
-  {
-    code: "DS1802",
-    name: "unread-schema-field",
-    languages: ["proto"],
-    subject: "declaration",
-    holdsLive: false,
-    rule: "A schema field that no binding of it reads in any analyzed language: a field, a oneof member, a map field, a group field or an extension. A write is no read, because a field only written carries information no reader receives. Generated transport's encoding of it is no read, and a hand-code serializer's encoding is.",
-    defaultEnabled: true,
-    defaultSeverity: "deny",
-    maxClass: "certain",
-    fixability: "manual",
-    fixed: false,
-  },
-  {
-    code: "DS1803",
-    name: "unused-schema-enum-value",
-    languages: ["proto"],
-    subject: "declaration",
-    holdsLive: false,
-    rule: "A schema enum value that no binding names, of an enum whose name conversion no hand code reaches. A value that shares its number with another is never reported.",
-    defaultEnabled: true,
-    defaultSeverity: "deny",
-    maxClass: "certain",
-    fixability: "manual",
-    fixed: false,
-  },
-  {
-    code: "DS1804",
-    name: "unused-schema-service",
-    languages: ["proto"],
-    subject: "declaration",
-    holdsLive: false,
-    rule: "A schema service none of whose operations any client binding calls and none of whose service bindings hand code uses other than through a registration form. Its operations fall with it.",
-    defaultEnabled: true,
-    defaultSeverity: "deny",
-    maxClass: "certain",
-    fixability: "manual",
-    fixed: false,
-  },
-  {
-    code: "DS1805",
-    name: "uncalled-schema-operation",
-    languages: ["proto"],
-    subject: "declaration",
-    holdsLive: false,
-    rule: "A schema operation that no client binding in any analyzed language calls. Each hand-written method implementing it that nothing else keeps falls in this finding's component, under the code its own references select.",
-    defaultEnabled: true,
-    defaultSeverity: "warn",
-    maxClass: "certain",
-    fixability: "manual",
-    fixed: false,
-  },
-  {
     code: "DS9001",
     name: "suppression-without-reason",
-    languages: ["go", "ts", "proto"],
+    languages: ["go", "ts"],
     subject: "record",
     holdsLive: false,
     rule: "A suppression that carries no reason, in any of the three documents: an inline directive, an ignore-file entry or a baseline row. For the ignore file and the baseline, an entry or a row whose reason field is absent, empty or whitespace only is refused and reported rather than matched.",
@@ -604,7 +530,7 @@ export const KIND_ROWS = [
   {
     code: "DS9002",
     name: "unscoped-ignore-entry",
-    languages: ["go", "ts", "proto"],
+    languages: ["go", "ts"],
     subject: "record",
     holdsLive: false,
     rule: "An ignore-file entry or a baseline row that names a symbol and no file path. The entry is reported rather than matched, so a bare name cannot mask a match anywhere else in the project. The inline directive is scoped by its position and cannot be unscoped.",
@@ -618,7 +544,7 @@ export const KIND_ROWS = [
   {
     code: "DS9003",
     name: "stale-suppression",
-    languages: ["go", "ts", "proto"],
+    languages: ["go", "ts"],
     subject: "record",
     holdsLive: false,
     rule: "A suppression record that is stale, as grammar/suppression.md defines it, at either mechanism and in the baseline alike. The run exits with the findings code when at least one is reported. The kind is fixed on at deny: no flag, no severity setting and no per-mechanism exception reduces it below a finding, and a configuration naming this code under a severity key is an unimplemented key.",
@@ -632,7 +558,7 @@ export const KIND_ROWS = [
   {
     code: "DS9004",
     name: "unmatched-root",
-    languages: ["go", "ts", "proto"],
+    languages: ["go", "ts"],
     subject: "record",
     holdsLive: false,
     rule: "A configured root that matches no symbol, or a configured root pattern that matches no symbol. A root set nobody checks silently changes every result, so a stale one is a finding. The kind is fixed on at deny: no flag, no severity setting and no exception reduces it below a finding, and a configuration naming this code under a severity key is an unimplemented key.",
@@ -703,11 +629,6 @@ export const CODE = {
   fileNeverImported: "DS1602",
   unusedDependency: "DS1701",
   unusedModuleDirective: "DS1702",
-  unusedSchemaType: "DS1801",
-  unreadSchemaField: "DS1802",
-  unusedSchemaEnumValue: "DS1803",
-  unusedSchemaService: "DS1804",
-  uncalledSchemaOperation: "DS1805",
   suppressionWithoutReason: "DS9001",
   unscopedIgnoreEntry: "DS9002",
   staleSuppression: "DS9003",
@@ -730,7 +651,7 @@ export const FAMILIES = [
   { key: "DS15", name: "too-visible", title: "Too visible", status: "live" },
   { key: "DS16", name: "files", title: "Files", status: "live" },
   { key: "DS17", name: "dependencies", title: "Dependencies and module files", status: "live" },
-  { key: "DS18", name: "schemas", title: "Schemas", status: "live" },
+  { key: "DS18", name: "schemas", title: "Schemas", status: "retired" },
   { key: "DS90", name: "configuration", title: "deadset configuration", status: "live" },
 ] as const;
 
@@ -750,9 +671,6 @@ export const SYMBOL_SUBJECTS = {
   "type-member": "declaration",
   "interface-method": "declaration",
   "enum-member": "declaration",
-  message: "declaration",
-  service: "declaration",
-  rpc: "declaration",
   "satisfaction-assertion": "declaration",
   "type-parameter": "declaration",
   parameter: "part",
@@ -988,24 +906,6 @@ export const EXEMPTION_CLASSES = [
     confidence: "certain",
     retainsKinds: { ts: ["method", "class-member", "interface-method", "type-member"] },
     typescriptVisibility: { private: true, privateName: false },
-  },
-  {
-    class: "schema-option",
-    languages: ["proto"],
-    confidence: "certain",
-    retainsKinds: { proto: ["field", "message", "enum", "enum-member"] },
-  },
-  {
-    class: "schema-vendored",
-    languages: ["proto"],
-    confidence: "certain",
-    retainsKinds: { proto: ["message", "enum", "field", "enum-member", "service", "rpc"] },
-  },
-  {
-    class: "schema-default-value",
-    languages: ["proto"],
-    confidence: "certain",
-    retainsKinds: { proto: ["enum-member"] },
   },
 ] as const;
 
@@ -1284,144 +1184,7 @@ export const EVIDENCE = [
     languages: ["ts"],
     codes: ["DS1601", "DS1602"],
   },
-  {
-    evidence: "schema-operation-default",
-    rule: "schemas.10",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1804", "DS1805"],
-  },
-  {
-    evidence: "http-exposure",
-    rule: "schemas.11",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1801", "DS1802", "DS1803", "DS1804", "DS1805"],
-  },
-  {
-    evidence: "descriptor-exposure",
-    rule: "schemas.12",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1801", "DS1802", "DS1803", "DS1804", "DS1805"],
-  },
-  {
-    evidence: "persistence",
-    rule: "schemas.13",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1802", "DS1803"],
-  },
-  {
-    evidence: "explicit-json-name",
-    rule: "schemas.14",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1802", "DS1803"],
-  },
-  {
-    evidence: "generation-config-unknown",
-    rule: "schemas.15",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1801", "DS1802", "DS1803", "DS1804", "DS1805"],
-  },
-  {
-    evidence: "library-language",
-    rule: "schemas.16",
-    class: "possible",
-    languages: ["proto"],
-    codes: ["DS1801", "DS1802", "DS1803", "DS1804", "DS1805"],
-  },
 ] as const;
-
-/** The generators whose TypeScript output a generated file is matched against, in the document's order. */
-export const GENERATORS = [
-  {
-    id: "protoc-gen-es-2",
-    plugin: "protoc-gen-es",
-    header: "^// @generated by protoc-gen-es v2\\.",
-    versions: { min: "v2.10.0", max: "v2.16.0" },
-    cell: "exact",
-  },
-  {
-    id: "protoc-gen-es-2-fallback",
-    plugin: "protoc-gen-es",
-    header: "^// @generated by protoc-gen-es v2\\.",
-    cell: "fallback",
-  },
-  {
-    id: "protoc-gen-es-1",
-    plugin: "protoc-gen-es",
-    header: "^// @generated by protoc-gen-es v1\\.",
-    cell: "exact",
-  },
-  {
-    id: "protoc-gen-connect-es-1",
-    plugin: "protoc-gen-connect-es",
-    header: "^// @generated by protoc-gen-connect-es v1\\.",
-    cell: "exact",
-  },
-  {
-    id: "ts-proto-2-output-schema",
-    plugin: "ts-proto",
-    header: "^// Code generated by protoc-gen-ts_proto\\. DO NOT EDIT\\.$",
-    versions: { min: "v2.11.4", max: "v2.15.0" },
-    cell: "exact",
-  },
-  {
-    id: "ts-proto-2",
-    plugin: "ts-proto",
-    header: "^// Code generated by protoc-gen-ts_proto\\. DO NOT EDIT\\.$",
-    versions: { min: "v2.11.4", max: "v2.15.0" },
-    cell: "rpc-types-fallback",
-  },
-  {
-    id: "ts-proto-2-types",
-    plugin: "ts-proto",
-    header: "^// Code generated by protoc-gen-ts_proto\\. DO NOT EDIT\\.$",
-    versions: { min: "v2.11.4", max: "v2.15.0" },
-    cell: "fallback",
-  },
-  {
-    id: "ts-proto-2-fallback",
-    plugin: "ts-proto",
-    header: "^// Code generated by protoc-gen-ts_proto\\. DO NOT EDIT\\.$",
-    cell: "fallback",
-  },
-  {
-    id: "protoc-gen-js",
-    plugin: "protoc-gen-js",
-    header: "^// GENERATED CODE -- DO NOT EDIT!$",
-    cell: "fallback",
-  },
-  {
-    id: "protoc-gen-grpc-web",
-    plugin: "protoc-gen-grpc-web",
-    header: "^// Code generated by protoc-gen-grpc-web\\. DO NOT EDIT\\.$",
-    cell: "fallback",
-  },
-  {
-    id: "protobuf-ts",
-    plugin: "protobuf-ts",
-    header: "^// @generated by protobuf-ts ",
-    cell: "fallback",
-  },
-  { id: "ts-protoc-gen", plugin: "ts-protoc-gen", header: "^// package: ", cell: "fallback" },
-  {
-    id: "protoc-gen-es-unsupported",
-    plugin: "protoc-gen-es",
-    header: "^// @generated by protoc-gen-es v(?:0|[3-9]|[1-9][0-9]+)\\.",
-    cell: "unsupported",
-  },
-] as const satisfies readonly {
-  readonly id: string;
-  readonly plugin: string;
-  readonly header: string;
-  readonly runtimeImport?: string;
-  readonly versions?: { readonly min: string; readonly max: string };
-  readonly cell: string;
-}[];
 
 /** symbol-ref.md's unsafe set, one inclusive range of code points per row of its table. */
 export const UNSAFE_RANGES = [
@@ -1448,9 +1211,6 @@ export const FAILURE_CLASSES = {
   "no-program": "setup",
   "unreadable-configuration": "setup",
   "unreadable-document": "setup",
-  "missing-import-path": "setup",
-  "binding-undecodable": "setup",
-  "unsupported-language": "setup",
   "unwritten-output": "run",
   "unreportable-path": "run",
   "memory-exhausted": "run",

@@ -19,10 +19,9 @@ func (s *solved) sections() *report.Input {
 		Analyzer: report.Analyzer{Name: Product, Version: s.req.Version, Languages: s.languages()},
 		Target:   s.target(),
 	}
-	keepUnsupported := slices.Contains(s.languages(), vocab.Proto)
 	for _, g := range s.graphs {
 		for i := range g.reported {
-			add(in, &g.reported[i], keepUnsupported)
+			add(in, &g.reported[i])
 		}
 	}
 	in.Configurations = firstPerID(in.Configurations, func(c *report.Configuration) string { return c.ID })
@@ -32,10 +31,8 @@ func (s *solved) sections() *report.Input {
 	return in
 }
 
-// add files one run-section entry a front end stated under its section; a
-// binding-unsupported note only where keepUnsupported, a schema language
-// analyzed.
-func add(in *report.Input, item *graph.ReportItem, keepUnsupported bool) {
+// add files one run-section entry a front end stated under its section.
+func add(in *report.Input, item *graph.ReportItem) {
 	switch {
 	case item.Configuration != nil:
 		in.Configurations = append(in.Configurations, *item.Configuration)
@@ -51,8 +48,6 @@ func add(in *report.Input, item *graph.ReportItem, keepUnsupported bool) {
 		in.TestFileRules = append(in.TestFileRules, *item.TestFileRule)
 	case item.TypeErrorSkip != nil:
 		in.TypeErrorSkips = append(in.TypeErrorSkips, *item.TypeErrorSkip)
-	case item.Note != nil && item.Note.Kind == report.NoteKindBindingUnsupported && !keepUnsupported:
-		// bindings.20: the note is kept only where a schema language is analyzed.
 	case item.Note != nil:
 		in.Notes = append(in.Notes, *item.Note)
 	case item.Question != nil:
@@ -79,7 +74,7 @@ func (s *solved) target() report.Target {
 			if !identified {
 				t.Identity, identified = stated.Identity, true
 			}
-			if row, _ := vocab.LanguageRowOf(g.language); row.TakesTargetKind && stated.Kind != "" {
+			if stated.Kind != "" {
 				claimed[g.language] = stated.Kind
 			}
 		}
@@ -93,7 +88,7 @@ func (s *solved) target() report.Target {
 	}
 	if t.Identity == "" {
 		// languages.json names "." a target no identity source names: one
-		// the run loads in no language, or in a schema language alone.
+		// the run loads in no language.
 		t.Identity = "."
 	}
 	return t

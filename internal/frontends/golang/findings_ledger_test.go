@@ -194,7 +194,7 @@ func TestARecordNoFindingAboutAFunctionCanCarryIsStaleWhenATypeErrorSkipsIt(t *t
 	t.Parallel()
 	want := []string{
 		"DS9003 main.go:5", "DS9003 main.go:8", "DS9003 main.go:11", "DS9003 main.go:14",
-		"DS9003 main.go:17", "DS9003 main.go:20", "DS9003 main.go:23",
+		"DS9003 main.go:17", "DS9003 main.go:20",
 	}
 	if got := reportedAt(t, "findings-ledger/skip-record-other-subject.txtar"); !slices.Equal(got, want) {
 		t.Errorf("findings = %q, want %q", got, want)

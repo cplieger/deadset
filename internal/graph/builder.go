@@ -449,77 +449,11 @@ func (f *fragmentBuilder) facts(record string, facts []Fact) error {
 }
 
 func (f *fragmentBuilder) endpoint(e *Endpoint) error {
-	forms := 0
-	for _, set := range []bool{e.Node != nil, e.Remote != nil, e.Boundary != nil} {
-		if set {
-			forms++
-		}
+	if (e.Node != nil) == (e.Remote != nil) {
+		return f.b.refuse("edge", "an endpoint holds exactly one of node and remote")
 	}
-	if forms != 1 {
-		return f.b.refuse("edge", "an endpoint holds exactly one of node, remote and boundary")
-	}
-	switch {
-	case e.Remote != nil:
+	if e.Remote != nil {
 		return f.names("edge", "remote", e.Remote.Language, e.Remote.Package, e.Remote.Reading, e.Remote.Ref)
-	case e.Boundary != nil:
-		return f.boundary(e.Boundary)
-	}
-	return nil
-}
-
-// The protocols, proto namespaces, fallback scopes and binding caps of
-// contract/grammar/boundary.md.
-var (
-	protocols       = []Str{Text("proto"), Text("edge")}
-	protoNamespaces = []Str{Text("message"), Text("enum"), Text("field"), Text("value"), Text("service"), Text("rpc")}
-	fallbackScopes  = []Str{Text("all"), Text("types")}
-	capClasses      = []Str{Text("certain"), Text("probable"), Text("possible")}
-)
-
-func (f *fragmentBuilder) boundary(bd *Boundary) error {
-	switch {
-	case !slices.Contains(allRoles, bd.Role):
-		return f.b.refuse("edge", "unknown role %q", bd.Role)
-	case bd.Role == RoleEdgeSide:
-		return f.b.refuse("edge", "the host writes edge-side endpoints, never a front end")
-	case (bd.Role == RoleFallback) != (bd.Scope != nil):
-		return f.b.refuse("edge", "a fallback endpoint, and only one, names its scope")
-	case bd.Cap != nil && bd.Role != RoleBinds:
-		return f.b.refuse("edge", "only a binds endpoint names a cap")
-	}
-	if err := f.names("edge", "boundary", bd.Protocol, bd.Namespace, bd.Name, bd.File); err != nil {
-		return err
-	}
-	names := f.built.Names
-	protocol := names[bd.Protocol]
-	switch {
-	case !slices.Contains(protocols, protocol):
-		return f.b.refuse("edge", "unknown protocol %q", protocol.Value)
-	case protocol == Text("proto") && !slices.Contains(protoNamespaces, names[bd.Namespace]):
-		return f.b.refuse("edge", "unknown proto namespace %q", names[bd.Namespace].Value)
-	}
-	return f.boundaryOptions(bd)
-}
-
-// boundaryOptions checks a fallback endpoint's scope and a binds endpoint's
-// cap.
-func (f *fragmentBuilder) boundaryOptions(bd *Boundary) error {
-	names := f.built.Names
-	if bd.Scope != nil {
-		if err := f.name("edge", "scope", *bd.Scope); err != nil {
-			return err
-		}
-		if !slices.Contains(fallbackScopes, names[*bd.Scope]) {
-			return f.b.refuse("edge", "fallback scope %q is not all or types", names[*bd.Scope].Value)
-		}
-	}
-	if bd.Cap != nil {
-		if err := f.name("edge", "cap", *bd.Cap); err != nil {
-			return err
-		}
-		if !slices.Contains(capClasses, names[*bd.Cap]) {
-			return f.b.refuse("edge", "cap %q is not certain, probable or possible", names[*bd.Cap].Value)
-		}
 	}
 	return nil
 }
@@ -641,7 +575,6 @@ var conditions = map[string][]Predicate{
 	"DS1401": always, "DS1402": always, "DS1403": unusedResults, "DS1404": always, "DS1405": always, "DS1406": always,
 	"DS1501": noOutsideUse, "DS1502": noOutsideUse, "DS1503": noOutsideUse,
 	"DS1601": dead, "DS1602": dead, "DS1701": dead, "DS1702": dead,
-	"DS1801": dead, "DS1802": dead, "DS1803": dead, "DS1804": dead, "DS1805": dead,
 }
 
 // conditionShape is why a candidate's condition is not its code's conjunction,
@@ -973,11 +906,6 @@ func cloneNode(p *Node) Node {
 
 func cloneEndpoint(e Endpoint) Endpoint {
 	e.Node, e.Remote = clonePtr(e.Node), clonePtr(e.Remote)
-	if e.Boundary != nil {
-		e.Boundary = clonePtr(e.Boundary)
-		e.Boundary.Scope = clonePtr(e.Boundary.Scope)
-		e.Boundary.Cap = clonePtr(e.Boundary.Cap)
-	}
 	return e
 }
 

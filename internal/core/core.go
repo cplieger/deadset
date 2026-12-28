@@ -1,6 +1,6 @@
 // Package core is the one reachability pass over every front end's graph: it
 // folds each fragment into interned tables as the builder accepts it, links
-// the fragments by public ref and boundary identity, runs one worklist of
+// the fragments by public ref, runs one worklist of
 // typed facts, and decides each candidate's publication, deletion component
 // and confidence. contract/grammar/graph.md states what each record means.
 package core
@@ -100,28 +100,20 @@ type span struct {
 	line, endLine, column uint32
 }
 
-// endpoint is a remote node or a boundary identity; an edge names one by a
-// negative index, and a local node by its id.
+// endpoint is a remote node; an edge names one by a negative index, and a
+// local node by its id.
 type endpoint struct {
-	role      graph.Role
-	frag      int
-	language  int
-	pkg       int
-	reading   int
-	ref       int
-	protocol  int
-	namespace int
-	name      int
-	file      int
-	scope     int
-	cap       int
-	boundary  bool
+	frag     int
+	language int
+	pkg      int
+	reading  int
+	ref      int
 }
 
 type edge struct {
 	use  graph.Use
 	kind graph.EdgeKind
-	// role is the boundary role of a link the core makes itself: edge-side
+	// role is what a link the core makes itself is: edge-side
 	// for an edges-file entry's links, empty for every other.
 	role graph.Role
 	// discards is the result indexes a call's assignment gives the blank
@@ -313,7 +305,7 @@ func nodeFlags(n *graph.Node) uint8 {
 }
 
 // end is the index an edge keeps for e: a local node's id, or the negated
-// place of a remote or boundary endpoint in the core's endpoint table.
+// place of a remote endpoint in the core's endpoint table.
 func (fd *folding) end(e *graph.Endpoint) int {
 	c, names := fd.c, fd.names
 	switch {
@@ -322,16 +314,6 @@ func (fd *folding) end(e *graph.Endpoint) int {
 	case e.Remote != nil:
 		r := e.Remote
 		c.ends = append(c.ends, endpoint{frag: fd.fi, language: names[r.Language], pkg: names[r.Package], reading: names[r.Reading], ref: names[r.Ref]})
-	default:
-		bd := e.Boundary
-		ep := endpoint{frag: fd.fi, boundary: true, role: bd.Role, protocol: names[bd.Protocol], namespace: names[bd.Namespace], name: names[bd.Name], file: names[bd.File], scope: -1, cap: -1}
-		if bd.Scope != nil {
-			ep.scope = names[*bd.Scope]
-		}
-		if bd.Cap != nil {
-			ep.cap = names[*bd.Cap]
-		}
-		c.ends = append(c.ends, ep)
 	}
 	return -len(c.ends)
 }

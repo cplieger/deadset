@@ -14,9 +14,9 @@ import (
 const configSchemaPath = "contract/config.schema.json"
 
 // ownerVocabulary is the closed set of x-owner values the schema's description declares:
-// product, analyzer, analysis, orchestrator and the analyzer of each language contract/languages.json lists.
+// product, analyzer, orchestrator and the analyzer of each language contract/languages.json lists.
 func ownerVocabulary() []string {
-	owners := []string{"product", "analyzer", "analysis", "orchestrator"}
+	owners := []string{"product", "analyzer", "orchestrator"}
 	for _, language := range contractLanguages() {
 		owners = append(owners, language+"-analyzer")
 	}
@@ -194,8 +194,8 @@ func TestConfigSchema_TargetKindIsRequiredWithNoDefault(t *testing.T) {
 }
 
 // TestConfigSchema_TargetKindIsOneKindOrOnePerLanguage pins the two shapes of the target kind:
-// a string of the two kinds, and an object naming every language contract/languages.json marks
-// takes_target_kind, each member required and a kind, with no default anywhere, because a kind
+// a string of the two kinds, and an object naming every language contract/languages.json
+// lists, each member required and a kind, with no default anywhere, because a kind
 // is never defaulted.
 func TestConfigSchema_TargetKindIsOneKindOrOnePerLanguage(t *testing.T) {
 	kind := lookupKey(t, walkSchema(loadConfigSchema(t)), "target.kind")
@@ -213,19 +213,17 @@ func TestConfigSchema_TargetKindIsOneKindOrOnePerLanguage(t *testing.T) {
 	strictDecode(t, languagesPath, &registry)
 	var languages []string
 	for _, row := range registry.Languages {
-		if row.TakesTargetKind {
-			languages = append(languages, row.Language)
-		}
+		languages = append(languages, row.Language)
 	}
 	members, _ := perLanguage["properties"].(schemaNode)
 	if perLanguage["type"] != "object" || perLanguage["additionalProperties"] != false {
 		t.Errorf("schema[target.kind].oneOf[1] type = %v, additionalProperties = %v, want a closed object", perLanguage["type"], perLanguage["additionalProperties"])
 	}
 	if got := slices.Sorted(maps.Keys(members)); !slices.Equal(got, slices.Sorted(slices.Values(languages))) {
-		t.Errorf("schema[target.kind].oneOf[1] members = %q, want the languages that take a target kind, %q", got, languages)
+		t.Errorf("schema[target.kind].oneOf[1] members = %q, want the languages, %q", got, languages)
 	}
 	if got := stringSlice(perLanguage["required"]); !slices.Equal(got, languages) {
-		t.Errorf("schema[target.kind].oneOf[1].required = %q, want every language that takes a target kind, in the order contract/languages.json lists them, %q", got, languages)
+		t.Errorf("schema[target.kind].oneOf[1].required = %q, want every language, in the order contract/languages.json lists them, %q", got, languages)
 	}
 	for _, language := range languages {
 		member, _ := members[language].(schemaNode)

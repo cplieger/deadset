@@ -333,9 +333,6 @@ func (r *Result) cappedAt(k *cand, m int, class vocab.Class) vocab.Class {
 		}
 		class = lower(class, vocab.Class(c.str[cp.class].Value))
 	}
-	for _, cp := range r.boundCaps(m) {
-		class = lower(class, cp)
-	}
 	return class
 }
 

@@ -26,9 +26,6 @@ func dependency() int { return undefinedName }
 //deadset:ignore DS1004 -- kept for the loader
 func binding() int { return undefinedName }
 
-//deadset:ignore DS1801 -- kept for the loader
-func schema() int { return undefinedName }
-
 //deadset:ignore DS1005 -- kept for the loader
 func enumMember() int { return undefinedName }
 

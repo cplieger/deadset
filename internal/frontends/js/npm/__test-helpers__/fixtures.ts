@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The repository holding this package, at internal/frontends/js/npm below it. */
-export const REPOSITORY = resolve(ROOT, "..", "..", "..", "..");
+const REPOSITORY = resolve(ROOT, "..", "..", "..", "..");
 
 /** Where the repository keeps each tree a test names by the first part of its path. */
 const CANONICAL: Readonly<Record<string, string>> = {

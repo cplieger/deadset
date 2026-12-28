@@ -47,20 +47,14 @@ type NoteKind string
 
 // The values of NoteKind.
 const (
-	NoteKindBindingUnsupported     NoteKind = "binding-unsupported"
-	NoteKindComputedLoad           NoteKind = "computed-load"
-	NoteKindGenerationConfigUnread NoteKind = "generation-config-unread"
-	NoteKindModuleNotLoaded        NoteKind = "module-not-loaded"
-	NoteKindPublishedPackage       NoteKind = "published-package"
-	NoteKindSchemaFindingsWithheld NoteKind = "schema-findings-withheld"
-	NoteKindSchemaUnparsed         NoteKind = "schema-unparsed"
-	NoteKindUnboundSchema          NoteKind = "unbound-schema"
-	NoteKindUnlistedCommand        NoteKind = "unlisted-command"
-	NoteKindUnmappedEntry          NoteKind = "unmapped-entry"
-	NoteKindUnreadCommand          NoteKind = "unread-command"
-	NoteKindUnreadEntry            NoteKind = "unread-entry"
-	NoteKindUnresolvedImport       NoteKind = "unresolved-import"
-	NoteKindUnresolvedSpecifier    NoteKind = "unresolved-specifier"
+	NoteKindComputedLoad        NoteKind = "computed-load"
+	NoteKindModuleNotLoaded     NoteKind = "module-not-loaded"
+	NoteKindPublishedPackage    NoteKind = "published-package"
+	NoteKindUnlistedCommand     NoteKind = "unlisted-command"
+	NoteKindUnmappedEntry       NoteKind = "unmapped-entry"
+	NoteKindUnreadCommand       NoteKind = "unread-command"
+	NoteKindUnreadEntry         NoteKind = "unread-entry"
+	NoteKindUnresolvedSpecifier NoteKind = "unresolved-specifier"
 )
 
 // Analyzer is the object at report.schema.json#/properties/analyzer.

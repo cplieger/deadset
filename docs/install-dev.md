@@ -2,7 +2,7 @@
 
 The last published set stays the supported install until the next one: deadset v2.0.0-dev.59 with deadset-go v2.0.0-dev.79 and deadset-ts 8.0.0-dev.36.
 
-A dev tag that carries this page is one pair: the `deadset` host, which analyzes Go and Protocol Buffers itself, and the JavaScript and TypeScript worker `deadset-ts`, which the host starts for a JavaScript or TypeScript target. The host runs only a worker of its own build: at start the worker names its build, and a host paired with any other build ends the run with exit code 3 and `run failure: frontend-version`, naming both builds. Nothing publishes `@cplieger/deadset-ts` from this repository, so the worker of a dev tag is packed from the same tag.
+A dev tag that carries this page is one pair: the `deadset` host, which analyzes Go itself, and the JavaScript and TypeScript worker `deadset-ts`, which the host starts for a JavaScript or TypeScript target. The host runs only a worker of its own build: at start the worker names its build, and a host paired with any other build ends the run with exit code 3 and `run failure: frontend-version`, naming both builds. Nothing publishes `@cplieger/deadset-ts` from this repository, so the worker of a dev tag is packed from the same tag.
 
 ## Install
 

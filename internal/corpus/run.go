@@ -447,9 +447,6 @@ func configOf(expect *Expectation, manifest *Manifest, language string) ([]byte,
 	if len(expect.EntryFiles) > 0 {
 		section["entry_files"] = expect.EntryFiles
 	}
-	if len(expect.ImportPaths) > 0 {
-		section["import_paths"] = expect.ImportPaths
-	}
 	if len(expect.DisabledConventions) > 0 {
 		section["disabled_conventions"] = expect.DisabledConventions
 	}

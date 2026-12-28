@@ -177,13 +177,13 @@ func TestWithheld(t *testing.T) {
 // wildcard in it, reads every language.
 func TestRootedLanguages(t *testing.T) {
 	t.Parallel()
-	all := []vocab.Language{vocab.Go, vocab.TS, vocab.Proto}
+	all := []vocab.Language{vocab.Go, vocab.TS}
 	for _, c := range []struct {
 		patterns []string
 		want     []vocab.Language
 	}{
 		{patterns: []string{"go://example.com/m/internal/wirespec#*"}, want: []vocab.Language{vocab.Go}},
-		{patterns: []string{"ts://web#main", "proto://a.b.C"}, want: []vocab.Language{vocab.TS, vocab.Proto}},
+		{patterns: []string{"ts://web#main", "go://a.b#C"}, want: []vocab.Language{vocab.Go, vocab.TS}},
 		{patterns: []string{"*://x#y"}, want: all},
 		{patterns: nil},
 	} {

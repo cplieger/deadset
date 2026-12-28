@@ -107,7 +107,6 @@ type Expectation struct {
 	Notes                  []Note                           `json:"notes"`
 	ConventionsApplied     []Convention                     `json:"conventions_applied"`
 	EntryFiles             []string                         `json:"entry_files"`
-	ImportPaths            []string                         `json:"import_paths"`
 	DisabledConventions    []string                         `json:"disabled_conventions"`
 	DisabledExemptions     []DisabledExemption              `json:"disabled_exemptions"`
 	Expect                 []Row                            `json:"expect"`

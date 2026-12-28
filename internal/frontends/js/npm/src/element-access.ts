@@ -387,7 +387,7 @@ function literalName(type: Type): string | undefined {
  * literal names or there is none. Undefined where a constituent is neither, which reads no
  * member under the rule; `UNANSWERED` where the checker did not answer, read as every member.
  */
-export function admittedKeyNames(
+function admittedKeyNames(
   queries: Pick<Queries, "constituents" | "baseConstraintOf">,
   type: Type,
 ): Answer<ReadonlySet<string> | "every" | undefined> {

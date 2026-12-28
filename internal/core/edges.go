@@ -180,11 +180,10 @@ func (r *Result) targetUnread(l int) bool {
 	return false
 }
 
-// eligibility runs the rounds after the dials: a dead edges-file side,
-// implementer or declared RPC whose every published finding the dials
-// withhold reads as live for the other side, which is rooted at tier
-// exemption; the pass runs again until no endpoint changes. Each round adds
-// a root, so the rounds end within the number of endpoints.
+// eligibility runs the rounds after the dials: a dead edges-file side whose
+// every published finding the dials withhold reads as live for the other side,
+// which is rooted at tier exemption; the pass runs again until no side changes.
+// Each round adds a root, so the rounds end within the number of sides.
 func (r *Result) eligibility() {
 	if !r.c.publication {
 		return
@@ -203,7 +202,6 @@ func (r *Result) eligibility() {
 			}
 		}
 		r.eligibleEntries(withheld, give)
-		r.boundary.eligible(r, withheld, give)
 		if added == 0 {
 			return
 		}

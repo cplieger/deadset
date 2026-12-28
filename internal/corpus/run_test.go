@@ -1,6 +1,7 @@
 package corpus
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -281,18 +282,18 @@ func TestRunCasesHoldsEachRunToItsOutcome(t *testing.T) {
 func TestRunCasesHoldsTheOutputAndTheFilesTheRunWrites(t *testing.T) {
 	vectors := fstest.MapFS{
 		"vectors/cli/written/case.json": {Data: []byte(`{"description": "d", "products": ["p"], "argv": ["x", "--report=@OUT@/report.json", "--sarif=@OUT@/report.sarif"],
-			"expect": {"exit": 0, "report": "absent", "stdout_contains": ["a.proto:6:3: "], "files_contain": {"@OUT@/report.sarif": ["\"uri\": \"a.proto\""]}}}`)},
+			"expect": {"exit": 0, "report": "absent", "stdout_contains": ["a.go:6:3: "], "files_contain": {"@OUT@/report.sarif": ["\"uri\": \"a.go\""]}}}`)},
 		"vectors/cli/written/tree/a": {Data: []byte("a\n")},
 	}
 	for _, tc := range []struct {
 		name, script string
 		want         []string
 	}{
-		{name: "every member held", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${3#--sarif=}"`},
-		{name: "the line absent", script: `echo '"uri": "a.proto"' > "${3#--sarif=}"`, want: []string{`stdout "" holds no "a.proto:6:3: "`}},
-		{name: "the file absent", script: `echo 'a.proto:6:3: deny DS1802'`, want: []string{"no report.sarif"}},
+		{name: "every member held", script: `echo 'a.go:6:3: deny DS1002'; echo '"uri": "a.go"' > "${3#--sarif=}"`},
+		{name: "the line absent", script: `echo '"uri": "a.go"' > "${3#--sarif=}"`, want: []string{`stdout "" holds no "a.go:6:3: "`}},
+		{name: "the file absent", script: `echo 'a.go:6:3: deny DS1002'`, want: []string{"no report.sarif"}},
 		{
-			name: "the report written", script: `echo 'a.proto:6:3: deny DS1802'; echo '"uri": "a.proto"' > "${3#--sarif=}"; echo '{}' > "${2#--report=}"`,
+			name: "the report written", script: `echo 'a.go:6:3: deny DS1002'; echo '"uri": "a.go"' > "${3#--sarif=}"; echo '{}' > "${2#--report=}"`,
 			want: []string{"a report was written, want none"},
 		},
 	} {
@@ -631,20 +632,20 @@ func TestEveryCaseStubIsADocumentTheStubProgramReads(t *testing.T) {
 	}
 }
 
-// readerFixture is a one-language proto fixture whose note the published
-// reader example answers.
-func readerFixture() *Fixture {
-	manifest := `{"symbols": {"PingRequest": {"file": "target/proto/v1/service.proto", "line": 5}}}`
-	fixture := &Fixture{Name: "reader", Renderings: map[string]*Rendering{"proto": {Language: "proto", Files: map[string][]byte{
-		ManifestFile:                    []byte(manifest),
-		"target/proto/v1/service.proto": []byte(strings.Repeat("// line\n", 14)),
+// hostFixture is a one-language fixture whose note and retained row the host of
+// TestRunAnswersThroughTheHost answers.
+func hostFixture() *Fixture {
+	manifest := `{"symbols": {"PingRequest": {"file": "target/client/ping.go", "line": 5}}}`
+	fixture := &Fixture{Name: "hosted", Renderings: map[string]*Rendering{"go": {Language: "go", Files: map[string][]byte{
+		ManifestFile:            []byte(manifest),
+		"target/client/ping.go": []byte(strings.Repeat("// line\n", 14)),
 	}}}}
 	fixture.Expect = Expectation{
-		Name: "reader", Languages: []string{"proto"},
-		Notes:  []Note{{Kind: "unresolved-import", Path: "proto/v1/service.proto"}},
+		Name: "hosted", Languages: []string{"go"},
+		Notes:  []Note{{Kind: "published-package", Path: "client"}},
 		Expect: []Row{{Symbol: "PingRequest", Report: reportNone, RetainedBy: []string{"generated-file"}}},
 	}
-	if err := json.Unmarshal(fixture.Renderings["proto"].Files[ManifestFile], &fixture.Renderings["proto"].Manifest); err != nil {
+	if err := json.Unmarshal(fixture.Renderings["go"].Files[ManifestFile], &fixture.Renderings["go"].Manifest); err != nil {
 		panic(err)
 	}
 	return fixture
@@ -655,29 +656,30 @@ func readerFixture() *Fixture {
 // language, the report and the retained classes answer the rows, and a run
 // that ends without a report fails the fixture with what it printed.
 func TestRunAnswersThroughTheHost(t *testing.T) {
-	reportDoc, err := contracttest.Examples().ReadFile("examples/reports/proto-reader.json")
+	clean, err := contracttest.Examples().ReadFile("examples/reports/clean.json")
 	if err != nil {
 		t.Fatal(err)
 	}
+	reportDoc := bytes.Replace(clean, []byte(`"notes": []`), []byte(`"notes": [{"kind": "published-package", "path": "client", "key": "roots.patterns", "message": "m"}]`), 1)
 	var asked []*Invocation
-	answered := &Answered{Report: reportDoc, Retained: map[lineSite][]string{{File: "target/proto/v1/service.proto", Line: 5}: {"generated-file"}}}
+	answered := &Answered{Report: reportDoc, Retained: map[lineSite][]string{{File: "target/client/ping.go", Line: 5}: {"generated-file"}}}
 	host := func(_ context.Context, in *Invocation) *Answered {
 		asked = append(asked, in)
 		return answered
 	}
-	r := &runner{analyzer: Analyzer{Language: "proto", Host: host}, rows: map[string]bool{}}
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Pass {
+	r := &runner{analyzer: Analyzer{Language: "go", Host: host}, rows: map[string]bool{}}
+	if got := r.answerFixture(t.Context(), hostFixture()); got.Result != Pass {
 		t.Errorf("answerFixture(a host answering the fixture) = %+v, want a pass", got)
 	}
-	if len(asked) != 1 || asked[0].Language != "proto" || filepath.Base(asked[0].Config) != "deadset.json" || filepath.Base(asked[0].Target) != TargetDir || asked[0].Scope != "" {
-		t.Errorf("the host was asked %+v, want one proto invocation over the rendered target and its configuration", asked)
+	if len(asked) != 1 || asked[0].Language != "go" || filepath.Base(asked[0].Config) != "deadset.json" || filepath.Base(asked[0].Target) != TargetDir || asked[0].Scope != "" {
+		t.Errorf("the host was asked %+v, want one Go invocation over the rendered target and its configuration", asked)
 	}
 	answered = &Answered{Report: reportDoc, Retained: map[lineSite][]string{}}
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Fail {
+	if got := r.answerFixture(t.Context(), hostFixture()); got.Result != Fail {
 		t.Errorf("answerFixture(a host retaining nothing) = %+v, want the retained row failed", got)
 	}
 	answered = &Answered{Stderr: "setup failure: no-program: nothing here\n", Code: 3}
-	if got := r.answerFixture(t.Context(), readerFixture()); got.Result != Fail || !strings.Contains(got.Message, "exited 3: setup failure: no-program") {
+	if got := r.answerFixture(t.Context(), hostFixture()); got.Result != Fail || !strings.Contains(got.Message, "exited 3: setup failure: no-program") {
 		t.Errorf("answerFixture(a run ending without a report) = %+v, want a failure naming its exit and stderr", got)
 	}
 }

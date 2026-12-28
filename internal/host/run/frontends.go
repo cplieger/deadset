@@ -97,9 +97,8 @@ func noProgramOf(err error) *failure.Error {
 }
 
 // inputOf is what language's front end is handed under planned: the target
-// root, the scope document of the plan entry that claims it, its
-// configuration, and every language the plan's code front ends read, which
-// decides whether the schema front end reads a plugin's output.
+// root, the scope document of the plan entry that claims it, and its
+// configuration.
 func inputOf(req *Request, planned *plan.Plan, language vocab.Language) (*frontend.Input, error) {
 	entry := entryOf(planned, language)
 	if entry == nil {
@@ -113,16 +112,11 @@ func inputOf(req *Request, planned *plan.Plan, language vocab.Language) (*fronte
 	if err != nil {
 		return nil, err
 	}
-	var split []byte
-	if entry.InProcess {
-		split, err = req.Resolved.Read(language)
-	} else {
-		split, err = req.Resolved.Split(language)
-	}
+	split, err := req.Resolved.Split(language)
 	if err != nil {
 		return nil, err
 	}
-	return &frontend.Input{Root: planned.Scope.Target.Path, Scope: encoded, Config: split, Languages: analyzed(planned)}, nil
+	return &frontend.Input{Root: planned.Scope.Target.Path, Scope: encoded, Config: split}, nil
 }
 
 // entryOf is the plan entry that claims language.
@@ -133,18 +127,6 @@ func entryOf(planned *plan.Plan, language vocab.Language) *plan.Source {
 		}
 	}
 	return nil
-}
-
-// analyzed is every language the plan's code front ends read: every entry's
-// but the schema reader's.
-func analyzed(planned *plan.Plan) []vocab.Language {
-	var out []vocab.Language
-	for i := range planned.Sources {
-		if !planned.Sources[i].InProcess {
-			out = append(out, planned.Sources[i].Languages...)
-		}
-	}
-	return out
 }
 
 // narrow plans the run again without the languages a front end found no
@@ -173,7 +155,7 @@ func narrow(ctx context.Context, req *Request, in *plan.Input, census plan.Tree,
 		if err != nil {
 			return nil, nil, err
 		}
-		if bytes.Equal(again.Scope, g.input.Scope) && slices.Equal(again.Languages, g.input.Languages) {
+		if bytes.Equal(again.Scope, g.input.Scope) {
 			continue
 		}
 		// Not detected: this front end found a program before, so a

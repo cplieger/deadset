@@ -16,7 +16,7 @@
       "report": "none"
     },
     {
-      "symbol": "ProtoEntry",
+      "symbol": "RubyEntry",
       "report": "none"
     },
     {
@@ -24,7 +24,7 @@
       "report": "none"
     },
     {
-      "symbol": "ProtoRow",
+      "symbol": "RubyRow",
       "report": "none"
     }
   ]

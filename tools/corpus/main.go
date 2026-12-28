@@ -26,7 +26,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/corpus"
 	"github.com/cplieger/deadset/v2/internal/frontend"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang"
-	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 	"github.com/cplieger/go/filesafe"
 )
@@ -94,7 +93,7 @@ func runCorpus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		set.Usage()
 		return 2
 	}
-	fronts := []frontend.FrontEnd{golang.New(), schema.New()}
+	fronts := []frontend.FrontEnd{golang.New()}
 	if *worker != "" {
 		fronts = append(fronts, &frontend.Worker{Lang: vocab.TS, Command: *worker, Identity: *build})
 	}

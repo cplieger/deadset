@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,9 +10,6 @@ import (
 
 	"github.com/cplieger/deadset/v2/internal/contract"
 	"github.com/cplieger/deadset/v2/internal/corpus"
-	"github.com/cplieger/deadset/v2/internal/frontend"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang"
-	schema "github.com/cplieger/deadset/v2/internal/frontends/proto"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 	"golang.org/x/mod/modfile"
 )
@@ -126,27 +122,16 @@ func TestExplainGivesAWitnessItsReason(t *testing.T) {
 	}
 }
 
-// goAndProto runs the Go and proto front ends, in this process.
-func goAndProto(io.Writer) (*frontend.Registry, error) {
-	return frontend.NewRegistry(golang.New(), schema.New())
-}
-
-// A proto field is explained across the boundary, by the Go declaration
-// generated for it.
-func TestExplainFollowsThePathIntoAnotherLanguage(t *testing.T) {
+// A side of a declared edge whose other side was not read is explained by the
+// edge.
+func TestExplainNamesTheDeclaredEdge(t *testing.T) {
 	t.Parallel()
-	target, configPath, module := fixture(t, "proto-field-read-by-getter", "go")
-	got := explainWith(t, &command{frontEnds: goAndProto}, target, "--central="+configPath, "--languages=go,proto", "proto://v1#PingRequest.number")
-	if got.code != vocab.ExitClean {
-		t.Fatalf("exit %d; stderr %s", got.code, got.stderr)
-	}
-	want := "answer: live\ndeclaration: proto field at proto/v1/service.proto:8:3\n" +
-		"  configurations: proto\n  holds: reached at caller\n" +
-		"  step: reached at caller by schema, crossing declares, from v1.PingRequest.number\n" +
-		"  step: reached at caller by binding, crossing binds, from go://" + module + "/gen/v1#PingRequest.Number\n" +
-		"  step: reached at caller by reference, from go://" + module + "#main\n" +
-		"  seed: reached at caller by main\n"
-	if !strings.Contains(got.stdout, want) {
-		t.Errorf("stdout = %q, want the proto field held through its Go binding:\n%s", got.stdout, want)
+	dir := programAt(t, map[string]string{
+		"main.go":            "package main\n\nfunc main() {}\n\nfunc wire() {}\n",
+		"deadset-edges.json": `{"edges": {"wire/client": {"provides": "go://example.com/app#wire", "used_by": "ts://@example/app/client.ts#wire"}}}`,
+	})
+	got := explainWith(t, &command{}, dir, "go://example.com/app#wire")
+	if want := "seed: used at exemption by wire/client, crossing edge-side\n"; got.code != vocab.ExitClean || !strings.Contains(got.stdout, want) {
+		t.Errorf("exit %d, stdout %q, stderr %q, want the edge named: %q", got.code, got.stdout, got.stderr, want)
 	}
 }

@@ -235,28 +235,15 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a setting every analysis reads", func(t *testing.T) {
-		inputs := generatorInputs(t)
-		plant(t, inputs, "tools/gen/authoring/config.schema.json", `        "formats": {`,
-			`        "planted": { "description": "d", "type": "boolean", "default": false, "x-owner": "analysis" },
-        "formats": {`)
-		files, err := gen.Generate(inputs)
-		if err != nil {
-			t.Fatalf("gen.Generate(planted) = %v", err)
-		}
-		if got := settingsRowOf(t, files, "reporters.planted"); !slices.Equal(got.ReadBy, []string{"go", "ts", "proto"}) || !slices.Equal(got.Delivered, []string{"go", "ts"}) {
-			t.Errorf("reporters.planted read_by, delivered = %q, %q, want [go ts proto] read and only the process analyzers [go ts] delivered", got.ReadBy, got.Delivered)
-		}
-	})
-	t.Run("a language that takes a target kind", func(t *testing.T) {
+	t.Run("a language more", func(t *testing.T) {
 		inputs := generatorInputs(t)
 		plant(t, inputs, "contract/languages.json", `  "languages": [
 `, `  "languages": [
     {
-      "language": "py", "name": "Python", "kind": "analyzed", "scheme": "py", "runner": "process", "analyzer": "deadset-py",
+      "language": "py", "name": "Python", "scheme": "py", "analyzer": "deadset-py",
       "markers": ["pyproject.toml"], "extensions": [], "skipped_files": [],
       "skipped_directories": [], "identity_source": { "file": "pyproject.toml", "field": "name" },
-      "workspace_files": [], "takes_target_kind": true
+      "workspace_files": []
     },
 `)
 		files, err := gen.Generate(inputs)
@@ -287,22 +274,12 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 			"contract/census.schema.json": {
 				"/properties/analyzers/items/properties/languages/items/enum",
 				"/properties/languages/items/properties/language/enum",
-				"/properties/left_out/items/properties/language/enum",
 			},
 			"contract/finding.schema.json": {"/properties/language/enum"},
 			"contract/report.schema.json":  {"/properties/analyzer/properties/languages/items/enum"},
 			"corpus/expect.schema.json":    {"/properties/languages/items/enum", "/properties/target_kind/oneOf/1/required", "/properties/witnesses/items/properties/languages/items/enum"},
 		}
-		languages := []string{"py", "go", "ts", "proto"}
-		// A provider entry claims a process language and a target kind is taken by an
-		// analyzed language, so those lists hold the planted row and not proto.
-		narrowed := map[string][]string{
-			"/properties/analyzers/items/properties/languages/items/enum":                              {"py", "go", "ts"},
-			"/properties/providers/properties/analyzers/items/oneOf/0/properties/languages/items/enum": {"py", "go", "ts"},
-			"/properties/providers/properties/analyzers/items/oneOf/1/properties/languages/items/enum": {"py", "go", "ts"},
-			"/properties/target/properties/kind/oneOf/1/required":                                      {"py", "go", "ts"},
-			"/properties/target_kind/oneOf/1/required":                                                 {"py", "go", "ts"},
-		}
+		languages := []string{"py", "go", "ts"}
 		for _, path := range gen.Paths(files) {
 			if !strings.HasSuffix(path, ".schema.json") {
 				continue
@@ -312,12 +289,8 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 				t.Errorf("the published %s holds language lists at %q, want them at %q", path, got, want)
 			}
 			for pointer, got := range lists {
-				want, ok := narrowed[pointer]
-				if !ok {
-					want = languages
-				}
-				if !slices.Equal(got, want) {
-					t.Errorf("the published %s holds %q at %s, want %q", path, got, pointer, want)
+				if !slices.Equal(got, languages) {
+					t.Errorf("the published %s holds %q at %s, want %q", path, got, pointer, languages)
 				}
 			}
 			delete(wantLists, path)
@@ -451,7 +424,6 @@ func TestAPlantedConfigurationDefectFailsGeneration(t *testing.T) {
 		{name: "a section kept by the orchestrator", path: schema, old: `"x-owner": "go-analyzer",`, planted: `"x-owner": "go-analyzer", "x-delivered": false,`, want: "x-delivered on a section"},
 		{name: "an unknown value list", path: schema, old: `"x-enum": "severities"`, planted: `"x-enum": "planted"`, want: `x-enum "planted"`},
 		{name: "an added value the list holds", path: "tools/gen/authoring/report.schema.json", old: `"enum": ["mixed"]`, planted: `"enum": ["library"]`, want: `repeats "library"`},
-		{name: "a per-language column that is none", path: schema, old: `"when": "takes_target_kind"`, planted: `"when": "kind"`, want: `when "kind"`},
 		{name: "an option naming no setting", path: "contract/cli.json", old: `"setting": "reporters.sort"`, planted: `"setting": "reporters.sorts"`, want: `"reporters.sorts", which is no setting`},
 		{name: "a language column the registry lacks", path: "contract/languages.json", old: `"language": "go",`, planted: `"language": "go", "planted": true,`, want: `unknown field "planted"`},
 		{name: "an inline copy of no definition", path: "tools/gen/authoring/expect.schema.json", old: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/edge_identifier"`, planted: `"x-inline": "tools/gen/authoring/finding.schema.json#/$defs/planted"`, want: `x-inline "tools/gen/authoring/finding.schema.json#/$defs/planted" names no definition`},

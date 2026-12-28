@@ -284,7 +284,7 @@
       ]
     },
     "endpoint": {
-      "description": "One end of an edge: a node of this fragment, a node of another fragment by its public ref, or a boundary identity with its role.",
+      "description": "One end of an edge: a node of this fragment, or a node of another fragment by its public ref.",
       "oneOf": [
         {
           "description": "A node of this fragment.",
@@ -337,66 +337,6 @@
           },
           "required": [
             "remote"
-          ]
-        },
-        {
-          "description": "A boundary identity, as grammar/boundary.md defines it.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "boundary": {
-              "description": "The identity and the role of this endpoint.",
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "protocol": {
-                  "description": "proto or edge.",
-                  "$ref": "#/$defs/name"
-                },
-                "namespace": {
-                  "description": "The scheme's namespace.",
-                  "$ref": "#/$defs/name"
-                },
-                "name": {
-                  "description": "The canonical name.",
-                  "$ref": "#/$defs/name"
-                },
-                "file": {
-                  "description": "The schema file, for proto; the empty string otherwise.",
-                  "$ref": "#/$defs/name"
-                },
-                "role": {
-                  "description": "What the endpoint is to the identity. The host writes edge-side; a front end's transfer holding it is refused.",
-                  "enum": [
-                    "declares",
-                    "binds",
-                    "uses",
-                    "provides",
-                    "registers",
-                    "fallback",
-                    "edge-side"
-                  ]
-                },
-                "scope": {
-                  "description": "all or types; a fallback endpoint names it and no other endpoint does.",
-                  "$ref": "#/$defs/name"
-                },
-                "cap": {
-                  "description": "certain, probable or possible: the class a binds endpoint caps the declared proto node at; no other role names it.",
-                  "$ref": "#/$defs/name"
-                }
-              },
-              "required": [
-                "file",
-                "name",
-                "namespace",
-                "protocol",
-                "role"
-              ]
-            }
-          },
-          "required": [
-            "boundary"
           ]
         }
       ]

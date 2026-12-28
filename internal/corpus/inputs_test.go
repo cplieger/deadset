@@ -123,7 +123,7 @@ func inputsOf(t *testing.T, fixture *corpus.Fixture, language string, c inputCas
 	if c.edit != nil {
 		c.edit(t, filepath.Join(dir, "rendering", corpus.TargetDir), filepath.Join(dir, "deadset.json"))
 	}
-	e, err := emitRendered(t, dir, options, language, c.env, languagesOf(fixture))
+	e, err := emitRendered(t, dir, options, language, c.env)
 	if err != nil {
 		t.Fatal(err)
 	}

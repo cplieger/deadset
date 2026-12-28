@@ -37,9 +37,6 @@ const (
 	rowFilled        = "filled"
 	rowNameLiteral   = "name-literal"
 	generatedClass   = "generated-file"
-	reasonBinding    = "binding"
-	reasonSchemaRead = "schema-read"
-	protoProtocol    = "proto"
 	classObscured    = "obscured"
 	classLeftOut     = "left-out"
 	reasonTypeError  = "type-error"
@@ -160,9 +157,6 @@ type emission struct {
 	ids          map[inventory.SymbolID]int
 	tested       map[inventory.SymbolID][]string
 	supports     map[inventory.SymbolID][]string
-	bound        [][]facts.Binding
-	capped       []map[inventory.SymbolID]facts.Cap
-	reads        [][]facts.SchemaRead
 	unseenBy     []unseenCode
 	modules      []string
 	nconfig      int
@@ -270,9 +264,6 @@ func (e *emission) collect() error {
 		for i := range generated {
 			e.generated[generated[i].Path] = true
 		}
-		e.bound = append(e.bound, one.Facts.Bindings())
-		e.capped = append(e.capped, one.Facts.Caps())
-		e.reads = append(e.reads, one.Facts.SchemaReads())
 		e.unseenBy = append(e.unseenBy, unseenOf(one.Result, scope.RootOf(e.f.Root)))
 	}
 	m := e.m
@@ -291,12 +282,10 @@ func (e *emission) collect() error {
 		e.number(fo)
 	}
 	e.references()
-	e.schemaReads()
 	e.rootsOf()
 	e.exemptions()
 	e.capsOf()
 	e.marksOf()
-	e.bindings()
 	e.unreadOf()
 	e.testedBy()
 	e.typeErrors()
@@ -624,10 +613,6 @@ func edgeKey(ed *graph.Edge) string {
 		if p.Node != nil {
 			return "n" + strconv.Itoa(int(*p.Node))
 		}
-		if bd := p.Boundary; bd != nil {
-			return "b" + string(bd.Role) + "/" + strconv.Itoa(int(bd.Namespace)) + "/" + strconv.Itoa(int(bd.Name)) + "/" + strconv.Itoa(int(bd.File)) +
-				"/" + optName(bd.Scope) + "/" + optName(bd.Cap)
-		}
 		r := p.Remote
 		return "r" + strconv.Itoa(int(r.Package)) + "/" + strconv.Itoa(int(r.Reading)) + "/" + strconv.Itoa(int(r.Ref))
 	}
@@ -636,13 +621,6 @@ func edgeKey(ed *graph.Edge) string {
 		site = strconv.Itoa(int(ed.Site.Path)) + ":" + strconv.Itoa(int(ed.Site.Line)) + ":" + strconv.Itoa(int(ed.Site.Column))
 	}
 	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test) + fmt.Sprint(ed.Discards)
-}
-
-func optName(n *graph.Name) string {
-	if n == nil {
-		return "-"
-	}
-	return strconv.Itoa(int(*n))
 }
 
 // siteOf is a position as a site of fo, or nil where it names no line.
@@ -669,31 +647,6 @@ func (e *emission) references() {
 			if from != nil && to != nil {
 				from.add(&graph.Edge{From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: from.names.of(reasonUncalled)})
 			}
-		}
-	}
-}
-
-// schemaReads writes each read a hand-written serializer call, enum name
-// conversion or oneof read telling no member apart makes without naming the
-// declaration it reads (bindings.14, bindings.15): an edge from the
-// production declaration holding the call, or a root where a loaded
-// consumer's production code makes it. A test file's read holds nothing.
-func (e *emission) schemaReads() {
-	for c := range min(len(e.reads), e.nconfig) {
-		for _, r := range e.reads[c] {
-			to, ti := e.at(r.To, c)
-			if to == nil {
-				continue
-			}
-			if r.From == "" {
-				to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierCaller, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactReached}, Reason: to.names.of(reasonConsumer)})
-				continue
-			}
-			from, fi := e.at(r.From, c)
-			if from == nil || e.m.Symbols[fi].InTestFile {
-				continue
-			}
-			from.add(&graph.Edge{From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseRead, Tier: graph.TierCaller, Reason: from.names.of(reasonSchemaRead)})
 		}
 	}
 }
@@ -792,9 +745,7 @@ func (e *emission) rootOf(kind roots.RootKind, s *inventory.Symbol, fo *fragOut,
 
 // exemptions writes every exemption under each configuration its symbol
 // exists in: a root at tier exemption, or an edge from each holder, and a
-// test file's evidence as test code's. Evidence a generated file of the
-// target writes about a generated declaration gives only generated, which binds
-// no boundary (bindings.11). A holder with co-holders is an edge
+// test file's evidence as test code's. A holder with co-holders is an edge
 // from each, which holds at least what the gate on all of them held. A
 // satisfaction assertion DS1203 judges takes none: its targets are rooted
 // in its place.
@@ -816,7 +767,7 @@ func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 	switch {
 	case evidence:
 		give = graph.FactTest
-	case x.Class == generatedClass, x.Build == load.TargetBuild && e.generated[x.File] && e.generated[e.m.Symbols[i].File]:
+	case x.Class == generatedClass:
 		give = graph.FactGenerated
 	}
 	for _, c := range e.configs(&e.m.Symbols[i]) {
@@ -1376,113 +1327,6 @@ func compareStr(a, b graph.Str) int {
 		return 1
 	}
 	return 0
-}
-
-// bindings writes each binding identity a configuration's generated files
-// publish (contract/grammar/boundary.md): binds from each generated
-// declaration, capped where the target is a library or the binding's row
-// states a cap, fallback from each fallback generated file, registers from
-// each registration function, and provides to each hand-written method that
-// answers a served RPC.
-func (e *emission) bindings() {
-	files := map[string]inventory.SymbolID{}
-	for i := range e.m.Symbols {
-		if s := &e.m.Symbols[i]; s.Kind == inventory.KindFile {
-			files[s.File] = s.ID
-		}
-	}
-	served := map[inventory.SymbolID][]facts.Binding{}
-	for _, list := range e.bound {
-		for _, b := range list {
-			if b.Role == facts.Served && !slices.Contains(served[b.Symbol], b) {
-				served[b.Symbol] = append(served[b.Symbol], b)
-			}
-		}
-	}
-	implementers := e.f.implementers(served, e.generated)
-	library := e.f.req.Config.Target.Kind == report.TargetKindLibrary
-	for c, list := range e.bound {
-		for i := range list {
-			e.binding(&list[i], c, files, implementers[list[i].Symbol], library)
-		}
-	}
-}
-
-// binding writes one binding identity b of configuration c.
-func (e *emission) binding(b *facts.Binding, c int, files map[string]inventory.SymbolID, implementers []inventory.SymbolID, library bool) {
-	switch b.Role {
-	case facts.Served:
-		for _, m := range implementers {
-			e.provides(b, m, c)
-		}
-	case facts.Fallback:
-		e.bindsFrom(files[b.GeneratedFile], c, func(fo *fragOut) *graph.Boundary {
-			all := fo.names.of("all")
-			return &graph.Boundary{
-				Role: graph.RoleFallback, Scope: &all, Protocol: fo.names.of(protoProtocol),
-				Namespace: fo.names.of("message"), Name: fo.names.of(""), File: fo.names.of(b.SchemaFile),
-			}
-		})
-	case facts.Registration:
-		e.bindsFrom(b.Symbol, c, func(fo *fragOut) *graph.Boundary { return identityOf(fo, graph.RoleRegisters, b) })
-	default:
-		e.bindsFrom(b.Symbol, c, func(fo *fragOut) *graph.Boundary {
-			bd := identityOf(fo, graph.RoleBinds, b)
-			if library || e.capped[c][b.Symbol] != 0 {
-				capped := fo.names.of(string(vocab.Possible))
-				bd.Cap = &capped
-			}
-			return bd
-		})
-	}
-}
-
-// bindsFrom writes an edge from declaration id under configuration c to the
-// boundary endpoint of its fragment.
-func (e *emission) bindsFrom(id inventory.SymbolID, c int, endpoint func(*fragOut) *graph.Boundary) {
-	from, fi := e.at(id, c)
-	if from == nil {
-		return
-	}
-	from.add(&graph.Edge{
-		From: graph.Local(from.local[fi]), To: graph.Endpoint{Boundary: endpoint(from)},
-		Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: from.names.of(reasonBinding),
-	})
-}
-
-// provides writes the edge from a served RPC's identity to the hand-written
-// method m that answers it, under configuration c.
-func (e *emission) provides(b *facts.Binding, m inventory.SymbolID, c int) {
-	to, ti := e.at(m, c)
-	if to == nil {
-		return
-	}
-	to.add(&graph.Edge{
-		From: graph.Endpoint{Boundary: identityOf(to, graph.RoleProvides, b)}, To: graph.Local(to.local[ti]),
-		Kind: graph.EdgeRuntime, Use: graph.UseOther, Tier: graph.TierCaller, Reason: to.names.of(reasonBinding),
-	})
-}
-
-// identityOf is binding b's proto identity in role, named in fo.
-func identityOf(fo *fragOut, role graph.Role, b *facts.Binding) *graph.Boundary {
-	return &graph.Boundary{
-		Role: role, Protocol: fo.names.of(protoProtocol), Namespace: fo.names.of(b.Namespace),
-		Name: fo.names.of(protoName(b.Namespace, b.Schema)), File: fo.names.of(b.SchemaFile),
-	}
-}
-
-// protoName is the proto full name a proto:// reference of namespace ns
-// spells: the package and the fragment, and pkg.Svc/Method for an RPC.
-func protoName(ns, ref string) string {
-	_, ref, _ = strings.Cut(ref, "://")
-	pkg, fragment, _ := strings.Cut(ref, "#")
-	if i := strings.LastIndexByte(fragment, '.'); ns == "rpc" && i >= 0 {
-		fragment = fragment[:i] + "/" + fragment[i+1:]
-	}
-	if pkg == "." {
-		return fragment
-	}
-	return pkg + "." + fragment
 }
 
 // artifactsPackage keys the fragment of the module-file artifacts: no import

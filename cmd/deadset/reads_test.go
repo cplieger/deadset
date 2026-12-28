@@ -40,7 +40,7 @@ func TestNoReadOfTheTargetIsUnlimited(t *testing.T) {
 				return err
 			}
 			if d.IsDir() {
-				if slices.Contains([]string{"testdata", "testsupport", "npm", "corpus", "protocorpus"}, d.Name()) {
+				if slices.Contains([]string{"testdata", "testsupport", "npm", "corpus"}, d.Name()) {
 					return filepath.SkipDir
 				}
 				return nil

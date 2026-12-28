@@ -29,7 +29,7 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | `analysis.template_delimiters` | `{{` and `}}` | The action delimiters those templates use, as `left` and `right` |
 | `consumers.complete` | `false` | Declares that the scope document lists every consumer of a library's published API |
 | `roots.patterns` | `[]` | Symbol references as findings spell them, path segments percent-encoded, or patterns over them, kept live without a reference. An entry that matches nothing is `DS9004` and fails the run |
-| `severity` | `{}` | A severity per code (`DS1501`) or family (`DS18`): `allow`, `warn` or `deny` |
+| `severity` | `{}` | A severity per code (`DS1501`) or family (`DS15`): `allow`, `warn` or `deny` |
 | `exemptions.disabled` | `[]` | Exemption classes switched off, to test whether one hides a defect |
 | `reporters.formats` | `["text"]` | The renderings `analyze` writes beside the report |
 | `reporters.sort` | `position` | `position` for path, line and column order, or `size` for deletable lines |
@@ -44,7 +44,7 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | `ts.lifecycle_contracts` | `[]` | Per framework, the decorators, calls or base classes that make a component, and the members the framework calls |
 | `ts.serializers` | `[]` | Declarations whose call reads its arguments' data members by name, such as a schema validator's `parse` |
 
-`analysis.languages`, `providers`, `go` and `proto` are accepted without being checked, and `print-config` leaves them out. The [deadset](https://github.com/cplieger/deadset) command, the Go analyzer and deadset's Protocol Buffers reader read and check them.
+`analysis.languages`, `providers` and `go` are accepted without being checked, and `print-config` leaves them out. The [deadset](https://github.com/cplieger/deadset) command and the Go analyzer read and check them.
 
 The Contract's [configuration schema](https://github.com/cplieger/deadset-spec) defines every key in full.
 

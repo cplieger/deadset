@@ -170,13 +170,6 @@
       "violates": "the note's kind is outside the closed set of notes the report carries"
     },
     {
-      "file": "report-schema-language-with-kind.json",
-      "schema": "contract/report.schema.json",
-      "constraint": "not",
-      "instance_path": "/target",
-      "violates": "a report of schema languages alone states a target kind, which only a language that takes one states"
-    },
-    {
       "file": "report-type-error-skip-line-zero.json",
       "schema": "contract/report.schema.json",
       "constraint": "minimum",

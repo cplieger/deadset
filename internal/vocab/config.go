@@ -110,14 +110,11 @@ type LanguageRow struct {
 	IdentitySource     IdentitySource
 	Language           Language
 	Name               string
-	Runner             string
-	Analyzer           string
 	Markers            []string
 	Extensions         []string
 	SkippedFiles       []string
 	SkippedDirectories []string
 	WorkspaceFiles     []string
-	TakesTargetKind    bool
 }
 
 func (l *LanguageRow) clone() LanguageRow {
@@ -151,10 +148,6 @@ func LanguageRowOf(language Language) (LanguageRow, bool) {
 	return LanguageRow{}, false
 }
 
-// InProcess reports whether the orchestrator reads the language itself, its
-// runner in-process, rather than an analyzer process a provider entry names.
-func (l *LanguageRow) InProcess() bool { return l.Runner == "in-process" }
-
 // Skips reports whether the language's discovery leaves a directory of that
 // name unread.
 func (l *LanguageRow) Skips(dir string) bool { return matchesAny(l.SkippedDirectories, dir) }
@@ -177,39 +170,6 @@ func matchesAny(patterns []string, name string) bool {
 		return err == nil && matched
 	})
 }
-
-// GeneratorRow is one generator of contract/generators.json. VersionMin and
-// VersionMax are empty where the row names no bound. Registration is the names of
-// a service's generated registration functions, "<Svc>" standing for the
-// service's name.
-type GeneratorRow struct {
-	ID            string
-	Plugin        string
-	Language      Language
-	Header        string
-	RuntimeImport string
-	Cell          string
-	VersionMin    string
-	VersionMax    string
-	Registration  []string
-}
-
-// GeneratorRows returns every generator row in document order, the order a
-// generated file is matched in.
-func GeneratorRows() []GeneratorRow {
-	held := slices.Clone(generatorRows)
-	for i := range held {
-		held[i].Registration = slices.Clone(held[i].Registration)
-	}
-	return held
-}
-
-// ProtoPlugins returns every name proto.plugins admits.
-func ProtoPlugins() []string { return slices.Clone(protoPlugins) }
-
-// HTTPExposurePlugins returns the plugins whose presence in a generation
-// configuration exposes a service over HTTP.
-func HTTPExposurePlugins() []string { return slices.Clone(httpExposurePlugins) }
 
 // ReadsRoot reports whether the analysis of languages reads the configured root
 // string root, as symbol-ref.md's pattern rule states: one whose text before

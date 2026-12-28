@@ -53,11 +53,10 @@
           "x-enum": "target-kinds"
         },
         {
-          "description": "The kind of each language contract/languages.json marks takes_target_kind, every member required.",
+          "description": "The kind of each language contract/languages.json lists, every member required.",
           "type": "object",
           "additionalProperties": false,
           "x-per-language": {
-            "when": "takes_target_kind",
             "member": { "description": "The kind of the target's {name} code.", "type": "string", "x-enum": "target-kinds" }
           }
         }
@@ -190,7 +189,6 @@
         "minLength": 1
       }
     },
-    "import_paths": {"description": "The import roots the runner writes as the language section's import_paths key, each relative to the target root, so a fixture can name a root the rendering does not hold. The member is optional and never empty.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
     "disabled_exemptions": {
       "description": "The exemption classes the runner sets in exemptions.disabled before analysing this fixture, each with the reason the fixture switches it off, so a fixture can isolate the rule it pins from a class that would otherwise retain its subject. A runner leaves the key at its default where the member is absent. A disabled class retains nothing, so a fixture never names a class one of its expectations' retained_by names. It is the fixture's declaration rather than any expectation's, for the reason closed_world states. The member is optional and never empty.",
       "type": "array",
@@ -251,7 +249,7 @@
           "kind": {
             "description": "The note's kind, drawn from the kind enumeration of a notes entry in contract/report.schema.json.",
             "type": "string",
-            "enum": ["binding-unsupported", "computed-load", "generation-config-unread", "module-not-loaded", "published-package", "schema-findings-withheld", "schema-unparsed", "unbound-schema", "unlisted-command", "unmapped-entry", "unread-command", "unread-entry", "unresolved-import", "unresolved-specifier"]
+            "enum": ["computed-load", "module-not-loaded", "published-package", "unlisted-command", "unmapped-entry", "unread-command", "unread-entry", "unresolved-specifier"]
           },
           "path": {
             "description": "The file or the directory the note names, relative to the target root, as contract/report.schema.json spells a note's path: segments joined by /, none of them empty, . or .., so never absolute, with no leading ./ and no trailing /; no control character, U+0000 to U+001F or U+007F; every other character, a space, a backslash, which is no separator, a +, a $, a bracket, a parenthesis or one outside ASCII, written as it is; the target root itself is a single dot.",
@@ -314,7 +312,6 @@
             "missing-consumer",
             "workspace-member-without-source",
             "convention-not-literal",
-            "missing-import-path",
             "no-program"
           ]
         },
@@ -351,7 +348,7 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
           },
           "reason": {
-            "description": "What holds the live subject, exactly one member: root_class, the class of the root the explanation starts at; exemption, the exemption class of that root or of an edge the explanation follows at tier exemption, drawn from the class field of contract/exemptions.json; or boundary, the role of a boundary endpoint the explanation crosses, as contract/grammar/boundary.md names the roles.",
+            "description": "What holds the live subject, exactly one member: root_class, the class of the root the explanation starts at; exemption, the exemption class of that root or of an edge the explanation follows at tier exemption, drawn from the class field of contract/exemptions.json; or boundary, the link between the two sides of a declared edge, as contract/grammar/graph.md states it under Declared edges.",
             "type": "object",
             "additionalProperties": false,
             "minProperties": 1,
@@ -368,9 +365,9 @@
                 "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
               },
               "boundary": {
-                "description": "The role of a boundary endpoint the explanation of the live subject crosses: one a front end writes, or edge-side, the link the core makes between the two sides of an edges-file entry.",
+                "description": "The link the explanation of the live subject crosses: edge-side, the one the core makes between the two sides of an edges-file entry.",
                 "type": "string",
-                "enum": ["declares", "binds", "uses", "provides", "registers", "fallback", "edge-side"]
+                "enum": ["edge-side"]
               }
             }
           },
