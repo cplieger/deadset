@@ -127,6 +127,7 @@
         "evaluated",
         "escaped",
         "whole",
+        "test-whole",
         "passed",
         "used",
         "generated",

@@ -123,7 +123,7 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 }
 
 // productionLive reports whether node n holds a fact other than test and
-// whole, which says how test code reads it, in the marked view.
+// test-whole, which says how test code reads it, in the marked view.
 func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
 
 // ceilingSubgraph adds to sg every production node that holds facts but none
@@ -235,7 +235,7 @@ var noCaller = func() map[string]bool {
 // unmarked view that a seed with a caller starts.
 func (r *Result) reachesUnit(n int) bool {
 	for f := range nfacts {
-		if f == factTest || f == factWhole || r.tier[n*nfacts+f] > tierExemption {
+		if f == factTest || f == factTestWhole || r.tier[n*nfacts+f] > tierExemption {
 			continue
 		}
 		if !noCaller[r.seedOf(n*nfacts+f)] {

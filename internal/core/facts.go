@@ -16,11 +16,11 @@ type factSet uint16
 var allFacts factSet = 1<<nfacts - 1
 
 var (
-	factReached = slices.Index(facts, graph.FactReached)
-	factTest    = slices.Index(facts, graph.FactTest)
-	factWhole   = slices.Index(facts, graph.FactWhole)
-	factUsed    = slices.Index(facts, graph.FactUsed)
-	factHeld    = slices.Index(facts, graph.FactHeld)
+	factReached   = slices.Index(facts, graph.FactReached)
+	factTest      = slices.Index(facts, graph.FactTest)
+	factTestWhole = slices.Index(facts, graph.FactTestWhole)
+	factUsed      = slices.Index(facts, graph.FactUsed)
+	factHeld      = slices.Index(facts, graph.FactHeld)
 )
 
 func setOf(fs []graph.Fact) factSet {

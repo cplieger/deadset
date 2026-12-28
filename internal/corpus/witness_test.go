@@ -135,7 +135,7 @@ func siteRank(kind, want string) int {
 // view: any but test, and whole, which says how test code reads it.
 func production(holds []core.Holding) bool {
 	return slices.ContainsFunc(holds, func(h core.Holding) bool {
-		return h.Fact != graph.FactTest && h.Fact != graph.FactWhole && h.Tier != graph.TierMark
+		return h.Fact != graph.FactTest && h.Fact != graph.FactTestWhole && h.Tier != graph.TierMark
 	})
 }
 

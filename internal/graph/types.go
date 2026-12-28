@@ -202,6 +202,7 @@ const (
 	FactEvaluated Fact = "evaluated"
 	factEscaped   Fact = "escaped"
 	FactWhole     Fact = "whole"
+	FactTestWhole Fact = "test-whole"
 	factPassed    Fact = "passed"
 	FactUsed      Fact = "used"
 	FactGenerated Fact = "generated"
@@ -209,7 +210,7 @@ const (
 )
 
 // allFacts lists every fact.
-var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, factPassed, FactUsed, FactGenerated, FactHeld}
+var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, FactTestWhole, factPassed, FactUsed, FactGenerated, FactHeld}
 
 // Facts is every fact in graph.md's order, the order a reader numbers them in.
 func Facts() []Fact { return slices.Clone(allFacts) }

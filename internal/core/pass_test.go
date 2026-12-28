@@ -325,7 +325,7 @@ func TestAnUnseenUseHoldsAgainstNoUse(t *testing.T) {
 	}
 }
 
-// A declaration test code reads whole holds test and whole, and is still
+// A declaration test code reads whole holds test and test-whole, and is still
 // test-only; one production code also reaches is not.
 func TestTestOnlyAllowsAWholeRead(t *testing.T) {
 	t.Parallel()
@@ -333,7 +333,7 @@ func TestTestOnlyAllowsAWholeRead(t *testing.T) {
 	test := a.node("ts://p/src/a.ts#suite", inTest)
 	table := a.node("ts://p/src/a.ts#table")
 	a.root(test, graph.TierCaller, graph.FactTest)
-	a.edge(test, table, func(e *graph.Edge) { e.Gives = []graph.Fact{graph.FactTest, graph.FactWhole} })
+	a.edge(test, table, func(e *graph.Edge) { e.Gives = []graph.Fact{graph.FactTest, graph.FactTestWhole} })
 	a.cand(table, "DS1102")
 	if p, _ := published(t, solve(t, a), "DS1102", "ts://p/src/a.ts#table"); !p {
 		t.Error("a declaration only a test reads whole is not test-only")
