@@ -126,8 +126,8 @@ import { positionKey, renderPosition, startLine, type SpanPosition } from "./pos
 import { publishedAPI } from "./roots/published-reach.ts";
 import { sourceFilesOf } from "./source-files.ts";
 import { importRef } from "./ref.ts";
-import { isAnswered, UNANSWERED, type Answer } from "./query.ts";
 import type { Reference } from "./references.ts";
+import { inWithBody } from "./namespace-objects.ts";
 import type { ProjectView } from "./session.ts";
 import { signatureOf, type SignatureNode } from "./signatures.ts";
 import { spellsNoBinding } from "./spelled-names.ts";
@@ -546,12 +546,10 @@ function neverReturning<Brand>(
     node.forEachChild(visit);
   };
   files.forEach(visit);
-  const known = <T>(answer: Answer<T | undefined> | undefined): T | undefined =>
-    answer === undefined || !isAnswered(answer) ? undefined : answer;
   const nodeOf = (handle: NodeHandle | undefined): Node | undefined =>
     handle === undefined ? undefined : project.declarationAt(handle)?.node;
   const symbolAt = (node: Node): TSSymbol | undefined =>
-    known(project.symbolsAt([project.handle(node)])[0]);
+    project.symbolsAt([project.handle(node)])[0];
   const never = (type: Type | undefined): boolean =>
     type !== undefined && (type.flags & TypeFlags.Never) !== 0;
 
@@ -566,8 +564,8 @@ function neverReturning<Brand>(
       (given.flags & SymbolFlags.Alias) !== 0 &&
       ((given.flags & (SymbolFlags.Value | SymbolFlags.Type | SymbolFlags.Namespace)) === 0 ||
         (given.flags & SymbolFlags.Assignment) !== 0);
-    const symbol = aliased ? known(queries.aliased(given)) : given;
-    if (symbol === undefined || resolving.has(symbol.id)) {
+    const symbol = aliased ? queries.aliased(given) : given;
+    if (resolving.has(symbol.id)) {
       return undefined;
     }
     resolving.add(symbol.id);
@@ -580,7 +578,7 @@ function neverReturning<Brand>(
             SymbolFlags.ValueModule)) !==
         0
       ) {
-        return known(queries.typeOfSymbol(symbol));
+        return queries.typeOfSymbol(symbol);
       }
       if ((symbol.flags & (SymbolFlags.Variable | SymbolFlags.Property)) === 0) {
         return undefined;
@@ -591,16 +589,16 @@ function neverReturning<Brand>(
         return undefined;
       }
       if (explicitlyTyped(declaration)) {
-        return known(queries.typeOfSymbol(symbol));
+        return queries.typeOfSymbol(symbol);
       }
       if (isVariableDeclaration(declaration) && isForOfStatement(declaration.parent.parent)) {
         const { expression } = declaration.parent.parent;
         const iterated = dottedTypeOf(expression);
-        const held = iterated === undefined ? undefined : known(queries.typeAt(expression));
+        const held = iterated === undefined ? undefined : queries.typeAt(expression);
         // The variable's own type iterates the expression's type there, which is the checker's
         // iteration of the dotted name's type where the two are one type.
         return held !== undefined && held.id === iterated?.id
-          ? known(queries.typeOfSymbol(symbol))
+          ? queries.typeOfSymbol(symbol)
           : undefined;
       }
       return undefined;
@@ -610,10 +608,7 @@ function neverReturning<Brand>(
   };
 
   const propertyOf = (type: Type, name: Node): TSSymbol | undefined => {
-    const properties = known(queries.propertiesOf(type));
-    if (properties === undefined) {
-      return undefined;
-    }
+    const properties = queries.propertiesOf(type);
     if (isIdentifier(name)) {
       return properties.find((one) => one.name === name.text);
     }
@@ -623,12 +618,12 @@ function neverReturning<Brand>(
     // getTypeOfDottedName (flow.go:2149) keys a private name by the receiver type's own symbol,
     // so only that class's member answers, and a type with no symbol has none. The lexical
     // member's key is that key exactly where its class is the receiver type's symbol.
-    const owner = known(queries.symbolOfType(type));
+    const owner = queries.symbolOfType(type);
     const declared = owner === undefined ? undefined : symbolAt(name);
     if (owner === undefined || declared === undefined) {
       return undefined;
     }
-    return known(queries.parentOf(declared))?.id === owner.id
+    return queries.parentOf(declared)?.id === owner.id
       ? properties.find((one) => one.escapedName === declared.escapedName)
       : undefined;
   };
@@ -665,7 +660,7 @@ function neverReturning<Brand>(
       return undefined;
     }
     if (isFunctionLikeDeclaration(container)) {
-      const signature = known(queries.signatureOf(container));
+      const signature = queries.signatureOf(container);
       if (signature === undefined) {
         return undefined;
       }
@@ -686,12 +681,12 @@ function neverReturning<Brand>(
     }
     return isClassStaticBlockDeclaration(container) ||
       (classElement(container) && hasModifier(container, SyntaxKind.StaticKeyword))
-      ? known(queries.typeOfSymbol(symbol))
-      : known(queries.declaredTypeOf(symbol));
+      ? queries.typeOfSymbol(symbol)
+      : queries.declaredTypeOf(symbol);
   };
 
   const dottedTypeOf = (node: Node): Type | undefined => {
-    if ((node.flags & NodeFlags.InWithStatement) !== 0) {
+    if (inWithBody(node)) {
       return undefined;
     }
     if (isIdentifier(node)) {
@@ -704,7 +699,7 @@ function neverReturning<Brand>(
       return explicitThisTypeOf(node);
     }
     if (node.kind === SyntaxKind.SuperKeyword) {
-      return known(queries.typeAt(node));
+      return queries.typeAt(node);
     }
     if (isPropertyAccessExpression(node)) {
       const type = dottedTypeOf(node.expression);
@@ -718,10 +713,10 @@ function neverReturning<Brand>(
     signature: Signature,
     declaration: Node,
   ): Predicate | undefined | typeof UNKNOWN => {
-    const declared = known(queries.signatureOf(declaration));
+    const declared = queries.signatureOf(declaration);
     let at: Signature | undefined = signature;
     for (let step = 0; at !== undefined && at.id !== declared?.id; step++) {
-      at = step < SIGNATURE_TARGET_DEPTH ? known(queries.genericOf(at)) : undefined;
+      at = step < SIGNATURE_TARGET_DEPTH ? queries.genericOf(at) : undefined;
     }
     // A union's signature carries its first member's declaration and its own predicate.
     if (at === undefined) {
@@ -751,8 +746,8 @@ function neverReturning<Brand>(
     if ((declaration as { readonly type?: Node }).type === undefined) {
       return false;
     }
-    const declared = known(queries.signatureOf(declaration));
-    return declared !== undefined && never(known(queries.returnTypeOf(declared)));
+    const declared = queries.signatureOf(declaration);
+    return declared !== undefined && never(queries.returnTypeOf(declared));
   };
 
   // Whether a signature has a predicate or writes `never` as its result, where the API tells.
@@ -768,7 +763,7 @@ function neverReturning<Brand>(
   const effectsOf = (call: CallExpression): Signature | undefined => {
     const type = dottedTypeOf(call.expression);
     const signatures =
-      type === undefined ? undefined : known(queries.signaturesOf(type, SignatureKind.Call));
+      type === undefined ? undefined : queries.signaturesOf(type, SignatureKind.Call);
     if (signatures === undefined) {
       return undefined;
     }
@@ -777,7 +772,7 @@ function neverReturning<Brand>(
       signatures.length === 1 && only !== undefined && (only.typeParameters?.length ?? 0) === 0
         ? only
         : signatures.some(marked)
-          ? known(queries.resolvedSignature(call))
+          ? queries.resolvedSignature(call)
           : undefined;
     return chosen !== undefined && marked(chosen) ? chosen : undefined;
   };
@@ -788,7 +783,7 @@ function neverReturning<Brand>(
     statements.length === 0 ? [] : queries.typesAt(statements.map((one) => one.expression));
   const ends = new Set<Node>();
   statements.forEach((statement, at) => {
-    const type = known(types[at]);
+    const type = types[at];
     const call = statement.expression;
     if (
       type === undefined ||
@@ -810,7 +805,7 @@ function neverReturning<Brand>(
         : undefined;
     if (
       (asserted !== undefined && falseExpression(asserted)) ||
-      never(known(queries.returnTypeOf(effects)))
+      never(queries.returnTypeOf(effects))
     ) {
       ends.add(statement);
     }
@@ -1054,13 +1049,8 @@ function hasModifier(node: Node, kind: SyntaxKind): boolean {
 interface Heritage {
   /** The symbol each clause resolves to, an import alias followed to what it names. */
   readonly ids: ReadonlySet<number>;
-  /** Every name a clause spells, read where the checker leaves a class's own symbol unanswered. */
+  /** Every name a clause spells, read where a class has no symbol of its own. */
   readonly names: ReadonlySet<string>;
-  /**
-   * The names of the clauses the checker left unanswered, which may name any class. A clause
-   * it resolved to nothing names no class of the program.
-   */
-  readonly unanswered: ReadonlySet<string>;
 }
 
 /** How many alias links a heritage name is followed through, one per re-export. */
@@ -1088,27 +1078,20 @@ function heritageOf<Brand>(project: ProjectView<Brand>, files: readonly SourceFi
     file.forEachChild(visit);
   }
   const ids = new Set<number>();
-  const unanswered = new Set<string>();
-  project.symbolsAt(named.map((name) => project.handle(name))).forEach((answer, at) => {
-    let symbol: Answer<TSSymbol | undefined> = answer;
-    for (
-      let step = 0;
-      step < ALIAS_DEPTH && symbol !== undefined && symbol !== UNANSWERED;
-      step++
-    ) {
+  project.symbolsAt(named.map((name) => project.handle(name))).forEach((answer) => {
+    let symbol = answer;
+    for (let step = 0; step < ALIAS_DEPTH && symbol !== undefined; step++) {
       const next = project.aliasStepOf(symbol);
       if (next === undefined) {
         break;
       }
       symbol = next;
     }
-    if (symbol === UNANSWERED) {
-      unanswered.add(named[at]?.text ?? "");
-    } else if (symbol !== undefined) {
+    if (symbol !== undefined) {
       ids.add(symbol.id);
     }
   });
-  return { ids, names: new Set(named.map((name) => name.text)), unanswered };
+  return { ids, names: new Set(named.map((name) => name.text)) };
 }
 
 /** The names a class is known by: its own, and the variable a class expression initializes. */
@@ -1127,7 +1110,7 @@ function classNames(owner: Node): readonly Identifier[] {
 function hierarchyFixes(
   declared: Node,
   heritage: Heritage,
-  ids: ReadonlyMap<Node, Answer<number>>,
+  ids: ReadonlyMap<Node, number>,
 ): boolean {
   if (!isMethodDeclaration(declared)) {
     return false;
@@ -1145,9 +1128,7 @@ function hierarchyFixes(
   }
   return classNames(owner).some((name) => {
     const id = ids.get(name);
-    return id === undefined || id === UNANSWERED
-      ? heritage.names.has(name.text)
-      : heritage.ids.has(id) || heritage.unanswered.has(name.text);
+    return id === undefined ? heritage.names.has(name.text) : heritage.ids.has(id);
   });
 }
 
@@ -1204,17 +1185,17 @@ interface Declared {
 
 /**
  * The symbol identifier each of a batch of identifiers resolves to, where the batch
- * resolves it, and {@link UNANSWERED} where the checker did not answer.
+ * resolves it.
  */
 function resolvedIds<Brand>(
   project: ProjectView<Brand>,
   nodes: readonly Identifier[],
-): ReadonlyMap<Node, Answer<number>> {
-  const ids = new Map<Node, Answer<number>>();
+): ReadonlyMap<Node, number> {
+  const ids = new Map<Node, number>();
   project.symbolsAt(nodes.map((node) => project.handle(node))).forEach((symbol, index) => {
     const node = nodes[index];
     if (node !== undefined && symbol !== undefined) {
-      ids.set(node, symbol === UNANSWERED ? UNANSWERED : symbol.id);
+      ids.set(node, symbol.id);
     }
   });
   return ids;
@@ -1222,21 +1203,20 @@ function resolvedIds<Brand>(
 
 /**
  * Whether one identifier reads the binding a name node declares: it resolves to the
- * same symbol, or the checker resolves it to nothing or does not answer for either
- * name, which is read as a use rather than risk a finding; a shorthand property reads
+ * same symbol, or the checker resolves it to nothing, as in a `with` body, which is read
+ * as a use rather than risk a finding; a shorthand property reads
  * the binding of its own name.
  */
 function readsBinding(
   use: Identifier,
   declared: Identifier,
-  ids: ReadonlyMap<Node, Answer<number>>,
+  ids: ReadonlyMap<Node, number>,
 ): boolean {
   if (isShorthandPropertyAssignment(use.parent)) {
     return true;
   }
   const at = ids.get(use);
-  const own = ids.get(declared);
-  return at === undefined || at === UNANSWERED || own === UNANSWERED || at === own;
+  return at === undefined || at === ids.get(declared);
 }
 
 /** A function written as a value that no inventory declaration declares, and what holds it. */
@@ -1684,12 +1664,12 @@ function lengthReads(file: SourceFile): readonly Identifier[] {
 
 /**
  * Whether the program reads the `length` of one declared function through its own binding,
- * which counts its parameters, so none can go. A read the checker leaves unanswered counts.
+ * which counts its parameters, so none can go. A read the checker resolves to nothing counts.
  */
 function lengthRead(
   declared: Node,
   measured: readonly Identifier[],
-  ids: ReadonlyMap<Node, Answer<number>>,
+  ids: ReadonlyMap<Node, number>,
 ): boolean {
   const name = (declared as { readonly name?: Node }).name;
   if (name === undefined || !isIdentifier(name)) {
@@ -1701,15 +1681,13 @@ function lengthRead(
       return false;
     }
     const at = ids.get(read);
-    return (
-      at === undefined || at === UNANSWERED || own === undefined || own === UNANSWERED || at === own
-    );
+    return at === undefined || own === undefined || at === own;
   });
 }
 
 /**
  * Every declaration an outside importer of any of the project's own files can name, as the
- * published-API reach states it with each file published, and each one it guessed.
+ * published-API reach states it with each file published.
  */
 function importable<Brand>(
   project: ProjectView<Brand>,
@@ -1730,8 +1708,7 @@ function importable<Brand>(
       exported.get(held.declarations.get(nodeKey(file, file)) ?? "") ?? [],
     ]),
   );
-  const api = publishedAPI(project, own, exportsOf, held, files.byPath, []);
-  return new Set([...api.ids, ...api.guessed]);
+  return new Set(publishedAPI(project, own, exportsOf, held, files.byPath, []));
 }
 
 /**
@@ -1822,9 +1799,6 @@ function namesTypeParameter<Brand>(project: ProjectView<Brand>, type: Type, dept
   const parts = type.isUnionType() || type.isIntersectionType() ? queries.constituents(type) : [];
   const args = queries.typeArguments(type);
   const signatures = queries.signaturesOf(type, SignatureKind.Call);
-  if (!isAnswered(parts) || !isAnswered(args) || !isAnswered(signatures)) {
-    return true;
-  }
   const inner = [
     ...parts,
     ...args,
@@ -1832,14 +1806,14 @@ function namesTypeParameter<Brand>(project: ProjectView<Brand>, type: Type, dept
       signature.parameters.map((_parameter, at) => queries.typeAtPosition(signature, at)),
     ),
   ];
-  return inner.some((one) => !isAnswered(one) || namesTypeParameter(project, one, depth + 1));
+  return inner.some((one) => namesTypeParameter(project, one, depth + 1));
 }
 
 /**
  * Whether the call a function expression is written in may read the annotation of its
  * parameter at `at`: the callee is generic, and its parameter type at the function's place
  * reads a type parameter there. A function written inside an object literal a generic
- * call is passed is read so too, and a question the checker leaves unanswered reads it.
+ * call is passed is read so too.
  */
 function calleeSteers<Brand>(
   project: ProjectView<Brand>,
@@ -1865,36 +1839,28 @@ function calleeSteers<Brand>(
   }
   const argument = (call.arguments ?? []).findIndex((one) => one === value);
   const resolved = argument < 0 ? undefined : queries.resolvedSignature(call);
-  const generic =
-    resolved === undefined || !isAnswered(resolved) ? resolved : queries.genericOf(resolved);
+  const generic = resolved === undefined ? resolved : queries.genericOf(resolved);
   if (argument < 0 || generic === undefined) {
     return false;
   }
-  if (!isAnswered(generic) || nested) {
+  if (nested) {
     return true;
   }
   const position = queries.typeAtPosition(generic, argument);
-  if (!isAnswered(position) || position.isTypeParameter()) {
+  if (position.isTypeParameter()) {
     return true;
   }
   const parts =
     position.isUnionType() || position.isIntersectionType()
       ? queries.constituents(position)
       : [position];
-  if (!isAnswered(parts)) {
-    return true;
-  }
   return parts.some((part) => {
     if (part.isTypeParameter()) {
       return true;
     }
-    const calls = queries.signaturesOf(part, SignatureKind.Call);
-    if (!isAnswered(calls)) {
-      return true;
-    }
-    return calls.some((one) => {
+    return queries.signaturesOf(part, SignatureKind.Call).some((one) => {
       const type = at < one.parameters.length ? queries.typeAtPosition(one, at) : undefined;
-      return type !== undefined && (!isAnswered(type) || namesTypeParameter(project, type));
+      return type !== undefined && namesTypeParameter(project, type);
     });
   });
 }
@@ -1902,8 +1868,7 @@ function calleeSteers<Brand>(
 /**
  * The parts with each name of `contextual` judged where the compiler gives its function a
  * contextual type: a name an object pattern binds is marked as one, and an annotated
- * parameter with whether the call's inference may read its annotation. A question the
- * checker leaves unanswered keeps the name read, so its part is dropped.
+ * parameter with whether the call's inference may read its annotation.
  */
 function withContextualRead<Brand>(
   project: ProjectView<Brand>,
@@ -1916,29 +1881,23 @@ function withContextualRead<Brand>(
   const signatures = [...new Set(contextual.map((one) => one.signature))];
   const answers = project.queries.contextualTypes(signatures);
   const typedBy = new Map(signatures.map((signature, at) => [signature, answers[at]]));
-  const judged = new Map<PartFact, PartFact | undefined>();
+  const judged = new Map<PartFact, PartFact>();
   for (const one of contextual) {
-    const answer = typedBy.get(one.signature);
-    if (answer === undefined) {
+    const place = one.part.parameter;
+    if (typedBy.get(one.signature) === undefined || place === undefined) {
       continue;
     }
-    const place = one.part.parameter;
-    judged.set(
-      one.part,
-      answer === UNANSWERED || place === undefined
-        ? undefined
-        : one.pattern
-          ? { ...one.part, parameter: { ...place, contextualPattern: true } }
-          : {
-              ...one.part,
-              parameter: {
-                ...place,
-                annotated: calleeSteers(project, one.signature, one.at) ? "steers" : "free",
-              },
-            },
-    );
+    judged.set(one.part, {
+      ...one.part,
+      parameter: one.pattern
+        ? { ...place, contextualPattern: true }
+        : {
+            ...place,
+            annotated: calleeSteers(project, one.signature, one.at) ? "steers" : "free",
+          },
+    });
   }
-  return parts.flatMap((part) => (judged.has(part) ? (judged.get(part) ?? []) : [part]));
+  return parts.map((part) => judged.get(part) ?? part);
 }
 
 /**
@@ -1953,7 +1912,7 @@ function parameterParts(
   declaration: string,
   signature: SignatureNode,
   reader: { readonly names: readonly ParameterName[]; readonly uses: readonly Identifier[] },
-  ids: ReadonlyMap<Node, Answer<number>>,
+  ids: ReadonlyMap<Node, number>,
   place: Pick<ParameterPlace, "inValue" | "checked">,
 ): { readonly parts: PartFact[]; readonly contextual: ContextualParameter[] } {
   // A function that reads its `arguments` reads every parameter by position. A nested
@@ -2124,10 +2083,14 @@ function localsOf(block: Block): readonly Local[] {
     return [];
   }
   const spelled = identifiersNaming(block, new Set(declared.map((one) => one.name.text)));
-  return declared.map((one) => ({
-    ...one,
-    uses: spelled.filter((use) => use !== one.name && use.text === one.name.text),
-  }));
+  // A name in a `with` body may be a member of the statement's object, so what is stored
+  // under it, there or before, is not judged.
+  return declared
+    .map((one) => ({
+      ...one,
+      uses: spelled.filter((use) => use !== one.name && use.text === one.name.text),
+    }))
+    .filter((one) => !one.uses.some(inWithBody));
 }
 
 /** Whether one name is the whole target of a plain assignment, which writes it and reads nothing. */
@@ -2584,7 +2547,7 @@ function deadWrites(
 function deadStores(
   block: Block,
   locals: readonly Local[],
-  ids: ReadonlyMap<Node, Answer<number>>,
+  ids: ReadonlyMap<Node, number>,
   ends: ReadonlySet<Node>,
 ): readonly { readonly local: Local; readonly target: Identifier }[] {
   const found: { local: Local; target: Identifier }[] = [];
@@ -2640,28 +2603,26 @@ function resultParts<Brand>(
       continue;
     }
     judged.add(id);
-    // A question the checker leaves unanswered withholds the finding.
     const typed = project.queries.signatureOf(signature);
-    if (typed === undefined || !isAnswered(typed)) {
+    if (typed === undefined) {
       continue;
     }
     const result = project.queries.returnTypeOf(typed);
-    if (result === undefined || !isAnswered(result)) {
+    if (result === undefined) {
       continue;
     }
     const spelled = project.queries.typeToString(result);
-    if (!isAnswered(spelled) || NO_VALUE.has(spelled)) {
+    if (NO_VALUE.has(spelled)) {
       continue;
     }
     const at = signature.type ?? (node as { readonly name?: Node }).name ?? node;
-    const valued = project.queries.nonNullable(result);
-    const members = isAnswered(valued) ? project.queries.propertiesOf(valued) : UNANSWERED;
+    const members = project.queries.propertiesOf(project.queries.nonNullable(result));
     found.push({
       declaration: id,
       kind: "result",
       name: `1 of 1 (${displayName(spelled)})`,
       position: spanOf(file, root, at),
-      thenable: !isAnswered(members) || members.some((member) => member.name === "then"),
+      thenable: members.some((member) => member.name === "then"),
     });
   }
   return { parts: found, judged };

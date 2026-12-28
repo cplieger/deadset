@@ -148,6 +148,12 @@
           "fix": "Name the path or the command the machine refused and the error, and tell the user to run again with fewer analyses at once on the machine, or with more memory or a higher limit on open files and processes, or to exclude or split the file that is too large."
         },
         {
+          "class": "unanswered-question",
+          "products": ["deadset-ts"],
+          "meaning": "The type checker the analysis asks failed on a question by itself, not on the target: it reported an internal error for one question asked alone, or for the whole program where it answers for each file by itself. What the answer could have kept live is unknown, so the run ends before it writes a report rather than answer without it.",
+          "fix": "Name the question, the place it was asked about, the compiler configuration and the checker's error, and tell the user to leave the file out of the compiler configuration where the line names one, or to name the other languages alone, and to report the line to the maintainers."
+        },
+        {
           "class": "product-fault",
           "products": ["deadset", "deadset-go", "deadset-ts"],
           "meaning": "A product fails for a cause in itself: it cannot read its own version, a report it built breaks the report schema or holds a finding it refuses, its loader returns an incomplete result, the merge refuses an analyzer's report at admission, an analyzer ends with code 3 and prints no class line, or the product meets an error none of its classes names.",

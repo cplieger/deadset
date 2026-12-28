@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { writeProject } from "../__test-helpers__/projects.ts";
 import { readRunOf, type ReadRun } from "../__test-helpers__/host.ts";
 import type { ResolvedConfig } from "./config.ts";
+import { FailureExit } from "./failure.ts";
 import { openEngine, type Engine } from "./session.ts";
 
 type Cascade = ResolvedConfig["reporters"]["cascade"];
@@ -195,37 +196,16 @@ function analyzed(cascade: Cascade, fails: Fails, asked?: Set<string>): readonly
   }));
 }
 
-/** The references of every container of one declaration's reference, innermost first. */
-function containers(ref: string): readonly string[] {
-  const [module, chain] = ref.split("#");
-  const parts = (chain ?? "").split(".");
-  return parts
-    .slice(1)
-    .map((_, at) => `${module ?? ""}#${parts.slice(0, parts.length - at - 1).join(".")}`);
-}
-
-/**
- * What a run with failed questions reports that the answered run does not, or reports
- * under another code or severity. A member is admitted where the answered run reports a
- * container of it dead and the failed run holds that container live: the member is dead
- * in both runs, and the answered run reports it through the container.
- */
-function beyond(answered: readonly Reported[], partial: readonly Reported[]): readonly string[] {
-  const byPlace = new Map(answered.map((one) => [`${one.ref} ${one.at}`, one]));
-  const answeredRefs = new Set(answered.map((one) => one.ref));
-  const partialRefs = new Set(partial.map((one) => one.ref));
-  return partial.flatMap((one) => {
-    const known = byPlace.get(`${one.ref} ${one.at}`);
-    if (known !== undefined) {
-      return known.code === one.code && known.severity === one.severity
-        ? []
-        : [`${one.ref}: ${known.code} ${known.severity} became ${one.code} ${one.severity}`];
+/** What one run ends as: its findings, or the class of the failure it ends with. */
+function outcome(cascade: Cascade, fails: Fails): readonly Reported[] | string {
+  try {
+    return analyzed(cascade, fails);
+  } catch (error: unknown) {
+    if (error instanceof FailureExit) {
+      return error.failures[0].failureClass;
     }
-    const fell = containers(one.ref).some(
-      (container) => answeredRefs.has(container) && !partialRefs.has(container),
-    );
-    return fell ? [] : [`${one.ref}: ${one.code} is reported only where a question failed`];
-  });
+    throw error;
+  }
 }
 
 /** A string hash, so a property's draw picks the same questions on every run. */
@@ -242,11 +222,9 @@ const ANSWERED: Fails = () => false;
 describe("a question the checker does not answer", () => {
   const asked = new Set<string>();
   let full: readonly Reported[] = [];
-  let roots: readonly Reported[] = [];
 
   beforeAll(() => {
     full = analyzed("full", ANSWERED, asked);
-    roots = analyzed("roots", ANSWERED);
   });
 
   it("leaves the answered library reporting what it reports", () => {
@@ -263,67 +241,35 @@ describe("a question the checker does not answer", () => {
     ]);
   });
 
-  it("reports nothing a failure could change when every question fails", () => {
+  it("ends the run, for every question failing alone", () => {
     expect(asked.size).toBeGreaterThan(0);
-    expect(analyzed("full", () => true).map((one) => `${one.code} ${one.ref}`)).toEqual([]);
-  });
-
-  it("holds the declarations a published type name the checker leaves unanswered may name", () => {
-    const main = LIBRARY["src/main.ts"] ?? "";
-    // A location is a node's full start, before the space that leads it.
-    const at = `/src/main.ts:${String(main.indexOf("invocation: Invocation") + "invocation:".length)}`;
-    // The reference pass asks about the name in a batch of every name its file writes,
-    // so a batch of this name alone is the published API's question.
-    const analysis = analysisUnder(
-      "full",
-      (accessor, locations) =>
-        accessor === "getSymbolAtLocation" &&
-        locations.length === 1 &&
-        locations[0]?.endsWith(at) === true,
-    );
-    const held = new Set(analysis.read.input.run.held);
-    expect(
-      analysis.read.configured
-        .flatMap((one) => one.symbols)
-        .filter((symbol) => held.has(symbol.id))
-        .map((symbol) => symbol.ref),
-    ).toEqual(["ts://@example/partial/src/internal.ts#Invocation"]);
-  });
-
-  it("withholds findings and never adds or recodes one, for every question failing alone", () => {
-    const failures = [...asked].sort().flatMap((question) => {
+    const others = [...asked].sort().flatMap((question) => {
       const [accessor, location] = question.split("\u0000");
-      const fails: Fails = (one, at) => one === accessor && at.includes(location ?? "");
-      return beyond(full, analyzed("full", fails)).map((line) => `${question}: ${line}`);
+      const ended = outcome("full", (one, at) => one === accessor && at.includes(location ?? ""));
+      return ended === "unanswered-question" ? [] : [question];
     });
-    expect(failures).toEqual([]);
+    expect(others).toEqual([]);
   }, 120_000);
 
-  it("withholds findings and never adds or recodes one, for every accessor failing whole", () => {
-    const accessors = [...new Set([...asked].map((question) => question.split("\u0000")[0]))];
-    const failures = accessors.sort().flatMap((accessor) =>
-      beyond(
-        full,
-        analyzed("full", (one) => one === accessor),
-      ).map((line) => `${accessor ?? ""}: ${line}`),
-    );
-    expect(failures).toEqual([]);
-  }, 60_000);
-
   /**
-   * Property dead-code-suite/P34: for any set of questions the checker fails, the run's
-   * findings under the default cascade are the answered run's or fewer, each under the
-   * same code and severity, so no component's reported root moves.
+   * For any set of questions the checker fails, the run ends with the failure, or gives the
+   * findings of the answered run where it asked none of them.
    */
-  it("withholds findings and never adds or recodes one, for any set of failing questions", async () => {
+  it("ends the run or changes nothing, for any set of failing questions", async () => {
     await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 31 - 1 }),
-        fc.integer({ min: 1, max: 50 }),
-        (salt, rate) => {
-          const fails: Fails = (accessor, at) =>
-            at.some((location) => hashOf(`${String(salt)} ${accessor} ${location}`) % 100 < rate);
-          expect(beyond(roots, analyzed("roots", fails))).toEqual([]);
+        fc.integer({ min: 1, max: 5 }),
+        (salt, perMille) => {
+          let failed = false;
+          const ended = outcome("full", (accessor, at) => {
+            const one = at.some(
+              (location) => hashOf(`${String(salt)} ${accessor} ${location}`) % 1000 < perMille,
+            );
+            failed ||= one;
+            return one;
+          });
+          expect(ended).toEqual(failed ? "unanswered-question" : full);
         },
       ),
       // Every run analyzes the library, so the analysis, not the draw, sets the time.

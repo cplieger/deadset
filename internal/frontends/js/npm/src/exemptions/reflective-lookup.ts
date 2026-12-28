@@ -27,7 +27,6 @@ import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { readsAMapping } from "../element-access.ts";
 import { memberNames } from "../member-names.ts";
 import { renderPosition } from "../position.ts";
-import { isAnswered, UNANSWERED } from "../query.ts";
 import { parenthesesRemoved } from "../unwrap.ts";
 
 /** The `Reflect` methods whose second argument is a property key. */
@@ -119,12 +118,10 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
   if (reflects.length > 0) {
     project.symbolsAt(reflects.map((node) => project.handle(node))).forEach((symbol, index) => {
       const node = reflects[index];
-      // A name the checker did not answer for is read as the global, which retains.
       const isGlobal =
-        symbol === UNANSWERED ||
-        (symbol !== undefined &&
-          (symbol.declarations.length === 0 ||
-            symbol.declarations.some((declaration) => !ownFiles.has(declaration.path))));
+        symbol !== undefined &&
+        (symbol.declarations.length === 0 ||
+          symbol.declarations.some((declaration) => !ownFiles.has(declaration.path)));
       if (node !== undefined && isGlobal) {
         global.add(node);
       }
@@ -139,12 +136,7 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
   const mapped = new Set<Node>();
   project.queries.typesAt(receivers).forEach((type, index) => {
     const receiver = receivers[index];
-    if (
-      receiver !== undefined &&
-      type !== undefined &&
-      isAnswered(type) &&
-      readsAMapping(project.queries, type)
-    ) {
+    if (receiver !== undefined && type !== undefined && readsAMapping(project.queries, type)) {
       mapped.add(receiver);
     }
   });

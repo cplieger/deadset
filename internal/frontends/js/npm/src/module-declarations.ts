@@ -23,7 +23,6 @@ import {
 } from "@typescript/native/ast";
 import { namesImported } from "./import-bindings.ts";
 import { nodeKey, type Inventory, type InventorySymbol } from "./inventory.ts";
-import { UNANSWERED } from "./query.ts";
 import { aliasFragment, nameComponent } from "./ref.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import { isPathSpecifier } from "./paths.ts";
@@ -139,7 +138,7 @@ interface Declared {
 
 /**
  * The reads the imports of a side's files make of the module declarations of the target they
- * name, each at the import's specifier. A specifier the checker leaves unanswered still names
+ * name, each at the import's specifier. A specifier the checker resolves to nothing still names
  * a declaration by its name or pattern.
  */
 export const moduleDeclarations: ReadRule = {
@@ -170,7 +169,7 @@ export const moduleDeclarations: ReadRule = {
         const answers = project.symbolsAt(asked.map((node) => project.handle(node)));
         const moduleOf = (at: number): number | undefined => {
           const symbol = answers[at];
-          return symbol === undefined || symbol === UNANSWERED ? undefined : symbol.id;
+          return symbol === undefined ? undefined : symbol.id;
         };
         const named = namedBy(held);
         imports.forEach((one, index) => {
@@ -184,7 +183,6 @@ export const moduleDeclarations: ReadRule = {
             module: boolean,
           ): void => {
             found.push({
-              kind: "named",
               from: one.from,
               to,
               file: one.file,

@@ -53,13 +53,9 @@ function headsIn(file: Node): Map<string, Node> {
 
 /**
  * The alias chains of one written project, walked from each head `main.ts` names: its
- * declarations, its chain and the first declared link after it, in that order. While the
- * walks run, the compiler fails the step of each alias whose name `unanswered` holds.
+ * declarations, its chain and the first declared link after it, in that order.
  */
-function walkedFrom(
-  files: Readonly<Record<string, string>>,
-  unanswered: readonly string[] = [],
-): Walked {
+function walkedFrom(files: Readonly<Record<string, string>>): Walked {
   const root = writeProject(files);
   try {
     const host = nodeHost();
@@ -69,12 +65,8 @@ function walkedFrom(
     const engine: Engine = {
       ...opened,
       ask: (accessor, locations, question) => {
-        const name = locations()[0]?.split(" ").at(-1) ?? "";
         if (walking && accessor === "getImmediateAliasedSymbol") {
           steps += 1;
-          if (unanswered.includes(name)) {
-            throw new Error(`panic: ${accessor}`);
-          }
         }
         return opened.ask(accessor, locations, question);
       },
@@ -88,7 +80,7 @@ function walkedFrom(
         return symbol === undefined ? id : `${symbol.position.path}#${symbol.name}`;
       };
       const flagged = (target: ChainTarget): string =>
-        `${spelled(target.id)}${target.stepped ? " stepped" : ""}${target.guessed ? " guessed" : ""}`;
+        `${spelled(target.id)}${target.stepped ? " stepped" : ""}`;
       const main = project.ownSourceFiles().find((file) => file.fileName.endsWith("/main.ts"));
       if (main === undefined) {
         throw new Error("the written project holds no main.ts");
@@ -195,57 +187,5 @@ describe("the chain an alias heads", () => {
       chain: ["f.ts#g stepped"],
       next: ["f.ts#g stepped"],
     });
-  });
-});
-
-describe("a step the compiler does not answer", () => {
-  it("guesses the declarations of the name an alias carries forward, and of its own name", () => {
-    const walked = walkedFrom(CHAINED, ["m"]).heads["m"];
-
-    expect(walked?.chain).toEqual(["b.ts#e stepped guessed"]);
-    expect(walked?.next).toEqual(["b.ts#e stepped guessed"]);
-  });
-
-  it("keeps a declared link it reached, and guesses past it by the names the link carries", () => {
-    expect(walkedFrom(CHAINED, ["e"]).heads["m"]?.chain).toEqual([
-      "b.ts#e stepped",
-      "c.ts#a stepped guessed",
-    ]);
-  });
-
-  it("guesses the default export for a default import", () => {
-    expect(walkedFrom(CHAINED, ["d"]).heads["d"]?.chain).toEqual(["c.ts#default stepped guessed"]);
-  });
-
-  it("guesses the declaration a default export names, beside the export itself", () => {
-    expect(walkedFrom(CHAINED, ["default"]).heads["d"]?.chain).toEqual([
-      "c.ts#default stepped",
-      "c.ts#x stepped guessed",
-    ]);
-  });
-
-  it("guesses every file of the project for a namespace import or re-export", () => {
-    const files = [
-      "b.ts#b.ts stepped guessed",
-      "c.ts#c.ts stepped guessed",
-      "main.ts#main.ts stepped guessed",
-    ];
-    const walked = walkedFrom(
-      {
-        ...CHAINED,
-        "b.ts": lines('export { a as e } from "./c";', 'export * as space from "./c";'),
-        "main.ts": lines(
-          'import * as ns from "./c";',
-          'import { space as sp } from "./b";',
-          "ns;",
-          "sp;",
-        ),
-      },
-      ["ns", "space"],
-    );
-
-    expect(walked.heads["ns"]?.chain).toEqual(files);
-    expect(walked.heads["ns"]?.next).toEqual(files);
-    expect(walked.heads["sp"]?.chain).toEqual(["b.ts#space stepped", ...files]);
   });
 });

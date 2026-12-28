@@ -3,46 +3,29 @@ import { describe, expect, it } from "vitest";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { detected, type Detected } from "../../__test-helpers__/detected.ts";
-import { openEngine, type Engine } from "../session.ts";
+import { openEngine } from "../session.ts";
 
 const TARGET = fixture("projects", "reads-and-writes-enum-group");
 
-function sweepRoot(
-  root: string,
-  panicsOn?: (accessor: string, locations: readonly string[]) => boolean,
-): Detected {
-  const opened = openEngine({ collectTiming: false });
-  const engine: Engine =
-    panicsOn === undefined
-      ? opened
-      : {
-          ...opened,
-          ask: (accessor, locations, question) => {
-            if (panicsOn(accessor, locations())) {
-              throw new Error(`panic: ${accessor}`);
-            }
-            return opened.ask(accessor, locations, question);
-          },
-        };
-  return detected(root, { document: JSON.stringify({ target: { kind: "application" } }), engine });
+function sweepRoot(root: string): Detected {
+  return detected(root, {
+    document: JSON.stringify({ target: { kind: "application" } }),
+    engine: openEngine({ collectTiming: false }),
+  });
 }
 
 function nameOf(swept: Detected, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
-function recorded(
-  levels: string,
-  main: string,
-  panicsOn?: (accessor: string, locations: readonly string[]) => boolean,
-): string[] {
+function recorded(levels: string, main: string): string[] {
   const root = writeProject({
     "package.json": '{ "name": "app", "private": true, "type": "module", "main": "./main.ts" }\n',
     "levels.ts": levels,
     "main.ts": main,
   });
   try {
-    const swept = sweepRoot(root, panicsOn);
+    const swept = sweepRoot(root);
     return swept.exempt
       .filter((record) => record.class === "enum-group")
       .map(
@@ -146,35 +129,5 @@ describe("enum-group", () => {
     ].join("\n");
 
     expect(recorded('export enum Named { X = "x", Y = "y" }\n', main)).toEqual([]);
-  });
-
-  it("names every enum a name spells where the checker does not say what the name is, and no other", () => {
-    const levels =
-      "export enum Angle { A, B }\nexport enum Other { O1, O2 }\nexport enum Third { T1, T2 }\n";
-    const main = [
-      'import * as levels from "./levels.js";',
-      'import { Angle, Other } from "./levels.js";',
-      'const n = Number("1");',
-      "console.log(<Angle>n, n as levels.Third, Other.O1);",
-      "",
-    ].join("\n");
-    const at = ["Angle>", " levels.Third", "Third,"].map(
-      (needle) => `/main.ts:${String(main.indexOf(needle))}`,
-    );
-
-    expect(
-      recorded(
-        levels,
-        main,
-        (accessor, locations) =>
-          accessor === "getSymbolAtLocation" &&
-          locations.some((one) => at.some((location) => one.endsWith(location))),
-      ),
-    ).toEqual([
-      "Angle.A 4:13 converted from number",
-      "Angle.B 4:13 converted from number",
-      "Third.T1 4:23 converted from number",
-      "Third.T2 4:23 converted from number",
-    ]);
   });
 });

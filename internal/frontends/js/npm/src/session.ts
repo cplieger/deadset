@@ -22,13 +22,7 @@ import {
 import type { Host, TemporaryDirectory } from "./host.ts";
 import { joinPath } from "./paths.ts";
 import { message } from "./product.ts";
-import {
-  queriesOf,
-  UnansweredLog,
-  type Answer,
-  type Queries,
-  type UnansweredQuestion,
-} from "./query.ts";
+import { queriesOf, type Queries } from "./query.ts";
 import { MANIFEST } from "./fs/manifest.ts";
 
 /**
@@ -296,8 +290,8 @@ export interface ProjectView<Brand> {
   /** The project's program, whose walk is local to this process. */
   readonly program: Program;
   /**
-   * The questions the project's checker answers, each guarded. Every one is a round
-   * trip, and one may go unanswered.
+   * The questions the project's checker answers. Every one is a round trip, and one that
+   * fails ends the run.
    */
   readonly queries: Queries;
   /**
@@ -324,26 +318,26 @@ export interface ProjectView<Brand> {
    * were given, in runs of at most `cap`. The batch is how a file's identifiers reach
    * the checker, and `undefined` marks a node the batch did not resolve.
    */
-  symbolsAt(handles: readonly Handle<Brand>[], cap?: number): Answer<TSSymbol | undefined>[];
+  symbolsAt(handles: readonly Handle<Brand>[], cap?: number): (TSSymbol | undefined)[];
   /**
    * The symbol one node resolves to, asked for that node alone. The accessor behind
    * it takes one identifier and offers no array form, so it answers only for the
    * residue a batch left unresolved. A node that is not an identifier has no such
    * answer.
    */
-  resolvedSymbolAt(handle: Handle<Brand>): Answer<TSSymbol | undefined>;
+  resolvedSymbolAt(handle: Handle<Brand>): TSSymbol | undefined;
   /**
    * The symbol the value of one shorthand property assignment names, which is the
    * declaration `{ a }` reads; the symbol the property's own name resolves to is the
    * property the literal declares. The handle names the assignment, not its name.
    */
-  shorthandValueAt(handle: Handle<Brand>): Answer<TSSymbol | undefined>;
+  shorthandValueAt(handle: Handle<Brand>): TSSymbol | undefined;
   /**
    * The symbol one alias names, one link along: an import or export specifier
    * resolves to the declaration it carries forward, or to the next alias of a chain.
    * `undefined` where the symbol is no alias, or where the alias resolves to nothing.
    */
-  aliasStepOf(symbol: TSSymbol): Answer<TSSymbol | undefined>;
+  aliasStepOf(symbol: TSSymbol): TSSymbol | undefined;
   /**
    * The node one symbol's declaration handle names, read in this project's program, or
    * `undefined` where this program does not hold that file. A symbol is shared by every
@@ -382,17 +376,11 @@ function filesOwned(
   );
 }
 
-function viewOf<Brand>(
-  project: Project,
-  configFile: string,
-  engine: Engine,
-  log: UnansweredLog,
-): ProjectView<Brand> {
+function viewOf<Brand>(project: Project, configFile: string, engine: Engine): ProjectView<Brand> {
   const queries = queriesOf(
     project.checker,
     configFile,
     (questions) => engine.batch(questions),
-    log,
     (accessor, locations, question) => engine.ask(accessor, locations, question),
   );
   // The snapshot is never updated, so a project's own file set is the same answer
@@ -450,7 +438,7 @@ function viewOf<Brand>(
       // An alias that resolves to nothing answers with the checker's own unknown
       // symbol, which declares nothing; a symbol that is no alias answers with
       // nothing at all.
-      return typeof held === "object" && held.declarations.length === 0 ? undefined : held;
+      return held?.declarations.length === 0 ? undefined : held;
     },
     declarationAt: (handle) => {
       const node = handle.resolve(project);
@@ -544,7 +532,11 @@ function unplacedOf(program: Program): readonly Diagnostic[] {
 export function diagnosticsOf<Brand>(project: ProjectView<Brand>): ProjectDiagnostics {
   return {
     syntactic: project.program.getSyntacticDiagnostics(),
-    semantic: project.program.getSemanticDiagnostics(),
+    semantic: project.queries.overFiles(
+      "getSemanticDiagnostics",
+      project.ownSourceFiles(),
+      (file) => project.program.getSemanticDiagnostics(file?.fileName),
+    ),
     configParsing: project.program.getConfigFileParsingDiagnostics(),
     unplaced: unplacedOf(project.program),
     locate: (fileName, offset) => {
@@ -612,7 +604,7 @@ export function openSession<Result>(
   engine: Engine,
   configFiles: readonly string[],
   options: SessionOptions,
-  use: (opened: OpenedSession, unanswered: () => readonly UnansweredQuestion[]) => Result,
+  use: (opened: OpenedSession) => Result,
 ): Result {
   const programs = options.programs ?? new Map<string, ProgramBuild>();
   try {
@@ -637,15 +629,14 @@ export function openSession<Result>(
     );
     try {
       const opened = projectsOf(snapshot, built, written);
-      const log = new UnansweredLog();
       const views: ProjectView<unknown>[] = [];
       for (const configFile of configFiles) {
         const project = opened.get(configFile);
         if (project !== undefined) {
-          views.push(viewOf(project, configFile, engine, log));
+          views.push(viewOf(project, configFile, engine));
         }
       }
-      return use({ views }, () => log.questions);
+      return use({ views });
     } finally {
       snapshot.dispose();
     }

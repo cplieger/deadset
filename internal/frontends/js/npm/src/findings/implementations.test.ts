@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { nodeHost } from "../node-host.ts";
 import { targetConfigFiles, writeProject } from "../../__test-helpers__/projects.ts";
 import { discoverProjects } from "../load/discover.ts";
-import { implementations, mergeImplementations, type Implementations } from "./implementations.ts";
+import { implementations, type Implementations } from "./implementations.ts";
 import { inventory } from "../inventory/enumerate.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine } from "../session.ts";
@@ -13,7 +13,6 @@ import { runSession } from "../../__test-helpers__/session.ts";
 interface Read {
   readonly classes: readonly string[];
   readonly bodies: readonly string[];
-  readonly unknown: readonly string[];
 }
 
 /** One module's text, a line per argument. */
@@ -66,7 +65,6 @@ function implementationsIn(
             ([owner, empty]) => `${name(id)}: ${name(owner)} ${empty ? "empty" : "written"}`,
           ),
         ),
-        unknown: [...found.unknown].map(name),
       });
     });
     const [first] = read;
@@ -76,16 +74,10 @@ function implementationsIn(
     return {
       classes: [...first.classes].sort(),
       bodies: [...first.bodies].sort(),
-      unknown: [...first.unknown].sort(),
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-}
-
-/** A client failure the server reports as a panic on one question. */
-function panicOn(wanted: string): (accessor: string) => Error | undefined {
-  return (accessor) => (accessor === wanted ? new Error(`panic: ${accessor}`) : undefined);
 }
 
 describe("the interfaces a class implements", () => {
@@ -218,33 +210,8 @@ describe("how a class writes each method an interface declares", () => {
   });
 });
 
-describe("a question the checker leaves unanswered", () => {
-  it("makes every interface method of the project unknown, and nothing else", () => {
-    expect(
-      implementationsIn(
-        {
-          "src/main.ts": lines(
-            "export interface Hook { run(): void; stop(): void }",
-            "export class NoOp implements Hook { run(): void {} stop(): void {} }",
-            "export type Shape = { area(): number };",
-            "export function helper(): void {}",
-          ),
-        },
-        panicOn("getTypeAtLocation"),
-      ),
-    ).toEqual({ classes: [], bodies: [], unknown: ["Hook.run", "Hook.stop"] });
-  });
-
-  it("is never asked where the project holds no class to implement its interfaces", () => {
-    expect(
-      implementationsIn(
-        { "src/main.ts": lines("export interface Hook { run(): void }") },
-        panicOn("getTypeAtLocation"),
-      ),
-    ).toEqual({ classes: [], bodies: [], unknown: [] });
-  });
-
-  it("is not how any other failure of the client is read", () => {
+describe("a failure of the client", () => {
+  it("ends the run", () => {
     expect(() =>
       implementationsIn(
         {
@@ -256,18 +223,5 @@ describe("a question the checker leaves unanswered", () => {
         (accessor) => (accessor === "getTypeAtLocation" ? new Error("channel closed") : undefined),
       ),
     ).toThrow("channel closed");
-  });
-});
-
-describe("the answers of every project of a run", () => {
-  it("hold each project's unknown methods", () => {
-    const empty = { classes: new Map(), bodies: new Map() };
-
-    expect([
-      ...mergeImplementations([
-        { ...empty, unknown: new Set(["a"]) },
-        { ...empty, unknown: new Set(["b", "a"]) },
-      ]).unknown,
-    ]).toEqual(["a", "b"]);
   });
 });

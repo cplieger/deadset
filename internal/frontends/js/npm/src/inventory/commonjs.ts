@@ -111,7 +111,7 @@ export function commonJS(
         }
         // No reference source reads a `require` of the table yet, so whether an entry is
         // used is unknown, and it is held live and reported by nothing.
-        into.unanswered(record);
+        into.tableEntry(record);
       }
       if (open) {
         into.openTable(owner);
@@ -122,7 +122,7 @@ export function commonJS(
 
 /**
  * The declarations the compiler resolves each occurrence to, in the order given, as nodes
- * of the program; an occurrence it leaves unanswered has none.
+ * of the program; an occurrence it resolves to nothing has none.
  */
 export type Resolved = (occurrences: readonly Identifier[]) => readonly (readonly Node[])[];
 
@@ -181,8 +181,8 @@ function writesModuleSyntax(file: SourceFile): boolean {
 
 /**
  * The occurrences of a watched name that Node binds to a declaration of the file. The
- * compiler resolves each one, and one it leaves unanswered, or resolves to no such
- * declaration, is the module system's own.
+ * compiler resolves each one, and one it resolves to no such declaration is the module
+ * system's own.
  */
 function boundOccurrences(file: SourceFile, resolved: Resolved): ReadonlySet<Node> {
   const occurrences: Identifier[] = [];

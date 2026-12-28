@@ -45,7 +45,6 @@ describe("what one project's compiler configuration needs", () => {
       expect(needsOf(files)).toEqual({
         uses: { "": named },
         at: { "tsconfig.json": named },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -67,7 +66,6 @@ describe("what one project's compiler configuration needs", () => {
       expect(needsOf(files)).toEqual({
         uses: { "": named },
         at: { "tsconfig.json": named },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -88,7 +86,6 @@ describe("what one project's compiler configuration needs", () => {
       expect(needsOf(files)).toEqual({
         uses: { "": ["@tsconfig/strictest"] },
         at: { "tsconfig.json": ["@tsconfig/strictest"] },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,
@@ -142,7 +139,6 @@ describe("what the configuration files a tool loads need", () => {
           "vite.config.ts": ["vite-plugin"],
           "package.json": ["babel-preset", "eslint-plugin"],
         },
-        unanswered: [],
       });
     },
     LOAD_TIMEOUT,

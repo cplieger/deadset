@@ -22,7 +22,6 @@ import {
   type SourceFile,
 } from "@typescript/native/ast";
 import { SymbolFlags, type Type } from "@typescript/native/sync";
-import { isAnswered, UNANSWERED } from "./query.ts";
 import type { Read as RuleRead, ReadRule } from "./references/read-rule.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -71,8 +70,7 @@ function inGeneric(node: Node): boolean {
 
 /**
  * The reads the reads through type-parameter-typed values of a side's files make of the
- * members of the types its calls pass, each made by the declaration holding the read. A
- * question the checker leaves unanswered holds every member the read's name spells.
+ * members of the types its calls pass, each made by the declaration holding the read.
  */
 export const typeParameterReads: ReadRule = {
   start() {
@@ -93,31 +91,19 @@ export const typeParameterReads: ReadRule = {
         }
       },
       reads({ project, chains }) {
-        const out: RuleRead[] = [];
         if (reads.length === 0) {
-          return out;
+          return [];
         }
         const queries = project.queries;
-        const hold = (read: Read): void => {
-          out.push({ kind: "held", from: read.from, names: [read.access.name.text] });
-        };
         // The reads whose receiver the checker types as a type parameter, by the generic declaring it.
         const receivers = queries.typesAt(reads.map((read) => read.access.expression));
         const byGeneric = new Map<Generic, { read: Read; parameter: Type }[]>();
         reads.forEach((read, at) => {
           const type = receivers[at];
-          if (type === UNANSWERED) {
-            hold(read);
-            return;
-          }
           if (type?.isTypeParameter() !== true) {
             return;
           }
           const symbol = queries.symbolOfType(type);
-          if (symbol === UNANSWERED) {
-            hold(read);
-            return;
-          }
           const declaration =
             symbol === undefined
               ? undefined
@@ -130,12 +116,11 @@ export const typeParameterReads: ReadRule = {
           }
         });
         if (byGeneric.size === 0) {
-          return out;
+          return [];
         }
 
         /** The types `instantiated` holds where `declared` holds `parameter`, matched part for part. */
         const passedFor = (
-          read: Read,
           parameter: Type,
           declared: Type,
           instantiated: Type,
@@ -149,16 +134,12 @@ export const typeParameterReads: ReadRule = {
           }
           const a = queries.typeArguments(declared);
           const b = queries.typeArguments(instantiated);
-          if (!isAnswered(a) || !isAnswered(b)) {
-            hold(read);
-            return [];
-          }
           if (a.length !== b.length) {
             return [];
           }
           return a.flatMap((one, at) => {
             const other = b[at];
-            return other === undefined ? [] : passedFor(read, parameter, one, other, depth + 1);
+            return other === undefined ? [] : passedFor(parameter, one, other, depth + 1);
           });
         };
 
@@ -186,22 +167,12 @@ export const typeParameterReads: ReadRule = {
             continue;
           }
           const resolved = queries.resolvedSignature(call);
-          if (resolved === UNANSWERED) {
-            spelledBy.forEach(hold);
-            continue;
-          }
           if (resolved?.declaration === undefined) {
             continue;
           }
           const generic = project.declarationAt(resolved.declaration)?.node as Generic | undefined;
           const pending = generic === undefined ? undefined : byGeneric.get(generic);
           const declared = pending === undefined ? undefined : queries.genericOf(resolved);
-          if (declared === UNANSWERED) {
-            pending?.forEach((one) => {
-              hold(one.read);
-            });
-            continue;
-          }
           if (pending === undefined || declared === undefined) {
             continue;
           }
@@ -211,32 +182,23 @@ export const typeParameterReads: ReadRule = {
             for (let at = 0; at < count; at += 1) {
               const own = queries.parameterType(declared, at);
               const given = queries.typeAtPosition(resolved, at);
-              if (own === UNANSWERED || given === UNANSWERED) {
-                hold(read);
-              } else if (own !== undefined) {
-                passed.push(...passedFor(read, parameter, own, given, 0));
+              if (own !== undefined) {
+                passed.push(...passedFor(parameter, own, given, 0));
               }
             }
             const name = read.access.name.text;
             for (const type of passed) {
-              const parts = type.isUnionType() ? queries.constituents(type) : [type];
-              for (const part of isAnswered(parts) ? parts : [type]) {
+              for (const part of type.isUnionType() ? queries.constituents(type) : [type]) {
                 const owner = queries.symbolOfType(part);
-                const properties = queries.propertiesOf(part);
-                if (owner === UNANSWERED || properties === UNANSWERED) {
-                  hold(read);
-                  continue;
-                }
                 if (owner === undefined || (owner.flags & SymbolFlags.Class) !== 0) {
                   continue;
                 }
-                for (const property of properties) {
+                for (const property of queries.propertiesOf(part)) {
                   if (property.name !== name) {
                     continue;
                   }
                   for (const to of chains.declarationsOf(property)) {
                     found.set(`${read.from}\u0000${to}\u0000${String(read.access.name.pos)}`, {
-                      kind: "named",
                       from: read.from,
                       to,
                       file: read.file,
@@ -250,7 +212,7 @@ export const typeParameterReads: ReadRule = {
             }
           }
         }
-        return [...out, ...found.values()];
+        return [...found.values()];
       },
     };
   },

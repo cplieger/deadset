@@ -246,25 +246,6 @@ describe("a worker a browser's call starts", () => {
     },
     LOAD_TIMEOUT,
   );
-
-  it(
-    "is the file its literal names where the checker leaves the constructor unanswered",
-    () => {
-      const app = 'export const w = new Worker("./worker.ts");\n';
-      const pos = app.indexOf(" Worker");
-      expect(
-        started(
-          { ...workers("worker"), "src/app.ts": app },
-          {
-            panicsOn: (accessor, locations) =>
-              accessor === "getSymbolAtLocation" &&
-              locations.some((location) => location.endsWith(`/src/app.ts:${String(pos)}`)),
-          },
-        ),
-      ).toEqual(["w src/worker.ts"]);
-    },
-    LOAD_TIMEOUT,
-  );
 });
 
 describe("a thread Node's Worker starts", () => {

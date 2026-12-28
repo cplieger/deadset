@@ -162,11 +162,10 @@ export interface Inventory {
   readonly declarations: ReadonlyMap<string, string>;
   readonly cost: InventoryCost;
   /**
-   * The declarations whose export or member table is unknown, in position order: the
-   * checker did not answer a table of theirs or of a container holding them, or they are
-   * entries of a CommonJS export table, whose readers no reference source models.
+   * The entries of a CommonJS export table and every declaration under one, in position
+   * order: no reference source models who reads the table, so each may be in use.
    */
-  readonly unanswered: readonly string[];
+  readonly tableHeld: readonly string[];
   /**
    * Every declaration other than a file by each name a use may spell it with: its
    * component, its declared name where that differs, and a type parameter's own name.
@@ -297,7 +296,7 @@ export class Builder {
   readonly #exportScopes: ExportScope[] = [];
   readonly #containers: Container[] = [];
   readonly #modules: (readonly [Building, string])[] = [];
-  readonly #unansweredOwners = new Set<Building>();
+  readonly #tableEntries = new Set<Building>();
   readonly #openTables = new Set<Building>();
 
   constructor(targetRoot: string) {
@@ -382,9 +381,9 @@ export class Builder {
     return this.#byNode.get(nodeKey(node.getSourceFile(), node));
   }
 
-  /** Records that a table of `owner` is unknown, which leaves everything under it unknown. */
-  unanswered(owner: Building): void {
-    this.#unansweredOwners.add(owner);
+  /** Records one entry of a CommonJS export table. */
+  tableEntry(entry: Building): void {
+    this.#tableEntries.add(entry);
   }
 
   /** Records that one file writes its exports in a form its table does not model. */
@@ -441,8 +440,8 @@ export class Builder {
         [...this.#byNode].map(([key, record]) => [key, positionKey(record.position)] as const),
       ),
       cost,
-      unanswered: symbols
-        .filter((symbol) => underUnanswered(byId.get(symbol.id), this.#unansweredOwners))
+      tableHeld: symbols
+        .filter((symbol) => under(byId.get(symbol.id), this.#tableEntries))
         .map((symbol) => symbol.id),
       byName: namesOf(this.#records),
       modules: new Map(this.#modules.map(([record, name]) => [positionKey(record.position), name])),
@@ -729,8 +728,8 @@ function placementOf(records: readonly Building[]): ReadonlyMap<string, Placemen
   );
 }
 
-/** Whether one declaration is, or is declared under, a scope or container left unanswered. */
-function underUnanswered(record: Building | undefined, owners: ReadonlySet<Building>): boolean {
+/** Whether one declaration is one of `owners` or is declared under one. */
+function under(record: Building | undefined, owners: ReadonlySet<Building>): boolean {
   for (let at = record; at !== undefined; at = at.parent) {
     if (owners.has(at)) {
       return true;

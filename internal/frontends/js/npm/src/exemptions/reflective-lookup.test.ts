@@ -5,7 +5,7 @@ import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
 import { detected, type Detected } from "../../__test-helpers__/detected.ts";
-import { openEngine, type Engine } from "../session.ts";
+import { openEngine } from "../session.ts";
 import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "named-members");
@@ -46,29 +46,14 @@ describe("reflective lookup", () => {
 
 const SERVER = "export class Server {\n  restart(): void {}\n}\n";
 
-function lookedUp(
-  files: Readonly<Record<string, string>>,
-  panicsOn?: (accessor: string, locations: readonly string[]) => boolean,
-): string[] {
+function lookedUp(files: Readonly<Record<string, string>>): string[] {
   const root = writeProject({
     "package.json": '{ "name": "app", "private": true, "type": "module", "main": "./main.ts" }\n',
     "server.ts": SERVER,
     ...files,
   });
   try {
-    const opened = openEngine({ collectTiming: false });
-    const engine: Engine =
-      panicsOn === undefined
-        ? opened
-        : {
-            ...opened,
-            ask: (accessor, locations, question) => {
-              if (panicsOn(accessor, locations())) {
-                throw new Error(`panic: ${accessor}`);
-              }
-              return opened.ask(accessor, locations, question);
-            },
-          };
+    const engine = openEngine({ collectTiming: false });
     const swept = detected(root, { document: '{ "target": { "kind": "application" } }', engine });
     return swept.retained
       .filter((held) => held.class === "reflective-lookup")
@@ -125,29 +110,6 @@ describe("a keyed call on an object other than Reflect", () => {
         ].join("\n"),
       }),
     ).toEqual([]);
-  });
-});
-
-describe("a Reflect call the checker cannot resolve", () => {
-  // Asked alone, the name is the detector's own question: the reference pass asks it
-  // in a batch, and an unanswered reference would keep the member live by itself.
-  it("is read as the global Reflect, so it retains what its key spells", () => {
-    const main = [
-      'import { Server } from "./server.js";',
-      'Reflect.has(new Server(), "restart");',
-      "",
-    ].join("\n");
-    const reflect = `/main.ts:${String(main.indexOf("\nReflect"))}`;
-
-    expect(
-      lookedUp(
-        { "main.ts": main },
-        (accessor, locations) =>
-          accessor === "getSymbolAtLocation" &&
-          locations.length === 1 &&
-          locations.every((at) => at.endsWith(reflect)),
-      ),
-    ).toEqual(["Server.restart main.ts:2:27 looked up by Reflect.has"]);
   });
 });
 

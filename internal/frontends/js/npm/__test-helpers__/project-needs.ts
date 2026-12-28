@@ -9,7 +9,7 @@ import { discoverProjects } from "../src/load/discover.ts";
 import { inventory } from "../src/inventory/enumerate.ts";
 import { relativePath } from "../src/paths.ts";
 import { scopeForDir } from "../src/scope.ts";
-import { openEngine, type Engine } from "../src/session.ts";
+import { openEngine } from "../src/session.ts";
 import { runSession } from "./session.ts";
 
 /** The bound on one case, each of which loads a whole project. */
@@ -21,29 +21,20 @@ export interface Needs {
   readonly uses: Record<string, string[]>;
   /** Per file, the packages a use written in it names. */
   readonly at: Record<string, string[]>;
-  readonly unanswered: readonly string[];
 }
 
-/**
- * The needs of the one project `files` (paths below the root) make, read through the
- * engine `engineOf` opens; `armed()` holds only while the needs are read.
- */
-export function needsOf(
-  files: Readonly<Record<string, string>>,
-  engineOf: (armed: () => boolean) => Engine = () => openEngine({ collectTiming: false }),
-): Needs {
+/** The needs of the one project `files` (paths below the root) make. */
+export function needsOf(files: Readonly<Record<string, string>>): Needs {
   const root = writeProject(files);
   try {
     const host = nodeHost();
-    let armed = false;
-    const engine = engineOf(() => armed);
+    const engine = openEngine({ collectTiming: false });
     const configFiles = targetConfigFiles(discoverProjects(engine, host, scopeForDir(host, root)));
     const found: Needs[] = [];
     runSession(engine, configFiles, (project) => {
       const held = inventory(project, host, root);
       const parse = (fileName: string, text: string) => engine.parseSourceFile(fileName, text);
       const configuration = configurationFiles(host, root, sourceFilesOf(project, root), parse);
-      armed = true;
       const needs = projectNeeds(
         project,
         held,
@@ -53,7 +44,6 @@ export function needsOf(
         configuration,
         readWorkflows(host, root),
       );
-      armed = false;
       const below = (path: string): string => relativePath(root, path) ?? path;
       const sorted = (named: ReadonlySet<string>): string[] => [...named].sort();
       found.push({
@@ -61,7 +51,6 @@ export function needsOf(
         at: Object.fromEntries(
           [...needs.at].map(([path, named]) => [below(path), sorted(new Set(named.keys()))]),
         ),
-        unanswered: needs.unanswered.map(below),
       });
       return held;
     });

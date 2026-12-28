@@ -31,7 +31,7 @@ import {
 import { SignatureKind, type NodeHandle, type Type } from "@typescript/native/sync";
 import type { AliasChains } from "./alias-chain.ts";
 import type { Inventory, SymbolKind } from "./inventory.ts";
-import { isAnswered, type PropertyTables } from "./query.ts";
+import type { PropertyTables } from "./query.ts";
 import { writtenKey } from "./property-keys.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
@@ -96,7 +96,7 @@ function propertyName(
   return undefined;
 }
 
-/** The parameter and result types of one call or construct signature, each where the checker answered. */
+/** The parameter and result types of one call or construct signature. */
 interface Called {
   readonly kind: SignatureKind;
   readonly parameters: readonly (Type | undefined)[];
@@ -177,8 +177,7 @@ export function contextualUses<Brand>(
     }
     let found: readonly Type[] = [];
     if (type.isUnionType() || type.isIntersectionType()) {
-      const constituents = queries.constituents(type);
-      found = isAnswered(constituents) ? constituents.flatMap(partsOf) : [];
+      found = queries.constituents(type).flatMap(partsOf);
     } else if (type.isObjectType()) {
       found = [type];
     }
@@ -198,7 +197,7 @@ export function contextualUses<Brand>(
     }
     const table = new Map<string, Member>();
     const read = properties.of(type);
-    for (const property of isAnswered(read.properties) ? read.properties : []) {
+    for (const property of read.properties) {
       table.set(property.escapedName, {
         ids: chains
           .declarationsOf(property)
@@ -226,7 +225,7 @@ export function contextualUses<Brand>(
   // under the checker's own key, which is how a type declares a member a unique symbol
   // keys: asked once, for the literals that have a contextual type.
   const computed = literals.flatMap(({ literal }, index) =>
-    contexts[index] === undefined || !isAnswered(contexts[index])
+    contexts[index] === undefined
       ? []
       : literal.properties.flatMap((property) => {
           const name = propertyName(property);
@@ -242,13 +241,13 @@ export function contextualUses<Brand>(
       )
   ).forEach((symbol, index) => {
     const node = computed[index];
-    if (node !== undefined && symbol !== undefined && isAnswered(symbol)) {
+    if (node !== undefined && symbol !== undefined) {
       keys.set(node, symbol.escapedName);
     }
   });
   literals.forEach(({ literal, from }, index) => {
     const context = contexts[index];
-    if (context === undefined || !isAnswered(context)) {
+    if (context === undefined) {
       return;
     }
     const tablesOf = partsOf(context).map(membersOf);
@@ -323,12 +322,7 @@ export function contextualUses<Brand>(
     if (elements.has(type.id)) {
       return elements.get(type.id);
     }
-    const isArray = queries.isArray(type);
-    let element: Type | undefined;
-    if (isAnswered(isArray) && isArray) {
-      const held = queries.typeArguments(type);
-      element = isAnswered(held) ? held[0] : undefined;
-    }
+    const element = queries.isArray(type) ? queries.typeArguments(type)[0] : undefined;
     elements.set(type.id, element);
     return element;
   };
@@ -340,8 +334,7 @@ export function contextualUses<Brand>(
     if (known !== undefined) {
       return known;
     }
-    const held = queries.typeArguments(type);
-    const found = isAnswered(held) ? held : [];
+    const found = queries.typeArguments(type);
     argumentsOf.set(type.id, found);
     return found;
   };
@@ -358,21 +351,17 @@ export function contextualUses<Brand>(
     }
     let kind = SignatureKind.Call;
     let signatures = queries.signaturesOf(type, kind);
-    if (isAnswered(signatures) && signatures.length === 0) {
+    if (signatures.length === 0) {
       kind = SignatureKind.Construct;
       signatures = queries.signaturesOf(type, kind);
     }
-    const called = (isAnswered(signatures) ? signatures : []).map((signature): Called => {
-      const parameters = signature.parameters.map((_parameter, index) =>
+    const called = signatures.map((signature): Called => ({
+      kind,
+      parameters: signature.parameters.map((_parameter, index) =>
         queries.parameterType(signature, index),
-      );
-      const result = queries.returnTypeOf(signature);
-      return {
-        kind,
-        parameters: parameters.map((one) => (isAnswered(one) ? one : undefined)),
-        result: isAnswered(result) ? result : undefined,
-      };
-    });
+      ),
+      result: queries.returnTypeOf(signature),
+    }));
     calls.set(type.id, called);
     return called;
   };
@@ -462,7 +451,7 @@ export function contextualUses<Brand>(
 
   const sourced = carried.flatMap((flow, index) => {
     const type = types[index];
-    return type === undefined || !isAnswered(type) || !mayCarry(type) ? [] : [{ flow, type }];
+    return type === undefined || !mayCarry(type) ? [] : [{ flow, type }];
   });
   const positions = queries.contextualTypes(
     sourced.map((one) => one.flow.value),
@@ -473,7 +462,7 @@ export function contextualUses<Brand>(
   const carriedWrites = new Set<string>();
   sourced.forEach(({ flow, type }, index) => {
     const position = positions[index];
-    if (position === undefined || !isAnswered(position)) {
+    if (position === undefined) {
       return;
     }
     const checked: Checked[] = [];
@@ -551,7 +540,7 @@ export function contextualUses<Brand>(
   );
   spreads.forEach(({ value, from }, index) => {
     const type = spreadTypes[index];
-    if (type === undefined || !isAnswered(type)) {
+    if (type === undefined) {
       return;
     }
     // A spread gets every own enumerable property, an overwritten key's getter included,

@@ -233,16 +233,13 @@ const SHAPES = [
  * Each read a pattern of one written module makes, as its line, the member and how it
  * was resolved, and what resolving them cost.
  */
-function patternReads(
-  body: string,
-  panicsOn?: (accessor: string) => boolean,
-): { readonly reads: readonly string[]; readonly cost: Readonly<Record<string, number>> } {
+function patternReads(body: string): {
+  readonly reads: readonly string[];
+  readonly cost: Readonly<Record<string, number>>;
+} {
   const analyzed = analyzeProject(
     { "unit.ts": `${SHAPES}\n${body}` },
-    {
-      references: { testFiles: [] },
-      ...(panicsOn === undefined ? {} : { panicsOn: (accessor: string) => panicsOn(accessor) }),
-    },
+    { references: { testFiles: [] } },
   );
   const symbols = analyzed.inventories[0]?.symbols ?? [];
   const offset = SHAPES.split("\n").length;
@@ -293,15 +290,6 @@ describe("the members an assignment target reads", () => {
 
     expect(reads).toEqual(["3 Row.value destructured"]);
     expect([cost["getPropertiesOfType"], cost["getTypeAtLocation"]]).toEqual([4, 2]);
-  });
-
-  it("are read by name where the checker does not answer whether the value is an array", () => {
-    expect(
-      patternReads(
-        "export function first(rows: Row[]): number {\n  let value = 0;\n  [{ value }] = rows;\n  return value;\n}",
-        (accessor) => accessor === "isArrayType",
-      ).reads,
-    ).toEqual(["3 Other.value by-name", "3 Row.value by-name"]);
   });
 
   it("cost only the iteration protocol's lookups where the iterated value is no type reference", () => {

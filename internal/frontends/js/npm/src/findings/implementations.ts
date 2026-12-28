@@ -17,7 +17,6 @@ import {
 import { SymbolFlags, type Symbol as TSSymbol, type Type } from "@typescript/native/sync";
 import { aliasChains } from "../alias-chain.ts";
 import { nodeKey, type Inventory } from "../inventory.ts";
-import { must, Unanswerable } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { canonicalDeclarations } from "../canonical-order.ts";
 
@@ -30,13 +29,6 @@ export interface Implementations {
    * class's implementation is a method whose body holds no statement.
    */
   readonly bodies: ReadonlyMap<string, ReadonlyMap<string, boolean>>;
-  /**
-   * The interface methods whose implementations a project could not read in full,
-   * because the checker left a question about them unanswered. Each is treated as a
-   * marker, whose every implementation is empty, so none is reported for want of an
-   * answer.
-   */
-  readonly unknown: ReadonlySet<string>;
 }
 
 /** One interface or class the inventory holds, by its declaration. */
@@ -108,8 +100,7 @@ function walk<Brand>(
 /** The type at each node. */
 function typesAt<Brand>(project: ProjectView<Brand>, nodes: readonly Node[]): Map<Node, Type> {
   const typeAt = new Map<Node, Type>();
-  project.queries.typesAt(nodes).forEach((answer, index) => {
-    const type = must(answer);
+  project.queries.typesAt(nodes).forEach((type, index) => {
     const node = nodes[index];
     if (type !== undefined && node !== undefined) {
       typeAt.set(node, type);
@@ -142,9 +133,7 @@ export function emptyImplementation<Brand>(project: ProjectView<Brand>, member: 
 }
 
 /**
- * How one project's interfaces are implemented by its classes. Where the checker leaves
- * a question unanswered, what was read stands and every interface method of the project
- * is named in {@link Implementations.unknown}.
+ * How one project's interfaces are implemented by its classes.
  */
 export function implementations<Brand>(
   project: ProjectView<Brand>,
@@ -152,27 +141,9 @@ export function implementations<Brand>(
 ): Implementations {
   const classes = new Map<string, Set<string>>();
   const bodies = new Map<string, Map<string, boolean>>();
-  try {
-    implementedIn(project, held, classes, bodies);
-    return { classes, bodies, unknown: new Set() };
-  } catch (error: unknown) {
-    if (!(error instanceof Unanswerable)) {
-      throw error;
-    }
-    const methods = held.symbols.filter((symbol) => symbol.kind === "interface-method");
-    return { classes, bodies, unknown: new Set(methods.map((symbol) => symbol.id)) };
-  }
-}
-
-function implementedIn<Brand>(
-  project: ProjectView<Brand>,
-  held: Inventory,
-  classes: Map<string, Set<string>>,
-  bodies: Map<string, Map<string, boolean>>,
-): void {
   const walked = walk(project, held);
   if (walked.interfaces.length === 0 || walked.classes.length === 0) {
-    return;
+    return { classes, bodies };
   }
 
   const queries = project.queries;
@@ -206,10 +177,10 @@ function implementedIn<Brand>(
   }
 
   const membersOf = (at: InterfaceAt): readonly TSSymbol[] =>
-    (at.members ??= must(queries.propertiesOf(at.type)));
+    (at.members ??= queries.propertiesOf(at.type));
   const classMembers = (at: ClassAt): ReadonlyMap<string, TSSymbol> =>
     (at.members ??= new Map(
-      must(queries.propertiesOf(at.type)).map((member) => [member.escapedName, member]),
+      queries.propertiesOf(at.type).map((member) => [member.escapedName, member]),
     ));
 
   const methodIds = new Set(
@@ -261,7 +232,7 @@ function implementedIn<Brand>(
     if (entry === undefined || implementer === undefined) {
       continue;
     }
-    const at = byType.get(must(queries.targetOf(entry)).id);
+    const at = byType.get(queries.targetOf(entry).id);
     if (at !== undefined) {
       pair(at, implementer);
     }
@@ -292,15 +263,15 @@ function implementedIn<Brand>(
     candidates.map((one) => ({ source: one.implementer.type, target: one.at.type })),
   );
   candidates.forEach((one, index) => {
-    if (must(assignable[index] ?? false)) {
+    if (assignable[index] ?? false) {
       pair(one.at, one.implementer);
     }
   });
+  return { classes, bodies };
 }
 
 /** Every project's answers as one run's, each implementation once. */
 export function mergeImplementations(per: readonly Implementations[]): Implementations {
-  const unknown = new Set(per.flatMap((one) => [...one.unknown]));
   const classes = new Map<string, Set<string>>();
   const bodies = new Map<string, Map<string, boolean>>();
   for (const one of per) {
@@ -319,5 +290,5 @@ export function mergeImplementations(per: readonly Implementations[]): Implement
       }
     }
   }
-  return { classes, bodies, unknown };
+  return { classes, bodies };
 }

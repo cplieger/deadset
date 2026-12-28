@@ -56,24 +56,7 @@ function resolutionsOf(
 }
 
 const evaluation = (reference: Reference): boolean => reference.use === "evaluation";
-const byName = (reference: Reference): boolean => reference.resolution === "by-name";
 const read = (reference: Reference): boolean => reference.use === "read";
-
-function askingAt(
-  path: string,
-  ...offsets: readonly number[]
-): (accessor: string, locations: readonly string[]) => boolean {
-  const at = offsets.map((offset) => `/${path}:${String(offset)}`);
-  return (_accessor, locations) =>
-    locations.some((location) => at.some((one) => location.endsWith(one)));
-}
-
-function asking(
-  text: string,
-  ...needles: readonly string[]
-): (accessor: string, locations: readonly string[]) => boolean {
-  return askingAt("main.ts", ...needles.map((needle) => text.indexOf(needle) - 1));
-}
 
 describe("a module's evaluation", () => {
   it("is the file the compiler resolves a specifier to where that file is a script, which declares no module", () => {
@@ -257,24 +240,6 @@ describe("a module's evaluation", () => {
       ),
     ).toEqual(["main.ts:1:8 lib.ts"]);
   });
-
-  it("is every file of the target, by name, where the checker leaves the module unanswered", () => {
-    const main = 'import "./lib.js";\n';
-
-    expect(
-      resolutionsOf(
-        { "package.json": ESM, ...modules("lib", "other"), "main.ts": main },
-        evaluation,
-        {
-          panicsOn: asking(main, '"./lib.js"'),
-        },
-      ),
-    ).toEqual([
-      "main.ts:1:8 lib.ts by-name",
-      "main.ts:1:8 main.ts by-name",
-      "main.ts:1:8 other.ts by-name",
-    ]);
-  });
 });
 
 describe("a re-export of a whole module", () => {
@@ -304,58 +269,11 @@ describe("a re-export of a whole module", () => {
       ),
     ).toEqual(["main.ts:1:15 starred.ts batch"]);
   });
-
-  it("is a re-export named by name where the checker leaves the name unanswered", () => {
-    const main = 'export { value } from "./lib.js";\n';
-
-    expect(
-      resolutionsOf(
-        { "package.json": ESM, "lib.ts": "export const value = 1;\n", "main.ts": main },
-        read,
-        { panicsOn: asking(main, "value }") },
-      ),
-      "the re-export's own link and the declaration behind it bear the name",
-    ).toEqual(["main.ts:1:10 value by-name", "main.ts:1:10 value by-name"]);
-  });
 });
 
 describe("a namespace handed on whole", () => {
   const LIB = "export const shown = 1;\nconst hidden = 2;\nconsole.log(hidden);\n";
   const MAIN = 'import * as space from "./lib.js";\nconsole.log(space);\n';
-
-  it("reads every export of every file, by name, where the checker leaves its module unanswered", () => {
-    const binding = (accessor: string, locations: readonly string[]): boolean =>
-      accessor === "getImmediateAliasedSymbol" && locations.some((one) => one.endsWith(" space"));
-    expect(
-      resolutionsOf(
-        {
-          "package.json": ESM,
-          "lib.ts": LIB,
-          "other.ts": "export const elsewhere = 1;\nconst kept = 2;\nconsole.log(kept);\n",
-          "main.ts": MAIN,
-        },
-        (reference) => read(reference) && byName(reference),
-        { panicsOn: binding },
-      ),
-      "the name may stand for any file, and its whole use reads every export of each",
-    ).toEqual([
-      "main.ts:2:13 lib.ts by-name",
-      "main.ts:2:13 shown by-name",
-      "main.ts:2:13 main.ts by-name",
-      "main.ts:2:13 other.ts by-name",
-      "main.ts:2:13 elsewhere by-name",
-    ]);
-  });
-
-  it("reads the exports its module declares, by name, where the checker leaves its exports unanswered", () => {
-    expect(
-      resolutionsOf(
-        { "package.json": ESM, "lib.ts": LIB, ...modules("other"), "main.ts": MAIN },
-        (reference) => read(reference) && byName(reference),
-        { panicsOn: (accessor) => accessor === "getExportsOfModule" },
-      ),
-    ).toEqual(["main.ts:2:13 shown by-name"]);
-  });
 
   it("asks for its module's exports once however many files hand it on", () => {
     const asked: string[] = [];
@@ -1157,115 +1075,6 @@ describe("a global a declaration file declares as an alias of a module's export"
       ).filter((line) => line.endsWith(" value")),
     ).toEqual(["main.ts:1:21 value"]);
   });
-
-  it("names by name the export the checker leaves unanswered, and nothing for a name no declaration bears", () => {
-    const declared = globals({ named: "value", missing: "absent" });
-
-    expect(
-      resolutionsOf(
-        {
-          "package.json": ESM,
-          "mod.ts": "export const value = 1;\n",
-          "globals.d.ts": declared,
-          "main.ts": "export const read = [named, missing];\n",
-        },
-        (reference) => reference.position.path === "main.ts",
-        {
-          panicsOn: askingAt(
-            "globals.d.ts",
-            declared.indexOf('"value"'),
-            declared.indexOf('"absent"'),
-          ),
-        },
-      ),
-    ).toEqual([
-      "main.ts:1:22 global batch",
-      "main.ts:1:22 global.named batch",
-      "main.ts:1:22 value by-name",
-      "main.ts:1:29 global batch",
-      "main.ts:1:29 global.missing batch",
-    ]);
-  });
-});
-
-describe("a use the checker leaves unanswered", () => {
-  it("names by name what a named, a default or a namespace import binds its local to", () => {
-    const main = [
-      'import { counted as tally } from "./lib.js";',
-      'import fallback from "./lib.js";',
-      'import * as space from "./lib.js";',
-      "export const total = tally() + fallback() + space.counted();",
-      "",
-    ].join("\n");
-
-    expect(
-      referencesOf(
-        {
-          "package.json": ESM,
-          "lib.ts": [
-            "export function counted(): number {",
-            "  return 1;",
-            "}",
-            "export default function pad(): number {",
-            "  return 2;",
-            "}",
-            "",
-          ].join("\n"),
-          "main.ts": main,
-        },
-        byName,
-        { panicsOn: asking(main, "tally()", "fallback()", "space.") },
-      ),
-      "the exported name a renamed import and a default import stand for, and every file " +
-        "for a namespace",
-    ).toEqual([
-      "main.ts:4:22 counted",
-      "main.ts:4:32 pad",
-      "main.ts:4:45 lib.ts",
-      "main.ts:4:45 main.ts",
-    ]);
-  });
-
-  it("names every file through an import assignment, which binds a whole module", () => {
-    const main = 'import whole = require("./lib");\nexport const read = whole.libValue;\n';
-
-    expect(
-      referencesOf({ "package.json": CJS, ...modules("lib"), "main.ts": main }, byName, {
-        panicsOn: asking(main, "whole."),
-      }),
-    ).toEqual(["main.ts:2:21 lib.ts", "main.ts:2:21 main.ts"]);
-  });
-
-  it("names every file through a whole-module re-export, bare or under a namespace", () => {
-    for (const [main, at] of [
-      ['export * from "./lib.js";\n', '"./lib.js"'],
-      ['export * as space from "./lib.js";\n', "space"],
-    ] as const) {
-      expect(
-        referencesOf(
-          { "package.json": ESM, ...modules("lib"), "main.ts": main },
-          (reference) => byName(reference) && read(reference),
-          {
-            panicsOn: asking(main, at),
-          },
-        ),
-      ).toEqual([
-        `main.ts:1:${String(main.indexOf('"./lib.js"') + 1)} lib.ts`,
-        `main.ts:1:${String(main.indexOf('"./lib.js"') + 1)} main.ts`,
-      ]);
-    }
-  });
-
-  it("names nothing through an import whose exported name no declaration of the target bears", () => {
-    const main = 'import { thing as local } from "outside";\nexport const total = local();\n';
-
-    expect(
-      referencesOf({ "package.json": ESM, ...modules("lib"), "main.ts": main }, byName, {
-        panicsOn: asking(main, "local()"),
-      }),
-      "the module is no file of the target, so the name it exports is a declaration elsewhere",
-    ).toEqual([]);
-  });
 });
 
 describe("a read of a module through a namespace", () => {
@@ -1469,27 +1278,6 @@ describe("a read of a module through a namespace", () => {
     }
   });
 
-  it("names no export of any file through a type-only re-export whose next step the checker leaves unanswered", () => {
-    const step = (accessor: string, locations: readonly string[]): boolean =>
-      accessor === "getImmediateAliasedSymbol" && locations.some((one) => one.endsWith(" typed"));
-    const lines = readsOf(
-      {
-        "lib.ts": LIB,
-        "barrel.ts": 'export type * as typed from "./lib.js";\n',
-        "other.ts": "export const elsewhere = 1;\n",
-        "main.ts":
-          'import { typed as space } from "./barrel.js";\nexport type Space = typeof space;\n',
-      },
-      ESM,
-      { panicsOn: step },
-    );
-    expect(lines.filter((line) => line.endsWith(".ts")).length).toBeGreaterThan(0);
-    expect(
-      lines.filter((line) => !line.includes(".ts")),
-      "a type-only link binds no namespace object, so the whole use reads no export",
-    ).toEqual([]);
-  });
-
   it("names the module whole, and no export, through a binding a type-only declaration makes", () => {
     for (const main of [
       'import type * as space from "./lib.js";',
@@ -1506,48 +1294,5 @@ describe("a read of a module through a namespace", () => {
         main,
       ).toEqual(["main.ts:2:28 lib.ts"]);
     }
-  });
-});
-
-describe("a component file's markup", () => {
-  const COMPONENTS = `${JSON.stringify({
-    compilerOptions: {
-      strict: true,
-      target: "ESNext",
-      module: "NodeNext",
-      moduleResolution: "nodenext",
-      noEmit: true,
-    },
-    include: ["**/*.ts", "**/*.vue"],
-  })}\n`;
-  const APP = [
-    '<script setup lang="ts">',
-    'import * as space from "./lib.js";',
-    'import { otherValue } from "./other.js";',
-    "</script>",
-    "<template>{{ space.shown }} {{ otherValue }}</template>",
-    "",
-  ].join("\n");
-
-  it("reads the exports of a module a binding holds whole, and by name what an unanswered binding names", () => {
-    expect(
-      resolutionsOf(
-        {
-          "package.json": ESM,
-          "tsconfig.json": COMPONENTS,
-          "lib.ts": "export const shown = 1;\nconst hidden = 2;\nconsole.log(hidden);\n",
-          ...modules("other"),
-          "App.vue": APP,
-          "main.ts": 'import App from "./App.vue";\nconsole.log(App);\n',
-        },
-        (reference) => reference.position.path === "App.vue" && read(reference),
-        { components: [".vue"], panicsOn: askingAt("App.vue", APP.indexOf("otherValue }") - 1) },
-      ),
-      "the namespace's module and its export, never the declaration it keeps to itself",
-    ).toEqual([
-      "App.vue:2:13 lib.ts alias",
-      "App.vue:2:13 shown alias",
-      "App.vue:3:10 otherValue by-name",
-    ]);
   });
 });

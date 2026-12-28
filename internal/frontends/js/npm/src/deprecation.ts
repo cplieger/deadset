@@ -9,7 +9,6 @@
 
 import { isVariableStatement, SyntaxKind, type Node } from "@typescript/native/ast";
 import { nodeKey, type Inventory } from "./inventory.ts";
-import { isAnswered, UNANSWERED } from "./query.ts";
 import type { Handle, ProjectView } from "./session.ts";
 
 /** The tag the TypeScript tools recognize as marking a declaration deprecated. */
@@ -30,20 +29,8 @@ function nameNode(node: Node): Node {
   return (node as { readonly name?: Node }).name ?? node;
 }
 
-/** Which declarations of one project carry the deprecation marker. */
-export interface Deprecation {
-  /** Every declaration that carries it, in the inventory's order. */
-  readonly deprecated: readonly string[];
-  /**
-   * Every declaration whose symbol or tags the checker left unanswered where the
-   * project's files hold the tag, in the inventory's order: whether it carries the
-   * marker is unknown.
-   */
-  readonly unanswered: readonly string[];
-}
-
 /**
- * The declarations of one project that carry the deprecation marker.
+ * The declarations of one project that carry the deprecation marker, in the inventory's order.
  *
  * The checker is asked only for a symbol with a declaration in a file whose tree holds
  * the tag, so a project whose files hold none costs no round trip, and one that does
@@ -52,9 +39,8 @@ export interface Deprecation {
 export function deprecatedDeclarations<Brand>(
   project: ProjectView<Brand>,
   held: Inventory,
-): Deprecation {
+): readonly string[] {
   const marked = new Set<string>();
-  const unknown = new Set<string>();
   const markedPaths = new Set<string>();
   const declared: { readonly id: string; readonly handle: Handle<Brand> }[][] = [];
 
@@ -87,41 +73,25 @@ export function deprecatedDeclarations<Brand>(
       const symbols = project.symbolsAt(named.map((one) => one.handle));
       return named.flatMap((one, at) => {
         const symbol = symbols[at];
-        if (symbol === UNANSWERED) {
-          unknown.add(one.id);
-        }
-        return typeof symbol === "object" &&
-          symbol.declarations.some((declaration) => markedPaths.has(declaration.path))
+        return symbol?.declarations.some((declaration) => markedPaths.has(declaration.path)) ===
+          true
           ? [{ id: one.id, symbol }]
           : [];
       });
     });
     const distinct = [...new Map(pairs.map((one) => [one.symbol.id, one.symbol])).values()];
     const tags = project.queries.jsDocTags(distinct);
-    const unread = new Set(
-      distinct.filter((_, at) => tags[at] === UNANSWERED).map((one) => one.id),
-    );
     const carries = new Set(
-      distinct.flatMap((symbol, at) => {
-        const read = tags[at];
-        return read !== undefined &&
-          isAnswered(read) &&
-          read.some((tag) => tag.name === DEPRECATED_TAG)
-          ? [symbol.id]
-          : [];
-      }),
+      distinct.flatMap((symbol, at) =>
+        tags[at]?.some((tag) => tag.name === DEPRECATED_TAG) === true ? [symbol.id] : [],
+      ),
     );
     for (const one of pairs) {
       if (carries.has(one.symbol.id)) {
         marked.add(one.id);
       }
-      if (unread.has(one.symbol.id)) {
-        unknown.add(one.id);
-      }
     }
   }
 
-  const inOrder = (ids: ReadonlySet<string>): readonly string[] =>
-    held.symbols.filter((symbol) => ids.has(symbol.id)).map((symbol) => symbol.id);
-  return { deprecated: inOrder(marked), unanswered: inOrder(unknown) };
+  return held.symbols.filter((symbol) => marked.has(symbol.id)).map((symbol) => symbol.id);
 }

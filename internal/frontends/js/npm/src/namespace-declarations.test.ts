@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { readFindings } from "../__test-helpers__/host.ts";
 import { LOAD_TIMEOUT } from "../__test-helpers__/project-needs.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { openEngine, type Engine } from "./session.ts";
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -21,13 +20,8 @@ const TSCONFIG = JSON.stringify({
  * Each finding of an application entered at `src/main.ts`, or of a library publishing it, at the
  * lowest minimum confidence, as `<code> <name> <relation>`. `src/dead.ts` is a file nothing
  * imports, so what only it reads is live under reference counting and dead under reachability.
- * `engine` may be one that fails.
  */
-function reported(
-  files: Readonly<Record<string, string>>,
-  engine?: Engine,
-  library = false,
-): readonly string[] {
+function reported(files: Readonly<Record<string, string>>, library = false): readonly string[] {
   const root = writeProject({
     "package.json": library
       ? '{ "name": "@example/m", "type": "module", "exports": "./src/main.ts" }\n'
@@ -46,7 +40,6 @@ function reported(
               ts: { entry_files: ["src/main.ts"] },
             },
       ),
-      ...(engine === undefined ? {} : { engine }),
     })
       .filter((one) => one.code !== "DS1602")
       .map((one) => `${one.code} ${one.symbol.name} ${one.liveness_relation ?? "-"}`)
@@ -61,28 +54,6 @@ function deadOf(found: readonly string[], names: readonly string[]): readonly st
   return found.filter((line) =>
     names.some((name) => /^DS100[135] /.test(line) && line.split(" ")[1] === name),
   );
-}
-
-/**
- * The findings of `files` where the checker throws at the name `before` starts in `path`, at its
- * first place, so the use there is one the checker leaves unanswered.
- */
-function reportedFailing(
-  files: Readonly<Record<string, string>>,
-  path: string,
-  before: string,
-): readonly string[] {
-  const place = `/${path}:${String(files[path]?.indexOf(before) ?? -1)}`;
-  const opened = openEngine({ collectTiming: false });
-  return reported(files, {
-    ...opened,
-    ask: (accessor, locations, question) => {
-      if (accessor === "getSymbolAtLocation" && locations().some((one) => one.endsWith(place))) {
-        throw new Error(`panic: ${accessor}`);
-      }
-      return opened.ask(accessor, locations, question);
-    },
-  });
 }
 
 const LIB = "export function kept(): void {}\nexport function onlyDead(): void {}\n";
@@ -577,79 +548,6 @@ describe("a whole read of a namespace value reads every export and member, throu
     },
     LOAD_TIMEOUT * 6,
   );
-
-  it(
-    "reads every member of what an unanswered name may stand for, a namespace declaration and a merged class or enum among them (references-ts.5, program.33)",
-    () => {
-      const NS =
-        "export namespace N {\n  export function f(): number { return 1; }\n  export function g(): number { return 2; }\n}\n";
-      const USE = "export function use(x: unknown): void { console.log(x); }\n";
-      for (const [label, files, path, before, names] of [
-        [
-          "an imported namespace",
-          { "src/ns.ts": NS, "src/main.ts": 'import { N } from "./ns.js";\nconsole.log(N);\n' },
-          "src/main.ts",
-          "N);",
-          ["N.f", "N.g"],
-        ],
-        [
-          "a script's own namespace",
-          {
-            "src/main.ts":
-              "namespace N {\n  export function f(): number { return 1; }\n  export function g(): number { return 2; }\n}\nconsole.log(N);\n",
-          },
-          "src/main.ts",
-          "N);",
-          ["N.f", "N.g"],
-        ],
-        [
-          "a nested namespace",
-          {
-            "src/ns.ts": NESTED_FN,
-            "src/main.ts": 'import { N } from "./ns.js";\nconsole.log(N);\n',
-          },
-          "src/main.ts",
-          "N);",
-          ["N.M", "N.M.f", "N.M.g"],
-        ],
-        [
-          "a merged class",
-          {
-            "src/c.ts":
-              "export class C { static s(): void {} static t(): void {} }\nexport namespace C { export const x = 1; }\n",
-            "src/main.ts": `import { C } from "./c.js";\n${USE}use(C);\n`,
-          },
-          "src/main.ts",
-          "C);",
-          ["C.s", "C.t", "C.x"],
-        ],
-        [
-          "a merged enum",
-          {
-            "src/e.ts":
-              "export enum E { A = 1, B = 2 }\nexport namespace E { export function f(): void {} }\n",
-            "src/main.ts": `import { E } from "./e.js";\n${USE}use(E);\n`,
-          },
-          "src/main.ts",
-          "E);",
-          ["E.A", "E.B", "E.f"],
-        ],
-        [
-          "a module",
-          {
-            "src/lib.ts": SUB,
-            "src/main.ts": 'import * as lib from "./lib.js";\nconsole.log(lib);\n',
-          },
-          "src/main.ts",
-          "lib);",
-          ["f", "g"],
-        ],
-      ] as const) {
-        expect(deadOf(reportedFailing(files, path, before), names), label).toEqual([]);
-      }
-    },
-    LOAD_TIMEOUT * 6,
-  );
 });
 
 describe("an object binding pattern of names reads only the members it names as a variable's name, and the value whole anywhere else (references-ts.4, .5)", () => {
@@ -699,7 +597,7 @@ describe("an object binding pattern of names reads only the members it names as 
   );
 });
 
-describe("a re-export a root names, an unanswered alias and a type position are whole uses, under both relations (references-ts.4, .5)", () => {
+describe("a re-export a root names and a type position are whole uses, under both relations (references-ts.4, .5)", () => {
   const SUBS = "export function f(): void {}\nexport function g(): void {}\n";
   const NESTED_NS =
     "export namespace N {\n  export namespace M {\n    export function f(): void {}\n" +
@@ -735,12 +633,12 @@ describe("a re-export a root names, an unanswered alias and a type position are 
     () => {
       for (const library of [false, true]) {
         for (const [label, files, names] of ROOTED) {
-          const found = reported(files, undefined, library);
+          const found = reported(files, library);
           expect(deadOf(found, names), `${label}, library ${String(library)}`).toEqual([]);
         }
         const [, withOwn] = ROOTED[0];
         expect(
-          reported(withOwn, undefined, library).filter((line) => line.split(" ")[1] === "own"),
+          reported(withOwn, library).filter((line) => line.split(" ")[1] === "own"),
           "what the re-export does not pass on stays reported",
         ).toHaveLength(1);
       }
@@ -754,59 +652,6 @@ describe("a re-export a root names, an unanswered alias and a type position are 
       expect(barrel, "and nothing more").toContain("DS1001 g reference-counting");
     },
     LOAD_TIMEOUT * 8,
-  );
-
-  it(
-    "reads every module and namespace a name the checker fails on behind a renaming alias may stand for",
-    () => {
-      const NS =
-        "export namespace N {\n  export function f(): number { return 1; }\n  export function g(): number { return 2; }\n}\n";
-      for (const [label, files, before, names] of [
-        [
-          "a named import of `export * as`",
-          {
-            "src/sub.ts": SUBS,
-            "src/lib.ts": 'export * as sub from "./sub.js";\n',
-            "src/main.ts": 'import { sub } from "./lib.js";\nconsole.log(sub);\n',
-          },
-          "sub);",
-          ["f", "g"],
-        ],
-        [
-          "a renamed re-export",
-          {
-            "src/ns.ts": NS,
-            "src/mid.ts": 'export { N as M } from "./ns.js";\n',
-            "src/main.ts": 'import { M } from "./mid.js";\nconsole.log(M);\n',
-          },
-          "M);",
-          ["N.f", "N.g"],
-        ],
-        [
-          "a default export",
-          {
-            "src/ns.ts": NS,
-            "src/mid.ts": 'import { N } from "./ns.js";\nexport default N;\n',
-            "src/main.ts": 'import D from "./mid.js";\nconsole.log(D);\n',
-          },
-          "D);",
-          ["N.f", "N.g"],
-        ],
-        [
-          "a member of a namespace import",
-          {
-            "src/sub.ts": SUBS,
-            "src/lib.ts": 'export * as sub from "./sub.js";\n',
-            "src/main.ts": 'import * as lib from "./lib.js";\nconsole.log(lib.sub);\n',
-          },
-          "sub);",
-          ["f", "g"],
-        ],
-      ] as const) {
-        expect(deadOf(reportedFailing(files, "src/main.ts", before), names), label).toEqual([]);
-      }
-    },
-    LOAD_TIMEOUT * 6,
   );
 
   it(
@@ -1237,46 +1082,5 @@ describe("a const or a then callback's first parameter given a namespace object 
       expect(unreached, "an unreached eval").not.toContain("DS1001 spare reference-counting");
     },
     LOAD_TIMEOUT * 20,
-  );
-
-  it(
-    "reads every module and namespace where the checker fails at the binding, at what it is given or at a whole read of it, and the member alone a failed read by name names",
-    () => {
-      for (const [label, main, before] of [
-        [
-          "a then callback's name",
-          'void import("./x.js").then((m) => {\n  m.show();\n});\n',
-          "m) =>",
-        ],
-        [
-          "an awaited import's const",
-          'export async function go(): Promise<void> {\n  const m = await import("./x.js");\n  m.show();\n}\nvoid go();\n',
-          " m = await",
-        ],
-        ["a const of a namespace import", `${IMPORT}const m = x;\nm.show();\n`, " x;"],
-        ["a whole read", 'void import("./x.js").then((m) => {\n  console.log(m);\n});\n', "m);"],
-      ] as const) {
-        const found = reportedFailing(
-          { "src/x.ts": X, "src/x.test.ts": SEAM, "src/main.ts": main },
-          "src/main.ts",
-          before,
-        );
-        expect(deadOf(found, ["show", "spare"]), label).toEqual([]);
-      }
-      // A read by name the checker fails at reads no more than the member its name resolves to.
-      // A place is a node's position before its leading trivia, as the checker is asked it.
-      const byName = reportedFailing(
-        {
-          "src/x.ts": X,
-          "src/x.test.ts": SEAM,
-          "src/main.ts": 'void import("./x.js").then((m) => {\n  m.show();\n});\n',
-        },
-        "src/main.ts",
-        "\n  m.show",
-      );
-      expect(byName).toContain("DS1001 spare reference-counting");
-      expect(deadOf(byName, ["show"])).toEqual([]);
-    },
-    LOAD_TIMEOUT * 6,
   );
 });

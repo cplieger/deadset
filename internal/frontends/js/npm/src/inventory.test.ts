@@ -13,7 +13,6 @@ import { discoverProjects } from "./load/discover.ts";
 import { type InventorySymbol, type Visibility } from "./inventory.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { positionKey } from "./position.ts";
-import { UNANSWERED } from "./query.ts";
 import { scopeForDir } from "./scope.ts";
 import { openEngine } from "./session.ts";
 import { runSession } from "../__test-helpers__/session.ts";
@@ -681,8 +680,8 @@ describe("a parameter property", () => {
     ].join("\n"),
   };
 
-  /** The class members of the project, with the class's member table answered or not. */
-  function members(answered: boolean): string[] {
+  /** The class members of the project. */
+  function members(): string[] {
     const root = writeProject(FILES);
     const host = nodeHost();
     const engine = openEngine({ collectTiming: false });
@@ -691,13 +690,7 @@ describe("a parameter property", () => {
         discoverProjects(engine, host, scopeForDir(host, root)),
       );
       const { projects } = runSession(engine, configFiles, (project) =>
-        inventory(
-          answered
-            ? project
-            : { ...project, queries: { ...project.queries, membersOf: () => UNANSWERED } },
-          host,
-          root,
-        ),
+        inventory(project, host, root),
       );
       return (projects[0]?.symbols ?? [])
         .filter((symbol) => symbol.kind === "class-member")
@@ -708,10 +701,7 @@ describe("a parameter property", () => {
     }
   }
 
-  it.each([true, false])(
-    "declares a class member at its name, a plain parameter none, with the member table answered: %s",
-    (answered) => {
-      expect(members(answered)).toEqual(["ts://@example/box/src/box.ts#Box.label private 3"]);
-    },
-  );
+  it("declares a class member at its name, a plain parameter none", () => {
+    expect(members()).toEqual(["ts://@example/box/src/box.ts#Box.label private 3"]);
+  });
 });

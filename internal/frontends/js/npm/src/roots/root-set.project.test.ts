@@ -8,7 +8,7 @@ const NO_CONFIGURED = { entryFiles: [], testFiles: [], publishedAPI: false };
 function rootSet(
   files: Readonly<Record<string, string>>,
   options: AnalyzeOptions,
-): { roots: string[]; unanswered: string[] } {
+): { roots: string[] } {
   const analyzed = analyzeProject(files, options);
   const refs = new Map(
     (analyzed.inventories[0]?.symbols ?? []).map((symbol) => [
@@ -21,7 +21,6 @@ function rootSet(
     roots: (rooted?.liveUnderReachability ?? []).map((root) =>
       [refs.get(root.id) ?? root.id, root.kind, root.source].join(" ").trimEnd(),
     ),
-    unanswered: (rooted?.unanswered ?? []).map((id) => refs.get(id) ?? id),
   };
 }
 
@@ -81,54 +80,7 @@ describe("the root set of a project", () => {
   );
 
   it(
-    "roots every top-level declaration of an entry whose export table the checker leaves unanswered, and calls every declaration unanswered",
-    () => {
-      const set = rootSet(
-        {
-          "package.json": manifest(),
-          "src/main.ts": [
-            "export const one = 1;",
-            "export class Kept {",
-            "  member = 1;",
-            "}",
-            "export namespace Space {",
-            "  export const inner = 1;",
-            "}",
-            "const local = 2;",
-            "void local;",
-            "",
-          ].join("\n"),
-        },
-        {
-          roots: NO_CONFIGURED,
-          panicsOn: (accessor, locations) =>
-            accessor === "getExportsOfModule" &&
-            locations.some((location) => location.includes("/src/main")),
-        },
-      );
-
-      expect(set.roots).toEqual([
-        "src/main.ts# manifest-entry main",
-        "src/main.ts#one manifest-entry main",
-        "src/main.ts#Kept manifest-entry main",
-        "src/main.ts#Space manifest-entry main",
-        "src/main.ts#local manifest-entry main",
-      ]);
-      expect(set.unanswered).toEqual([
-        "src/main.ts#",
-        "src/main.ts#one",
-        "src/main.ts#Kept",
-        "src/main.ts#Kept.member",
-        "src/main.ts#Space",
-        "src/main.ts#Space.inner",
-        "src/main.ts#local",
-      ]);
-    },
-    LOAD_TIMEOUT,
-  );
-
-  it(
-    "does not ask for the export table of a file it roots without its exports",
+    "roots a test file by the file alone, and none of its exports",
     () => {
       const set = rootSet(
         {
@@ -138,16 +90,12 @@ describe("the root set of a project", () => {
         },
         {
           roots: { ...NO_CONFIGURED, testFiles: ["src/**/*.test.ts"] },
-          panicsOn: (accessor, locations) =>
-            accessor === "getExportsOfModule" &&
-            locations.some((location) => location.includes("/src/app.test")),
         },
       );
 
       expect(set.roots.filter((line) => line.startsWith("src/app.test.ts"))).toEqual([
         "src/app.test.ts# test-runner src/**/*.test.ts",
       ]);
-      expect(set.unanswered).toEqual([]);
     },
     LOAD_TIMEOUT,
   );

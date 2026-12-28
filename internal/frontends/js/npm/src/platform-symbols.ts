@@ -21,7 +21,6 @@ import {
   type Node,
 } from "@typescript/native/ast";
 import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
-import { UNANSWERED, type Answer } from "./query.ts";
 import type { ProjectView } from "./session.ts";
 import { boundExports, NAMESPACE } from "./entries/static-module.ts";
 import { isAmbient } from "./inventory.ts";
@@ -30,7 +29,7 @@ import { unwrapped } from "./unwrap.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
 /** The symbol one symbol names through its aliases, or the symbol itself where it is none. */
-function dealiased<Brand>(project: ProjectView<Brand>, symbol: TSSymbol): Answer<TSSymbol> {
+function dealiased<Brand>(project: ProjectView<Brand>, symbol: TSSymbol): TSSymbol {
   if ((symbol.flags & SymbolFlags.Alias) === 0) {
     return symbol;
   }
@@ -72,13 +71,13 @@ function writesBody(node: Node): boolean {
  * What the checker binds `symbol` to, one alias step at a time: every name a step of the
  * chain carries it by, and the declarations of the target its last step reaches, which
  * prove it the target's own where one {@link writesBody}. A chain that ends at no
- * declaration, or that the checker leaves unanswered, reaches none.
+ * declaration reaches none.
  */
 function boundBy<Brand>(
   project: ProjectView<Brand>,
-  symbol: Answer<TSSymbol> | undefined,
+  symbol: TSSymbol | undefined,
 ): Bound | undefined {
-  if (typeof symbol !== "object") {
+  if (symbol === undefined) {
     return undefined;
   }
   const names = new Set<string>();
@@ -93,8 +92,7 @@ function boundBy<Brand>(
     if ((at.flags & SymbolFlags.Alias) === 0) {
       return { names, own, provenOwn: own.some(writesBody) };
     }
-    const next = project.aliasStepOf(at);
-    at = typeof next === "object" ? next : undefined;
+    at = project.aliasStepOf(at);
   }
   return { names, own: [], provenOwn: false };
 }
@@ -113,7 +111,7 @@ export function callsPlatform<Brand>(
   project: ProjectView<Brand>,
   name: "require" | "define" | "URL",
   callee: Identifier,
-  symbol: Answer<TSSymbol> | undefined,
+  symbol: TSSymbol | undefined,
 ): boolean {
   const others = checkerBinding(project);
   return callsPlatformBy(name, callee, (written) =>
@@ -123,16 +121,12 @@ export function callsPlatform<Brand>(
 
 /**
  * Whether a worker's constructor or `navigator`, the batch's answer for which is `symbol`, is
- * the platform's (references-ts.2): a name the checker leaves unanswered, or one whose symbol
- * is no alias and has a declaration outside the target's files.
+ * the platform's (references-ts.2): one whose symbol is no alias and has a declaration outside the target's files.
  */
 export function isPlatformGlobal<Brand>(
   project: ProjectView<Brand>,
-  symbol: Answer<TSSymbol> | undefined,
+  symbol: TSSymbol | undefined,
 ): boolean {
-  if (symbol === UNANSWERED) {
-    return true;
-  }
   const own = project.ownPaths();
   return (
     symbol !== undefined &&
@@ -167,24 +161,23 @@ function inThreadsModule(node: Node): boolean {
  */
 export function startsThread<Brand>(
   project: ProjectView<Brand>,
-  symbol: Answer<TSSymbol> | undefined,
-  holder: Answer<TSSymbol> | undefined,
+  symbol: TSSymbol | undefined,
+  holder: TSSymbol | undefined,
 ): boolean {
   const bindingOf = checkerBinding(project);
-  const declared = (one: Answer<TSSymbol> | undefined, member: string): boolean =>
-    typeof one === "object" &&
+  const declared = (one: TSSymbol | undefined, member: string): boolean =>
+    one !== undefined &&
     ownDeclarations(project, one).some((node) =>
       boundExports(node, (specifier) => THREADS.has(specifier), bindingOf).includes(member),
     );
   if (declared(symbol, "Worker") || declared(holder, NAMESPACE)) {
     return true;
   }
-  const named = typeof symbol === "object" ? dealiased(project, symbol) : undefined;
+  const named = symbol === undefined ? undefined : dealiased(project, symbol);
   return (
-    typeof named === "object" &&
-    named.declarations.some((handle) => {
+    named?.declarations.some((handle) => {
       const node = project.declarationAt(handle)?.node;
       return node !== undefined && inThreadsModule(node);
-    })
+    }) === true
   );
 }

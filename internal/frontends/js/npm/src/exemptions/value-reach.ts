@@ -28,7 +28,6 @@ import {
 } from "@typescript/native/sync";
 import { classNames, typesAt } from "../class-members.ts";
 import type { Inventory } from "../inventory.ts";
-import { isAnswered, must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { canonicalDeclarations } from "../canonical-order.ts";
 
@@ -176,8 +175,8 @@ function arrayTargets<Brand>(project: ProjectView<Brand>): ReadonlySet<number> {
   const queries = project.queries;
   return new Set(
     ["Array", "ReadonlyArray"].flatMap((name) => {
-      const symbol = must(queries.resolveName(name, SymbolFlags.Type, undefined, false));
-      return symbol === undefined ? [] : [must(queries.declaredTypeOf(symbol)).id];
+      const symbol = queries.resolveName(name, SymbolFlags.Type, undefined, false);
+      return symbol === undefined ? [] : [queries.declaredTypeOf(symbol).id];
     }),
   );
 }
@@ -220,15 +219,11 @@ export function valueReach<Brand>(
   const arrays = arrayTargets(project);
   const own = project.ownPaths();
   const children = new Map<number, readonly Type[]>();
-  const named = new Map<
-    number,
-    { readonly types: readonly Type[]; readonly own: number[]; readonly unanswered: boolean }
-  >();
+  const named = new Map<number, { readonly types: readonly Type[]; readonly own: number[] }>();
   const written = new Map<number, boolean>();
   const concrete = new Map<number, boolean>();
   const concreteExactly = new Map<number, boolean>();
   const holds = new Map<number, readonly Type[]>();
-  const unanswered = new Set<number>();
   const targets = new Map<number, Type>();
   const generic = new Map<number, ReadonlyMap<string, number | undefined>>();
   const reached = new Map<string, Reached>();
@@ -243,7 +238,7 @@ export function valueReach<Brand>(
     }
     let known = targets.get(type.id);
     if (known === undefined) {
-      known = must(queries.targetOf(type));
+      known = queries.targetOf(type);
       targets.set(type.id, known);
     }
     return known;
@@ -261,7 +256,7 @@ export function valueReach<Brand>(
     if (extending === undefined) {
       const found = new Map<string, string[]>();
       for (const [child, type] of typeOfClass) {
-        for (const base of must(queries.baseTypes(type))) {
+        for (const base of queries.baseTypes(type)) {
           const parent = classOf(base);
           if (parent !== undefined) {
             found.set(parent, [...(found.get(parent) ?? []), child]);
@@ -308,7 +303,7 @@ export function valueReach<Brand>(
     if ((type.objectFlags & WRITTEN) !== 0) {
       return true;
     }
-    const symbol: TSSymbol | undefined = must(queries.symbolOfType(type));
+    const symbol: TSSymbol | undefined = queries.symbolOfType(type);
     if (symbol === undefined) {
       return false;
     }
@@ -324,9 +319,7 @@ export function valueReach<Brand>(
   };
 
   const dataMembers = (type: Type): readonly TSSymbol[] =>
-    must(queries.propertiesOf(type)).filter(
-      (property) => (property.flags & SymbolFlags.Property) !== 0,
-    );
+    queries.propertiesOf(type).filter((property) => (property.flags & SymbolFlags.Property) !== 0);
 
   /**
    * The types a value of one object type holds, read once per type: its data members', the
@@ -341,31 +334,22 @@ export function valueReach<Brand>(
       return known;
     }
     const getters = classOf(type) === undefined ? SymbolFlags.GetAccessor : 0;
-    const properties = must(queries.propertiesOf(type));
+    const properties = queries.propertiesOf(type);
     const members = properties.filter(
       (property) => (property.flags & (SymbolFlags.Property | getters)) !== 0,
     );
     const conversions = properties.filter((property) => property.name === SERIALIZED_CONVERSION);
-    const results = queries
-      .typesOfSymbols(conversions)
-      .map(must)
-      .flatMap((conversion) => {
-        if (conversion === undefined) {
-          return [];
-        }
-        const asked = queries.signaturesOf(conversion, SignatureKind.Call);
-        if (!isAnswered(asked)) {
-          unanswered.add(type.id);
-          return [];
-        }
-        return asked.flatMap((signature) => must(queries.returnTypeOf(signature)) ?? []);
-      });
+    const results = queries.typesOfSymbols(conversions).flatMap((conversion) => {
+      if (conversion === undefined) {
+        return [];
+      }
+      return queries
+        .signaturesOf(conversion, SignatureKind.Call)
+        .flatMap((signature) => queries.returnTypeOf(signature) ?? []);
+    });
     const found = [
-      ...queries
-        .typesOfSymbols(members)
-        .map(must)
-        .filter((held): held is Type => held !== undefined),
-      ...must(queries.indexInfosOf(type)).map((info) => info.valueType),
+      ...queries.typesOfSymbols(members).filter((held): held is Type => held !== undefined),
+      ...queries.indexInfosOf(type).map((info) => info.valueType),
       ...results,
     ];
     holds.set(type.id, found);
@@ -398,7 +382,7 @@ export function valueReach<Brand>(
    * member, such as one of an `object`, a plain literal type.
    */
   const spreads = (type: Type): boolean =>
-    (must(queries.symbolOfType(type))?.declarations ?? []).some((handle) => {
+    (queries.symbolOfType(type)?.declarations ?? []).some((handle) => {
       const node = project.declarationAt(handle)?.node;
       return (
         node !== undefined &&
@@ -430,10 +414,8 @@ export function valueReach<Brand>(
     }
     const path = new Set<number>();
     const proven = new Set<number>();
-    const holdsConcrete = (type: Type): boolean => {
-      const held = [...memberTypes(type), ...storedIn(type)];
-      return !unanswered.has(type.id) && held.every((one) => check(one, false));
-    };
+    const holdsConcrete = (type: Type): boolean =>
+      [...memberTypes(type), ...storedIn(type)].every((one) => check(one, false));
     // The root of an exact check is never on the path, so a later meeting reads it in full.
     const check = (type: Type, root: boolean): boolean => {
       if (!root) {
@@ -450,7 +432,7 @@ export function valueReach<Brand>(
       if ((type.flags & (TypeFlags.Primitive | TypeFlags.Never)) !== 0) {
         answer = true;
       } else if (type.isUnionType()) {
-        answer = must(queries.constituents(type)).every((one) => check(one, false));
+        answer = queries.constituents(type).every((one) => check(one, false));
       } else if (type.isObjectType()) {
         const owner = classOf(type);
         const literal =
@@ -459,9 +441,7 @@ export function valueReach<Brand>(
           (type.objectFlags & ObjectFlags.ContainsSpread) === 0 &&
           !spreads(type);
         const plain =
-          owner !== undefined &&
-          !isAbstract(owner) &&
-          must(queries.typeArguments(type)).length === 0;
+          owner !== undefined && !isAbstract(owner) && queries.typeArguments(type).length === 0;
         // An abstract subclass is read for its members alone, its values being its subclasses'.
         const extended =
           !plain || root || !subclasses
@@ -469,9 +449,7 @@ export function valueReach<Brand>(
             : subclassesOf(owner).every((id) => {
                 const sub = typeOfClass.get(id);
                 return (
-                  sub !== undefined &&
-                  must(queries.typeArguments(sub)).length === 0 &&
-                  holdsConcrete(sub)
+                  sub !== undefined && queries.typeArguments(sub).length === 0 && holdsConcrete(sub)
                 );
               });
         answer = (literal || plain) && extended && holdsConcrete(type);
@@ -510,7 +488,7 @@ export function valueReach<Brand>(
     let declaredTypes = generic.get(target.id);
     if (declaredTypes === undefined) {
       const properties = dataMembers(target);
-      const types = queries.typesOfSymbols(properties).map(must);
+      const types = queries.typesOfSymbols(properties);
       declaredTypes = new Map(
         properties.map((property, at) => [property.escapedName, types[at]?.id]),
       );
@@ -518,23 +496,25 @@ export function valueReach<Brand>(
     }
     const known = declaredTypes;
     const properties = dataMembers(type).filter((property) => known.has(property.escapedName));
-    const types = queries.typesOfSymbols(properties).map(must);
+    const types = queries.typesOfSymbols(properties);
     return [
       ...types.filter(
         (one, at): one is Type =>
           one !== undefined && one.id !== known.get(properties[at]?.escapedName ?? ""),
       ),
-      ...must(queries.indexInfosOf(type)).map((info) => info.valueType),
+      ...queries.indexInfosOf(type).map((info) => info.valueType),
     ];
   };
 
   /** The data members and conversion members of one written object type. */
   const carried = (type: Type): readonly TSSymbol[] =>
-    must(queries.propertiesOf(type)).filter(
-      (property) =>
-        (property.flags & SymbolFlags.Property) !== 0 ||
-        ((property.flags & CONVERSION_MEMBERS) !== 0 && CONVERSION_NAMES.has(property.name)),
-    );
+    queries
+      .propertiesOf(type)
+      .filter(
+        (property) =>
+          (property.flags & SymbolFlags.Property) !== 0 ||
+          ((property.flags & CONVERSION_MEMBERS) !== 0 && CONVERSION_NAMES.has(property.name)),
+      );
 
   /**
    * The types a value of one type holds, read once per type, and at a generic type its
@@ -547,22 +527,22 @@ export function valueReach<Brand>(
     }
     const found: Type[] = [];
     if (type.isUnionType() || type.isIntersectionType()) {
-      found.push(...must(queries.constituents(type)));
+      found.push(...queries.constituents(type));
     } else if (type.isTypeParameter() && type.isThisType === true) {
       // A value of a class's polymorphic `this` type is an instance of the class.
-      const constraint = must(queries.constraintOf(type));
+      const constraint = queries.constraintOf(type);
       found.push(...(constraint === undefined ? [] : [constraint]));
     } else if (type.isObjectType()) {
       if (classOf(type) !== undefined || (!isList(type) && isWritten(type))) {
         found.push(...memberTypes(type));
       } else if (isList(type)) {
-        found.push(...must(queries.typeArguments(type)));
+        found.push(...queries.typeArguments(type));
       } else if (type.isTypeReference()) {
         found.push(...argumentMembers(type));
       }
     }
     if (opens(type) && !(type.isTypeParameter() && type.isThisType === true)) {
-      found.push(...must(queries.partsOf(type)), ...must(queries.aliasArgumentsOf(type)));
+      found.push(...queries.partsOf(type), ...queries.aliasArgumentsOf(type));
     }
     found.push(...storedIn(type));
     children.set(type.id, found);
@@ -578,36 +558,29 @@ export function valueReach<Brand>(
    */
   const namedBy = (
     type: ObjectType,
-  ): { readonly types: readonly Type[]; readonly own: number[]; readonly unanswered: boolean } => {
+  ): { readonly types: readonly Type[]; readonly own: number[] } => {
     let known = named.get(type.id);
     if (known === undefined) {
-      // A type whose signatures the checker cannot answer names what it cannot say, so
-      // the walk that meets it is cut.
-      const asked = queries.signaturesOf(type, SignatureKind.Call);
-      const signatures = isAnswered(asked) ? asked : [];
+      const signatures = queries.signaturesOf(type, SignatureKind.Call);
       const methods = writtenObject(type)
-        ? must(queries.propertiesOf(type)).filter(
-            (property) =>
-              (property.flags & SymbolFlags.Method) !== 0 &&
-              property.declarations.every((handle) => own.has(handle.path)),
-          )
+        ? queries
+            .propertiesOf(type)
+            .filter(
+              (property) =>
+                (property.flags & SymbolFlags.Method) !== 0 &&
+                property.declarations.every((handle) => own.has(handle.path)),
+            )
         : [];
       known = {
         types: [
-          ...must(queries.typeArguments(type)),
+          ...queries.typeArguments(type),
           ...signatures.flatMap((signature) => [
-            ...signature.parameters.map((_parameter, at) =>
-              must(queries.typeAtPosition(signature, at)),
-            ),
-            ...[must(queries.returnTypeOf(signature))].filter((one) => one !== undefined),
+            ...signature.parameters.map((_parameter, at) => queries.typeAtPosition(signature, at)),
+            ...[queries.returnTypeOf(signature)].filter((one) => one !== undefined),
           ]),
-          ...queries
-            .typesOfSymbols(methods)
-            .map(must)
-            .filter((one): one is Type => one !== undefined),
+          ...queries.typesOfSymbols(methods).filter((one): one is Type => one !== undefined),
         ],
         own: signatures.flatMap((signature) => [...(signature.typeParameters ?? [])]),
-        unanswered: !isAnswered(asked),
       };
       named.set(type.id, known);
     }
@@ -700,10 +673,8 @@ export function valueReach<Brand>(
         continue;
       }
       pending.push(...childrenOf(next));
-      complete &&= !unanswered.has(next.id);
       if (mode !== "members" && next.isObjectType()) {
-        const { types, own: local, unanswered } = namedBy(next);
-        complete &&= !unanswered;
+        const { types, own: local } = namedBy(next);
         for (const id of local) {
           declaredHere.add(id);
         }
@@ -758,10 +729,7 @@ export function valueReach<Brand>(
               (id) => typeOfClass.get(id) ?? [],
             ),
           ];
-      const read = over(types.flatMap(childrenOf), false, bound);
-      known = types.some((one) => unanswered.has(one.id))
-        ? { ...read, named: every, concrete: false }
-        : read;
+      known = over(types.flatMap(childrenOf), false, bound);
       holding.set(key, known);
     }
     return known;
@@ -795,9 +763,7 @@ export function valueReach<Brand>(
       const conversion =
         type === undefined
           ? undefined
-          : must(queries.propertiesOf(type)).find(
-              (property) => property.name === SERIALIZED_CONVERSION,
-            );
+          : queries.propertiesOf(type).find((property) => property.name === SERIALIZED_CONVERSION);
       return canonicalDeclarations(conversion);
     },
     every,

@@ -1,7 +1,6 @@
 import type { PartialConfig } from "../config.ts";
 import type { Host } from "../host.ts";
 import { resolvePath } from "../paths.ts";
-import type { UnansweredQuestion } from "../query.ts";
 import type { Scope } from "../scope.ts";
 import { openSession, type Engine } from "../session.ts";
 import { classify, type Classified } from "./classify.ts";
@@ -22,8 +21,6 @@ interface OpenedRun {
 /** What one loaded run answered, beside its plan and its classification. */
 export interface LoadedRun<Result> extends Omit<OpenedRun, "runFiles"> {
   readonly result: Result;
-  /** Every question the checker could not answer, each once, in the order first asked. */
-  readonly unanswered: readonly UnansweredQuestion[];
 }
 
 /**
@@ -43,7 +40,7 @@ export function loadRun<Result>(
     engine,
     plan.plans.map((one) => one.configFile),
     { programs: programBuilds(host, plan.plans) },
-    (session, unanswered) => {
+    (session) => {
       const classified = classify(
         engine,
         host,
@@ -66,7 +63,6 @@ export function loadRun<Result>(
         plan,
         classified,
         result: read({ plan, classified, runFiles }),
-        unanswered: unanswered(),
       };
     },
   );

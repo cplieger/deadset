@@ -54,7 +54,6 @@ import {
   type Type,
 } from "@typescript/native/sync";
 import { nodeKey } from "./inventory.ts";
-import { UNANSWERED } from "./query.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import { typeQueryAliases } from "./type-query-alias.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
@@ -396,8 +395,7 @@ function enclosingGenerics(node: Node): readonly Generic[] {
 
 /**
  * The reads the indexed-access types of a side's files make of the members they name, each
- * made by the declaration that holds the type, the reference or the call, or by the file. A
- * question the checker leaves unanswered holds what its answer could have read.
+ * made by the declaration that holds the type, the reference or the call, or by the file.
  */
 export const indexedAccess: ReadRule = {
   start() {
@@ -495,13 +493,6 @@ export const indexedAccess: ReadRule = {
       reads({ project, chains }) {
         const queries = project.queries;
         const found: Read[] = [];
-        /**
-         * A site whose generic the checker cannot name may fix any generic of its name, whose
-         * accesses may then read any member.
-         */
-        const holdSite = (site: Site): void => {
-          found.push({ kind: "held", from: site.from, members: true });
-        };
         /** The literal keys one constraint names, through the type aliases it references. */
         const requiredNames = (node: TypeNode, seen: ReadonlySet<Node>): readonly string[] => {
           const type = unwrappedType(node);
@@ -512,7 +503,7 @@ export const indexedAccess: ReadRule = {
             return literalNames(type) ?? [];
           }
           const [symbol] = queries.symbolsAt([type.typeName]);
-          if (symbol === UNANSWERED || symbol === undefined) {
+          if (symbol === undefined) {
             return [];
           }
           return canonicalDeclarations(symbol).flatMap((handle) => {
@@ -532,18 +523,12 @@ export const indexedAccess: ReadRule = {
           }
         }
 
-        function partsOf(type: Type): readonly Type[] {
-          const parts = queries.constituents(type);
-          return parts === UNANSWERED ? [type] : parts;
-        }
+        const partsOf = (type: Type): readonly Type[] => queries.constituents(type);
 
         /** The generics one symbol declares, through the alias it may be. */
         const genericsOf = (symbol: TSSymbol): readonly Generic[] => {
           const target =
             (symbol.flags & SymbolFlags.Alias) === 0 ? symbol : queries.aliased(symbol);
-          if (target === UNANSWERED) {
-            return [];
-          }
           return canonicalDeclarations(target).flatMap((handle) => {
             const node = project.declarationAt(handle)?.node;
             const generic = node === undefined ? undefined : genericOf(node);
@@ -559,20 +544,19 @@ export const indexedAccess: ReadRule = {
         const receiverTypeOf = (callee: Expression): Type | undefined => {
           let operand: Type | undefined;
           if (isPropertyAccessExpression(callee)) {
-            const type = queries.typeAt(callee.expression);
-            operand = type === UNANSWERED ? undefined : type;
+            operand = queries.typeAt(callee.expression);
             const args = operand === undefined ? [] : queries.typeArguments(operand);
-            if (operand !== undefined && args !== UNANSWERED && args.length > 0) {
+            if (operand !== undefined && args.length > 0) {
               return operand;
             }
           }
           const name = isPropertyAccessExpression(callee) ? callee.name : callee;
           const [named] = queries.symbolsAt([name]);
           const symbol =
-            named === UNANSWERED || named === undefined || (named.flags & SymbolFlags.Alias) === 0
+            named === undefined || (named.flags & SymbolFlags.Alias) === 0
               ? named
               : queries.aliased(named);
-          if (symbol === UNANSWERED || symbol === undefined) {
+          if (symbol === undefined) {
             return operand;
           }
           for (const handle of canonicalDeclarations(symbol)) {
@@ -590,7 +574,7 @@ export const indexedAccess: ReadRule = {
                   ? node.initializer.expression
                   : undefined;
             const type = holder === undefined ? undefined : queries.typeAt(holder);
-            if (type !== UNANSWERED && type !== undefined) {
+            if (type !== undefined) {
               return type;
             }
           }
@@ -612,18 +596,16 @@ export const indexedAccess: ReadRule = {
               }
               seen.add(at.id);
               const target = at.isTypeReference() ? queries.targetOf(at) : at;
-              const symbol = target === UNANSWERED ? undefined : queries.symbolOfType(target);
-              const declares =
-                symbol !== undefined &&
-                symbol !== UNANSWERED &&
-                symbol.declarations.some((handle) => project.declarationAt(handle)?.node === owner);
-              if (declares) {
+              const declares = queries
+                .symbolOfType(target)
+                ?.declarations.some((handle) => project.declarationAt(handle)?.node === owner);
+              if (declares === true) {
                 return at;
               }
               const constraint = at.isTypeParameter() ? queries.constraintOf(at) : undefined;
               const bases = at.isTypeParameter() ? [] : queries.baseTypes(at);
-              next.push(...(bases === UNANSWERED ? [] : bases));
-              if (constraint !== undefined && constraint !== UNANSWERED) {
+              next.push(...bases);
+              if (constraint !== undefined) {
                 next.push(constraint);
               }
             }
@@ -648,13 +630,13 @@ export const indexedAccess: ReadRule = {
               return undefined;
             }
             const args = queries.typeArguments(receiver);
-            const type = args === UNANSWERED ? undefined : args[side.index];
+            const type = args[side.index];
             return type === undefined ? undefined : { kind: "type", type };
           }
           if (side.kind === "argument") {
             const argument = isTypeReferenceNode(node) ? undefined : node.arguments?.[side.index];
             const type = argument === undefined ? undefined : queries.typeAt(argument);
-            return type === UNANSWERED || type === undefined ? undefined : { kind: "type", type };
+            return type === undefined ? undefined : { kind: "type", type };
           }
           const written = node.typeArguments?.[side.index];
           if (written !== undefined) {
@@ -680,11 +662,11 @@ export const indexedAccess: ReadRule = {
             return undefined;
           }
           const resolved = queries.resolvedSignature(node);
-          if (resolved === UNANSWERED || resolved === undefined) {
+          if (resolved === undefined) {
             return undefined;
           }
           const type = queries.typeAtPosition(resolved, at);
-          return type === UNANSWERED ? undefined : { kind: "type", type };
+          return { kind: "type", type };
         };
 
         /** Reads one carried access at one site: an access where both sides are fixed, a carry where one is passed on. */
@@ -743,21 +725,12 @@ export const indexedAccess: ReadRule = {
                 );
           typeSites.forEach((site, at) => {
             const symbol = symbols[at];
-            if (symbol === UNANSWERED) {
-              holdSite(site);
-            }
-            resolvedGenerics.set(
-              site,
-              symbol === UNANSWERED || symbol === undefined ? [] : genericsOf(symbol),
-            );
+            resolvedGenerics.set(site, symbol === undefined ? [] : genericsOf(symbol));
           });
           for (const site of pending.filter((one) => !isTypeReferenceNode(one.node))) {
             const resolved = queries.resolvedSignature(site.node);
-            if (resolved === UNANSWERED) {
-              holdSite(site);
-            }
             const declaration =
-              resolved === UNANSWERED || resolved?.declaration === undefined
+              resolved?.declaration === undefined
                 ? undefined
                 : project.declarationAt(resolved.declaration)?.node;
             const generic = declaration === undefined ? undefined : genericOf(declaration);
@@ -788,7 +761,6 @@ export const indexedAccess: ReadRule = {
           const node = argumentNodes[at];
           if (
             node !== undefined &&
-            type !== UNANSWERED &&
             type !== undefined &&
             literalTypeNames(type, partsOf).length > 0
           ) {
@@ -801,8 +773,7 @@ export const indexedAccess: ReadRule = {
             continue;
           }
           const resolved = queries.resolvedSignature(site.node);
-          const handle =
-            resolved === UNANSWERED || resolved === undefined ? undefined : resolved.declaration;
+          const handle = resolved?.declaration;
           if (handle === undefined || own.has(handle.path)) {
             continue;
           }
@@ -830,31 +801,20 @@ export const indexedAccess: ReadRule = {
          */
         function instantiatedAccesses(site: Site): readonly Access[] {
           const resolved = queries.resolvedSignature(site.node);
-          const generic =
-            resolved === UNANSWERED || resolved === undefined
-              ? undefined
-              : queries.genericOf(resolved);
-          if (
-            resolved === UNANSWERED ||
-            resolved === undefined ||
-            generic === UNANSWERED ||
-            generic === undefined
-          ) {
+          const generic = resolved === undefined ? undefined : queries.genericOf(resolved);
+          if (resolved === undefined || generic === undefined) {
             return [];
           }
           const count = argumentsOf(site.node).length;
           const parameters: Type[] = [];
           for (let at = 0; at < count; at += 1) {
             const type = queries.parameterType(generic, at);
-            if (type !== UNANSWERED && type !== undefined) {
+            if (type !== undefined) {
               parameters[at] = type;
             }
           }
           const result = queries.returnTypeOf(generic);
-          const held: Type[] = [
-            ...parameters,
-            ...(result === UNANSWERED || result === undefined ? [] : [result]),
-          ];
+          const held: Type[] = [...parameters, ...(result === undefined ? [] : [result])];
           // A parameter of a callback and a type argument, a rest tuple's among them, hold the
           // accesses one level down: `fn: (payload: M[K]) => void` and `...[M[K]]`.
           const nested = held.flatMap((type) => [
@@ -863,11 +823,11 @@ export const indexedAccess: ReadRule = {
               const args = queries.typeArguments(part);
               const calls = queries.signaturesOf(part, SignatureKind.Call);
               return [
-                ...(args === UNANSWERED ? [] : args),
-                ...(calls === UNANSWERED ? [] : calls).flatMap((signature) =>
+                ...args,
+                ...calls.flatMap((signature) =>
                   signature.parameters.flatMap((_parameter, index) => {
                     const one = queries.parameterType(signature, index);
-                    return one === UNANSWERED || one === undefined ? [] : [one];
+                    return one === undefined ? [] : [one];
                   }),
                 ),
               ];
@@ -876,7 +836,7 @@ export const indexedAccess: ReadRule = {
           const found: Access[] = [];
           for (const type of nested) {
             const access = queries.indexedAccessOf(type);
-            if (access === UNANSWERED || access === undefined || access.object.isTypeParameter()) {
+            if (access === undefined || access.object.isTypeParameter()) {
               continue;
             }
             const names = access.index.isTypeParameter()
@@ -885,7 +845,7 @@ export const indexedAccess: ReadRule = {
                     return [];
                   }
                   const passed = queries.typeAtPosition(resolved, at);
-                  return passed === UNANSWERED ? [] : literalTypeNames(passed, partsOf);
+                  return literalTypeNames(passed, partsOf);
                 })
               : literalTypeNames(access.index, partsOf);
             if (names.length > 0) {
@@ -905,14 +865,14 @@ export const indexedAccess: ReadRule = {
           ...("kind" in one.object ? [one.object] : []),
           ...(!Array.isArray(one.index) && "kind" in one.index ? [one.index] : []),
         ]);
-        const typeOf = new Map<Node, Type | typeof UNANSWERED>();
+        const typeOf = new Map<Node, Type>();
         queries.typesAt(typeNodes).forEach((answer, index) => {
           const node = typeNodes[index];
           if (answer !== undefined && node !== undefined) {
             typeOf.set(node, answer);
           }
         });
-        const asType = (side: TypeNode | Type): Type | typeof UNANSWERED | undefined =>
+        const asType = (side: TypeNode | Type): Type | undefined =>
           "kind" in side ? typeOf.get(side) : side;
 
         for (const access of accesses) {
@@ -922,38 +882,19 @@ export const indexedAccess: ReadRule = {
             : asType(access.index as TypeNode | Type);
           const accessed = Array.isArray(access.index)
             ? (access.index as readonly string[])
-            : indexType === undefined || indexType === UNANSWERED
+            : indexType === undefined
               ? undefined
               : literalTypeNames(indexType, partsOf);
-          if (type === UNANSWERED || indexType === UNANSWERED) {
-            found.push({
-              kind: "held",
-              from: access.from,
-              ...(accessed === undefined ? {} : { names: accessed }),
-              ...(type === UNANSWERED || type === undefined
-                ? accessed === undefined
-                  ? { members: true as const }
-                  : {}
-                : { types: partsOf(type) }),
-            });
-            continue;
-          }
           if (type === undefined || accessed === undefined) {
             continue;
           }
           for (const part of partsOf(type)) {
-            const properties = queries.propertiesOf(part);
-            if (properties === UNANSWERED) {
-              found.push({ kind: "held", from: access.from, names: accessed });
-              continue;
-            }
-            for (const property of properties) {
+            for (const property of queries.propertiesOf(part)) {
               if (!accessed.includes(property.escapedName)) {
                 continue;
               }
               for (const to of chains.declarationsOf(property)) {
                 found.push({
-                  kind: "named",
                   from: access.from,
                   to,
                   file: access.file,

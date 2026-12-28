@@ -342,7 +342,7 @@ const HELD: Inventory = {
   ]),
   declarations: new Map(),
   cost: { batches: 0, exportTables: 0, memberTables: 0 },
-  unanswered: [],
+  tableHeld: [],
   byName: new Map(),
   modules: new Map([[LIB.id, "lib"]]),
   ambient: new Set(),

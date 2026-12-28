@@ -37,7 +37,6 @@ import {
   type SourceFile,
 } from "@typescript/native/ast";
 import { SymbolFlags, type Symbol as TSSymbol, type Type } from "@typescript/native/sync";
-import { UNANSWERED } from "./query.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -117,8 +116,7 @@ function literalsOf(argument: Expression): readonly ObjectLiteralExpression[] {
 /**
  * The reads the object-literal arguments of a side's files make of the members of the types
  * they are checked against, where the callee has no implementation in the target, and the
- * reads of every member of each target type an outside value is handed over as. A type the
- * checker leaves unanswered holds what its answer could have read.
+ * reads of every member of each target type an outside value is handed over as.
  */
 export const unimplementedCallees: ReadRule = {
   start() {
@@ -186,18 +184,10 @@ export const unimplementedCallees: ReadRule = {
           return found;
         }
 
-        const resolved = (
-          symbol: TSSymbol | undefined | typeof UNANSWERED,
-        ): TSSymbol | undefined => {
-          if (symbol === UNANSWERED || symbol === undefined) {
-            return undefined;
-          }
-          if ((symbol.flags & SymbolFlags.Alias) === 0) {
-            return symbol;
-          }
-          const target = queries.aliased(symbol);
-          return target === UNANSWERED ? undefined : target;
-        };
+        const resolved = (symbol: TSSymbol | undefined): TSSymbol | undefined =>
+          symbol === undefined || (symbol.flags & SymbolFlags.Alias) === 0
+            ? symbol
+            : queries.aliased(symbol);
         const declarationsOf = (symbol: TSSymbol | undefined): readonly Node[] =>
           canonicalDeclarations(symbol).flatMap((handle) => {
             const node = project.declarationAt(handle)?.node;
@@ -239,11 +229,7 @@ export const unimplementedCallees: ReadRule = {
             if (fnName === undefined || !isIdentifier(name) || name.text !== fnName) {
               return [];
             }
-            const signature = queries.resolvedSignature(call);
-            const handle =
-              signature === UNANSWERED || signature === undefined
-                ? undefined
-                : signature.declaration;
+            const handle = queries.resolvedSignature(call)?.declaration;
             const argument =
               handle === undefined || project.declarationAt(handle)?.node !== fn
                 ? undefined
@@ -262,12 +248,7 @@ export const unimplementedCallees: ReadRule = {
 
         /** Whether some function, class or object literal of the target stands for a signature. */
         const standsFor = (passed: Passing): boolean => {
-          const signature = queries.resolvedSignature(passed.call);
-          // A callee the checker cannot resolve may be code the target cannot see.
-          if (signature === UNANSWERED) {
-            return false;
-          }
-          const handle = signature?.declaration;
+          const handle = queries.resolvedSignature(passed.call)?.declaration;
           const declaration =
             handle === undefined ? undefined : project.declarationAt(handle)?.node;
           if (declaration === undefined) {
@@ -304,24 +285,13 @@ export const unimplementedCallees: ReadRule = {
 
         literals.forEach(({ passed, literal }, at) => {
           const context = contexts[at];
-          if (context === UNANSWERED) {
-            found.push({ kind: "held", from: passed.from, names: propertyNames(literal) });
-            return;
-          }
           if (context === undefined) {
             return;
           }
-          const parts = queries.constituents(context);
-          for (const part of parts === UNANSWERED ? [context] : parts) {
-            const properties = queries.propertiesOf(part);
-            if (properties === UNANSWERED) {
-              found.push({ kind: "held", from: passed.from, names: propertyNames(literal) });
-              continue;
-            }
-            for (const property of properties) {
+          for (const part of queries.constituents(context)) {
+            for (const property of queries.propertiesOf(part)) {
               for (const to of chains.declarationsOf(property)) {
                 found.push({
-                  kind: "named",
                   from: passed.from,
                   to,
                   file: passed.file,
@@ -341,29 +311,28 @@ export const unimplementedCallees: ReadRule = {
           if (!type.isObjectType()) {
             return false;
           }
-          const symbol = queries.symbolOfType(type);
-          const declared = symbol === UNANSWERED ? undefined : symbol;
-          return declared?.declarations.every((handle) => !own.has(handle.path)) === true;
+          return (
+            queries.symbolOfType(type)?.declarations.every((handle) => !own.has(handle.path)) ===
+            true
+          );
         }
 
         /** Whether a type is an object type a file of the project declares. */
-        function ownObject(type: Type | undefined | typeof UNANSWERED): type is Type {
-          const known = type === UNANSWERED ? undefined : type;
-          if (!known?.isObjectType()) {
+        function ownObject(type: Type | undefined): type is Type {
+          if (!type?.isObjectType()) {
             return false;
           }
-          const symbol = queries.symbolOfType(known);
-          const declared = symbol === UNANSWERED ? undefined : symbol;
-          return declared?.declarations.some((handle) => own.has(handle.path)) === true;
+          return (
+            queries.symbolOfType(type)?.declarations.some((handle) => own.has(handle.path)) === true
+          );
         }
 
         /** The reads of every member of each target type an outside value is handed over as. */
         function handedOver(): void {
           const operandTypes = queries.typesAt(asserted.map((one) => one.operand));
-          // An operand the checker cannot type may be an outside value.
           const fromCasts: HandedOver[] = asserted.filter((_one, at) => {
             const type = operandTypes[at];
-            return type === UNANSWERED || (type !== undefined && outsideValue(type));
+            return type !== undefined && outsideValue(type);
           });
           const newTypes = queries.typesAt(constructed.map((one) => one.call));
           // A construct signature whose declared result is one of its type parameters names no
@@ -374,38 +343,24 @@ export const unimplementedCallees: ReadRule = {
                 return false;
               }
               const signature = queries.resolvedSignature(one.call);
-              const result =
-                signature === UNANSWERED || signature === undefined
-                  ? undefined
-                  : queries.returnTypeOf(signature);
-              return result !== UNANSWERED && result !== undefined && !result.isTypeParameter();
+              const result = signature === undefined ? undefined : queries.returnTypeOf(signature);
+              return result !== undefined && !result.isTypeParameter();
             })
             .map((one) => ({ file: one.file, from: one.from, node: one.call }));
           const handed = [...fromCasts, ...fromConstructors];
           const types = queries.typesAt(handed.map((one) => one.node));
           handed.forEach((one, at) => {
             const type = types[at];
-            if (type === UNANSWERED) {
-              found.push({ kind: "held", from: one.from, members: true });
-              return;
-            }
             if (type === undefined) {
               return;
             }
-            const parts = queries.constituents(type);
-            for (const part of parts === UNANSWERED ? [type] : parts) {
+            for (const part of queries.constituents(type)) {
               if (!ownObject(part)) {
                 continue;
               }
-              const properties = queries.propertiesOf(part);
-              if (properties === UNANSWERED) {
-                found.push({ kind: "held", from: one.from, types: [part] });
-                continue;
-              }
-              for (const property of properties) {
+              for (const property of queries.propertiesOf(part)) {
                 for (const to of chains.declarationsOf(property)) {
                   found.push({
-                    kind: "named",
                     from: one.from,
                     to,
                     file: one.file,
@@ -422,8 +377,3 @@ export const unimplementedCallees: ReadRule = {
     };
   },
 };
-
-/** The names an object literal's own properties spell. */
-function propertyNames(literal: ObjectLiteralExpression): readonly string[] {
-  return literal.properties.flatMap((property) => nameOf(property) ?? []);
-}

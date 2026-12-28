@@ -981,15 +981,12 @@ export function graphTransfer(
       symbol.kind === "file" ? [[symbol.position.path, at] as const] : [],
     ),
   );
-  const unanswered = new Set(input.run.unanswered);
   for (const record of input.run.exempt) {
     const at = graph.at(record.id);
     if (at === OUTSIDE) {
       continue;
     }
-    if (record.unanswered === true) {
-      unanswered.add(record.id);
-    } else if (record.whileLive === undefined) {
+    if (record.whileLive === undefined) {
       addRoot(at, "exemption", ["reached", "used"], record.class);
     } else {
       const file = files.get(record.whileLive);
@@ -1032,7 +1029,7 @@ export function graphTransfer(
       addRoot(at, "mark", ["reached", "used"], "declaration-file");
     }
   }
-  for (const id of unanswered) {
+  for (const id of input.run.uncertain) {
     const at = graph.at(id);
     if (at !== OUTSIDE) {
       fileOf(at)?.held.add(at);

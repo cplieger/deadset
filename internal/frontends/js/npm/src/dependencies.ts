@@ -52,7 +52,7 @@ import {
 } from "./paths.ts";
 import type { DependencySection, Module } from "./ref.ts";
 import type { SpanPosition } from "./position.ts";
-import { UNANSWERED } from "./query.ts";
+import { inWithBody } from "./namespace-objects.ts";
 import type { Handle, ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { manifestCommands, nodemonTexts } from "./roots/manifest.ts";
@@ -104,7 +104,6 @@ export function configurationNeeds(packages: readonly string[]): ProjectNeeds {
   return {
     uses: new Map([[PROJECT_OWNER, new Set(packages)]]),
     at: new Map([[ANYWHERE, new Map(packages.map((one) => [one, new Set([PROJECT_OWNER])]))]]),
-    unanswered: [],
   };
 }
 
@@ -135,11 +134,6 @@ export interface ProjectNeeds {
    * which every manifest's dependency of that name serves.
    */
   readonly at: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
-  /**
-   * The files writing a module specifier the checker left unanswered, each of which may
-   * use any dependency a manifest at or above it declares.
-   */
-  readonly unanswered: readonly string[];
 }
 
 /** The run's dependency evidence. */
@@ -165,7 +159,7 @@ export interface Dependencies {
   /**
    * The needed declared dependencies, by {@link declarationKey}, each with the owners
    * {@link ProjectNeeds.uses} holds its uses by, sorted bytewise: none that a command runs,
-   * that an unanswered specifier may need, that an import none of whose bindings is used
+   * that an import none of whose bindings is used
    * names, or that a dependency so needed names as a peer.
    */
   readonly heldBy: ReadonlyMap<string, readonly string[]>;
@@ -388,14 +382,11 @@ export function projectNeeds<Brand>(
   };
   use([PROJECT_OWNER], packages, project.configFile);
 
-  const unanswered: string[] = [];
   for (const file of project.ownSourceFiles()) {
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
-    if (fileNeeds(project, held, file, { programPackages, automatic }, inFile)) {
-      unanswered.push(file.fileName);
-    }
+    fileNeeds(project, held, file, { programPackages, automatic }, inFile);
   }
 
   const beside = new Map<string, readonly string[]>();
@@ -438,7 +429,7 @@ export function projectNeeds<Brand>(
       }
     }
   }
-  return { uses, at, unanswered };
+  return { uses, at };
 }
 
 /**
@@ -596,8 +587,7 @@ interface ProgramTypes {
 }
 
 /**
- * Records the needs of one file, and answers whether a specifier of it went unanswered. A
- * module specifier or a name of the file's scope that resolves to nothing, and that an
+ * Records the needs of one file. A module specifier or a name of the file's scope that resolves to nothing, and that an
  * automatically included type package declares, uses that package.
  */
 function fileNeeds<Brand>(
@@ -606,7 +596,7 @@ function fileNeeds<Brand>(
   file: SourceFile,
   { programPackages, automatic }: ProgramTypes,
   use: (owners: readonly string[], named: Iterable<string>) => void,
-): boolean {
+): void {
   const specifiers = [...file.imports, ...file.moduleAugmentations].filter(isLiteralText);
   const bindings: { readonly node: Texted; readonly specifier: Texted }[] = [];
   const bound = new Set<Node>();
@@ -662,7 +652,7 @@ function fileNeeds<Brand>(
     if (symbol === undefined) {
       automatic.modules.get(specifier.text)?.forEach((one) => named.add(one));
     }
-    for (const declaration of typeof symbol === "object" ? canonicalDeclarations(symbol) : []) {
+    for (const declaration of symbol === undefined ? [] : canonicalDeclarations(symbol)) {
       const byPath = packageOfPath(declaration.path);
       if (byPath !== undefined) {
         named.add(byPath);
@@ -671,18 +661,13 @@ function fileNeeds<Brand>(
     packagesOf.set(specifier, [...named]);
   });
 
-  // A name the checker could not resolve counts as a use of every package a binding of
-  // that name brings in, so a gap never makes a dependency read as unused.
   const bySymbol = new Map<number, readonly string[]>();
   const byName = new Map<string, string[]>();
-  const unresolvedNames = new Set<string>();
   bindings.forEach(({ node, specifier }, index) => {
     const packages = packagesOf.get(specifier) ?? [];
     byName.set(node.text, [...(byName.get(node.text) ?? []), ...packages]);
     const symbol = resolved[specifiers.length + index];
-    if (symbol === UNANSWERED) {
-      unresolvedNames.add(node.text);
-    } else if (symbol !== undefined) {
+    if (symbol !== undefined) {
       bySymbol.set(symbol.id, packages);
     }
   });
@@ -701,13 +686,13 @@ function fileNeeds<Brand>(
     if (parent !== undefined && isShorthandPropertyAssignment(parent) && parent.name === node) {
       symbol = project.shorthandValueAt(project.handle(parent));
     }
+    // A name in a `with` body may be any binding it spells (program.33).
     const named =
-      symbol === UNANSWERED || (unresolvedNames.has(node.text) && symbol === undefined)
-        ? byName.get(node.text)
-        : symbol === undefined
-          ? undefined
-          : (bySymbol.get(symbol.id) ??
-            (unresolvedNames.has(node.text) ? byName.get(node.text) : undefined));
+      symbol !== undefined
+        ? bySymbol.get(symbol.id)
+        : inWithBody(node)
+          ? byName.get(node.text)
+          : undefined;
     if (named !== undefined) {
       use(ownersOf(file, held, node), named);
     }
@@ -715,7 +700,7 @@ function fileNeeds<Brand>(
   const unresolvedAt = offset + candidates.length;
   globals.forEach((node, index) => {
     const symbol = resolved[unresolvedAt + index];
-    if (symbol === undefined || symbol === UNANSWERED) {
+    if (symbol === undefined) {
       use(ownersOf(file, held, node), automatic.globals.get(node.text) ?? []);
     }
   });
@@ -723,18 +708,11 @@ function fileNeeds<Brand>(
   for (const reference of file.typeReferenceDirectives) {
     use(ownersOf(file, held, file), typePackages(reference.fileName, programPackages));
   }
-  // A callee the checker leaves unanswered may be a require, so its call holds the
-  // dependency it names by live code, as program.33 holds one.
   const calleesAt = unresolvedAt + globals.length;
   const decided = new Map<string, boolean>();
   const requires = new Set<Identifier>();
-  const unansweredCallees = new Set<Identifier>();
   callees.forEach((callee, index) => {
     const symbol = resolved[calleesAt + index];
-    if (symbol === UNANSWERED) {
-      unansweredCallees.add(callee);
-      return;
-    }
     // The decision reads the callee's symbol, its written name and its platform name, and nothing else.
     const platform = amdCallees.has(callee) ? amdPlatform(callee) : "require";
     const key =
@@ -752,11 +730,8 @@ function fileNeeds<Brand>(
   for (const { specifier, named, callees: through } of loads) {
     if (through.length === 0 || through.some((one) => requires.has(one))) {
       use(ownersOf(file, held, specifier), [named]);
-    } else if (through.some((one) => unansweredCallees.has(one))) {
-      use([PROJECT_OWNER], [named]);
     }
   }
-  return resolved.slice(0, specifiers.length).includes(UNANSWERED);
 }
 
 /**
@@ -790,6 +765,12 @@ function runtimeLoads(file: SourceFile): readonly RuntimeLoad[] {
         if (named !== undefined) {
           found.push({ specifier: id, named, callees: [amd.callee], amd: true });
         }
+      }
+    } else if (isLiteralText(node) && inWithBody(node)) {
+      // Whatever takes a text there may be a `require` (program.33).
+      const named = packageOfSpecifier(node.text);
+      if (named !== undefined) {
+        found.push({ specifier: node, named, callees: [], amd: false });
       }
     } else if (isCallExpression(node)) {
       const [argument] = node.arguments;
@@ -1111,19 +1092,7 @@ export function dependenciesOf(
   }
   const uses = new Map<string, Set<string>>();
   for (const project of perProject) {
-    // A specifier the checker left unanswered may resolve to any dependency a manifest at
-    // or above its file declares, and what the configuration needs is never deleted.
-    const unanswered = project.unanswered.flatMap((file) => relativePath(root, file) ?? []);
-    const unknownDeclared = declared.filter((dependency) =>
-      unanswered.some((file) => isInside(file, manifestDir(dependency))),
-    );
-    for (const dependency of unknownDeclared) {
-      needed.add(declarationKey(dependency));
-      live.add(declarationKey(dependency));
-    }
-    const unknown = unknownDeclared.map((dependency) => dependency.name);
-    const held = unknown.length === 0 ? [] : [[PROJECT_OWNER, new Set(unknown)] as const];
-    for (const [id, used] of [...project.uses, ...held]) {
+    for (const [id, used] of project.uses) {
       const merged = uses.get(id) ?? new Set<string>();
       used.forEach((one) => merged.add(one));
       uses.set(id, merged);

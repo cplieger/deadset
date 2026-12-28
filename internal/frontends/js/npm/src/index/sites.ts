@@ -53,6 +53,7 @@ import { propertyReadsOf, type PropertyRead } from "../destructuring.ts";
 import { isParameterProperty, nodeKey } from "../inventory.ts";
 import {
   directEval,
+  inWithBody,
   dynamicImports,
   indexedThrough,
   type ImportedUse,
@@ -355,6 +356,12 @@ interface DynamicSite {
   readonly from: string;
 }
 
+/** One name or literal text in a `with` body, and the declaration that holds it. */
+interface SpelledSite {
+  readonly node: Node;
+  readonly from: string;
+}
+
 /** One decorator expression, and the declaration it is attached to. */
 interface Decorated {
   readonly decorator: Node;
@@ -389,6 +396,8 @@ export interface FileSites {
   readonly decorated: readonly Decorated[];
   readonly parameterWrites: readonly ParameterWrite[];
   readonly keyed: readonly KeyedAccess[];
+  /** The names and the literal texts written in the bodies of the file's `with` statements. */
+  readonly spelled: readonly SpelledSite[];
 }
 
 /** Whether one node is `import.meta.url`. */
@@ -710,6 +719,7 @@ export function sitesOf(
   const evaluations: Evaluation[] = [];
   const wholes: WholeRead[] = [];
   const dynamics: DynamicSite[] = [];
+  const spelled: SpelledSite[] = [];
   const urls: ModuleURLAt[] = [];
   const workers: WorkerSite[] = [];
   const loadCalls: LoadCall[] = [];
@@ -751,6 +761,9 @@ export function sitesOf(
     const callee = directEval(node);
     if (callee !== undefined) {
       dynamics.push({ callee, from: enclosing });
+    }
+    if (inWithBody(node) && (isIdentifier(node) || isLiteralText(node) || isNumericLiteral(node))) {
+      spelled.push({ node, from: enclosing });
     }
   };
   const offerAll = (node: Node): void => {
@@ -899,5 +912,6 @@ export function sitesOf(
     decorated,
     parameterWrites,
     keyed,
+    spelled,
   };
 }

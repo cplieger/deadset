@@ -30,7 +30,6 @@ import {
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import type { Inventory } from "../inventory.ts";
 import { renderPosition } from "../position.ts";
-import { must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import type { ProjectSites } from "./sites.ts";
 
@@ -209,16 +208,13 @@ function byBases<Brand>(
     const declared = type.isClassOrInterface()
       ? type
       : type.isTypeReference()
-        ? must(queries.targetOf(type))
+        ? queries.targetOf(type)
         : undefined;
     if (declared === undefined || !declared.isClassOrInterface() || seen.has(declared.id)) {
       return [];
     }
     seen.add(declared.id);
-    const found = must(queries.baseTypes(declared)).flatMap((base) => [
-      base,
-      ...ancestorsOf(base, seen),
-    ]);
+    const found = queries.baseTypes(declared).flatMap((base) => [base, ...ancestorsOf(base, seen)]);
     ancestry.set(type.id, found);
     return found;
   };
@@ -234,7 +230,7 @@ function byBases<Brand>(
       return;
     }
     const ancestors = ancestorsOf(type, new Set()).flatMap(
-      (base) => must(queries.symbolOfType(base)) ?? [],
+      (base) => queries.symbolOfType(base) ?? [],
     );
     for (const contract of based) {
       for (const entry of contract.bases) {

@@ -27,7 +27,6 @@ import type { ParseFile } from "../entries/configuration-files.ts";
 import type { Host } from "../host.ts";
 import { isRecord } from "../json-document.ts";
 import { ancestors, dirnamePath, joinPath } from "../paths.ts";
-import { UNANSWERED } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { filesIn } from "../fs/tree.ts";
 import { holdsManifest, INSTALLED_PACKAGES } from "../fs/manifest.ts";
@@ -244,9 +243,8 @@ export function namesTestGlobals<Brand>(project: ProjectView<Brand>, file: Sourc
     .symbolsAt(named.map((node) => project.handle(node)))
     .some(
       (symbol) =>
-        symbol === UNANSWERED ||
-        (symbol !== undefined &&
-          symbol.declarations.length > 0 &&
-          symbol.declarations.every((handle) => !own.has(handle.path))),
+        symbol !== undefined &&
+        symbol.declarations.length > 0 &&
+        symbol.declarations.every((handle) => !own.has(handle.path)),
     );
 }

@@ -11,10 +11,9 @@ import type { Inputs } from "./config.ts";
 import { DETECTORS } from "./exemptions/detectors.ts";
 import type { Detector, Detectors } from "./exemptions/lifecycle.ts";
 import type { TSExemptionClass } from "./exemptions/classes.ts";
-import { Unanswerable } from "./query.ts";
 import { resolve } from "./resolve.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, type Engine } from "./session.ts";
+import { openEngine } from "./session.ts";
 
 /** Writes one tree for the case, removed when the case ends. */
 function written(files: Readonly<Record<string, string>>): string {
@@ -43,37 +42,6 @@ function including(...include: readonly string[]): string {
   return TSCONFIG.replace('"**/*.ts"', include.map((one) => JSON.stringify(one)).join(", "));
 }
 
-/**
- * An engine whose checker fails, as a server panic, every question about the name at one
- * of `sites`, each a file below the root and the text the name follows.
- */
-function failingAt(
-  files: Readonly<Record<string, string>>,
-  sites: readonly (readonly [string, string])[],
-): Engine {
-  const real = openEngine({ collectTiming: false });
-  onTestFinished(() => {
-    real.close();
-  });
-  // A location is a node's full start, before the space that leads it; the run reads a
-  // copy of the tree, so a location is matched by its path below the copy's root.
-  const locations = sites.map(
-    ([path, before]) => `/${path}:${String((files[path] ?? "").indexOf(before) + before.length)}`,
-  );
-  return {
-    ...real,
-    ask: (accessor, asked, question) => {
-      if (
-        accessor === "getSymbolAtLocation" &&
-        asked().some((location) => locations.some((one) => location.endsWith(one)))
-      ) {
-        throw new Error("panic: interface conversion: checker.TypeData is *checker.TypeReference");
-      }
-      return real.ask(accessor, asked, question);
-    },
-  };
-}
-
 /** A detector holding back each declaration of the project named, at its own site. */
 function holding(detail: string, ...names: readonly string[]): Detector {
   return ({ held }) =>
@@ -84,21 +52,6 @@ function holding(detail: string, ...names: readonly string[]): Detector {
 
 /** The codes about a dead declaration. */
 const DEAD_CODE = /^DS1[0-3]\d\d$/u;
-
-/** The reference of every declaration of `ids` in one run's graph, in order. */
-function refsOf({ read }: ReadRun, ids: readonly string[]): readonly string[] {
-  const { union } = read.input.run.matrix;
-  return ids.map((id) => union.symbols[union.at(id)]?.ref ?? id);
-}
-
-/** The declarations an unanswered question or a guessed reference holds, in site order. */
-function heldOf(run: ReadRun): readonly string[] {
-  const { matrix, held } = run.read.input.run;
-  return refsOf(
-    run,
-    matrix.union.symbols.flatMap((symbol) => (held.has(symbol.id) ? [symbol.id] : [])),
-  );
-}
 
 /** The reference of each declaration the host reports dead, in the report's order. */
 function deadRefs(findings: readonly Finding[]): readonly string[] {
@@ -191,141 +144,6 @@ describe("the projects a run composes", () => {
 
     expect(run.nestedDirs).toEqual([join(root, "pkgs", "alpha"), join(root, "pkgs", "zeta")]);
     expect(run.memberDirs).toEqual([]);
-  });
-});
-
-describe("the gap an unanswered question leaves", () => {
-  const WORK = [
-    "export function run(): number {",
-    "  return helper();",
-    "}",
-    "function helper(): number {",
-    "  return inner();",
-    "}",
-    "function inner(): number {",
-    "  return 1;",
-    "}",
-    "export function deadCaller(): number {",
-    "  return zed();",
-    "}",
-    "function zed(): number {",
-    "  return 2;",
-    "}",
-    "export function unused(): number {",
-    "  return 3;",
-    "}",
-    "export function other(): number {",
-    "  return 4;",
-    "}",
-    "",
-  ].join("\n");
-  const FILES = {
-    "src/main.ts": 'import { other, run } from "./work.js";\n\nconsole.log(run() + other());\n',
-    "src/work.ts": WORK,
-  };
-
-  it("holds what an unanswered reference names, what makes it, and what only it keeps live", () => {
-    const root = written(FILES);
-    const engine = failingAt(FILES, [
-      ["src/work.ts", "  return"],
-      ["src/work.ts", "deadCaller(): number {\n  return"],
-    ]);
-
-    const run = readRunOf(root, byDocument(APPLICATION, { engine }));
-    const { report } = run;
-
-    expect(heldOf(run)).toEqual([
-      "ts://./src/work.ts#run",
-      "ts://./src/work.ts#helper",
-      "ts://./src/work.ts#inner",
-      "ts://./src/work.ts#deadCaller",
-      "ts://./src/work.ts#zed",
-    ]);
-    expect(
-      deadRefs(report.findings),
-      "a held declaration is not reported, so it joins no component",
-    ).toEqual(["ts://./src/work.ts#unused"]);
-    expect(componentsOf(report.findings)).toEqual([["ts://./src/work.ts#unused"]]);
-  });
-
-  it("holds every declaration whose deprecation marker went unread", () => {
-    const files = {
-      "src/main.ts": 'import { old } from "./old.js";\n\nconsole.log(old());\n',
-      "src/old.ts":
-        "/** @deprecated Use another. */\nexport function old(): number {\n  return 1;\n}\n\nexport function other(): number {\n  return 2;\n}\n",
-    };
-    const root = written(files);
-    const host = nodeHost();
-    const { config } = configured(APPLICATION);
-    const real = openEngine({ collectTiming: false });
-    const engine: Engine = {
-      ...real,
-      ask: (accessor, asked, question) => {
-        if (accessor === "getJsDocTags") {
-          throw new Error(
-            "panic: interface conversion: checker.TypeData is *checker.TypeReference",
-          );
-        }
-        return real.ask(accessor, asked, question);
-      },
-    };
-
-    const run = readEmitterRun(
-      engine,
-      host,
-      scopeForDir(host, root),
-      config,
-      PRODUCTION,
-      DETECTORS,
-    );
-
-    expect(run.unansweredHeld).toEqual(["src/old.ts:2:17", "src/old.ts:6:17"]);
-  });
-});
-
-describe("the gap a detector that could not finish leaves", () => {
-  it("holds what the stopped class holds back and what only that keeps live, beside what the records that hold keep", () => {
-    const root = written({
-      "src/main.ts": "console.log(1);\n",
-      "src/held.ts": [
-        "export function kept(): number {",
-        "  return keptDep();",
-        "}",
-        "function keptDep(): number {",
-        "  return 1;",
-        "}",
-        "export class Widget {",
-        "  render(): number {",
-        "    return paint();",
-        "  }",
-        "}",
-        "function paint(): number {",
-        "  return 2;",
-        "}",
-        "",
-      ].join("\n"),
-    });
-    const detectors: Detectors = new Map<TSExemptionClass, Detector>([
-      ["decorator", holding("named by @register", "kept")],
-      [
-        "framework-lifecycle",
-        () => {
-          throw new Unanswerable();
-        },
-      ],
-    ]);
-
-    const run = readRunOf(root, byDocument(APPLICATION, { detectors }));
-    const { report } = run;
-
-    expect(heldOf(run)).toEqual(["ts://./src/held.ts#Widget.render", "ts://./src/held.ts#paint"]);
-    expect(deadRefs(report.findings)).toEqual(["ts://./src/held.ts#Widget"]);
-    expect(
-      run.read.input.run.exempt.map((one) => `${refsOf(run, [one.id]).join("")} ${one.class}`),
-    ).toEqual([
-      "ts://./src/held.ts#kept decorator",
-      "ts://./src/held.ts#Widget.render framework-lifecycle",
-    ]);
   });
 });
 
@@ -617,27 +435,6 @@ describe("the consumers of a run", () => {
 
     expect(read.run.notBuilt).toEqual([]);
     expect(deadRefs(report.findings)).toEqual(["ts://@example/target/src/lib.ts#dead"]);
-  });
-
-  it("hold what a consumer's unanswered reference names", () => {
-    const files = {
-      "target/package.json": manifest("@example/target", { main: "./lib.ts" }),
-      "target/tsconfig.json": TSCONFIG,
-      "target/lib.ts":
-        "export function used(): number {\n  return 1;\n}\n\nexport function dead(): number {\n  return 2;\n}\n",
-      "consumer/package.json": manifest("@example/consumer"),
-      "consumer/tsconfig.json": TSCONFIG,
-      "consumer/main.ts": 'import { used } from "../target/lib.js";\n\nconsole.log(used());\n',
-    };
-    const root = written(files);
-    const engine = failingAt(files, [["consumer/main.ts", "console.log("]]);
-    const by = byDocument(LIBRARY, { consumers: [join(root, "consumer")], engine });
-
-    const run = readRunOf(join(root, "target"), by);
-    const { report } = run;
-
-    expect(heldOf(run)).toContain("ts://@example/target/lib.ts#used");
-    expect(deadRefs(report.findings)).toEqual(["ts://@example/target/lib.ts#dead"]);
   });
 
   it("read a consumer's write as a read of what it writes, so no record retains it", () => {

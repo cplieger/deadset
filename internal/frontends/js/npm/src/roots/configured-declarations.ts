@@ -20,7 +20,6 @@ import { SymbolFlags, type NodeHandle, type Symbol as TSSymbol } from "@typescri
 import { resolvedTargets, type AliasChains } from "../alias-chain.ts";
 import type { DeclarationEntry, ResolvedConfig } from "../config.ts";
 import { declaredComponent, type Inventory } from "../inventory.ts";
-import { must, Unanswerable } from "../query.ts";
 import { nameComponent } from "../ref.ts";
 import { isPrivateMember } from "../property-keys.ts";
 import type { ProjectView } from "../session.ts";
@@ -88,7 +87,7 @@ function unaliased<Brand>(project: ProjectView<Brand>, symbol: TSSymbol): TSSymb
   if ((symbol.flags & SymbolFlags.Alias) === 0) {
     return symbol;
   }
-  const target = must(project.queries.aliased(symbol));
+  const target = project.queries.aliased(symbol);
   return target.declarations.length === 0 ? undefined : target;
 }
 
@@ -108,13 +107,13 @@ function candidatesOf<Brand>(
   container: TSSymbol,
   isStatic: boolean,
 ): readonly TSSymbol[] {
-  const exported = [...must(project.queries.exportsOf(container)).values()];
+  const exported = [...project.queries.exportsOf(container).values()];
   if (isStatic) {
     return exported.filter(isClassMember);
   }
   const isClass = (container.flags & SymbolFlags.Class) !== 0;
   return [
-    ...must(project.queries.membersOf(container)).values(),
+    ...project.queries.membersOf(container).values(),
     ...exported.filter((member) => !isClass || !isClassMember(member)),
   ];
 }
@@ -130,8 +129,8 @@ function typeMembersOf<Brand>(
   isStatic: boolean,
 ): readonly TSSymbol[] {
   const queries = project.queries;
-  const type = must(isStatic ? queries.typeOfSymbol(container) : queries.declaredTypeOf(container));
-  return type === undefined ? [] : must(queries.propertiesOf(type));
+  const type = isStatic ? queries.typeOfSymbol(container) : queries.declaredTypeOf(container);
+  return type === undefined ? [] : queries.propertiesOf(type);
 }
 
 /**
@@ -233,7 +232,7 @@ function modulesNamed<Brand>(
     file.forEachChild(visit);
   }
   const specified = [...written];
-  const symbols = project.symbolsAt(specified.map(([, node]) => project.handle(node))).map(must);
+  const symbols = project.symbolsAt(specified.map(([, node]) => project.handle(node)));
   const modules = new Map<string, TSSymbol>();
   specified.forEach(([name], index) => {
     const symbol = symbols[index];
@@ -283,7 +282,7 @@ export function resolveEntries<Brand>(
       const module = modules.get(entry.module);
       start = module === undefined ? undefined : memberOf(project, module, first, false);
     } else if (nameComponent(first) === first) {
-      const global = must(project.queries.resolveName(first, ANY_MEANING, undefined, false));
+      const global = project.queries.resolveName(first, ANY_MEANING, undefined, false);
       start = global === undefined ? undefined : unaliased(project, global);
     }
     const declared = walkPath(project, start, rest, isStatic);
@@ -378,28 +377,17 @@ export function configuredDeclarations(config: ResolvedConfig): readonly Configu
   ];
 }
 
-/**
- * Whether each configured entry names a declaration in one project, in the entries'
- * order. Where the checker leaves a question of the resolution unanswered, every entry
- * counts as naming one, so no entry is reported as naming nothing on a gap.
- */
+/** Whether each configured entry names a declaration in one project, in the entries' order. */
 export function declarationsNamed<Brand>(
   project: ProjectView<Brand>,
   held: Inventory,
   configured: readonly ConfiguredDeclaration[],
 ): readonly boolean[] {
-  try {
-    return resolveEntries(
-      project,
-      held,
-      configured.map((one) => one.entry),
-    ).map(namesADeclaration);
-  } catch (error: unknown) {
-    if (!(error instanceof Unanswerable)) {
-      throw error;
-    }
-    return configured.map(() => true);
-  }
+  return resolveEntries(
+    project,
+    held,
+    configured.map((one) => one.entry),
+  ).map(namesADeclaration);
 }
 
 /**

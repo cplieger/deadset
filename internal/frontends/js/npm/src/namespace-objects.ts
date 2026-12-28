@@ -169,6 +169,14 @@ function holdsWith(file: SourceFile): boolean {
   return holds;
 }
 
+/**
+ * Whether one node is in the body of a `with` statement, whose names resolve against the
+ * statement's object first, so the checker names nothing there.
+ */
+export function inWithBody(node: Node): boolean {
+  return (node.flags & NodeFlags.InWithStatement) !== 0;
+}
+
 /** Every node below one node, by a plain recursive `forEachChild` that skips no child. */
 export function descendants(root: Node): readonly Node[] {
   const found: Node[] = [];
@@ -185,8 +193,8 @@ export function descendants(root: Node): readonly Node[] {
  * names the checker does not resolve (ECMA-262 PerformEval): its callee through parentheses and
  * the type assertions the compiler erases (`as`, `satisfies`, `!`, `<T>`), so `(eval)(x)` is one
  * and `(0, eval)(x)` is not. Whether it is the global `eval` is `AliasChains.undeclared`'s answer.
- * A `with` body needs no case: every question inside one is unanswered (`queriesOf`), and a file
- * that holds one binds no namespace object ({@link holdsWith}).
+ * A `with` body needs no case: every name inside one counts by its spelling (the `spelled`
+ * source of the reference pass), and a file that holds one binds no namespace object ({@link holdsWith}).
  */
 export function directEval(node: Node): Node | undefined {
   if (!isCallExpression(node) || node.questionDotToken !== undefined) {

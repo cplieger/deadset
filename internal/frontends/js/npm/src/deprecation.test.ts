@@ -6,35 +6,21 @@ import { deprecatedDeclarations } from "./deprecation.ts";
 import { discoverProjects } from "./load/discover.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { scopeForDir } from "./scope.ts";
-import { openEngine, type Engine } from "./session.ts";
+import { openEngine } from "./session.ts";
 import { runSession } from "../__test-helpers__/session.ts";
 
 /**
- * The display names of the deprecated declarations of one written project, of those whose
- * marker went unanswered, and what reading them cost. `panicsOn` names the questions the
- * compiler server fails, by accessor.
+ * The display names of the deprecated declarations of one written project, and what reading
+ * them cost.
  */
-function deprecatedIn(
-  files: Readonly<Record<string, string>>,
-  panicsOn: (accessor: string) => boolean = () => false,
-): {
+function deprecatedIn(files: Readonly<Record<string, string>>): {
   readonly names: readonly string[];
-  readonly unanswered: readonly string[];
   readonly requests: number;
 } {
   const root = writeProject(files);
   try {
     const host = nodeHost();
-    const opened = openEngine({ collectTiming: true });
-    const engine: Engine = {
-      ...opened,
-      ask: (accessor, locations, question) => {
-        if (panicsOn(accessor)) {
-          throw new Error(`panic: ${accessor}`);
-        }
-        return opened.ask(accessor, locations, question);
-      },
-    };
+    const engine = openEngine({ collectTiming: true });
     const configFiles = targetConfigFiles(discoverProjects(engine, host, scopeForDir(host, root)));
     let requests = 0;
     const { projects } = runSession(engine, configFiles, (project) => {
@@ -42,30 +28,15 @@ function deprecatedIn(
       const before = engine.getTimingInfo().totals.requestCount;
       const found = deprecatedDeclarations(project, held);
       requests += engine.getTimingInfo().totals.requestCount - before;
-      const named = (ids: readonly string[]): string[] =>
-        held.symbols.filter((symbol) => ids.includes(symbol.id)).map((symbol) => symbol.name);
-      return { names: named(found.deprecated), unanswered: named(found.unanswered) };
+      return held.symbols
+        .filter((symbol) => found.includes(symbol.id))
+        .map((symbol) => symbol.name);
     });
-    return {
-      names: projects.flatMap((one) => one.names),
-      unanswered: projects.flatMap((one) => one.unanswered),
-      requests,
-    };
+    return { names: projects.flat(), requests };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
-
-/** A module holding one deprecated function beside a current one. */
-const MARKED = {
-  "src/a.ts": [
-    "/** @deprecated use fresh */",
-    "export function old(): number { return 1; }",
-    "/** Current. */",
-    "export function fresh(): number { return 2; }",
-    "",
-  ].join("\n"),
-};
 
 describe("deprecated declarations", () => {
   it("are the declarations whose documentation carries the tag, each name of a list included", () => {
@@ -157,25 +128,5 @@ describe("deprecated declarations", () => {
     });
 
     expect(names).toEqual(["global.Legacy", "global.Legacy"]);
-  });
-  it("are unknown for every declaration of a file holding the tag whose symbol went unanswered", () => {
-    const { names, unanswered } = deprecatedIn(
-      MARKED,
-      (accessor) => accessor === "getSymbolAtLocation",
-    );
-
-    expect(names, "the tag is read from the tree for a declaration list alone").toEqual([]);
-    expect(unanswered).toEqual(["old", "fresh"]);
-  });
-
-  it("are unknown for every declaration whose symbol's tags went unanswered", () => {
-    const { names, unanswered } = deprecatedIn(MARKED, (accessor) => accessor === "getJsDocTags");
-
-    expect(names).toEqual([]);
-    expect(unanswered).toEqual(["old", "fresh"]);
-  });
-
-  it("are known for every declaration the checker answered", () => {
-    expect(deprecatedIn(MARKED)).toMatchObject({ names: ["old"], unanswered: [] });
   });
 });

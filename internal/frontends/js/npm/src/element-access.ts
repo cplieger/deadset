@@ -34,7 +34,7 @@ import {
   type SourceFile,
 } from "@typescript/native/ast";
 import { TypeFlags, type Type } from "@typescript/native/sync";
-import { isAnswered, UNANSWERED, type Answer, type Queries } from "./query.ts";
+import type { Queries } from "./query.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import { assigns, COMPOUND, parenthesesRemoved } from "./unwrap.ts";
 
@@ -87,7 +87,7 @@ export function readsAMapping(queries: Queries, type: Type): boolean {
     return false;
   }
   const infos = queries.indexInfosOf(type);
-  return isAnswered(infos) && infos.some((info) => (info.keyType.flags & TypeFlags.String) !== 0);
+  return infos.some((info) => (info.keyType.flags & TypeFlags.String) !== 0);
 }
 
 /** A function whose calls may decide an access, by the name its calls spell. */
@@ -178,8 +178,7 @@ interface Candidate {
 
 /**
  * The reads the element accesses of a side's files make of the members their index's literal
- * type names, each made by the declaration holding the access or the call. A type the checker
- * leaves unanswered holds what its answer could have read.
+ * type names, each made by the declaration holding the access or the call.
  */
 export const elementAccess: ReadRule = {
   start() {
@@ -231,30 +230,21 @@ export const elementAccess: ReadRule = {
         const sameName = names.filter((name) => spelled.has(name.text));
         const asked = [...callableNames, ...sameName];
         const symbols = queries.symbolsAt(asked);
-        const symbolOf = new Map<Node, unknown>();
-        asked.forEach((node, at) => {
-          const symbol = symbols[at];
-          if (symbol !== undefined) {
-            symbolOf.set(node, symbol);
-          }
-        });
+        const symbolOf = new Map(asked.map((node, at) => [node, symbols[at]] as const));
         const callsOf = new Map<Node, CallExpression[] | undefined>();
         for (const name of callableNames) {
           const symbol = symbolOf.get(name);
-          let sites: CallExpression[] | undefined =
-            symbol === undefined || symbol === UNANSWERED ? undefined : [];
+          let sites: CallExpression[] | undefined = symbol === undefined ? undefined : [];
           for (const use of sameName) {
             if (sites === undefined) {
               break;
             }
-            const other = symbolOf.get(use);
-            if (use === name || (other !== symbol && other !== UNANSWERED)) {
+            if (use === name || symbolOf.get(use) !== symbol) {
               continue;
             }
-            // A use the checker could not resolve may be the function's, read where it is not called.
             const parent = use.parent;
             sites =
-              other !== UNANSWERED && isCallExpression(parent) && parent.expression === use
+              isCallExpression(parent) && parent.expression === use
                 ? [...sites, parent]
                 : undefined;
           }
@@ -306,48 +296,20 @@ export const elementAccess: ReadRule = {
 
         const nodes = lookups.flatMap((one) => [one.index, one.object]);
         const types = queries.typesAt(nodes);
-        const partsOf = (type: Type): readonly Type[] => {
-          const parts = queries.constituents(type);
-          return parts === UNANSWERED ? [type] : parts;
-        };
         lookups.forEach((lookup, at) => {
           const indexType = types[2 * at];
           const objectType = types[2 * at + 1];
           const admitted =
-            indexType === undefined || indexType === UNANSWERED
-              ? indexType
-              : admittedKeyNames(queries, indexType);
+            indexType === undefined ? undefined : admittedKeyNames(queries, indexType);
           const literals = admitted instanceof Set ? admitted : undefined;
-          if (admitted === UNANSWERED || objectType === UNANSWERED) {
-            found.push({
-              kind: "held",
-              from: lookup.from,
-              ...(literals === undefined ? {} : { names: [...literals] }),
-              ...(objectType === UNANSWERED || objectType === undefined
-                ? literals === undefined
-                  ? { members: true as const }
-                  : {}
-                : { types: partsOf(objectType) }),
-            });
-            return;
-          }
           if (objectType === undefined || admitted === undefined) {
             return;
           }
           if (lookup.mapped === true && !readsAMapping(queries, objectType)) {
             return;
           }
-          for (const part of partsOf(objectType)) {
-            const properties = queries.propertiesOf(part);
-            if (properties === UNANSWERED) {
-              found.push({
-                kind: "held",
-                from: lookup.from,
-                ...(literals === undefined ? { members: true as const } : { names: [...literals] }),
-              });
-              continue;
-            }
-            for (const property of properties) {
+          for (const part of queries.constituents(objectType)) {
+            for (const property of queries.propertiesOf(part)) {
               if (literals !== undefined && !literals.has(property.escapedName)) {
                 continue;
               }
@@ -356,7 +318,6 @@ export const elementAccess: ReadRule = {
                   ? (["read", "write"] as const)
                   : [lookup.use]) {
                   found.push({
-                    kind: "named",
                     from: lookup.from,
                     to,
                     file: lookup.file,
@@ -385,22 +346,18 @@ function literalName(type: Type): string | undefined {
  * string and number literal of the union it is, and for a type parameter, whose body serves
  * every instantiation, those of its base constraint, or `"every"` where that constraint is not
  * literal names or there is none. Undefined where a constituent is neither, which reads no
- * member under the rule; `UNANSWERED` where the checker did not answer, read as every member.
+ * member under the rule.
  */
 function admittedKeyNames(
   queries: Pick<Queries, "constituents" | "baseConstraintOf">,
   type: Type,
-): Answer<ReadonlySet<string> | "every" | undefined> {
-  const partsOf = (of: Type): Answer<readonly Type[]> =>
+): ReadonlySet<string> | "every" | undefined {
+  const partsOf = (of: Type): readonly Type[] =>
     of.isUnionType() ? queries.constituents(of) : [of];
-  const parts = partsOf(type);
-  if (!isAnswered(parts)) {
-    return UNANSWERED;
-  }
   const names = new Set<string>();
   let every = false;
   let other = false;
-  for (const part of parts) {
+  for (const part of partsOf(type)) {
     const name = literalName(part);
     if (name !== undefined) {
       names.add(name);
@@ -411,12 +368,7 @@ function admittedKeyNames(
       continue;
     }
     const constraint = queries.baseConstraintOf(part);
-    const admitted =
-      constraint === undefined || !isAnswered(constraint) ? constraint : partsOf(constraint);
-    if (!isAnswered(admitted)) {
-      return UNANSWERED;
-    }
-    const spelled = (admitted ?? [part]).map(literalName);
+    const spelled = partsOf(constraint ?? part).map(literalName);
     every ||= spelled.includes(undefined);
     for (const one of spelled) {
       if (one !== undefined) {

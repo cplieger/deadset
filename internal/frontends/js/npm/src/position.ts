@@ -96,6 +96,16 @@ export function startLine(file: SourceFile, offset: number): number {
   return file.getLineAndCharacterOfPosition(tokenStart(file.text, offset)).line + 1;
 }
 
+/** The offset in the file as written: one a component file's module appends goes through its span map. */
+export function writtenOffset(file: SourceFile, offset: number): number {
+  return isComponentFile(file) && offset >= file.originalText.length
+    ? Math.min(
+        file.spanMap?.virtualToOriginalPosition(offset).position ?? offset,
+        file.originalText.length,
+      )
+    : offset;
+}
+
 /**
  * The position of one offset of one file, rendered against the target root.
  *
@@ -108,14 +118,7 @@ export function renderPosition(file: SourceFile, root: string, offset: number): 
   if (path === undefined) {
     throw new PositionError(file.fileName, root);
   }
-  const written =
-    isComponentFile(file) && offset >= file.originalText.length
-      ? Math.min(
-          file.spanMap?.virtualToOriginalPosition(offset).position ?? offset,
-          file.originalText.length,
-        )
-      : offset;
-  const { line, character } = file.getLineAndCharacterOfPosition(written);
+  const { line, character } = file.getLineAndCharacterOfPosition(writtenOffset(file, offset));
   return { path, line: line + 1, column: character + 1 };
 }
 

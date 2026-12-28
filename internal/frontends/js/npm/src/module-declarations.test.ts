@@ -267,30 +267,14 @@ const CONFIG_MAIN = 'import { mode } from "config";\n\nconsole.log(mode);\n';
 const CONFIG_SHIM =
   'declare module "config" {\n  export const mode: string;\n  export const other: string;\n}\n';
 
-const ALIAS_MAIN = 'import { chosen } from "config";\n\nconsole.log(chosen);\n';
-const ALIAS_SHIM =
-  'declare module "config" {\n  const mode: string;\n  export { mode as chosen };\n}\n';
-
-function specifierReads(
-  unanswered: readonly string[],
-  shim: { readonly file: string; readonly text: string; readonly main: string } = {
-    file: "shims.d.ts",
-    text: CONFIG_SHIM,
-    main: CONFIG_MAIN,
-  },
-): string[] {
+function specifierReads(): string[] {
   const analyzed = analyzeProject(
     {
       "package.json": '{ "name": "@example/app", "type": "module" }\n',
-      [shim.file]: shim.text,
-      "main.ts": shim.main,
+      "shims.d.ts": CONFIG_SHIM,
+      "main.ts": CONFIG_MAIN,
     },
-    {
-      references: { testFiles: [] },
-      panicsOn: (accessor, locations) =>
-        accessor === "getSymbolAtLocation" &&
-        locations.some((one) => unanswered.some((at) => one.endsWith(at))),
-    },
+    { references: { testFiles: [] } },
   );
   return [
     ...new Set(
@@ -307,33 +291,7 @@ function specifierReads(
 }
 
 describe("the reads an import of an ambient module makes at its specifier", () => {
-  const specifier = `/main.ts:${String(CONFIG_MAIN.indexOf(' "config"'))}`;
-  const name = `/shims.d.ts:${String(CONFIG_SHIM.indexOf(' "config"'))}`;
-
   it("are the declaration the checker resolves the specifier to, and no read by name", () => {
-    expect(specifierReads([])).toEqual(["shims.d.ts:1:16 batch"]);
-  });
-
-  it("are the declaration and the members imported, by name, where the specifier is unanswered", () => {
-    expect(specifierReads([specifier])).toEqual([
-      "shims.d.ts:1:16 syntax",
-      "shims.d.ts:2:16 syntax",
-    ]);
-  });
-
-  it("are read by name where both the specifier and the declaration's name are unanswered", () => {
-    expect(specifierReads([specifier, name])).toEqual([
-      "shims.d.ts:1:16 syntax",
-      "shims.d.ts:2:16 syntax",
-    ]);
-  });
-
-  it("are the export alias imported, by name, whatever the declaring file's name holds", () => {
-    const at = `/main.ts:${String(ALIAS_MAIN.indexOf(' "config"'))}`;
-    const reads = (file: string): string[] =>
-      specifierReads([at], { file, text: ALIAS_SHIM, main: ALIAS_MAIN });
-
-    expect(reads("shims.d.ts")).toEqual(["shims.d.ts:1:16 syntax", "shims.d.ts:3:20 syntax"]);
-    expect(reads("a#shims.d.ts")).toEqual(["a#shims.d.ts:1:16 syntax", "a#shims.d.ts:3:20 syntax"]);
+    expect(specifierReads()).toEqual(["shims.d.ts:1:16 batch"]);
   });
 });

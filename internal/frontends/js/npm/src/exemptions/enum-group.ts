@@ -33,7 +33,6 @@ import { aliasChains } from "../alias-chain.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { heldName, nodeKey } from "../inventory.ts";
 import { renderPosition } from "../position.ts";
-import { isAnswered, UNANSWERED, type Answer } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { ERASED } from "./value-reach.ts";
 
@@ -138,15 +137,10 @@ function sitesOf(file: SourceFile): readonly Site[] {
  * union, and itself otherwise. An enum's own value, or one of its members, is a value the
  * source names, whichever number or string it also is.
  */
-function partsOf<Brand>(project: ProjectView<Brand>, type: Type): Answer<readonly Type[]> {
+function partsOf<Brand>(project: ProjectView<Brand>, type: Type): readonly Type[] {
   const parts = type.isUnionType() ? project.queries.constituents(type) : [type];
-  return isAnswered(parts)
-    ? parts.filter((part) => (part.flags & TypeFlags.EnumLike) === 0)
-    : parts;
+  return parts.filter((part) => (part.flags & TypeFlags.EnumLike) === 0);
 }
-
-/** The detail a site records whose operand's type the checker could not answer. */
-const UNTYPED_DETAIL = "converted from a value of unanswered type";
 
 /**
  * The detail one site records about the enum it produces, or undefined where the
@@ -158,7 +152,7 @@ function detailOf<Brand>(
   project: ProjectView<Brand>,
   site: Site,
   enumName: string,
-  operand: Answer<Type> | undefined,
+  operand: Type | undefined,
 ): string | undefined {
   if (site.form === "lookup") {
     return `looked up by an element access on ${enumName}`;
@@ -166,10 +160,7 @@ function detailOf<Brand>(
   if (operand === undefined) {
     return undefined;
   }
-  const parts = operand === UNANSWERED ? UNANSWERED : partsOf(project, operand);
-  if (parts === UNANSWERED) {
-    return UNTYPED_DETAIL;
-  }
+  const parts = partsOf(project, operand);
   if (parts.some((part) => (part.flags & NUMBER) !== 0)) {
     return "converted from number";
   }
@@ -211,19 +202,9 @@ export function enumGroup<Brand>(input: DetectorInput<Brand>): readonly Evidence
   const sites = files.flatMap(sitesOf);
   const named = new Map<Site, readonly string[]>();
   const chains = aliasChains(project, held);
-  // A name the checker could not resolve may stand for any enum of the target it spells.
-  const enumsNamed = (text: string): readonly string[] =>
-    [...enums].flatMap(([id, name]) => (name === text ? [id] : []));
   project.symbolsAt(sites.map((site) => project.handle(site.name))).forEach((symbol, index) => {
     const site = sites[index];
     if (symbol === undefined || site === undefined) {
-      return;
-    }
-    if (symbol === UNANSWERED) {
-      const ids = enumsNamed(heldName(site.name));
-      if (ids.length > 0) {
-        named.set(site, ids);
-      }
       return;
     }
     const target = chains.chainOf(symbol).find((link) => enums.has(link.id));
@@ -233,7 +214,7 @@ export function enumGroup<Brand>(input: DetectorInput<Brand>): readonly Evidence
   });
 
   const typed = sites.filter((site) => named.has(site) && site.operand !== undefined);
-  const operandType = new Map<Site, Answer<Type>>();
+  const operandType = new Map<Site, Type>();
   project.queries.typesAt(typed.map((site) => site.operand ?? site.at)).forEach((type, index) => {
     const site = typed[index];
     if (type !== undefined && site !== undefined) {

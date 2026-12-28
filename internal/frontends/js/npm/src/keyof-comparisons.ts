@@ -10,10 +10,7 @@ import {
   isCaseClause,
   isElementAccessExpression,
   isIdentifier,
-  isNoSubstitutionTemplateLiteral,
-  isNumericLiteral,
   isPropertyAccessExpression,
-  isStringLiteral,
   isSwitchStatement,
   isTypeOperatorNode,
   SyntaxKind,
@@ -24,7 +21,6 @@ import {
 } from "@typescript/native/ast";
 import { SymbolFlags, type Type } from "@typescript/native/sync";
 import { keyName } from "./property-keys.ts";
-import { UNANSWERED } from "./query.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import { parenthesesRemoved } from "./unwrap.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
@@ -85,8 +81,7 @@ function literalNames(parts: readonly Type[]): readonly string[] {
 
 /**
  * The reads the key comparisons of a side's files make of the members their literal side
- * names, each made by the declaration holding the comparison. A question the checker leaves
- * unanswered holds what its answer could have read.
+ * names, each made by the declaration holding the comparison.
  */
 export const keyofComparisons: ReadRule = {
   start() {
@@ -123,18 +118,9 @@ export const keyofComparisons: ReadRule = {
         const keyed = named.flatMap((one, at) => {
           const asked = symbols[at];
           const symbol =
-            asked === UNANSWERED || asked === undefined || (asked.flags & SymbolFlags.Alias) === 0
+            asked === undefined || (asked.flags & SymbolFlags.Alias) === 0
               ? asked
               : queries.aliased(asked);
-          if (symbol === UNANSWERED) {
-            const text = literalText(one.other);
-            found.push({
-              kind: "held",
-              from: one.from,
-              ...(text === undefined ? {} : { names: [text] }),
-            });
-            return [];
-          }
           if (symbol === undefined) {
             return [];
           }
@@ -151,53 +137,29 @@ export const keyofComparisons: ReadRule = {
         }
         const nodes = keyed.flatMap((one) => [one.other, ...one.operands]);
         const types = queries.typesAt(nodes);
-        const typeOf = new Map<Node, Type | typeof UNANSWERED>();
+        const typeOf = new Map<Node, Type>();
         nodes.forEach((node, at) => {
           const type = types[at];
           if (type !== undefined) {
             typeOf.set(node, type);
           }
         });
-        const partsOf = (type: Type): readonly Type[] => {
-          const parts = queries.constituents(type);
-          return parts === UNANSWERED ? [type] : parts;
-        };
         for (const one of keyed) {
           const literal = typeOf.get(one.other);
-          const objects = one.operands.map((operand) => typeOf.get(operand));
-          if (literal === UNANSWERED) {
-            const known = objects.filter((type) => type !== undefined && type !== UNANSWERED);
-            found.push({
-              kind: "held",
-              from: one.from,
-              types: known.flatMap(partsOf),
-              ...(known.length < objects.length ? { members: true as const } : {}),
-            });
-            continue;
-          }
-          const names = literal === undefined ? [] : literalNames(partsOf(literal));
+          const names = literal === undefined ? [] : literalNames(queries.constituents(literal));
           if (names.length === 0) {
             continue;
           }
-          for (const object of objects) {
-            if (object === UNANSWERED) {
-              found.push({ kind: "held", from: one.from, names });
-              continue;
-            }
-            for (const part of object === undefined ? [] : partsOf(object)) {
-              const properties = queries.propertiesOf(part);
-              if (properties === UNANSWERED) {
-                found.push({ kind: "held", from: one.from, names });
-                continue;
-              }
-              for (const property of properties) {
+          for (const operand of one.operands) {
+            const object = typeOf.get(operand);
+            for (const part of object === undefined ? [] : queries.constituents(object)) {
+              for (const property of queries.propertiesOf(part)) {
                 const key = keyName(property);
                 if (key === undefined || !names.includes(key)) {
                   continue;
                 }
                 for (const to of chains.declarationsOf(property)) {
                   found.push({
-                    kind: "named",
                     from: one.from,
                     to,
                     file: one.file,
@@ -215,11 +177,3 @@ export const keyofComparisons: ReadRule = {
     };
   },
 };
-
-/** The text a string or number literal operand spells, where it is one. */
-function literalText(node: Expression): string | undefined {
-  const at = parenthesesRemoved(node);
-  return isStringLiteral(at) || isNumericLiteral(at) || isNoSubstitutionTemplateLiteral(at)
-    ? at.text
-    : undefined;
-}

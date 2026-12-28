@@ -25,7 +25,6 @@ import { emptyImplementation } from "../findings/implementations.ts";
 import { installedGlobals } from "./installed-globals.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { renderPosition } from "../position.ts";
-import { must } from "../query.ts";
 import type { ProjectSites } from "./sites.ts";
 
 /** One class the inventory holds, by its declaration. */
@@ -129,8 +128,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     ...flows.filter((flow) => flow.self === undefined).map((flow) => flow.value),
   ];
   const typeAt = new Map<Node, Type>();
-  queries.typesAt(asked).forEach((answer, index) => {
-    const type = must(answer);
+  queries.typesAt(asked).forEach((type, index) => {
     const node = asked[index];
     if (type !== undefined && node !== undefined) {
       typeAt.set(node, type);
@@ -155,7 +153,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     }
     let parts = constituents.get(type.id);
     if (parts === undefined) {
-      parts = must(queries.constituents(type));
+      parts = queries.constituents(type);
       constituents.set(type.id, parts);
     }
     return parts;
@@ -173,7 +171,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
         return [];
       }
       if (!targets.has(part.id)) {
-        targets.set(part.id, classOfType.get(must(queries.targetOf(part)).id));
+        targets.set(part.id, classOfType.get(queries.targetOf(part).id));
       }
       const generic = targets.get(part.id);
       return generic === undefined ? [] : [{ owner: generic, type: part }];
@@ -189,13 +187,13 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
   const interfacesOf = (type: Type): readonly { type: Type; name: string; ofClass: boolean }[] =>
     partsOf(type).flatMap((part): readonly { type: Type; name: string; ofClass: boolean }[] => {
       if (part.isTypeParameter()) {
-        const constraint = must(queries.constraintOf(part));
+        const constraint = queries.constraintOf(part);
         return constraint === undefined ? [] : interfacesOf(constraint);
       }
       const named = aliased(part) ? part : aliased(type) ? type : undefined;
       const key = `${String(part.id)}:${String(named?.id ?? "")}`;
       if (!interfaceNames.has(key)) {
-        const symbol = part.isObjectType() ? must(queries.symbolOfType(part)) : undefined;
+        const symbol = part.isObjectType() ? queries.symbolOfType(part) : undefined;
         const flags = symbol?.flags ?? 0;
         const name =
           (flags & (SymbolFlags.Interface | SymbolFlags.Class)) !== 0
@@ -206,7 +204,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
                   const node = project.declarationAt(handle)?.node;
                   return node !== undefined && isTypeLiteralNode(node);
                 }) === true
-              ? must(queries.typeToString(named))
+              ? queries.typeToString(named)
               : undefined;
         interfaceNames.set(
           key,
@@ -230,10 +228,10 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
       const found = new Set<number>();
       const pending = [type];
       for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-        const id = next.isObjectType() ? must(queries.targetOf(next)).id : next.id;
+        const id = next.isObjectType() ? queries.targetOf(next).id : next.id;
         if (!found.has(id)) {
           found.add(id);
-          pending.push(...must(queries.baseTypes(next)));
+          pending.push(...queries.baseTypes(next));
         }
       }
       known = found;
@@ -250,7 +248,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     !reached.ofClass ||
     (reached.type.id !== source.id &&
       !lineageOf(source).has(
-        reached.type.isObjectType() ? must(queries.targetOf(reached.type)).id : reached.type.id,
+        reached.type.isObjectType() ? queries.targetOf(reached.type).id : reached.type.id,
       ));
 
   /**
@@ -264,9 +262,9 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
       return undefined;
     }
     const at = (call.arguments ?? []).findIndex((argument) => argument === value);
-    const resolved = at < 0 ? undefined : must(queries.resolvedSignature(call));
-    const generic = resolved === undefined ? undefined : must(queries.genericOf(resolved));
-    return generic === undefined ? undefined : must(queries.typeAtPosition(generic, at));
+    const resolved = at < 0 ? undefined : queries.resolvedSignature(call);
+    const generic = resolved === undefined ? undefined : queries.genericOf(resolved);
+    return generic === undefined ? undefined : queries.typeAtPosition(generic, at);
   };
 
   const pairs = new Map<string, Pair>();
@@ -309,7 +307,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
   });
   const positions = queries.contextualTypes(carrying.map((one) => one.flow.value));
   carrying.forEach(({ flow, sources }, index) => {
-    const position = must(positions[index]);
+    const position = positions[index];
     for (const type of [position, genericPosition(flow.value)]) {
       for (const reached of type === undefined ? [] : interfacesOf(type)) {
         for (const source of sources) {
@@ -338,9 +336,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
   const found: Evidence[] = [];
   const asking = [...pairs.values()].filter((pair) => pair.installed === undefined);
   const assignable = new Set(
-    queries
-      .assignableEach(asking)
-      .flatMap((answer, index) => (must(answer) ? [asking[index]] : [])),
+    queries.assignableEach(asking).flatMap((answer, index) => (answer ? [asking[index]] : [])),
   );
   for (const pair of pairs.values()) {
     if (pair.installed === undefined && !assignable.has(pair)) {
@@ -349,10 +345,9 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     let names = required.get(pair.target.id);
     if (names === undefined) {
       names = new Map(
-        must(queries.propertiesOf(pair.target)).map((property) => [
-          property.escapedName,
-          chains.declarationsOf(property),
-        ]),
+        queries
+          .propertiesOf(pair.target)
+          .map((property) => [property.escapedName, chains.declarationsOf(property)]),
       );
       required.set(pair.target.id, names);
     }
@@ -360,7 +355,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     if (answering === undefined) {
       const instance = instanceOf.get(pair.owner.id) ?? pair.source;
       answering = new Map(
-        must(queries.propertiesOf(instance)).map((property) => [
+        queries.propertiesOf(instance).map((property) => [
           property.escapedName,
           {
             ids: chains.declarationsOf(property),
