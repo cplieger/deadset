@@ -94,7 +94,7 @@ The machinery prints each field of a struct it does not print through a method, 
 
 Retains the methods the standard error helpers reach by duck typing, on every type a value of which reaches a position typed as `error`. Such a method's name and signature match `Is(error) bool`, `As(any) bool`, `Unwrap() error` or `Unwrap() []error`.
 
-The signature decides as much as the name. A method named `Is` whose parameter is not `error` implements the program's own comparison rather than the helper's contract, `errors.Is` never calls it, and it is not retained. A type reaching an interface of the program's own also counts where a chain of conversions leads from it to `error`, while every declaration holding the chain is live.
+The signature decides as much as the name. A method named `Is` whose parameter is not `error` implements the program's own comparison rather than the helper's contract, `errors.Is` never calls it, and it is not retained. A method the type has from an embedded struct counts with the field that brings it, and a method only a pointer to the type has counts only where the pointer is the error. A type reaching an interface of the program's own also counts where a chain of conversions leads from it to `error`, while every declaration holding the chain is live.
 
 ### enum-group
 

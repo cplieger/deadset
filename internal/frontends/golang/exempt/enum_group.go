@@ -397,15 +397,9 @@ func (s *enumGroupScan) siteAt(pos token.Pos, detail string) *egSite {
 	return &egSite{
 		at:     s.in.offsetOf(pos),
 		pos:    pos,
-		test:   s.testCode(pos),
+		test:   s.in.testCode(pos),
 		detail: detail,
 	}
-}
-
-// testCode reports whether the run's mode counts the file writing pos as test code.
-func (s *enumGroupScan) testCode(pos token.Pos) bool {
-	build := s.in.Resolve.Build(pos)
-	return s.in.Mode.TestCode(build, build.TestCode(s.in.Resolve.Positions().InTestFile(pos)))
 }
 
 // view runs the fixed point over one view: the production files, or every file.

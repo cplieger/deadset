@@ -61,7 +61,7 @@ type errorsDuckForm struct {
 	detail    string
 }
 
-// errorsDuckRetained is one retained method and the rendered position of its own
+// errorsDuckRetained is one retained member and the rendered position of its own
 // declaration, which is what orders the answer.
 type errorsDuckRetained struct {
 	at        token.Position
@@ -200,39 +200,34 @@ func (s *errorsDuckScan) throughChains(chains *facts.Chains, c *facts.Conversion
 	return nil
 }
 
-// conversion retains the matching methods of one conversion's concrete type: once
-// per method for a site the program writes to error, and once per method and set
-// of holders for a held one.
+// conversion retains the matching methods in the method set of one conversion's
+// type, and each embedded field one is promoted through: once per method for a site
+// the program writes to error, and once per method and set of holders for a held one.
 func (s *errorsDuckScan) conversion(c *errorsDuckSite) error {
-	named := s.named(c.from)
-	if named == nil {
-		return nil
-	}
-	for method := range named.Methods() {
-		detail, matched := s.form(method)
+	for sel := range types.NewMethodSet(c.from).Methods() {
+		detail, matched := s.form(sel.Obj().(*types.Func))
 		if !matched {
 			continue
 		}
-		id, held := s.in.Resolve.Object(method)
-		if !held {
-			continue
+		for _, member := range append([]types.Object{sel.Obj()}, fieldObjects(embeddedPath(c.from, sel.Index()))...) {
+			id, held := s.in.Resolve.Object(member)
+			if !held || !s.first(id, c) {
+				continue
+			}
+			at, err := s.in.Resolve.Render(member.Pos())
+			if err != nil {
+				return err
+			}
+			one := c.Exemption
+			one.ID, one.Class, one.Detail = id, string(vocab.ErrorsDuckTyping), detail
+			s.found = append(s.found, errorsDuckRetained{at: at, exemption: one})
 		}
-		if !s.first(id, c) {
-			continue
-		}
-		at, err := s.in.Resolve.Render(method.Pos())
-		if err != nil {
-			return err
-		}
-		one := c.Exemption
-		one.ID, one.Class, one.Detail = id, string(vocab.ErrorsDuckTyping), detail
-		s.found = append(s.found, errorsDuckRetained{at: at, exemption: one})
 	}
 	return nil
 }
 
-// first reports whether one method is retained for the first time at one site: once
-// per method unheld, and once per method and set of holders held, a test's evidence
+// first reports whether one member is retained for the first time at one site: once
+// per member unheld, and once per method and set of holders held, a test's evidence
 // and the program's each for themselves. A method retained unheld is never retained
 // again.
 func (s *errorsDuckScan) first(id inventory.SymbolID, c *errorsDuckSite) bool {
@@ -259,21 +254,4 @@ func (s *errorsDuckScan) form(method *types.Func) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// named returns the defined type a conversion's concrete type names, through a
-// pointer and through an instantiation, and nil when the type is not a defined
-// one. A generic type's origin is what carries the methods a file declares.
-func (*errorsDuckScan) named(t types.Type) *types.Named {
-	if p, ok := t.(*types.Pointer); ok {
-		t = p.Elem()
-	}
-	named, ok := t.(*types.Named)
-	if !ok {
-		return nil
-	}
-	if origin := named.Origin(); origin != nil {
-		return origin
-	}
-	return named
 }

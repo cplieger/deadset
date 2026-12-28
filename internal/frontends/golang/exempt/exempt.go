@@ -292,9 +292,11 @@ func NewProgram(l *Loaded) (*Program, error) {
 	return p, nil
 }
 
-// testCode reports whether a position is in test code ([load.Build.TestCode]).
+// testCode reports whether the run's mode classifies the code at a position as test
+// code ([facts.Mode.TestCode]).
 func (in *Program) testCode(at token.Pos) bool {
-	return in.Resolve.Build(at).TestCode(in.Resolve.Positions().InTestFile(at))
+	build := in.Resolve.Build(at)
+	return in.Mode.TestCode(build, build.TestCode(in.Resolve.Positions().InTestFile(at)))
 }
 
 // evidence is an exemption with evidence at one position, and nothing else set.
