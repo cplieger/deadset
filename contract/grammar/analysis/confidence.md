@@ -22,11 +22,11 @@ Rules `confidence.1` to `confidence.35` of [the analysis](../analysis.md). A rul
 
 ### A string literal that spells the name
 
-**confidence.8** A package-level Go declaration whose identifier a string literal spells exactly, a literal whose value equals the identifier, written outside the declaration itself in a production Go file of the target that the run builds, has the reachability class `possible` under `DS1001`, `DS1002`, `DS1102`, `DS1104`, `DS1501`, `DS1502` and `DS1101`.
+**confidence.8** A package-level Go declaration whose identifier a string literal spells exactly, a literal whose value equals the identifier, written outside the declaration itself in a production Go file of the target that the run builds and that belongs to a program reading Go source, has the reachability class `possible` under `DS1001`, `DS1002`, `DS1102`, `DS1104`, `DS1501`, `DS1502` and `DS1101`.
 
 **confidence.9** A string literal here is one of an expression, a constant's value included; the path of an import declaration and the tag of a struct field are not counted. Outside the declaration itself means outside the source range of its own declaration node, so a literal in the body of a method declared on a type counts for the type, because the method is a declaration of its own. The own declaration node of a name a grouped `const`, `var` or `type` declaration declares is the specification that declares it, so a literal in one specification counts for a sibling the group declares.
 
-**confidence.10** The reason is that a tool reading the source, a code generator among them, may find the declaration by that name, and only a text search can tell whether one does. The finding's `details.name_literal` is the position of the first such literal in the order positions sort.
+**confidence.10** The reason is that a tool reading the source, a code generator among them, may find the declaration by that name, and only a text search can tell whether one does. So the file counts only where its package is linked with a package such a tool needs: a production package of the target imports `go/ast`, which every reader of Go source does, or `plugin`, which looks a symbol up by its name, itself or at any depth, and it is that package or one it imports at any depth. In any other program a string names no declaration. The finding's `details.name_literal` is the position of the first such literal in the order positions sort.
 
 **confidence.11** A struct field, a method and an interface method are not capped this way, and a literal in a test file caps nothing, as an exemption's evidence in a test file holds nothing in a production sweep.
 

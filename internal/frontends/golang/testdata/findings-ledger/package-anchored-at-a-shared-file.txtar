@@ -24,3 +24,8 @@ func main() { println(name, osName) }
 package main
 
 func helper() {}
+-- source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

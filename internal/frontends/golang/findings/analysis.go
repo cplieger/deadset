@@ -190,7 +190,7 @@ func (in *pass) readDeclarations(_ int, one *Configured) error {
 		markDeprecated(typed.file, typed.one.Resolve, in.deprecated)
 	}
 	maps.Copy(in.enumerated, exempt.EnumeratedMembers(one.Resolve, one.Facts))
-	readLiterals(files, in.literals, in.constTypes, in.seenLiterals)
+	readLiterals(files, sourceReaders(one.Result.Packages), in.literals, in.constTypes, in.seenLiterals)
 	in.interfaces.configuration(in, one, files)
 	readFixed(one, in.fixed)
 	in.twins.read(one, files)

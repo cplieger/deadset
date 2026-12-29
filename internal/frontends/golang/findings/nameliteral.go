@@ -10,6 +10,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/vocab"
+	"golang.org/x/tools/go/packages"
 )
 
 // nameLiteralEvidence is the row of the Contract's evidence table that names the
@@ -27,9 +28,9 @@ type literalSite struct {
 // nameLiteral is the literal that lowers one declaration's finding under one code
 // to possible, and nil where none does: a string literal outside the subject's own
 // declaration spelling the name of a package-level subject, or of the defined type
-// a package-level constant has. A tool reading the source may find the declaration
-// by that name, a generator emitting a type's constants among them, which only a
-// text search could rule out.
+// a package-level constant has. The program the literal is in reads Go source
+// ([sourceReaders]) and may find the declaration by that name, a generator emitting a
+// type's constants among them, which only a text search could rule out.
 func (in *pass) nameLiteral(id inventory.SymbolID, code vocab.Code) *Position {
 	symbol := in.symbol(id)
 	if !nameLiteralEvidence.Lowers(language, code) || symbol == nil || !in.packageLevel(symbol) {
@@ -65,19 +66,47 @@ func (in *pass) packageLevel(symbol *inventory.Symbol) bool {
 	return parent != nil && (parent.Kind == inventory.KindPackage || parent.Kind == inventory.KindFile)
 }
 
+// readsSource is the packages through which a program finds a declaration by its bare
+// name: go/ast, which whatever reads Go source imports, and plugin.
+var readsSource = map[string]bool{"go/ast": true, "plugin": true}
+
+// sourceReaders is the import path of every package a production package of the target
+// links, itself among them, where it links one of [readsSource] too: a name a string of
+// such a package holds may reach the code that looks declarations up.
+func sourceReaders(pkgs []*packages.Package) map[string]bool {
+	reads := make(map[*packages.Package]bool)
+	packages.Visit(pkgs, nil, func(p *packages.Package) {
+		reads[p] = readsSource[p.PkgPath]
+		for _, imported := range p.Imports {
+			reads[p] = reads[p] || reads[imported]
+		}
+	})
+	readers := slices.DeleteFunc(slices.Clone(pkgs), func(p *packages.Package) bool { return p.ForTest != "" || !reads[p] })
+	linked := make(map[string]bool)
+	packages.Visit(readers, func(p *packages.Package) bool {
+		linked[p.PkgPath] = true
+		return true
+	}, nil)
+	return linked
+}
+
 // readLiterals adds every string literal of one configuration's production files
-// to literals, by its value, and each constant's defined type to constTypes. A site
+// to literals, by its value, where its package is one of linked ([sourceReaders]), and
+// each constant's defined type to constTypes. A site
 // seen holds is not added again, so a file two configurations compile counts once.
 // An import path and a struct tag are no such literal: no tool finds a declaration by
 // either, and counting them would let an import of a package lower a declaration of
 // the same name.
-func readLiterals(files []typedFile, literals map[string][]literalSite, constTypes map[inventory.SymbolID]inventory.SymbolID,
+func readLiterals(files []typedFile, linked map[string]bool, literals map[string][]literalSite, constTypes map[inventory.SymbolID]inventory.SymbolID,
 	seen map[inventory.Offset]bool,
 ) {
 	for _, typed := range files {
 		rs := typed.one.Resolve
 		for _, decl := range typed.file.Decls {
 			keepConstTypes(decl, typed.pkg.TypesInfo, rs, constTypes)
+			if !linked[typed.pkg.PkgPath] {
+				continue
+			}
 			for _, node := range declarationNodes(decl) {
 				keepLiteralsOf(node, rs, seen, literals)
 			}
