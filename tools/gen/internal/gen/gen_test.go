@@ -267,12 +267,9 @@ func TestAPlantedConfigurationEditReachesEveryGeneratedTable(t *testing.T) {
 		wantLists := map[string][]string{
 			"contract/config.schema.json": {
 				"/properties/analysis/properties/languages/items/enum",
-				"/properties/providers/properties/analyzers/items/oneOf/0/properties/languages/items/enum",
-				"/properties/providers/properties/analyzers/items/oneOf/1/properties/languages/items/enum",
 				"/properties/target/properties/kind/oneOf/1/required",
 			},
 			"contract/census.schema.json": {
-				"/properties/analyzers/items/properties/languages/items/enum",
 				"/properties/languages/items/properties/language/enum",
 			},
 			"contract/finding.schema.json": {"/properties/language/enum"},

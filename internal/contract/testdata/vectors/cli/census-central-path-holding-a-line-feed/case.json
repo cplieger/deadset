@@ -19,14 +19,6 @@
           "language": "go",
           "provenance": "central: @TARGET@/cen\ntral.json"
         }
-      ],
-      "analyzers": [
-        {
-          "name": "deadset-go",
-          "languages": [
-            "go"
-          ]
-        }
       ]
     }
   }

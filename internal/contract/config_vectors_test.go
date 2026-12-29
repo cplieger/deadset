@@ -43,7 +43,6 @@ var configVectorAspects = []string{
 	"member-written-as-null",
 	"missing-target-kind",
 	"provenance-on-input",
-	"provider-name-duplicated",
 	"quoted-key-with-a-dot",
 	"resolved-configuration-round-trip",
 	"severity-key-names-no-kind",
@@ -689,45 +688,6 @@ func TestConfigVectorComponentExtensionCaseHoldsAnExtensionThePatternRefuses(t *
 	}
 	if len(refused) != 1 || refused[0] != index {
 		t.Errorf("%s/%s/%s writes %s as %q, of which the entries %q the pattern %q refuses, want exactly one refused entry, the entry %s the refusal names", configVectorsDir, dir, vectorRepositoryFile, names, written, refused, pattern, index)
-	}
-}
-
-// TestConfigVectorProviderNameCaseHoldsOneNameTwice pins the input the case exists for: a
-// provider list the schema admits whose entries repeat one name, so only the unique-name rule
-// refuses it, and a refusal naming the entry that repeats the name.
-func TestConfigVectorProviderNameCaseHoldsOneNameTwice(t *testing.T) {
-	dir := caseCovering(t, "provider-name-duplicated")
-	where := fmt.Sprintf("%s/%s/%s", configVectorsDir, dir, vectorRepositoryFile)
-	data, ok := readVectorFile(t, dir, vectorRepositoryFile)
-	if !ok {
-		t.Fatalf("Setup: %s is absent, want the provider list in the repository configuration", where)
-	}
-	doc, err := vectorDecodeConfig(data)
-	if err != nil {
-		t.Fatalf("Setup: decoding %s: %v", where, err)
-	}
-	if problems := vectorSchemaProblems(t, newVectorSchemaIndex(t), where, "root", "root", doc); len(problems) != 0 {
-		t.Errorf("vectorSchemaProblems(%s) = %q, want a document the schema admits", where, problems)
-	}
-	providers, _ := doc["providers"].(map[string]any)
-	entries, _ := providers["analyzers"].([]any)
-	var listed []string
-	for _, entry := range entries {
-		fields, _ := entry.(map[string]any)
-		name, _ := fields["name"].(string)
-		listed = append(listed, name)
-	}
-	var repeats []int
-	for i, name := range listed {
-		if slices.Contains(listed[:i], name) {
-			repeats = append(repeats, i)
-		}
-	}
-	if len(repeats) != 1 {
-		t.Fatalf("%s lists the provider names %q, want exactly one entry repeating an earlier name", where, listed)
-	}
-	if got, want := refusalNames(t, dir), fmt.Sprintf("providers.analyzers[%d].name", repeats[0]); got != want {
-		t.Errorf("the refusal names %q, want %q, the entry that repeats a name", got, want)
 	}
 }
 

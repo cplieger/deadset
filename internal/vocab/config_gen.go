@@ -58,8 +58,6 @@ const (
 	KeyReportersCascade           Key = "reporters.cascade"
 	KeyReportersMaxFindings       Key = "reporters.max_findings"
 	KeyReportersFailOn            Key = "reporters.fail_on"
-	KeyProviders                  Key = "providers"
-	KeyProvidersAnalyzers         Key = "providers.analyzers"
 	KeyGo                         Key = "go"
 	KeyTS                         Key = "ts"
 	KeyTSTestFiles                Key = "ts.test_files"
@@ -91,7 +89,7 @@ var configKeys = []ConfigKey{
 		Role:      RoleSetting,
 		ReadBy:    []Language{Go, TS},
 		Delivered: []Language{Go, TS},
-		Default:   `"8.6.0"`,
+		Default:   `"8.7.0"`,
 		Value:     `{"type":"string","pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+$"}`,
 	},
 	{
@@ -293,20 +291,6 @@ var configKeys = []ConfigKey{
 		Default:   `"deny"`,
 		Value:     `{"type":"string","enum":["allow","warn","deny"]}`,
 		Option:    "fail-on",
-	},
-	{
-		Key:       KeyProviders,
-		Role:      RoleSection,
-		ReadBy:    []Language{},
-		Delivered: []Language{},
-	},
-	{
-		Key:       KeyProvidersAnalyzers,
-		Role:      RoleSetting,
-		ReadBy:    []Language{},
-		Delivered: []Language{},
-		Default:   `[{"name":"deadset-go","languages":["go"],"command":"deadset-go"},{"name":"deadset-ts","languages":["ts"],"command":"deadset-ts"}]`,
-		Value:     `{"type":"array","uniqueItems":true,"items":{"oneOf":[{"type":"object","additionalProperties":false,"required":["name","languages","command"],"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},"languages":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","enum":["go","ts"]}},"command":{"type":"string","minLength":1}}},{"type":"object","additionalProperties":false,"required":["name","languages","command","source","version","digest"],"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},"languages":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","enum":["go","ts"]}},"command":{"type":"string","minLength":1},"source":{"type":"string","pattern":"^(go|npm):[^ \\t\\r\\n]+$"},"version":{"type":"string","pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"},"digest":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"}}}]}}`,
 	},
 	{
 		Key:       KeyGo,

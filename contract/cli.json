@@ -244,7 +244,7 @@
         },
         {
           "verb": "print-languages",
-          "summary": "Print the languages a run puts in scope and the analyzers it runs, as one JSON object, an instance of contract/census.schema.json.",
+          "summary": "Print the languages a run puts in scope, as one JSON object, an instance of contract/census.schema.json.",
           "arguments": [],
           "options": ["target", "scope", "central", "languages"],
           "stdout": "census",

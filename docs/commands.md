@@ -9,7 +9,7 @@ This page lists what deadset reads, what it runs and what it writes. It is for a
 | `deadset analyze` | Runs the front end of every language in scope, decides every finding over the one graph they send, prints the result and exits with the verdict |
 | `deadset explain <ref>` | Analyzes as `analyze` does, then prints why the declarations one public ref names are live or dead, and the findings about them |
 | `deadset print-config` | Prints the resolved configuration as JSON and the source of every setting |
-| `deadset print-languages` | Prints, as JSON, the languages a run puts in scope and the analyzers it runs |
+| `deadset print-languages` | Prints, as JSON, the languages a run puts in scope |
 | `deadset version` | Prints the deadset version and the contract version it implements, one to a line |
 
 Each command takes only the options listed for it, and `version` takes none. `explain` takes one argument, the public ref, after its options; every other command takes none. Any other option, a `--fix` flag among them, and any other argument end the run with exit code 2 and print the command's usage text. deadset only reports and never edits a source file.
@@ -67,7 +67,6 @@ The keys are those of the contract's [configuration schema](../contract/config.s
 | --- | --- | --- |
 | `target.kind` | required | `application` or `library` for the whole target, or an object naming the kind of each language, as `{"go": "application", "ts": "library"}`, with both members. It is never inferred, and a run with no source setting it exits with 2. Where the languages' kinds differ, the merged report's kind is `mixed` and its `language_kinds` names each |
 | `analysis.languages` | `[]` | The languages in scope, `go` or `ts`. Empty detects them from the tree |
-| `providers.analyzers` | `deadset-go` for `go`, `deadset-ts` for `ts` | The entry claiming each language, described below |
 | `reporters.formats` | `["text"]` | The formats, at least one |
 | `reporters.fail_on` | `deny` | The lowest severity that fails the run |
 | `reporters.sort` | `position` | `position`, or `size` to list the largest deletion first |
@@ -83,7 +82,7 @@ With `analysis.languages` empty, deadset reads the names of the files under the 
 
 ## The language census
 
-`deadset print-languages` prints the census of the run `deadset analyze` would make with the same `--target`, `--scope`, `--central` and `--languages`. It plans that run, then stops before any analyzer runs, so it needs no analyzer installed. It does not read the ignore file, the baseline or the edges document, so `analyze` over the same target can still end at the check of those documents described above. A CI job can call it first to learn which analyzers to install:
+`deadset print-languages` prints the census of the run `deadset analyze` would make with the same `--target`, `--scope`, `--central` and `--languages`. It plans that run, then stops before any front end runs, so it needs no worker installed. It does not read the ignore file, the baseline or the edges document, so `analyze` over the same target can still end at the check of those documents described above. A CI job can call it first to learn what to install. deadset reads Go itself, and where a `language` is `ts` the run needs the `deadset-ts` worker [of the same tag](install-dev.md):
 
 ```json
 {
@@ -92,35 +91,13 @@ With `analysis.languages` empty, deadset reads the names of the files under the 
       "language": "go",
       "provenance": "detected"
     }
-  ],
-  "analyzers": [
-    {
-      "name": "deadset-go",
-      "languages": [
-        "go"
-      ]
-    }
   ]
 }
 ```
 
-- `languages` lists every language in scope. Its `provenance` is `detected` when the tree put the language in scope. When `analysis.languages` named it, the provenance is the source that named it, as `print-config` spells it, such as `flag: --languages`.
-- `analyzers` lists every provider entry the run invokes, in the provider list's order, with the languages in scope it is handed.
+`languages` lists every language in scope. Its `provenance` is `detected` when the tree put the language in scope. When `analysis.languages` named it, the provenance is the source that named it, as `print-config` spells it, such as `flag: --languages`.
 
-The census follows the contract's [census schema](../contract/census.schema.json). Where the plan ends the run, `print-languages` ends the same way and prints no census. A tree with no language in scope exits with 3 and `setup failure: no-program`, and a language no provider entry claims exits with 2. A detected language whose front end then finds no program is still left out by `analyze`, as the section above describes, since only that front end can tell.
-
-## The provider list
-
-`providers.analyzers` names, for each language that is not read in this process, the entry that claims it. The default is:
-
-```json
-[
-  { "name": "deadset-go", "languages": ["go"], "command": "deadset-go" },
-  { "name": "deadset-ts", "languages": ["ts"], "command": "deadset-ts" }
-]
-```
-
-A language in scope that no entry claims ends the run with exit code 2. deadset runs no entry's command: each language has one front end, described below, whatever the entry names.
+The census follows the contract's [census schema](../contract/census.schema.json). Where the plan ends the run, `print-languages` ends the same way and prints no census. A tree with no language in scope exits with 3 and `setup failure: no-program`. A detected language whose front end then finds no program is still left out by `analyze`, as the section above describes, since only that front end can tell.
 
 ## Front ends
 
@@ -151,4 +128,4 @@ A stale suppression fails the run whatever its severity. A run that ends with 2 
 
 ## Versions
 
-`deadset version` prints the version of the build and the contract version it implements, 8.6.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
+`deadset version` prints the version of the build and the contract version it implements, 8.7.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.

@@ -83,9 +83,7 @@ const integer = "integer"
 
 // checkValues refuses what the schema admits and the Contract refuses: an
 // integer written with a fraction or an exponent, which a JSON Schema
-// validator reads as the integer it equals, and a provider list naming one
-// analyzer twice, refused at the later entry because a run keys every file it
-// writes for an analyzer by the name.
+// validator reads as the integer it equals.
 func checkValues(values map[vocab.Key]json.RawMessage, label func(vocab.Key) string) error {
 	keys := vocab.ConfigKeys()
 	for i := range keys {
@@ -96,11 +94,6 @@ func checkValues(values map[vocab.Key]json.RawMessage, label func(vocab.Key) str
 		}
 		if valueType(key) == integer && !wholeNumber.Match(value) {
 			return malformed(label(key.Key), string(key.Key), "want a whole number, written with no fraction and no exponent")
-		}
-		if key.Key == vocab.KeyProvidersAnalyzers {
-			if err := checkNames(value, label(key.Key)); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -113,25 +106,6 @@ func valueType(key *vocab.ConfigKey) string {
 	}
 	_ = json.Unmarshal([]byte(key.Value), &schema) // a generated schema always decodes
 	return schema.Type
-}
-
-// checkNames refuses a provider list naming one analyzer twice.
-func checkNames(value json.RawMessage, label string) error {
-	var entries []struct {
-		Name string `json:"name"`
-	}
-	if err := json.Unmarshal(value, &entries); err != nil {
-		return malformed(label, string(vocab.KeyProvidersAnalyzers), err.Error())
-	}
-	named := make(map[string]bool, len(entries))
-	for index, entry := range entries {
-		if named[entry.Name] {
-			return malformed(label, fmt.Sprintf("%s[%d].name", vocab.KeyProvidersAnalyzers, index),
-				fmt.Sprintf("repeats the analyzer name %q of an earlier entry", entry.Name))
-		}
-		named[entry.Name] = true
-	}
-	return nil
 }
 
 // suppliedBy is the value a document the schema admits supplies for each

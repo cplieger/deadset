@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deadset configuration",
-  "description": "The closed key list every deadset product reads. A repository configuration (deadset.json at the target root) and a central configuration (the file the invocation names) are both instances of this schema; a command-line flag outranks the repository configuration, which outranks the central configuration, which outranks the default each key declares here. Each source is optional and neither has to be complete on its own, so no key is required at the root; the resolved configuration is what must name a target kind, and a run whose sources all omit it exits with the usage code. A key this list does not declare fails the decode of every product that reads the section holding it and exits with the usage code, so no product implements a parser or a validator for it. An analyzer checks and resolves only what its own language's analysis reads: the keys contract/settings.json's read_by names its language for and, of a key written per language, its own language's member. Every other key this list declares it accepts unread, checking nothing of its value, and its resolved configuration does not name it; the orchestrator checks the whole document. Every key carries its JSON type, its default where it has one, the product that reads it under x-owner (product: every product, read by the analyzer of each language; analyzer: the analyzer of each language; orchestrator: the orchestrator; <language>-analyzer: the analyzer of that language, one contract/languages.json lists), and whether it is required through the enclosing object's required array. No key admits arbitrary nesting: every object closes with additionalProperties false. An object marked x-setting is one setting: a higher-ranked source replaces it whole, it carries the default a run uses when no source names it, it carries one provenance entry under its own dotted path, and every member it declares is required and carries no default of its own. A key whose value takes one of several shapes, the branches of its oneOf, is one setting too, whichever shape a source writes: a higher-ranked source replaces its whole value, and it carries one provenance entry under its own dotted path. An object one of those shapes declares is neither a section nor a setting of its own, so its members carry no default and no provenance entry. An object without the mark is a section, whose keys a higher-ranked source replaces one by one and which carries one provenance entry per key; a section of declared keys carries no default, because each of its keys carries its own, and a section keyed by a pattern carries the default a run uses when no source names a key. The one key resolution ignores is provenance, marked x-ignored-by-resolution. A key of type integer takes a number written as an optional minus sign and digits alone, with no fraction and no exponent: 100.0 and 1e2 are refused naming the key with the usage code, although each denotes an integer and JSON Schema's integer type admits both. A value of a type its key does not admit is refused naming the key with the usage code, null included: no key admits null, so a source writing a key as null is refused rather than read as a source that omits the key. A refusal of one entry of an array names the entry rather than the key alone: the key, the entry's index in square brackets counted from zero, and the path within the entry where the entry is an object, so the refusal of the second analyzer's name reads providers.analyzers[1].name. x-delivered on a key names the languages whose analyzers receive it in the document an orchestrator writes for each: an analyzer receives the keys every analyzer or every product reads and the section of its own language, and an orchestrator keeps the keys it alone reads and the reporter settings it applies to the merged report. Every closed list a value or a member name is drawn from another Contract document is written in here from that document: the languages contract/languages.json lists, the classes contract/exemptions.json declares, the severities, reachability classes and target kinds contract/kinds.json lists, and the severity keys, each the code of a live kind of contract/kinds.json whose severity the Contract does not fix or the family key of a range holding a live kind and no kind whose severity the Contract fixes. contract/settings.json lists every key of this schema with what a product reads of it, the vocabulary its entries or member names are drawn from and that vocabulary's values among them. x-max-bytes bounds the input documents a run is given: a configuration document, a scope document, and the ignore file, the baseline and the edges document at the target root; one larger is refused without being read whole. A report an analyzer writes and a package manifest are not among them.",
+  "description": "The closed key list every deadset product reads. A repository configuration (deadset.json at the target root) and a central configuration (the file the invocation names) are both instances of this schema; a command-line flag outranks the repository configuration, which outranks the central configuration, which outranks the default each key declares here. Each source is optional and neither has to be complete on its own, so no key is required at the root; the resolved configuration is what must name a target kind, and a run whose sources all omit it exits with the usage code. A key this list does not declare fails the decode of every product that reads the section holding it and exits with the usage code, so no product implements a parser or a validator for it. An analyzer checks and resolves only what its own language's analysis reads: the keys contract/settings.json's read_by names its language for and, of a key written per language, its own language's member. Every other key this list declares it accepts unread, checking nothing of its value, and its resolved configuration does not name it; the orchestrator checks the whole document. Every key carries its JSON type, its default where it has one, the product that reads it under x-owner (product: every product, read by the analyzer of each language; analyzer: the analyzer of each language; orchestrator: the orchestrator; <language>-analyzer: the analyzer of that language, one contract/languages.json lists), and whether it is required through the enclosing object's required array. No key admits arbitrary nesting: every object closes with additionalProperties false. An object marked x-setting is one setting: a higher-ranked source replaces it whole, it carries the default a run uses when no source names it, it carries one provenance entry under its own dotted path, and every member it declares is required and carries no default of its own. A key whose value takes one of several shapes, the branches of its oneOf, is one setting too, whichever shape a source writes: a higher-ranked source replaces its whole value, and it carries one provenance entry under its own dotted path. An object one of those shapes declares is neither a section nor a setting of its own, so its members carry no default and no provenance entry. An object without the mark is a section, whose keys a higher-ranked source replaces one by one and which carries one provenance entry per key; a section of declared keys carries no default, because each of its keys carries its own, and a section keyed by a pattern carries the default a run uses when no source names a key. The one key resolution ignores is provenance, marked x-ignored-by-resolution. A key of type integer takes a number written as an optional minus sign and digits alone, with no fraction and no exponent: 100.0 and 1e2 are refused naming the key with the usage code, although each denotes an integer and JSON Schema's integer type admits both. A value of a type its key does not admit is refused naming the key with the usage code, null included: no key admits null, so a source writing a key as null is refused rather than read as a source that omits the key. A refusal of one entry of an array names the entry rather than the key alone: the key, the entry's index in square brackets counted from zero, and the path within the entry where the entry is an object, so the refusal of the second build configuration's os reads analysis.configurations[1].os. x-delivered on a key names the languages whose analyzers receive it in the document an orchestrator writes for each: an analyzer receives the keys every analyzer or every product reads and the section of its own language, and an orchestrator keeps the keys it alone reads and the reporter settings it applies to the merged report. Every closed list a value or a member name is drawn from another Contract document is written in here from that document: the languages contract/languages.json lists, the classes contract/exemptions.json declares, the severities, reachability classes and target kinds contract/kinds.json lists, and the severity keys, each the code of a live kind of contract/kinds.json whose severity the Contract does not fix or the family key of a range holding a live kind and no kind whose severity the Contract fixes. contract/settings.json lists every key of this schema with what a product reads of it, the vocabulary its entries or member names are drawn from and that vocabulary's values among them. x-max-bytes bounds the input documents a run is given: a configuration document, a scope document, and the ignore file, the baseline and the edges document at the target root; one larger is refused without being read whole. A report an analyzer writes and a package manifest are not among them.",
   "type": "object",
   "additionalProperties": false,
   "x-max-bytes": 16777216,
@@ -352,119 +352,6 @@
           "default": "deny",
           "x-owner": "product",
           "x-delivered": ["go", "ts"]
-        }
-      }
-    },
-    "providers": {
-      "description": "The analyzers the orchestrator runs. The orchestrator reads this section and passes no part of it to an analyzer.",
-      "type": "object",
-      "additionalProperties": false,
-      "x-owner": "orchestrator",
-      "x-delivered": [],
-      "properties": {
-        "analyzers": {
-          "description": "The provider list: one entry per analyzer the orchestrator may run. The orchestrator runs every entry whose languages include a language in scope, two entries claiming one language included, and executes an entry's command only where it already resolves to an executable on the local filesystem, so an analysis makes no network request. An entry may be added, edited or deleted, a default entry included, so a third-party analyzer joins a first-party one or replaces it. Two entries never share a name, because the run keys every file it writes for an analyzer by the entry's name: a list naming one name twice is refused with the usage code, naming the later entry's name. The default is the two first-party analyzers, deadset-go claiming go and deadset-ts claiming ts, each run by its own name. The default entries pin no artifact: an analysis executes only what is installed, and acquisition fetches only an entry that names its source, version and digest.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "description": "One analyzer, in exactly one of two shapes: an installed analyzer, which names its command alone, or an acquirable one, which also names the artifact acquisition fetches and verifies.",
-            "oneOf": [
-              {
-                "description": "An installed analyzer: run from its command, never fetched.",
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name", "languages", "command"],
-                "properties": {
-                  "name": {
-                    "description": "The analyzer's name, as its report's analyzer.name spells it: lowercase words joined by single hyphens.",
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
-                    "x-owner": "orchestrator"
-                  },
-                  "languages": {
-                    "description": "The languages the analyzer claims, drawn from the languages contract/languages.json lists.",
-                    "type": "array",
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": {
-                      "type": "string",
-                      "enum": ["go", "ts"]
-                    },
-                    "x-owner": "orchestrator"
-                  },
-                  "command": {
-                    "description": "The analyzer's executable: a name resolved on PATH, or an absolute path taken as it is. A command that resolves to no executable ends the run with the failure code, naming the analyzer and this entry.",
-                    "type": "string",
-                    "minLength": 1,
-                    "x-owner": "orchestrator"
-                  }
-                }
-              },
-              {
-                "description": "An acquirable analyzer: run from its command, and fetched by acquisition from its source at its version and verified against its digest before it is ever executed.",
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name", "languages", "command", "source", "version", "digest"],
-                "properties": {
-                  "name": {
-                    "description": "The analyzer's name, as its report's analyzer.name spells it: lowercase words joined by single hyphens.",
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
-                    "x-owner": "orchestrator"
-                  },
-                  "languages": {
-                    "description": "The languages the analyzer claims, drawn from the languages contract/languages.json lists.",
-                    "type": "array",
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": {
-                      "type": "string",
-                      "enum": ["go", "ts"]
-                    },
-                    "x-owner": "orchestrator"
-                  },
-                  "command": {
-                    "description": "The analyzer's executable: a name resolved on PATH, or an absolute path taken as it is. A command that resolves to no executable ends the run with the failure code, naming the analyzer and this entry.",
-                    "type": "string",
-                    "minLength": 1,
-                    "x-owner": "orchestrator"
-                  },
-                  "source": {
-                    "description": "Where acquisition fetches the analyzer from: go: followed by the package path of the analyzer's main package, or npm: followed by the package name.",
-                    "type": "string",
-                    "pattern": "^(go|npm):[^ \\t\\r\\n]+$",
-                    "x-owner": "orchestrator"
-                  },
-                  "version": {
-                    "description": "The version acquisition fetches, exactly: a semantic version with no leading v.",
-                    "type": "string",
-                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$",
-                    "x-owner": "orchestrator"
-                  },
-                  "digest": {
-                    "description": "sha256: followed by the lowercase hexadecimal SHA-256 of the artifact source names at version. Acquisition verifies the fetched artifact against it before the artifact is ever executed, and on a mismatch ends with the failure code, naming the artifact, and runs nothing.",
-                    "type": "string",
-                    "pattern": "^sha256:[0-9a-f]{64}$",
-                    "x-owner": "orchestrator"
-                  }
-                }
-              }
-            ]
-          },
-          "default": [
-            {
-              "name": "deadset-go",
-              "languages": ["go"],
-              "command": "deadset-go"
-            },
-            {
-              "name": "deadset-ts",
-              "languages": ["ts"],
-              "command": "deadset-ts"
-            }
-          ],
-          "x-owner": "orchestrator",
-          "x-delivered": []
         }
       }
     },

@@ -8,19 +8,5 @@
       "language": "ts",
       "provenance": "detected"
     }
-  ],
-  "analyzers": [
-    {
-      "name": "deadset-go",
-      "languages": [
-        "go"
-      ]
-    },
-    {
-      "name": "deadset-ts",
-      "languages": [
-        "ts"
-      ]
-    }
   ]
 }

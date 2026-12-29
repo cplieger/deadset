@@ -26,17 +26,11 @@ import (
 // spells it.
 type printedCensus struct {
 	Languages []printedLanguage `json:"languages"`
-	Analyzers []printedAnalyzer `json:"analyzers"`
 }
 
 type printedLanguage struct {
 	Language   string `json:"language"`
 	Provenance string `json:"provenance"`
-}
-
-type printedAnalyzer struct {
-	Name      string   `json:"name"`
-	Languages []string `json:"languages"`
 }
 
 func printLanguages(t *testing.T, target string, extra ...string) analyzeRun {
@@ -116,87 +110,57 @@ func writeFile(t *testing.T, path string, body []byte) {
 	}
 }
 
-// provider is one entry of a provider list.
-type provider struct {
-	Name      string   `json:"name"`
-	Command   string   `json:"command"`
-	Languages []string `json:"languages"`
-}
-
 // goTarget is a target tree holding a Go module and the repository
-// configuration naming the target kind, the given provider list and any extra
-// members.
-func goTarget(t *testing.T, providers []provider, extra string) string {
+// configuration naming the target kind and any extra members.
+func goTarget(t *testing.T, extra string) string {
 	t.Helper()
 
 	target := filepath.Join(t.TempDir(), "target")
-	list, err := json.Marshal(providers)
-	if err != nil {
-		t.Fatalf("Setup: encode the provider list: %v", err)
-	}
 	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n"))
-	writeFile(t, filepath.Join(target, "deadset.json"),
-		[]byte(`{"target": {"kind": "application"}, "providers": {"analyzers": `+string(list)+`}`+extra+`}`))
+	writeFile(t, filepath.Join(target, "deadset.json"), []byte(`{"target": {"kind": "application"}`+extra+`}`))
 	return target
-}
-
-// both is the provider list of a Go and a TypeScript analyzer.
-var both = []provider{
-	{Name: "deadset-go", Command: "deadset-go", Languages: []string{"go"}},
-	{Name: "deadset-ts", Command: "deadset-ts", Languages: []string{"ts"}},
 }
 
 // print-languages prints the plan analyze makes over the same command line:
 // the languages contract/languages.json puts in scope with what put them
-// there, and the provider entries analyze then opens, in the provider list's
-// order.
+// there, in the order analyze then runs their front ends.
 func TestPrintLanguagesNamesWhatAnalyzeRuns(t *testing.T) {
 	t.Parallel()
 
-	goEntry := printedAnalyzer{Name: "deadset-go", Languages: []string{"go"}}
-	tsEntry := printedAnalyzer{Name: "deadset-ts", Languages: []string{"ts"}}
 	for _, c := range []struct {
 		name  string
 		files []string
 		extra []string
-		want  printedCensus
+		want  []printedLanguage
 	}{
-		{name: "go-module", want: printedCensus{Languages: []printedLanguage{{"go", "detected"}}, Analyzers: []printedAnalyzer{goEntry}}},
-		{name: "go-module-beside-a-proto-file", files: []string{"schemas/m.proto"}, want: printedCensus{Languages: []printedLanguage{{"go", "detected"}}, Analyzers: []printedAnalyzer{goEntry}}},
-		{
-			name: "go-module-beside-javascript", files: []string{"web/app.mjs"},
-			want: printedCensus{Languages: []printedLanguage{{"go", "detected"}, {"ts", "detected"}}, Analyzers: []printedAnalyzer{goEntry, tsEntry}},
-		},
-		{
-			name: "languages-option", files: []string{"web/app.mjs"}, extra: []string{"--languages=ts"},
-			want: printedCensus{Languages: []printedLanguage{{"ts", "flag: --languages"}}, Analyzers: []printedAnalyzer{tsEntry}},
-		},
+		{name: "go-module", want: []printedLanguage{{"go", "detected"}}},
+		{name: "go-module-beside-a-proto-file", files: []string{"schemas/m.proto"}, want: []printedLanguage{{"go", "detected"}}},
+		{name: "go-module-beside-javascript", files: []string{"web/app.mjs"}, want: []printedLanguage{{"go", "detected"}, {"ts", "detected"}}},
+		{name: "languages-option", files: []string{"web/app.mjs"}, extra: []string{"--languages=ts"}, want: []printedLanguage{{"ts", "flag: --languages"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			target := goTarget(t, both, "")
+			target := goTarget(t, "")
 			for _, file := range c.files {
 				writeFile(t, filepath.Join(target, filepath.FromSlash(file)), []byte("x\n"))
 			}
-			extra := c.extra
-			want := c.want
-			printed := printLanguages(t, target, extra...)
+			printed := printLanguages(t, target, c.extra...)
 			if printed.code != vocab.ExitClean || printed.stderr != "" {
 				t.Fatalf("print-languages = %d, stderr %q, want %d and nothing on stderr", printed.code, printed.stderr, vocab.ExitClean)
 			}
-			got := decodedCensus(t, printed.stdout)
-			if !censusEqual(got, want) {
-				t.Errorf("print-languages = %+v, want %+v", got, want)
+			got := decodedCensus(t, printed.stdout).Languages
+			if !slices.Equal(got, c.want) {
+				t.Errorf("print-languages = %+v, want %+v", got, c.want)
 			}
 
 			var planned, named []string
-			analyzeWith(t, opened(&planned), target, extra...)
-			for _, a := range got.Analyzers {
-				named = append(named, a.Languages...)
+			analyzeWith(t, opened(&planned), target, c.extra...)
+			for _, l := range got {
+				named = append(named, l.Language)
 			}
 			if !slices.Equal(planned, named) {
-				t.Errorf("analyze ran the front ends of %v, and print-languages named analyzers of %v", planned, named)
+				t.Errorf("analyze ran the front ends of %v, and print-languages named %v", planned, named)
 			}
 		})
 	}
@@ -217,14 +181,14 @@ func TestPrintLanguagesRefusesAConsumerOfALanguageOutOfScopeOnce(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			target := goTarget(t, both, "")
+			target := goTarget(t, "")
 			consumer := filepath.Join(filepath.Dir(target), "web")
 			writeFile(t, filepath.Join(consumer, "app.mjs"), []byte("x\n"))
 			scopePath := filepath.Join(filepath.Dir(target), "scope.json")
 			writeFile(t, scopePath, fmt.Appendf(nil, `{"target": {"path": %q}, "consumers": [%s]}`, target, c.declared(consumer)))
 
 			printed := printLanguages(t, target, "--scope="+scopePath)
-			refusal := "the consumer " + consumer + " holds ts, and no analyzer of the run claims a language of it"
+			refusal := "the consumer " + consumer + " holds ts, and none of it is a language of the run"
 			if printed.code != vocab.ExitUsage || strings.Count(printed.stderr, refusal) != 1 || printed.stdout != "" {
 				t.Errorf("print-languages = %d, stdout %q, stderr %q; want %d and one refusal %q", printed.code, printed.stdout, printed.stderr, vocab.ExitUsage, refusal)
 			}
@@ -232,20 +196,12 @@ func TestPrintLanguagesRefusesAConsumerOfALanguageOutOfScopeOnce(t *testing.T) {
 	}
 }
 
-func censusEqual(a, b printedCensus) bool {
-	return slices.Equal(a.Languages, b.Languages) && slices.EqualFunc(a.Analyzers, b.Analyzers, analyzerEqual)
-}
-
-func analyzerEqual(a, b printedAnalyzer) bool {
-	return a.Name == b.Name && slices.Equal(a.Languages, b.Languages)
-}
-
 // The repository configuration's analysis.languages replaces detection, and
 // the census names it with the provenance print-config gives it.
 func TestPrintLanguagesNamesTheSourceOfAConfiguredLanguage(t *testing.T) {
 	t.Parallel()
 
-	target := goTarget(t, both, `, "analysis": {"languages": ["ts"]}`)
+	target := goTarget(t, `, "analysis": {"languages": ["ts"]}`)
 	writeFile(t, filepath.Join(target, "a.mjs"), []byte("export const a = 1;\n"))
 	printed := printLanguages(t, target)
 	if printed.code != vocab.ExitClean {
@@ -263,7 +219,7 @@ func TestPrintLanguagesNamesTheSourceOfAConfiguredLanguage(t *testing.T) {
 func TestPrintLanguagesNamesAModuleWhoseGoModTheGoCommandRefuses(t *testing.T) {
 	t.Parallel()
 
-	target := goTarget(t, both, "")
+	target := goTarget(t, "")
 	writeFile(t, filepath.Join(target, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n\nrequire example.com/x\n"))
 	printed := printLanguages(t, target)
 	if printed.code != vocab.ExitClean || printed.stderr != "" {
@@ -281,30 +237,24 @@ func TestPrintLanguagesEndsAsTheRunEnds(t *testing.T) {
 	t.Parallel()
 
 	for _, c := range []struct {
-		name      string
-		providers []provider
-		files     []string
-		scope     string
-		noModule  bool
-		code      int
-		names     []string
+		name     string
+		files    []string
+		scope    string
+		noModule bool
+		code     int
+		names    []string
 	}{
 		{name: "no-language", noModule: true, files: []string{"node_modules/x/index.js"}, code: vocab.ExitFailure, names: []string{"setup failure: no-program: "}},
-		{name: "language-no-entry-claims", providers: both[:1], files: []string{"a.mjs"}, code: vocab.ExitUsage, names: []string{`claiming "ts", in scope`, "usage: deadset print-languages"}},
 		{name: "scope-absent", scope: "absent", code: vocab.ExitUsage, names: []string{"--scope", "no such file", "usage: deadset print-languages"}},
 		{
-			name: "consumer-no-analyzer-claims", providers: both[:1], scope: `{"target": {"path": "target"}, "consumers": [{"path": "ts-consumer"}]}`,
-			code: vocab.ExitUsage, names: []string{"--scope", "ts-consumer holds ts", "no analyzer of the run claims"},
+			name: "consumer-of-a-language-out-of-scope", scope: `{"target": {"path": "target"}, "consumers": [{"path": "ts-consumer"}]}`,
+			code: vocab.ExitUsage, names: []string{"--scope", "ts-consumer holds ts", "none of it is a language of the run"},
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			providers := c.providers
-			if providers == nil {
-				providers = both
-			}
-			target := goTarget(t, providers, "")
+			target := goTarget(t, "")
 			if c.noModule {
 				if err := os.Remove(filepath.Join(target, "go.mod")); err != nil {
 					t.Fatalf("Setup: %v", err)

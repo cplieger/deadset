@@ -136,7 +136,7 @@ func Plan(resolved *config.Resolved, declared *scope.Document) (*plan.Plan, erro
 // start is the first plan with its input and the census it read, which a
 // plan without the languages left out reads again.
 func start(resolved *config.Resolved, declared *scope.Document) (plan.Input, *plan.Census, *plan.Plan, error) {
-	in := plan.Input{Scope: declared, Languages: resolved.Config.Languages, Providers: resolved.Config.Providers}
+	in := plan.Input{Scope: declared, Languages: resolved.Config.Languages}
 	census := plan.NewCensus(plan.Disk{})
 	planned, err := plan.Make(&in, census)
 	return in, census, planned, err

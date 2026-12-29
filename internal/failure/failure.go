@@ -145,8 +145,8 @@ func Relayed(analyzer string, printed []byte) (relayed *Error, rest []byte) {
 
 // Quoted is every line an analyzer printed opened by its name, a colon and a
 // space, each ended by a line feed; a line the analyzer already opened so is
-// kept as it is. analyzer is a provider entry's name, which the configuration
-// schema spells with no space, so no quoted line opens with a group prefix.
+// kept as it is. analyzer's name holds no space, so no quoted
+// line opens with a group prefix.
 func Quoted(analyzer string, printed []byte) []byte {
 	var out []byte
 	for line := range lines(string(printed)) {

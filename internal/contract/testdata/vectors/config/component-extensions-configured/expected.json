@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.6.0",
+  "contract_version": "8.7.0",
   "target": {
     "kind": "application"
   },
@@ -35,20 +35,6 @@
     "max_findings": 0,
     "fail_on": "deny"
   },
-  "providers": {
-    "analyzers": [
-      {
-        "name": "deadset-go",
-        "languages": ["go"],
-        "command": "deadset-go"
-      },
-      {
-        "name": "deadset-ts",
-        "languages": ["ts"],
-        "command": "deadset-ts"
-      }
-    ]
-  },
   "go": {},
   "ts": {
     "test_files": ["**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "**/*.test-d.{ts,tsx,mts,cts}", "**/*.spec-d.{ts,tsx,mts,cts}", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**", "**/test-d/**"],
@@ -80,7 +66,6 @@
     "reporters.cascade": "default",
     "reporters.max_findings": "default",
     "reporters.fail_on": "default",
-    "providers.analyzers": "default",
     "ts.test_files": "default",
     "ts.entry_files": "default",
     "ts.component_extensions": "repository: repository.json",

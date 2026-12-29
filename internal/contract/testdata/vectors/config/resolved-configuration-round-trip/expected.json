@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.6.0",
+  "contract_version": "8.7.0",
   "target": {
     "kind": "library"
   },
@@ -50,23 +50,6 @@
     "cascade": "roots",
     "max_findings": 200,
     "fail_on": "warn"
-  },
-  "providers": {
-    "analyzers": [
-      {
-        "name": "deadset-ts",
-        "languages": ["ts"],
-        "command": "deadset-ts"
-      },
-      {
-        "name": "example-go",
-        "languages": ["go"],
-        "command": "/opt/example-go/bin/example-go",
-        "source": "go:example.com/example-go/cmd/example-go",
-        "version": "1.4.0",
-        "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
-      }
-    ]
   },
   "go": {},
   "ts": {
@@ -134,7 +117,6 @@
     "reporters.cascade": "repository: repository.json",
     "reporters.max_findings": "repository: repository.json",
     "reporters.fail_on": "repository: repository.json",
-    "providers.analyzers": "repository: repository.json",
     "ts.test_files": "repository: repository.json",
     "ts.entry_files": "repository: repository.json",
     "ts.component_extensions": "repository: repository.json",

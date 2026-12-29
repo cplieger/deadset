@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontend"
@@ -97,18 +96,10 @@ func noProgramOf(err error) *failure.Error {
 }
 
 // inputOf is what language's front end is handed under planned: the target
-// root, the scope document of the plan entry that claims it, and its
+// root, the scope document with the consumers that hold language, and its
 // configuration.
 func inputOf(req *Request, planned *plan.Plan, language vocab.Language) (*frontend.Input, error) {
-	entry := entryOf(planned, language)
-	if entry == nil {
-		return nil, fmt.Errorf("the plan routes no entry for %s", language)
-	}
-	handed := &planned.Scope
-	if entry.Scope != nil {
-		handed = entry.Scope
-	}
-	encoded, err := handed.Encode()
+	encoded, err := planned.ScopeOf(language).Encode()
 	if err != nil {
 		return nil, err
 	}
@@ -117,16 +108,6 @@ func inputOf(req *Request, planned *plan.Plan, language vocab.Language) (*fronte
 		return nil, err
 	}
 	return &frontend.Input{Root: planned.Scope.Target.Path, Scope: encoded, Config: split}, nil
-}
-
-// entryOf is the plan entry that claims language.
-func entryOf(planned *plan.Plan, language vocab.Language) *plan.Source {
-	for i := range planned.Sources {
-		if slices.Contains(planned.Sources[i].Languages, language) {
-			return &planned.Sources[i]
-		}
-	}
-	return nil
 }
 
 // narrow plans the run again without the languages a front end found no

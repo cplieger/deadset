@@ -16,7 +16,7 @@ func TestKeySpellsTheRefusedPlaceAsADottedKey(t *testing.T) {
 		{document: `{"target": {"kind": {"zz": 1}}}`, refused: Error{Pointer: "/target/kind", Keyword: additionalKeyword, Member: "zz"}, want: "target.kind.zz"},
 		{document: `{"target": {}}`, refused: Error{Pointer: "/target", Keyword: requiredKeyword, Member: "kind"}, want: "target.kind"},
 		{document: `{"severity": {"DS0": "warn"}}`, refused: Error{Pointer: "/severity", Keyword: namesKeyword, Member: "DS0"}, want: "severity.DS0"},
-		{document: `{"providers": {"analyzers": [{}, {"name": 1}]}}`, refused: Error{Pointer: "/providers/analyzers/1/name"}, want: "providers.analyzers[1].name"},
+		{document: `{"analysis": {"configurations": [{}, {"id": 1}]}}`, refused: Error{Pointer: "/analysis/configurations/1/id"}, want: "analysis.configurations[1].id"},
 		{document: `{"build": [[0, 1]]}`, refused: Error{Pointer: "/build/0/1"}, want: "build[0][1]"},
 		{document: `{"a/b": {"c~d": 1}}`, refused: Error{Pointer: "/a~1b/c~0d"}, want: "a/b.c~d"},
 		{document: `{"a": {"": {"b": 1}}}`, refused: Error{Pointer: "/a//b"}, want: "a..b"},

@@ -21,7 +21,7 @@ export const SETTINGS: readonly SettingRow[] = [
     key: "contract_version",
     role: "setting",
     read: true,
-    default: "8.6.0",
+    default: "8.7.0",
     value: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
   },
   { key: "target", role: "section", read: true },
@@ -273,8 +273,6 @@ export const SETTINGS: readonly SettingRow[] = [
     option: "fail-on",
     value: { type: "string", enum: ["allow", "warn", "deny"] },
   },
-  { key: "providers", role: "section", read: false },
-  { key: "providers.analyzers", role: "setting", read: false },
   { key: "go", role: "section", read: false },
   { key: "ts", role: "section", read: true },
   {
