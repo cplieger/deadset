@@ -62,7 +62,7 @@ A package outside the program may assert another interface on a value it takes. 
 
 A program often keeps a value in an interface of its own first, as `func exec(q string, args ...any)` does before it calls `db.Exec(q, args...)`. Such a value reaches every package that takes a value of that interface type from the program: here `database/sql`, which asks it for `Value()`. A map, a channel, a field, a function value and a type parameter work the same way.
 
-A value that leaves the analysis can be printed or logged by code nobody reads here. That is an error, a value of a library, and a value a package takes that prints it or is not part of the standard library. It keeps `Error() string`, `String() string`, and the methods by which it satisfies an interface that a package outside the program declares and asserts itself, `fmt.Formatter`, `slog.LogValuer` and `driver.Valuer` among them. A value handed straight to a printing function keeps what the verb calls, as `format-verb-contract` says.
+The package that takes a value may hand it on to a package it imports. It does so where it prints the value or is not part of the standard library. An error and a value of a library can reach any package. Such a value keeps `Error() string` or `String() string`, and the methods by which it satisfies an interface that one of those packages declares and asserts itself, `fmt.Formatter`, `slog.LogValuer` and `driver.Valuer` among them. A value handed straight to a printing function keeps what the verb calls, as `format-verb-contract` says.
 
 The type converted is the one that counts: a value of a type keeps no method only a pointer to it has, since the assertion cannot match that value.
 

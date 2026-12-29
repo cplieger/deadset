@@ -70,15 +70,15 @@ type exiter interface{ ExitCode() int }
 
 type doer interface{ do() }
 
-type kept struct{ n int }
+type kept struct{}
 
 func (kept) do() {}
 
-func (k kept) String() string { return fmt.Sprint("kept ", k.n) }
+func (kept) String() string { return "kept" }
 
-type pointed struct{ N int }
+type pointed struct{}
 
-func (p *pointed) String() string { return fmt.Sprint("pointed ", p.N) }
+func (*pointed) String() string { return "pointed" }
 
 func main() {
 	n := len(os.Args)
@@ -95,7 +95,7 @@ func main() {
 	if errors.As(errors.Join(err, fmt.Errorf("run: %w", status{n})), &code) {
 		defer os.Exit(code.ExitCode())
 	}
-	var d doer = kept{n}
+	var d doer = kept{}
 	d.do()
-	show(pointed{n})
+	show(pointed{})
 }

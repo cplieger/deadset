@@ -24,6 +24,7 @@
       "symbol": "LoggedValue",
       "report": "none",
       "retained_by": [
+        "encoding-reflection",
         "interface-satisfaction"
       ]
     },

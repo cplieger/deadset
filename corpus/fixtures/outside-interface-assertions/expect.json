@@ -1,6 +1,6 @@
 {
   "name": "outside-interface-assertions",
-  "description": "A value converted to an interface a package outside the program declares is held by code outside the analysis, which may assert another interface on it. So the value keeps the methods by which it implements an interface a type assertion or a type switch case in that package's source names: one that package declares, exported or not, an interface type literal, or an exported interface of a package it imports. A method only an interface another package asserts requires, and a method no interface requires, are reported.",
+  "description": "A value converted to an interface a package outside the program declares is held by code outside the analysis, which may assert another interface on it. So the value keeps the methods by which it implements an interface a type assertion or a type switch case in that package's source names: one that package declares, exported or not, an interface type literal, or an exported interface of a package it imports. That package may hand the value on to a package it imports, so a method an interface that package declares and asserts requires is kept as well. A method no interface requires is reported.",
   "languages": [
     "go"
   ],
@@ -43,10 +43,10 @@
     },
     {
       "symbol": "recorder.Label",
-      "report": "DS1101",
-      "confidence": "certain",
-      "reachability_class": "certain",
-      "symbol_kind": "method"
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
     },
     {
       "symbol": "recorder.Spare",
@@ -57,6 +57,6 @@
     }
   ],
   "witnesses": [
-    { "live": "recorder.Write", "dead": "recorder.Label", "reason": { "exemption": "interface-satisfaction" } }
+    { "live": "recorder.Write", "dead": "recorder.Spare", "reason": { "exemption": "interface-satisfaction" } }
   ]
 }
