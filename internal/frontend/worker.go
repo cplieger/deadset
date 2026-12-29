@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -135,21 +136,22 @@ const heapExhausted = "JavaScript heap out of memory"
 
 // ended is how a worker's run ended: nil for a transfer through its end
 // record and exit code 0, else the first failure in this order: a cancelled
-// run, another build, an unreadable transfer, a relayed failure, a full heap,
-// a non-zero exit, a transfer cut short, an unwritten request.
+// run, another build, a full heap, which may cut a frame short, an unreadable
+// transfer, a relayed failure, a non-zero exit, a transfer cut short, an
+// unwritten request.
 func (w *Worker) ended(ctx context.Context, name string, t *transfer, state *os.ProcessState, printed []byte, readErr, waitErr, writeErr error) error {
 	switch {
 	case ctx.Err() != nil:
 		return failure.Wrap(vocab.RunInterruptedRun, fmt.Errorf("front end %s: %w", name, context.Cause(ctx)))
 	case t.version != nil:
 		return t.version
+	case waitErr != nil && bytes.Contains(printed, []byte(heapExhausted)):
+		return failure.New(vocab.RunMemoryExhausted, fmt.Sprintf("front end %s (%s) filled the memory its heap may take; run on a machine with more memory, "+
+			"narrow the scope, or set a larger share with NODE_OPTIONS=--max-old-space-size-percentage=75", name, w.Lang))
 	case readErr != nil:
 		return w.failed(name, t.last, printed, readErr)
 	case t.relayed != nil:
 		return t.relay(name, state, printed)
-	case waitErr != nil && bytes.Contains(printed, []byte(heapExhausted)):
-		return failure.New(vocab.RunMemoryExhausted, fmt.Sprintf("front end %s (%s) filled the memory its heap may take; run on a machine with more memory, "+
-			"narrow the scope, or set NODE_OPTIONS=--max-old-space-size-percentage above 60", name, w.Lang))
 	case waitErr != nil:
 		return w.failed(name, t.last, printed, exitOf(state, waitErr))
 	case !t.ended:
@@ -172,10 +174,18 @@ func (w *Worker) copyPrinted(name string, printed []byte) error {
 	return nil
 }
 
-// heapOption is the share of the machine's memory Node.js may fill with the
-// worker's heap, which it stops at 4 GB without one. The compiler's own process
-// and the host take the rest.
-const heapOption = "--max-old-space-size-percentage=60"
+// heapOption is the share of the machine's or the container's memory Node.js may
+// fill with the worker's heap, which it stops at 4 GB at most without one. The
+// compiler's own process and the host take the rest.
+const heapOption = "--max-old-space-size-percentage=50"
+
+// setsHeap reports whether a NODE_OPTIONS value sets the size of the heap, by
+// either option and with the underscores Node.js reads as dashes.
+func setsHeap(value string) bool {
+	return slices.ContainsFunc(strings.Fields(strings.ReplaceAll(value, "_", "-")), func(option string) bool {
+		return strings.HasPrefix(strings.TrimLeft(option, `"`), "--max-old-space-size")
+	})
+}
 
 // cleanEnv is the worker's environment: each passed variable the host has, and
 // [heapOption] where NODE_OPTIONS sets no size of its own.
@@ -183,8 +193,7 @@ func cleanEnv() []string {
 	var env []string
 	for _, key := range passedEnv {
 		value, ok := os.LookupEnv(key)
-		// Node.js reads an underscore in an option's name as a dash.
-		if key == nodeOptions && !strings.Contains(strings.ReplaceAll(value, "_", "-"), "--max-old-space-size") {
+		if key == nodeOptions && !setsHeap(value) {
 			value, ok = strings.TrimSpace(value+" "+heapOption), true
 		}
 		if ok {
@@ -215,7 +224,7 @@ func exitOf(state *os.ProcessState, err error) error {
 		return fmt.Errorf("it exited with code %d", state.ExitCode())
 	}
 	if state != nil {
-		return fmt.Errorf("it ended without exiting: %s", state)
+		return fmt.Errorf("it ended without exiting: %s; a machine that runs out of memory ends a program so", state)
 	}
 	return err
 }

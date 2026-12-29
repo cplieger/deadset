@@ -6,6 +6,7 @@
  * values a type erases.
  */
 
+import { createHash } from "node:crypto";
 import {
   ModifierFlags,
   isAsExpression,
@@ -30,6 +31,7 @@ import { classNames, typesAt } from "../class-members.ts";
 import type { Inventory } from "../inventory.ts";
 import type { ProjectView } from "../session.ts";
 import { canonicalDeclarations } from "../canonical-order.ts";
+import { bytewise } from "../text/compare.ts";
 
 /**
  * The object types whose members the walk reads whatever declares them. A reverse-mapped
@@ -226,7 +228,7 @@ export function valueReach<Brand>(
   const holds = new Map<number, readonly Type[]>();
   const targets = new Map<number, Type>();
   const generic = new Map<number, ReadonlyMap<string, number | undefined>>();
-  const open = new Map<number, boolean>();
+  const shapes = new Map<number, string>();
   const reached = new Map<string, Reached>();
   const holding = new Map<string, Reached>();
   const exact = new Map<string, Reached>();
@@ -517,55 +519,61 @@ export function valueReach<Brand>(
           ((property.flags & CONVERSION_MEMBERS) !== 0 && CONVERSION_NAMES.has(property.name)),
       );
 
-  /** Whether one type names no class but through a type parameter, so an instantiation over it is unresolved. */
-  const isOpen = (type: Type): boolean => {
-    const known = open.get(type.id);
+  /**
+   * One type as a text in which what is not resolved yet, a type parameter or a type computed
+   * from one, is `_`: two types of one shape are written alike but for what such a type stands
+   * for. Every other type is itself, a string literal and a primitive among them.
+   */
+  const shapeOf = (type: Type): string => {
+    const known = shapes.get(type.id);
     if (known !== undefined) {
       return known;
     }
-    // A type met again below itself decides nothing there.
-    open.set(type.id, true);
-    let answer: boolean;
-    if (type.isUnionType() || type.isIntersectionType()) {
-      answer = queries.constituents(type).every(isOpen);
-    } else if (type.isObjectType()) {
-      const given = [...queries.typeArguments(type), ...queries.aliasArgumentsOf(type)];
-      answer = given.length > 0 && given.every(isOpen);
-    } else {
-      answer = true;
+    // A type met again below itself.
+    shapes.set(type.id, "^");
+    const shape = shapeRead(type);
+    shapes.set(type.id, shape);
+    return shape;
+  };
+  const shapeRead = (type: Type): string => {
+    if ((type.flags & TypeFlags.Instantiable) !== 0) {
+      return "_";
     }
-    open.set(type.id, answer);
-    return answer;
+    if (type.isUnionType() || type.isIntersectionType()) {
+      const parts = queries.constituents(type).map(shapeOf).sort(bytewise);
+      return `(${parts.join(type.isUnionType() ? "|" : "&")})`;
+    }
+    const instance = instanceOf(type);
+    return instance === undefined
+      ? `#${String(type.id)}`
+      : `${instance.generic}<${instance.given.map(shapeOf).join(",")}>`;
   };
 
   /**
-   * The generic one type instantiates over open arguments alone, with those arguments: a type
-   * alias by its symbol, a mapped type by its own symbol, given by the type whose keys it maps,
-   * since a union keeps no alias of what it joins, else a class or an interface by its generic
-   * type.
+   * The generic one type instantiates, with the arguments: a type alias by its symbol, a mapped
+   * type by its own symbol, given by the type whose keys it maps, since a union keeps no alias
+   * of what it joins, else a class or an interface by its generic type.
    */
-  const openInstance = (
+  const instanceOf = (
     type: Type,
   ): { readonly generic: string; readonly given: readonly Type[] } | undefined => {
     const aliased = queries.aliasArgumentsOf(type);
     if (aliased.length > 0) {
-      const alias = aliased.every(isOpen) ? queries.aliasSymbolOf(type) : undefined;
+      const alias = queries.aliasSymbolOf(type);
       return alias === undefined
         ? undefined
         : { generic: `alias ${String(alias.id)}`, given: aliased };
     }
     if (type.isMappedType()) {
       const [keys] = queries.partsOf(type);
-      const symbol = keys !== undefined && isOpen(keys) ? queries.symbolOfType(type) : undefined;
+      const symbol = queries.symbolOfType(type);
       return keys === undefined || symbol === undefined
         ? undefined
         : { generic: `mapped ${String(symbol.id)}`, given: [keys] };
     }
-    const target = type.isObjectType() && !isList(type) ? targetOf(type) : type;
+    const target = type.isObjectType() ? targetOf(type) : type;
     const given = target.id === type.id ? [] : queries.typeArguments(type);
-    return given.length > 0 && given.every(isOpen)
-      ? { generic: `type ${String(target.id)}`, given }
-      : undefined;
+    return given.length > 0 ? { generic: `type ${String(target.id)}`, given } : undefined;
   };
 
   /**
@@ -694,15 +702,17 @@ export function valueReach<Brand>(
       if (next.isTypeParameter() && declaredHere.has(next.id)) {
         continue;
       }
-      // What a generic is written from is read at its first open instance; another says no more
-      // than its arguments, and a recursive generic makes one afresh at each step.
-      const instance = openInstance(next);
-      if (instance !== undefined) {
-        if (opened.has(instance.generic)) {
+      // What a generic is written from is read once for each shape of its arguments; another
+      // instance of the shape says no more than its arguments, and a recursive generic makes
+      // one afresh at each step.
+      const instance = next.isObjectType() && isList(next) ? undefined : instanceOf(next);
+      const shape = instance === undefined ? "" : shapeOf(next);
+      if (instance !== undefined && shape.includes("_")) {
+        if (opened.has(shape)) {
           pending.push(...instance.given);
           continue;
         }
-        opened.add(instance.generic);
+        opened.add(shape);
       }
       if (next.isObjectType() && (next.objectFlags & ObjectFlags.Reference) !== 0) {
         const target = targetOf(next).id;
@@ -751,15 +761,15 @@ export function valueReach<Brand>(
   const sets = new Map<string, ReadonlySet<string>>();
   /** The one set of these classes, which the walks from thousands of types end with. */
   const shared = (ids: ReadonlySet<string>): ReadonlySet<string> => {
-    const bits = new Uint16Array(Math.ceil(places.size / 16));
+    const bits = new Uint8Array(Math.ceil(places.size / 8));
     for (const id of ids) {
       const at = places.get(id);
       if (at === undefined) {
         return ids;
       }
-      bits[at >> 4] = (bits[at >> 4] ?? 0) | (1 << (at & 15));
+      bits[at >> 3] = (bits[at >> 3] ?? 0) | (1 << (at & 7));
     }
-    const key = String.fromCharCode(...bits);
+    const key = createHash("sha256").update(bits).digest("base64");
     const known = sets.get(key);
     if (known === undefined) {
       sets.set(key, ids);

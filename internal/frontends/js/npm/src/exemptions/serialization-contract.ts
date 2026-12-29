@@ -2629,8 +2629,9 @@ function walked<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
 /** What one flow holds back, as a digest two flows that hold back the same classes and members share. */
 function contentKey(flow: Flow): string {
   return createHash("sha256")
+    .update(`${String(flow.members.length)}\u0000`)
     .update(Int32Array.from(flow.members, (member) => member.id).sort())
-    .update([...flow.classes].sort(bytewise).join(" "))
+    .update([...flow.classes].sort(bytewise).join("\u0000"))
     .digest("base64");
 }
 

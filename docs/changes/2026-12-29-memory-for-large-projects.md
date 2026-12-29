@@ -5,7 +5,7 @@ Node.js stops a program at about 4 GB of its own memory, whatever the machine ha
 ## What to change
 
 - Run the worker on Node.js 24.11 or later. Before, 24.0 was enough. The limit below is an option of that version.
-- Set `NODE_OPTIONS=--max-old-space-size=<megabytes>` where other programs on the machine need the memory. Without it, the worker may fill 60 percent of what the machine or the container has. The TypeScript compiler it starts and the host need some of the rest.
+- Set `NODE_OPTIONS=--max-old-space-size=<megabytes>` where other programs on the machine need the memory. Without it, the worker may fill half of what the machine or the container has. The TypeScript compiler it starts and the host need some of the rest.
 - Expect the class `memory-exhausted` where the memory still is not enough. Before, such a run ended with `aborted`. The exit code stays 3, and the line names what helps: a machine with more memory, a narrower scope or a larger share.
 - Read contract version 8.6.0 where you compare it.
 

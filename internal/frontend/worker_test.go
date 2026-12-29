@@ -291,11 +291,12 @@ func TestAWorkerOfAnotherBuildIsRefused(t *testing.T) {
 // NODE_OPTIONS already sets its size.
 func TestAWorkerGetsAShareOfTheMachinesMemory(t *testing.T) {
 	for given, want := range map[string]string{
-		"":                                   heapOption,
-		"--no-warnings":                      "--no-warnings " + heapOption,
-		"--max-old-space-size=4096":          "--max-old-space-size=4096",
-		"--max_old_space_size=4096":          "--max_old_space_size=4096",
-		"--max-old-space-size-percentage=80": "--max-old-space-size-percentage=80",
+		"":                                    "--max-old-space-size-percentage=50",
+		"--no-warnings":                       "--no-warnings " + heapOption,
+		"--require=./--max-old-space-size.js": "--require=./--max-old-space-size.js " + heapOption,
+		"--max-old-space-size=4096":           "--max-old-space-size=4096",
+		"--max_old_space_size=4096":           "--max_old_space_size=4096",
+		"--max-old-space-size-percentage=80":  "--max-old-space-size-percentage=80",
 	} {
 		t.Setenv(nodeOptions, given)
 		var printed strings.Builder
