@@ -1,0 +1,186 @@
+A command that puts a value into an interface and encodes it, or prints it, after it
+went through one place each: an index, a type switch, a type assertion, a variadic
+parameter, a function literal, a container of the standard library, a pointer, a named
+result, an iterator, a function value, a method value, a channel, a map, sync.Map, a
+context, atomic.Value, a container in a container, a conversion of a struct, a generic
+function of the standard library and of its own, a select and a panic. Two are printed,
+one of them from a field. One goes into a variable nothing reads.
+
+-- go.mod --
+module example.com/followed
+
+go 1.27.0
+-- main.go --
+package main
+
+import (
+	"container/list"
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"sync"
+	"sync/atomic"
+)
+
+type indexed struct{ A int }
+
+type switched struct{ A int }
+
+type asserted struct{ A int }
+
+type spread struct{ A int }
+
+type calledBack struct{ A int }
+
+type listed struct{ A int }
+
+type pointedTo struct{ A int }
+
+type named struct{ A int }
+
+type ranged struct{ A int }
+
+type returned struct{ A int }
+
+type bound struct{ A int }
+
+type sent struct{ A int }
+
+type mapped struct{ A int }
+
+type loaded struct{ A int }
+
+type inContext struct{ A int }
+
+type nested struct{ A int }
+
+type converted struct{ A int }
+
+type collected struct{ A int }
+
+type first struct{ A int }
+
+type recovered struct{ A int }
+
+type selected struct{ A int }
+
+type printed struct{ A int }
+
+type printedInField struct{ A int }
+
+type kept struct{ A int }
+
+type box struct{ V any }
+
+type otherBox struct{ V any }
+
+type key struct{}
+
+type namer interface{ name() }
+
+func (asserted) name() {}
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func each(l []any, f func(v any)) {
+	for _, v := range l {
+		f(v)
+	}
+}
+
+func all(vs ...any) {
+	for _, v := range vs {
+		write(v)
+	}
+}
+
+func result(n int) (v any) {
+	v = named{n}
+	return
+}
+
+func show(v any) { fmt.Println(v) }
+
+func maker(n int) func() any { return func() any { return returned{n} } }
+
+func head[T any](l []T) T { return l[0] }
+
+type sink struct{}
+
+func (sink) put(v any) { write(v) }
+
+func use(ctx context.Context, n int) {
+	l := []any{indexed{n}}
+	write(l[0])
+	var x any = switched{n}
+	switch v := x.(type) {
+	case error:
+		write(v)
+	default:
+		write(v)
+	}
+	var y any = asserted{n}
+	if v, ok := y.(namer); ok {
+		write(v)
+	}
+	all(spread{n})
+	each([]any{calledBack{n}}, func(v any) { write(v) })
+	q := list.New()
+	q.PushBack(listed{n})
+	write(q.Front().Value)
+	var p any = pointedTo{n}
+	at := &p
+	write(*at)
+	write(result(n))
+	for _, v := range slices.Backward([]any{ranged{n}}) {
+		write(v)
+	}
+	write(maker(n)())
+	put := sink{}.put
+	put(bound{n})
+	c := make(chan any, 2)
+	c <- sent{n}
+	write(<-c)
+	for _, v := range map[string]any{"a": mapped{n}} {
+		write(v)
+	}
+	var m sync.Map
+	m.Store("a", loaded{n})
+	v, _ := m.Load("a")
+	write(v)
+	ctx = context.WithValue(ctx, key{}, inContext{n})
+	write(ctx.Value(key{}))
+	var a atomicValue
+	a.held.Store(atomicHeld(n))
+	write(a.held.Load())
+	rows := []map[string]any{}
+	rows = append(rows, map[string]any{"a": nested{n}})
+	write(rows)
+	write(box(otherBox{V: converted{n}}).V)
+	write(slices.Collect(maps.Values(map[string]any{"a": collected{n}})))
+	write(head([]any{first{n}}))
+	c <- selected{n}
+	select {
+	case v, ok := <-c:
+		write(v)
+		_ = ok
+	default:
+	}
+	show(printed{n})
+	fmt.Println(box{V: printedInField{n}})
+	var held any = kept{n}
+	_ = held
+	defer func() { write(recover()) }()
+	panic(recovered{n})
+}
+
+type atomicValue struct{ held atomic.Value }
+
+func atomicHeld(n int) any { return atomicEntry{n} }
+
+type atomicEntry struct{ A int }
+
+func main() { use(context.Background(), len(os.Args)) }

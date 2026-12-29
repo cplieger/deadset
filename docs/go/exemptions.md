@@ -56,19 +56,19 @@ The evidence is the conversion set, every site in the target or in a loaded cons
 
 An assertion naming an interface, `errors.As` and `errors.AsType` included, adds a site for each type that implements it and whose value reaches the operand's interface. The target and a loaded consumer count together: the consumer may assert on a value the target converts, and the target on one the consumer converts. In a library whose run loads no consumer, a published parameter of an interface type adds one for each type an outside program can hold.
 
-A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. An assertion's site is held by the assertion's declaration as well. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
+A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. Where another declaration hands the value to a package, that one has to be live as well. An assertion's site is held by the assertion's declaration as well. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
 
 A package outside the program may assert another interface on a value it takes. So the value also keeps the methods by which it satisfies an interface that package's source asserts. A package takes the arguments of its functions and methods, the values stored in its fields, and every value of an interface it declares. An asserted interface is one a type assertion, a type switch case, or an `errors.As` or `errors.AsType` call names, whichever package declares it. An interface that package declares and never asserts keeps nothing.
 
 A program often keeps a value in an interface of its own first, as `func exec(q string, args ...any)` does before it calls `db.Exec(q, args...)`. Such a value reaches every package that takes a value of that interface type from the program: here `database/sql`, which asks it for `Value()`. A map, a channel, a field, a function value and a type parameter work the same way.
 
-The package that takes a value may hand it on to a package it imports. It does so where it prints the value or is not part of the standard library. An error and a value of a library can reach any package. Such a value keeps `Error() string` or `String() string`, and the methods by which it satisfies an interface that one of those packages declares and asserts itself, `fmt.Formatter`, `slog.LogValuer` and `driver.Valuer` among them. A value handed straight to a printing function keeps what the verb calls, as `format-verb-contract` says.
+A package that is not part of the standard library may hand a value it takes on to a package it imports. An error and a value of a library can reach any package. Such a value keeps `Error() string` and the methods by which it satisfies an interface that one of those packages declares and asserts itself, `fmt.Stringer`, `slog.LogValuer` and `driver.Valuer` among them. A value given to `panic` keeps the method by which the runtime prints it. What a printing function calls is a rule of its own, `format-verb-contract`.
 
 The type converted is the one that counts: a value of a type keeps no method only a pointer to it has, since the assertion cannot match that value.
 
 A type whose values never reach an interface retains nothing, whatever it happens to implement. Neither does a value in an interface that only the program itself uses, beyond what that interface requires.
 
-A method satisfying two interfaces at two sites is retained twice, once per site, so the retained set shows every conversion that depends on the method. A type registered as a flag value, or used as a writer, a round tripper or a sort interface, is an ordinary member of the conversion set.
+A method that satisfies two interfaces, or that two declarations hold, is listed once for each. The site shown is the first one in the source. A type registered as a flag value, or used as a writer, a round tripper or a sort interface, is an ordinary member of the conversion set.
 
 ### encoding-reflection
 
@@ -92,7 +92,7 @@ Three rules narrow it. A format string the call computes rather than writes is r
 
 An operand reaches through a pointer, a slice, an array and a map, because the machinery asks each element for its string in turn. It also reaches through every exported or embedded field, of a defined struct type or of a struct type with no name, at any depth.
 
-The machinery prints each field of a struct it does not print through a method, exported or not, so those fields are read at the call whether or not anything writes them. A value printed through `Format`, `GoString`, `Error` or `String` under a verb that calls it has none of its fields printed, and a pointer below the operand prints as an address. That reading, and `Format` and `GoString`, hold only for an operand whose every printed value has a static type that is no interface and no `reflect.Value`; any other operand keeps `String` and `Error` alone.
+The machinery prints each field of a struct it does not print through a method, exported or not, so those fields are read at the call whether or not anything writes them. A value printed through `Format`, `GoString`, `Error` or `String` under a verb that calls it has none of its fields printed, and a pointer below the operand prints as an address. A method that only a pointer has is called only where the program prints a pointer.
 
 ### errors-duck-typing
 

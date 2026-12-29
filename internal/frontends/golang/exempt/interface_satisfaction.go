@@ -128,19 +128,16 @@ func (in *Program) declarationAt(c *facts.Conversion, at token.Pos) (holder, ass
 }
 
 // retain appends what one conversion site retains: the methods of the concrete type
-// that answer the interface, the satisfaction assertion the site is, if it is one,
-// the methods by which the type implements an interface the source of a package that
-// takes the value asserts ([satisfactionScan.outsidePackages]), and the ones by which it
-// implements an interface another package outside the program declares and asserts,
-// where the value may reach it: any package for an error and for a value of a library's
-// published API, and otherwise the ones a package that hands it on imports.
+// that answer the interface, the satisfaction assertion the site is, if it is one, and
+// the methods that code outside the program may call on the value
+// ([satisfactionScan.outsideAnswers]).
 func (s *satisfactionScan) retain(in *Program, c *facts.Conversion, retained []Exemption) ([]Exemption, error) {
 	if !facts.Satisfies(c.From, c.To) {
 		return retained, nil
 	}
 	methods := satisfying(c.From, c.To)
-	asserted := s.outsideAnswers(in, c, methods)
-	if len(methods) == 0 && len(asserted) == 0 {
+	taken := s.outsideAnswers(in, c, methods)
+	if len(methods) == 0 && len(taken) == 0 {
 		return retained, nil
 	}
 	held, err := in.evidence(c.Site)
@@ -148,26 +145,65 @@ func (s *satisfactionScan) retain(in *Program, c *facts.Conversion, retained []E
 		return nil, err
 	}
 	holder, coHolders, assertion := in.holderOf(c)
-	held.Class, held.Holder = string(vocab.InterfaceSatisfaction), holder
+	held.Class, held.Holder, held.CoHolders = string(vocab.InterfaceSatisfaction), holder, coHolders
 	if assertion != "" && holder != "" && len(methods) > 0 {
 		one := held
-		one.ID, one.Detail = assertion, "asserts "+c.Name
+		one.ID, one.Detail, one.CoHolders = assertion, "asserts "+c.Name, nil
 		retained = append(retained, one)
 	}
-	held.CoHolders = coHolders
-	for i, m := range slices.Concat(methods, asserted) {
-		held.Detail = "satisfies " + c.Name
-		if i >= len(methods) {
-			held.Detail = "satisfies what " + m.by + " asserts through " + c.Name + m.as
+	held.Detail = "satisfies " + c.Name
+	for i := range methods {
+		retained = retainAnswer(in, &methods[i], &held, retained)
+	}
+	for i := range taken {
+		one, err := in.handedOver(c, &held, taken[i].site)
+		if err != nil {
+			return nil, err
 		}
-		retained = retainAnswer(in, &m, &held, retained)
+		one.Detail = "satisfies what " + taken[i].by + " asserts through " + c.Name + taken[i].as
+		retained = retainAnswer(in, &taken[i].answer, &one, retained)
 	}
 	return retained, nil
 }
 
-// outsideAnswers is each method, besides the ones error or the interface converted
-// to retains, that code outside the program can call on the value of one site.
-func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, methods []answer) []answer {
+// handedOver is held, the evidence of one conversion site, for a value that the site
+// at another position hands to a package: held by the declarations of both, and a
+// test's evidence where the second one is in test code.
+func (in *Program) handedOver(c *facts.Conversion, held *Exemption, at token.Pos) (Exemption, error) {
+	if !at.IsValid() {
+		return *held, nil
+	}
+	one := *held
+	if in.testCode(at) && !in.testCode(c.Site) {
+		site, err := in.evidence(at)
+		if err != nil {
+			return one, err
+		}
+		site.Class = held.Class
+		one = site
+	}
+	positions := c.Held
+	if len(positions) == 0 {
+		positions = []token.Pos{c.Site}
+	}
+	one.Holder, one.CoHolders = in.holdersAt(c, append(slices.Clone(positions), at))
+	return one, nil
+}
+
+// takenAnswer is one method code outside the program can call on a value, and where the
+// program hands the value over, as [taking] tells it.
+type takenAnswer struct {
+	answer
+	site token.Pos
+}
+
+// outsideAnswers is each method, besides the ones the interface converted to retains,
+// that code outside the program can call on the value of one site: by which the type
+// implements an interface the source of a package that takes the value asserts, or an
+// interface another package declares and asserts that the value may reach, which is any
+// package for an error and for a value of a library's published API, and otherwise the
+// ones a package that hands it on imports.
+func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, methods []answer) []takenAnswer {
 	if types.IsInterface(c.From) || facts.Uninstantiated(c.From) {
 		return nil
 	}
@@ -175,52 +211,46 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 	if taken && isEmptyInterface(c.To) && c.Callee != facts.Runtime {
 		return nil // the encoding-reflection and format-verb classes read the call
 	}
-	pkgs := s.outsidePackages(in, c, taken)
-	var found []answer
-	add := func(answers []answer) {
+	var found []takenAnswer
+	add := func(answers []answer, site token.Pos) {
 		for _, one := range answers {
-			if !slices.ContainsFunc(slices.Concat(methods, found), func(m answer) bool { return m.method == one.method }) {
-				found = append(found, one)
+			if !slices.ContainsFunc(methods, func(m answer) bool { return m.method == one.method }) &&
+				!slices.ContainsFunc(found, func(m takenAnswer) bool {
+					return m.method == one.method && (m.site == site || !m.site.IsValid())
+				}) {
+				found = append(found, takenAnswer{answer: one, site: site})
 			}
 		}
 	}
-	for _, pkg := range pkgs {
-		add(s.outside.methods(c.From, pkg))
+	if types.Identical(c.To, errorInterface) || in.Options.PublishedAPI {
+		add(s.outside.anywhere(c.From), token.NoPos)
 	}
-	if everywhere := types.Identical(c.To, errorInterface) || in.Options.PublishedAPI; everywhere || slices.ContainsFunc(pkgs, handsOn) {
-		add(slices.DeleteFunc(slices.Clone(s.outside.anywhere(c.From)), func(m answer) bool {
-			return !everywhere && m.by != facts.Runtime.Path() && !slices.ContainsFunc(pkgs, func(p *types.Package) bool { return s.outside.imports(p)[m.by] })
-		}))
+	for _, one := range s.takings(in, c, taken) {
+		if one.pkg == facts.Runtime {
+			add(s.outside.panicked(c.From), one.site)
+			continue
+		}
+		add(s.outside.methods(c.From, one.pkg), one.site)
+		if !standardLibrary(one.pkg.Path()) {
+			imported := s.outside.imports(one.pkg)
+			add(slices.DeleteFunc(slices.Clone(s.outside.anywhere(c.From)), func(m answer) bool { return !imported[m.by] }), one.site)
+		}
 	}
 	return found
 }
 
-// outsidePackages are the packages outside the program whose assertions the value of
-// one site answers: the interface's own, and the one whose code takes the value, one
-// hop, since a package it hands the value on to is not read; or where the program
+// takings are the packages outside the program that take the value of one site: the
+// interface's own, and the one whose code takes the value there; or where the program
 // keeps the value, each one that takes a value the program holds as that interface.
-// What an encoder calls the encoding-reflection class decides.
-func (s *satisfactionScan) outsidePackages(in *Program, c *facts.Conversion, taken bool) []*types.Package {
-	var pkgs []*types.Package
+func (s *satisfactionScan) takings(in *Program, c *facts.Conversion, taken bool) []taking {
+	var found []taking
 	if pkg, outside := s.outside.of(c.Interface); outside {
-		pkgs = append(pkgs, pkg)
+		found = append(found, taking{pkg: pkg})
 	}
 	if taken {
-		return withPackage(pkgs, c.Callee)
+		return append(found, taking{pkg: c.Callee})
 	}
-	for _, pkg := range in.interfaces.takers(c.Interface) {
-		if destinations[pkg.Path()].methods == 0 {
-			pkgs = withPackage(pkgs, pkg)
-		}
-	}
-	return pkgs
-}
-
-// handsOn reports whether a package that takes a value may hand it to another: one
-// outside the standard library, one that prints it, and the runtime, which prints the
-// value of a panic.
-func handsOn(p *types.Package) bool {
-	return p == facts.Runtime || destinations[p.Path()].prints != nil || !standardLibrary(p.Path())
+	return append(found, in.interfaces.takers(c.Interface)...)
 }
 
 // retainAnswer appends what one answering method retains as base states it: the
@@ -296,11 +326,22 @@ func newOutsideAssertions(in *Program) *outsideAssertions {
 	}
 }
 
+// panicked is the method by which the runtime prints a value of t given to panic.
+func (o *outsideAssertions) panicked(t types.Type) []answer {
+	named, isNamed := definedType(t)
+	if !isNamed {
+		return nil
+	}
+	if found := o.answers(t, named, errorInterface, facts.Runtime.Path(), "error"); len(found) > 0 {
+		return found
+	}
+	return o.answers(t, named, stringer, facts.Runtime.Path(), "stringer")
+}
+
 // anywhere is each method by which a value of t, or a value printing it reaches
-// ([formattedTypes]), implements error, fmt.Stringer or an interface that a package
-// outside the program declares and asserts in its own source. Only the source of a
-// package declaring such an interface is read. What an encoder asserts the
-// encoding-reflection class decides.
+// ([formattedTypes]), implements an interface that a package outside the program
+// declares and asserts in its own source. Only the source of a package declaring such
+// an interface is read. What an encoder asserts the encoding-reflection class decides.
 func (o *outsideAssertions) anywhere(t types.Type) []answer {
 	var found []answer
 	for _, named := range namedTypesReached(t) {
@@ -308,8 +349,9 @@ func (o *outsideAssertions) anywhere(t types.Type) []answer {
 		held, known := o.knownOf[key]
 		if !known {
 			held = o.implemented(key)
-			for _, beneath := range formattedTypes(named)[1:] {
-				held = append(held, o.implemented(heldType{named: beneath})...)
+			for _, beneath := range formattedTypes(o.assert.in.stores(), named)[1:] {
+				one, _ := definedType(beneath)
+				held = append(held, o.implemented(heldType{named: one, value: beneath == types.Type(one)})...)
 			}
 			o.knownOf[key] = held
 		}
@@ -327,12 +369,8 @@ func (o *outsideAssertions) implemented(h heldType) []answer {
 	if !h.value {
 		t = types.NewPointer(h.named)
 	}
-	runtime := facts.Runtime.Path()
-	found := o.answers(t, h.named, errorInterface, runtime, "error")
+	found := o.answers(t, h.named, errorInterface, fmtPackage, "error")
 	isError := len(found) > 0
-	if !isError {
-		found = o.answers(t, h.named, stringer, runtime, "stringer")
-	}
 	for _, one := range o.interfaces() {
 		iface, _ := one.Underlying().(*types.Interface)
 		if isError && types.Identical(iface, stringer) { // whoever prints an error asserts error first

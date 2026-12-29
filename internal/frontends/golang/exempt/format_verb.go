@@ -1,6 +1,7 @@
 package exempt
 
 import (
+	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/token"
@@ -108,7 +109,8 @@ const anyVerb rune = 0
 func FormatVerbContractDetector(in *Program) ([]Exemption, error) {
 	sites := newDeclarationSites(in.Result.Fset)
 	f := &formatFlow{kept: newRetention(in, vocab.FormatVerbContract), sites: sites, wrappers: forwardingWrappers(in, sites)}
-	if err := f.walkCalls(); err != nil {
+	f.walkCalls()
+	if err := f.kept.each(f.prints); err != nil {
 		return nil, err
 	}
 	return f.kept.exemptions(), nil
@@ -119,41 +121,37 @@ type formatFlow struct {
 	kept     *retention
 	sites    *declarationSites
 	wrappers printWrappers
+	prints   []reading // what each formatting call reads of its operands
 }
 
 // walkCalls records every value a formatting call asks for a string.
-func (f *formatFlow) walkCalls() error {
+func (f *formatFlow) walkCalls() {
 	x := f.kept.in.Facts
 	for _, p := range x.Packages() {
 		for _, file := range x.Files(p) {
-			if err := f.walkFile(p.TypesInfo, file); err != nil {
-				return err
-			}
+			f.walkFile(p.TypesInfo, file)
 		}
 	}
-	return nil
 }
 
 // walkFile records the formatting calls of one source file.
-func (f *formatFlow) walkFile(info *types.Info, file *ast.File) error {
-	var failed error
+func (f *formatFlow) walkFile(info *types.Info, file *ast.File) {
 	for _, decl := range file.Decls {
 		enclosing := enclosingFunc(info, decl)
 		ast.Inspect(decl, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
-			if !ok || failed != nil {
-				return failed == nil
+			if !ok {
+				return true
 			}
 			callees, _ := f.kept.in.callees(info, call)
 			for _, callee := range callees {
-				if sig, formats := f.printFunction(callee.Fn); formats && failed == nil {
-					failed = f.call(&printCall{info: info, enclosing: enclosing, CallExpr: call}, callee.Fn, sig.shifted(callee.Shift))
+				if sig, formats := f.printFunction(callee.Fn); formats {
+					f.call(&printCall{info: info, enclosing: enclosing, CallExpr: call}, callee.Fn, sig.shifted(callee.Shift))
 				}
 			}
-			return failed == nil
+			return true
 		})
 	}
-	return failed
 }
 
 // printCall is one call that formats its operands, and the function it stands in.
@@ -354,30 +352,32 @@ func parametersNamed(info *types.Info, args []ast.Expr, strung map[*types.Var]in
 // call records the operands of one formatting call that a string verb binds. A call that
 // forwards the operands of the function it stands in records none, since each call of
 // that function records its own ([forwardingWrappers]).
-func (f *formatFlow) call(call *printCall, fn *types.Func, sig printSignature) error {
+func (f *formatFlow) call(call *printCall, fn *types.Func, sig printSignature) {
 	passed := call.passed()
 	if passed <= sig.operands || call.forwards() {
-		return nil
+		return
 	}
 	for _, op := range stringOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
-		types, at := f.operandTypes(call, sig.operands+op.at)
-		for _, t := range types {
-			if err := f.retain(t, at, "formatted by "+fn.FullName()+op.under); err != nil {
-				return err
+		f.read(call, sig.operands+op.at, "string", "formatted by "+fn.FullName()+op.under, func(t types.Type, site *evidence, detail string) {
+			for _, one := range formattedTypes(f.kept.in.stores(), t) {
+				keepPrintingMethods(f.kept, one, site, detail, stringMethod, errorMethod)
 			}
-		}
+		})
 	}
 	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
-		types, at := f.operandTypes(call, sig.operands+op.at)
-		site, err := f.kept.site(at)
-		if err != nil {
-			return err
-		}
-		for _, t := range types {
-			recordPrinted(f.kept, t, &site, "formatted by "+fn.FullName()+op.under, false, op)
-		}
+		f.read(call, sig.operands+op.at, fmt.Sprint(op.verb, op.sharpV), "formatted by "+fn.FullName()+op.under, func(t types.Type, site *evidence, detail string) {
+			recordPrinted(f.kept, t, site, detail, false, op)
+		})
 	}
-	return nil
+}
+
+// read adds what one formatting call reads of argument i.
+func (f *formatFlow) read(call *printCall, i int, kind, detail string, keep func(types.Type, *evidence, string)) {
+	operands, at := f.operandTypes(call, i)
+	f.prints = append(f.prints, reading{
+		at: at, types: operands, kind: kind + "\x00" + detail,
+		keep: func(t types.Type, site *evidence) { keep(t, site, detail) },
+	})
 }
 
 // passed is how many arguments the call passes: the results of the one call that is its
@@ -682,41 +682,27 @@ func constantString(info *types.Info, expr ast.Expr) (string, bool) {
 	return constant.StringVal(value), true
 }
 
-// retain records the string and error methods of every defined type a value of t
-// carries.
-func (f *formatFlow) retain(t types.Type, at token.Pos, detail string) error {
-	site, err := f.kept.site(at)
-	if err != nil {
-		return err
-	}
-	for _, named := range formattedTypes(t) {
-		f.keepPrinting(named, &site, detail)
-	}
-	return nil
-}
-
-// keepPrinting records the string and error methods of one type, a method it has
-// by promotion with the embedded fields the call reads.
-func (f *formatFlow) keepPrinting(named *types.Named, site *evidence, detail string) {
-	keepPrintingMethods(f.kept, named, site, detail, stringMethod, errorMethod)
-}
-
-// keepPrintingMethods records each of the named methods of one type the formatting
-// machinery calls, in the form it calls it, a method the type has by promotion with
-// the embedded fields the call reads.
-func keepPrintingMethods(kept *retention, named *types.Named, site *evidence, detail string, names ...string) {
-	for m := range named.Origin().Methods() {
-		if slices.Contains(names, m.Name()) && printsAs(m) {
-			kept.record(m, site, detail)
-		}
-	}
-	set := types.NewMethodSet(types.NewPointer(named))
-	for _, name := range names {
+// keepPrintingMethods records each of the named methods in the method set of t, a defined
+// type or a pointer to one, that the formatting machinery calls, in the form it calls
+// it, and for a method t has by promotion the embedded fields the call reads.
+func keepPrintingMethods(kept *retention, t types.Type, site *evidence, detail string, names ...string) {
+	set := types.NewMethodSet(t)
+	method := func(name string) *types.Selection {
 		if sel := set.Lookup(nil, name); sel != nil {
 			if m, isFunc := sel.Obj().(*types.Func); isFunc && printsAs(m) {
-				kept.promoted(named, sel, site, detail)
+				return sel
 			}
 		}
+		return nil
+	}
+	for _, name := range names {
+		sel := method(name)
+		if sel == nil || name == stringMethod && method(errorMethod) != nil { // fmt asserts error first
+			continue
+		}
+		m, _ := sel.Obj().(*types.Func)
+		kept.record(m.Origin(), site, detail)
+		kept.promoted(t, sel, site, detail)
 	}
 }
 
@@ -761,8 +747,8 @@ func recordPrinted(kept *retention, t types.Type, site *evidence, detail string,
 	if str {
 		names = append(names, stringMethod, errorMethod)
 	}
-	for _, named := range formattedTypes(t) {
-		keepPrintingMethods(kept, named, site, detail, names...)
+	for _, one := range formattedTypes(kept.in.stores(), t) {
+		keepPrintingMethods(kept, one, site, detail, names...)
 	}
 }
 
@@ -881,63 +867,42 @@ func (w *printedWalk) callsMethod(t types.Type) bool {
 	}
 }
 
-// formattedTypes returns every defined type the machinery formats a value of t
-// through: the types the value is composed of, and those an embedded or exported
-// field of a struct type among them holds, defined or with no name, at any depth.
-// The walk stops at an interface, whose dynamic type is not seen here, and at an
-// unexported field, which is printed without a method call.
-func formattedTypes(t types.Type) []*types.Named {
-	w := formatWalk{seen: make(map[string]bool), walked: make(map[*types.Struct]bool)}
+// formattedTypes returns every type whose methods the machinery may call to format a
+// value of t: each defined type, or pointer to one, that the value is composed of, and
+// those an embedded or exported field of a struct type among them holds, at any depth,
+// where the field is an interface each type the program stores in it. A type is what
+// the machinery holds there, so a method only a pointer has counts for a pointer alone.
+// The walk stops at an unexported field, which is printed without a method call.
+func formattedTypes(stored *storedTypes, t types.Type) []types.Type {
+	var found []types.Type
+	seen := make(map[string]bool)
 	for queue := []types.Type{t}; len(queue) > 0; {
-		next := queue[0]
-		queue = append(queue[1:], w.step(next)...)
-	}
-	return w.found
-}
-
-// formatWalk is the state of one [formattedTypes] walk.
-type formatWalk struct {
-	seen   map[string]bool
-	walked map[*types.Struct]bool
-	found  []*types.Named
-}
-
-// step records the defined types a value of t is composed of and returns the types
-// the walk continues to: the underlying type of each, and the fields of each struct.
-func (w *formatWalk) step(t types.Type) []types.Type {
-	named, structs := typesReached(t)
-	var next []types.Type
-	for _, one := range named {
-		key := resolve.Spell(one, nil)
-		if w.seen[key] {
+		next := types.Unalias(queue[0])
+		queue = queue[1:]
+		key := resolve.Spell(next, nil)
+		if seen[key] {
 			continue
 		}
-		w.seen[key] = true
-		w.found = append(w.found, one)
-		if st, isStruct := one.Underlying().(*types.Struct); isStruct {
-			structs = append(structs, st)
-		} else {
-			next = append(next, one.Underlying())
+		seen[key] = true
+		if _, isDefined := definedType(next); isDefined {
+			found = append(found, next)
+		}
+		switch u := next.Underlying().(type) {
+		case *types.Pointer:
+			queue = append(queue, u.Elem())
+		case *types.Slice:
+			queue = append(queue, u.Elem())
+		case *types.Array:
+			queue = append(queue, u.Elem())
+		case *types.Map:
+			queue = append(queue, u.Key(), u.Elem())
+		case *types.Struct:
+			for field := range u.Fields() {
+				if field.Exported() || field.Embedded() {
+					queue = append(append(queue, field.Type()), stored.of(field)...)
+				}
+			}
 		}
 	}
-	for _, st := range structs {
-		next = append(next, w.fields(st)...)
-	}
-	return next
-}
-
-// fields returns the types of the fields of one struct the machinery formats, once
-// per struct.
-func (w *formatWalk) fields(st *types.Struct) []types.Type {
-	if w.walked[st] {
-		return nil
-	}
-	w.walked[st] = true
-	var held []types.Type
-	for field := range st.Fields() {
-		if field.Exported() || field.Embedded() {
-			held = append(held, field.Type())
-		}
-	}
-	return held
+	return found
 }

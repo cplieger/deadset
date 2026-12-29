@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -42,34 +43,6 @@ func holdsHandles(t types.Type) bool {
 type heldHandles struct {
 	origins   []reflectOrigin
 	untracked bool
-}
-
-// handles is what one node holds of reflect handles, through every node it is filled
-// from, by a store or by a link only a handle's reading follows. It is read once every
-// store is.
-func (s *storedTypes) handles(n storeNode) heldHandles {
-	if held, known := s.handled[n]; known {
-		return held
-	}
-	var held heldHandles
-	seen := map[storeNode]bool{n: true}
-	queue := []storeNode{n}
-	for len(queue) > 0 {
-		one := queue[0]
-		queue = queue[1:]
-		held.untracked = held.untracked || one == untrackedHandle
-		if origin, made := s.described[one]; made {
-			held.origins = append(held.origins, origin)
-		}
-		for _, source := range slices.Concat(s.from[one], s.handleFrom[one]) {
-			if !seen[source] {
-				seen[source] = true
-				queue = append(queue, source)
-			}
-		}
-	}
-	s.handled[n] = held
-	return held
 }
 
 // handle is the node of the reflect handle one expression makes: for a call of
@@ -285,8 +258,27 @@ func (f *encodingFlow) handedHandles(h *handoff) heldHandles {
 		s.walk = f.reflectWalkOf(h.info, fd)
 	}
 	s.value(h.expr)
+	single := len(s.queue) == 1 && len(s.seen) == 0 && len(s.held.origins) == 0 && !s.held.untracked
+	if single {
+		if held, known := f.bare.held[s.queue[0]]; known {
+			return held
+		}
+		defer func(start storeNode) { f.bare.held[start] = s.held }(s.queue[0])
+	}
 	s.drain()
+	if !s.held.untracked && len(s.held.origins) == 0 {
+		maps.Copy(f.bare.types, s.seen)
+		maps.Copy(f.bare.nodes, s.visited)
+	}
 	return s.held
+}
+
+// bareParts is each type and node a [handleScan] that found no reflect handle has
+// read, where a later one finds none either, and what a scan starting at one node found.
+type bareParts struct {
+	held  map[storeNode]heldHandles
+	types map[types.Type]bool
+	nodes map[storeNode]bool
 }
 
 // handleScan reads what one handed value holds of reflect handles: what its composite
@@ -392,7 +384,7 @@ func (s *handleScan) function(expr ast.Expr, sig *types.Signature) {
 // what that package puts there, and any handle the program hands it is a handoff of
 // its own.
 func (s *handleScan) part(t types.Type) {
-	if t == nil || s.seen[t] {
+	if t == nil || s.seen[t] || s.f.bare.types[t] {
 		return
 	}
 	s.seen[t] = true
@@ -431,22 +423,27 @@ func (s *handleScan) fields(st *types.Struct) {
 	}
 }
 
-// drain reads every node the scan reached: the handles it holds, and the parts of
-// each concrete type stored in it.
+// drain reads every node the scan reached: the handle it is, the nodes it is filled
+// from, by a store or by a link only a handle's reading follows, and the parts of each
+// concrete type stored in it, until the scan holds a handle that may be any.
 func (s *handleScan) drain() {
-	for len(s.queue) > 0 {
+	for len(s.queue) > 0 && !s.held.untracked {
 		n := s.queue[0]
 		s.queue = s.queue[1:]
-		if s.visited[n] {
+		if s.visited[n] || s.f.bare.nodes[n] {
 			continue
 		}
 		s.visited[n] = true
-		held := s.w.handles(n)
-		s.held.origins = append(s.held.origins, held.origins...)
-		s.held.untracked = s.held.untracked || held.untracked
-		for _, stored := range s.w.reaching(n) {
-			if !carriesHandle(stored) {
-				s.part(stored)
+		s.held.untracked = s.held.untracked || n == untrackedHandle
+		if origin, made := s.w.described[n]; made {
+			s.held.origins = append(s.held.origins, origin)
+		}
+		s.queue = append(append(s.queue, s.w.from[n]...), s.w.handleFrom[n]...)
+		for _, t := range s.w.direct[n] {
+			for _, stored := range append([]types.Type{t}, s.w.typeArgs.Bindings(t)...) {
+				if !carriesHandle(stored) {
+					s.part(stored)
+				}
 			}
 		}
 	}

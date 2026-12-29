@@ -847,7 +847,7 @@ func TestFormatVerbContractAloneRecordsAnOperandOfTheFormattingPackage(t *testin
 // The mechanism text of the class, as the Contract states it for this language. The
 // class implements this text; a pin bump that moves it must be read against the
 // destination table before this literal moves with it.
-const encodingReflectionMechanismSHA256 = "fcfe60bdfc35542171ca2c1d022f676c7d73c1359e4ac3730cd00cae5c838aee"
+const encodingReflectionMechanismSHA256 = "9abb2e5648d4f2f173747e34dc46e0d81046d9a4e26c19263de15cc9ef7b73cb"
 
 func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 	t.Parallel()
@@ -937,7 +937,7 @@ func TestEncodingReflectionFollowsAValueThroughTheProgramsOwnInterfaces(t *testi
 		{typeName: "inner", want: qualify("example.com/flows", "inner", "X")},
 		{typeName: "ack", want: qualify("example.com/flows", "ack", "ID")},
 		{typeName: "unsent", want: nil},
-		{typeName: "closed", want: qualify("example.com/flows", "closed", "ID")},
+		{typeName: "closed", want: nil},
 		{typeName: "replied", want: qualify("example.com/flows", "replied", "OK")},
 		{typeName: "relayed", want: qualify("example.com/flows", "relayed", "ID")},
 		{typeName: "made", want: qualify("example.com/flows", "made", "ID")},
@@ -1519,5 +1519,32 @@ func TestEncodingReflectionReadsWhatAHandleFieldStoresAndNoHandleFromAName(t *te
 					test.how, got, test.want)
 			}
 		})
+	}
+}
+
+// A value keeps the fields an encoder or a printing function reads, whatever place of
+// the program it went through on the way, and a value nothing reads keeps none.
+func TestTheStoresFollowAValueThroughEveryPlace(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-followed-values.txtar"
+	found := analysisOf(t, archive, Options{})
+	encoded, printed := retainedRefs(t, found, vocab.EncodingReflection), retainedRefs(t, found, vocab.FormatVerbContract)
+
+	for _, typeName := range []string{
+		"indexed", "switched", "asserted", "spread", "calledBack", "listed", "pointedTo", "named",
+		"ranged", "returned", "bound", "sent", "mapped", "loaded", "inContext", "nested",
+		"converted", "collected", "first", "recovered", "selected", "atomicEntry",
+	} {
+		if got, want := membersOf(encoded, typeName), qualify("example.com/followed", typeName, "A"); !slices.Equal(got, want) {
+			t.Errorf("EncodingReflectionDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	for typeName, field := range map[string]string{"printed": "A", "printedInField": "A", "box": "V"} {
+		if got, want := membersOf(printed, typeName), qualify("example.com/followed", typeName, field); !slices.Equal(got, want) {
+			t.Errorf("FormatVerbContractDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	if got := membersOf(slices.Concat(encoded, printed), "kept"); len(got) != 0 {
+		t.Errorf("the detectors retained %v of the value nothing reads in %s, want nothing", got, archive)
 	}
 }

@@ -233,6 +233,7 @@ func EncodingReflectionDetector(in *Program) ([]Exemption, error) {
 		decoded:      make(map[token.Position][]evidence),
 		typeArgs:     in.Facts.Instantiations(),
 		reflectWalks: make(map[*ast.FuncDecl]*reflectWalk),
+		bare:         bareParts{held: make(map[storeNode]heldHandles), types: make(map[types.Type]bool), nodes: make(map[storeNode]bool)},
 	}
 	f.templates = newTemplateOrigins(in)
 	f.decode = newDecoders(f)
@@ -286,6 +287,7 @@ type encodingFlow struct {
 	executions  []typedExecution   // the executions the typed walk reads
 
 	graph flowGraph
+	bare  bareParts
 
 	// findsMethods is whether the program names a reflection method finder, and
 	// walksFields whether it names a reflective field walker.
@@ -958,42 +960,68 @@ func (f *encodingFlow) returnedValues(info *types.Info, fn *types.Func, ret *ast
 	}
 }
 
-// retainAll retains what every arrival reaches, the earliest site first, and what one
-// destination reads of one type once: [Compute] keeps the first site of each fact, for
-// the program's code and for a test's.
+// retainAll retains what every arrival reaches ([retention.each]).
 func (f *encodingFlow) retainAll(arrivals []arrival) error {
+	readings := make([]reading, len(arrivals))
+	for i := range arrivals {
+		a := &arrivals[i]
+		readings[i] = reading{at: a.at, types: a.types, keep: func(t types.Type, site *evidence) { f.retain(t, site, &a.d) }}
+		if a.d.named == nil {
+			readings[i].kind = a.d.key()
+		}
+	}
+	return f.kept.each(readings)
+}
+
+// reading is one place that reads a value of any of several types, and what it keeps
+// of each. Two readings of one kind keep the same of one type; one of no kind is like
+// no other.
+type reading struct {
+	keep  func(types.Type, *evidence)
+	kind  string
+	types []types.Type
+	at    token.Pos
+}
+
+// each keeps what every reading reads, the earliest site first, and of one type once
+// per kind: [Compute] keeps the first site of each fact, for the program's code, for a
+// test's and for a consumer's.
+func (r *retention) each(readings []reading) error {
 	type sited struct {
-		*arrival
+		*reading
 		site evidence
 	}
-	ordered := make([]sited, 0, len(arrivals))
-	for i := range arrivals {
-		if len(arrivals[i].types) == 0 {
+	ordered := make([]sited, 0, len(readings))
+	for i := range readings {
+		if len(readings[i].types) == 0 {
 			continue
 		}
-		site, err := f.kept.site(arrivals[i].at)
+		site, err := r.site(readings[i].at)
 		if err != nil {
 			return err
 		}
-		ordered = append(ordered, sited{arrival: &arrivals[i], site: site})
+		ordered = append(ordered, sited{reading: &readings[i], site: site})
 	}
 	slices.SortStableFunc(ordered, func(a, b sited) int {
 		return bySite(&Exemption{Consumer: a.site.consumer, File: a.site.file, Site: a.site.at}, &Exemption{Consumer: b.site.consumer, File: b.site.file, Site: b.site.at})
 	})
 	done := make(map[string]map[types.Type]bool)
 	for i := range ordered {
-		a := &ordered[i]
-		if a.d.named == nil {
-			key := a.d.key() + fmt.Sprint(a.site.consumer, a.site.build, a.site.testCode())
-			if done[key] == nil {
-				done[key] = make(map[types.Type]bool)
+		one := &ordered[i]
+		read := make(map[types.Type]bool)
+		if one.kind != "" {
+			kind := one.kind + fmt.Sprint("\x00", one.site.consumer, one.site.build, one.site.testCode())
+			if done[kind] == nil {
+				done[kind] = read
 			}
-			a.types = slices.DeleteFunc(slices.Clone(a.types), func(t types.Type) bool { return done[key][t] })
-			for _, t := range a.types {
-				done[key][t] = true
+			read = done[kind]
+		}
+		for _, t := range one.types {
+			if !read[t] {
+				read[t] = true
+				one.keep(t, &one.site)
 			}
 		}
-		f.retain(a.arrival, &a.site)
 	}
 	return nil
 }
@@ -1013,31 +1041,28 @@ func (d *destination) key() string {
 	return key.String()
 }
 
-// retain records what every defined type a destination walking each type one
-// arrival carries reads keeps, and the fields of each struct type with no name the
-// arrival's type is composed of, which are symbols of the type that holds it.
-func (f *encodingFlow) retain(a *arrival, site *evidence) {
-	d := &a.d
-	for _, one := range a.types {
-		reached, encoded := f.walked[one], map[string]bool(nil)
-		if d.reach.encoders != 0 {
-			held := f.selfEncoded[selfEncodingKey{t: one, directions: d.reach.encoders}]
-			reached, encoded = held.found, held.encoded
+// retain records what every defined type a destination walking one type reads keeps,
+// and the fields of each struct type with no name the type is composed of, which are
+// symbols of the type that holds it.
+func (f *encodingFlow) retain(one types.Type, site *evidence, d *destination) {
+	reached, encoded := f.walked[one], map[string]bool(nil)
+	if d.reach.encoders != 0 {
+		held := f.selfEncoded[selfEncodingKey{t: one, directions: d.reach.encoders}]
+		reached, encoded = held.found, held.encoded
+	}
+	if d.reach.storesOnly() {
+		reached = concreteTypes(namedTypesReached(one))
+	} else {
+		_, unnamed := typesReached(one)
+		for _, st := range unnamed {
+			f.fields(st, site, d)
 		}
-		if d.reach.storesOnly() {
-			reached = concreteTypes(namedTypesReached(one))
-		} else {
-			_, unnamed := typesReached(one)
-			for _, st := range unnamed {
-				f.fields(st, site, d)
-			}
-		}
-		if d.reach.results {
-			reached = f.calledResults(slices.Clone(reached), d)
-		}
-		for _, named := range reached {
-			f.members(named, site, d, encoded[resolve.Spell(named, nil)])
-		}
+	}
+	if d.reach.results {
+		reached = f.calledResults(slices.Clone(reached), d)
+	}
+	for _, named := range reached {
+		f.members(named, site, d, encoded[resolve.Spell(named, nil)])
 	}
 }
 

@@ -477,7 +477,7 @@ func TestInterfaceSatisfactionRetainsWhatAnOutsideHolderCanAssert(t *testing.T) 
 		want     []string
 	}{
 		{desc: "converted by pointer", typeName: "recorder", want: qualify("example.com/assert", "recorder",
-			"Accept", "Close", "Error", "Flush", "Label", "Reset", "SetDeadline", "Stop", "Write")},
+			"Accept", "Close", "Flush", "Label", "Reset", "SetDeadline", "Stop", "Write")},
 		{desc: "converted by value", typeName: "stamp", want: qualify("example.com/assert", "stamp", "Write")},
 		{desc: "converted to the program's own interface", typeName: "quiet", want: qualify("example.com/assert", "quiet", "Write")},
 	} {
@@ -598,7 +598,11 @@ func TestInterfaceSatisfactionRetainsWhatAnOutsideCalleesPackageAsserts(t *testi
 func TestInterfaceSatisfactionRetainsWhatAValueTheProgramKeepsIsAskedForLater(t *testing.T) {
 	t.Parallel()
 	const archive = "interface-satisfaction-kept-values.txtar"
-	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.InterfaceSatisfaction)
+	found := analysisOf(t, archive, Options{})
+	refs := slices.Concat(retainedRefs(t, found, vocab.InterfaceSatisfaction),
+		retainedRefs(t, found, vocab.FormatVerbContract), retainedRefs(t, found, vocab.EncodingReflection))
+	slices.Sort(refs)
+	refs = slices.DeleteFunc(slices.Compact(refs), func(ref string) bool { return strings.HasSuffix(ref, ".n") }) // the fields
 
 	for typeName, want := range map[string][]string{
 		"shown":       {"String"},

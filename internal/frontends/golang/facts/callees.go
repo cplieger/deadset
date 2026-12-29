@@ -60,18 +60,22 @@ type place struct {
 	elements bool
 }
 
-// written is one value a write puts in a place: a function, or what another place
-// holds.
+// written is one value a write puts in a place: a function, a function literal, or what
+// another place holds.
 type written struct {
-	callee Callee
-	from   place
-	linked bool
-	test   bool // a test file writes it
+	callee  Callee
+	from    place
+	linked  bool
+	literal bool // a function literal
+	test    bool // a test file writes it
 }
 
+// solvedPlace is what one place holds: each function it names, whether it may hold one
+// the analysis does not know, and whether it holds a function literal.
 type solvedPlace struct {
 	callees []Callee
 	dynamic bool
+	literal bool
 }
 
 // calleesOf reads every write of pkgs, library reporting whether code outside the
@@ -129,31 +133,45 @@ func (c *Callees) calledElsewhere(fn *types.Func, library bool) bool {
 // function literal, whose body the program holds. A call in a package read apart from the
 // program reaches a function value the analysis does not know.
 func (c *Callees) Of(info *types.Info, call *ast.CallExpr) (found []Callee, dynamic bool) {
+	held := c.of(info, call)
+	return held.callees, held.dynamic
+}
+
+// All is every function one call reaches, where it reaches no function the analysis
+// does not know and no function literal.
+func (c *Callees) All(info *types.Info, call *ast.CallExpr) (found []Callee, all bool) {
+	held := c.of(info, call)
+	return held.callees, !held.dynamic && !held.literal && len(held.callees) > 0
+}
+
+func (c *Callees) of(info *types.Info, call *ast.CallExpr) (reached solvedPlace) {
 	fun := ast.Unparen(call.Fun)
 	if tv, typed := info.Types[fun]; typed && tv.IsType() {
-		return nil, false
+		return reached
 	}
 	if _, isBuiltin := info.Uses[calledIdent(fun)].(*types.Builtin); isBuiltin {
-		return nil, false
+		return reached
 	}
 	w := &calleeWalk{c: c, info: info}
 	test := c.pos.InTestFile(call.Pos())
 	for _, v := range w.values(fun) {
-		if v.linked && !c.infos[info] {
-			dynamic = true
-			continue
+		switch {
+		case v.literal:
+			reached.literal = true
+		case !v.linked:
+			reached.callees = c.appendCallee(reached.callees, v.callee)
+		case !c.infos[info]:
+			reached.dynamic = true
+		default:
+			held := c.solve(scoped{at: v.from, test: test})
+			for _, callee := range held.callees {
+				reached.callees = c.appendCallee(reached.callees, callee)
+			}
+			reached.dynamic = reached.dynamic || held.dynamic
+			reached.literal = reached.literal || held.literal
 		}
-		if !v.linked {
-			found = c.appendCallee(found, v.callee)
-			continue
-		}
-		held := c.solve(scoped{at: v.from, test: test})
-		for _, callee := range held.callees {
-			found = c.appendCallee(found, callee)
-		}
-		dynamic = dynamic || held.dynamic
 	}
-	return found, dynamic
+	return reached
 }
 
 // solve is what one place holds, through every place it holds the value of, as the
@@ -174,6 +192,8 @@ func (c *Callees) solve(root scoped) solvedPlace {
 		for _, v := range c.writes[at] {
 			switch {
 			case v.test && !root.test:
+			case v.literal:
+				held.literal = true
 			case !v.linked:
 				held.callees = c.appendCallee(held.callees, v.callee)
 			case !seen[v.from]:
@@ -724,12 +744,11 @@ var unknownPlace = place{at: inventory.Offset{File: "<unknown>"}}
 
 // values is what one function-typed expression may hold: a function or method it
 // names, a method value or expression among them, what a place it names or indexes
-// holds, nothing for a function literal, whose body the program holds, and otherwise a
-// value the analysis does not follow.
+// holds, a function literal, and otherwise a value the analysis does not follow.
 func (w *calleeWalk) values(expr ast.Expr) []written {
 	switch e := ast.Unparen(expr).(type) {
 	case *ast.FuncLit:
-		return nil
+		return []written{{literal: true}}
 	case *ast.Ident:
 		if isNil(w.info, e) {
 			return nil

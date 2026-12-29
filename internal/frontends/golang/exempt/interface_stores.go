@@ -45,6 +45,7 @@ type storedTypes struct {
 	direct     map[storeNode][]types.Type
 	from       map[storeNode][]storeNode
 	memo       map[storeNode][]types.Type
+	spelled    map[types.Type]string // [storedTypes.spell]'s answers
 
 	// called is every identifier a call names as its callee, and valued every
 	// function or method some other identifier uses as a value.
@@ -67,11 +68,10 @@ type storedTypes struct {
 	// own is the program's package paths, described the reflect handle each call
 	// of reflect.TypeFor, reflect.TypeOf and reflect.ValueOf makes, at the call's
 	// node, and handleFrom the links only a handle's reading follows
-	// ([storedTypes.handles]).
+	// ([handleScan.drain]).
 	own        map[string]bool
 	described  map[storeNode]reflectOrigin
 	handleFrom map[storeNode][]storeNode
-	handled    map[storeNode]heldHandles
 }
 
 // storedValue is what one expression carries into a place: a concrete type, the node
@@ -105,6 +105,7 @@ func newStoredTypes(in *Program, sites *declarationSites, own map[string]bool) *
 		direct:     make(map[storeNode][]types.Type),
 		from:       make(map[storeNode][]storeNode),
 		memo:       make(map[storeNode][]types.Type),
+		spelled:    make(map[types.Type]string),
 		called:     make(map[*ast.Ident]bool),
 		valued:     make(map[*types.Func]bool),
 		outside:    make(map[storeNode]bool),
@@ -116,7 +117,6 @@ func newStoredTypes(in *Program, sites *declarationSites, own map[string]bool) *
 		own:        own,
 		described:  make(map[storeNode]reflectOrigin),
 		handleFrom: make(map[storeNode][]storeNode),
-		handled:    make(map[storeNode]heldHandles),
 	}
 }
 
@@ -406,15 +406,25 @@ func (s *storedTypes) reaching(n storeNode) []types.Type {
 	}
 	var found []types.Type
 	keys := make(map[string]bool)
-	seen := map[storeNode]bool{n: true}
-	queue := []storeNode{n}
-	for len(queue) > 0 {
-		one := queue[0]
-		queue = queue[1:]
-		for _, t := range s.direct[one] {
-			found = s.withBindings(found, keys, t)
+	add := func(held []types.Type) {
+		for _, t := range held {
+			if key := s.spell(t); !keys[key] {
+				keys[key] = true
+				found = append(found, t)
+			}
 		}
-		for _, source := range s.from[one] {
+	}
+	seen := map[storeNode]bool{n: true}
+	for queue := []storeNode{n}; len(queue) > 0; queue = queue[1:] {
+		if held, known := s.memo[queue[0]]; known {
+			add(held)
+			continue
+		}
+		for _, t := range s.direct[queue[0]] {
+			add([]types.Type{t})
+			add(s.typeArgs.Bindings(t))
+		}
+		for _, source := range s.from[queue[0]] {
 			if !seen[source] {
 				seen[source] = true
 				queue = append(queue, source)
@@ -425,16 +435,14 @@ func (s *storedTypes) reaching(n storeNode) []types.Type {
 	return found
 }
 
-// withBindings appends t and the type arguments its type parameters are
-// instantiated with to found, each type keys does not yet hold.
-func (s *storedTypes) withBindings(found []types.Type, keys map[string]bool, t types.Type) []types.Type {
-	for _, bound := range append([]types.Type{t}, s.typeArgs.Bindings(t)...) {
-		if key := resolve.Spell(bound, nil); !keys[key] {
-			keys[key] = true
-			found = append(found, bound)
-		}
+// spell is the spelling of one type, which two readings of one package share.
+func (s *storedTypes) spell(t types.Type) string {
+	spelled, known := s.spelled[t]
+	if !known {
+		spelled = resolve.Spell(t, nil)
+		s.spelled[t] = spelled
 	}
-	return found
+	return spelled
 }
 
 // holdsInterface reports whether a place of type t stores interface values: t is an
@@ -775,9 +783,11 @@ func (w *storeWalk) target(lhs ast.Expr) (storeNode, types.Type, bool) {
 // resultsOf is the result nodes of one call: of the function it names, or of the
 // function values it may call through.
 func (w *storeWalk) resultsOf(call *ast.CallExpr) ([]storeNode, bool) {
-	callee, isFunc := resolveObject(w.info, call.Fun).(*types.Func)
-	if isFunc && isAbstract(callee) {
-		w.abstract[callee] = true
+	callees, all := w.callees.All(w.info, call)
+	for _, callee := range callees {
+		if isAbstract(callee.Fn) {
+			w.abstract[callee.Fn] = true
+		}
 	}
 	t := w.info.TypeOf(call.Fun)
 	if t == nil {
@@ -792,10 +802,15 @@ func (w *storeWalk) resultsOf(call *ast.CallExpr) ([]storeNode, bool) {
 	for i := range nodes {
 		held := sig.Results().At(i).Type()
 		switch {
-		case isFunc:
-			nodes[i] = w.result(callee, i)
-			if callee.Pkg() != nil && !w.own[callee.Pkg().Path()] && holdsInterface(held) {
-				nodes[i] = w.outsideResult(call, callee, nodes[i], held)
+		case all && len(callees) == 1:
+			nodes[i] = w.resultOf(call, callees[0].Fn, i, held)
+		case all:
+			nodes[i] = storeNode{at: w.sites.position(call.Lparen), param: resultNode - i}
+			if !w.outside[nodes[i]] {
+				w.outside[nodes[i]] = true
+				for _, callee := range callees {
+					w.link(nodes[i], w.resultOf(call, callee.Fn, i, held))
+				}
 			}
 		case isBuiltin && builtin.Name() == "recover":
 			nodes[i] = w.shared(containerValues, held)
@@ -804,6 +819,15 @@ func (w *storeWalk) resultsOf(call *ast.CallExpr) ([]storeNode, bool) {
 		}
 	}
 	return nodes, true
+}
+
+// resultOf is the node of result i, of type t, of one function a call reaches.
+func (w *storeWalk) resultOf(call *ast.CallExpr, callee *types.Func, i int, t types.Type) storeNode {
+	node := w.result(callee, i)
+	if callee.Pkg() == nil || w.own[callee.Pkg().Path()] || !holdsInterface(t) {
+		return node
+	}
+	return w.outsideResult(call, callee, node, t)
 }
 
 // outsideResult is the node of one result, of type t, of a function outside the
@@ -1182,33 +1206,37 @@ func (w *storeWalk) valueOf(expr ast.Expr) storedValue {
 // storedValueOf is [storeWalk.valueOf] for an expression of type t no call of reflect
 // makes.
 func (w *storeWalk) storedValueOf(expr ast.Expr, t types.Type) storedValue {
+	var held storedValue
 	if _, isParam := types.Unalias(t).(*types.TypeParam); isParam || !types.IsInterface(t) {
-		if node, carries := w.carrier(expr); carries {
-			return storedValue{concrete: t, from: &node}
-		}
-		if node, named := w.parameter(parameterNamed(w.info, expr)); isParam && named {
-			return storedValue{concrete: t, from: &node}
-		}
-		return storedValue{concrete: t}
+		held.concrete = t
+	}
+	if node, followed := w.source(expr, t); followed {
+		held.from = &node
+	}
+	return held
+}
+
+// source is the node an expression of type t takes the interface values it is or holds
+// from.
+func (w *storeWalk) source(expr ast.Expr, t types.Type) (storeNode, bool) {
+	if !types.IsInterface(t) {
+		return w.carrier(expr)
 	}
 	if node, isParam := w.parameter(parameterNamed(w.info, expr)); isParam {
-		return storedValue{from: &node}
+		return node, true
 	}
 	if node, isLocal := w.local(expr); isLocal {
-		return storedValue{from: &node}
+		return node, true
 	}
 	if call, isCall := ast.Unparen(expr).(*ast.CallExpr); isCall {
 		if results, held := w.resultsOf(call); held && len(results) == 1 {
-			return storedValue{from: &results[0]}
+			return results[0], true
 		}
 	}
 	if node, isField := w.fieldRead(expr); isField {
-		return storedValue{from: &node}
+		return node, true
 	}
-	if node, isPart := w.part(expr, t); isPart {
-		return storedValue{from: &node}
-	}
-	return storedValue{}
+	return w.part(expr, t)
 }
 
 // unconverted is expr without the conversions to an interface type around it, which
@@ -1269,10 +1297,10 @@ func (w *storeWalk) link(node, source storeNode) {
 // interface or holds interface elements: of each function the call reaches
 // ([facts.Callees.Of]), of a variable it calls through, whose nodes hold the parameters
 // of a function literal the variable is given ([storeWalk.bindLiteral]), and of every
-// function used as a value where it names no function.
+// function used as a value where it may reach another.
 func (w *storeWalk) call(call *ast.CallExpr) {
 	w.genericCall(call)
-	callees, _ := w.callees.Of(w.info, call)
+	callees, all := w.callees.All(w.info, call)
 	for _, callee := range callees {
 		w.arguments(call, callee.Fn.Signature(), callee.Fn, callee.Shift)
 	}
@@ -1301,7 +1329,9 @@ func (w *storeWalk) call(call *ast.CallExpr) {
 			w.arguments(call, sig, callee, 0)
 		}
 	}
-	w.passed(call, sig, argumentsPassed)
+	if !all {
+		w.passed(call, sig, argumentsPassed)
+	}
 }
 
 // passed records what one call passes for a parameter of sig that holds interface

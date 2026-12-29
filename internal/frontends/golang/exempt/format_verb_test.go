@@ -292,7 +292,7 @@ func TestFormatVerbContractRetainsTheMethodsOfTheFieldsItFormats(t *testing.T) {
 		{reach: "an embedded field", typeName: "Base", want: qualify("example.com/fields", "Base", "String")},
 		{reach: "an embedded field of an unexported type whose method is promoted", typeName: "local", want: qualify("example.com/fields", "local", "String")},
 		{reach: "an unexported field", typeName: "Hidden", want: nil},
-		{reach: "an interface-typed field", typeName: "Behind", want: nil},
+		{reach: "an interface-typed field", typeName: "Behind", want: []string{"go://example.com/fields#Behind.String"}},
 	} {
 		t.Run(test.typeName, func(t *testing.T) {
 			if got := membersOf(refs, test.typeName); !slices.Equal(got, test.want) {

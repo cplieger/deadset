@@ -1,18 +1,21 @@
 One main package whose functions take values as interface values and type parameters
 and pass them on: to fmt, to log/slog as an error, to database/sql, and wrapped by
 fmt.Errorf to an assertion of the program. One value goes to an interface only the
-program uses, and one is passed as a value where a pointer alone has the method.
+program uses, and one is passed as a value where a pointer alone has the method. One value is
+encoded out of a map, and one stays in a variable nothing reads.
 
 -- fixture.json --
 {
   "symbols": {
-    "ShownString": { "file": "target/main.go", "line": 14 },
-    "GenericString": { "file": "target/main.go", "line": 20 },
-    "LoggedValue": { "file": "target/main.go", "line": 28 },
-    "MoneyValue": { "file": "target/main.go", "line": 34 },
-    "StatusExitCode": { "file": "target/main.go", "line": 45 },
-    "KeptString": { "file": "target/main.go", "line": 55 },
-    "PointedString": { "file": "target/main.go", "line": 59 }
+    "ShownString": { "file": "target/main.go", "line": 15 },
+    "GenericString": { "file": "target/main.go", "line": 21 },
+    "LoggedValue": { "file": "target/main.go", "line": 29 },
+    "MoneyValue": { "file": "target/main.go", "line": 35 },
+    "StatusExitCode": { "file": "target/main.go", "line": 46 },
+    "KeptString": { "file": "target/main.go", "line": 56 },
+    "PointedString": { "file": "target/main.go", "line": 60 },
+    "RowTotal": { "file": "target/main.go", "line": 62 },
+    "NoteText": { "file": "target/main.go", "line": 64 }
   }
 }
 -- target/go.mod --
@@ -25,6 +28,7 @@ package main
 import (
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -80,8 +84,17 @@ type pointed struct{}
 
 func (*pointed) String() string { return "pointed" }
 
+type row struct{ Total int }
+
+type note struct{ Text string }
+
 func main() {
 	n := len(os.Args)
+	for _, v := range map[string]any{"row": row{Total: n}} {
+		_ = json.NewEncoder(os.Stdout).Encode(v)
+	}
+	var unread any = note{Text: "kept"}
+	_ = unread
 	show(shown{n})
 	showAs(generic{n})
 	if err := fail(n); err != nil {
