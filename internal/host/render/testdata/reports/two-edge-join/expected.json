@@ -1,6 +1,6 @@
 {
   "schema_version": "11.0.0",
-  "contract_version": "8.4.0",
+  "contract_version": "8.5.0",
   "analyzer": {
     "name": "deadset",
     "version": "1.0.0",
