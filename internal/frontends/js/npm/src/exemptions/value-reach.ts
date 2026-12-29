@@ -199,10 +199,14 @@ interface Shape {
   readonly open: boolean;
 }
 
-/** One instantiation of a generic: its name for the walk, and what it is given. */
+/**
+ * One instantiation of a generic: its name for the walk, what it is given, and what of that a
+ * walk still reads where it has read the generic at another instance of the same shape.
+ */
 interface Instance {
   readonly generic: string;
   readonly given: readonly Type[];
+  readonly rest: readonly Type[];
 }
 
 /** How deep a shape is read: a mapped type can hold a new one at each step. */
@@ -587,6 +591,12 @@ export function valueReach<Brand>(
       instance.given.map((one) => shapeOf(one, depth + 1)),
     );
 
+  /** The constituents of one type that are type parameters, or an indexed access into one. */
+  const parametersOf = (type: Type): readonly Type[] =>
+    (type.isUnionType() || type.isIntersectionType() ? queries.constituents(type) : [type]).filter(
+      (part) => (part.flags & TypeFlags.TypeVariable) !== 0,
+    );
+
   /**
    * The generic one type instantiates, with the arguments: a type alias by its symbol, a mapped
    * type by its own symbol, given by the types it is spelled from, since a union keeps no alias
@@ -598,17 +608,26 @@ export function valueReach<Brand>(
       const alias = queries.aliasSymbolOf(type);
       return alias === undefined
         ? undefined
-        : { generic: `alias ${String(alias.id)}`, given: aliased };
+        : { generic: `alias ${String(alias.id)}`, given: aliased, rest: aliased };
     }
     if (type.isMappedType()) {
       const symbol = queries.symbolOfType(type);
+      const given = queries.partsOf(type);
       return symbol === undefined
         ? undefined
-        : { generic: `mapped ${String(symbol.id)}`, given: queries.partsOf(type) };
+        : {
+            generic: `mapped ${String(symbol.id)}`,
+            given,
+            // A template that names the mapped type again makes a new one at each step, by way of
+            // a conditional type, so of the values only the type parameters are read again.
+            rest: given.flatMap((part, at) => (at === 0 ? [part] : parametersOf(part))),
+          };
     }
     const target = type.isObjectType() ? targetOf(type) : type;
     const given = target.id === type.id ? [] : queries.typeArguments(type);
-    return given.length > 0 ? { generic: `type ${String(target.id)}`, given } : undefined;
+    return given.length > 0
+      ? { generic: `type ${String(target.id)}`, given, rest: given }
+      : undefined;
   };
 
   /**
@@ -744,7 +763,7 @@ export function valueReach<Brand>(
       const shape = instance === undefined ? undefined : instanceShape(instance, 0);
       if (instance !== undefined && shape?.open === true) {
         if (opened.has(shape.id)) {
-          pending.push(...instance.given);
+          pending.push(...instance.rest);
           continue;
         }
         opened.add(shape.id);
