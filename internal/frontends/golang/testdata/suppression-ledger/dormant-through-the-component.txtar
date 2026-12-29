@@ -21,3 +21,8 @@ var names = []string{"bravo"}
 func alpha() { bravo() }
 
 func bravo() { alpha() }
+-- source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

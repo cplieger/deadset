@@ -35,3 +35,8 @@ func spelled() {}
 func main() {
 	println("spelled")
 }
+-- target/source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

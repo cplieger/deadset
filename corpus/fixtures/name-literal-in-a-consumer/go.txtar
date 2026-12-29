@@ -47,3 +47,8 @@ var generated = map[string]int{"ConsumerSpelled": 1}
 func main() {
 	fmt.Println(lib.Used(), lib.Size(), len(generated))
 }
+-- target/source.go --
+package lib
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

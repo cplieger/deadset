@@ -23,6 +23,7 @@ func ancestorFiles(prefix string) map[string]string {
 		prefix + "t/lib.go": "// Package app exports one declaration the parent calls and one nothing calls.\npackage app\n\n" +
 			"// Used is what the parent calls.\nfunc Used() string { return \"Forgotten\" }\n\n" +
 			"// Forgotten is what nothing calls.\nfunc Forgotten() string { return \"forgotten\" }\n",
+		prefix + "t/source.go":             "package app\n\nimport _ \"go/ast\"\n",
 		prefix + "t/" + repositoryDocument: `{"target": {"kind": "library"}, "consumers": {"complete": true}, "analysis": {"min_confidence": "possible"}}`,
 	}
 }

@@ -26,3 +26,8 @@ func main() { println(x, y) }
 func alpha() {}
 
 func bravo() {}
+-- source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

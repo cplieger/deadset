@@ -50,3 +50,8 @@ package main
 import "example.com/app/lib"
 
 func main() { lib.Shown() }
+-- target/app/source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

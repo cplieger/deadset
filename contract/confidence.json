@@ -31,7 +31,7 @@
       "class": "possible",
       "languages": ["go"],
       "codes": ["DS1001", "DS1002", "DS1101", "DS1102", "DS1104", "DS1501", "DS1502"],
-      "description": "A package-level Go declaration whose identifier a string literal of a production file spells."
+      "description": "A package-level Go declaration whose identifier a string literal of a production file spells, in a program that reads Go source or loads plugins."
     },
     {
       "evidence": "in-operand",

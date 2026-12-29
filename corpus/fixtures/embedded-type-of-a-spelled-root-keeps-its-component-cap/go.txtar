@@ -28,3 +28,8 @@ func other() token { return 0 }
 func main() {
 	fmt.Println("outer")
 }
+-- target/source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

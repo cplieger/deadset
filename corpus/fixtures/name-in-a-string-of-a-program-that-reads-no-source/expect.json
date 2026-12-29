@@ -1,0 +1,45 @@
+{
+  "name": "name-in-a-string-of-a-program-that-reads-no-source",
+  "description": "A string that spells the name of a declaration lowers the declaration only where the string belongs to a program that reads Go source: in a package the generator links, whose own code imports no such package. In a program that reads none, a word printed is a word, and a function of that name nothing calls is dead for certain.",
+  "rules": [
+    "confidence.8",
+    "confidence.10"
+  ],
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Live",
+      "report": "none"
+    },
+    {
+      "symbol": "spelled",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "listed",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function",
+      "details": {
+        "name_literal": "ListedLiteral"
+      }
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Live",
+      "dead": "spelled",
+      "reason": {
+        "root_class": "main"
+      }
+    }
+  ]
+}
