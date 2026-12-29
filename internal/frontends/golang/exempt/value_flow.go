@@ -55,7 +55,7 @@ func (g *flowGraph) reflectedValues() []reflectOrigin {
 
 // arrival is one value that reaches a destination: where, what reads it there, and
 // every type it carries, a type parameter's followed by each type argument the
-// program instantiates the parameter with ([bindings]).
+// program instantiates the parameter with ([facts.Instantiations.Bindings]).
 type arrival struct {
 	types []types.Type
 	d     destination

@@ -331,7 +331,7 @@ func (f *encodingFlow) bound(carried []types.Type) []types.Type {
 	found := make([]types.Type, 0, len(carried))
 	for _, t := range carried {
 		if t != nil {
-			found = append(append(found, t), bindings(f.typeArgs, t)...)
+			found = append(append(found, t), f.typeArgs.Bindings(t)...)
 		}
 	}
 	return found

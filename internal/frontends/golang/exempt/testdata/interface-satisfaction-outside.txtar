@@ -4,7 +4,9 @@ interfaces on them: one by pointer and one by value. The dependency asserts an
 exported and an unexported interface of its own, two interface type literals, one of
 which names a type the dependency declares, and an exported and an unexported
 interface of a package it imports, an interface in a case of a type switch, and in a
-case of an expression switch a value of type error, which asserts nothing. A third value goes to an interface the command
+case of an expression switch a value of type error, which asserts nothing. The
+dependency hands the value on to the package it imports, which asserts an unexported
+interface of its own on it. A third value goes to an interface the command
 declares, which nothing outside the program holds. The dependency is a module the
 command requires and replaces with a directory of its own, so the archive loads with
 no network access.

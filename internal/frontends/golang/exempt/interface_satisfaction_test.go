@@ -462,9 +462,11 @@ func TestInterfaceSatisfactionHoldsWhatAnAssertionReachesFromATestFileOutsideAPr
 
 // A value converted to an interface a package outside the program declares is held
 // by that package, which keeps the methods of every interface a type assertion or a
-// type switch case of its source names, whichever package declares it. A case of an
-// expression switch asserts nothing. A value converted to the program's own
-// interface keeps what that interface requires and nothing more.
+// type switch case of its source names, whichever package declares it, and the
+// methods of error and of every interface another package outside the program declares
+// and asserts, since the value may be handed on. A case of an expression switch
+// asserts nothing. A value converted to the program's own interface, which nothing
+// outside takes, keeps what that interface requires and nothing more.
 func TestInterfaceSatisfactionRetainsWhatAnOutsideHolderCanAssert(t *testing.T) {
 	t.Parallel()
 	refs := retainedRefs(t, analysisOf(t, "interface-satisfaction-outside.txtar", Options{}), vocab.InterfaceSatisfaction)
@@ -475,8 +477,8 @@ func TestInterfaceSatisfactionRetainsWhatAnOutsideHolderCanAssert(t *testing.T) 
 		want     []string
 	}{
 		{desc: "converted by pointer", typeName: "recorder", want: qualify("example.com/assert", "recorder",
-			"Accept", "Close", "Flush", "Reset", "SetDeadline", "Stop", "Write")},
-		{desc: "converted by value", typeName: "stamp", want: qualify("example.com/assert", "stamp", "Flush", "Write")},
+			"Accept", "Close", "Error", "Flush", "Label", "Reset", "SetDeadline", "Stop", "Write")},
+		{desc: "converted by value", typeName: "stamp", want: qualify("example.com/assert", "stamp", "Write")},
 		{desc: "converted to the program's own interface", typeName: "quiet", want: qualify("example.com/assert", "quiet", "Write")},
 	} {
 		t.Run(test.typeName, func(t *testing.T) {
@@ -586,6 +588,45 @@ func TestInterfaceSatisfactionRetainsWhatAnOutsideCalleesPackageAsserts(t *testi
 	}
 }
 
+// A value the program keeps in an interface reaches every package that takes a value
+// of that interface, through a parameter of the program's own functions, a field, an
+// element of a container or a type parameter, and what fmt.Errorf wraps is an error.
+// It keeps what those packages assert and, where one of them prints what it is given,
+// the formatting and logging methods too, as an error does. A value nothing outside
+// takes, one that never becomes an interface value, and a method only a pointer has
+// where a value is converted keep nothing.
+func TestInterfaceSatisfactionRetainsWhatAValueTheProgramKeepsIsAskedForLater(t *testing.T) {
+	t.Parallel()
+	const archive = "interface-satisfaction-kept-values.txtar"
+	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.InterfaceSatisfaction)
+
+	for typeName, want := range map[string][]string{
+		"shown":       {"String"},
+		"element":     {"String"},
+		"sent":        {"String"},
+		"called":      {"String"},
+		"stored":      {"String"},
+		"logged":      {"Error", "Format", "LogValue"},
+		"panicked":    {"String"},
+		"money":       {"Value"},
+		"cents":       {"Scan"},
+		"body":        {"Close", "Read"},
+		"wrapped":     {"Error", "ExitCode"},
+		"boxed":       {"String"},
+		"generic":     {"LogValue"},
+		"inner":       {"String"},
+		"kept":        {"do"},
+		"unconverted": nil,
+		"pointed":     nil,
+	} {
+		t.Run(typeName, func(t *testing.T) {
+			if got := membersOf(refs, typeName); !slices.Equal(got, qualify("example.com/kept", typeName, want...)) {
+				t.Errorf("InterfaceSatisfactionDetector(%s) retained, for %s,\ngot  %v\nwant %v", archive, typeName, got, want)
+			}
+		})
+	}
+}
+
 func TestUncalledMethodsWithdrawOnlyTheRetentionsThroughAProductionMethodNothingSelects(t *testing.T) {
 	t.Parallel()
 	const (
@@ -637,7 +678,7 @@ func TestOutsideMethodsReadTheConvertedTypesOwnReading(t *testing.T) {
 	}
 	var names []string
 	for _, method := range newOutsideAssertions(in).methods(types.NewPointer(recorder), foreign) {
-		names = append(names, method.Name())
+		names = append(names, method.method.Name())
 	}
 	if !slices.Contains(names, "SetWriteDeadline") {
 		t.Errorf("methods(*Recorder, another load's net/http) = %v, want SetWriteDeadline among them", names)

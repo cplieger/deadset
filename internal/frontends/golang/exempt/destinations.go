@@ -140,6 +140,13 @@ func namedDestination(path string) bool {
 	return named
 }
 
+// standardLibrary reports whether path is one of the standard library's, whose first
+// element holds no dot (https://go.dev/ref/mod#module-path).
+func standardLibrary(path string) bool {
+	first, _, _ := strings.Cut(path, "/")
+	return !strings.Contains(first, ".")
+}
+
 // templateEngine reports whether one package is a template engine.
 func templateEngine(path string) bool {
 	return destinations[path].executions != nil

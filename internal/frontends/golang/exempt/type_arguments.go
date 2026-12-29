@@ -6,76 +6,8 @@ import (
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"golang.org/x/tools/go/packages"
 )
-
-// bindings is every type but a type parameter that a type parameter t holds stands
-// for in an instantiation the program holds, through the type parameters of
-// other generic declarations it is passed on to as a type argument.
-func bindings(in *facts.Instantiations, t types.Type) []types.Type {
-	var found []types.Type
-	seen := make(map[inventory.Offset]bool)
-	var expand func(types.Type)
-	expand = func(t types.Type) {
-		for _, param := range typeParamsIn(t) {
-			key := in.Declared(param)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			for _, arg := range in.Args(key) {
-				// A type built from a type parameter has members of its own.
-				if _, bare := types.Unalias(arg).(*types.TypeParam); !bare {
-					found = append(found, arg)
-				}
-				expand(arg)
-			}
-		}
-	}
-	expand(t)
-	return found
-}
-
-// typeParamsIn is every type parameter one type is built from: itself, or one under
-// a pointer, a slice, an array, a map, a channel, a type argument or a field of a
-// struct type with no name.
-func typeParamsIn(t types.Type) []*types.TypeParam {
-	var found []*types.TypeParam
-	seen := make(map[types.Type]bool)
-	stack := []types.Type{t}
-	for len(stack) > 0 {
-		cur := types.Unalias(stack[len(stack)-1])
-		stack = stack[:len(stack)-1]
-		if cur == nil || seen[cur] {
-			continue
-		}
-		seen[cur] = true
-		switch u := cur.(type) {
-		case *types.TypeParam:
-			found = append(found, u)
-		case *types.Named:
-			for arg := range u.TypeArgs().Types() {
-				stack = append(stack, arg)
-			}
-		case *types.Pointer:
-			stack = append(stack, u.Elem())
-		case *types.Slice:
-			stack = append(stack, u.Elem())
-		case *types.Array:
-			stack = append(stack, u.Elem())
-		case *types.Chan:
-			stack = append(stack, u.Elem())
-		case *types.Map:
-			stack = append(stack, u.Key(), u.Elem())
-		case *types.Struct:
-			for field := range u.Fields() {
-				stack = append(stack, field.Type())
-			}
-		}
-	}
-	return found
-}
 
 // typeArgumentArrival is what the type arguments of one instantiation carry: every
 // one of a generic that reaches a destination by its declaration alone, a generic
@@ -105,13 +37,13 @@ func (f *encodingFlow) madeOutside(info *types.Info, id *ast.Ident) (arrival, bo
 	sig := fn.Signature()
 	passed := make(map[*types.TypeParam]bool)
 	for param := range sig.Params().Variables() {
-		for _, tp := range typeParamsIn(param.Type()) {
+		for _, tp := range facts.TypeParamsIn(param.Type()) {
 			passed[tp] = true
 		}
 	}
 	made := make(map[*types.TypeParam]bool)
 	for result := range sig.Results().Variables() {
-		for _, tp := range typeParamsIn(result.Type()) {
+		for _, tp := range facts.TypeParamsIn(result.Type()) {
 			made[tp] = !passed[tp]
 		}
 	}

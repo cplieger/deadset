@@ -1015,7 +1015,7 @@ func (p *referencePass) readConversions(d ast.Decl) {
 	switch d := d.(type) {
 	case *ast.FuncDecl:
 		if id, ok := p.owner(d.Name.Pos()); ok {
-			p.readRequired(conversionsIn(p.info, d), func(token.Pos) inventory.SymbolID { return id })
+			p.readRequired(conversionsIn(p.info, p.instances, d), func(token.Pos) inventory.SymbolID { return id })
 		}
 	case *ast.GenDecl:
 		for _, spec := range d.Specs {
@@ -1040,7 +1040,7 @@ func (p *referencePass) readRequiredIn(s *ast.ValueSpec) {
 	if len(ids) == 0 {
 		return
 	}
-	p.readRequired(conversionsIn(p.info, s), func(site token.Pos) inventory.SymbolID {
+	p.readRequired(conversionsIn(p.info, p.instances, s), func(site token.Pos) inventory.SymbolID {
 		if len(ids) == len(s.Values) {
 			for i, v := range s.Values {
 				if v.Pos() <= site && site < v.End() {

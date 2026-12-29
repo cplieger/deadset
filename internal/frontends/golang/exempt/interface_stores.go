@@ -238,7 +238,7 @@ func (s *storedTypes) returnedBy(info *types.Info, fn *types.Func, arg ast.Expr,
 	for i := range sig.Results().Len() {
 		switch t := sig.Results().At(i).Type(); {
 		case types.Identical(t, types.Universe.Lookup("error").Type()):
-		case !every && len(typeParamsIn(t)) > 0: // a type argument's ([encodingFlow.encodedOutside])
+		case !every && len(facts.TypeParamsIn(t)) > 0: // a type argument's ([encodingFlow.encodedOutside])
 		case every && !types.IsInterface(t):
 			found = append(found, t)
 		case !holdsInterface(t):
@@ -346,7 +346,7 @@ func (s *storedTypes) reaching(n storeNode) []types.Type {
 // withBindings appends t and the type arguments its type parameters are
 // instantiated with to found, each type keys does not yet hold.
 func (s *storedTypes) withBindings(found []types.Type, keys map[string]bool, t types.Type) []types.Type {
-	for _, bound := range append([]types.Type{t}, bindings(s.typeArgs, t)...) {
+	for _, bound := range append([]types.Type{t}, s.typeArgs.Bindings(t)...) {
 		if key := resolve.Spell(bound, nil); !keys[key] {
 			keys[key] = true
 			found = append(found, bound)

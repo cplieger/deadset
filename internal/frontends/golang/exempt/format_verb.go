@@ -348,26 +348,32 @@ func (f *formatFlow) call(info *types.Info, call *ast.CallExpr, fn *types.Func, 
 	}
 	operands := call.Args[sig.operands:]
 	for _, op := range stringOperandsOf(info, call, sig, len(operands)) {
-		at := info.TypeOf(operands[op.at])
-		if at == nil {
-			continue
-		}
-		if err := f.retain(at, operands[op.at].Pos(), "formatted by "+fn.FullName()+op.under); err != nil {
-			return err
+		for _, at := range f.operandTypes(info, operands[op.at]) {
+			if err := f.retain(at, operands[op.at].Pos(), "formatted by "+fn.FullName()+op.under); err != nil {
+				return err
+			}
 		}
 	}
 	for _, op := range printedOperandsOf(info, call, sig, len(operands)) {
-		at := info.TypeOf(operands[op.at])
-		if at == nil {
-			continue
-		}
 		site, err := f.kept.site(operands[op.at].Pos())
 		if err != nil {
 			return err
 		}
-		recordPrinted(f.kept, at, &site, "formatted by "+fn.FullName()+op.under, false, op)
+		for _, at := range f.operandTypes(info, operands[op.at]) {
+			recordPrinted(f.kept, at, &site, "formatted by "+fn.FullName()+op.under, false, op)
+		}
 	}
 	return nil
+}
+
+// operandTypes is the type of one operand, and each type argument the program gives a
+// type parameter it is built from.
+func (f *formatFlow) operandTypes(info *types.Info, operand ast.Expr) []types.Type {
+	t := info.TypeOf(operand)
+	if t == nil {
+		return nil
+	}
+	return append([]types.Type{t}, f.kept.in.Facts.Instantiations().Bindings(t)...)
 }
 
 // printedOperandsOf returns the operands one call prints, each with whether a verb
