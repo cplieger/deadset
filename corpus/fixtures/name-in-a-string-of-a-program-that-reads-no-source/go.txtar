@@ -64,3 +64,10 @@ func main() {
 		println(file.Scope.Lookup(name) != nil)
 	}
 }
+-- target/main_test.go --
+package main
+
+import "testing"
+
+// TestSmoke makes the go command build a test program, which links go/ast.
+func TestSmoke(t *testing.T) { t.Log("spelled") }

@@ -6,6 +6,7 @@ import (
 	"go/types"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
@@ -67,12 +68,14 @@ func (in *pass) packageLevel(symbol *inventory.Symbol) bool {
 }
 
 // readsSource is the packages through which a program finds a declaration by its bare
-// name: go/ast, which whatever reads Go source imports, and plugin.
-var readsSource = map[string]bool{"go/ast": true, "plugin": true}
+// name: go/ast and go/scanner, one of which whatever reads Go source imports, and
+// plugin.
+var readsSource = map[string]bool{"go/ast": true, "go/scanner": true, "plugin": true}
 
-// sourceReaders is the import path of every package a production package of the target
+// sourceReaders is the directory of every package a production package of the target
 // links, itself among them, where it links one of [readsSource] too: a name a string of
-// such a package holds may reach the code that looks declarations up.
+// such a package holds may reach the code that looks declarations up. A test program
+// links go/ast through testing, which no production code does.
 func sourceReaders(pkgs []*packages.Package) map[string]bool {
 	reads := make(map[*packages.Package]bool)
 	packages.Visit(pkgs, nil, func(p *packages.Package) {
@@ -81,10 +84,12 @@ func sourceReaders(pkgs []*packages.Package) map[string]bool {
 			reads[p] = reads[p] || reads[imported]
 		}
 	})
-	readers := slices.DeleteFunc(slices.Clone(pkgs), func(p *packages.Package) bool { return p.ForTest != "" || !reads[p] })
+	readers := slices.DeleteFunc(slices.Clone(pkgs), func(p *packages.Package) bool {
+		return p.ForTest != "" || strings.HasSuffix(p.ID, ".test") || !reads[p]
+	})
 	linked := make(map[string]bool)
 	packages.Visit(readers, func(p *packages.Package) bool {
-		linked[p.PkgPath] = true
+		linked[p.Dir] = true
 		return true
 	}, nil)
 	return linked
@@ -104,7 +109,7 @@ func readLiterals(files []typedFile, linked map[string]bool, literals map[string
 		rs := typed.one.Resolve
 		for _, decl := range typed.file.Decls {
 			keepConstTypes(decl, typed.pkg.TypesInfo, rs, constTypes)
-			if !linked[typed.pkg.PkgPath] {
+			if !linked[typed.pkg.Dir] {
 				continue
 			}
 			for _, node := range declarationNodes(decl) {
