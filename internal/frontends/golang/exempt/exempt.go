@@ -239,8 +239,10 @@ type Program struct {
 	// published is [publishedConversions]' sites.
 	published []facts.Conversion
 
-	// interfaces follows the values of the program from one interface type to another.
+	// interfaces follows the values of the program from one interface type to another,
+	// and stored from one place to another ([Program.stores]).
 	interfaces *interfaceFlow
+	stored     *storedTypes
 
 	// outside is [facts.Index.Outside].
 	outside []*types.Package

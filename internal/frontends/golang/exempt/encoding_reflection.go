@@ -1,6 +1,7 @@
 package exempt
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -304,10 +305,8 @@ func (f *encodingFlow) solve() error {
 		arrivals[i].types = f.bound(arrivals[i].types)
 	}
 	f.index(arrivals)
-	for i := range arrivals {
-		if err := f.retain(&arrivals[i]); err != nil {
-			return err
-		}
+	if err := f.retainAll(arrivals); err != nil {
+		return err
 	}
 	for i := range f.graph.assertions {
 		if err := f.fieldAssertion(&f.graph.assertions[i]); err != nil {
@@ -959,17 +958,65 @@ func (f *encodingFlow) returnedValues(info *types.Info, fn *types.Func, ret *ast
 	}
 }
 
+// retainAll retains what every arrival reaches, the earliest site first, and what one
+// destination reads of one type once: [Compute] keeps the first site of each fact, for
+// the program's code and for a test's.
+func (f *encodingFlow) retainAll(arrivals []arrival) error {
+	type sited struct {
+		*arrival
+		site evidence
+	}
+	ordered := make([]sited, 0, len(arrivals))
+	for i := range arrivals {
+		if len(arrivals[i].types) == 0 {
+			continue
+		}
+		site, err := f.kept.site(arrivals[i].at)
+		if err != nil {
+			return err
+		}
+		ordered = append(ordered, sited{arrival: &arrivals[i], site: site})
+	}
+	slices.SortStableFunc(ordered, func(a, b sited) int {
+		return bySite(&Exemption{Consumer: a.site.consumer, File: a.site.file, Site: a.site.at}, &Exemption{Consumer: b.site.consumer, File: b.site.file, Site: b.site.at})
+	})
+	done := make(map[string]map[types.Type]bool)
+	for i := range ordered {
+		a := &ordered[i]
+		if a.d.named == nil {
+			key := a.d.key() + fmt.Sprint(a.site.consumer, a.site.build, a.site.testCode())
+			if done[key] == nil {
+				done[key] = make(map[types.Type]bool)
+			}
+			a.types = slices.DeleteFunc(slices.Clone(a.types), func(t types.Type) bool { return done[key][t] })
+			for _, t := range a.types {
+				done[key][t] = true
+			}
+		}
+		f.retain(a.arrival, &a.site)
+	}
+	return nil
+}
+
+// key is what one destination reads and how it is named, the names of a template aside.
+func (d *destination) key() string {
+	read := d.reach
+	read.outside, read.contained = nil, nil
+	var key strings.Builder
+	fmt.Fprintf(&key, "%s\x00%t%+v", d.detail, d.pointers, read)
+	for _, pkgs := range [][]*types.Package{d.reach.outside, d.reach.contained} {
+		key.WriteByte(0)
+		for _, pkg := range pkgs {
+			key.WriteString(pkg.Path() + "\x00")
+		}
+	}
+	return key.String()
+}
+
 // retain records what every defined type a destination walking each type one
 // arrival carries reads keeps, and the fields of each struct type with no name the
 // arrival's type is composed of, which are symbols of the type that holds it.
-func (f *encodingFlow) retain(a *arrival) error {
-	if len(a.types) == 0 {
-		return nil
-	}
-	site, err := f.kept.site(a.at)
-	if err != nil {
-		return err
-	}
+func (f *encodingFlow) retain(a *arrival, site *evidence) {
 	d := &a.d
 	for _, one := range a.types {
 		reached, encoded := f.walked[one], map[string]bool(nil)
@@ -982,17 +1029,16 @@ func (f *encodingFlow) retain(a *arrival) error {
 		} else {
 			_, unnamed := typesReached(one)
 			for _, st := range unnamed {
-				f.fields(st, &site, d)
+				f.fields(st, site, d)
 			}
 		}
 		if d.reach.results {
 			reached = f.calledResults(slices.Clone(reached), d)
 		}
 		for _, named := range reached {
-			f.members(named, &site, d, encoded[resolve.Spell(named, nil)])
+			f.members(named, site, d, encoded[resolve.Spell(named, nil)])
 		}
 	}
-	return nil
 }
 
 // members records what one destination reads of one defined type: the methods it

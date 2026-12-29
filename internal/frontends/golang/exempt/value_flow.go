@@ -110,7 +110,7 @@ type fieldWrites struct {
 func (f *encodingFlow) readFlow() {
 	in := f.kept.in
 	f.graph = flowGraph{
-		stored: newStoredTypes(in, f.edge.sites, f.own),
+		stored: in.stores(),
 		writes: fieldWrites{
 			assigned:   make(map[token.Position]bool),
 			every:      make(map[token.Position]bool),
@@ -126,7 +126,6 @@ func (f *encodingFlow) readFlow() {
 			f.readFile(p.TypesInfo, file)
 		}
 	}
-	f.graph.stored.link(in)
 }
 
 // readInstances reads the type arguments of one package's instantiations, in
@@ -153,7 +152,6 @@ func (f *encodingFlow) readFile(info *types.Info, file *ast.File) {
 		enclosing := enclosingFunc(info, decl)
 		r := &declarationReader{
 			flow: f, info: info, decl: decl, enclosing: enclosing, dir: filepath.Dir(name), test: test,
-			store: &storeWalk{storedTypes: f.graph.stored, info: info, fn: enclosing},
 		}
 		r.returns, r.answered = f.returnDestination(decl, enclosing)
 		ast.PreorderStack(decl, nil, r.visit)
@@ -166,7 +164,6 @@ type declarationReader struct {
 	info      *types.Info
 	decl      ast.Decl
 	enclosing *types.Func // the function decl declares, nil for any other declaration
-	store     *storeWalk
 	dir       string
 	returns   destination // what reads the values the method returns, where answered
 	answered  bool
@@ -177,7 +174,6 @@ type declarationReader struct {
 func (r *declarationReader) visit(n ast.Node, stack []ast.Node) bool {
 	f := r.flow
 	inLiteral := slices.ContainsFunc(stack, isFuncLit)
-	r.store.visit(n, stack)
 	f.graph.writes.read(f.edge.sites, r.info, n, r.test)
 	switch n := n.(type) {
 	case *ast.CallExpr:

@@ -55,6 +55,8 @@ type storedTypes struct {
 	// have filled.
 	outside map[storeNode]bool
 
+	printed map[printedOperand][]*types.Var // [printedFields]'s answers
+
 	// abstract is every interface method a call takes a result of.
 	abstract map[*types.Func]bool
 
@@ -87,7 +89,7 @@ type storeWalk struct {
 	fn   *types.Func
 }
 
-// newStoredTypes starts the stores of one program, which the flow graph's walk reads
+// newStoredTypes starts the stores of one program, which [Program.stores] reads
 // ([storeWalk.visit]): a field's value in a composite literal, the right side of an
 // assignment or a declaration, an element of a composite literal of a slice, array or
 // map type, an argument of append onto it, the right side of an assignment to an
@@ -106,6 +108,7 @@ func newStoredTypes(in *Program, sites *declarationSites, own map[string]bool) *
 		called:     make(map[*ast.Ident]bool),
 		valued:     make(map[*types.Func]bool),
 		outside:    make(map[storeNode]bool),
+		printed:    make(map[printedOperand][]*types.Var),
 		abstract:   make(map[*types.Func]bool),
 
 		literalParams: make(map[*types.Var]storeNode),
@@ -115,6 +118,28 @@ func newStoredTypes(in *Program, sites *declarationSites, own map[string]bool) *
 		handleFrom: make(map[storeNode][]storeNode),
 		handled:    make(map[storeNode]heldHandles),
 	}
+}
+
+// stores is the store graph of the program, read on first use: each package in order
+// and each declaration in source order.
+func (in *Program) stores() *storedTypes {
+	if in.stored != nil {
+		return in.stored
+	}
+	in.stored = newStoredTypes(in, newDeclarationSites(in.Result.Fset), programPaths(in))
+	for _, p := range in.Facts.Program() {
+		for _, file := range in.Facts.Files(p) {
+			for _, decl := range file.Decls {
+				w := &storeWalk{storedTypes: in.stored, info: p.TypesInfo, fn: enclosingFunc(p.TypesInfo, decl)}
+				ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
+					w.visit(n, stack)
+					return true
+				})
+			}
+		}
+	}
+	in.stored.link(in)
+	return in.stored
 }
 
 // link joins the stores once every declaration is read: the parameters and the results

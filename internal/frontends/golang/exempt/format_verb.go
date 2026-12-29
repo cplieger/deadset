@@ -137,20 +137,30 @@ func (f *formatFlow) walkCalls() error {
 // walkFile records the formatting calls of one source file.
 func (f *formatFlow) walkFile(info *types.Info, file *ast.File) error {
 	var failed error
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok || failed != nil {
-			return failed == nil
-		}
-		callees, _ := f.kept.in.callees(info, call)
-		for _, callee := range callees {
-			if sig, formats := f.printFunction(callee.Fn); formats && failed == nil {
-				failed = f.call(info, call, callee.Fn, sig.shifted(callee.Shift))
+	for _, decl := range file.Decls {
+		enclosing := enclosingFunc(info, decl)
+		ast.Inspect(decl, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || failed != nil {
+				return failed == nil
 			}
-		}
-		return failed == nil
-	})
+			callees, _ := f.kept.in.callees(info, call)
+			for _, callee := range callees {
+				if sig, formats := f.printFunction(callee.Fn); formats && failed == nil {
+					failed = f.call(&printCall{info: info, enclosing: enclosing, CallExpr: call}, callee.Fn, sig.shifted(callee.Shift))
+				}
+			}
+			return failed == nil
+		})
+	}
 	return failed
+}
+
+// printCall is one call that formats its operands, and the function it stands in.
+type printCall struct {
+	*ast.CallExpr
+	info      *types.Info
+	enclosing *types.Func
 }
 
 // printFunction returns where fn carries its format string and its operands, and
@@ -341,39 +351,54 @@ func parametersNamed(info *types.Info, args []ast.Expr, strung map[*types.Var]in
 	return named
 }
 
-// call records the operands of one formatting call that a string verb binds.
-func (f *formatFlow) call(info *types.Info, call *ast.CallExpr, fn *types.Func, sig printSignature) error {
-	if len(call.Args) <= sig.operands {
+// call records the operands of one formatting call that a string verb binds. A call that
+// forwards the operands of the function it stands in records none, since each call of
+// that function records its own ([forwardingWrappers]).
+func (f *formatFlow) call(call *printCall, fn *types.Func, sig printSignature) error {
+	if len(call.Args) <= sig.operands || call.forwards() {
 		return nil
 	}
 	operands := call.Args[sig.operands:]
-	for _, op := range stringOperandsOf(info, call, sig, len(operands)) {
-		for _, at := range f.operandTypes(info, operands[op.at]) {
+	for _, op := range stringOperandsOf(call.info, call.CallExpr, sig, len(operands)) {
+		for _, at := range f.operandTypes(call, operands[op.at]) {
 			if err := f.retain(at, operands[op.at].Pos(), "formatted by "+fn.FullName()+op.under); err != nil {
 				return err
 			}
 		}
 	}
-	for _, op := range printedOperandsOf(info, call, sig, len(operands)) {
+	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, len(operands)) {
 		site, err := f.kept.site(operands[op.at].Pos())
 		if err != nil {
 			return err
 		}
-		for _, at := range f.operandTypes(info, operands[op.at]) {
+		for _, at := range f.operandTypes(call, operands[op.at]) {
 			recordPrinted(f.kept, at, &site, "formatted by "+fn.FullName()+op.under, false, op)
 		}
 	}
 	return nil
 }
 
-// operandTypes is the type of one operand, and each type argument the program gives a
-// type parameter it is built from.
-func (f *formatFlow) operandTypes(info *types.Info, operand ast.Expr) []types.Type {
-	t := info.TypeOf(operand)
+// forwards reports whether the call spreads the variadic parameter of the function it
+// stands in.
+func (c *printCall) forwards() bool {
+	if c.enclosing == nil || !c.enclosing.Signature().Variadic() {
+		return false
+	}
+	params := c.enclosing.Signature().Params()
+	return forwardsOperands(c.info, c.CallExpr, params.At(params.Len()-1))
+}
+
+// operandTypes is the type of one operand, each type argument the program gives a type
+// parameter it is built from, and each type the program stores in the interface values
+// it is or holds ([storedTypes]).
+func (f *formatFlow) operandTypes(call *printCall, operand ast.Expr) []types.Type {
+	t := call.info.TypeOf(operand)
 	if t == nil {
 		return nil
 	}
-	return append([]types.Type{t}, f.kept.in.Facts.Instantiations().Bindings(t)...)
+	stored := f.kept.in.stores()
+	return slices.Concat([]types.Type{t}, f.kept.in.Facts.Instantiations().Bindings(t),
+		stored.value(call.info, call.enclosing, operand), stored.argument(call.info, call.enclosing, operand))
 }
 
 // printedOperandsOf returns the operands one call prints, each with whether a verb
@@ -686,19 +711,14 @@ func printsAs(m *types.Func) bool {
 	}
 }
 
-// recordPrinted records what the formatting machinery reads of one operand of
-// static type t it prints under one verb, where the walk enumerates it
-// ([printedFields]): every field it prints, written or not, and on every type it can
-// call a method on ([formattedTypes]) the Format method, which it calls under every
+// recordPrinted records what the formatting machinery reads of one operand of type t it
+// prints under one verb: every field it prints ([printedFields]), written or not, and on
+// every type it can call a method on ([formattedTypes]) the Format method, which it calls under every
 // verb but %T and %p, GoString where the default verb with the sharp flag may print
 // the operand, and String and Error where str says the caller does not record them
-// itself. An operand the walk does not enumerate records nothing here.
+// itself.
 func recordPrinted(kept *retention, t types.Type, site *evidence, detail string, str bool, op operand) {
-	fields, enumerated := printedFields(t, op.verb, op.sharpV)
-	if !enumerated {
-		return
-	}
-	for _, field := range fields {
+	for _, field := range printedFields(kept.in.stores(), t, op.verb, op.sharpV) {
 		kept.record(field, site, detail)
 	}
 	var names []string
@@ -721,27 +741,34 @@ func recordPrinted(kept *retention, t types.Type, site *evidence, detail string,
 // src/fmt/print.go): a value whose method set holds a method the verb calls
 // (Format, GoString under %#v, Error or String under %v %s %q %x %X) prints none
 // of its fields, no method is called below an unexported field, and only the
-// operand itself is dereferenced. It reports false where a printed value has an
-// interface, type-parameter or reflect.Value type, whose dynamic value t does not
-// give.
-func printedFields(t types.Type, verb rune, sharpV bool) ([]*types.Var, bool) {
-	w := printedWalk{verb: verb, sharpV: sharpV, seen: make(map[string]bool)}
+// operand itself is dereferenced. A field of an interface type prints each type the
+// program stores in it. What a reflect.Value or an interface value the stores do not
+// give holds prints fields the walk does not see.
+func printedFields(stored *storedTypes, t types.Type, verb rune, sharpV bool) []*types.Var {
+	key := printedOperand{t: t, verb: verb, sharpV: sharpV}
+	fields, known := stored.printed[key]
+	if known {
+		return fields
+	}
+	w := printedWalk{stored: stored, verb: verb, sharpV: sharpV, seen: make(map[string]bool)}
 	t = types.Unalias(t)
-	if w.callsMethod(t) {
-		return nil, true
-	}
-	if pointer, isPointer := t.Underlying().(*types.Pointer); isPointer {
-		t = pointer.Elem()
-	}
-	queue := []printedValue{{t: t, methods: true}}
-	for len(queue) > 0 {
-		next, known := w.step(queue[0])
-		if !known {
-			return nil, false
+	if !w.callsMethod(t) {
+		if pointer, isPointer := t.Underlying().(*types.Pointer); isPointer {
+			t = pointer.Elem()
 		}
-		queue = append(queue[1:], next...)
+		for queue := []printedValue{{t: t, methods: true}}; len(queue) > 0; {
+			queue = append(queue[1:], w.step(queue[0])...)
+		}
 	}
-	return w.fields, true
+	stored.printed[key] = w.fields
+	return w.fields
+}
+
+// printedOperand is one question [printedFields] answers.
+type printedOperand struct {
+	t      types.Type
+	verb   rune
+	sharpV bool
 }
 
 // printedValue is one value the formatting machinery prints, by its static type,
@@ -753,49 +780,45 @@ type printedValue struct {
 
 // printedWalk is the state of one [printedFields] walk.
 type printedWalk struct {
+	stored *storedTypes
 	seen   map[string]bool
 	fields []*types.Var
 	verb   rune
 	sharpV bool
 }
 
-// step records the fields one printed value prints and returns the values beneath
-// it the machinery prints, reporting false where the value's type is one whose
-// dynamic value the static type does not give.
-func (w *printedWalk) step(v printedValue) ([]printedValue, bool) {
+// step records the fields one printed value prints and returns the values beneath it
+// the machinery prints.
+func (w *printedWalk) step(v printedValue) []printedValue {
 	t := types.Unalias(v.t)
 	key := resolve.Spell(t, nil)
 	if v.methods {
 		key += "\x00methods"
 	}
 	if w.seen[key] {
-		return nil, true
+		return nil
 	}
 	w.seen[key] = true
-	if isReflectHandle(t) {
-		return nil, false
-	}
-	if _, isInterface := t.Underlying().(*types.Interface); isInterface {
-		return nil, false
-	}
-	if v.methods && w.callsMethod(t) {
-		return nil, true
+	if isReflectHandle(t) || types.IsInterface(t) || v.methods && w.callsMethod(t) {
+		return nil
 	}
 	var next []printedValue
 	switch u := t.Underlying().(type) {
 	case *types.Struct:
 		for field := range u.Fields() {
 			w.fields = append(w.fields, field)
-			next = append(next, printedValue{t: field.Type(), methods: v.methods && field.Exported()})
+			for _, held := range append([]types.Type{field.Type()}, w.stored.of(field)...) {
+				next = append(next, printedValue{t: held, methods: v.methods && field.Exported()})
+			}
 		}
-	case *types.Array:
-		next = append(next, printedValue{t: u.Elem(), methods: v.methods})
-	case *types.Slice:
-		next = append(next, printedValue{t: u.Elem(), methods: v.methods})
 	case *types.Map:
 		next = append(next, printedValue{t: u.Key(), methods: v.methods}, printedValue{t: u.Elem(), methods: v.methods})
+	case *types.Slice:
+		next = append(next, printedValue{t: u.Elem(), methods: v.methods})
+	case *types.Array:
+		next = append(next, printedValue{t: u.Elem(), methods: v.methods})
 	}
-	return next, true
+	return next
 }
 
 // callsMethod reports whether the machinery prints a value of type t through a
