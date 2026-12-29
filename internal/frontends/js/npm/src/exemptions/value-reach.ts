@@ -31,7 +31,6 @@ import { classNames, typesAt } from "../class-members.ts";
 import type { Inventory } from "../inventory.ts";
 import type { ProjectView } from "../session.ts";
 import { canonicalDeclarations } from "../canonical-order.ts";
-import { bytewise } from "../text/compare.ts";
 
 /**
  * The object types whose members the walk reads whatever declares them. A reverse-mapped
@@ -191,6 +190,25 @@ function arrayTargets<Brand>(project: ProjectView<Brand>): ReadonlySet<number> {
 type Mode = "members" | "naming" | "over";
 
 /**
+ * What two types written alike share, but for what is not resolved yet in them: a type
+ * parameter, or a type computed from one. Every other type has a shape of its own, a string
+ * literal and a primitive among them. `open` where something in it is not resolved.
+ */
+interface Shape {
+  readonly id: string;
+  readonly open: boolean;
+}
+
+/** One instantiation of a generic: its name for the walk, and what it is given. */
+interface Instance {
+  readonly generic: string;
+  readonly given: readonly Type[];
+}
+
+/** How deep a shape is read: a mapped type can hold a new one at each step. */
+const SHAPE_DEPTH = 8;
+
+/**
  * The walk over one project's types, against the classes of `held`, the same project's
  * inventory. Where `subclasses`, a class the walk meets brings every class of the target
  * that extends it, since a value of the class's type can be an instance of any of them.
@@ -228,7 +246,7 @@ export function valueReach<Brand>(
   const holds = new Map<number, readonly Type[]>();
   const targets = new Map<number, Type>();
   const generic = new Map<number, ReadonlyMap<string, number | undefined>>();
-  const shapes = new Map<number, string>();
+  const shapes = new Map<number, Shape>();
   const reached = new Map<string, Reached>();
   const holding = new Map<string, Reached>();
   const exact = new Map<string, Reached>();
@@ -519,44 +537,62 @@ export function valueReach<Brand>(
           ((property.flags & CONVERSION_MEMBERS) !== 0 && CONVERSION_NAMES.has(property.name)),
       );
 
-  /**
-   * One type as a text in which what is not resolved yet, a type parameter or a type computed
-   * from one, is `_`: two types of one shape are written alike but for what such a type stands
-   * for. Every other type is itself, a string literal and a primitive among them.
-   */
-  const shapeOf = (type: Type): string => {
+  const interned = new Map<string, Shape>();
+  const intern = (text: string, open: boolean): Shape => {
+    const known = interned.get(text);
+    if (known !== undefined) {
+      return known;
+    }
+    const made = { id: String(interned.size), open };
+    interned.set(text, made);
+    return made;
+  };
+  const composed = (form: string, parts: readonly Shape[]): Shape =>
+    intern(
+      `${form} ${parts.map((part) => part.id).join(" ")}`,
+      parts.some((part) => part.open),
+    );
+
+  /** The shape of one type, itself where it is met again below itself or too deep. */
+  const shapeOf = (type: Type, depth: number): Shape => {
     const known = shapes.get(type.id);
     if (known !== undefined) {
       return known;
     }
-    // A type met again below itself.
-    shapes.set(type.id, "^");
-    const shape = shapeRead(type);
+    const itself = intern(`type ${String(type.id)}`, false);
+    if (depth > SHAPE_DEPTH) {
+      return itself;
+    }
+    shapes.set(type.id, itself);
+    const shape = shapeRead(type, depth);
     shapes.set(type.id, shape);
     return shape;
   };
-  const shapeRead = (type: Type): string => {
+  const shapeRead = (type: Type, depth: number): Shape => {
     if ((type.flags & TypeFlags.Instantiable) !== 0) {
-      return "_";
+      return intern("unresolved", true);
     }
     if (type.isUnionType() || type.isIntersectionType()) {
-      const parts = queries.constituents(type).map(shapeOf).sort(bytewise);
-      return `(${parts.join(type.isUnionType() ? "|" : "&")})`;
+      const parts = queries.constituents(type).map((part) => shapeOf(part, depth + 1));
+      return composed(type.isUnionType() ? "union" : "intersection", parts);
     }
     const instance = instanceOf(type);
     return instance === undefined
-      ? `#${String(type.id)}`
-      : `${instance.generic}<${instance.given.map(shapeOf).join(",")}>`;
+      ? intern(`type ${String(type.id)}`, false)
+      : instanceShape(instance, depth);
   };
+  const instanceShape = (instance: Instance, depth: number): Shape =>
+    composed(
+      instance.generic,
+      instance.given.map((one) => shapeOf(one, depth + 1)),
+    );
 
   /**
    * The generic one type instantiates, with the arguments: a type alias by its symbol, a mapped
-   * type by its own symbol, given by the type whose keys it maps, since a union keeps no alias
+   * type by its own symbol, given by the types it is spelled from, since a union keeps no alias
    * of what it joins, else a class or an interface by its generic type.
    */
-  const instanceOf = (
-    type: Type,
-  ): { readonly generic: string; readonly given: readonly Type[] } | undefined => {
+  const instanceOf = (type: Type): Instance | undefined => {
     const aliased = queries.aliasArgumentsOf(type);
     if (aliased.length > 0) {
       const alias = queries.aliasSymbolOf(type);
@@ -565,11 +601,10 @@ export function valueReach<Brand>(
         : { generic: `alias ${String(alias.id)}`, given: aliased };
     }
     if (type.isMappedType()) {
-      const [keys] = queries.partsOf(type);
       const symbol = queries.symbolOfType(type);
-      return keys === undefined || symbol === undefined
+      return symbol === undefined
         ? undefined
-        : { generic: `mapped ${String(symbol.id)}`, given: [keys] };
+        : { generic: `mapped ${String(symbol.id)}`, given: queries.partsOf(type) };
     }
     const target = type.isObjectType() ? targetOf(type) : type;
     const given = target.id === type.id ? [] : queries.typeArguments(type);
@@ -706,13 +741,13 @@ export function valueReach<Brand>(
       // instance of the shape says no more than its arguments, and a recursive generic makes
       // one afresh at each step.
       const instance = next.isObjectType() && isList(next) ? undefined : instanceOf(next);
-      const shape = instance === undefined ? "" : shapeOf(next);
-      if (instance !== undefined && shape.includes("_")) {
-        if (opened.has(shape)) {
+      const shape = instance === undefined ? undefined : instanceShape(instance, 0);
+      if (instance !== undefined && shape?.open === true) {
+        if (opened.has(shape.id)) {
           pending.push(...instance.given);
           continue;
         }
-        opened.add(shape);
+        opened.add(shape.id);
       }
       if (next.isObjectType() && (next.objectFlags & ObjectFlags.Reference) !== 0) {
         const target = targetOf(next).id;

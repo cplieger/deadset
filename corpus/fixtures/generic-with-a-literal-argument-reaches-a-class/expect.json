@@ -1,6 +1,6 @@
 {
   "name": "generic-with-a-literal-argument-reaches-a-class",
-  "description": "An interface instantiated twice, with its default argument and with another string literal, holds a class only under the second: an indexed access by the argument picks it. What a serializer calls on that class is in use, so each instantiation is read, not the first alone.",
+  "description": "A serializer reaches a class only through the second of two types written alike: an interface with another string literal, which an indexed access reads, an alias of a conditional type not resolved yet, and an interface given a mapped type with another value. What it calls on that class is in use, so each of the two is read, not the first alone.",
   "languages": [
     "ts"
   ],
@@ -13,6 +13,28 @@
     },
     {
       "symbol": "Payload.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "later",
+      "report": "none"
+    },
+    {
+      "symbol": "Later.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "mapped",
+      "report": "none"
+    },
+    {
+      "symbol": "Mapped.toJSON",
       "report": "none",
       "retained_by": [
         "serialization-contract"

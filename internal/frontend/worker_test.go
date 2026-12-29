@@ -135,6 +135,7 @@ func fakeWorker(mode string) int {
 		time.Sleep(time.Minute)
 	case "heap":
 		hello(hostIdentity)
+		_, _ = out.Write([]byte{0, 0, 0, 9, '{'})
 		fmt.Fprintln(os.Stderr, "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory")
 		_ = syscall.Kill(os.Getpid(), syscall.SIGABRT)
 		time.Sleep(time.Minute)
@@ -296,6 +297,8 @@ func TestAWorkerGetsAShareOfTheMachinesMemory(t *testing.T) {
 		"--require=./--max-old-space-size.js": "--require=./--max-old-space-size.js " + heapOption,
 		"--max-old-space-size=4096":           "--max-old-space-size=4096",
 		"--max_old_space_size=4096":           "--max_old_space_size=4096",
+		`"--max-old-space-size=4096"`:         `"--max-old-space-size=4096"`,
+		`-r "./a --max-old-space-size.cjs"`:   `-r "./a --max-old-space-size.cjs" ` + heapOption,
 		"--max-old-space-size-percentage=80":  "--max-old-space-size-percentage=80",
 	} {
 		t.Setenv(nodeOptions, given)

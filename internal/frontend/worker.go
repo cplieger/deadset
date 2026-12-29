@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -148,6 +149,8 @@ func (w *Worker) ended(ctx context.Context, name string, t *transfer, state *os.
 	case waitErr != nil && bytes.Contains(printed, []byte(heapExhausted)):
 		return failure.New(vocab.RunMemoryExhausted, fmt.Sprintf("front end %s (%s) filled the memory its heap may take; run on a machine with more memory, "+
 			"narrow the scope, or set a larger share with NODE_OPTIONS=--max-old-space-size-percentage=75", name, w.Lang))
+	case readErr != nil && state != nil && !state.Exited():
+		return w.failed(name, t.last, printed, fmt.Errorf("%w; %w", readErr, exitOf(state, waitErr)))
 	case readErr != nil:
 		return w.failed(name, t.last, printed, readErr)
 	case t.relayed != nil:
@@ -179,11 +182,15 @@ func (w *Worker) copyPrinted(name string, printed []byte) error {
 // compiler's own process and the host take the rest.
 const heapOption = "--max-old-space-size-percentage=50"
 
+// quoted is a part of a NODE_OPTIONS value whose blanks end no option.
+var quoted = regexp.MustCompile(`"[^"]*"`)
+
 // setsHeap reports whether a NODE_OPTIONS value sets the size of the heap, by
 // either option and with the underscores Node.js reads as dashes.
 func setsHeap(value string) bool {
+	value = quoted.ReplaceAllStringFunc(value, func(part string) string { return strings.ReplaceAll(strings.Trim(part, `"`), " ", "") })
 	return slices.ContainsFunc(strings.Fields(strings.ReplaceAll(value, "_", "-")), func(option string) bool {
-		return strings.HasPrefix(strings.TrimLeft(option, `"`), "--max-old-space-size")
+		return strings.HasPrefix(option, "--max-old-space-size")
 	})
 }
 
