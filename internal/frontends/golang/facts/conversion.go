@@ -2,8 +2,10 @@ package facts
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -323,13 +325,17 @@ func elementTypes(t types.Type) []types.Type {
 	return slices.DeleteFunc(held, func(t types.Type) bool { return interfaceOf(t) == nil })
 }
 
+// wrapVerb is the verb by which fmt.Errorf wraps an operand, with its flags, width and
+// argument index.
+var wrapVerb = regexp.MustCompile(`%[-+# 0-9.*\[\]]*w`)
+
 // wrapped records each operand of a call of fmt.Errorf that %w may wrap as converted
 // to error, which fmt does by a type assertion.
 func (s *conversionScan) wrapped(c *ast.CallExpr) {
 	if s.callee == nil || s.callee.Path() != "fmt" || calleeName(c.Fun).Name != "Errorf" || len(c.Args) < 2 {
 		return
 	}
-	if format := s.info.Types[c.Args[0]].Value; format != nil && !strings.Contains(format.String(), "w") {
+	if format := s.info.Types[c.Args[0]].Value; format != nil && !wrapVerb.MatchString(constant.StringVal(format)) {
 		return
 	}
 	errorType := types.Universe.Lookup("error").Type()

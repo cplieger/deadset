@@ -1,0 +1,70 @@
+{
+  "name": "interface-value-the-program-passes-on",
+  "description": "A program often takes a value as an interface value of its own before it hands it to another package. The value then keeps what that package calls on it: a function with a parameter of type any that calls fmt.Println keeps String, one with a type parameter does so too, an error keeps the LogValue method log/slog asserts, a variadic function that passes its arguments to a statement of database/sql keeps Value, and an operand fmt.Errorf wraps with %w is an error, so errors.As with an interface of the program reaches its ExitCode method. A String method stays reported where the value goes only to an interface nothing outside the program takes, and where the program passes the value on and only a pointer to it has the method.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "ShownString",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "GenericString",
+      "report": "none",
+      "retained_by": [
+        "format-verb-contract"
+      ]
+    },
+    {
+      "symbol": "LoggedValue",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "MoneyValue",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "StatusExitCode",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "KeptString",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "PointedString",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "ShownString",
+      "dead": "KeptString",
+      "reason": {
+        "exemption": "interface-satisfaction"
+      }
+    }
+  ]
+}
