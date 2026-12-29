@@ -384,10 +384,26 @@ func (l *loader) nested(r *Result, m *discoveredModule) error {
 	default:
 		return fmt.Errorf("load %s: %s: %w", l.c.ID, name, err)
 	}
-	if module := mainModule(pkgs); module != nil {
+	if module := mainModule(pkgs); module != nil && l.importsUnit(pkgs) {
 		r.Nested = append(r.Nested, Consumer{ID: module.Path, Packages: pkgs, Build: ConsumerBuild})
 	}
 	return nil
+}
+
+// importsUnit reports whether one of pkgs imports a package of a unit, at any depth.
+// A module none of whose packages does names nothing of the target, whatever the
+// workspace resolves: it is a dependency, or nothing to the target at all.
+func (l *loader) importsUnit(pkgs []*packages.Package) bool {
+	units := make(map[string]bool, len(l.top.Units))
+	for i := range l.top.Units {
+		units[l.top.Units[i].Path] = true
+	}
+	imports := false
+	packages.Visit(pkgs, func(p *packages.Package) bool {
+		imports = imports || p.Module == nil && units[""] || p.Module != nil && units[p.Module.Path]
+		return !imports
+	}, nil)
+	return imports
 }
 
 // reader loads one workspace reader as a [Result.Nested] consumer through the

@@ -1,0 +1,105 @@
+The workspace the program is in lists a library of its own beside it, which
+keeps what it is given in a reflect handle and prints it. The library imports
+nothing of the program, so it is a dependency as without the workspace, and a
+method only a test calls is reported.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1102 go://example.com/app/internal/store#Store.String certain internal/store/store.go:7"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ },
+ "rows": [
+  "DS1102 go://example.com/app/internal/store#Store.String internal/store/store.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- go.work --
+go 1.27.0
+
+use (
+	./lib
+	./target
+)
+-- lib/go.mod --
+module example.com/lib
+
+go 1.27.0
+-- lib/lib.go --
+package lib
+
+import (
+	"fmt"
+	"reflect"
+)
+
+var kept reflect.Value
+
+func Keep[T any](v T) { kept = reflect.ValueOf(v) }
+
+func Print() { fmt.Println(kept) }
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+
+require example.com/lib v0.0.0
+-- target/main.go --
+package main
+
+import (
+	"example.com/app/internal/store"
+	"example.com/lib"
+)
+
+func main() {
+	lib.Keep(1)
+	lib.Print()
+	println(store.New().Get())
+}
+-- target/internal/store/store.go --
+package store
+
+type Store struct{ n int }
+
+func New() *Store { return &Store{n: 1} }
+
+func (s *Store) String() string { return string(rune('a' + s.n)) }
+
+func (s *Store) Get() int { return s.n }
+-- target/internal/store/store_test.go --
+package store
+
+import "testing"
+
+func TestString(t *testing.T) {
+	if New().String() != "b" {
+		t.Error("another name")
+	}
+}
