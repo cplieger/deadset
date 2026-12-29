@@ -847,7 +847,7 @@ func TestFormatVerbContractAloneRecordsAnOperandOfTheFormattingPackage(t *testin
 // The mechanism text of the class, as the Contract states it for this language. The
 // class implements this text; a pin bump that moves it must be read against the
 // destination table before this literal moves with it.
-const encodingReflectionMechanismSHA256 = "bc552859fae0d4f7374eee0e11d42d88b90eb2dcdf1810abc96cbc0984730ea3"
+const encodingReflectionMechanismSHA256 = "fcfe60bdfc35542171ca2c1d022f676c7d73c1359e4ac3730cd00cae5c838aee"
 
 func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 	t.Parallel()

@@ -226,7 +226,7 @@ const overlayFlag = "-overlay="
 // production copy would keep live what only a test reaches.
 func (l *loader) readers(r *Result) error {
 	for i := range l.top.Nested {
-		if err := l.nested(r, &l.top.Nested[i]); err != nil {
+		if err := l.nested(r, &l.top.Nested[i], false); err != nil {
 			return err
 		}
 	}
@@ -367,9 +367,10 @@ func (l *loader) unit(r *Result, unit *discoveredModule) error {
 }
 
 // nested loads one module below the target that builds against a unit's
-// directory as a [Result.Nested] consumer, dropping it where it does not load. The
+// directory as a [Result.Nested] consumer, dropping it where it does not load, and
+// with importing, reading it so only where it imports a package of a unit. The
 // module is named by its directory relative to the root, which a note may carry.
-func (l *loader) nested(r *Result, m *discoveredModule) error {
+func (l *loader) nested(r *Result, m *discoveredModule, importing bool) error {
 	name := l.top.Rel(m.Dir)
 	if m.Refused != nil {
 		r.Dropped = append(r.Dropped, droppedOf(m, fmt.Errorf("load %s: %s: %w", l.c.ID, name, m.Refused)))
@@ -384,10 +385,26 @@ func (l *loader) nested(r *Result, m *discoveredModule) error {
 	default:
 		return fmt.Errorf("load %s: %s: %w", l.c.ID, name, err)
 	}
-	if module := mainModule(pkgs); module != nil {
+	if module := mainModule(pkgs); module != nil && (!importing || l.importsUnit(pkgs)) {
 		r.Nested = append(r.Nested, Consumer{ID: module.Path, Packages: pkgs, Build: ConsumerBuild})
 	}
 	return nil
+}
+
+// importsUnit reports whether one of pkgs imports a package of a unit, at any depth.
+// A module none of whose packages does names nothing of the target, whatever the
+// workspace resolves: it is a dependency, or nothing to the target at all.
+func (l *loader) importsUnit(pkgs []*packages.Package) bool {
+	units := make(map[string]bool, len(l.top.Units))
+	for i := range l.top.Units {
+		units[l.top.Units[i].Path] = true
+	}
+	imports := false
+	packages.Visit(pkgs, func(p *packages.Package) bool {
+		imports = imports || p.Module == nil && units[""] || p.Module != nil && units[p.Module.Path]
+		return !imports
+	}, nil)
+	return imports
 }
 
 // reader loads one workspace reader as a [Result.Nested] consumer through the
@@ -401,7 +418,7 @@ func (l *loader) reader(r *Result, m *discoveredModule) error {
 		r.Dropped = append(r.Dropped, droppedOf(m, fmt.Errorf("load %s: %s: %w", l.c.ID, l.top.Rel(m.Dir), m.FileErr)))
 		return nil
 	}
-	return l.nested(r, m)
+	return l.nested(r, m, true)
 }
 
 // importedOutside is every package of unit's module outside its packages

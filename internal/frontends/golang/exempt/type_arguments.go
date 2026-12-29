@@ -10,8 +10,8 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// bindings is every type with no type parameter in it that a type parameter t holds
-// stands for in an instantiation the program holds, through the type parameters of
+// bindings is every type but a type parameter that a type parameter t holds stands
+// for in an instantiation the program holds, through the type parameters of
 // other generic declarations it is passed on to as a type argument.
 func bindings(in *facts.Instantiations, t types.Type) []types.Type {
 	var found []types.Type
@@ -25,7 +25,8 @@ func bindings(in *facts.Instantiations, t types.Type) []types.Type {
 			}
 			seen[key] = true
 			for _, arg := range in.Args(key) {
-				if len(typeParamsIn(arg)) == 0 {
+				// A type built from a type parameter has members of its own.
+				if _, bare := types.Unalias(arg).(*types.TypeParam); !bare {
 					found = append(found, arg)
 				}
 				expand(arg)
@@ -84,8 +85,8 @@ func typeParamsIn(t types.Type) []*types.TypeParam {
 // body decodes it, and the generic's package, which can read through reflect the
 // methods by which a type argument satisfies an interface of that package's import
 // closure; and otherwise the ones [encodingFlow.madeOutside] fills.
-func (f *encodingFlow) typeArgumentArrival(info *types.Info, id *ast.Ident, imports map[string][]string) (arrival, bool) {
-	d, reaches := f.typeArgumentDestination(info.Uses[id], imports)
+func (f *encodingFlow) typeArgumentArrival(info *types.Info, id *ast.Ident) (arrival, bool) {
+	d, reaches := f.typeArgumentDestination(info.Uses[id])
 	if !reaches {
 		return f.madeOutside(info, id)
 	}
@@ -126,7 +127,7 @@ func (f *encodingFlow) madeOutside(info *types.Info, id *ast.Ident) (arrival, bo
 
 // typeArgumentDestination is what a type argument of one instantiated generic
 // reaches, and false for a generic that reaches no destination by its declaration.
-func (f *encodingFlow) typeArgumentDestination(object types.Object, imports map[string][]string) (destination, bool) {
+func (f *encodingFlow) typeArgumentDestination(object types.Object) (destination, bool) {
 	if object == nil || object.Pkg() == nil {
 		return destination{}, false
 	}
@@ -142,7 +143,7 @@ func (f *encodingFlow) typeArgumentDestination(object types.Object, imports map[
 	}
 	var decoded reach
 	var decodes bool
-	for _, path := range imports[pkg.Path()] {
+	for _, path := range f.imports[pkg.Path()] {
 		if row := destinations[path]; row.methods&reachDecoding != 0 {
 			decoded = decoded.union(entryPoint(&row, "Decode", f.strict[path]))
 			decodes = true

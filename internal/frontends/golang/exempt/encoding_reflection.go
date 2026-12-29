@@ -252,8 +252,9 @@ func EncodingReflectionDetector(in *Program) ([]Exemption, error) {
 type encodingFlow struct {
 	typeArgs  *facts.Instantiations
 	kept      *retention
-	filled    *retention      // the fields kept only at the class possible ([unwrittenRead])
-	own       map[string]bool // the program's package paths
+	filled    *retention          // the fields kept only at the class possible ([unwrittenRead])
+	own       map[string]bool     // the program's package paths
+	imports   map[string][]string // [sourceImports]
 	edge      *boundary
 	assert    *assertable
 	decode    *decoders
@@ -740,6 +741,10 @@ func (f *encodingFlow) carried(site *argumentSite) arrival {
 			f.ownTypes(info, arg))
 	case decodedArgument:
 		a.types = []types.Type{own}
+	case calledFunction:
+		a.types = stored.returnedBy(info, enclosing, arg, false)
+	case erasedFunction:
+		a.types = slices.Concat(stored.returnedBy(info, enclosing, arg, true), functionResults(stored.held(info, enclosing, arg)))
 	case crossingArgument:
 		a.types = f.ownTypes(info, arg)
 		for _, held := range slices.Concat([]types.Type{own}, stored.held(info, enclosing, arg), stored.argument(info, enclosing, arg)) {

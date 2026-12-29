@@ -18,6 +18,7 @@ var allFacts factSet = 1<<nfacts - 1
 var (
 	factReached   = slices.Index(facts, graph.FactReached)
 	factTest      = slices.Index(facts, graph.FactTest)
+	factEvaluated = slices.Index(facts, graph.FactEvaluated)
 	factTestWhole = slices.Index(facts, graph.FactTestWhole)
 	factUsed      = slices.Index(facts, graph.FactUsed)
 	factHeld      = slices.Index(facts, graph.FactHeld)

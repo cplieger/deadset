@@ -219,6 +219,38 @@ func (s *storedTypes) linkIndirect() {
 	}
 }
 
+// returnedBy is what the function value one argument carries returns at each result that
+// holds interface values, error aside, and with every, the type of each other result. A
+// function literal's own boxed values are the may-read pass's ([MayRead]).
+func (s *storedTypes) returnedBy(info *types.Info, fn *types.Func, arg ast.Expr, every bool) []types.Type {
+	if s == nil {
+		return nil
+	}
+	w := &storeWalk{storedTypes: s, info: info, fn: fn}
+	arg = w.unconverted(arg)
+	sig := signatureOf(info.TypeOf(arg))
+	if sig == nil {
+		return nil
+	}
+	callee, named := resolveObject(info, arg).(*types.Func)
+	_, literal := ast.Unparen(arg).(*ast.FuncLit)
+	var found []types.Type
+	for i := range sig.Results().Len() {
+		switch t := sig.Results().At(i).Type(); {
+		case types.Identical(t, types.Universe.Lookup("error").Type()):
+		case !every && len(typeParamsIn(t)) > 0: // a type argument's ([encodingFlow.encodedOutside])
+		case every && !types.IsInterface(t):
+			found = append(found, t)
+		case !holdsInterface(t):
+		case named:
+			found = append(found, s.reaching(w.result(callee, i))...)
+		case !literal:
+			found = append(found, s.reaching(indirectResult(i, sig.Results().Len()))...)
+		}
+	}
+	return found
+}
+
 // enclosingFunc is the function one declaration declares, and nil for any other.
 func enclosingFunc(info *types.Info, decl ast.Decl) *types.Func {
 	fd, isFunc := decl.(*ast.FuncDecl)

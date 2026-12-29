@@ -1,0 +1,556 @@
+A main package whose types leave through the results of functions it hands to generics of a
+dependency module, beside types those generics hand back.
+
+-- fixture.json --
+{
+  "symbols": {
+    "handled.Greeting": {
+      "file": "target/model.go",
+      "line": 4
+    },
+    "method.Greeting": {
+      "file": "target/model.go",
+      "line": 7
+    },
+    "literal.Greeting": {
+      "file": "target/model.go",
+      "line": 10
+    },
+    "listed.Greeting": {
+      "file": "target/model.go",
+      "line": 13
+    },
+    "made.Greeting": {
+      "file": "target/model.go",
+      "line": 16
+    },
+    "routed.Greeting": {
+      "file": "target/model.go",
+      "line": 19
+    },
+    "erased.Greeting": {
+      "file": "target/model.go",
+      "line": 22
+    },
+    "passed.Greeting": {
+      "file": "target/model.go",
+      "line": 25
+    },
+    "paired.Greeting": {
+      "file": "target/model.go",
+      "line": 28
+    },
+    "helped.Greeting": {
+      "file": "target/model.go",
+      "line": 31
+    },
+    "envelope.Greeting": {
+      "file": "target/model.go",
+      "line": 35
+    },
+    "shown.Greeting": {
+      "file": "target/model.go",
+      "line": 40
+    },
+    "built.Greeting": {
+      "file": "target/model.go",
+      "line": 43
+    },
+    "answered.Greeting": {
+      "file": "target/model.go",
+      "line": 46
+    },
+    "data.Greeting": {
+      "file": "target/model.go",
+      "line": 49
+    },
+    "written.Greeting": {
+      "file": "target/model.go",
+      "line": 52
+    },
+    "boxedUp.Greeting": {
+      "file": "target/model.go",
+      "line": 55
+    },
+    "result.Greeting": {
+      "file": "target/model.go",
+      "line": 58
+    },
+    "modeled.Greeting": {
+      "file": "target/model.go",
+      "line": 61
+    },
+    "kept.Unread": {
+      "file": "target/model.go",
+      "line": 66
+    },
+    "visited.Unread": {
+      "file": "target/model.go",
+      "line": 72
+    },
+    "boxed.Unread": {
+      "file": "target/model.go",
+      "line": 78
+    },
+    "got.Unread": {
+      "file": "target/model.go",
+      "line": 84
+    },
+    "streamed.Unread": {
+      "file": "target/model.go",
+      "line": 90
+    },
+    "watched.Unread": {
+      "file": "target/model.go",
+      "line": 96
+    },
+    "elem.Unread": {
+      "file": "target/model.go",
+      "line": 102
+    },
+    "pointed.Unread": {
+      "file": "target/model.go",
+      "line": 108
+    },
+    "yielded.Unread": {
+      "file": "target/model.go",
+      "line": 114
+    },
+    "product.Unread": {
+      "file": "target/model.go",
+      "line": 118
+    },
+    "plain.Unread": {
+      "file": "target/model.go",
+      "line": 135
+    },
+    "direct.Unread": {
+      "file": "target/model.go",
+      "line": 139
+    },
+    "asked.Ignored": {
+      "file": "target/model.go",
+      "line": 123
+    },
+    "fetched.Ignored": {
+      "file": "target/model.go",
+      "line": 129
+    },
+    "ask": {
+      "file": "target/main.go",
+      "line": 61
+    }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+
+require example.com/lib v0.0.0
+
+replace example.com/lib => ../lib
+-- target/main.go --
+package main
+
+import (
+	"context"
+	"io/fs"
+	"os"
+	"text/template"
+
+	"example.com/lib"
+	"example.com/lib/list"
+)
+
+type in struct{ Name string }
+
+func hello(_ context.Context, i in) (handled, error) { return handled{Greeting: i.Name}, nil }
+
+type server struct{}
+
+func (server) hello(_ context.Context, i in) (method, error) { return method{Greeting: i.Name}, nil }
+
+func all() []listed { return []listed{{Greeting: "hi"}} }
+
+type maker struct{}
+
+func (maker) Make() made { return made{Greeting: "hi"} }
+
+func route() routed { return routed{Greeting: "hi"} }
+
+func erase() any { return erased{Greeting: "hi"} }
+
+func pass() any { return build() }
+
+func build() any { return passed{Greeting: "hi"} }
+
+func pair() (any, error) { return reply() }
+
+func reply() (paired, error) { return paired{Greeting: "hi"}, nil }
+
+func help() helped { return helped{Greeting: "hi"} }
+
+func wrap[T any](v T) { send(func() envelope[T] { return envelope[T]{Greeting: "hi", Item: v} }) }
+
+func send[U any](fn func() U) { lib.All(fn) }
+
+func show() shown { return shown{Greeting: "hi"} }
+
+var page = template.Must(template.New("page").Funcs(template.FuncMap{"show": show, "model": model}).Parse("{{with show}}{{.Greeting}}{{end}}{{with model}}{{.Greeting}}{{end}}"))
+
+func build2() built { return built{Greeting: "hi"} }
+
+func answer(_ context.Context, name string) (answered, error) { return answered{Greeting: name}, nil }
+
+type watcher struct{}
+
+func (watcher) Visit(w watched) { println(w.Name) }
+
+func make1() any { return product{Unread: "u"} }
+
+var makers = map[string]func() any{"one": make1}
+
+func ask(a asked) string { return a.Name }
+
+type logged struct{ base fs.FS }
+
+func (l logged) Open(name string) (fs.File, error) { return l.base.Open(name) }
+
+func open(f func(string) (fs.File, error)) bool {
+	_, err := f("main.go")
+	return err == nil
+}
+
+func box(_ context.Context, name string) (boxedUp, error) { return boxedUp{Greeting: name}, nil }
+
+func fill() (result, error) { return result{Greeting: "hi"}, nil }
+
+func model() any { return modeled{Greeting: "hi"} }
+
+func call() any { return direct{Unread: "hi"} }
+
+func main() {
+	lib.Do(hello)
+	lib.Do(server{}.hello)
+	lib.Do(func(_ context.Context, i in) (literal, error) { return literal{Greeting: i.Name}, nil })
+	lib.All(all)
+	lib.Use(maker{})
+	lib.Route[routed]{Fn: route}.Run()
+	lib.Any(erase)
+	lib.Any(pass)
+	lib.Pair(pair)
+	lib.Helped[helped]{Fn: help}.Run()
+	lib.NewHandler(build2).Serve()
+	lib.Start(answer)
+	lib.Send(&lib.Reply{Data: data{Greeting: "hi"}})
+	var handler any = box
+	lib.Start(handler)
+	var reply lib.Reply
+	var err error
+	reply.Data, err = fill()
+	lib.Send(&reply)
+	println(err == nil)
+	lib.NewWriter[written]().Write(written{Greeting: "hi"})
+	results := make(chan streamed, 1)
+	lib.Stream([]streamed{{Name: "s", Unread: "u"}}, results)
+	println((<-results).Name)
+	lib.Subscribe([]watched{{Name: "w", Unread: "u"}}, watcher{})
+	println(lib.List[elem]{{Name: "e", Unread: "u"}}[0].Name)
+	var p lib.Ptr[pointed] = lib.NewGetter(pointed{Name: "p", Unread: "u"})
+	println(p.Get().Name)
+	for y := range lib.Iterate([]yielded{{Name: "y", Unread: "u"}}) {
+		println(y.Name)
+	}
+	println(makers["one"]() != nil)
+	lib.Exchange[asked, string]{Fn: ask}.Run()
+	var f fetched
+	_ = lib.Fetch(&f)
+	println(f.Name)
+	var fsys fs.FS = logged{base: os.DirFS(".")}
+	println(open(fsys.Open))
+	wrap(1)
+	_ = page.Execute(os.Stdout, nil)
+	println(lib.Alias[boxed]{Value: boxed{Name: "b", Unread: "u"}}.Value.Name)
+	println(lib.Outer[got]{Inner: lib.NewInner(got{Name: "g", Unread: "u"})}.Get().Name)
+	println(lib.Keep(kept{Name: "k", Unread: "u"}).Name)
+	lib.Each([]visited{{Name: "v", Unread: "u"}}, func(v visited) { println(v.Name) })
+	println(list.Len(plain{Name: "p", Unread: "u"}), plain{}.Name)
+	println(call() != nil)
+}
+-- target/model.go --
+package main
+
+// handled is returned by a function handed to a generic of another module.
+type handled struct{ Greeting string }
+
+// method is returned by a method handed to it.
+type method struct{ Greeting string }
+
+// literal is returned by a function literal handed to it.
+type literal struct{ Greeting string }
+
+// listed is the element of what a function handed over in a list returns.
+type listed struct{ Greeting string }
+
+// made is returned by a method another module calls through its generic interface.
+type made struct{ Greeting string }
+
+// routed is returned by a function a generic type of another module holds.
+type routed struct{ Greeting string }
+
+// erased is returned as any by a function handed to another module.
+type erased struct{ Greeting string }
+
+// passed is returned as any by a second function the handed one calls.
+type passed struct{ Greeting string }
+
+// paired is returned beside an error by a second function the handed one calls.
+type paired struct{ Greeting string }
+
+// helped is returned by a function a generic type calls through a private method.
+type helped struct{ Greeting string }
+
+// envelope wraps what a generic of the program hands on.
+type envelope[T any] struct {
+	Greeting string
+	Item     T
+}
+
+// shown is returned by a function a template calls.
+type shown struct{ Greeting string }
+
+// built is returned by a function a constructor of a generic type takes.
+type built struct{ Greeting string }
+
+// answered is returned by a function given to another module as any.
+type answered struct{ Greeting string }
+
+// data is stored in an any field of a struct of another module.
+type data struct{ Greeting string }
+
+// written is handed to a function a generic returns in a struct.
+type written struct{ Greeting string }
+
+// boxedUp is returned by a function given to another module in an any value.
+type boxedUp struct{ Greeting string }
+
+// result is stored in an any field beside an error.
+type result struct{ Greeting string }
+
+// modeled is returned as any by a function a template calls.
+type modeled struct{ Greeting string }
+
+// kept is handed to a generic that hands it back.
+type kept struct {
+	Name   string
+	Unread string
+}
+
+// visited is handed to a function of the program by a generic.
+type visited struct {
+	Name   string
+	Unread string
+}
+
+// boxed is the argument of an alias whose type has an exported field of it.
+type boxed struct {
+	Name   string
+	Unread string
+}
+
+// got is the argument of a type that hands it back through an embedded type.
+type got struct {
+	Name   string
+	Unread string
+}
+
+// streamed is sent back on a channel.
+type streamed struct {
+	Name   string
+	Unread string
+}
+
+// watched is handed to a method of the program through a generic interface.
+type watched struct {
+	Name   string
+	Unread string
+}
+
+// elem is the element of a generic list type.
+type elem struct {
+	Name   string
+	Unread string
+}
+
+// pointed is the argument of an alias of a pointer to a type with a getter.
+type pointed struct {
+	Name   string
+	Unread string
+}
+
+// yielded is handed to a loop of the program by an iterator.
+type yielded struct {
+	Name   string
+	Unread string
+}
+
+// product is returned as any by functions only the program calls.
+type product struct{ Unread string }
+
+// asked is the parameter of a function a generic type holds.
+type asked struct {
+	Name    string
+	Ignored string
+}
+
+// fetched is what a generic decodes into for the program.
+type fetched struct {
+	Name    string
+	Ignored string
+}
+
+// plain is handed to a generic of a package that encodes nothing.
+type plain struct {
+	Name   string
+	Unread string
+}
+
+// direct is returned as any by a function the program calls itself.
+type direct struct{ Unread string }
+-- lib/go.mod --
+module example.com/lib
+
+go 1.27.0
+-- lib/lib.go --
+package lib
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"reflect"
+)
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func Do[In, Out any](fn func(context.Context, In) (Out, error)) {
+	var in In
+	_ = json.NewDecoder(os.Stdin).Decode(&in)
+	out, _ := fn(context.Background(), in)
+	write(out)
+}
+
+func Any(fn func() any) { write(fn()) }
+
+func All[Out any](fns ...func() Out) {
+	for _, fn := range fns {
+		write(fn())
+	}
+}
+
+type Maker[Out any] interface{ Make() Out }
+
+func Use[Out any](m Maker[Out]) { write(m.Make()) }
+
+type Route[Out any] struct{ Fn func() Out }
+
+func (r Route[Out]) Run() { write(r.Fn()) }
+
+func Pair(fn func() (any, error)) {
+	v, _ := fn()
+	write(v)
+}
+
+type Helped[T any] struct{ Fn func() T }
+
+func (h Helped[T]) call() T { return h.Fn() }
+
+func (h Helped[T]) Run() { write(h.call()) }
+
+type Box[U any] struct{ Value U }
+
+type Alias[T any] = Box[T]
+
+type Inner[T any] struct{ v T }
+
+func NewInner[T any](v T) Inner[T] { return Inner[T]{v: v} }
+
+func (i Inner[T]) Get() T { return i.v }
+
+type Outer[T any] struct{ Inner[T] }
+
+type Handler[Out any] struct{ fn func() Out }
+
+func NewHandler[Out any](fn func() Out) *Handler[Out] { return &Handler[Out]{fn: fn} }
+
+func (h *Handler[Out]) Serve() { write(h.fn()) }
+
+func Start(handler any) {
+	out := reflect.ValueOf(handler).Call([]reflect.Value{reflect.ValueOf(context.Background()), reflect.ValueOf("hi")})
+	write(out[0].Interface())
+}
+
+type Writer[T any] struct{ Write func(T) }
+
+func NewWriter[T any]() Writer[T] { return Writer[T]{Write: func(v T) { write(v) }} }
+
+type Reply struct{ Data any }
+
+func Send(r *Reply) { write(r) }
+
+func Stream[T any](in []T, out chan<- T) {
+	for _, one := range in {
+		out <- one
+	}
+}
+
+type Visitor[T any] interface{ Visit(T) }
+
+func Subscribe[T any](in []T, v Visitor[T]) {
+	for _, one := range in {
+		v.Visit(one)
+	}
+}
+
+type List[T any] []T
+
+type Getter[T any] struct{ v T }
+
+func NewGetter[T any](v T) *Getter[T] { return &Getter[T]{v: v} }
+
+func (g *Getter[T]) Get() T { return g.v }
+
+type Ptr[T any] = *Getter[T]
+
+func Iterate[T any](in []T) func(yield func(T) bool) {
+	return func(yield func(T) bool) {
+		for _, one := range in {
+			if !yield(one) {
+				return
+			}
+		}
+	}
+}
+
+type Exchange[In, Out any] struct{ Fn func(In) Out }
+
+func (e Exchange[In, Out]) Run() {
+	var in In
+	_ = json.NewDecoder(os.Stdin).Decode(&in)
+	write(e.Fn(in))
+}
+
+func Fetch[T any](dst *T) error { return json.NewDecoder(os.Stdin).Decode(dst) }
+
+func Keep[T any](v T) T { return v }
+
+func Each[T any](all []T, fn func(T)) {
+	for _, one := range all {
+		fn(one)
+	}
+}
+-- lib/list/list.go --
+package list
+
+func Len[T any](all ...T) int { return len(all) }
