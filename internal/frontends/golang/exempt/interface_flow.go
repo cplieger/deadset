@@ -77,10 +77,10 @@ func (g *interfaceFlow) read(c *facts.Conversion, given map[handover]bool) {
 		return
 	}
 	from := g.key(c.From)
-	switch row := destinationOf(c.Callee); {
+	switch {
 	case !outside:
 		g.onward[from] = withKey(g.onward[from], to)
-	case row.methods == 0 && row.prints == nil:
+	case !followed(c.Callee):
 		holder, _ := g.in.Resolve.Holder(c.Site)
 		if one := (handover{from: from, to: c.Callee.Path(), holder: holder}); !given[one] {
 			given[one] = true

@@ -207,8 +207,7 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 	if types.IsInterface(c.From) || facts.Uninstantiated(c.From) {
 		return nil
 	}
-	taken := in.interfaces.outside(c.Callee)
-	if taken && isEmptyInterface(c.To) && c.Callee != facts.Runtime {
+	if in.interfaces.outside(c.Callee) && isEmptyInterface(c.To) && followed(c.Callee) {
 		return nil // the encoding-reflection and format-verb classes read the call
 	}
 	var found []takenAnswer
@@ -223,7 +222,7 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 	if types.Identical(c.To, errorInterface) || in.Options.PublishedAPI {
 		add(s.outside.anywhere(c.From), token.NoPos)
 	}
-	for _, one := range s.takings(in, c, taken) {
+	for _, one := range s.takings(in, c) {
 		add(s.outside.askedBy(one.pkg, c.From), one.site)
 	}
 	return found
@@ -232,12 +231,12 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 // takings are the packages outside the program that take the value of one site: the
 // interface's own, and the one whose code takes the value there; or where the program
 // keeps the value, each one that takes a value the program holds as that interface.
-func (s *satisfactionScan) takings(in *Program, c *facts.Conversion, taken bool) []taking {
+func (s *satisfactionScan) takings(in *Program, c *facts.Conversion) []taking {
 	var found []taking
 	if pkg, outside := s.outside.of(c.Interface); outside {
 		found = append(found, taking{pkg: pkg})
 	}
-	if taken {
+	if in.interfaces.outside(c.Callee) {
 		return append(found, taking{pkg: c.Callee})
 	}
 	return append(found, in.interfaces.takers(c.Interface)...)
@@ -348,7 +347,7 @@ func (o *outsideAssertions) panicked(t types.Type) []answer {
 }
 
 // anywhere is each method by which a value of t, or a value printing it reaches
-// ([formattedTypes]), implements an interface that a package outside the program
+// ([membersPrinted]), implements an interface that a package outside the program
 // declares and asserts in its own source. Only the source of a package declaring such
 // an interface is read. What an encoder asserts the encoding-reflection class decides.
 func (o *outsideAssertions) anywhere(t types.Type) []answer {
@@ -358,9 +357,10 @@ func (o *outsideAssertions) anywhere(t types.Type) []answer {
 		held, known := o.knownOf[key]
 		if !known {
 			held = o.implemented(key)
-			for _, beneath := range formattedTypes(o.assert.in.stores(), named)[1:] {
-				one, _ := definedType(beneath)
-				held = append(held, o.implemented(heldType{named: one, value: beneath == types.Type(one)})...)
+			for _, beneath := range membersPrinted(o.assert.in.stores(), named, anyVerb, false).called {
+				if one, isNamed := definedType(beneath.t); isNamed && one != named {
+					held = append(held, o.implemented(heldType{named: one, value: types.Unalias(beneath.t) == types.Type(one)})...)
+				}
 			}
 			o.knownOf[key] = held
 		}

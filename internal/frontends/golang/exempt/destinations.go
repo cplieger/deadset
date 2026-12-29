@@ -135,12 +135,12 @@ func readsByTag(outside []*types.Package, tag string) bool {
 	return false
 }
 
-// destinationOf is the row of one package, and an empty one where it has none.
-func destinationOf(pkg *types.Package) destinationRow {
-	if pkg == nil {
-		return destinationRow{}
-	}
-	return destinations[pkg.Path()]
+// followed reports whether the encoding-reflection and format-verb classes follow the
+// values one package outside the program takes: an encoder, a template engine, reflect,
+// or a package that prints.
+func followed(pkg *types.Package) bool {
+	row := destinations[pkg.Path()]
+	return row.methods != 0 || row.prints != nil
 }
 
 // namedDestination reports whether a rule names the destinations of one package.

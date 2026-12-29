@@ -272,9 +272,9 @@ func TestStringOperandsReportsHowFarTheVerbsReachedAndWhetherAnIndexAppeared(t *
 
 // The machinery formats the exported fields of a value at any depth and calls each
 // field type's own method there, through a defined struct type, a struct type with
-// no name, a collection and an embedded field alike. An unexported field is printed
-// without a method call, and an interface-typed field holds a type the walk does
-// not see.
+// no name and a collection alike, and an interface-typed field prints what the program
+// stores in it. An unexported field is printed without a method call, and a value a
+// promoted method prints has nothing beneath it printed.
 func TestFormatVerbContractRetainsTheMethodsOfTheFieldsItFormats(t *testing.T) {
 	t.Parallel()
 	refs := retainedRefs(t, analysisOf(t, "format-verb-fields.txtar", Options{}), vocab.FormatVerbContract)
@@ -292,6 +292,7 @@ func TestFormatVerbContractRetainsTheMethodsOfTheFieldsItFormats(t *testing.T) {
 		{reach: "an embedded field", typeName: "Base", want: qualify("example.com/fields", "Base", "String")},
 		{reach: "an embedded field of an unexported type whose method is promoted", typeName: "local", want: qualify("example.com/fields", "local", "String")},
 		{reach: "an unexported field", typeName: "Hidden", want: nil},
+		{reach: "a field of a value a promoted method prints", typeName: "Quiet", want: nil},
 		{reach: "an interface-typed field", typeName: "Behind", want: []string{"go://example.com/fields#Behind.String"}},
 	} {
 		t.Run(test.typeName, func(t *testing.T) {

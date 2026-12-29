@@ -847,7 +847,7 @@ func TestFormatVerbContractAloneRecordsAnOperandOfTheFormattingPackage(t *testin
 // The mechanism text of the class, as the Contract states it for this language. The
 // class implements this text; a pin bump that moves it must be read against the
 // destination table before this literal moves with it.
-const encodingReflectionMechanismSHA256 = "9abb2e5648d4f2f173747e34dc46e0d81046d9a4e26c19263de15cc9ef7b73cb"
+const encodingReflectionMechanismSHA256 = "820155fa906e4ac98b51464415a067546f1a7786510185562b111884be60173b"
 
 func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 	t.Parallel()
@@ -1534,6 +1534,7 @@ func TestTheStoresFollowAValueThroughEveryPlace(t *testing.T) {
 		"indexed", "switched", "asserted", "spread", "calledBack", "listed", "pointedTo", "named",
 		"ranged", "returned", "bound", "sent", "mapped", "loaded", "inContext", "nested",
 		"converted", "collected", "first", "recovered", "selected", "atomicEntry",
+		"aliased", "added", "cast", "dispatched", "answered", "paired", "keyed",
 	} {
 		if got, want := membersOf(encoded, typeName), qualify("example.com/followed", typeName, "A"); !slices.Equal(got, want) {
 			t.Errorf("EncodingReflectionDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
@@ -1544,7 +1545,14 @@ func TestTheStoresFollowAValueThroughEveryPlace(t *testing.T) {
 			t.Errorf("FormatVerbContractDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
 		}
 	}
-	if got := membersOf(slices.Concat(encoded, printed), "kept"); len(got) != 0 {
-		t.Errorf("the detectors retained %v of the value nothing reads in %s, want nothing", got, archive)
+	for _, typeName := range []string{"kept", "besideAtomic", "beneath"} {
+		if got := membersOf(slices.Concat(encoded, printed), typeName); len(got) != 0 {
+			t.Errorf("the detectors retained %v of %s, a value nothing reads in %s, want nothing", got, typeName, archive)
+		}
+	}
+	for _, one := range retained(t, found, vocab.FormatVerbContract) {
+		if strings.HasSuffix(string(one.ID), "testStored.A") && !strings.HasSuffix(one.Site.Filename, "_test.go") {
+			t.Errorf("FormatVerbContractDetector(%s) retained testStored.A at %v, want it at the test's store", archive, one.Site)
+		}
 	}
 }

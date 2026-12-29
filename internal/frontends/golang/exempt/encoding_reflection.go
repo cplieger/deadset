@@ -301,7 +301,13 @@ type encodingFlow struct {
 func (f *encodingFlow) solve() error {
 	arrivals := make([]arrival, 0, len(f.graph.arguments)+len(f.graph.returns)+len(f.graph.typeArgs))
 	for i := range f.graph.arguments {
-		arrivals = append(arrivals, f.carried(&f.graph.arguments[i]))
+		site := &f.graph.arguments[i]
+		arrivals = append(arrivals, f.carried(site))
+		if site.rule == readArgument || site.rule == crossingArgument {
+			for at, stored := range f.graph.stored.testValues(site.info, site.enclosing, site.arg) {
+				arrivals = append(arrivals, arrival{d: site.d, at: at, types: stored})
+			}
+		}
 	}
 	arrivals = append(append(arrivals, f.graph.returns...), f.graph.typeArgs...)
 	for i := range arrivals {

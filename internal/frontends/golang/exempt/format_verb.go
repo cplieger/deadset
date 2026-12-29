@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -349,35 +348,28 @@ func parametersNamed(info *types.Info, args []ast.Expr, strung map[*types.Var]in
 	return named
 }
 
-// call records the operands of one formatting call that a string verb binds. A call that
-// forwards the operands of the function it stands in records none, since each call of
-// that function records its own ([forwardingWrappers]).
+// call records what one formatting call reads of its operands. A call that forwards the
+// operands of the function it stands in records none, since each call of that function
+// records its own ([forwardingWrappers]).
 func (f *formatFlow) call(call *printCall, fn *types.Func, sig printSignature) {
 	passed := call.passed()
 	if passed <= sig.operands || call.forwards() {
 		return
 	}
-	for _, op := range stringOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
-		f.read(call, sig.operands+op.at, "string", "formatted by "+fn.FullName()+op.under, func(t types.Type, site *evidence, detail string) {
-			for _, one := range formattedTypes(f.kept.in.stores(), t) {
-				keepPrintingMethods(f.kept, one, site, detail, stringMethod, errorMethod)
-			}
-		})
-	}
 	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
-		f.read(call, sig.operands+op.at, fmt.Sprint(op.verb, op.sharpV), "formatted by "+fn.FullName()+op.under, func(t types.Type, site *evidence, detail string) {
-			recordPrinted(f.kept, t, site, detail, false, op)
-		})
+		operands, at := f.operandTypes(call, sig.operands+op.at)
+		detail := "formatted by " + fn.FullName() + op.under
+		one := reading{at: at, types: operands, kind: fmt.Sprint(op.verb, op.sharpV, "\x00", detail), keep: func(t types.Type, site *evidence) {
+			recordPrinted(f.kept, t, site, detail, op)
+		}}
+		f.prints = append(f.prints, one)
+		if len(call.Args) == passed {
+			for stored, types := range f.kept.in.stores().testValues(call.info, call.enclosing, call.Args[sig.operands+op.at]) {
+				one.at, one.types = stored, types
+				f.prints = append(f.prints, one)
+			}
+		}
 	}
-}
-
-// read adds what one formatting call reads of argument i.
-func (f *formatFlow) read(call *printCall, i int, kind, detail string, keep func(types.Type, *evidence, string)) {
-	operands, at := f.operandTypes(call, i)
-	f.prints = append(f.prints, reading{
-		at: at, types: operands, kind: kind + "\x00" + detail,
-		keep: func(t types.Type, site *evidence) { keep(t, site, detail) },
-	})
 }
 
 // passed is how many arguments the call passes: the results of the one call that is its
@@ -471,40 +463,6 @@ func sharpOperands(all []operand) []operand {
 		all[i].verb, all[i].sharpV = anyVerb, true
 	}
 	return all
-}
-
-// stringOperandsOf returns the operands one call binds to a verb valid for a
-// string. A form carrying no format string binds every operand, and so does a
-// call whose format string is not a constant or whose operands arrive as a spread
-// slice, because what the verbs are cannot be read at the site.
-//
-// An operand the verbs never reach is bound as well, under the default verb: the
-// formatting package renders every operand past the last one a verb consumed, and
-// does so unless the format selected an operand by an explicit index.
-func stringOperandsOf(info *types.Info, call *ast.CallExpr, sig printSignature, count int) []operand {
-	if sig.format < 0 {
-		return everyOperand(count, "")
-	}
-	if call.Ellipsis.IsValid() || sig.format >= len(call.Args) {
-		return everyOperand(count, " under every verb it may carry")
-	}
-	format, written := constantString(info, call.Args[sig.format])
-	if !written {
-		return everyOperand(count, " under every verb it may carry")
-	}
-
-	verbs := stringVerbs
-	if sig.wraps {
-		verbs += wrapVerb
-	}
-	scan := stringOperands(format, count, verbs)
-	if scan.reordered {
-		return scan.bound
-	}
-	for at := scan.reached; at < count; at++ {
-		scan.bound = append(scan.bound, operand{at: at, under: " past the format's last verb"})
-	}
-	return scan.bound
 }
 
 // everyOperand binds each of count operands, which is what a call whose verbs
@@ -683,30 +641,6 @@ func constantString(info *types.Info, expr ast.Expr) (string, bool) {
 	return constant.StringVal(value), true
 }
 
-// keepPrintingMethods records each of the named methods in the method set of t, a defined
-// type or a pointer to one, that the formatting machinery calls, in the form it calls
-// it, and for a method t has by promotion the embedded fields the call reads.
-func keepPrintingMethods(kept *retention, t types.Type, site *evidence, detail string, names ...string) {
-	set := types.NewMethodSet(t)
-	method := func(name string) *types.Selection {
-		if sel := set.Lookup(nil, name); sel != nil {
-			if m, isFunc := sel.Obj().(*types.Func); isFunc && printsAs(m) {
-				return sel
-			}
-		}
-		return nil
-	}
-	for _, name := range names {
-		sel := method(name)
-		if sel == nil || name == stringMethod && method(errorMethod) != nil { // fmt asserts error first
-			continue
-		}
-		m, _ := sel.Obj().(*types.Func)
-		kept.record(m.Origin(), site, detail)
-		kept.promoted(t, sel, site, detail)
-	}
-}
-
 // printsAs reports whether m has the signature the formatting machinery calls a
 // method of its name with: String, Error and GoString taking nothing and returning
 // one string, Format taking a fmt.State and a rune and returning nothing.
@@ -729,59 +663,59 @@ func printsAs(m *types.Func) bool {
 }
 
 // recordPrinted records what the formatting machinery reads of one operand of type t it
-// prints under one verb: every field it prints ([printedFields]), written or not, and on
-// every type it can call a method on ([formattedTypes]) the Format method, which it calls under every
-// verb but %T and %p, GoString where the default verb with the sharp flag may print
-// the operand, and String and Error where str says the caller does not record them
-// itself.
-func recordPrinted(kept *retention, t types.Type, site *evidence, detail string, str bool, op operand) {
-	for _, field := range printedFields(kept.in.stores(), t, op.verb, op.sharpV) {
+// prints under one verb: every field it prints, written or not, and every method it
+// prints a value through, with the embedded fields a promoted one is reached by.
+func recordPrinted(kept *retention, t types.Type, site *evidence, detail string, op operand) {
+	read := membersPrinted(kept.in.stores(), t, op.verb, op.sharpV)
+	for _, field := range read.fields {
 		kept.record(field, site, detail)
 	}
-	var names []string
-	if op.verb != 'p' {
-		names = append(names, formatMethod)
-	}
-	if op.sharpV {
-		names = append(names, goStringMethod)
-	}
-	if str {
-		names = append(names, stringMethod, errorMethod)
-	}
-	for _, one := range formattedTypes(kept.in.stores(), t) {
-		keepPrintingMethods(kept, one, site, detail, names...)
+	for _, one := range read.called {
+		sel := types.NewMethodSet(one.t).Lookup(nil, one.name)
+		if m, isFunc := sel.Obj().(*types.Func); isFunc {
+			kept.record(m.Origin(), site, detail)
+			kept.promoted(one.t, sel, site, detail)
+		}
 	}
 }
 
-// printedFields returns every field fmt prints of a value of static type t under
-// one verb, following printArg, handleMethods and printValue (go1.27.3
-// src/fmt/print.go): a value whose method set holds a method the verb calls
-// (Format, GoString under %#v, Error or String under %v %s %q %x %X) prints none
-// of its fields, no method is called below an unexported field, and only the
-// operand itself is dereferenced. A field of an interface type prints each type the
-// program stores in it. What a reflect.Value or an interface value the stores do not
-// give holds prints fields the walk does not see.
-func printedFields(stored *storedTypes, t types.Type, verb rune, sharpV bool) []*types.Var {
+// printedMembers is what fmt reads to print one value: fields, and methods, each on the
+// type of the value it is called on.
+type printedMembers struct {
+	fields []*types.Var
+	called []printingMethod
+}
+
+type printingMethod struct {
+	t    types.Type
+	name string
+}
+
+// membersPrinted returns what fmt reads of a value of static type t under one verb,
+// following printArg, handleMethods and printValue (go1.27.3 src/fmt/print.go): a
+// value whose method set holds a method the verb calls ([printedWalk.handlers]) is
+// printed through it and nothing beneath it is read, no method is called below an
+// unexported field, and only the operand itself is dereferenced. A field of an
+// interface type prints each type the program stores in it. What a reflect.Value or an
+// interface value the stores do not give holds prints members the walk does not see.
+func membersPrinted(stored *storedTypes, t types.Type, verb rune, sharpV bool) *printedMembers {
 	key := printedOperand{t: t, verb: verb, sharpV: sharpV}
-	fields, known := stored.printed[key]
-	if known {
-		return fields
+	if held, known := stored.printed[key]; known {
+		return held
 	}
 	w := printedWalk{stored: stored, verb: verb, sharpV: sharpV, seen: make(map[string]bool)}
-	t = types.Unalias(t)
-	if !w.callsMethod(t) {
-		if pointer, isPointer := t.Underlying().(*types.Pointer); isPointer {
-			t = pointer.Elem()
-		}
-		for queue := []printedValue{{t: t, methods: true}}; len(queue) > 0; {
-			queue = append(queue[1:], w.step(queue[0])...)
-		}
+	queue := w.step(printedValue{t: t, methods: true})
+	if pointer, isPointer := t.Underlying().(*types.Pointer); isPointer && len(w.called) == 0 || isPointer && verb == anyVerb {
+		queue = append(queue, printedValue{t: pointer.Elem(), methods: true})
 	}
-	stored.printed[key] = w.fields
-	return w.fields
+	for ; len(queue) > 0; queue = queue[1:] {
+		queue = append(queue, w.step(queue[0])...)
+	}
+	stored.printed[key] = &w.printedMembers
+	return &w.printedMembers
 }
 
-// printedOperand is one question [printedFields] answers.
+// printedOperand is one question [membersPrinted] answers.
 type printedOperand struct {
 	t      types.Type
 	verb   rune
@@ -795,20 +729,20 @@ type printedValue struct {
 	methods bool
 }
 
-// printedWalk is the state of one [printedFields] walk.
+// printedWalk is the state of one [membersPrinted] walk.
 type printedWalk struct {
+	printedMembers
 	stored *storedTypes
 	seen   map[string]bool
-	fields []*types.Var
 	verb   rune
 	sharpV bool
 }
 
-// step records the fields one printed value prints and returns the values beneath it
-// the machinery prints.
+// step records what one printed value reads and returns the values beneath it the
+// machinery prints.
 func (w *printedWalk) step(v printedValue) []printedValue {
 	t := types.Unalias(v.t)
-	key := resolve.Spell(t, nil)
+	key := w.stored.spell(t)
 	if v.methods {
 		key += "\x00methods"
 	}
@@ -816,34 +750,55 @@ func (w *printedWalk) step(v printedValue) []printedValue {
 		return nil
 	}
 	w.seen[key] = true
-	if isReflectHandle(t) || types.IsInterface(t) || v.methods && w.callsMethod(t) {
+	if isReflectHandle(t) || types.IsInterface(t) {
 		return nil
 	}
-	var next []printedValue
+	if v.methods && w.handled(t) {
+		return nil
+	}
+	return w.beneath(t, v.methods)
+}
+
+// handled records each method a value of type t may be printed through, and reports
+// whether one is sure to print it.
+func (w *printedWalk) handled(t types.Type) bool {
+	names, sure := w.handlers(t)
+	for _, name := range names {
+		w.called = append(w.called, printingMethod{t: t, name: name})
+	}
+	return sure
+}
+
+// beneath records the fields of a value of type t and returns every value it holds, a
+// method called on one where methods is and an unexported field does not hold it.
+func (w *printedWalk) beneath(t types.Type, methods bool) []printedValue {
 	switch u := t.Underlying().(type) {
 	case *types.Struct:
+		var next []printedValue
 		for field := range u.Fields() {
 			w.fields = append(w.fields, field)
 			for _, held := range append([]types.Type{field.Type()}, w.stored.of(field)...) {
-				next = append(next, printedValue{t: held, methods: v.methods && field.Exported()})
+				next = append(next, printedValue{t: held, methods: methods && field.Exported()})
 			}
 		}
+		return next
 	case *types.Map:
-		next = append(next, printedValue{t: u.Key(), methods: v.methods}, printedValue{t: u.Elem(), methods: v.methods})
+		return []printedValue{{t: u.Key(), methods: methods}, {t: u.Elem(), methods: methods}}
 	case *types.Slice:
-		next = append(next, printedValue{t: u.Elem(), methods: v.methods})
+		return []printedValue{{t: u.Elem(), methods: methods}}
 	case *types.Array:
-		next = append(next, printedValue{t: u.Elem(), methods: v.methods})
+		return []printedValue{{t: u.Elem(), methods: methods}}
 	}
-	return next
+	return nil
 }
 
-// callsMethod reports whether the machinery prints a value of type t through a
-// method of its method set under the walk's verb rather than by its fields. Under
-// any verb only Format is sure to be called.
-func (w *printedWalk) callsMethod(t types.Type) bool {
-	if _, isInterface := t.Underlying().(*types.Interface); isInterface || w.verb == 'p' {
-		return false
+// handlers is each method of a value of type t the machinery may print it through
+// under the walk's verb, and whether it is sure to: Format under every verb but %p,
+// GoString under %#v, and under a verb valid for a string Error, or else String. Under
+// a verb the walk does not know only Format is sure to be called.
+func (w *printedWalk) handlers(t types.Type) (names []string, sure bool) {
+	if w.verb == 'p' {
+		return nil, false
 	}
 	set := types.NewMethodSet(t)
 	has := func(name string) bool {
@@ -854,56 +809,18 @@ func (w *printedWalk) callsMethod(t types.Type) bool {
 		m, isFunc := sel.Obj().(*types.Func)
 		return isFunc && printsAs(m)
 	}
-	switch {
-	case has(formatMethod):
-		return true
-	case w.verb == anyVerb:
-		return false
-	case w.verb == 'v' && w.sharpV:
-		return has(goStringMethod)
-	case strings.ContainsRune(stringVerbs, w.verb):
-		return has(errorMethod) || has(stringMethod)
-	default:
-		return false
+	if has(formatMethod) {
+		return []string{formatMethod}, true
 	}
-}
-
-// formattedTypes returns every type whose methods the machinery may call to format a
-// value of t: each defined type, or pointer to one, that the value is composed of, and
-// those an embedded or exported field of a struct type among them holds, at any depth,
-// where the field is an interface each type the program stores in it. A type is what
-// the machinery holds there, so a method only a pointer has counts for a pointer alone.
-// The walk stops at an unexported field, which is printed without a method call.
-func formattedTypes(stored *storedTypes, t types.Type) []types.Type {
-	var found []types.Type
-	seen := make(map[string]bool)
-	for queue := []types.Type{t}; len(queue) > 0; {
-		next := types.Unalias(queue[0])
-		queue = queue[1:]
-		key := resolve.Spell(next, nil)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		if _, isDefined := definedType(next); isDefined {
-			found = append(found, next)
-		}
-		switch u := next.Underlying().(type) {
-		case *types.Pointer:
-			queue = append(queue, u.Elem())
-		case *types.Slice:
-			queue = append(queue, u.Elem())
-		case *types.Array:
-			queue = append(queue, u.Elem())
-		case *types.Map:
-			queue = append(queue, u.Key(), u.Elem())
-		case *types.Struct:
-			for field := range u.Fields() {
-				if field.Exported() || field.Embedded() {
-					queue = append(append(queue, field.Type()), stored.of(field)...)
-				}
-			}
+	if w.sharpV && has(goStringMethod) {
+		names = append(names, goStringMethod)
+	}
+	if w.verb == anyVerb || !w.sharpV && strings.ContainsRune(stringVerbs, w.verb) {
+		if has(errorMethod) {
+			names = append(names, errorMethod)
+		} else if has(stringMethod) {
+			names = append(names, stringMethod)
 		}
 	}
-	return found
+	return names, w.verb != anyVerb && len(names) > 0
 }

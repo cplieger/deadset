@@ -3,8 +3,13 @@ went through one place each: an index, a type switch, a type assertion, a variad
 parameter, a function literal, a container of the standard library, a pointer, a named
 result, an iterator, a function value, a method value, a channel, a map, sync.Map, a
 context, atomic.Value, a container in a container, a conversion of a struct, a generic
-function of the standard library and of its own, a select and a panic. Two are printed,
-one of them from a field. One goes into a variable nothing reads.
+function of the standard library and of its own, a select, a panic, another name of a
+map, a function that writes into a map it is given, a conversion where it is encoded,
+an interface of the program in either direction, a call of several results and the key
+of a map. Two are printed, one of them from a field. One goes into a variable nothing
+reads, and three go where only a value beside them is read: another atomic.Value, a
+method that prints the whole value, and a test's store in a variable the program
+prints. A type that contains itself holds no interface.
 
 -- go.mod --
 module example.com/followed
@@ -66,6 +71,74 @@ type first struct{ A int }
 type recovered struct{ A int }
 
 type selected struct{ A int }
+
+type aliased struct{ A int }
+
+type added struct{ A int }
+
+type cast struct{ A int }
+
+type dispatched struct{ A int }
+
+type answered struct{ A int }
+
+type paired struct{ A int }
+
+type keyed struct{ A int }
+
+type besideAtomic struct{ A int }
+
+type beneath struct{ A int }
+
+type testStored struct{ A int }
+
+type tree map[string]tree
+
+type putter interface {
+	put(v any)
+	answer(n int) any
+}
+
+type instance[T any] struct{ held T }
+
+func (*instance[T]) put(v any) { write(v) }
+
+func (*instance[T]) answer(n int) any { return answered{n} }
+
+type whole struct{ B beneath }
+
+func (whole) String() string { return "whole" }
+
+var watched any
+
+func add(m map[string]any, n int) { m["b"] = added{n} }
+
+func pair(n int) (any, int) { return paired{n}, n }
+
+func first2(v any, _ int) any { return v }
+
+func more(n int) {
+	m := map[string]any{}
+	other := m
+	other["a"] = aliased{n}
+	add(m, n)
+	_ = json.NewEncoder(os.Stdout).Encode(m)
+	_ = json.NewEncoder(os.Stdout).Encode(any(cast{n}))
+	_ = json.NewEncoder(os.Stdout).Encode(tree{})
+	var p putter = &instance[int]{n}
+	p.put(dispatched{n})
+	write(p.answer(n))
+	write(first2(pair(n)))
+	for k := range map[any]int{keyed{n}: 1} {
+		write(k)
+	}
+	var one, two atomic.Value
+	one.Store(besideAtomic{n})
+	two.Store(aliased{n})
+	write(two.Load())
+	fmt.Println(whole{B: beneath{n}}, one.Load() != nil)
+	fmt.Println(watched)
+}
 
 type printed struct{ A int }
 
@@ -183,4 +256,16 @@ func atomicHeld(n int) any { return atomicEntry{n} }
 
 type atomicEntry struct{ A int }
 
-func main() { use(context.Background(), len(os.Args)) }
+func main() {
+	more(len(os.Args))
+	use(context.Background(), len(os.Args))
+}
+-- main_test.go --
+package main
+
+import "testing"
+
+func TestWatched(t *testing.T) {
+	watched = testStored{1}
+	more(1)
+}

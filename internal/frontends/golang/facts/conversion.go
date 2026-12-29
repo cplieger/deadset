@@ -369,11 +369,15 @@ func elementTypes(t types.Type) []types.Type {
 // error, which fmt does by a type assertion: any operand where the format is not a
 // constant or the call spreads its operands.
 func (s *conversionScan) wrapped(c *ast.CallExpr) {
-	fn, isFunc := s.info.Uses[calleeName(c.Fun)].(*types.Func)
-	if !isFunc || fn.FullName() != "fmt.Errorf" || len(c.Args) < 2 || s.Wrapped == nil {
+	if s.Callees == nil || len(c.Args) < 2 {
 		return
 	}
-	s.callee = fn.Pkg()
+	callees, _ := s.Callees.Of(s.info, c)
+	i := slices.IndexFunc(callees, func(callee Callee) bool { return callee.Fn.FullName() == "fmt.Errorf" })
+	if i < 0 {
+		return
+	}
+	s.callee = callees[i].Fn.Pkg()
 	operands := c.Args[1:]
 	if format := s.info.Types[c.Args[0]].Value; format != nil && !c.Ellipsis.IsValid() {
 		for _, at := range s.Wrapped(constant.StringVal(format), len(operands)) {

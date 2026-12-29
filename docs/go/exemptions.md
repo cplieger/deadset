@@ -56,7 +56,7 @@ The evidence is the conversion set, every site in the target or in a loaded cons
 
 An assertion naming an interface, `errors.As` and `errors.AsType` included, adds a site for each type that implements it and whose value reaches the operand's interface. The target and a loaded consumer count together: the consumer may assert on a value the target converts, and the target on one the consumer converts. In a library whose run loads no consumer, a published parameter of an interface type adds one for each type an outside program can hold.
 
-A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. Where another declaration hands the value to a package, that one has to be live as well. An assertion's site is held by the assertion's declaration as well. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
+A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. Where another declaration hands the value to a package, that one has to be live as well, unless more than eight declarations do. An assertion's site is held by the assertion's declaration as well. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
 
 A package outside the program may assert another interface on a value it takes. So the value also keeps the methods by which it satisfies an interface that package's source asserts. A package takes the arguments of its functions and methods, the values stored in its fields, and every value of an interface it declares. An asserted interface is one a type assertion, a type switch case, or an `errors.As` or `errors.AsType` call names, whichever package declares it. An interface that package declares and never asserts keeps nothing.
 
@@ -78,7 +78,7 @@ Retains, on a type whose values reach a consumer that names members by string at
 
 ### format-verb-contract
 
-Retains the `String() string` and `Error() string` methods of a type whose values reach a facility that formats its operands with the `fmt` machinery, because the facility calls them through an interface and no static reference exists. It also retains `Format(fmt.State, rune)`, which the machinery calls under every verb, and `GoString() string` where a `%#v` verb can print the value, and it reads every field the machinery prints.
+Retains the method through which the `fmt` machinery prints a value, because it calls that method through an interface and no static reference exists. Where no method prints the value, it reads every field the machinery prints.
 
 The facilities are:
 
@@ -88,11 +88,15 @@ The facilities are:
 - The logging functions of `log/slog`, with the methods of its logger and its attribute constructors.
 - The functions of the analyzed program that forward their own variadic operands to any of those.
 
-Three rules narrow it. A format string the call computes rather than writes is read as binding every operand, which retains more than the call can reach and never less. A method is retained only in the form a verb calls, taking no argument and returning one string, so a method of another shape that shares the name is not. And an unexported field is printed without a call of a method. An interface value reaches each type the program stores in it, wherever that happens.
+The machinery takes the first of these methods that the value has:
 
-An operand reaches through a pointer, a slice, an array and a map, because the machinery asks each element for its string in turn. It also reaches through every exported or embedded field, of a defined struct type or of a struct type with no name, at any depth.
+1. `Format(fmt.State, rune)`, under every verb but `%T` and `%p`.
+2. `GoString() string`, under `%#v`.
+3. `Error() string`, and after it `String() string`, under `%v`, `%s`, `%q`, `%x`, `%X`, `%w` and in the forms without a format.
 
-The machinery prints each field of a struct it does not print through a method, exported or not, so those fields are read at the call whether or not anything writes them. A value printed through `Format`, `GoString`, `Error` or `String` under a verb that calls it has none of its fields printed, and a pointer below the operand prints as an address. A method that only a pointer has is called only where the program prints a pointer.
+A method of another shape that shares the name is not one of them. A method that only a pointer has is called only where the program prints a pointer. Where the call computes its format string, each method that some verb would call is retained.
+
+A value printed through a method has nothing beneath it printed. Any other value is printed by what it holds. So each field is read at the call, exported or not, whether or not anything writes it, and the same rule goes on with the value of each field, element, key and map value. A value beneath an unexported field is printed without a call of a method, and a pointer below the operand prints as an address. An interface value reaches each type the program stores in it, wherever that happens.
 
 ### errors-duck-typing
 

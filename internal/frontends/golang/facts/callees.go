@@ -66,16 +66,16 @@ type written struct {
 	callee  Callee
 	from    place
 	linked  bool
-	literal bool // a function literal
+	literal *ast.FuncLit
 	test    bool // a test file writes it
 }
 
-// solvedPlace is what one place holds: each function it names, whether it may hold one
-// the analysis does not know, and whether it holds a function literal.
+// solvedPlace is what one place holds: each function it names, each function literal,
+// and whether it may hold a function the analysis does not know.
 type solvedPlace struct {
-	callees []Callee
-	dynamic bool
-	literal bool
+	callees  []Callee
+	dynamic  bool
+	literals []*ast.FuncLit
 }
 
 // calleesOf reads every write of pkgs, library reporting whether code outside the
@@ -137,11 +137,11 @@ func (c *Callees) Of(info *types.Info, call *ast.CallExpr) (found []Callee, dyna
 	return held.callees, held.dynamic
 }
 
-// All is every function one call reaches, where it reaches no function the analysis
-// does not know and no function literal.
-func (c *Callees) All(info *types.Info, call *ast.CallExpr) (found []Callee, all bool) {
+// All is every function and every function literal one call reaches, and whether it
+// reaches no other.
+func (c *Callees) All(info *types.Info, call *ast.CallExpr) (found []Callee, literals []*ast.FuncLit, all bool) {
 	held := c.of(info, call)
-	return held.callees, !held.dynamic && !held.literal && len(held.callees) > 0
+	return held.callees, held.literals, !held.dynamic && len(held.callees)+len(held.literals) > 0
 }
 
 func (c *Callees) of(info *types.Info, call *ast.CallExpr) (reached solvedPlace) {
@@ -156,8 +156,8 @@ func (c *Callees) of(info *types.Info, call *ast.CallExpr) (reached solvedPlace)
 	test := c.pos.InTestFile(call.Pos())
 	for _, v := range w.values(fun) {
 		switch {
-		case v.literal:
-			reached.literal = true
+		case v.literal != nil:
+			reached.literals = append(reached.literals, v.literal)
 		case !v.linked:
 			reached.callees = c.appendCallee(reached.callees, v.callee)
 		case !c.infos[info]:
@@ -168,7 +168,7 @@ func (c *Callees) of(info *types.Info, call *ast.CallExpr) (reached solvedPlace)
 				reached.callees = c.appendCallee(reached.callees, callee)
 			}
 			reached.dynamic = reached.dynamic || held.dynamic
-			reached.literal = reached.literal || held.literal
+			reached.literals = append(reached.literals, held.literals...)
 		}
 	}
 	return reached
@@ -192,8 +192,8 @@ func (c *Callees) solve(root scoped) solvedPlace {
 		for _, v := range c.writes[at] {
 			switch {
 			case v.test && !root.test:
-			case v.literal:
-				held.literal = true
+			case v.literal != nil:
+				held.literals = append(held.literals, v.literal)
 			case !v.linked:
 				held.callees = c.appendCallee(held.callees, v.callee)
 			case !seen[v.from]:
@@ -746,7 +746,7 @@ var unknownPlace = place{at: inventory.Offset{File: "<unknown>"}}
 func (w *calleeWalk) values(expr ast.Expr) []written {
 	switch e := ast.Unparen(expr).(type) {
 	case *ast.FuncLit:
-		return []written{{literal: true}}
+		return []written{{literal: e}}
 	case *ast.Ident:
 		if isNil(w.info, e) {
 			return nil

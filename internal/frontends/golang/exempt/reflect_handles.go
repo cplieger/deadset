@@ -438,10 +438,13 @@ func (s *handleScan) drain() {
 		if origin, made := s.w.described[n]; made {
 			s.held.origins = append(s.held.origins, origin)
 		}
-		s.queue = append(append(s.queue, s.w.from[n]...), s.w.handleFrom[n]...)
-		for _, t := range s.w.direct[n] {
-			s.stored(t)
-			for _, bound := range s.w.typeArgs.Bindings(t) {
+		for _, link := range s.w.from[n] {
+			s.queue = append(s.queue, link.node)
+		}
+		s.queue = append(s.queue, s.w.handleFrom[n]...)
+		for _, one := range s.w.direct[n] {
+			s.stored(one.t)
+			for _, bound := range s.w.typeArgs.Bindings(one.t) {
 				s.stored(bound)
 			}
 		}

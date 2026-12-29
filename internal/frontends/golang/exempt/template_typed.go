@@ -135,7 +135,7 @@ func (w *templateWalk) node(node parse.Node, s *templateScope) {
 	case *parse.ActionNode:
 		t := w.pipe(n.Pipe, s, true)
 		if len(n.Pipe.Decl) == 0 {
-			w.print(t, n.String(), true, 'v', false)
+			w.print(t, n.String(), 'v', false)
 		}
 	case *parse.IfNode:
 		inner := s.child(s.dot)
@@ -269,7 +269,7 @@ func (w *templateWalk) function(name string, cmd *parse.CommandNode, args []type
 	switch name {
 	case "print", "println", "html", "js", "urlquery":
 		for _, t := range args {
-			w.print(t, text, true, 'v', false)
+			w.print(t, text, 'v', false)
 		}
 	case "printf":
 		w.printf(cmd, text, args)
@@ -292,16 +292,12 @@ func (w *templateWalk) printf(cmd *parse.CommandNode, text string, args []types.
 	}
 	if format == nil {
 		for _, t := range operands {
-			w.print(t, text, true, anyVerb, true)
+			w.print(t, text, anyVerb, true)
 		}
 		return
 	}
-	bound := make(map[int]bool)
-	for _, op := range stringOperands(format.Text, len(operands), stringVerbs).bound {
-		bound[op.at] = true
-	}
 	for _, op := range printedOperands(format.Text, len(operands)) {
-		w.print(operands[op.at], text, bound[op.at], op.verb, op.sharpV)
+		w.print(operands[op.at], text, op.verb, op.sharpV)
 	}
 }
 
@@ -367,12 +363,12 @@ func (w *templateWalk) named(t types.Type, index []int, node parse.Node) {
 
 // print records what fmt reads of one value an action prints under one verb, where
 // the walk types it.
-func (w *templateWalk) print(t types.Type, text string, str bool, verb rune, sharpV bool) {
+func (w *templateWalk) print(t types.Type, text string, verb rune, sharpV bool) {
 	if t == nil {
 		return
 	}
 	op := operand{verb: verb, sharpV: sharpV}
-	recordPrinted(w.kept, t, &w.site, "formatted by "+actionText(text), str, op)
+	recordPrinted(w.kept, t, &w.site, "formatted by "+actionText(text), op)
 }
 
 // indirectType is the type the engine evaluates a value of type t as: t through
