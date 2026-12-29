@@ -171,11 +171,11 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 	if types.IsInterface(c.From) || facts.Uninstantiated(c.From) {
 		return nil
 	}
-	taken := s.outside.takes(c.Callee)
+	taken := in.interfaces.outside(c.Callee)
 	if taken && isEmptyInterface(c.To) && c.Callee != facts.Runtime {
 		return nil // the encoding-reflection and format-verb classes read the call
 	}
-	pkgs := s.outsidePackages(c, taken)
+	pkgs := s.outsidePackages(in, c, taken)
 	var found []answer
 	add := func(answers []answer) {
 		for _, one := range answers {
@@ -200,7 +200,7 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 // hop, since a package it hands the value on to is not read; or where the program
 // keeps the value, each one that takes a value the program holds as that interface.
 // What an encoder calls the encoding-reflection class decides.
-func (s *satisfactionScan) outsidePackages(c *facts.Conversion, taken bool) []*types.Package {
+func (s *satisfactionScan) outsidePackages(in *Program, c *facts.Conversion, taken bool) []*types.Package {
 	var pkgs []*types.Package
 	if pkg, outside := s.outside.of(c.Interface); outside {
 		pkgs = append(pkgs, pkg)
@@ -208,7 +208,7 @@ func (s *satisfactionScan) outsidePackages(c *facts.Conversion, taken bool) []*t
 	if taken {
 		return withPackage(pkgs, c.Callee)
 	}
-	for _, pkg := range s.outside.takers.of(c.Interface) {
+	for _, pkg := range in.interfaces.takers(c.Interface) {
 		if destinations[pkg.Path()].methods == 0 {
 			pkgs = withPackage(pkgs, pkg)
 		}
@@ -264,7 +264,6 @@ type outsideAssertions struct {
 	resolve   *resolve.Resolver
 	program   map[string]bool
 	assert    *assertable
-	takers    *takers
 	methodsOf map[outsideKey][]answer          // the methods retained, by type and package
 	ids       map[*types.Named]map[string]bool // [declaredMethodIDs], by type
 	knownOf   map[heldType][]answer            // [outsideAssertions.anywhere], by type
@@ -286,7 +285,7 @@ type heldType struct {
 
 // newOutsideAssertions answers over one program.
 func newOutsideAssertions(in *Program) *outsideAssertions {
-	o := &outsideAssertions{
+	return &outsideAssertions{
 		resolve:   in.Resolve,
 		program:   programPaths(in),
 		assert:    in.assert,
@@ -295,13 +294,6 @@ func newOutsideAssertions(in *Program) *outsideAssertions {
 		knownOf:   make(map[heldType][]answer),
 		importsOf: make(map[string]map[string]bool),
 	}
-	o.takers = newTakers(in.Resolve, in.allConversions, o.takes)
-	return o
-}
-
-// takes reports whether pkg is a package outside the program.
-func (o *outsideAssertions) takes(pkg *types.Package) bool {
-	return pkg != nil && !o.program[pkg.Path()]
 }
 
 // anywhere is each method by which a value of t, or a value printing it reaches

@@ -117,10 +117,11 @@ func loadStage(ctx context.Context, req *Request) (*Loaded, error) {
 		Declared: document.Consumers,
 	}
 	loader := load.NewMatrix(top)
-	l.loads = newLoads(ctx, loader, top.Root)
+	library := req.Config.Target.Kind == report.TargetKindLibrary
+	l.loads = newLoads(ctx, loader, top.Root, library)
 	var elsewhere roots.Elsewhere
 	l.Configurations, l.Unbuilt, err = loader.All(ctx, configurations, func(r *load.Result) error {
-		one, enumerated := configuredOf(r, top.Root)
+		one, enumerated := configuredOf(r, top.Root, library)
 		if enumerated != nil {
 			return enumerated
 		}

@@ -110,7 +110,7 @@ type fieldWrites struct {
 func (f *encodingFlow) readFlow() {
 	in := f.kept.in
 	f.graph = flowGraph{
-		stored: newStoredTypes(f.edge.sites, f.typeArgs, in.Facts.Callees(), f.own),
+		stored: newStoredTypes(in, f.edge.sites, f.own),
 		writes: fieldWrites{
 			assigned:   make(map[token.Position]bool),
 			every:      make(map[token.Position]bool),
@@ -177,7 +177,7 @@ type declarationReader struct {
 func (r *declarationReader) visit(n ast.Node, stack []ast.Node) bool {
 	f := r.flow
 	inLiteral := slices.ContainsFunc(stack, isFuncLit)
-	r.store.visit(n, inLiteral)
+	r.store.visit(n, stack)
 	f.graph.writes.read(f.edge.sites, r.info, n, r.test)
 	switch n := n.(type) {
 	case *ast.CallExpr:

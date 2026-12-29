@@ -165,50 +165,6 @@ func (w *storeWalk) handleSource(expr ast.Expr) (storeNode, bool) {
 	return storeNode{}, false
 }
 
-// variadicHandles links, for a handle's reading, the variadic parameter of a callee,
-// which the stores leave unfilled, to what one argument for it carries: an element,
-// or the slice a call spreads.
-func (w *storeWalk) variadicHandles(param *types.Var, arg ast.Expr) {
-	if source, holds := w.handleSource(arg); holds {
-		node := storeNode{at: w.sites.of(param), param: placeNode}
-		w.handleFrom[node] = append(w.handleFrom[node], source)
-	}
-}
-
-// rangedHandles links, for a handle's reading, each interface-typed local one range
-// clause assigns, which the stores leave unfilled: the element of a slice, an array
-// or a map of interface values to the container, and any other handle it assigns, a
-// map key, a value received or yielded among them, to [untrackedHandle].
-func (w *storeWalk) rangedHandles(n *ast.RangeStmt) {
-	container, holds := w.carrier(n.X)
-	for i, assigned := range []ast.Expr{n.Key, n.Value} {
-		node, isLocal := w.local(assigned)
-		switch {
-		case !isLocal:
-		case i == 1 && holds:
-			w.handleFrom[node] = append(w.handleFrom[node], container)
-		case carriesHandle(w.info.TypeOf(assigned)):
-			w.handleFrom[node] = append(w.handleFrom[node], untrackedHandle)
-		}
-	}
-}
-
-// unreadHandles links, for a handle's reading, each handle-typed local one assignment
-// of several values from one operand gives, where the stores read no result for it: a
-// comma-ok form, or a call of a function outside the program.
-func (w *storeWalk) unreadHandles(lhs []ast.Expr, rhs ast.Expr) {
-	if call, isCall := ast.Unparen(rhs).(*ast.CallExpr); isCall {
-		if fn, isFunc := resolveObject(w.info, call.Fun).(*types.Func); !isFunc || fn.Pkg() == nil || w.own[fn.Pkg().Path()] {
-			return
-		}
-	}
-	for _, assigned := range lhs {
-		if node, isLocal := w.local(assigned); isLocal && carriesHandle(w.info.TypeOf(assigned)) {
-			w.handleFrom[node] = append(w.handleFrom[node], untrackedHandle)
-		}
-	}
-}
-
 // handoff is one value the program hands a package outside it: an argument or the
 // receiver of a call of one of its functions, or a value a method answering one of
 // its interfaces returns. Each type a reflect handle the value holds describes, and

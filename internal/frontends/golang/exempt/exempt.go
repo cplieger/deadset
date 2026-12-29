@@ -239,6 +239,9 @@ type Program struct {
 	// published is [publishedConversions]' sites.
 	published []facts.Conversion
 
+	// interfaces follows the values of the program from one interface type to another.
+	interfaces *interfaceFlow
+
 	// outside is [facts.Index.Outside].
 	outside []*types.Package
 
@@ -285,6 +288,7 @@ func NewProgram(l *Loaded) (*Program, error) {
 	p.allConversions = facts.Conversions(p.Resolve.Positions(), p.Facts.Instantiations(), p.testCode, programGroups(p.Result)...)
 	p.conversions = concrete(p.allConversions)
 	p.published = publishedConversions(p)
+	p.interfaces = newInterfaceFlow(p)
 	p.functions = programFunctions(p)
 	p.outside = p.Facts.Outside()
 	p.assert = newAssertable(p)

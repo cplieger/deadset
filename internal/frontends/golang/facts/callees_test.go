@@ -46,6 +46,16 @@ var (
 
 func apply(f func(any) error, v any) error { return f(v) }
 
+func passed(given func(any) error, v any) error { return given(v) }
+
+func Published(open func(any) error, v any) error { return open(v) }
+
+type runner interface{ run(func(any) error) error }
+
+func (writer) run(any1 func(any) error) error { return any1(0) }
+
+func each(fs ...func(any) error) error { return fs[0](0) }
+
 func hold(m map[string]func(any) error) {}
 
 func main() {
@@ -82,6 +92,13 @@ func main() {
 	_ = func(v any) error { return nil }(17)
 	_ = hooked(18)
 	_ = tested(19)
+	_ = passed(encode, 22)
+	twice := passed
+	_ = twice(keep, 23)
+	_ = Published(encode, 24)
+	var r runner = writer{}
+	_ = r.run(encode)
+	_ = each(encode, keep)
 }
 `
 
@@ -124,7 +141,7 @@ func calleesFixture(t *testing.T, path string) (c *Callees, info *types.Info, fi
 		t.Fatalf("Setup: check: %v", err)
 	}
 	p := &packages.Package{PkgPath: path, Name: "lib", Types: pkg, TypesInfo: info, Syntax: files}
-	return calleesOf([]*packages.Package{p}, inventory.NewPositions(fset, "/m", nil)), info, file, testFile
+	return calleesOf([]*packages.Package{p}, inventory.NewPositions(fset, "/m", nil), true), info, file, testFile
 }
 
 // callOf is the call in file whose last argument is the constant n.
@@ -160,8 +177,9 @@ func calleeNames(found []Callee) []string {
 
 // A call reaches each function a function value can hold where the analysis reads
 // every write of the place, and a function it does not know beside them where the
-// place is a parameter, takes a function literal, escapes through its address or as
-// an argument, or is an exported variable of a published package. A place nothing
+// place escapes through its address or as an argument, is an exported variable of a
+// published package, or is a parameter of a function not only ever called by its name.
+// A function literal is no such function: the program holds its body. A place nothing
 // writes holds no function at all.
 func TestCalleesFollowEveryShapeOfAFunctionValue(t *testing.T) {
 	t.Parallel()
@@ -173,7 +191,7 @@ func TestCalleesFollowEveryShapeOfAFunctionValue(t *testing.T) {
 	}{
 		{"1", []string{"encode"}, false},
 		{"2", []string{"encode", "keep"}, false},
-		{"3", []string{"keep"}, true},
+		{"3", []string{"keep"}, false},
 		{"4", []string{"keep"}, true},
 		{"5", []string{"encode"}, false},
 		{"6", []string{"encode"}, true},
@@ -187,7 +205,7 @@ func TestCalleesFollowEveryShapeOfAFunctionValue(t *testing.T) {
 		{"14", nil, false},
 		{"15", []string{"encode"}, false},
 		{"16", []string{"apply"}, false},
-		{"17", nil, true},
+		{"17", nil, false},
 		{"18", []string{"encode"}, false},
 		{"19", []string{"keep"}, false},
 	}
@@ -197,17 +215,39 @@ func TestCalleesFollowEveryShapeOfAFunctionValue(t *testing.T) {
 			t.Errorf("Of(call passing %s) = %v, dynamic %t; want %v, dynamic %t", tt.arg, got, dynamic, tt.want, tt.dynamic)
 		}
 	}
-	var inner *ast.CallExpr
+	parameters := map[string]struct {
+		want    []string
+		dynamic bool
+	}{
+		"f":     {[]string{"keep"}, false},           // of a function only ever called by its name
+		"given": {[]string{"encode"}, true},          // of one used as a value too
+		"open":  {[]string{"encode"}, true},          // of an exported one of a published package
+		"any1":  {nil, true},                         // of a method an interface calls
+		"fs":    {[]string{"encode", "keep"}, false}, // an element of a variadic one
+	}
 	ast.Inspect(file, func(node ast.Node) bool {
-		if call, isCall := node.(*ast.CallExpr); isCall {
-			if id, named := call.Fun.(*ast.Ident); named && id.Name == "f" {
-				inner = call
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		fun := call.Fun
+		if index, indexed := fun.(*ast.IndexExpr); indexed {
+			fun = index.X
+		}
+		id, named := fun.(*ast.Ident)
+		if !named {
+			return true
+		}
+		if want, isParameter := parameters[id.Name]; isParameter {
+			delete(parameters, id.Name)
+			if found, dynamic := c.Of(info, call); !slices.Equal(calleeNames(found), want.want) || dynamic != want.dynamic {
+				t.Errorf("Of(%s(...)) through a parameter = %v, dynamic %t; want %v, dynamic %t", id.Name, calleeNames(found), dynamic, want.want, want.dynamic)
 			}
 		}
-		return inner == nil
+		return true
 	})
-	if found, dynamic := c.Of(info, inner); len(found) != 0 || !dynamic {
-		t.Errorf("Of(f(v)) through a parameter = %v, dynamic %t; want none, dynamic", calleeNames(found), dynamic)
+	if len(parameters) > 0 {
+		t.Errorf("no call goes through the parameters %v", parameters)
 	}
 }
 

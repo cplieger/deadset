@@ -937,7 +937,7 @@ func TestEncodingReflectionFollowsAValueThroughTheProgramsOwnInterfaces(t *testi
 		{typeName: "inner", want: qualify("example.com/flows", "inner", "X")},
 		{typeName: "ack", want: qualify("example.com/flows", "ack", "ID")},
 		{typeName: "unsent", want: nil},
-		{typeName: "closed", want: nil},
+		{typeName: "closed", want: qualify("example.com/flows", "closed", "ID")},
 		{typeName: "replied", want: qualify("example.com/flows", "replied", "OK")},
 		{typeName: "relayed", want: qualify("example.com/flows", "relayed", "ID")},
 		{typeName: "made", want: qualify("example.com/flows", "made", "ID")},

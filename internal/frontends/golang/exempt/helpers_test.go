@@ -144,7 +144,7 @@ func inputOf(t *testing.T, archive string, opts Options, tags ...string) *Progra
 	if err != nil {
 		t.Fatalf("Setup: resolve.New(%s): %v", archive, err)
 	}
-	index, err := facts.NewIndex(result, resolver)
+	index, err := facts.NewIndex(result, resolver, true)
 	if err != nil {
 		t.Fatalf("Setup: facts.NewIndex(%s): %v", archive, err)
 	}

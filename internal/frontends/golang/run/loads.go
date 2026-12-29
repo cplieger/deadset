@@ -34,6 +34,7 @@ type loads struct {
 	matrix  *load.Matrix
 	pressed func() bool
 	root    string
+	library bool // the target is a library
 
 	configurations []load.Configuration
 	outlines       []outline
@@ -55,8 +56,8 @@ type outline struct {
 	leftOut       []load.LeftOutPackage // [loads.settle]
 }
 
-func newLoads(ctx context.Context, matrix *load.Matrix, root string) *loads {
-	l := &loads{ctx: ctx, matrix: matrix, root: root, pressed: memory.Pressed}
+func newLoads(ctx context.Context, matrix *load.Matrix, root string, library bool) *loads {
+	l := &loads{ctx: ctx, matrix: matrix, root: root, library: library, pressed: memory.Pressed}
 	memory.OnPressureOf(l, (*loads).drop)
 	return l
 }
@@ -77,7 +78,7 @@ func (l *loads) At(config int) (*findings.Configured, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load %s again: %w", l.configurations[config].ID, err)
 	}
-	one, err = configuredOf(&result, l.root)
+	one, err = configuredOf(&result, l.root, l.library)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +144,7 @@ func (l *loads) drop() {
 
 // configuredOf enumerates one configuration's declarations, with the resolver and
 // the facts index over them.
-func configuredOf(result *load.Result, root string) (*findings.Configured, error) {
+func configuredOf(result *load.Result, root string, library bool) (*findings.Configured, error) {
 	inv, err := inventory.Of(result, root, exhaust.ReadFile)
 	if err != nil {
 		return nil, err
@@ -152,7 +153,7 @@ func configuredOf(result *load.Result, root string) (*findings.Configured, error
 	if err != nil {
 		return nil, err
 	}
-	index, err := facts.NewIndex(result, resolver)
+	index, err := facts.NewIndex(result, resolver, library)
 	if err != nil {
 		return nil, err
 	}
