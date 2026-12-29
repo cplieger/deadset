@@ -287,7 +287,9 @@ func NewProgram(l *Loaded) (*Program, error) {
 		return nil, fmt.Errorf("%w: no file set", inventory.ErrIncompleteLoad)
 	}
 	p := &Program{Loaded: *l, sources: l.Result.Sources()}
-	p.allConversions = facts.Conversions(p.Resolve.Positions(), p.Facts.Instantiations(), p.testCode, programGroups(p.Result)...)
+	p.allConversions = facts.Conversions(facts.Reading{
+		Positions: p.Resolve.Positions(), Instances: p.Facts.Instantiations(), Callees: p.Facts.Callees(), Test: p.testCode, Wrapped: wrappedOperands,
+	}, programGroups(p.Result)...)
 	p.conversions = concrete(p.allConversions)
 	p.published = publishedConversions(p)
 	p.interfaces = newInterfaceFlow(p)

@@ -368,6 +368,22 @@ func (s *storedTypes) value(info *types.Info, fn *types.Func, arg ast.Expr) []ty
 	return nil
 }
 
+// result is the concrete types result i of the one call expr is carries, where it is or
+// holds an interface value.
+func (s *storedTypes) result(info *types.Info, fn *types.Func, expr ast.Expr, i int) []types.Type {
+	w := &storeWalk{storedTypes: s, info: info, fn: fn}
+	call, isCall := ast.Unparen(expr).(*ast.CallExpr)
+	if !isCall {
+		return nil
+	}
+	results, isTuple := info.TypeOf(call).(*types.Tuple)
+	nodes, resolved := w.resultsOf(call)
+	if !isTuple || !resolved || i >= len(nodes) || !holdsInterface(results.At(i).Type()) {
+		return nil
+	}
+	return s.reaching(nodes[i])
+}
+
 // held is [storedTypes.value] for an argument that names no parameter of fn: what a
 // local or a call carries, which no caller's argument records at its own site.
 func (s *storedTypes) held(info *types.Info, fn *types.Func, arg ast.Expr) []types.Type {

@@ -5,7 +5,6 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -41,17 +40,17 @@ type Conversion struct {
 // Conversions returns every conversion site of one loaded configuration's packages,
 // the target's and each consumer's a group, each file of a group walked once
 // ([inventory.Sources]), ordered by position, then by the type converted and the
-// interface reached. test tells whether a position is in test code. A value of a type
-// parameter's type is converted as each type argument instances holds for it.
+// interface reached. A value of a type parameter's type is converted as each type
+// argument the program gives the parameter.
 //
 // A type assertion takes a value out of an interface, so it is no site itself; a
 // concrete type whose value reaches the operand's interface and that implements the
 // asserted one reaches the asserted interface there ([conversionScan.asserted]),
 // whichever group converts the value and whichever asserts it.
-func Conversions(at *inventory.Positions, instances *Instantiations, test func(token.Pos) bool, groups ...[]*packages.Package) []Conversion {
-	s := &conversionScan{at: at, instances: instances, test: test}
+func Conversions(r Reading, groups ...[]*packages.Package) []Conversion {
+	s := &conversionScan{Reading: r, at: r.Positions}
 	for _, pkgs := range groups {
-		for p, f := range inventory.Sources(pkgs, at.Fset) {
+		for p, f := range inventory.Sources(pkgs, s.at.Fset) {
 			s.info = p.TypesInfo
 			s.walk(f)
 		}
@@ -64,15 +63,27 @@ func Conversions(at *inventory.Positions, instances *Instantiations, test func(t
 // conversionsIn returns the conversion sites one declaration's syntax holds,
 // under the type information of the package compiling it, in syntax order.
 func conversionsIn(info *types.Info, instances *Instantiations, decl ast.Node) []Conversion {
-	s := &conversionScan{info: info, instances: instances}
+	s := &conversionScan{info: info, Reading: Reading{Instances: instances}}
 	ast.Inspect(decl, s.visit)
 	return s.sites
 }
 
+// Reading is what the walk for conversion sites asks of one loaded configuration.
+type Reading struct {
+	Positions *inventory.Positions
+	Instances *Instantiations
+	Callees   *Callees
+
+	// Test tells whether a position is in test code, and Wrapped which of the operands
+	// of a call of fmt.Errorf a constant format wraps.
+	Test    func(token.Pos) bool
+	Wrapped func(format string, operands int) []int
+}
+
 // conversionScan accumulates the conversion sites of one loaded configuration.
 type conversionScan struct {
+	Reading
 	at         *inventory.Positions
-	instances  *Instantiations
 	info       *types.Info    // the type information of the variant compiling the file being walked
 	callee     *types.Package // the package whose code takes the values being recorded
 	results    []types.Type   // the result types of the enclosing function
@@ -80,7 +91,6 @@ type conversionScan struct {
 	holders    []token.Pos // per site, the start of the top-level declaration or specification holding it
 	assertions []assertion
 	holder     token.Pos
-	test       func(token.Pos) bool
 }
 
 // walk visits one file a top-level declaration, or a specification of a group, at
@@ -213,10 +223,11 @@ func (s *conversionScan) valueSpec(spec *ast.ValueSpec) {
 }
 
 // assign records an assignment into a variable, a field, an element or a
-// dereference of interface type. A short variable declaration gives its
-// destination the type of the value, so it converts nothing.
+// dereference of interface type. A short variable declaration gives each variable it
+// declares the type of the value, so it converts nothing there, and assigns to the
+// others it names.
 func (s *conversionScan) assign(a *ast.AssignStmt) {
-	if a.Tok != token.ASSIGN {
+	if a.Tok != token.ASSIGN && a.Tok != token.DEFINE {
 		return
 	}
 	if len(a.Lhs) == 1 {
@@ -225,6 +236,10 @@ func (s *conversionScan) assign(a *ast.AssignStmt) {
 	}
 	declared := make([]types.Type, 0, len(a.Lhs))
 	for _, l := range a.Lhs {
+		if id, named := l.(*ast.Ident); named && s.info.Defs[id] != nil {
+			declared = append(declared, nil)
+			continue
+		}
 		declared = append(declared, s.typeOf(l))
 	}
 	s.into(declared, a.Rhs)
@@ -265,8 +280,16 @@ func (s *conversionScan) call(c *ast.CallExpr) {
 		return
 	}
 	s.errorsAs(c)
-	s.callee = s.taker(c.Fun)
 	defer func() { s.callee = nil }()
+	for _, taker := range s.takers(c) {
+		s.callee = taker
+		s.arguments(c, sig)
+	}
+	s.wrapped(c)
+}
+
+// arguments records what one call of a function of signature sig passes.
+func (s *conversionScan) arguments(c *ast.CallExpr, sig *types.Signature) {
 	// One call supplying every parameter from one multi-valued operand.
 	if len(c.Args) == 1 && !c.Ellipsis.IsValid() {
 		if tuple, ok := s.typeOf(c.Args[0]).(*types.Tuple); ok {
@@ -282,32 +305,49 @@ func (s *conversionScan) call(c *ast.CallExpr) {
 			s.keep(held, held, arg.Pos())
 		}
 	}
-	s.wrapped(c)
 }
 
 // Runtime is the package whose code takes the value of a panic, which it prints.
 var Runtime = types.NewPackage("runtime", "runtime")
 
-// taker is the package that declares the function or method a call names, whose code
+// takers is the package that declares the function or method a call names, whose code
 // takes the arguments: the interface's package for a call through an interface
-// value, and [Runtime] for panic. It is nil for a call of a function value, and for
-// a function that hands the value back to the program ([StandardContainer]).
-func (s *conversionScan) taker(fun ast.Expr) *types.Package {
-	name := calleeName(fun)
-	if name == nil {
-		return nil
-	}
-	switch callee := s.info.Uses[name].(type) {
+// value, and [Runtime] for panic; and for a call of a function value each package that
+// declares a function the value holds ([Callees.Of]). It is nil for a function value
+// that holds none, and for a function that hands the value back to the program
+// ([StandardContainer]).
+func (s *conversionScan) takers(c *ast.CallExpr) []*types.Package {
+	switch callee := s.info.Uses[calleeName(c.Fun)].(type) {
 	case *types.Builtin:
 		if callee.Name() == "panic" {
-			return Runtime
+			return []*types.Package{Runtime}
 		}
+		return []*types.Package{nil}
 	case *types.Func:
-		if _, handsBack := StandardContainer(callee); !handsBack {
-			return callee.Pkg()
+		return []*types.Package{takerOf(callee)}
+	}
+	var takers []*types.Package
+	if s.Callees != nil {
+		callees, _ := s.Callees.Of(s.info, c)
+		for _, callee := range callees {
+			if taker := takerOf(callee.Fn); !slices.Contains(takers, taker) {
+				takers = append(takers, taker)
+			}
 		}
 	}
-	return nil
+	if len(takers) == 0 {
+		return []*types.Package{nil}
+	}
+	return takers
+}
+
+// takerOf is the package whose code takes the arguments of a call of fn, and nil where
+// fn hands them back.
+func takerOf(fn *types.Func) *types.Package {
+	if _, handsBack := StandardContainer(fn); handsBack {
+		return nil
+	}
+	return fn.Pkg()
 }
 
 // elementTypes is each interface type a value of t holds values of as an element, a
@@ -325,24 +365,30 @@ func elementTypes(t types.Type) []types.Type {
 	return slices.DeleteFunc(held, func(t types.Type) bool { return interfaceOf(t) == nil })
 }
 
-// wrapVerb is the verb by which fmt.Errorf wraps an operand, with its flags, width and
-// argument index.
-var wrapVerb = regexp.MustCompile(`%[-+# 0-9.*\[\]]*w`)
-
-// wrapped records each operand of a call of fmt.Errorf that %w may wrap as converted
-// to error, which fmt does by a type assertion.
+// wrapped records each operand of a call of fmt.Errorf that %w wraps as converted to
+// error, which fmt does by a type assertion: any operand where the format is not a
+// constant or the call spreads its operands.
 func (s *conversionScan) wrapped(c *ast.CallExpr) {
-	if s.callee == nil || s.callee.Path() != "fmt" || calleeName(c.Fun).Name != "Errorf" || len(c.Args) < 2 {
+	fn, isFunc := s.info.Uses[calleeName(c.Fun)].(*types.Func)
+	if !isFunc || fn.FullName() != "fmt.Errorf" || len(c.Args) < 2 || s.Wrapped == nil {
 		return
 	}
-	if format := s.info.Types[c.Args[0]].Value; format != nil && !wrapVerb.MatchString(constant.StringVal(format)) {
-		return
+	operands := c.Args[1:]
+	if format := s.info.Types[c.Args[0]].Value; format != nil && !c.Ellipsis.IsValid() {
+		var wrapped []ast.Expr
+		for _, at := range s.Wrapped(constant.StringVal(format), len(operands)) {
+			wrapped = append(wrapped, operands[at])
+		}
+		operands = wrapped
 	}
+	s.callee = fn.Pkg()
 	errorType := types.Universe.Lookup("error").Type()
-	for _, arg := range c.Args[1:] {
-		for _, t := range append(elementTypes(s.typeOf(arg)), s.typeOf(arg)) {
-			if interfaceOf(t) != nil || Satisfies(t, interfaceOf(errorType)) {
-				s.keep(errorType, t, arg.Pos())
+	for _, operand := range operands {
+		for _, t := range append(elementTypes(s.typeOf(operand)), s.typeOf(operand)) {
+			for _, one := range s.converted(t) {
+				if interfaceOf(one) != nil || concrete(one) && Satisfies(one, interfaceOf(errorType)) {
+					s.keep(errorType, one, operand.Pos())
+				}
 			}
 		}
 	}
@@ -562,16 +608,20 @@ func (s *conversionScan) keep(dst, from types.Type, pos token.Pos) {
 	if iface == nil {
 		return
 	}
-	converted := []types.Type{from}
-	if param, isParam := from.(*types.TypeParam); isParam {
-		converted = s.instances.Bindings(param)
-	}
-	for _, one := range converted {
+	for _, one := range s.converted(from) {
 		if concrete(one) {
 			s.sites = append(s.sites, Conversion{From: one, Interface: dst, To: iface, Name: spell(dst), Site: pos, Callee: s.callee})
 			s.holders = append(s.holders, s.holder)
 		}
 	}
+}
+
+// converted is from, or each type argument of the type parameter it is.
+func (s *conversionScan) converted(from types.Type) []types.Type {
+	if param, isParam := from.(*types.TypeParam); isParam {
+		return s.Instances.Bindings(param)
+	}
+	return []types.Type{from}
 }
 
 // interfaceOf returns the interface dst is, and nil when it is not one. The

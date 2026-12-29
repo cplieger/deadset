@@ -135,6 +135,14 @@ func readsByTag(outside []*types.Package, tag string) bool {
 	return false
 }
 
+// destinationOf is the row of one package, and an empty one where it has none.
+func destinationOf(pkg *types.Package) destinationRow {
+	if pkg == nil {
+		return destinationRow{}
+	}
+	return destinations[pkg.Path()]
+}
+
 // namedDestination reports whether a rule names the destinations of one package.
 func namedDestination(path string) bool {
 	_, named := destinations[path]

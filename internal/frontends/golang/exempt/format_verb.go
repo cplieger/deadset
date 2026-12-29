@@ -355,27 +355,40 @@ func parametersNamed(info *types.Info, args []ast.Expr, strung map[*types.Var]in
 // forwards the operands of the function it stands in records none, since each call of
 // that function records its own ([forwardingWrappers]).
 func (f *formatFlow) call(call *printCall, fn *types.Func, sig printSignature) error {
-	if len(call.Args) <= sig.operands || call.forwards() {
+	passed := call.passed()
+	if passed <= sig.operands || call.forwards() {
 		return nil
 	}
-	operands := call.Args[sig.operands:]
-	for _, op := range stringOperandsOf(call.info, call.CallExpr, sig, len(operands)) {
-		for _, at := range f.operandTypes(call, operands[op.at]) {
-			if err := f.retain(at, operands[op.at].Pos(), "formatted by "+fn.FullName()+op.under); err != nil {
+	for _, op := range stringOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
+		types, at := f.operandTypes(call, sig.operands+op.at)
+		for _, t := range types {
+			if err := f.retain(t, at, "formatted by "+fn.FullName()+op.under); err != nil {
 				return err
 			}
 		}
 	}
-	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, len(operands)) {
-		site, err := f.kept.site(operands[op.at].Pos())
+	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
+		types, at := f.operandTypes(call, sig.operands+op.at)
+		site, err := f.kept.site(at)
 		if err != nil {
 			return err
 		}
-		for _, at := range f.operandTypes(call, operands[op.at]) {
-			recordPrinted(f.kept, at, &site, "formatted by "+fn.FullName()+op.under, false, op)
+		for _, t := range types {
+			recordPrinted(f.kept, t, &site, "formatted by "+fn.FullName()+op.under, false, op)
 		}
 	}
 	return nil
+}
+
+// passed is how many arguments the call passes: the results of the one call that is its
+// argument, or one for each it is written with.
+func (c *printCall) passed() int {
+	if len(c.Args) == 1 {
+		if results, isTuple := c.info.TypeOf(c.Args[0]).(*types.Tuple); isTuple {
+			return results.Len()
+		}
+	}
+	return len(c.Args)
 }
 
 // forwards reports whether the call spreads the variadic parameter of the function it
@@ -388,17 +401,25 @@ func (c *printCall) forwards() bool {
 	return forwardsOperands(c.info, c.CallExpr, params.At(params.Len()-1))
 }
 
-// operandTypes is the type of one operand, each type argument the program gives a type
-// parameter it is built from, and each type the program stores in the interface values
-// it is or holds ([storedTypes]).
-func (f *formatFlow) operandTypes(call *printCall, operand ast.Expr) []types.Type {
-	t := call.info.TypeOf(operand)
-	if t == nil {
-		return nil
-	}
+// operandTypes is the type of argument i of one call, each type argument the program
+// gives a type parameter it is built from, and each type the program stores in the
+// interface values it is or holds ([storedTypes]), with where it is written.
+func (f *formatFlow) operandTypes(call *printCall, i int) ([]types.Type, token.Pos) {
 	stored := f.kept.in.stores()
-	return slices.Concat([]types.Type{t}, f.kept.in.Facts.Instantiations().Bindings(t),
-		stored.value(call.info, call.enclosing, operand), stored.argument(call.info, call.enclosing, operand))
+	var t types.Type
+	var held []types.Type
+	at := call.Args[min(i, len(call.Args)-1)]
+	if results, isTuple := call.info.TypeOf(at).(*types.Tuple); isTuple {
+		t = results.At(i).Type()
+		held = stored.result(call.info, call.enclosing, at, i)
+	} else {
+		t = call.info.TypeOf(at)
+		held = slices.Concat(stored.value(call.info, call.enclosing, at), stored.argument(call.info, call.enclosing, at))
+	}
+	if t == nil {
+		return nil, at.Pos()
+	}
+	return slices.Concat([]types.Type{t}, f.kept.in.Facts.Instantiations().Bindings(t), held), at.Pos()
 }
 
 // printedOperandsOf returns the operands one call prints, each with whether a verb
@@ -494,6 +515,15 @@ func everyOperand(count int, under string) []operand {
 		all = append(all, operand{at: i, under: under})
 	}
 	return all
+}
+
+// wrappedOperands is each operand a constant format of fmt.Errorf wraps.
+func wrappedOperands(format string, operands int) []int {
+	var wrapped []int
+	for _, op := range stringOperands(format, operands, wrapVerb).bound {
+		wrapped = append(wrapped, op.at)
+	}
+	return wrapped
 }
 
 // stringOperands parses one format string and returns what it says about the

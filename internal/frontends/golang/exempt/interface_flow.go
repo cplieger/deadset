@@ -1,10 +1,12 @@
 package exempt
 
 import (
+	"go/token"
 	"go/types"
 	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 )
 
 // interfaceFlow follows the values of the program from one interface type to another,
@@ -16,34 +18,55 @@ type interfaceFlow struct {
 	program map[string]bool
 	keys    map[types.Type]string // [resolve.Resolver.TypeKey]'s answers, which spell the type
 
-	taken  map[string][]*types.Package // the packages that take a value of the type
-	onward map[string][]string         // the types the program converts one to and keeps
+	taken  map[string][]taking // the packages that take a value of the type
+	onward map[string][]string // the types the program converts one to and keeps
 
 	holds map[string][]types.Type // the types converted to it, but where only an encoder or a printing function takes the value
 	into  map[string][]string     // the interface types converted to it, by the same rule
 
-	takersOf map[string][]*types.Package
+	takersOf map[string][]taking
 	typesOf  map[string][]types.Type
 }
+
+// taking is one package outside the program that takes a value the program holds, and
+// the site where one declaration hands it over, or no site where more than
+// [maxTakings] do or the value is converted to another interface type first.
+type taking struct {
+	pkg  *types.Package
+	site token.Pos
+}
+
+// maxTakings is how many declarations handing values of one type to one package are
+// told apart: with more of them, or none, the value counts as handed over whichever
+// of them is live, which retains more.
+const maxTakings = 8
 
 // newInterfaceFlow reads the conversion sites of one program.
 func newInterfaceFlow(in *Program) *interfaceFlow {
 	g := &interfaceFlow{
 		in: in, program: programPaths(in), keys: make(map[types.Type]string),
-		taken: make(map[string][]*types.Package), onward: make(map[string][]string),
+		taken: make(map[string][]taking), onward: make(map[string][]string),
 		holds: make(map[string][]types.Type), into: make(map[string][]string),
-		takersOf: make(map[string][]*types.Package), typesOf: make(map[string][]types.Type),
+		takersOf: make(map[string][]taking), typesOf: make(map[string][]types.Type),
 	}
+	given := make(map[handover]bool)
 	for _, sites := range [][]facts.Conversion{in.allConversions, in.published} {
 		for i := range sites {
-			g.read(&sites[i])
+			g.read(&sites[i], given)
 		}
 	}
 	return g
 }
 
-// read adds one site.
-func (g *interfaceFlow) read(c *facts.Conversion) {
+// handover is one declaration handing values of one type to one package.
+type handover struct {
+	from, to string
+	holder   inventory.SymbolID
+}
+
+// read adds one site. What an encoder or a printing function takes, the
+// encoding-reflection and format-verb classes follow to it.
+func (g *interfaceFlow) read(c *facts.Conversion, given map[handover]bool) {
 	outside := g.outside(c.Callee)
 	kept := !outside || !namedDestination(c.Callee.Path())
 	to := g.key(c.Interface)
@@ -54,10 +77,15 @@ func (g *interfaceFlow) read(c *facts.Conversion) {
 		return
 	}
 	from := g.key(c.From)
-	if outside {
-		g.taken[from] = withPackage(g.taken[from], c.Callee)
-	} else {
+	switch row := destinationOf(c.Callee); {
+	case !outside:
 		g.onward[from] = withKey(g.onward[from], to)
+	case row.methods == 0 && row.prints == nil:
+		holder, _ := g.in.Resolve.Holder(c.Site)
+		if one := (handover{from: from, to: c.Callee.Path(), holder: holder}); !given[one] {
+			given[one] = true
+			g.taken[from] = append(g.taken[from], taking{pkg: c.Callee, site: c.Site})
+		}
 	}
 	if kept {
 		g.into[to] = withKey(g.into[to], from)
@@ -70,18 +98,38 @@ func (g *interfaceFlow) outside(pkg *types.Package) bool {
 }
 
 // takers is every package outside the program that takes a value of the interface type
-// held, or of one the program converts such a value to and keeps, at any remove.
-func (g *interfaceFlow) takers(held types.Type) []*types.Package {
+// held, or of one the program converts such a value to and keeps, at any remove, in the
+// order of their sites.
+func (g *interfaceFlow) takers(held types.Type) []taking {
 	start := g.key(held)
 	found, known := g.takersOf[start]
-	if !known {
-		for _, key := range reached(g.onward, start) {
-			for _, pkg := range g.taken[key] {
-				found = withPackage(found, pkg)
-			}
-		}
-		g.takersOf[start] = found
+	if known {
+		return found
 	}
+	count := make(map[string]int)
+	for i, key := range reached(g.onward, start) {
+		for _, one := range g.taken[key] {
+			if i > 0 {
+				one.site = token.NoPos
+			}
+			if count[one.pkg.Path()]++; one.site == token.NoPos {
+				count[one.pkg.Path()] = maxTakings + 1
+			}
+			found = append(found, one)
+		}
+	}
+	for i := range found {
+		if count[found[i].pkg.Path()] > maxTakings {
+			found[i].site = token.NoPos
+		}
+	}
+	seen := make(map[string]bool)
+	found = slices.DeleteFunc(found, func(t taking) bool {
+		again := !t.site.IsValid() && seen[t.pkg.Path()]
+		seen[t.pkg.Path()] = true
+		return again
+	})
+	g.takersOf[start] = found
 	return found
 }
 
@@ -118,10 +166,13 @@ func (g *interfaceFlow) key(of types.Type) string {
 
 // reached is start and every key a chain of edges leads to from it.
 func reached(edges map[string][]string, start string) []string {
-	found := []string{start}
+	found, seen := []string{start}, map[string]bool{start: true}
 	for i := 0; i < len(found); i++ {
 		for _, next := range edges[found[i]] {
-			found = withKey(found, next)
+			if !seen[next] {
+				seen[next] = true
+				found = append(found, next)
+			}
 		}
 	}
 	return found
@@ -133,12 +184,4 @@ func withKey(keys []string, key string) []string {
 		return keys
 	}
 	return append(keys, key)
-}
-
-// withPackage is pkgs with pkg among them, one per import path.
-func withPackage(pkgs []*types.Package, pkg *types.Package) []*types.Package {
-	if slices.ContainsFunc(pkgs, func(p *types.Package) bool { return p.Path() == pkg.Path() }) {
-		return pkgs
-	}
-	return append(pkgs, pkg)
 }
