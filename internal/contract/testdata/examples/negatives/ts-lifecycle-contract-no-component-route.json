@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.7.0",
+  "contract_version": "8.8.0",
   "target": { "kind": "application" },
   "ts": { "lifecycle_contracts": [{ "members": ["connectedCallback"] }] }
 }
