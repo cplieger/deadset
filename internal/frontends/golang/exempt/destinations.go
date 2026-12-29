@@ -45,6 +45,7 @@ type destinationRow struct {
 // The packages a rule also reads other than through [destinations].
 const (
 	reflectPackage = "reflect"
+	fmtPackage     = "fmt"
 	xmlPackage     = "encoding/xml"
 	htmlTemplate   = "html/template"
 )
@@ -110,7 +111,7 @@ var destinations = map[string]destinationRow{
 	},
 	"database/sql": {scanners: map[string]bool{"Rows": true, "Row": true}},
 	"sort":         {},
-	"fmt":          {prints: formatFunctions},
+	fmtPackage:     {prints: formatFunctions},
 	"log":          {prints: logFunctions},
 	"testing":      {prints: testingFunctions},
 	"log/slog":     {prints: slogFunctions, logValues: true},

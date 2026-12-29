@@ -13,7 +13,6 @@ import (
 // type.
 type takers struct {
 	resolve *resolve.Resolver
-	outside func(*types.Package) bool
 	keys    map[types.Type]string // [resolve.Resolver.TypeKey]'s answers, which spell the type
 	taken   map[string][]*types.Package
 	onward  map[string][]string
@@ -24,7 +23,7 @@ type takers struct {
 // program.
 func newTakers(r *resolve.Resolver, sites []facts.Conversion, outside func(*types.Package) bool) *takers {
 	t := &takers{
-		resolve: r, outside: outside, keys: make(map[types.Type]string), taken: make(map[string][]*types.Package),
+		resolve: r, keys: make(map[types.Type]string), taken: make(map[string][]*types.Package),
 		onward: make(map[string][]string), found: make(map[string][]*types.Package),
 	}
 	for i := range sites {

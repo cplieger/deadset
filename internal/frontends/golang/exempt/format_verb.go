@@ -679,7 +679,7 @@ func printsAs(m *types.Func) bool {
 			return false
 		}
 		state, isNamed := types.Unalias(sig.Params().At(0).Type()).(*types.Named)
-		return isNamed && state.Obj().Pkg() != nil && state.Obj().Pkg().Path() == "fmt" && state.Obj().Name() == "State" &&
+		return isNamed && state.Obj().Pkg() != nil && state.Obj().Pkg().Path() == fmtPackage && state.Obj().Name() == "State" &&
 			types.Identical(sig.Params().At(1).Type(), types.Typ[types.Rune])
 	default:
 		return false

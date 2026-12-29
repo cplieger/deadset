@@ -383,7 +383,7 @@ func (o *outsideAssertions) answers(t types.Type, named *types.Named, iface *typ
 	}
 	readings := o.assert.in.Facts.Readings()
 	if !declaresEvery(ids, iface) || !readings.Implements(t, iface) ||
-		by == "fmt" && types.Identical(iface, stringer) && readings.Implements(t, errorInterface) { // fmt asserts error first
+		by == fmtPackage && types.Identical(iface, stringer) && readings.Implements(t, errorInterface) { // fmt asserts error first
 		return nil
 	}
 	found := satisfying(t, iface)
