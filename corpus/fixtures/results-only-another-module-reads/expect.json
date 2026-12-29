@@ -1,6 +1,6 @@
 {
   "name": "results-only-another-module-reads",
-  "description": "A type that leaves the program only as the result of a function handed to another module, where a generic of a package that encodes binds the type and hands no value of it back, is read there, so its fields are not written and never read: a function, a method and a literal, one in a list, one a generic type holds, and a method the generic calls through an interface. So is what a function handed over returns as any. A generic that hands the value back or on to a function of the program, one of a package that encodes nothing, and a function the program calls itself read nothing more than the program does.",
+  "description": "A type that leaves the program only as the result of a function handed to another module, where a generic of a package that encodes binds the type and hands no value of it back, is read there, so its fields are not written and never read: a function, a method and a literal, one in a list, one a generic type holds, also where the type calls it through a method of its own, a method the generic calls through an interface, and a type a generic of the program builds and passes on. So is what a function handed over returns as any, by itself or from another function it calls, and the result of a function a template may call. A generic that hands the value back, by a result, an exported field or a method, its own or an embedded type's, or on to a function of the program, one of a package that encodes nothing, and a function the program calls itself read nothing more than the program does.",
   "languages": [
     "go"
   ],
@@ -50,7 +50,45 @@
     },
     {
       "symbol": "erased.Greeting",
-      "report": "none"
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "passed.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "paired.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "helped.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "envelope.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "shown.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
     },
     {
       "symbol": "kept.Unread",
@@ -61,6 +99,20 @@
     },
     {
       "symbol": "visited.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "boxed.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "got.Unread",
       "report": "DS1301",
       "confidence": "certain",
       "reachability_class": "certain",

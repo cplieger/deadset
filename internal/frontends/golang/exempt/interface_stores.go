@@ -219,6 +219,29 @@ func (s *storedTypes) linkIndirect() {
 	}
 }
 
+// valuedReturns is what each function or method of the program used as a value
+// returns at a result that holds interface values, error aside: whatever calls the
+// function may read it.
+func (s *storedTypes) valuedReturns() []arrival {
+	var found []arrival
+	w := &storeWalk{storedTypes: s}
+	for _, fn := range slices.SortedFunc(maps.Keys(s.valued), func(a, b *types.Func) int { return cmp.Compare(a.Pos(), b.Pos()) }) {
+		results := fn.Signature().Results()
+		for i := range results.Len() {
+			if t := results.At(i).Type(); !holdsInterface(t) || types.Identical(t, types.Universe.Lookup("error").Type()) {
+				continue
+			}
+			if held := s.reaching(w.result(fn, i)); len(held) > 0 {
+				found = append(found, arrival{
+					d:     destination{detail: "returned by " + fn.FullName() + ", a function used as a value", reach: reach{fields: true, emits: true}},
+					types: held, at: fn.Pos(),
+				})
+			}
+		}
+	}
+	return found
+}
+
 // enclosingFunc is the function one declaration declares, and nil for any other.
 func enclosingFunc(info *types.Info, decl ast.Decl) *types.Func {
 	fd, isFunc := decl.(*ast.FuncDecl)

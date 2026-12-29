@@ -42,7 +42,7 @@ func MayRead(in *Program, support map[load.PackageID]bool) []inventory.SymbolID 
 
 // mayReadWithin is [MayRead] under a limit of work.
 func mayReadWithin(in *Program, support map[load.PackageID]bool, limit int) []inventory.SymbolID {
-	s := &mayReadSeeds{in: in, seeded: make(map[types.Type]bool), named: make(map[types.Object]bool), called: make(map[*ast.Ident]bool), handed: make(map[inventory.SymbolID]bool), cores: make(map[types.Type]termsAnswer), carries: carrier{memo: make(map[types.Type]bool), limit: limit}}
+	s := &mayReadSeeds{in: in, seeded: make(map[types.Type]bool), named: make(map[types.Object]bool), cores: make(map[types.Type]termsAnswer), carries: carrier{memo: make(map[types.Type]bool), limit: limit}}
 	if !s.scan(support) || s.unknown {
 		return everyField(in)
 	}
@@ -75,15 +75,12 @@ type posRange struct{ from, to token.Pos }
 type mayReadSeeds struct {
 	in       *Program
 	info     *types.Info
-	seeds    []types.Type                // each once
-	seeded   map[types.Type]bool         // keyed by the type value itself, like [mayReadWalk.seen]
-	ranges   []posRange                  // the function literals and the named-result values whose boxed values are seeds
-	named    map[types.Object]bool       // the named results that hold interface values
-	called   map[*ast.Ident]bool         // the names a call calls
-	handed   map[inventory.SymbolID]bool // the functions named as a value, whatever calls them
-	returned []declaredFunc              // the functions with a body
-	unlisted []facts.Conversion          // the values handed on that facts.Conversions does not list
-	lost     []token.Pos                 // where a range gives an interface-typed destination a value of a type it cannot tell
+	seeds    []types.Type          // each once
+	seeded   map[types.Type]bool   // keyed by the type value itself, like [mayReadWalk.seen]
+	ranges   []posRange            // the function literals and the named-result values whose boxed values are seeds
+	named    map[types.Object]bool // the named results that hold interface values
+	unlisted []facts.Conversion    // the values handed on that facts.Conversions does not list
+	lost     []token.Pos           // where a range gives an interface-typed destination a value of a type it cannot tell
 	cores    map[types.Type]termsAnswer
 	carries  carrier
 	unknown  bool // a DeepEqual operand or a named result has a value of a type the pass cannot tell: the answer is every field
@@ -110,47 +107,7 @@ func (s *mayReadSeeds) scan(support map[load.PackageID]bool) bool {
 			}
 		}
 	}
-	for _, one := range s.returned {
-		if id, _ := in.Resolve.Object(one.info.Defs[one.decl.Name]); s.handed[id] {
-			s.info = one.info
-			s.returns(one.decl)
-		}
-	}
 	return true
-}
-
-// declaredFunc is one function declaration under the type information compiling it.
-type declaredFunc struct {
-	info *types.Info
-	decl *ast.FuncDecl
-}
-
-// returns records, for a function named as a value, the type and the syntax of each
-// value it returns at a result that holds interface values, whose boxed values are
-// seeds too, and its whole body where the value returned is an interface value: what
-// calls the function is not known, so it may hand the value to any reader.
-func (s *mayReadSeeds) returns(decl *ast.FuncDecl) {
-	sig, _ := s.info.Defs[decl.Name].Type().(*types.Signature)
-	ast.Inspect(decl.Body, func(n ast.Node) bool {
-		ret, isReturn := n.(*ast.ReturnStmt)
-		if !isReturn || len(ret.Results) != sig.Results().Len() {
-			return !isFuncLit(n)
-		}
-		for i, value := range ret.Results {
-			t := sig.Results().At(i).Type()
-			if types.Identical(t, types.Universe.Lookup("error").Type()) || !s.carries.interfaces(t) {
-				continue
-			}
-			from, to := value.Pos(), value.End()
-			if own := s.boxedType(value); own != nil && types.IsInterface(own) {
-				from, to = decl.Body.Pos(), decl.Body.End()
-			} else {
-				s.add(own)
-			}
-			s.ranges = append(s.ranges, posRange{from: from, to: to})
-		}
-		return true
-	})
 }
 
 // visit records the seeds one node starts: the operands of a call that may reach
@@ -165,7 +122,6 @@ func (s *mayReadSeeds) visit(n ast.Node) bool {
 	}
 	switch n := n.(type) {
 	case *ast.CallExpr:
-		s.called[calledIdent(n.Fun)] = true
 		if s.deepEqual(n) {
 			for _, arg := range n.Args {
 				s.operand(s.boxedType(arg))
@@ -178,9 +134,6 @@ func (s *mayReadSeeds) visit(n ast.Node) bool {
 		s.namedResults(n.Type)
 	case *ast.FuncDecl:
 		s.namedResults(n.Type)
-		if n.Body != nil {
-			s.returned = append(s.returned, declaredFunc{info: s.info, decl: n})
-		}
 	case *ast.AssignStmt:
 		s.assigned(n)
 		s.redeclared(n)
@@ -188,11 +141,6 @@ func (s *mayReadSeeds) visit(n ast.Node) bool {
 		s.ranged(n)
 	case *ast.Ident:
 		s.instantiated(n)
-		if fn, isFunc := s.info.Uses[n].(*types.Func); isFunc && !s.called[n] {
-			if id, held := s.in.Resolve.Object(fn); held {
-				s.handed[id] = true
-			}
-		}
 	}
 	return true
 }

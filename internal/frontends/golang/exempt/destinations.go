@@ -262,7 +262,7 @@ func (f *encodingFlow) encodingDestination(fn *types.Func) (destination, bool) {
 	case row.methods&reachEncoding != 0:
 		return destination{detail: detail, reach: entryPoint(&row, fn.Name(), f.strict[pkg.Path()])}, true
 	case row.methods != 0:
-		return destination{detail: detail, reach: reach{methods: row.methods, fields: true, results: row.executions[fn.Name()]}}, true
+		return destination{detail: detail, reach: reach{methods: row.methods, fields: true, results: row.executions[fn.Name()] || fn.Name() == "Funcs"}}, true
 	case scansARow(fn, row.scanners):
 		return destination{detail: "scanned by " + fn.FullName(), reach: reach{fields: true}, pointers: true}, true
 	}

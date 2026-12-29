@@ -10,8 +10,8 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// bindings is every type with no type parameter in it that a type parameter t holds
-// stands for in an instantiation the program holds, through the type parameters of
+// bindings is every type but a type parameter that a type parameter t holds stands
+// for in an instantiation the program holds, through the type parameters of
 // other generic declarations it is passed on to as a type argument.
 func bindings(in *facts.Instantiations, t types.Type) []types.Type {
 	var found []types.Type
@@ -25,7 +25,8 @@ func bindings(in *facts.Instantiations, t types.Type) []types.Type {
 			}
 			seen[key] = true
 			for _, arg := range in.Args(key) {
-				if len(typeParamsIn(arg)) == 0 {
+				// A type built from a type parameter has members of its own.
+				if _, bare := types.Unalias(arg).(*types.TypeParam); !bare {
 					found = append(found, arg)
 				}
 				expand(arg)
@@ -67,10 +68,6 @@ func typeParamsIn(t types.Type) []*types.TypeParam {
 			stack = append(stack, u.Elem())
 		case *types.Map:
 			stack = append(stack, u.Key(), u.Elem())
-		case *types.Tuple:
-			for v := range u.Variables() {
-				stack = append(stack, v.Type())
-			}
 		case *types.Struct:
 			for field := range u.Fields() {
 				stack = append(stack, field.Type())
@@ -159,56 +156,104 @@ func (f *encodingFlow) encodedOutside(info *types.Info, id *ast.Ident, imports m
 }
 
 // handedBack is the type parameters of one generic function, method or type, and
-// which of them the generic hands values of to the code using it: through a result, or a
-// parameter of a function it is given, of the function or of a method of the type, or
-// through an exported field.
-func handedBack(object types.Object) (*types.TypeParamList, map[*types.TypeParam]bool) {
-	back := make(map[*types.TypeParam]bool)
-	hand := func(t types.Type) {
-		for _, tp := range typeParamsIn(t) {
-			back[tp] = true
-		}
-	}
-	through := func(sig *types.Signature) {
-		for v := range sig.Results().Variables() {
-			hand(v.Type())
-			if made, isFunc := v.Type().Underlying().(*types.Signature); isFunc {
-				hand(made.Results())
-			}
-		}
-		for v := range sig.Params().Variables() {
-			given := v.Type().Underlying()
-			if list, isList := given.(*types.Slice); isList {
-				given = list.Elem().Underlying()
-			}
-			if called, isFunc := given.(*types.Signature); isFunc {
-				hand(called.Params())
-			}
-		}
-	}
+// which of them the generic hands values of to the code using it: through its
+// signature, that of an exported method of the type, or an exported field.
+func handedBack(object types.Object) (*types.TypeParamList, handed) {
+	back := make(handed)
 	if fn, isFunc := object.(*types.Func); isFunc {
-		through(fn.Signature())
+		back.through(fn.Signature())
 		return fn.Signature().TypeParams(), back
 	}
-	named, isNamed := types.Unalias(object.Type()).(*types.Named)
-	if !isNamed {
+	generic, isGeneric := object.Type().(interface {
+		types.Type
+		TypeParams() *types.TypeParamList
+	})
+	if !isGeneric {
 		return nil, back
 	}
-	params := named.TypeParams()
-	for method := range named.Methods() {
-		through(method.Signature())
-		for i := range min(params.Len(), method.Signature().RecvTypeParams().Len()) {
-			back[params.At(i)] = back[params.At(i)] || back[method.Signature().RecvTypeParams().At(i)]
-		}
+	// Instantiated with its own type parameters, the type states every method, field
+	// and alias in them.
+	own := make([]types.Type, 0, generic.TypeParams().Len())
+	for tp := range generic.TypeParams().TypeParams() {
+		own = append(own, tp)
 	}
-	if st, isStruct := named.Underlying().(*types.Struct); isStruct {
+	t, err := types.Instantiate(nil, generic, own, false)
+	if err != nil {
+		return nil, back
+	}
+	if st, isStruct := t.Underlying().(*types.Struct); isStruct {
 		for field := range st.Fields() {
 			if field.Exported() {
-				hand(field.Type())
+				back.value(field.Type())
 			}
 		}
 	}
-	return params, back
+	if !types.IsInterface(t) {
+		t = types.NewPointer(t)
+	}
+	for method := range types.NewMethodSet(t).Methods() {
+		if sig, isSignature := method.Type().(*types.Signature); isSignature && method.Obj().Exported() {
+			back.through(sig)
+		}
+	}
+	return generic.TypeParams(), back
+}
+
+// handed is a set of type parameters a generic hands values of to the code using it.
+type handed map[*types.TypeParam]bool
+
+// through adds what one signature hands out: its results, those of a function it
+// returns, and the parameters of a function it is given.
+func (h handed) through(sig *types.Signature) {
+	h.values(sig.Results())
+	for v := range sig.Results().Variables() {
+		if made := signatureOf(v.Type()); made != nil {
+			h.values(made.Results())
+		}
+	}
+	for v := range sig.Params().Variables() {
+		if called := signatureOf(v.Type()); called != nil {
+			h.values(called.Params())
+		}
+	}
+}
+
+func (h handed) values(vars *types.Tuple) {
+	for v := range vars.Variables() {
+		h.value(v.Type())
+	}
+}
+
+func (h handed) value(t types.Type) {
+	for _, tp := range typeParamsIn(t) {
+		h[tp] = true
+	}
+}
+
+// functionResults is the types of the results of each function type in a list.
+func functionResults(held []types.Type) []types.Type {
+	var found []types.Type
+	for _, t := range held {
+		if sig := signatureOf(t); sig != nil {
+			for v := range sig.Results().Variables() {
+				found = append(found, v.Type())
+			}
+		}
+	}
+	return found
+}
+
+// signatureOf is the signature of a function type or of a list of functions, or nil.
+func signatureOf(t types.Type) *types.Signature {
+	if t == nil {
+		return nil
+	}
+	t = t.Underlying()
+	if list, isList := t.(*types.Slice); isList {
+		t = list.Elem().Underlying()
+	}
+	sig, _ := t.(*types.Signature)
+	return sig
 }
 
 // typeArgumentDestination is what a type argument of one instantiated generic
