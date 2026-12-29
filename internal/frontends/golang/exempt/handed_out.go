@@ -1,0 +1,307 @@
+package exempt
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
+)
+
+// What the program puts into the hands of a package outside it whose own imports name a
+// standard encoder is taken to be written out: a value whose type a generic of the
+// package is given and never hands back, a value stored in an empty-interface field of
+// a struct the package declares, and what a function handed to the package returns.
+
+// encodedBy is what the standard encoders one package outside the program imports
+// itself read of a value, and false where it imports none.
+func (f *encodingFlow) encodedBy(pkg *types.Package) (reach, bool) {
+	if pkg == nil || f.own[pkg.Path()] || namedDestination(pkg.Path()) {
+		return reach{}, false
+	}
+	var encoded reach
+	for _, path := range f.imports[pkg.Path()] {
+		if row := destinations[path]; row.methods&reachEncoding != 0 {
+			encoded = encoded.union(entryPoint(&row, "Encode", false))
+		}
+	}
+	return encoded, encoded.fields
+}
+
+// encodedOutside is the type arguments of one instantiated generic of a package that
+// encodes ([encodingFlow.encodedBy]), each bound to a type parameter whose values the
+// generic never hands back ([encodingFlow.handedBack]).
+func (f *encodingFlow) encodedOutside(info *types.Info, id *ast.Ident) (arrival, bool) {
+	object := info.Uses[id]
+	if object == nil {
+		return arrival{}, false
+	}
+	encoded, encodes := f.encodedBy(object.Pkg())
+	if !encodes {
+		return arrival{}, false
+	}
+	a := arrival{d: destination{detail: "passed as a type argument to " + object.Pkg().Path() + "." + object.Name(), reach: encoded}, at: id.Pos()}
+	params, back := f.handedBack(object)
+	args := info.Instances[id].TypeArgs
+	for i := range min(params.Len(), args.Len()) {
+		if !back[params.At(i)] {
+			a.types = append(a.types, args.At(i))
+		}
+	}
+	return a, len(a.types) > 0
+}
+
+// handedBack is the type parameters of one generic function, method or type, and which
+// of them the generic hands values of to the code using it.
+func (f *encodingFlow) handedBack(object types.Object) (params *types.TypeParamList, back map[*types.TypeParam]bool) {
+	w := &handWalk{back: make(map[*types.TypeParam]bool), seen: make(map[string]bool)}
+	if fn, isFunc := object.(*types.Func); isFunc {
+		sig := fn.Signature()
+		w.walk(sig, true)
+		for i := range sig.Params().Len() {
+			// A parameter the body only decodes into is filled for the caller.
+			if _, decodes := f.decode.at(fn, i); decodes {
+				w.walk(sig.Params().At(i).Type(), true)
+			}
+		}
+		return sig.TypeParams(), w.back
+	}
+	generic, isGeneric := object.Type().(interface {
+		types.Type
+		TypeParams() *types.TypeParamList
+	})
+	if !isGeneric {
+		return nil, w.back
+	}
+	// Instantiated with its own type parameters, the type states every method, field
+	// and alias in them.
+	own := make([]types.Type, 0, generic.TypeParams().Len())
+	for tp := range generic.TypeParams().TypeParams() {
+		own = append(own, tp)
+	}
+	t, err := types.Instantiate(nil, generic, own, false)
+	if err != nil {
+		return nil, w.back
+	}
+	// The program may give the package a value of the type, or get one; a function type
+	// it names is that of a function it gives.
+	w.walk(t, false)
+	if _, isSignature := t.Underlying().(*types.Signature); !isSignature {
+		w.walk(t, true)
+	}
+	return generic.TypeParams(), w.back
+}
+
+// handWalkLimit is how many types one [handWalk] reads: a recursive generic type can
+// make a new one at each step.
+const handWalkLimit = 1000
+
+// handWalk finds the type parameters a value of which the code using a generic gets.
+type handWalk struct {
+	back map[*types.TypeParam]bool
+	seen map[string]bool // the types read, by spelling and direction
+}
+
+// walk reads a value of type t that code gets from the generic, out, or gives it. A
+// function got is called, so its results are got and its parameters given; one given is
+// called by the generic, the other way round.
+func (w *handWalk) walk(t types.Type, out bool) {
+	t = types.Unalias(t)
+	if param, isParam := t.(*types.TypeParam); isParam {
+		if out {
+			w.back[param] = true
+			return
+		}
+		t = param.Constraint().Underlying()
+	}
+	key := resolve.Spell(t, nil)
+	if out {
+		key = "out " + key
+	}
+	if w.seen[key] || len(w.seen) >= handWalkLimit {
+		return
+	}
+	w.seen[key] = true
+	switch u := t.(type) {
+	case *types.Named:
+		w.named(u, out)
+	case *types.Interface:
+		w.members(u, out)
+	case *types.Union:
+		for term := range u.Terms() {
+			w.walk(term.Type(), out)
+		}
+	case *types.Struct:
+		w.fields(u, out)
+	case *types.Signature:
+		w.values(u.Results(), out)
+		w.values(u.Params(), !out)
+	case *types.Chan:
+		w.walk(u.Elem(), u.Dir() == types.SendRecv || out == (u.Dir() == types.RecvOnly))
+	default:
+		for _, one := range elements(u) {
+			w.walk(one, out)
+		}
+	}
+}
+
+// members reads the methods and the embedded types of an interface.
+func (w *handWalk) members(iface *types.Interface, out bool) {
+	for m := range iface.Methods() {
+		w.walk(m.Type(), out)
+	}
+	for embedded := range iface.EmbeddedTypes() {
+		w.walk(embedded, out)
+	}
+}
+
+// named reads a value of an instantiated type: the exported methods of one got, and
+// what the type is built from.
+func (w *handWalk) named(t *types.Named, out bool) {
+	if t.TypeArgs().Len() == 0 {
+		return
+	}
+	if out && !types.IsInterface(t) {
+		for m := range types.NewMethodSet(types.NewPointer(t)).Methods() {
+			if m.Obj().Exported() {
+				w.walk(m.Type(), true)
+			}
+		}
+	}
+	w.walk(t.Underlying(), out)
+}
+
+// fields reads the fields of a struct code can name. One of a function type is given,
+// whichever way the struct goes: it is an option or a handler the generic calls.
+func (w *handWalk) fields(st *types.Struct, out bool) {
+	for field := range st.Fields() {
+		if field.Exported() || field.Embedded() {
+			_, isSignature := field.Type().Underlying().(*types.Signature)
+			w.walk(field.Type(), out && !isSignature)
+		}
+	}
+}
+
+func (w *handWalk) values(vars *types.Tuple, out bool) {
+	for v := range vars.Variables() {
+		w.walk(v.Type(), out)
+	}
+}
+
+// handArguments reads the functions one call hands a package that encodes: as an
+// argument, or by a conversion to a function type the package declares.
+func (r *declarationReader) handArguments(call *ast.CallExpr) {
+	if tv := r.info.Types[call.Fun]; tv.IsType() {
+		if named, isNamed := types.Unalias(tv.Type).(*types.Named); isNamed && len(call.Args) == 1 && signatureOf(named) != nil {
+			r.hand(call.Args[0], named, named.Obj(), "converted to ")
+		}
+		return
+	}
+	callees, _ := r.flow.kept.in.callees(r.info, call)
+	for _, callee := range callees {
+		for i, arg := range call.Args {
+			if at, supplies := argumentParameter(callee, i); supplies && signatureOf(r.info.TypeOf(arg)) != nil {
+				r.hand(arg, parameterType(callee, at), callee.Fn, "handed to ")
+			}
+		}
+	}
+}
+
+// parameterType is the type of one argument the parameter at a position takes, a
+// variadic parameter's element.
+func parameterType(callee facts.Callee, at int) types.Type {
+	sig := callee.Fn.Signature()
+	t := sig.Params().At(at).Type()
+	if list, isList := types.Unalias(t).(*types.Slice); isList && sig.Variadic() && at == sig.Params().Len()-1 {
+		return list.Elem()
+	}
+	return t
+}
+
+// handFields reads the values one literal of a struct type stores in its fields, where
+// a package that encodes declares the type.
+func (r *declarationReader) handFields(lit *ast.CompositeLit) {
+	t := r.info.TypeOf(lit)
+	if t == nil {
+		return
+	}
+	st, isStruct := t.Underlying().(*types.Struct)
+	if !isStruct {
+		return
+	}
+	for i, elt := range lit.Elts {
+		if field := literalField(r.info, st, elt, i); field != nil {
+			if kv, keyed := elt.(*ast.KeyValueExpr); keyed {
+				elt = kv.Value
+			}
+			r.hand(elt, field.Type(), field, "stored in ")
+		}
+	}
+}
+
+// handAssigned is [declarationReader.handFields] for the fields one assignment sets.
+func (r *declarationReader) handAssigned(assign *ast.AssignStmt) {
+	if assign.Tok != token.ASSIGN || len(assign.Lhs) != len(assign.Rhs) {
+		return
+	}
+	for i, lhs := range assign.Lhs {
+		if sel, isSelector := ast.Unparen(lhs).(*ast.SelectorExpr); isSelector {
+			if field := selectedField(r.info, sel); field != nil {
+				r.hand(assign.Rhs[i], field.Type(), field, "stored in ")
+			}
+		}
+	}
+}
+
+// hand reads one value put into a place of type t that holder, an object of a package
+// that encodes, declares: what a function returns, and any other value where the place
+// is an empty interface. Every other place states a type of its own, which the
+// conversion or the type argument it takes already tells.
+func (r *declarationReader) hand(value ast.Expr, t types.Type, holder types.Object, how string) {
+	encoded, encodes := r.flow.encodedBy(holder.Pkg())
+	if !encodes {
+		return
+	}
+	rule := crossingArgument
+	switch erased := isEmptyInterface(t); {
+	case signatureOf(r.info.TypeOf(value)) == nil && !erased:
+		return
+	case signatureOf(r.info.TypeOf(value)) == nil:
+	case erased:
+		rule = erasedFunction
+	default:
+		rule = calledFunction
+	}
+	if fn, isFunc := resolveObject(r.info, value).(*types.Func); isFunc && isAbstract(fn) {
+		r.flow.graph.stored.abstract[fn] = true
+	}
+	d := destination{detail: how + holder.Pkg().Path() + "." + holder.Name(), reach: encoded}
+	r.flow.readArgument(r.info, r.enclosing, value, &d, rule)
+}
+
+// functionResults is the types of the results of each function type in a list.
+func functionResults(held []types.Type) []types.Type {
+	var found []types.Type
+	for _, t := range held {
+		if sig := signatureOf(t); sig != nil {
+			for v := range sig.Results().Variables() {
+				found = append(found, v.Type())
+			}
+		}
+	}
+	return found
+}
+
+// signatureOf is the signature of a function type or of a list of functions, or nil.
+func signatureOf(t types.Type) *types.Signature {
+	if t == nil {
+		return nil
+	}
+	t = t.Underlying()
+	if list, isList := t.(*types.Slice); isList {
+		t = list.Elem().Underlying()
+	}
+	sig, _ := t.(*types.Signature)
+	return sig
+}

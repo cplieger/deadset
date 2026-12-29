@@ -1,6 +1,6 @@
 {
   "name": "results-only-another-module-reads",
-  "description": "A type that leaves the program only as the result of a function handed to another module, where a generic of a package that encodes binds the type and hands no value of it back, is read there, so its fields are not written and never read: a function, a method and a literal, one in a list, one a generic type holds, also where the type calls it through a method of its own, a method the generic calls through an interface, and a type a generic of the program builds and passes on. So is what a function handed over returns as any, by itself or from another function it calls, and the result of a function a template may call. A generic that hands the value back, by a result, an exported field or a method, its own or an embedded type's, or on to a function of the program, one of a package that encodes nothing, and a function the program calls itself read nothing more than the program does.",
+  "description": "What a package of another module that encodes is given and never hands back is read there, so its fields are not written and never read: the result of a function, a method or a literal handed to a generic, one in a list, one a generic type holds or its constructor takes, one the package calls through an interface, and a type a generic of the program builds and passes on; what a function handed over returns as any, by itself or from another function it calls; every result of a function given as any; a value in an any field of a struct of the package; and the result of a function a template may call. A value the generic hands back counts as before: by a result, an exported field or method, its own or an embedded type's, a channel, an iterator, or a function or a method of the program it calls. So do a package that encodes nothing, functions only the program calls, and the fields of a request nobody reads.",
   "languages": [
     "go"
   ],
@@ -91,6 +91,27 @@
       ]
     },
     {
+      "symbol": "built.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "answered.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "data.Greeting",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
       "symbol": "kept.Unread",
       "report": "DS1301",
       "confidence": "certain",
@@ -119,6 +140,48 @@
       "symbol_kind": "field"
     },
     {
+      "symbol": "streamed.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "watched.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "elem.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "pointed.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "yielded.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "product.Unread",
+      "report": "DS1301",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
       "symbol": "plain.Unread",
       "report": "DS1301",
       "confidence": "certain",
@@ -131,6 +194,33 @@
       "confidence": "certain",
       "reachability_class": "certain",
       "symbol_kind": "field"
+    },
+    {
+      "symbol": "asked.Ignored",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "fetched.Ignored",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field"
+    },
+    {
+      "symbol": "ask",
+      "report": "none"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "ask",
+      "dead": "asked.Ignored",
+      "reason": {
+        "root_class": "main"
+      }
     }
   ]
 }

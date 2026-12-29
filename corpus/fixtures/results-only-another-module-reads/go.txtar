@@ -52,29 +52,77 @@ dependency module, beside types those generics hand back.
       "file": "target/model.go",
       "line": 40
     },
+    "built.Greeting": {
+      "file": "target/model.go",
+      "line": 43
+    },
+    "answered.Greeting": {
+      "file": "target/model.go",
+      "line": 46
+    },
+    "data.Greeting": {
+      "file": "target/model.go",
+      "line": 49
+    },
     "kept.Unread": {
       "file": "target/model.go",
-      "line": 45
+      "line": 54
     },
     "visited.Unread": {
       "file": "target/model.go",
-      "line": 51
+      "line": 60
     },
     "boxed.Unread": {
       "file": "target/model.go",
-      "line": 57
+      "line": 66
     },
     "got.Unread": {
       "file": "target/model.go",
-      "line": 63
+      "line": 72
+    },
+    "streamed.Unread": {
+      "file": "target/model.go",
+      "line": 78
+    },
+    "watched.Unread": {
+      "file": "target/model.go",
+      "line": 84
+    },
+    "elem.Unread": {
+      "file": "target/model.go",
+      "line": 90
+    },
+    "pointed.Unread": {
+      "file": "target/model.go",
+      "line": 96
+    },
+    "yielded.Unread": {
+      "file": "target/model.go",
+      "line": 102
+    },
+    "product.Unread": {
+      "file": "target/model.go",
+      "line": 106
     },
     "plain.Unread": {
       "file": "target/model.go",
-      "line": 69
+      "line": 123
     },
     "direct.Unread": {
       "file": "target/model.go",
-      "line": 73
+      "line": 127
+    },
+    "asked.Ignored": {
+      "file": "target/model.go",
+      "line": 111
+    },
+    "fetched.Ignored": {
+      "file": "target/model.go",
+      "line": 117
+    },
+    "ask": {
+      "file": "target/main.go",
+      "line": 61
     }
   }
 }
@@ -91,6 +139,7 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"text/template"
 
@@ -134,6 +183,29 @@ func show() shown { return shown{Greeting: "hi"} }
 
 var page = template.Must(template.New("page").Funcs(template.FuncMap{"show": show}).Parse("{{with show}}{{.Greeting}}{{end}}"))
 
+func build2() built { return built{Greeting: "hi"} }
+
+func answer(_ context.Context, name string) (answered, error) { return answered{Greeting: name}, nil }
+
+type watcher struct{}
+
+func (watcher) Visit(w watched) { println(w.Name) }
+
+func make1() any { return product{Unread: "u"} }
+
+var makers = map[string]func() any{"one": make1}
+
+func ask(a asked) string { return a.Name }
+
+type logged struct{ base fs.FS }
+
+func (l logged) Open(name string) (fs.File, error) { return l.base.Open(name) }
+
+func open(f func(string) (fs.File, error)) bool {
+	_, err := f("main.go")
+	return err == nil
+}
+
 func call() any { return direct{Unread: "hi"} }
 
 func main() {
@@ -147,6 +219,26 @@ func main() {
 	lib.Any(pass)
 	lib.Pair(pair)
 	lib.Helped[helped]{Fn: help}.Run()
+	lib.NewHandler(build2).Serve()
+	lib.Start(answer)
+	lib.Send(&lib.Reply{Data: data{Greeting: "hi"}})
+	results := make(chan streamed, 1)
+	lib.Stream([]streamed{{Name: "s", Unread: "u"}}, results)
+	println((<-results).Name)
+	lib.Subscribe([]watched{{Name: "w", Unread: "u"}}, watcher{})
+	println(lib.List[elem]{{Name: "e", Unread: "u"}}[0].Name)
+	var p lib.Ptr[pointed] = lib.NewGetter(pointed{Name: "p", Unread: "u"})
+	println(p.Get().Name)
+	for y := range lib.Iterate([]yielded{{Name: "y", Unread: "u"}}) {
+		println(y.Name)
+	}
+	println(makers["one"]() != nil)
+	lib.Exchange[asked, string]{Fn: ask}.Run()
+	var f fetched
+	_ = lib.Fetch(&f)
+	println(f.Name)
+	var fsys fs.FS = logged{base: os.DirFS(".")}
+	println(open(fsys.Open))
 	wrap(1)
 	_ = page.Execute(os.Stdout, nil)
 	println(lib.Alias[boxed]{Value: boxed{Name: "b", Unread: "u"}}.Value.Name)
@@ -198,6 +290,15 @@ type envelope[T any] struct {
 // shown is returned by a function a template calls.
 type shown struct{ Greeting string }
 
+// built is returned by a function a constructor of a generic type takes.
+type built struct{ Greeting string }
+
+// answered is returned by a function given to another module as any.
+type answered struct{ Greeting string }
+
+// data is stored in an any field of a struct of another module.
+type data struct{ Greeting string }
+
 // kept is handed to a generic that hands it back.
 type kept struct {
 	Name   string
@@ -222,6 +323,51 @@ type got struct {
 	Unread string
 }
 
+// streamed is sent back on a channel.
+type streamed struct {
+	Name   string
+	Unread string
+}
+
+// watched is handed to a method of the program through a generic interface.
+type watched struct {
+	Name   string
+	Unread string
+}
+
+// elem is the element of a generic list type.
+type elem struct {
+	Name   string
+	Unread string
+}
+
+// pointed is the argument of an alias of a pointer to a type with a getter.
+type pointed struct {
+	Name   string
+	Unread string
+}
+
+// yielded is handed to a loop of the program by an iterator.
+type yielded struct {
+	Name   string
+	Unread string
+}
+
+// product is returned as any by functions only the program calls.
+type product struct{ Unread string }
+
+// asked is the parameter of a function a generic type holds.
+type asked struct {
+	Name    string
+	Ignored string
+}
+
+// fetched is what a generic decodes into for the program.
+type fetched struct {
+	Name    string
+	Ignored string
+}
+
 // plain is handed to a generic of a package that encodes nothing.
 type plain struct {
 	Name   string
@@ -241,6 +387,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 )
 
 func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
@@ -290,6 +437,65 @@ func NewInner[T any](v T) Inner[T] { return Inner[T]{v: v} }
 func (i Inner[T]) Get() T { return i.v }
 
 type Outer[T any] struct{ Inner[T] }
+
+type Handler[Out any] struct{ fn func() Out }
+
+func NewHandler[Out any](fn func() Out) *Handler[Out] { return &Handler[Out]{fn: fn} }
+
+func (h *Handler[Out]) Serve() { write(h.fn()) }
+
+func Start(handler any) {
+	out := reflect.ValueOf(handler).Call([]reflect.Value{reflect.ValueOf(context.Background()), reflect.ValueOf("hi")})
+	write(out[0].Interface())
+}
+
+type Reply struct{ Data any }
+
+func Send(r *Reply) { write(r) }
+
+func Stream[T any](in []T, out chan<- T) {
+	for _, one := range in {
+		out <- one
+	}
+}
+
+type Visitor[T any] interface{ Visit(T) }
+
+func Subscribe[T any](in []T, v Visitor[T]) {
+	for _, one := range in {
+		v.Visit(one)
+	}
+}
+
+type List[T any] []T
+
+type Getter[T any] struct{ v T }
+
+func NewGetter[T any](v T) *Getter[T] { return &Getter[T]{v: v} }
+
+func (g *Getter[T]) Get() T { return g.v }
+
+type Ptr[T any] = *Getter[T]
+
+func Iterate[T any](in []T) func(yield func(T) bool) {
+	return func(yield func(T) bool) {
+		for _, one := range in {
+			if !yield(one) {
+				return
+			}
+		}
+	}
+}
+
+type Exchange[In, Out any] struct{ Fn func(In) Out }
+
+func (e Exchange[In, Out]) Run() {
+	var in In
+	_ = json.NewDecoder(os.Stdin).Decode(&in)
+	write(e.Fn(in))
+}
+
+func Fetch[T any](dst *T) error { return json.NewDecoder(os.Stdin).Decode(dst) }
 
 func Keep[T any](v T) T { return v }
 

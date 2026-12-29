@@ -85,6 +85,12 @@ const (
 	// crossingArgument is a parameter's a value leaves the analysis through: the
 	// struct values it carries.
 	crossingArgument
+	// calledFunction is a function's that a package outside the program calls: what
+	// it returns at a result that holds interface values ([storedTypes.returnedBy]).
+	calledFunction
+	// erasedFunction is the same for a function given as an empty interface, whose
+	// other results the package finds by reflection.
+	erasedFunction
 )
 
 // fieldWrites is every field the program writes, keyed by where it is declared.
@@ -111,10 +117,10 @@ func (f *encodingFlow) readFlow() {
 			production: make(map[token.Position]bool),
 		},
 	}
-	imports := sourceImports(in.Facts.Program())
+	f.imports = sourceImports(in.Facts.Program())
 	for _, p := range in.Facts.Program() {
 		if p.TypesInfo != nil {
-			f.readInstances(p.TypesInfo, imports)
+			f.readInstances(p.TypesInfo)
 		}
 		for _, file := range in.Facts.Files(p) {
 			f.readFile(p.TypesInfo, file)
@@ -125,13 +131,13 @@ func (f *encodingFlow) readFlow() {
 
 // readInstances reads the type arguments of one package's instantiations, in
 // position order.
-func (f *encodingFlow) readInstances(info *types.Info, imports map[string][]string) {
+func (f *encodingFlow) readInstances(info *types.Info) {
 	ids := slices.SortedFunc(maps.Keys(info.Instances), func(a, b *ast.Ident) int { return cmp.Compare(a.Pos(), b.Pos()) })
 	for _, id := range ids {
-		if a, reaches := f.typeArgumentArrival(info, id, imports); reaches {
+		if a, reaches := f.typeArgumentArrival(info, id); reaches {
 			f.graph.typeArgs = append(f.graph.typeArgs, a)
 		}
-		if a, encodes := f.encodedOutside(info, id, imports); encodes {
+		if a, encodes := f.encodedOutside(info, id); encodes {
 			f.graph.typeArgs = append(f.graph.typeArgs, a)
 		}
 	}
@@ -177,8 +183,13 @@ func (r *declarationReader) visit(n ast.Node, stack []ast.Node) bool {
 	case *ast.CallExpr:
 		f.readCall(r.info, r.decl, r.enclosing, r.dir, n)
 		r.handOff(n)
+		r.handArguments(n)
 		r.reflectedOperand(n)
 		r.typeAssertion(n)
+	case *ast.CompositeLit:
+		r.handFields(n)
+	case *ast.AssignStmt:
+		r.handAssigned(n)
 	case *ast.ReturnStmt:
 		if r.answered && !inLiteral {
 			f.returnedValues(r.info, r.enclosing, n, &r.returns)

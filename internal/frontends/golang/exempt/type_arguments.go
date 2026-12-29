@@ -85,8 +85,8 @@ func typeParamsIn(t types.Type) []*types.TypeParam {
 // body decodes it, and the generic's package, which can read through reflect the
 // methods by which a type argument satisfies an interface of that package's import
 // closure; and otherwise the ones [encodingFlow.madeOutside] fills.
-func (f *encodingFlow) typeArgumentArrival(info *types.Info, id *ast.Ident, imports map[string][]string) (arrival, bool) {
-	d, reaches := f.typeArgumentDestination(info.Uses[id], imports)
+func (f *encodingFlow) typeArgumentArrival(info *types.Info, id *ast.Ident) (arrival, bool) {
+	d, reaches := f.typeArgumentDestination(info.Uses[id])
 	if !reaches {
 		return f.madeOutside(info, id)
 	}
@@ -125,140 +125,9 @@ func (f *encodingFlow) madeOutside(info *types.Info, id *ast.Ident) (arrival, bo
 	return a, len(a.types) > 0
 }
 
-// encodedOutside is the type arguments of one instantiated generic function, method
-// or type of a package outside the program whose own imports name a standard encoder,
-// each bound to a type parameter whose values the generic never hands back
-// ([handedBack]): the program sees no such value again, so what the package reads of
-// it is what an encoder does.
-func (f *encodingFlow) encodedOutside(info *types.Info, id *ast.Ident, imports map[string][]string) (arrival, bool) {
-	object := info.Uses[id]
-	if object == nil || object.Pkg() == nil || f.own[object.Pkg().Path()] || namedDestination(object.Pkg().Path()) {
-		return arrival{}, false
-	}
-	var encoded reach
-	for _, path := range imports[object.Pkg().Path()] {
-		if row := destinations[path]; row.methods&reachEncoding != 0 {
-			encoded = encoded.union(entryPoint(&row, "Encode", false))
-		}
-	}
-	if !encoded.fields {
-		return arrival{}, false
-	}
-	a := arrival{d: destination{detail: "passed as a type argument to " + object.Pkg().Path() + "." + object.Name(), reach: encoded}, at: id.Pos()}
-	params, back := handedBack(object)
-	args := info.Instances[id].TypeArgs
-	for i := range min(params.Len(), args.Len()) {
-		if !back[params.At(i)] {
-			a.types = append(a.types, args.At(i))
-		}
-	}
-	return a, len(a.types) > 0
-}
-
-// handedBack is the type parameters of one generic function, method or type, and
-// which of them the generic hands values of to the code using it: through its
-// signature, that of an exported method of the type, or an exported field.
-func handedBack(object types.Object) (*types.TypeParamList, handed) {
-	back := make(handed)
-	if fn, isFunc := object.(*types.Func); isFunc {
-		back.through(fn.Signature())
-		return fn.Signature().TypeParams(), back
-	}
-	generic, isGeneric := object.Type().(interface {
-		types.Type
-		TypeParams() *types.TypeParamList
-	})
-	if !isGeneric {
-		return nil, back
-	}
-	// Instantiated with its own type parameters, the type states every method, field
-	// and alias in them.
-	own := make([]types.Type, 0, generic.TypeParams().Len())
-	for tp := range generic.TypeParams().TypeParams() {
-		own = append(own, tp)
-	}
-	t, err := types.Instantiate(nil, generic, own, false)
-	if err != nil {
-		return nil, back
-	}
-	if st, isStruct := t.Underlying().(*types.Struct); isStruct {
-		for field := range st.Fields() {
-			if field.Exported() {
-				back.value(field.Type())
-			}
-		}
-	}
-	if !types.IsInterface(t) {
-		t = types.NewPointer(t)
-	}
-	for method := range types.NewMethodSet(t).Methods() {
-		if sig, isSignature := method.Type().(*types.Signature); isSignature && method.Obj().Exported() {
-			back.through(sig)
-		}
-	}
-	return generic.TypeParams(), back
-}
-
-// handed is a set of type parameters a generic hands values of to the code using it.
-type handed map[*types.TypeParam]bool
-
-// through adds what one signature hands out: its results, those of a function it
-// returns, and the parameters of a function it is given.
-func (h handed) through(sig *types.Signature) {
-	h.values(sig.Results())
-	for v := range sig.Results().Variables() {
-		if made := signatureOf(v.Type()); made != nil {
-			h.values(made.Results())
-		}
-	}
-	for v := range sig.Params().Variables() {
-		if called := signatureOf(v.Type()); called != nil {
-			h.values(called.Params())
-		}
-	}
-}
-
-func (h handed) values(vars *types.Tuple) {
-	for v := range vars.Variables() {
-		h.value(v.Type())
-	}
-}
-
-func (h handed) value(t types.Type) {
-	for _, tp := range typeParamsIn(t) {
-		h[tp] = true
-	}
-}
-
-// functionResults is the types of the results of each function type in a list.
-func functionResults(held []types.Type) []types.Type {
-	var found []types.Type
-	for _, t := range held {
-		if sig := signatureOf(t); sig != nil {
-			for v := range sig.Results().Variables() {
-				found = append(found, v.Type())
-			}
-		}
-	}
-	return found
-}
-
-// signatureOf is the signature of a function type or of a list of functions, or nil.
-func signatureOf(t types.Type) *types.Signature {
-	if t == nil {
-		return nil
-	}
-	t = t.Underlying()
-	if list, isList := t.(*types.Slice); isList {
-		t = list.Elem().Underlying()
-	}
-	sig, _ := t.(*types.Signature)
-	return sig
-}
-
 // typeArgumentDestination is what a type argument of one instantiated generic
 // reaches, and false for a generic that reaches no destination by its declaration.
-func (f *encodingFlow) typeArgumentDestination(object types.Object, imports map[string][]string) (destination, bool) {
+func (f *encodingFlow) typeArgumentDestination(object types.Object) (destination, bool) {
 	if object == nil || object.Pkg() == nil {
 		return destination{}, false
 	}
@@ -274,7 +143,7 @@ func (f *encodingFlow) typeArgumentDestination(object types.Object, imports map[
 	}
 	var decoded reach
 	var decodes bool
-	for _, path := range imports[pkg.Path()] {
+	for _, path := range f.imports[pkg.Path()] {
 		if row := destinations[path]; row.methods&reachDecoding != 0 {
 			decoded = decoded.union(entryPoint(&row, "Decode", f.strict[path]))
 			decodes = true

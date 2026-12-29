@@ -219,24 +219,30 @@ func (s *storedTypes) linkIndirect() {
 	}
 }
 
-// valuedReturns is what each function or method of the program used as a value
-// returns at a result that holds interface values, error aside: whatever calls the
-// function may read it.
-func (s *storedTypes) valuedReturns() []arrival {
-	var found []arrival
-	w := &storeWalk{storedTypes: s}
-	for _, fn := range slices.SortedFunc(maps.Keys(s.valued), func(a, b *types.Func) int { return cmp.Compare(a.Pos(), b.Pos()) }) {
-		results := fn.Signature().Results()
-		for i := range results.Len() {
-			if t := results.At(i).Type(); !holdsInterface(t) || types.Identical(t, types.Universe.Lookup("error").Type()) {
-				continue
+// returnedBy is what the function value one argument carries returns at each result that
+// holds interface values, error aside, and with every, the type of each other result. A
+// function literal's own boxed values are the may-read pass's ([MayRead]).
+func (s *storedTypes) returnedBy(info *types.Info, fn *types.Func, arg ast.Expr, every bool) []types.Type {
+	sig := signatureOf(info.TypeOf(arg))
+	if s == nil || sig == nil {
+		return nil
+	}
+	w := &storeWalk{storedTypes: s, info: info, fn: fn}
+	callee, named := resolveObject(info, arg).(*types.Func)
+	_, literal := ast.Unparen(arg).(*ast.FuncLit)
+	var found []types.Type
+	for i := range sig.Results().Len() {
+		switch t := sig.Results().At(i).Type(); {
+		case types.Identical(t, types.Universe.Lookup("error").Type()):
+		case len(typeParamsIn(t)) > 0: // a type argument's ([encodingFlow.encodedOutside])
+		case !holdsInterface(t):
+			if every {
+				found = append(found, t)
 			}
-			if held := s.reaching(w.result(fn, i)); len(held) > 0 {
-				found = append(found, arrival{
-					d:     destination{detail: "returned by " + fn.FullName() + ", a function used as a value", reach: reach{fields: true, emits: true}},
-					types: held, at: fn.Pos(),
-				})
-			}
+		case named:
+			found = append(found, s.reaching(w.result(callee, i))...)
+		case !literal:
+			found = append(found, s.reaching(indirectResult(i, sig.Results().Len()))...)
 		}
 	}
 	return found
