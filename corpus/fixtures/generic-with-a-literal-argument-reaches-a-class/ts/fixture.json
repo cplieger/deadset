@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "helper": {
+      "file": "target/main.ts",
+      "line": 2
+    },
+    "Payload.toJSON": {
+      "file": "target/main.ts",
+      "line": 7
+    }
+  }
+}
