@@ -10,7 +10,8 @@ import subprocess
 import sys
 import time
 
-REPS = 3
+# A run over TypeScript takes minutes, and the guard asks for twice the time.
+REPS = {'go': 3, 'ts': 1}
 
 
 def run(language: str) -> dict[str, int]:
@@ -31,10 +32,10 @@ def main(cells: str, out: str) -> None:
     results: dict[str, object] = {'schema': 1, 'cells': [], 'seconds': []}
     for cell in json.loads(pathlib.Path(cells).read_text()):
         unit = {field: cell[field] for field in ('scenario', 'scale', 'engine', 'width')}
-        # The first run fills the go command's build cache, which is not deadset's work.
-        run(unit['engine'])
+        if unit['engine'] == 'go':
+            run('go')  # Fills the go command's build cache, which is not deadset's work.
         start = time.monotonic()
-        reps = [run(unit['engine']) for _ in range(REPS)]
+        reps = [run(unit['engine']) for _ in range(REPS[unit['engine']])]
         seconds = round(time.monotonic() - start, 1)
         results['seconds'].append({**unit, 'seconds': seconds})
         results['cells'] += [
