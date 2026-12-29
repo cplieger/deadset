@@ -185,7 +185,8 @@ const (
 	argumentsPassed sharedPlace = "arguments of function values"
 	resultsReturned sharedPlace = "results of function values"
 	addressedPlaces sharedPlace = "addressed places"
-	containerValues sharedPlace = "standard containers" // a panic's among them, which recover hands back
+	containerValues sharedPlace = "standard containers"
+	panicValues     sharedPlace = "panics" // which recover hands back
 )
 
 // anyType is the type every value of a standard container has.
@@ -742,13 +743,14 @@ func (w *storeWalk) literalResult(lit *ast.FuncLit, i int) storeNode {
 // literalParameter is the node of parameter i of one function literal, which has none
 // where it has no name.
 func (w *storeWalk) literalParameter(lit *ast.FuncLit, i int) storeNode {
+	var names []*ast.Ident
 	for _, field := range lit.Type.Params.List {
-		if i < len(field.Names) {
-			return storeNode{at: w.sites.position(field.Names[i].Pos()), param: placeNode}
-		}
-		i -= max(len(field.Names), 1)
+		names = append(names, field.Names...)
 	}
-	return storeNode{}
+	if i >= len(names) { // every parameter has a name or none has
+		return storeNode{}
+	}
+	return storeNode{at: w.sites.position(names[i].Pos()), param: placeNode}
 }
 
 // ranged reads what one range clause assigns: the elements of a container, and what
@@ -1008,7 +1010,7 @@ func (w *storeWalk) resultsOf(call *ast.CallExpr) ([]storeNode, bool) {
 	}
 	place := resultsReturned
 	if builtin, isBuiltin := w.info.Uses[calleeIdent(call.Fun)].(*types.Builtin); isBuiltin && builtin.Name() == "recover" {
-		place = containerValues
+		place = panicValues
 	}
 	nodes := make([]storeNode, sig.Results().Len())
 	for i := range nodes {
@@ -1584,7 +1586,7 @@ func (w *storeWalk) call(call *ast.CallExpr) {
 	}
 	if builtin, isBuiltin := w.info.Uses[calleeIdent(call.Fun)].(*types.Builtin); isBuiltin {
 		if builtin.Name() == "panic" {
-			w.passed(call, sig, func(int, types.Type) storeNode { return w.shared(containerValues, anyType) }, 0)
+			w.passed(call, sig, func(int, types.Type) storeNode { return w.shared(panicValues, anyType) }, 0)
 		}
 		return
 	}

@@ -207,7 +207,7 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 	if types.IsInterface(c.From) || facts.Uninstantiated(c.From) {
 		return nil
 	}
-	if in.interfaces.outside(c.Callee) && isEmptyInterface(c.To) && followed(c.Callee) {
+	if in.interfaces.outside(c.Callee) && c.Callee != facts.Runtime && isEmptyInterface(c.To) && (followed(c.Callee) || carriesStruct(c.From)) {
 		return nil // the encoding-reflection and format-verb classes read the call
 	}
 	var found []takenAnswer
