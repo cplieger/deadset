@@ -102,7 +102,7 @@ deadset is a command, and its interface is its verbs, the JSON report and the ex
 - `analyze` reads every language in scope, prints the report and exits with the verdict.
 - `explain` prints why one declaration is kept or reported, across languages.
 - `print-config` prints the resolved configuration with the source of each setting, and `version` prints the deadset and contract versions.
-- `print-languages` prints the languages a run puts in scope and the analyzers it runs, as JSON, without analyzing anything.
+- `print-languages` prints the languages a run puts in scope, as JSON, without analyzing anything.
 - The run exits 0 when nothing fails it and 1 for a failing finding or a stale suppression. It exits 2 on a usage error or a `--fix` flag, and 3 when it cannot produce an answer.
 
 The report follows version 8.6.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the output files and the exit codes.

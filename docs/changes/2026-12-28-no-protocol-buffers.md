@@ -14,7 +14,7 @@ deadset reads Go, TypeScript and JavaScript. It no longer reads `.proto` files, 
 - Remove declared consumers that hold only `.proto` files. A run that finds one ends with exit code 3 and `setup failure: missing-consumer`.
 - Remove deadset from the pipeline of a repository that holds only `.proto` files. A run there ends with exit code 3 and `setup failure: no-program`.
 
-Expect code-scanning alerts to open once under a new category. The SARIF category names the languages of the run, so `deadset/go+proto/` becomes `deadset/go/` and `deadset/go+proto+ts/` becomes `deadset/go+ts/`, and the alerts of the old category close.
+Expect code-scanning alerts to open once under a new category. The SARIF category names the languages of the run, so `deadset/go+proto/` becomes `deadset/go/` and `deadset/go+proto+ts/` becomes `deadset/go+ts/`. GitHub closes an alert only when the same tool uploads to the same category again, so an alert still open under an old category stays open until you [remove its configuration](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/resolving-code-scanning-alerts).
 
 ## What leaves the contract
 

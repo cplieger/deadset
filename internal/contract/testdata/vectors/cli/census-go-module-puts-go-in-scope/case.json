@@ -1,5 +1,5 @@
 {
-  "description": "The print-languages verb prints the plan analyze makes: a Go module puts Go alone in scope by the go.mod marker of the Go row of languages.json, so the census names go as detected and the default deadset-go entry as the analyzer the run invokes.",
+  "description": "The print-languages verb prints the plan analyze makes: a Go module puts Go alone in scope by the go.mod marker of the Go row of languages.json, so the census names go as detected.",
   "products": [
     "deadset"
   ],
@@ -18,14 +18,6 @@
         {
           "language": "go",
           "provenance": "detected"
-        }
-      ],
-      "analyzers": [
-        {
-          "name": "deadset-go",
-          "languages": [
-            "go"
-          ]
         }
       ]
     }

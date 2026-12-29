@@ -32,7 +32,6 @@ var publishedCases = []string{
 	"member-written-as-null",
 	"missing-target-kind",
 	"provenance-on-input",
-	"provider-name-duplicated",
 	"quoted-key-with-a-dot",
 	"resolved-configuration-round-trip",
 	"severity-key-names-no-kind",

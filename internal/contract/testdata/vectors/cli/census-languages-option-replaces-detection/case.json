@@ -1,5 +1,5 @@
 {
-  "description": "The print-languages verb takes analysis.languages from its languages option as analyze does: in a tree that puts Go and TypeScript in scope, --languages=ts outranks every configuration document and replaces detection, so the census names ts alone with the provenance of the option, and only the deadset-ts entry.",
+  "description": "The print-languages verb takes analysis.languages from its languages option as analyze does: in a tree that puts Go and TypeScript in scope, --languages=ts outranks every configuration document and replaces detection, so the census names ts alone with the provenance of the option.",
   "products": [
     "deadset"
   ],
@@ -19,14 +19,6 @@
         {
           "language": "ts",
           "provenance": "flag: --languages"
-        }
-      ],
-      "analyzers": [
-        {
-          "name": "deadset-ts",
-          "languages": [
-            "ts"
-          ]
         }
       ]
     }

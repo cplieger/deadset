@@ -24,10 +24,6 @@ type config struct {
 	// orchestrator detects them from the target tree.
 	Languages []string
 
-	// Providers is providers.analyzers: every analyzer the run may invoke, in the
-	// list's order. A run invokes those of them that claim a language in scope.
-	Providers []Provider
-
 	// RootPatterns is roots.patterns: every configured root pattern.
 	RootPatterns []string
 
@@ -59,9 +55,8 @@ const sortBySize = "size"
 const cascadeFull = "full"
 
 // Error is a configuration the orchestrator refuses: a document the
-// configuration schema refuses, a resolution no source supplied a required
-// setting for, or a provider list in which no entry claims a language in
-// scope. Every refusal exits with the usage code.
+// configuration schema refuses, or a resolution no source supplied a required
+// setting for. Every refusal exits with the usage code.
 type Error struct {
 	Message string
 }

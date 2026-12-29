@@ -48,23 +48,6 @@
     "max_findings": 200,
     "fail_on": "warn"
   },
-  "providers": {
-    "analyzers": [
-      {
-        "name": "deadset-ts",
-        "languages": ["ts"],
-        "command": "deadset-ts"
-      },
-      {
-        "name": "example-go",
-        "languages": ["go"],
-        "command": "/opt/example-go/bin/example-go",
-        "source": "go:example.com/example-go/cmd/example-go",
-        "version": "1.4.0",
-        "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
-      }
-    ]
-  },
   "ts": {
     "test_files": ["**/*.test.ts"],
     "entry_files": ["src/cli.ts"],

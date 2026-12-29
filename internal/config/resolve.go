@@ -221,10 +221,7 @@ func readConfig(values map[vocab.Key]json.RawMessage) (config, error) {
 	var c config
 	var sort, cascade string
 	var maxFindings int64
-	providers, providersErr := readProviders(values[vocab.KeyProvidersAnalyzers])
-	c.Providers = providers
 	err := errors.Join(
-		providersErr,
 		json.Unmarshal(values[vocab.KeyAnalysisLanguages], &c.Languages),
 		json.Unmarshal(values[vocab.KeyAnalysisMinConfidence], &c.MinConfidence),
 		json.Unmarshal(values[vocab.KeyReportersFormats], &c.Reporters.Formats),

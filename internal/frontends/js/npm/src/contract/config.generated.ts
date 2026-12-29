@@ -273,8 +273,6 @@ export const SETTINGS: readonly SettingRow[] = [
     option: "fail-on",
     value: { type: "string", enum: ["allow", "warn", "deny"] },
   },
-  { key: "providers", role: "section", read: false },
-  { key: "providers.analyzers", role: "setting", read: false },
   { key: "go", role: "section", read: false },
   { key: "ts", role: "section", read: true },
   {

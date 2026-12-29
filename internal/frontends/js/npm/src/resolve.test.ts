@@ -140,7 +140,7 @@ describe("a key only another product reads", () => {
   const unread = SETTINGS.filter((row) => !row.read).map((row) => row.key);
 
   it("is one the table names", () => {
-    expect(unread).toEqual(["analysis.languages", "providers", "providers.analyzers", "go"]);
+    expect(unread).toEqual(["analysis.languages", "go"]);
   });
 
   it.each(unread)("is accepted unread, whatever %s holds", (key) => {
@@ -162,17 +162,10 @@ describe("a key only another product reads", () => {
     const { config } = resolve(
       library({
         analysis: { languages: ["py"] },
-        providers: {
-          analyzers: [
-            { name: "deadset-ts", languages: ["ts"], command: "a" },
-            { name: "deadset-ts", languages: ["ts"], command: "b" },
-          ],
-        },
         go: { planted: true, build_tags: "not-a-list" },
       }),
     );
 
-    expect(Object.keys(config)).not.toContain("providers");
     expect(Object.keys(config)).not.toContain("go");
     expect(Object.keys(config.analysis)).not.toContain("languages");
   });

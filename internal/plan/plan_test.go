@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/scope"
@@ -39,11 +38,7 @@ func (t *tree) Name(dir string, source vocab.IdentitySource) (string, bool, erro
 	return name, ok, nil
 }
 
-var (
-	goEntry = config.Provider{Name: "deadset-go", Languages: []string{"go"}}
-	tsEntry = config.Provider{Name: "deadset-ts", Languages: []string{"ts"}}
-	both    = []vocab.Language{vocab.Go, vocab.TS}
-)
+var both = []vocab.Language{vocab.Go, vocab.TS}
 
 // workspace is a target holding both languages and three consumers beside
 // it: a Go module, a TypeScript project and one holding both.
@@ -69,37 +64,31 @@ func declared(consumers ...string) *scope.Document {
 	return d
 }
 
-// Each declared consumer is handed to every analyzer claiming a language it
-// holds and to no other; an analyzer handed only some of them reads a scope
-// document of its own, and every analyzer runs in the deepest directory
-// holding the target and every consumer.
-func TestMakeRoutesEachConsumerToTheAnalyzersOfItsLanguages(t *testing.T) {
+// Each declared consumer is handed to the front end of every language it holds
+// and to no other, and the run's directory is the deepest one holding the
+// target and every consumer.
+func TestMakeHandsEachConsumerToTheFrontEndsOfItsLanguages(t *testing.T) {
 	t.Parallel()
 
-	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both"), Providers: []config.Provider{goEntry, tsEntry}}, workspace())
+	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both")}, workspace())
 	if err != nil {
 		t.Fatalf("Make() = %v", err)
 	}
-	if got.Dir != "/w" || !slices.Equal(got.Languages, both) || !got.Detected || len(got.Sources) != 2 {
-		t.Fatalf("Make() = %+v, want the directory /w, both languages detected and two sources", got)
+	if got.Dir != "/w" || !slices.Equal(got.Languages, both) || !got.Detected {
+		t.Fatalf("Make() = %+v, want the directory /w and both languages detected", got)
 	}
-	for i, want := range [][]string{{"/w/go", "/w/both"}, {"/w/ts", "/w/both"}} {
-		source := &got.Sources[i]
+	for language, want := range map[vocab.Language][]string{vocab.Go: {"/w/go", "/w/both"}, vocab.TS: {"/w/ts", "/w/both"}} {
+		own := got.ScopeOf(language)
 		var handed []string
-		for _, consumer := range source.Scope.Consumers {
+		for _, consumer := range own.Consumers {
 			handed = append(handed, consumer.Path)
 		}
-		if !slices.Equal(handed, want) {
-			t.Errorf("source %d = %+v handed %q, want %q", i, source, handed, want)
+		if !slices.Equal(handed, want) || own.Target != got.Scope.Target {
+			t.Errorf("ScopeOf(%s) = %+v, want the run's target and the consumers %q", language, own, want)
 		}
 	}
 	if len(got.Scope.Consumers) != 3 {
 		t.Errorf("the run's scope names %d consumers, want every declared one", len(got.Scope.Consumers))
-	}
-
-	whole, err := plan.Make(&plan.Input{Scope: declared("go"), Providers: []config.Provider{goEntry, tsEntry}}, workspace())
-	if err != nil || whole.Sources[0].Scope != nil || whole.Sources[1].Scope == nil {
-		t.Errorf("Make(one Go consumer) = %+v, %v, want the Go analyzer to read the run's scope and the TypeScript one its own", whole, err)
 	}
 }
 
@@ -159,7 +148,7 @@ func TestMakeNamesEveryModule(t *testing.T) {
 			if c.edit != nil {
 				c.edit(tr)
 			}
-			got, err := plan.Make(&plan.Input{Scope: c.scope, Languages: c.languages, Omitted: c.omitted, Providers: []config.Provider{goEntry, tsEntry}}, tr)
+			got, err := plan.Make(&plan.Input{Scope: c.scope, Languages: c.languages, Omitted: c.omitted}, tr)
 			if err != nil {
 				t.Fatalf("Make() = %v", err)
 			}
@@ -180,7 +169,7 @@ func TestMakeNamesEveryModule(t *testing.T) {
 func TestMakeDropsAConsumerOfOnlyALanguageLeftOut(t *testing.T) {
 	t.Parallel()
 
-	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both"), Omitted: []vocab.Language{vocab.TS}, Providers: []config.Provider{goEntry, tsEntry}}, workspace())
+	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both"), Omitted: []vocab.Language{vocab.TS}}, workspace())
 	if err != nil {
 		t.Fatalf("Make() = %v", err)
 	}
@@ -191,20 +180,17 @@ func TestMakeDropsAConsumerOfOnlyALanguageLeftOut(t *testing.T) {
 	if !slices.Equal(kept, []string{"/w/go", "/w/both"}) || len(got.Dropped) != 1 || got.Dropped[0].Path != "/w/ts" || !slices.Equal(got.Dropped[0].Languages, []vocab.Language{vocab.TS}) {
 		t.Errorf("Make() keeps %q and drops %+v, want /w/go and /w/both kept and /w/ts dropped with ts", kept, got.Dropped)
 	}
-	if len(got.Sources) != 1 || got.Sources[0].Scope != nil {
-		t.Errorf("Make() = %+v, want the Go analyzer alone, reading the run's scope", got.Sources)
-	}
 }
 
 // A census every language of which the run left out plans a run of no
-// language: no source runs, every declared consumer is dropped and the target
+// language: every declared consumer is dropped and the target
 // is named ".".
 func TestMakePlansNoLanguageWhereTheRunLeftOutEveryLanguageOfTheCensus(t *testing.T) {
 	t.Parallel()
 
-	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both"), Omitted: both, Providers: []config.Provider{goEntry, tsEntry}}, workspace())
-	if err != nil || len(got.Languages) != 0 || len(got.Sources) != 0 || got.Scope.Target.ID != "." || len(got.Scope.Consumers) != 0 || len(got.Dropped) != 3 {
-		t.Errorf("Make(every language left out) = %+v, %v, want no language, no source, the target named \".\" and every consumer dropped", got, err)
+	got, err := plan.Make(&plan.Input{Scope: declared("go", "ts", "both"), Omitted: both}, workspace())
+	if err != nil || len(got.Languages) != 0 || got.Scope.Target.ID != "." || len(got.Scope.Consumers) != 0 || len(got.Dropped) != 3 {
+		t.Errorf("Make(every language left out) = %+v, %v, want no language, the target named \".\" and every consumer dropped", got, err)
 	}
 }
 
@@ -216,13 +202,13 @@ func TestMakeDropsAConsumerHoldingNoLanguageThePlanWithoutTheLeftOutKeeps(t *tes
 
 	census := workspace()
 	census.languages["/w/app"] = []vocab.Language{vocab.TS}
-	in := &plan.Input{Scope: declared("both"), Providers: []config.Provider{goEntry, tsEntry}}
+	in := &plan.Input{Scope: declared("both")}
 	if first, err := plan.Make(in, census); err != nil || len(first.Scope.Consumers) != 1 {
 		t.Fatalf("Setup: Make(no language left out) = %+v, %v, want the consumer kept", first, err)
 	}
 	in.Omitted = []vocab.Language{vocab.TS}
 	got, err := plan.Make(in, census)
-	if err != nil || len(got.Languages) != 0 || len(got.Sources) != 0 || len(got.Scope.Consumers) != 0 ||
+	if err != nil || len(got.Languages) != 0 || len(got.Scope.Consumers) != 0 ||
 		!slices.Equal(got.DroppedWith(in.Omitted), []string{"/w/both"}) {
 		t.Errorf("Make(ts left out) = %+v, %v, want no language and the consumer /w/both dropped with ts", got, err)
 	}
@@ -279,7 +265,7 @@ func TestCensusAsksEachQuestionOnce(t *testing.T) {
 func TestMakeTakesTheConfiguredLanguages(t *testing.T) {
 	t.Parallel()
 
-	got, err := plan.Make(&plan.Input{Scope: declared(), Languages: []string{"ts", "go"}, Providers: []config.Provider{goEntry, tsEntry}},
+	got, err := plan.Make(&plan.Input{Scope: declared(), Languages: []string{"ts", "go"}},
 		&tree{languages: map[string][]vocab.Language{}})
 	if err != nil || !slices.Equal(got.Languages, both) || got.Detected {
 		t.Errorf("Make(languages ts, go over an empty tree) = %+v, %v, want go and ts, not detected", got, err)
@@ -295,7 +281,6 @@ func TestMakeRefuses(t *testing.T) {
 		edit      func(*tree)
 		scope     *scope.Document
 		name      string
-		providers []config.Provider
 		languages []string
 		names     []string
 	}{
@@ -306,15 +291,10 @@ func TestMakeRefuses(t *testing.T) {
 			names: []string{"/w/app", "go reads one from go.mod or a .go file", "ts reads one from tsconfig*.json"},
 		},
 		{
-			name: "unclaimed-language", scope: declared(), providers: []config.Provider{tsEntry},
-			check: func(err error) bool { _, ok := errors.AsType[*config.Error](err); return ok },
-			names: []string{"providers.analyzers", `"go"`},
-		},
-		{
 			name: "configured-run-consumer-of-a-language-out-of-scope", scope: declared("web"), languages: []string{"go"},
 			edit:  func(t *tree) { t.languages["/w/web"] = []vocab.Language{vocab.TS} },
 			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"/w/web holds ts", "no analyzer of the run claims"},
+			names: []string{"/w/web holds ts", "none of it is a language of the run"},
 		},
 		{
 			name: "detected-run-consumer-of-a-language-out-of-scope", scope: declared("web"),
@@ -323,16 +303,10 @@ func TestMakeRefuses(t *testing.T) {
 				t.languages["/w/web"] = []vocab.Language{vocab.TS}
 			},
 			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"the consumer /w/web holds ts", "no analyzer of the run claims"},
+			names: []string{"the consumer /w/web holds ts", "none of it is a language of the run"},
 		},
 		{name: "consumer-absent", scope: declared("gone"), check: setupClass(vocab.SetupMissingConsumer), names: []string{"/w/gone", "cannot be read"}},
 		{name: "consumer-of-no-language", scope: declared("docs"), check: setupClass(vocab.SetupMissingConsumer), names: []string{"/w/docs", "no language"}},
-		{
-			name: "consumer-no-analyzer-claims", scope: declared("go", "ts"), providers: []config.Provider{{Name: "both", Languages: []string{"go"}}},
-			edit:  func(t *tree) { t.languages["/w/app"] = []vocab.Language{vocab.Go} },
-			check: func(err error) bool { _, ok := errors.AsType[*plan.UnclaimedError](err); return ok },
-			names: []string{"/w/ts holds ts", "no analyzer of the run claims"},
-		},
 		{
 			name: "identity-unreadable", scope: declared(),
 			edit:  func(t *tree) { t.broken = map[string]error{"/w/app/go.mod": errors.New("go.mod: no module directive")} },
@@ -347,11 +321,7 @@ func TestMakeRefuses(t *testing.T) {
 			if c.edit != nil {
 				c.edit(tr)
 			}
-			providers := c.providers
-			if providers == nil {
-				providers = []config.Provider{goEntry, tsEntry}
-			}
-			got, err := plan.Make(&plan.Input{Scope: c.scope, Languages: c.languages, Providers: providers}, tr)
+			got, err := plan.Make(&plan.Input{Scope: c.scope, Languages: c.languages}, tr)
 			if got != nil || !c.check(err) {
 				t.Fatalf("Make() = %+v, %v (%T), want a refusal of its class", got, err, err)
 			}

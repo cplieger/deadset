@@ -1,5 +1,5 @@
 {
-  "description": "The print-languages verb prints the plan analyze makes: in a tree that puts Go and TypeScript in scope, analysis.languages naming go in the repository configuration replaces detection, so the census names go alone, with the provenance the resolved configuration gives analysis.languages, and only the deadset-go entry.",
+  "description": "The print-languages verb prints the plan analyze makes: in a tree that puts Go and TypeScript in scope, analysis.languages naming go in the repository configuration replaces detection, so the census names go alone, with the provenance the resolved configuration gives analysis.languages.",
   "products": [
     "deadset"
   ],
@@ -18,14 +18,6 @@
         {
           "language": "go",
           "provenance": "repository: @TARGET@/deadset.json"
-        }
-      ],
-      "analyzers": [
-        {
-          "name": "deadset-go",
-          "languages": [
-            "go"
-          ]
         }
       ]
     }

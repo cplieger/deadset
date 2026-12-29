@@ -63,7 +63,6 @@ Keys this analyzer reads nothing from. It validates each one and prints it in th
 | --- | --- | --- | --- |
 | `contract_version` | semantic version | this analyzer's contract version | The contract version a configuration is written against. An absent key means this analyzer's own |
 | `analysis.languages` | array of `go`, `ts` | `[]` | The orchestrator's: the languages in scope. An empty array means the orchestrator detects them from the target tree |
-| `providers.analyzers` | array of objects | `deadset-go` and `deadset-ts` | The orchestrator's: the analyzers it runs. An entry names a `name`, its `languages` and a `command`, and an entry the orchestrator acquires also names a `source`, a `version` and a `digest` |
 | `ts.test_files` | array of strings | `["**/*.test.{ts,tsx,mts,cts}", "**/*.test-d.{ts,tsx,mts,cts}", "**/*.spec-d.{ts,tsx,mts,cts}", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**", "**/test-d/**"]` | The TypeScript analyzer's: glob patterns naming its test files |
 | `ts.entry_files` | array of strings | `[]` | The TypeScript analyzer's: glob patterns naming files whose exports are roots |
 | `ts.component_extensions` | array of strings | `[".vue", ".svelte", ".astro"]` | The TypeScript analyzer's: the extensions of component files, each a full stop followed by letters and digits |

@@ -1,7 +1,7 @@
 // Package plan decides what one run of the orchestrator does, from the
 // configuration, the declared scope and what a census of the tree finds: the
-// languages in scope, the name each module is handed under, which analyzer
-// runs each language and which consumers each analyzer loads. [Make] reads the
+// languages in scope, the name each module is handed under and which consumers
+// the front end of each language loads. [Make] reads the
 // filesystem only through a [Tree], so a plan is a value a test states.
 package plan
 
@@ -9,10 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
-	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/scope"
 	"github.com/cplieger/deadset/v2/internal/vocab"
@@ -46,8 +44,6 @@ type Input struct {
 	// Omitted is the languages the census found that the run leaves out,
 	// because their analyzers found no program of them.
 	Omitted []vocab.Language
-
-	Providers []config.Provider
 }
 
 // Plan is one run's decisions.
@@ -64,10 +60,6 @@ type Plan struct {
 	// Languages is every language in scope, in languages.json's order.
 	Languages []vocab.Language
 
-	// Sources is one entry per provider entry the run invokes, in the
-	// provider list's order.
-	Sources []Source
-
 	// Dropped is every declared consumer the run leaves out with the
 	// languages [Input.Omitted] names, in the scope document's order.
 	Dropped []Dropped
@@ -75,19 +67,9 @@ type Plan struct {
 	// Detected reports whether a census of the target put Languages in
 	// scope, analysis.languages naming none.
 	Detected bool
-}
 
-// Source is one provider entry the run invokes and what it is handed.
-type Source struct {
-	// Scope is the scope document of the entry's analyzer alone where it is
-	// handed only some of the run's consumers, and nil where it reads the
-	// run's.
-	Scope *scope.Document
-
-	// Languages is every language in scope the entry claims.
-	Languages []vocab.Language
-
-	Entry config.Provider
+	// held is the languages each consumer of Scope holds, in its order.
+	held [][]vocab.Language
 }
 
 // Dropped is a declared consumer the run leaves out, and every language it
@@ -97,8 +79,8 @@ type Dropped struct {
 	Languages []vocab.Language
 }
 
-// UnclaimedError is a declared consumer no analyzer of the run claims a
-// language of, which the run refuses as the invocation that declared it.
+// UnclaimedError is a declared consumer that holds no language in scope, which
+// the run refuses as the invocation that declared it.
 type UnclaimedError struct {
 	Path      string
 	Languages []vocab.Language
@@ -109,23 +91,19 @@ func (e *UnclaimedError) Error() string {
 	for i, language := range e.Languages {
 		held[i] = string(language)
 	}
-	return fmt.Sprintf("the consumer %s holds %s, and no analyzer of the run claims a language of it", e.Path, strings.Join(held, ", "))
+	return fmt.Sprintf("the consumer %s holds %s, and none of it is a language of the run", e.Path, strings.Join(held, ", "))
 }
 
 // Make plans the run in asks for, from what tree holds. A target in which the
 // census finds no language, and a declared consumer that is absent, is no
-// directory or holds no language, is a setup [*failure.Error];
-// a language in scope no provider entry claims is a [*config.Error], before
-// any consumer is read. A consumer is [Plan.Dropped] when every language it
-// holds is left out, or when in.Omitted is not empty and it holds no language
-// of the plan; each kept consumer no analyzer claims is an [*UnclaimedError].
+// directory or holds no language, is a setup [*failure.Error]. A consumer is
+// [Plan.Dropped] when every language it holds is left out, or when in.Omitted
+// is not empty and it holds no language of the plan; each kept consumer that
+// holds no language of the plan is an [*UnclaimedError].
 func Make(in *Input, tree Tree) (*Plan, error) {
 	languages, err := inScope(in, tree)
 	if err != nil {
 		return nil, err
-	}
-	if refused := claimed(in.Providers, languages); refused != nil {
-		return nil, refused
 	}
 	p := &Plan{
 		Dir: in.Scope.Root(), Languages: languages, Detected: len(in.Languages) == 0,
@@ -135,26 +113,36 @@ func Make(in *Input, tree Tree) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	held, err := p.consumers(in, tree)
-	if err != nil {
-		return nil, err
-	}
-	if err := p.route(in.Providers, held); err != nil {
+	if err := p.consumers(in, tree); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
+// ScopeOf is the scope document the front end of language is handed: the
+// run's, naming only the consumers that hold language.
+func (p *Plan) ScopeOf(language vocab.Language) *scope.Document {
+	own := p.Scope
+	own.Consumers = nil
+	for i, languages := range p.held {
+		if slices.Contains(languages, language) {
+			own.Consumers = append(own.Consumers, p.Scope.Consumers[i])
+		}
+	}
+	return &own
+}
+
 // consumers names in p's scope document every declared consumer the run does
-// not drop, and returns the languages each of them holds, in that order. It
-// drops a consumer when every language it holds is left out, or when the run
-// left a language out and the consumer holds none of p's languages.
-func (p *Plan) consumers(in *Input, tree Tree) ([][]vocab.Language, error) {
-	var held [][]vocab.Language
+// not drop. It drops a consumer when every language it holds is left out, or
+// when the run left a language out and the consumer holds none of p's
+// languages, and refuses, once per path, each other one that holds none.
+func (p *Plan) consumers(in *Input, tree Tree) error {
+	var refusals []error
+	refused := map[string]bool{}
 	for _, consumer := range in.Scope.Consumers {
 		holds, err := consumerLanguages(consumer.Path, tree)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		kept := func(l vocab.Language) bool {
 			return !slices.Contains(in.Omitted, l) && (len(in.Omitted) == 0 || slices.Contains(p.Languages, l))
@@ -164,14 +152,21 @@ func (p *Plan) consumers(in *Input, tree Tree) ([][]vocab.Language, error) {
 			continue
 		}
 		loaded := slices.DeleteFunc(slices.Clone(holds), func(l vocab.Language) bool { return !slices.Contains(p.Languages, l) })
+		if len(loaded) == 0 {
+			if !refused[consumer.Path] {
+				refused[consumer.Path] = true
+				refusals = append(refusals, &UnclaimedError{Path: consumer.Path, Languages: holds})
+			}
+			continue
+		}
 		module, err := named(consumer, loaded, false, tree)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		p.Scope.Consumers = append(p.Scope.Consumers, module)
-		held = append(held, holds)
+		p.held = append(p.held, loaded)
 	}
-	return held, nil
+	return errors.Join(refusals...)
 }
 
 // inScope is the configured language set, or the census of the target
@@ -198,15 +193,6 @@ func inScope(in *Input, tree Tree) ([]vocab.Language, error) {
 	return found, nil
 }
 
-// quoted is languages quoted and joined by commas, as a line names them.
-func quoted(languages []vocab.Language) string {
-	quoted := make([]string, len(languages))
-	for i, language := range languages {
-		quoted[i] = strconv.Quote(string(language))
-	}
-	return strings.Join(quoted, ", ")
-}
-
 // DroppedWith is the path of every dropped consumer holding one of
 // languages, in [Plan.Dropped]'s order: the consumers a line naming those
 // languages left out names with them.
@@ -222,22 +208,6 @@ func (p *Plan) DroppedWith(languages []vocab.Language) []string {
 
 func noProgram(root string) *failure.Error {
 	return failure.Wrap(vocab.SetupNoProgram, fmt.Errorf("no file under %s puts a language in scope, so it holds no program", root))
-}
-
-// claimed refuses a provider list that leaves languages in scope with no
-// analyzer.
-func claimed(entries []config.Provider, languages []vocab.Language) error {
-	var unclaimed []vocab.Language
-	for _, language := range languages {
-		if !slices.ContainsFunc(entries, func(e config.Provider) bool { return slices.Contains(e.Languages, string(language)) }) {
-			unclaimed = append(unclaimed, language)
-		}
-	}
-	if len(unclaimed) == 0 {
-		return nil
-	}
-	return &config.Error{Message: fmt.Sprintf("%s holds no entry claiming %s, in scope for this run: "+
-		"add an entry claiming each, or leave them out of scope", vocab.KeyProvidersAnalyzers, quoted(unclaimed))}
 }
 
 // consumerLanguages is every language a census finds in the consumer at
@@ -282,46 +252,4 @@ func named(module scope.Module, languages []vocab.Language, target bool, tree Tr
 		module.ID = unnamed
 	}
 	return module, nil
-}
-
-// route hands each provider entry claiming a language in scope the consumers
-// holding one of its languages, held per consumer, and refuses a consumer
-// no analyzer is handed.
-func (p *Plan) route(entries []config.Provider, held [][]vocab.Language) error {
-	routed := make([]bool, len(held))
-	for _, entry := range entries {
-		languages := slices.DeleteFunc(slices.Clone(p.Languages), func(l vocab.Language) bool { return !slices.Contains(entry.Languages, string(l)) })
-		if len(languages) == 0 {
-			continue
-		}
-		source := Source{Entry: entry, Languages: languages}
-		var consumers []scope.Module
-		for j := range held {
-			if slices.ContainsFunc(held[j], func(l vocab.Language) bool { return slices.Contains(languages, l) }) {
-				consumers = append(consumers, p.Scope.Consumers[j])
-				routed[j] = true
-			}
-		}
-		if len(consumers) < len(p.Scope.Consumers) {
-			own := p.Scope
-			own.Consumers = consumers
-			source.Scope = &own
-		}
-		p.Sources = append(p.Sources, source)
-	}
-	return p.unclaimed(held, routed)
-}
-
-// unclaimed refuses each consumer route handed no source, once per path,
-// since two scope entries may resolve to one directory.
-func (p *Plan) unclaimed(held [][]vocab.Language, routed []bool) error {
-	var refusals []error
-	refused := map[string]bool{}
-	for j := range held {
-		if path := p.Scope.Consumers[j].Path; !routed[j] && !refused[path] {
-			refused[path] = true
-			refusals = append(refusals, &UnclaimedError{Path: path, Languages: held[j]})
-		}
-	}
-	return errors.Join(refusals...)
 }

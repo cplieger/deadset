@@ -1,5 +1,5 @@
 {
-  "description": "The print-languages verb prints the plan analyze makes: a Go module that also holds JavaScript sources puts both Go and TypeScript in scope, each by its own row of languages.json, so the census names both as detected, in that file's order, and the two default entries in the provider list's order.",
+  "description": "The print-languages verb prints the plan analyze makes: a Go module that also holds JavaScript sources puts both Go and TypeScript in scope, each by its own row of languages.json, so the census names both as detected, in that file's order.",
   "products": [
     "deadset"
   ],
@@ -22,20 +22,6 @@
         {
           "language": "ts",
           "provenance": "detected"
-        }
-      ],
-      "analyzers": [
-        {
-          "name": "deadset-go",
-          "languages": [
-            "go"
-          ]
-        },
-        {
-          "name": "deadset-ts",
-          "languages": [
-            "ts"
-          ]
         }
       ]
     }

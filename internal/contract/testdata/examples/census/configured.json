@@ -4,13 +4,5 @@
       "language": "go",
       "provenance": "repository: deadset.json"
     }
-  ],
-  "analyzers": [
-    {
-      "name": "deadset-go",
-      "languages": [
-        "go"
-      ]
-    }
   ]
 }
