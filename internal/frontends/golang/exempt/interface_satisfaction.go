@@ -214,10 +214,8 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 	var found []takenAnswer
 	add := func(answers []answer, site token.Pos) {
 		for _, one := range answers {
-			if !slices.ContainsFunc(methods, func(m answer) bool { return m.method == one.method }) &&
-				!slices.ContainsFunc(found, func(m takenAnswer) bool {
-					return m.method == one.method && (m.site == site || !m.site.IsValid())
-				}) {
+			told := func(m takenAnswer) bool { return m.method == one.method && (m.site == site || !m.site.IsValid()) }
+			if !slices.ContainsFunc(methods, func(m answer) bool { return m.method == one.method }) && !slices.ContainsFunc(found, told) {
 				found = append(found, takenAnswer{answer: one, site: site})
 			}
 		}
@@ -226,15 +224,7 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 		add(s.outside.anywhere(c.From), token.NoPos)
 	}
 	for _, one := range s.takings(in, c, taken) {
-		if one.pkg == facts.Runtime {
-			add(s.outside.panicked(c.From), one.site)
-			continue
-		}
-		add(s.outside.methods(c.From, one.pkg), one.site)
-		if !standardLibrary(one.pkg.Path()) {
-			imported := s.outside.imports(one.pkg)
-			add(slices.DeleteFunc(slices.Clone(s.outside.anywhere(c.From)), func(m answer) bool { return !imported[m.by] }), one.site)
-		}
+		add(s.outside.askedBy(one.pkg, c.From), one.site)
 	}
 	return found
 }
@@ -324,6 +314,25 @@ func newOutsideAssertions(in *Program) *outsideAssertions {
 		knownOf:   make(map[heldType][]answer),
 		importsOf: make(map[string]map[string]bool),
 	}
+}
+
+// askedBy is each method that code of one package taking a value of t, or of a package
+// it hands the value on to, can call on the value.
+func (o *outsideAssertions) askedBy(pkg *types.Package, t types.Type) []answer {
+	switch {
+	case pkg == facts.Runtime:
+		return o.panicked(t)
+	case standardLibrary(pkg.Path()):
+		return o.methods(t, pkg)
+	}
+	imported := o.imports(pkg)
+	found := slices.Clone(o.methods(t, pkg))
+	for _, one := range o.anywhere(t) {
+		if imported[one.by] {
+			found = append(found, one)
+		}
+	}
+	return found
 }
 
 // panicked is the method by which the runtime prints a value of t given to panic.

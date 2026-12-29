@@ -434,17 +434,23 @@ func (s *handleScan) drain() {
 			continue
 		}
 		s.visited[n] = true
-		s.held.untracked = s.held.untracked || n == untrackedHandle
+		s.held.untracked = n == untrackedHandle
 		if origin, made := s.w.described[n]; made {
 			s.held.origins = append(s.held.origins, origin)
 		}
 		s.queue = append(append(s.queue, s.w.from[n]...), s.w.handleFrom[n]...)
 		for _, t := range s.w.direct[n] {
-			for _, stored := range append([]types.Type{t}, s.w.typeArgs.Bindings(t)...) {
-				if !carriesHandle(stored) {
-					s.part(stored)
-				}
+			s.stored(t)
+			for _, bound := range s.w.typeArgs.Bindings(t) {
+				s.stored(bound)
 			}
 		}
+	}
+}
+
+// stored reads one type stored in a node. A handle there has a node of its own.
+func (s *handleScan) stored(t types.Type) {
+	if !carriesHandle(t) {
+		s.part(t)
 	}
 }

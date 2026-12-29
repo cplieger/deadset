@@ -519,9 +519,10 @@ func everyOperand(count int, under string) []operand {
 
 // wrappedOperands is each operand a constant format of fmt.Errorf wraps.
 func wrappedOperands(format string, operands int) []int {
-	var wrapped []int
-	for _, op := range stringOperands(format, operands, wrapVerb).bound {
-		wrapped = append(wrapped, op.at)
+	bound := stringOperands(format, operands, wrapVerb).bound
+	wrapped := make([]int, len(bound))
+	for i, op := range bound {
+		wrapped[i] = op.at
 	}
 	return wrapped
 }

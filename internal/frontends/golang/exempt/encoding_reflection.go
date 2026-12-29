@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
@@ -973,59 +974,6 @@ func (f *encodingFlow) retainAll(arrivals []arrival) error {
 	return f.kept.each(readings)
 }
 
-// reading is one place that reads a value of any of several types, and what it keeps
-// of each. Two readings of one kind keep the same of one type; one of no kind is like
-// no other.
-type reading struct {
-	keep  func(types.Type, *evidence)
-	kind  string
-	types []types.Type
-	at    token.Pos
-}
-
-// each keeps what every reading reads, the earliest site first, and of one type once
-// per kind: [Compute] keeps the first site of each fact, for the program's code, for a
-// test's and for a consumer's.
-func (r *retention) each(readings []reading) error {
-	type sited struct {
-		*reading
-		site evidence
-	}
-	ordered := make([]sited, 0, len(readings))
-	for i := range readings {
-		if len(readings[i].types) == 0 {
-			continue
-		}
-		site, err := r.site(readings[i].at)
-		if err != nil {
-			return err
-		}
-		ordered = append(ordered, sited{reading: &readings[i], site: site})
-	}
-	slices.SortStableFunc(ordered, func(a, b sited) int {
-		return bySite(&Exemption{Consumer: a.site.consumer, File: a.site.file, Site: a.site.at}, &Exemption{Consumer: b.site.consumer, File: b.site.file, Site: b.site.at})
-	})
-	done := make(map[string]map[types.Type]bool)
-	for i := range ordered {
-		one := &ordered[i]
-		read := make(map[types.Type]bool)
-		if one.kind != "" {
-			kind := one.kind + fmt.Sprint("\x00", one.site.consumer, one.site.build, one.site.testCode())
-			if done[kind] == nil {
-				done[kind] = read
-			}
-			read = done[kind]
-		}
-		for _, t := range one.types {
-			if !read[t] {
-				read[t] = true
-				one.keep(t, &one.site)
-			}
-		}
-	}
-	return nil
-}
-
 // key is what one destination reads and how it is named, the names of a template aside.
 func (d *destination) key() string {
 	read := d.reach
@@ -1519,6 +1467,64 @@ type retention struct {
 	seen  map[exemptionKey]bool
 	class vocab.Exemption
 	found []Exemption
+}
+
+// reading is one place that reads a value of any of several types, and what it keeps
+// of each. Two readings of one kind keep the same of one type; one of no kind is like
+// no other.
+type reading struct {
+	keep  func(types.Type, *evidence)
+	kind  string
+	types []types.Type
+	at    token.Pos
+}
+
+// each keeps what every reading reads, the earliest site first, and of one type once
+// per kind: [Compute] keeps the first site of each fact, for the program's code, for a
+// test's and for a consumer's.
+func (r *retention) each(readings []reading) error {
+	ordered := make([]sitedReading, 0, len(readings))
+	for i := range readings {
+		if len(readings[i].types) == 0 {
+			continue
+		}
+		site, err := r.site(readings[i].at)
+		if err != nil {
+			return err
+		}
+		ordered = append(ordered, sitedReading{reading: &readings[i], site: site})
+	}
+	slices.SortStableFunc(ordered, func(a, b sitedReading) int {
+		return bySite(&Exemption{Consumer: a.site.consumer, File: a.site.file, Site: a.site.at}, &Exemption{Consumer: b.site.consumer, File: b.site.file, Site: b.site.at})
+	})
+	done := make(map[string]map[types.Type]bool)
+	for i := range ordered {
+		kind := strconv.Itoa(i) // like no other
+		if one := &ordered[i]; one.kind != "" {
+			kind = one.kind + fmt.Sprint("\x00", one.site.consumer, one.site.build, one.site.testCode())
+		}
+		if done[kind] == nil {
+			done[kind] = make(map[types.Type]bool)
+		}
+		ordered[i].keepNew(done[kind])
+	}
+	return nil
+}
+
+// sitedReading is one reading with its evidence.
+type sitedReading struct {
+	*reading
+	site evidence
+}
+
+// keepNew keeps what the reading keeps of each type that read does not hold yet.
+func (s *sitedReading) keepNew(read map[types.Type]bool) {
+	for _, t := range s.types {
+		if !read[t] {
+			read[t] = true
+			s.keep(t, &s.site)
+		}
+	}
 }
 
 // exemptionKey identifies one symbol held back at one site.

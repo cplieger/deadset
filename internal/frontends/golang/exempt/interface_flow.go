@@ -109,10 +109,8 @@ func (g *interfaceFlow) takers(held types.Type) []taking {
 	count := make(map[string]int)
 	for i, key := range reached(g.onward, start) {
 		for _, one := range g.taken[key] {
+			count[one.pkg.Path()]++
 			if i > 0 {
-				one.site = token.NoPos
-			}
-			if count[one.pkg.Path()]++; one.site == token.NoPos {
 				count[one.pkg.Path()] = maxTakings + 1
 			}
 			found = append(found, one)

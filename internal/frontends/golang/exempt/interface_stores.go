@@ -414,22 +414,21 @@ func (s *storedTypes) reaching(n storeNode) []types.Type {
 			}
 		}
 	}
-	seen := map[storeNode]bool{n: true}
+	seen := make(map[storeNode]bool)
 	for queue := []storeNode{n}; len(queue) > 0; queue = queue[1:] {
-		if held, known := s.memo[queue[0]]; known {
+		one := queue[0]
+		held, known := s.memo[one]
+		switch {
+		case seen[one]:
+		case known:
 			add(held)
-			continue
-		}
-		for _, t := range s.direct[queue[0]] {
-			add([]types.Type{t})
-			add(s.typeArgs.Bindings(t))
-		}
-		for _, source := range s.from[queue[0]] {
-			if !seen[source] {
-				seen[source] = true
-				queue = append(queue, source)
+		default:
+			for _, t := range s.direct[one] {
+				add(append([]types.Type{t}, s.typeArgs.Bindings(t)...))
 			}
+			queue = append(queue, s.from[one]...)
 		}
+		seen[one] = true
 	}
 	s.memo[n] = found
 	return found
@@ -499,9 +498,7 @@ func (w *storeWalk) visit(n ast.Node, stack []ast.Node) {
 	case *ast.CallExpr:
 		w.call(n)
 		w.converted(n)
-		if name := calleeIdent(n.Fun); name != nil {
-			w.called[name] = true
-		}
+		w.called[calleeIdent(n.Fun)] = true
 	case *ast.Ident:
 		if fn, isFunc := w.info.Uses[n].(*types.Func); isFunc && !w.called[n] {
 			w.valued[fn] = true
@@ -513,13 +510,18 @@ func (w *storeWalk) visit(n ast.Node, stack []ast.Node) {
 	case *ast.TypeSwitchStmt:
 		w.switched(n)
 	case *ast.SendStmt:
-		if node, t, holds := w.place(n.Chan); holds && holdsInterfaceElements(t) {
-			w.storeInto(node, elementType(t), n.Value)
-		}
+		w.send(n)
 	case *ast.UnaryExpr:
 		w.addressed(n, stack)
 	case *ast.FuncLit:
 		w.literalParameters(n)
+	}
+}
+
+// send reads the value one statement sends as stored in the channel.
+func (w *storeWalk) send(n *ast.SendStmt) {
+	if node, t, holds := w.place(n.Chan); holds && holdsInterfaceElements(t) {
+		w.storeInto(node, elementType(t), n.Value)
 	}
 }
 
@@ -797,28 +799,35 @@ func (w *storeWalk) resultsOf(call *ast.CallExpr) ([]storeNode, bool) {
 	if !isSignature {
 		return nil, false
 	}
-	builtin, isBuiltin := w.info.Uses[calleeIdent(call.Fun)].(*types.Builtin)
+	place := resultsReturned
+	if builtin, isBuiltin := w.info.Uses[calleeIdent(call.Fun)].(*types.Builtin); isBuiltin && builtin.Name() == "recover" {
+		place = containerValues
+	}
 	nodes := make([]storeNode, sig.Results().Len())
 	for i := range nodes {
 		held := sig.Results().At(i).Type()
-		switch {
-		case all && len(callees) == 1:
-			nodes[i] = w.resultOf(call, callees[0].Fn, i, held)
-		case all:
-			nodes[i] = storeNode{at: w.sites.position(call.Lparen), param: resultNode - i}
-			if !w.outside[nodes[i]] {
-				w.outside[nodes[i]] = true
-				for _, callee := range callees {
-					w.link(nodes[i], w.resultOf(call, callee.Fn, i, held))
-				}
-			}
-		case isBuiltin && builtin.Name() == "recover":
-			nodes[i] = w.shared(containerValues, held)
-		case holdsInterface(held):
-			nodes[i] = w.shared(resultsReturned, held)
+		if all {
+			nodes[i] = w.resultOfAll(call, callees, i, held)
+		} else if holdsInterface(held) {
+			nodes[i] = w.shared(place, held)
 		}
 	}
 	return nodes, true
+}
+
+// resultOfAll is the node of result i, of type t, of the functions one call may reach.
+func (w *storeWalk) resultOfAll(call *ast.CallExpr, callees []facts.Callee, i int, t types.Type) storeNode {
+	if len(callees) == 1 {
+		return w.resultOf(call, callees[0].Fn, i, t)
+	}
+	node := storeNode{at: w.sites.position(call.Lparen), param: resultNode - i}
+	if !w.outside[node] {
+		w.outside[node] = true
+		for _, callee := range callees {
+			w.link(node, w.resultOf(call, callee.Fn, i, t))
+		}
+	}
+	return node
 }
 
 // resultOf is the node of result i, of type t, of one function a call reaches.
@@ -874,20 +883,26 @@ func (w *storeWalk) genericCall(expr ast.Expr) (storeNode, bool) {
 			w.link(node, source)
 		} else if t != nil && holdsInterface(t) {
 			w.storeInto(node, t, arg)
-		} else if sig := signatureOf(t); sig != nil { // which it calls with what it is passed
-			for param := range sig.Params().Variables() {
-				if holdsInterface(param.Type()) {
-					w.link(w.shared(argumentsPassed, param.Type()), node)
-				}
-			}
-			for result := range sig.Results().Variables() {
-				if holdsInterface(result.Type()) {
-					w.link(node, w.shared(resultsReturned, result.Type()))
-				}
-			}
+		} else if sig := signatureOf(t); sig != nil {
+			w.calledWith(node, sig)
 		}
 	}
 	return node, true
+}
+
+// calledWith records that a function value of signature sig is called with what node
+// holds, and that node holds what it returns.
+func (w *storeWalk) calledWith(node storeNode, sig *types.Signature) {
+	for param := range sig.Params().Variables() {
+		if holdsInterface(param.Type()) {
+			w.link(w.shared(argumentsPassed, param.Type()), node)
+		}
+	}
+	for result := range sig.Results().Variables() {
+		if holdsInterface(result.Type()) {
+			w.link(node, w.shared(resultsReturned, result.Type()))
+		}
+	}
 }
 
 // compositeLit reads the fields one struct literal sets, and the elements one
@@ -1018,26 +1033,31 @@ func (w *storeWalk) carrier(expr ast.Expr) (storeNode, bool) {
 	case *ast.CompositeLit:
 		return w.literal(e), true
 	case *ast.CallExpr:
-		if tv := w.info.Types[e.Fun]; tv.IsType() && len(e.Args) == 1 {
-			return w.carrier(e.Args[0])
-		}
-		if isAppend(w.info, e) {
-			node := storeNode{at: w.sites.position(e.Lparen), param: placeNode}
-			if !w.outside[node] {
-				w.outside[node] = true
-				w.fill(node, e)
-			}
-			return node, true
-		}
-		if results, held := w.resultsOf(e); held && len(results) == 1 {
-			return results[0], true
-		}
-		return storeNode{}, false
+		return w.calledContainer(e)
 	}
 	if node, isPart := w.part(expr, t); isPart {
 		return node, true
 	}
 	return w.container(expr)
+}
+
+// calledContainer is [storeWalk.carrier] for a call or a conversion.
+func (w *storeWalk) calledContainer(call *ast.CallExpr) (storeNode, bool) {
+	if tv := w.info.Types[call.Fun]; tv.IsType() && len(call.Args) == 1 {
+		return w.carrier(call.Args[0])
+	}
+	if isAppend(w.info, call) {
+		node := storeNode{at: w.sites.position(call.Lparen), param: placeNode}
+		if !w.outside[node] {
+			w.outside[node] = true
+			w.fill(node, call)
+		}
+		return node, true
+	}
+	if results, held := w.resultsOf(call); held && len(results) == 1 {
+		return results[0], true
+	}
+	return storeNode{}, false
 }
 
 // part is the node of an expression of type t that takes its value out of another: an

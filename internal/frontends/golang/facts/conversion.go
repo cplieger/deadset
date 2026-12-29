@@ -63,7 +63,7 @@ func Conversions(r Reading, groups ...[]*packages.Package) []Conversion {
 // conversionsIn returns the conversion sites one declaration's syntax holds,
 // under the type information of the package compiling it, in syntax order.
 func conversionsIn(info *types.Info, instances *Instantiations, decl ast.Node) []Conversion {
-	s := &conversionScan{info: info, Reading: Reading{Instances: instances}}
+	s := &conversionScan{info: info, Instances: instances}
 	ast.Inspect(decl, s.visit)
 	return s.sites
 }
@@ -373,22 +373,27 @@ func (s *conversionScan) wrapped(c *ast.CallExpr) {
 	if !isFunc || fn.FullName() != "fmt.Errorf" || len(c.Args) < 2 || s.Wrapped == nil {
 		return
 	}
+	s.callee = fn.Pkg()
 	operands := c.Args[1:]
 	if format := s.info.Types[c.Args[0]].Value; format != nil && !c.Ellipsis.IsValid() {
-		var wrapped []ast.Expr
 		for _, at := range s.Wrapped(constant.StringVal(format), len(operands)) {
-			wrapped = append(wrapped, operands[at])
+			s.asError(operands[at])
 		}
-		operands = wrapped
+		return
 	}
-	s.callee = fn.Pkg()
-	errorType := types.Universe.Lookup("error").Type()
 	for _, operand := range operands {
-		for _, t := range append(elementTypes(s.typeOf(operand)), s.typeOf(operand)) {
-			for _, one := range s.converted(t) {
-				if interfaceOf(one) != nil || concrete(one) && Satisfies(one, interfaceOf(errorType)) {
-					s.keep(errorType, one, operand.Pos())
-				}
+		s.asError(operand)
+	}
+}
+
+// asError records one operand, and each element of a container it is, as converted to
+// error where it may be one.
+func (s *conversionScan) asError(operand ast.Expr) {
+	errorType := types.Universe.Lookup("error").Type()
+	for _, t := range append(elementTypes(s.typeOf(operand)), s.typeOf(operand)) {
+		for _, one := range s.converted(t) {
+			if interfaceOf(one) != nil || concrete(one) && Satisfies(one, interfaceOf(errorType)) {
+				s.keep(errorType, one, operand.Pos())
 			}
 		}
 	}

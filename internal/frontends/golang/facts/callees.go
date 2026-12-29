@@ -415,9 +415,8 @@ func (w *calleeWalk) structLiteral(lit *ast.CompositeLit) {
 // passed records what one call of a function or a method the program declares, which
 // it names, passes for each function-typed parameter.
 func (w *calleeWalk) passed(call *ast.CallExpr) {
-	name := calleeName(call.Fun)
-	fn, isFunc := w.info.Uses[name].(*types.Func)
-	if name == nil || !isFunc || fn.Pkg() == nil || !w.c.program[fn.Pkg().Path()] {
+	fn, isFunc := w.info.Uses[calleeName(call.Fun)].(*types.Func)
+	if !isFunc || fn.Pkg() == nil || !w.c.program[fn.Pkg().Path()] {
 		return
 	}
 	fn = fn.Origin()
@@ -426,23 +425,26 @@ func (w *calleeWalk) passed(call *ast.CallExpr) {
 		w.c.abstract[fn.Name()] = true
 		return
 	}
-	last := sig.Params().Len() - 1
 	for i := range sig.Params().Len() {
-		param := sig.Params().At(i)
-		if !holdsFunctions(param.Type()) {
-			continue
+		if holdsFunctions(sig.Params().At(i).Type()) {
+			w.passedFor(call, sig, i)
 		}
-		at := place{at: w.c.pos.Offset(param.Pos())}
-		switch {
-		case len(call.Args) == 1 && last > 0:
-			w.openPlace(at) // the results of one call, or a variadic parameter given nothing
-		case sig.Variadic() && i == last && !call.Ellipsis.IsValid():
-			for _, arg := range call.Args[min(i, len(call.Args)):] {
-				w.write(elementsOf(at), arg)
-			}
-		case i < len(call.Args):
-			w.assign(at, param.Type(), call.Args[i])
+	}
+}
+
+// passedFor records what one call passes for parameter i of signature sig.
+func (w *calleeWalk) passedFor(call *ast.CallExpr, sig *types.Signature, i int) {
+	param, last := sig.Params().At(i), sig.Params().Len()-1
+	at := place{at: w.c.pos.Offset(param.Pos())}
+	switch {
+	case len(call.Args) == 1 && last > 0:
+		w.openPlace(at) // the results of one call, or a variadic parameter given nothing
+	case sig.Variadic() && i == last && !call.Ellipsis.IsValid():
+		for _, arg := range call.Args[min(i, len(call.Args)):] {
+			w.write(elementsOf(at), arg)
 		}
+	case i < len(call.Args):
+		w.assign(at, param.Type(), call.Args[i])
 	}
 }
 
@@ -454,35 +456,34 @@ func (w *calleeWalk) namedFunction(name *ast.Ident, stack []ast.Node) {
 		return
 	}
 	expr := ast.Expr(name)
-	for i := len(stack) - 1; i >= 0; i-- {
-		switch above := stack[i].(type) {
-		case *ast.SelectorExpr:
-			if selection := w.info.Selections[above]; above.Sel != expr || selection != nil && selection.Kind() == types.MethodExpr {
-				break
-			}
-			expr = above
-			continue
-		case *ast.ParenExpr:
-			expr = above
-			continue
-		case *ast.IndexExpr:
-			if above.X == expr {
-				expr = above
-				continue
-			}
-		case *ast.IndexListExpr:
-			if above.X == expr {
-				expr = above
-				continue
-			}
-		case *ast.CallExpr:
-			if above.Fun == expr {
-				return
-			}
+	for _, above := range slices.Backward(stack) {
+		if call, isCall := above.(*ast.CallExpr); isCall && call.Fun == expr {
+			return
 		}
-		break
+		outer, names := w.naming(above, expr)
+		if !names {
+			break
+		}
+		expr = outer
 	}
 	w.c.valued[w.c.pos.Offset(fn.Origin().Pos())] = true
+}
+
+// naming is the expression above expr that names the same function: a selector that
+// qualifies it or binds its receiver, an instantiation of it, or parentheses.
+func (w *calleeWalk) naming(above ast.Node, expr ast.Expr) (ast.Expr, bool) {
+	switch e := above.(type) {
+	case *ast.SelectorExpr:
+		selection := w.info.Selections[e]
+		return e, e.Sel == expr && (selection == nil || selection.Kind() != types.MethodExpr)
+	case *ast.ParenExpr:
+		return e, true
+	case *ast.IndexExpr:
+		return e, e.X == expr
+	case *ast.IndexListExpr:
+		return e, e.X == expr
+	}
+	return nil, false
 }
 
 // field declares each function-typed field of a struct type and parameter of a
@@ -550,7 +551,7 @@ func (w *calleeWalk) use(n ast.Expr, stack []ast.Node) {
 		return
 	}
 	at, v, isPlace := w.placeOf(n)
-	if !isPlace || !holdsFunctionElements(v.Type()) {
+	if _, declares := stack[len(stack)-1].(*ast.Field); declares || !isPlace || !holdsFunctionElements(v.Type()) {
 		return
 	}
 	expr, parents := n, stack
@@ -567,15 +568,12 @@ func (w *calleeWalk) use(n ast.Expr, stack []ast.Node) {
 }
 
 // keepsInPlace reports whether the node above a container's expression keeps the
-// container's elements where the walk reads every write of them: the declaration of a
-// parameter or a field, an index of it, a
+// container's elements where the walk reads every write of them: an index of it, a
 // range over it, a builtin other than copy, the left side of an assignment, or the
 // value of a declaration, an assignment or a struct literal's field that holds
 // functions, which the walk links to it.
 func (w *calleeWalk) keepsInPlace(parents []ast.Node, expr ast.Expr) bool {
 	switch p := parents[len(parents)-1].(type) {
-	case *ast.Field:
-		return true
 	case *ast.IndexExpr:
 		return p.X == expr
 	case *ast.RangeStmt:
