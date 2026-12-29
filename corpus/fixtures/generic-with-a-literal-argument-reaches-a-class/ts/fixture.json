@@ -1,0 +1,36 @@
+{
+  "symbols": {
+    "helper": {
+      "file": "target/main.ts",
+      "line": 2
+    },
+    "Payload.toJSON": {
+      "file": "target/main.ts",
+      "line": 7
+    },
+    "later": {
+      "file": "target/main.ts",
+      "line": 26
+    },
+    "Later.toJSON": {
+      "file": "target/main.ts",
+      "line": 31
+    },
+    "mapped": {
+      "file": "target/main.ts",
+      "line": 46
+    },
+    "Mapped.toJSON": {
+      "file": "target/main.ts",
+      "line": 51
+    },
+    "parsed": {
+      "file": "target/main.ts",
+      "line": 75
+    },
+    "Parsed.toJSON": {
+      "file": "target/main.ts",
+      "line": 80
+    }
+  }
+}

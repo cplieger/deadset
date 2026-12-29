@@ -1,0 +1,55 @@
+{
+  "name": "generic-with-a-literal-argument-reaches-a-class",
+  "description": "A serializer reaches a class only through the second of two types written alike: an interface with another string literal, which an indexed access reads, an alias of a conditional type not resolved yet, an interface given a mapped type with another value, and one given another string pattern. What it calls on that class is in use, so each of the two is read, not the first alone.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "helper",
+      "report": "none"
+    },
+    {
+      "symbol": "Payload.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "later",
+      "report": "none"
+    },
+    {
+      "symbol": "Later.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "mapped",
+      "report": "none"
+    },
+    {
+      "symbol": "Mapped.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "parsed",
+      "report": "none"
+    },
+    {
+      "symbol": "Parsed.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    }
+  ]
+}

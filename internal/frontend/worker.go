@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -10,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,7 +34,9 @@ const stderrKept = 1 << 20
 const requestChunk = 1 << 20
 
 // passedEnv is every variable of the host's environment a worker is given.
-var passedEnv = []string{"PATH", "HOME", "NODE_OPTIONS", "TMPDIR", "LANG"}
+var passedEnv = []string{"PATH", "HOME", nodeOptions, "TMPDIR", "LANG"}
+
+const nodeOptions = "NODE_OPTIONS"
 
 // Worker is a front end that runs as a worker process: the host writes the
 // request on its standard input and decodes the frames of its standard
@@ -127,16 +132,25 @@ func (w *Worker) Analyze(ctx context.Context, in *Input, out graph.Sink) error {
 	return w.copyPrinted(name, stderr.bytes())
 }
 
+// heapExhausted is what V8 prints before it aborts a process whose heap is full.
+const heapExhausted = "JavaScript heap out of memory"
+
 // ended is how a worker's run ended: nil for a transfer through its end
 // record and exit code 0, else the first failure in this order: a cancelled
-// run, another build, an unreadable transfer, a relayed failure, a non-zero
-// exit, a transfer cut short, an unwritten request.
+// run, another build, a full heap, which may cut a frame short, an unreadable
+// transfer, a relayed failure, a non-zero exit, a transfer cut short, an
+// unwritten request.
 func (w *Worker) ended(ctx context.Context, name string, t *transfer, state *os.ProcessState, printed []byte, readErr, waitErr, writeErr error) error {
 	switch {
 	case ctx.Err() != nil:
 		return failure.Wrap(vocab.RunInterruptedRun, fmt.Errorf("front end %s: %w", name, context.Cause(ctx)))
 	case t.version != nil:
 		return t.version
+	case waitErr != nil && bytes.Contains(printed, []byte(heapExhausted)):
+		return failure.New(vocab.RunMemoryExhausted, fmt.Sprintf("front end %s (%s) filled the memory its heap may take; run on a machine with more memory, "+
+			"narrow the scope, or set a larger share with NODE_OPTIONS=--max-old-space-size-percentage=75", name, w.Lang))
+	case readErr != nil && state != nil && !state.Exited():
+		return w.failed(name, t.last, printed, fmt.Errorf("%w; %w", readErr, exitOf(state, waitErr)))
 	case readErr != nil:
 		return w.failed(name, t.last, printed, readErr)
 	case t.relayed != nil:
@@ -163,11 +177,33 @@ func (w *Worker) copyPrinted(name string, printed []byte) error {
 	return nil
 }
 
-// cleanEnv is the worker's environment: each passed variable the host has.
+// heapOption is the share of the machine's or the container's memory Node.js may
+// fill with the worker's heap, which it stops at 4 GB at most without one. The
+// compiler's own process and the host take the rest.
+const heapOption = "--max-old-space-size-percentage=50"
+
+// quoted is a part of a NODE_OPTIONS value whose blanks end no option.
+var quoted = regexp.MustCompile(`"[^"]*"`)
+
+// setsHeap reports whether a NODE_OPTIONS value sets the size of the heap, by
+// either option and with the underscores Node.js reads as dashes.
+func setsHeap(value string) bool {
+	value = quoted.ReplaceAllStringFunc(value, func(part string) string { return strings.ReplaceAll(strings.Trim(part, `"`), " ", "") })
+	return slices.ContainsFunc(strings.Fields(strings.ReplaceAll(value, "_", "-")), func(option string) bool {
+		return strings.HasPrefix(option, "--max-old-space-size")
+	})
+}
+
+// cleanEnv is the worker's environment: each passed variable the host has, and
+// [heapOption] where NODE_OPTIONS sets no size of its own.
 func cleanEnv() []string {
 	var env []string
 	for _, key := range passedEnv {
-		if value, ok := os.LookupEnv(key); ok {
+		value, ok := os.LookupEnv(key)
+		if key == nodeOptions && !setsHeap(value) {
+			value, ok = strings.TrimSpace(value+" "+heapOption), true
+		}
+		if ok {
 			env = append(env, key+"="+value)
 		}
 	}
@@ -195,7 +231,7 @@ func exitOf(state *os.ProcessState, err error) error {
 		return fmt.Errorf("it exited with code %d", state.ExitCode())
 	}
 	if state != nil {
-		return fmt.Errorf("it ended without exiting: %s", state)
+		return fmt.Errorf("it ended without exiting: %s; a machine that runs out of memory ends a program so", state)
 	}
 	return err
 }

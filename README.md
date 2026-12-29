@@ -4,7 +4,7 @@
 
 deadset finds dead code in repositories that mix Go and TypeScript, and counts a Go type as used while the TypeScript generated from it is in use.
 
-It reads Go, TypeScript and JavaScript into one graph and decides once, for all of them, what is dead. deadset supports Linux only, builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later. TypeScript and JavaScript are read by a worker, `deadset-ts`, which needs Node.js 24 or later.
+It reads Go, TypeScript and JavaScript into one graph and decides once, for all of them, what is dead. deadset supports Linux only, builds as a static binary with no C toolchain, needs Go 1.27.5 or later and is licensed under GPL-3.0-or-later. TypeScript and JavaScript are read by a worker, `deadset-ts`, which needs Node.js 24.11 or later.
 
 ## Why use it
 
@@ -105,7 +105,7 @@ deadset is a command, and its interface is its verbs, the JSON report and the ex
 - `print-languages` prints the languages a run puts in scope and the analyzers it runs, as JSON, without analyzing anything.
 - The run exits 0 when nothing fails it and 1 for a failing finding or a stale suppression. It exits 2 on a usage error or a `--fix` flag, and 3 when it cannot produce an answer.
 
-The report follows version 8.5.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the output files and the exit codes.
+The report follows version 8.6.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the output files and the exit codes.
 
 ## Measured accuracy
 
@@ -124,7 +124,7 @@ Every finding at the default was `certain`, so that column is also the measured 
 
 ## Related projects
 
-deadset implements version 8.5.0 of the [deadset contract](contract/), which defines the issue codes, the report schema and the exit codes. [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) are the separate analyzers earlier releases ran.
+deadset implements version 8.6.0 of the [deadset contract](contract/), which defines the issue codes, the report schema and the exit codes. [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) are the separate analyzers earlier releases ran.
 
 ## Documentation
 

@@ -509,7 +509,8 @@ function readRun<Extra>(
     withOutside.map((one) => ({
       records: one.evidence.filter((record) => record.open === undefined),
       held: one.projectRead.held,
-      testFiles: new Set([...one.testFiles, ...support]),
+      testFiles: new Set(one.testFiles),
+      support,
     })),
     {
       references: [...withOutside.flatMap((one) => one.references), ...read.result.references],

@@ -4,7 +4,7 @@ package vocab
 
 // The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
-	ContractVersion = "8.5.0"
+	ContractVersion = "8.6.0"
 	SchemaVersion   = "11.0.0"
 	Prefix          = "DS"
 )
@@ -732,7 +732,7 @@ var setupClasses = []SetupClass{
 var runClasses = []RunClass{
 	{Name: RunUnwrittenOutput, Products: []string{"deadset", "deadset-go", "deadset-ts"}},
 	{Name: RunUnreportablePath, Products: []string{"deadset-go", "deadset-ts"}},
-	{Name: RunMemoryExhausted, Products: []string{"deadset-go"}},
+	{Name: RunMemoryExhausted, Products: []string{"deadset-go", "deadset-ts"}},
 	{Name: RunMissingToolchain, Products: []string{"deadset-go"}},
 	{Name: RunMissingFrontend, Products: []string{"deadset"}},
 	{Name: RunFrontendVersion, Products: []string{"deadset"}},

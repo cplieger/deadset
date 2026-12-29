@@ -8,6 +8,8 @@
  * function invoked through `call`, `apply` or `bind` is the callee.
  */
 
+import { createHash } from "node:crypto";
+
 import {
   isArrayLiteralExpression,
   isArrowFunction,
@@ -103,7 +105,8 @@ import {
 } from "../roots/configured-declarations.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { heldName, nodeKey, type Inventory } from "../inventory.ts";
-import { renderPosition, type Position } from "../position.ts";
+import { bytewise } from "../text/compare.ts";
+import { byPosition, positionKey, renderPosition, type Position } from "../position.ts";
 import { keyName } from "../property-keys.ts";
 import type { ProjectView } from "../session.ts";
 import { erasedStores, type ErasedStores } from "./erased-stores.ts";
@@ -1634,11 +1637,14 @@ function inflowReader<Brand>(
     }
     return found;
   };
-  /** What one vertex holds back, and the vertices it reads further where its type is not concrete. */
+  /**
+   * What one vertex holds back, each part as the walk that found it made it, since thousands of
+   * vertices share one, and the vertices it reads further where its type is not concrete.
+   */
   interface Info {
-    readonly named: Set<string>;
-    readonly members: TSSymbol[];
-    readonly parameters: Type[];
+    readonly named: ReadonlySet<string>[];
+    readonly members: (readonly TSSymbol[])[];
+    readonly parameters: (readonly Type[])[];
     readonly follow: boolean;
     next: string[] | undefined;
   }
@@ -1657,18 +1663,16 @@ function inflowReader<Brand>(
   const keyOf = (vertex: Vertex): string =>
     `${vertex.value.getSourceFile().fileName}:${String(vertex.value.pos)}:${String(vertex.value.end)}:${String(vertex.inside)}:${vertex.reach}:${vertex.bound.join(",")}`;
   const join = (info: Info, reached: Reached, follow: boolean): void => {
-    for (const id of reached.named) {
-      info.named.add(id);
-    }
+    info.named.push(reached.named);
     if (follow) {
-      info.parameters.push(...reached.parameters);
+      info.parameters.push(reached.parameters);
     } else {
-      info.members.push(...reached.members);
+      info.members.push(reached.members);
     }
   };
   const infoOf = (vertex: Vertex, type: Type | undefined): Info => {
     if (type === undefined) {
-      return { named: new Set(), members: [], parameters: [], follow: false, next: undefined };
+      return { named: [], members: [], parameters: [], follow: false, next: undefined };
     }
     const value = inner(vertex.value);
     const own = isNewExpression(value)
@@ -1680,14 +1684,13 @@ function inflowReader<Brand>(
       !primitive(project, [type]);
     const follow = !own.concrete || outside;
     const held = vertex.inside ? reach.heldBy(type, vertex.bound) : own;
-    const info: Info = {
-      named: new Set(held.named),
-      members: follow ? [] : [...held.members],
-      parameters: follow ? [...own.parameters] : [],
+    return {
+      named: [held.named],
+      members: follow ? [] : [held.members],
+      parameters: follow ? [own.parameters] : [],
       follow,
       next: undefined,
     };
-    return info;
   };
   /** The vertices each of `vertices` reads, its stored types joined into its own info. */
   const successors = (vertices: readonly Vertex[]): readonly (readonly Vertex[])[] => {
@@ -1913,6 +1916,7 @@ function inflowReader<Brand>(
     const more: Inflow[] = [];
     for (const { into, vertex } of roots) {
       const met = new Set<string>();
+      const joinedSets = new Set<ReadonlySet<string>>();
       const members = new Set(into.members.map((member) => member.id));
       const queue = [keyOf(vertex)];
       for (const key of queue) {
@@ -1921,16 +1925,19 @@ function inflowReader<Brand>(
         if (info === undefined) {
           continue;
         }
-        for (const id of info.named) {
-          into.classes.add(id);
+        for (const ids of info.named) {
+          if (!joinedSets.has(ids)) {
+            joinedSets.add(ids);
+            ids.forEach((id) => into.classes.add(id));
+          }
         }
-        for (const member of info.members) {
+        for (const member of info.members.flat()) {
           if (!members.has(member.id)) {
             members.add(member.id);
             into.members.push(member);
           }
         }
-        for (const parameter of info.parameters) {
+        for (const parameter of info.parameters.flat()) {
           const id = `${String(parameter.id)}\u0000${into.to.reach}`;
           if (!asked.has(id)) {
             asked.add(id);
@@ -2568,35 +2575,64 @@ function walked<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
       (name === SERIALIZED_CONVERSION ||
         (to.reach === "conversions" && CONVERSION_NAMES.has(name))));
   // The receiver reads only what the program wrote, so a data member holds while written.
-  const evidence = (id: string, flags: SymbolFlags, detail: string, site: Position): Evidence =>
-    (flags & SymbolFlags.Property) !== 0 && !sites.initialized.has(id)
-      ? { id, detail, site, whileWritten: true }
-      : { id, detail, site };
-  // Two flows at one site, such as two places of one call binding a type parameter, can
-  // hold back one member alike, and it is recorded once.
-  const found = new Map<string, Evidence>();
-  const record = (one: Evidence): void => {
-    found.set(`${one.id}\u0000${one.detail}\u0000${JSON.stringify(one.site)}`, one);
+  const evidence = (
+    id: string,
+    flags: SymbolFlags,
+    detail: string,
+    at: readonly Position[],
+  ): readonly Evidence[] => {
+    const [site] = at;
+    return site === undefined
+      ? []
+      : [
+          {
+            id,
+            detail,
+            site,
+            ...(at.length > 1 ? { sites: at } : {}),
+            ...((flags & SymbolFlags.Property) !== 0 && !sites.initialized.has(id)
+              ? { whileWritten: true as const }
+              : {}),
+          },
+        ];
   };
+  // Thousands of flows of a large project hold back the same members, so those of one
+  // destination that hold back alike are one piece of evidence at all their sites.
+  const groups = new Map<string, { readonly flow: Flow; readonly sites: Position[] }>();
   for (const flow of flows) {
-    const site = renderPosition(flow.site.getSourceFile(), targetRoot, flow.site.getStart());
-    const { detail } = flow;
+    const key = `${flow.to.reach}\u0000${flow.detail}\u0000${contentKey(flow)}`;
+    const group = groups.get(key) ?? { flow, sites: [] as Position[] };
+    groups.set(key, group);
+    group.sites.push(renderPosition(flow.site.getSourceFile(), targetRoot, flow.site.getStart()));
+  }
+  return [...groups.values()].flatMap(({ flow, sites: placed }) => {
+    const at = [
+      ...new Map(placed.sort(byPosition).map((site) => [positionKey(site), site])).values(),
+    ];
+    const held = new Map<string, SymbolFlags>();
     for (const member of [...flow.classes].flatMap((id) => members.get(id) ?? [])) {
       const symbol = byId.get(member.id);
       const name = symbol === undefined ? "" : (memberComponent(symbol, byId) ?? "");
       if (holdsBack(member.flags, name, flow.to)) {
-        record(evidence(member.id, member.flags, detail, site));
+        held.set(member.id, member.flags);
       }
     }
     for (const member of flow.members) {
       if (holdsBack(member.flags, member.name, flow.to)) {
-        for (const id of chains.declarationsOf(member)) {
-          record(evidence(id, member.flags, detail, site));
-        }
+        chains.declarationsOf(member).forEach((id) => held.set(id, member.flags));
       }
     }
-  }
-  return [...found.values()];
+    return [...held].flatMap(([id, flags]) => evidence(id, flags, flow.detail, at));
+  });
+}
+
+/** What one flow holds back, as a digest two flows that hold back the same classes and members share. */
+function contentKey(flow: Flow): string {
+  return createHash("sha256")
+    .update(`${String(flow.members.length)}\u0000`)
+    .update(Int32Array.from(flow.members, (member) => member.id).sort())
+    .update([...flow.classes].sort(bytewise).join("\u0000"))
+    .digest("base64");
 }
 
 /** The data members the decodes and copies of a project's production code fill. */
@@ -2713,10 +2749,15 @@ export function decodedMembers<Brand>(
     return { filled: [], parsed: [], copied: [] };
   }
   const chains = aliasChains(project, held);
+  const memberIds = new Map<number, readonly string[]>();
   const members = (type: Type): readonly string[] => {
+    const known = memberIds.get(type.id);
+    if (known !== undefined) {
+      return known;
+    }
     const reached = reachOf().reachedFrom(type);
     const ofClasses = classMembers(project, held, reached.classes, "instance");
-    return [
+    const found = [
       ...[...reached.classes].flatMap((id) =>
         (ofClasses.get(id) ?? []).flatMap((member) =>
           (member.flags & SymbolFlags.Property) !== 0 ? [member.id] : [],
@@ -2726,6 +2767,8 @@ export function decodedMembers<Brand>(
         (member.flags & SymbolFlags.Property) !== 0 ? chains.declarationsOf(member) : [],
       ),
     ];
+    memberIds.set(type.id, found);
+    return found;
   };
   return {
     filled: [
