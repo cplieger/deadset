@@ -64,61 +64,77 @@ dependency module, beside types those generics hand back.
       "file": "target/model.go",
       "line": 49
     },
+    "written.Greeting": {
+      "file": "target/model.go",
+      "line": 52
+    },
+    "boxedUp.Greeting": {
+      "file": "target/model.go",
+      "line": 55
+    },
+    "result.Greeting": {
+      "file": "target/model.go",
+      "line": 58
+    },
+    "modeled.Greeting": {
+      "file": "target/model.go",
+      "line": 61
+    },
     "kept.Unread": {
-      "file": "target/model.go",
-      "line": 54
-    },
-    "visited.Unread": {
-      "file": "target/model.go",
-      "line": 60
-    },
-    "boxed.Unread": {
       "file": "target/model.go",
       "line": 66
     },
-    "got.Unread": {
+    "visited.Unread": {
       "file": "target/model.go",
       "line": 72
     },
-    "streamed.Unread": {
+    "boxed.Unread": {
       "file": "target/model.go",
       "line": 78
     },
-    "watched.Unread": {
+    "got.Unread": {
       "file": "target/model.go",
       "line": 84
     },
-    "elem.Unread": {
+    "streamed.Unread": {
       "file": "target/model.go",
       "line": 90
     },
-    "pointed.Unread": {
+    "watched.Unread": {
       "file": "target/model.go",
       "line": 96
     },
-    "yielded.Unread": {
+    "elem.Unread": {
       "file": "target/model.go",
       "line": 102
     },
+    "pointed.Unread": {
+      "file": "target/model.go",
+      "line": 108
+    },
+    "yielded.Unread": {
+      "file": "target/model.go",
+      "line": 114
+    },
     "product.Unread": {
       "file": "target/model.go",
-      "line": 106
+      "line": 118
     },
     "plain.Unread": {
       "file": "target/model.go",
-      "line": 123
+      "line": 135
     },
     "direct.Unread": {
       "file": "target/model.go",
-      "line": 127
+      "line": 139
     },
     "asked.Ignored": {
       "file": "target/model.go",
-      "line": 111
+      "line": 123
     },
     "fetched.Ignored": {
       "file": "target/model.go",
-      "line": 117
+      "line": 129
     },
     "ask": {
       "file": "target/main.go",
@@ -181,7 +197,7 @@ func send[U any](fn func() U) { lib.All(fn) }
 
 func show() shown { return shown{Greeting: "hi"} }
 
-var page = template.Must(template.New("page").Funcs(template.FuncMap{"show": show}).Parse("{{with show}}{{.Greeting}}{{end}}"))
+var page = template.Must(template.New("page").Funcs(template.FuncMap{"show": show, "model": model}).Parse("{{with show}}{{.Greeting}}{{end}}{{with model}}{{.Greeting}}{{end}}"))
 
 func build2() built { return built{Greeting: "hi"} }
 
@@ -206,6 +222,12 @@ func open(f func(string) (fs.File, error)) bool {
 	return err == nil
 }
 
+func box(_ context.Context, name string) (boxedUp, error) { return boxedUp{Greeting: name}, nil }
+
+func fill() (result, error) { return result{Greeting: "hi"}, nil }
+
+func model() any { return modeled{Greeting: "hi"} }
+
 func call() any { return direct{Unread: "hi"} }
 
 func main() {
@@ -222,6 +244,14 @@ func main() {
 	lib.NewHandler(build2).Serve()
 	lib.Start(answer)
 	lib.Send(&lib.Reply{Data: data{Greeting: "hi"}})
+	var handler any = box
+	lib.Start(handler)
+	var reply lib.Reply
+	var err error
+	reply.Data, err = fill()
+	lib.Send(&reply)
+	println(err == nil)
+	lib.NewWriter[written]().Write(written{Greeting: "hi"})
 	results := make(chan streamed, 1)
 	lib.Stream([]streamed{{Name: "s", Unread: "u"}}, results)
 	println((<-results).Name)
@@ -298,6 +328,18 @@ type answered struct{ Greeting string }
 
 // data is stored in an any field of a struct of another module.
 type data struct{ Greeting string }
+
+// written is handed to a function a generic returns in a struct.
+type written struct{ Greeting string }
+
+// boxedUp is returned by a function given to another module in an any value.
+type boxedUp struct{ Greeting string }
+
+// result is stored in an any field beside an error.
+type result struct{ Greeting string }
+
+// modeled is returned as any by a function a template calls.
+type modeled struct{ Greeting string }
 
 // kept is handed to a generic that hands it back.
 type kept struct {
@@ -448,6 +490,10 @@ func Start(handler any) {
 	out := reflect.ValueOf(handler).Call([]reflect.Value{reflect.ValueOf(context.Background()), reflect.ValueOf("hi")})
 	write(out[0].Interface())
 }
+
+type Writer[T any] struct{ Write func(T) }
+
+func NewWriter[T any]() Writer[T] { return Writer[T]{Write: func(v T) { write(v) }} }
 
 type Reply struct{ Data any }
 

@@ -218,11 +218,14 @@ func (r *Result) testUsedNext(i int) []int {
 }
 
 // reachedUnits is every unit production code reaches, one it only loads
-// among them, or exposes to outside programs, by the unit's ref prefix.
+// among them, or exposes to outside programs, by the unit's ref prefix. A file
+// the compiler includes for what it declares to the whole program is loaded by
+// no code.
 func (r *Result) reachedUnits() map[string]bool {
 	reached := map[string]bool{}
 	for i := range r.nreal {
-		if !r.Test(i) && (r.declaration(i) || r.c.str[r.c.nodes[i].kind].Value == "file") && (r.reachesUnit(i) || r.exposed[i]) {
+		loaded := r.c.str[r.c.nodes[i].kind].Value == "file" && r.seedOf(i*nfacts+factEvaluated) != "held-by-inclusion"
+		if !r.Test(i) && (r.declaration(i) || loaded) && (r.reachesUnit(i) || r.exposed[i]) {
 			reached[unitOf(r.Ref(i).Value)] = true
 		}
 	}

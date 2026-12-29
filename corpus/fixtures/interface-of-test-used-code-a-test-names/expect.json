@@ -1,6 +1,6 @@
 {
   "name": "interface-of-test-used-code-a-test-names",
-  "description": "An interface of a file only tests use, which a test or a test-support file names as a type, is dead only while code that tests use is production code, as the variable beside it is, so each is reported at possible. A file production code imports for its side effect is production code, so an interface of it that only a test names is dead for certain.",
+  "description": "An interface of a file only tests use, which a test or a test-support file names as a type, is dead only while code that tests use is production code, as the variable beside it is, so each is reported at possible. That a file only tests use declares a global, for which the compiler includes it, changes nothing. A file production code imports for its side effect is production code, so an interface of it that only a test names is dead for certain.",
   "languages": [
     "ts"
   ],
@@ -64,6 +64,14 @@
       "confidence": "possible",
       "reachability_class": "certain",
       "symbol_kind": "variable"
+    },
+    {
+      "symbol": "extend",
+      "report": "DS1102",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
     }
   ],
   "witnesses": [

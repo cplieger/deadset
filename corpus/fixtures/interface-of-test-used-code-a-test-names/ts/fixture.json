@@ -30,7 +30,11 @@
     },
     "frames": {
       "file": "target/recorded.test.ts",
-      "line": 5
+      "line": 6
+    },
+    "extend": {
+      "file": "target/extended.ts",
+      "line": 9
     }
   }
 }

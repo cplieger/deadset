@@ -74,7 +74,7 @@ type reach struct {
 	holders bool
 
 	// results is whether the destination also reads what each method it calls
-	// returns, and each function value it is given, as a template engine does.
+	// returns, as a template engine evaluating a chain does.
 	results bool
 
 	// strict is whether a decoder refusing unknown members reads the fields
@@ -739,13 +739,12 @@ func (f *encodingFlow) carried(site *argumentSite) arrival {
 	case readArgument:
 		a.types = slices.Concat([]types.Type{own}, stored.argument(info, enclosing, arg), stored.value(info, enclosing, arg),
 			f.ownTypes(info, arg))
-		if site.d.reach.results {
-			a.types = append(a.types, functionResults(a.types)...)
-		}
 	case decodedArgument:
 		a.types = []types.Type{own}
-	case calledFunction, erasedFunction:
-		a.types = stored.returnedBy(info, enclosing, arg, site.rule == erasedFunction)
+	case calledFunction:
+		a.types = stored.returnedBy(info, enclosing, arg, false)
+	case erasedFunction:
+		a.types = slices.Concat(stored.returnedBy(info, enclosing, arg, true), functionResults(stored.held(info, enclosing, arg)))
 	case crossingArgument:
 		a.types = f.ownTypes(info, arg)
 		for _, held := range slices.Concat([]types.Type{own}, stored.held(info, enclosing, arg), stored.argument(info, enclosing, arg)) {

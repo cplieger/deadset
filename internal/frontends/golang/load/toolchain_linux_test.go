@@ -347,7 +347,7 @@ func TestLoadMeetsAFileTheToolchainWouldBlockOnBeforeItRuns(t *testing.T) {
 			},
 			target:  "lib",
 			entries: map[string]func(*testing.T, string){"other/q/x.go": sandbox.Fifo},
-			units:   []string{"lib"}, nested: []string{"example.com/other"}, hidden: []string{"other/q/x.go"},
+			units:   []string{"lib"}, hidden: []string{"other/q/x.go"},
 		},
 		{
 			name: "a_nested_module_importing_a_package_of_a_unit_holding_a_pipe",

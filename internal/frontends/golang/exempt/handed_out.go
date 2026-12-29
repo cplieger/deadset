@@ -5,7 +5,6 @@ import (
 	"go/token"
 	"go/types"
 
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 )
 
@@ -58,6 +57,7 @@ func (f *encodingFlow) handedBack(object types.Object) (params *types.TypeParamL
 	w := &handWalk{back: make(map[*types.TypeParam]bool), seen: make(map[string]bool)}
 	if fn, isFunc := object.(*types.Func); isFunc {
 		sig := fn.Signature()
+		w.got = true
 		w.walk(sig, true)
 		for i := range sig.Params().Len() {
 			// A parameter the body only decodes into is filled for the caller.
@@ -101,6 +101,7 @@ const handWalkLimit = 1000
 type handWalk struct {
 	back map[*types.TypeParam]bool
 	seen map[string]bool // the types read, by spelling and direction
+	got  bool            // whether a value got is one the generic made, functions in it too
 }
 
 // walk reads a value of type t that code gets from the generic, out, or gives it. A
@@ -111,7 +112,6 @@ func (w *handWalk) walk(t types.Type, out bool) {
 	if param, isParam := t.(*types.TypeParam); isParam {
 		if out {
 			w.back[param] = true
-			return
 		}
 		t = param.Constraint().Underlying()
 	}
@@ -138,7 +138,10 @@ func (w *handWalk) walk(t types.Type, out bool) {
 		w.values(u.Results(), out)
 		w.values(u.Params(), !out)
 	case *types.Chan:
-		w.walk(u.Elem(), u.Dir() == types.SendRecv || out == (u.Dir() == types.RecvOnly))
+		w.walk(u.Elem(), out == (u.Dir() != types.SendOnly))
+		if u.Dir() == types.SendRecv {
+			w.walk(u.Elem(), !out)
+		}
 	default:
 		for _, one := range elements(u) {
 			w.walk(one, out)
@@ -149,7 +152,9 @@ func (w *handWalk) walk(t types.Type, out bool) {
 // members reads the methods and the embedded types of an interface.
 func (w *handWalk) members(iface *types.Interface, out bool) {
 	for m := range iface.Methods() {
-		w.walk(m.Type(), out)
+		if m.Exported() {
+			w.walk(m.Type(), out)
+		}
 	}
 	for embedded := range iface.EmbeddedTypes() {
 		w.walk(embedded, out)
@@ -172,13 +177,14 @@ func (w *handWalk) named(t *types.Named, out bool) {
 	w.walk(t.Underlying(), out)
 }
 
-// fields reads the fields of a struct code can name. One of a function type is given,
-// whichever way the struct goes: it is an option or a handler the generic calls.
+// fields reads the fields of a struct code can name, those of an embedded struct among
+// them. One of a function type is given in a struct the code makes: it is an option or
+// a handler the generic calls.
 func (w *handWalk) fields(st *types.Struct, out bool) {
 	for field := range st.Fields() {
-		if field.Exported() || field.Embedded() {
+		if field.Exported() || field.Embedded() && isStructValue(field.Type()) {
 			_, isSignature := field.Type().Underlying().(*types.Signature)
-			w.walk(field.Type(), out && !isSignature)
+			w.walk(field.Type(), out && (w.got || !isSignature))
 		}
 	}
 }
@@ -201,17 +207,21 @@ func (r *declarationReader) handArguments(call *ast.CallExpr) {
 	callees, _ := r.flow.kept.in.callees(r.info, call)
 	for _, callee := range callees {
 		for i, arg := range call.Args {
-			if at, supplies := argumentParameter(callee, i); supplies && signatureOf(r.info.TypeOf(arg)) != nil {
-				r.hand(arg, parameterType(callee, at), callee.Fn, "handed to ")
+			if at, supplies := argumentParameter(callee, i); supplies && mayCall(r.info.TypeOf(arg)) {
+				r.hand(arg, parameterType(callee.Fn.Signature(), at), callee.Fn, "handed to ")
 			}
 		}
 	}
 }
 
+// mayCall reports whether a value of type t is a function, or may hold one.
+func mayCall(t types.Type) bool {
+	return signatureOf(t) != nil || t != nil && isEmptyInterface(t)
+}
+
 // parameterType is the type of one argument the parameter at a position takes, a
 // variadic parameter's element.
-func parameterType(callee facts.Callee, at int) types.Type {
-	sig := callee.Fn.Signature()
+func parameterType(sig *types.Signature, at int) types.Type {
 	t := sig.Params().At(at).Type()
 	if list, isList := types.Unalias(t).(*types.Slice); isList && sig.Variadic() && at == sig.Params().Len()-1 {
 		return list.Elem()
@@ -224,6 +234,14 @@ func parameterType(callee facts.Callee, at int) types.Type {
 func (r *declarationReader) handFields(lit *ast.CompositeLit) {
 	t := r.info.TypeOf(lit)
 	if t == nil {
+		return
+	}
+	if isFuncMap(t) {
+		for _, elt := range lit.Elts {
+			if kv, keyed := elt.(*ast.KeyValueExpr); keyed {
+				r.handTemplate(kv.Value)
+			}
+		}
 		return
 	}
 	st, isStruct := t.Underlying().(*types.Struct)
@@ -240,18 +258,52 @@ func (r *declarationReader) handFields(lit *ast.CompositeLit) {
 	}
 }
 
-// handAssigned is [declarationReader.handFields] for the fields one assignment sets.
+// handAssigned is [declarationReader.handFields] for the places one assignment sets.
 func (r *declarationReader) handAssigned(assign *ast.AssignStmt) {
-	if assign.Tok != token.ASSIGN || len(assign.Lhs) != len(assign.Rhs) {
+	if assign.Tok != token.ASSIGN {
 		return
 	}
 	for i, lhs := range assign.Lhs {
-		if sel, isSelector := ast.Unparen(lhs).(*ast.SelectorExpr); isSelector {
-			if field := selectedField(r.info, sel); field != nil {
+		switch place := ast.Unparen(lhs).(type) {
+		case *ast.IndexExpr:
+			if len(assign.Lhs) == len(assign.Rhs) && isFuncMap(r.info.TypeOf(place.X)) {
+				r.handTemplate(assign.Rhs[i])
+			}
+		case *ast.SelectorExpr:
+			field := selectedField(r.info, place)
+			switch {
+			case field == nil:
+			case len(assign.Lhs) == len(assign.Rhs):
 				r.hand(assign.Rhs[i], field.Type(), field, "stored in ")
+			default:
+				r.handResult(assign.Rhs[0], i, field)
 			}
 		}
 	}
+}
+
+// handResult is [declarationReader.hand] for one result of a call of several, stored in
+// an empty-interface field.
+func (r *declarationReader) handResult(call ast.Expr, i int, field *types.Var) {
+	encoded, encodes := r.flow.encodedBy(field.Pkg())
+	results, isTuple := r.info.TypeOf(call).(*types.Tuple)
+	if encodes && isTuple && i < results.Len() && isEmptyInterface(field.Type()) {
+		r.flow.graph.returns = append(r.flow.graph.returns, arrival{
+			d: destination{detail: "stored in " + field.Pkg().Path() + "." + field.Name(), reach: encoded}, types: []types.Type{results.At(i).Type()}, at: call.Pos(),
+		})
+	}
+}
+
+// isFuncMap reports whether t is the functions a template may call.
+func isFuncMap(t types.Type) bool {
+	named, isNamed := types.Unalias(t).(*types.Named)
+	return isNamed && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == "text/template" && named.Obj().Name() == "FuncMap"
+}
+
+// handTemplate reads one function a template may call, which reads what it returns.
+func (r *declarationReader) handTemplate(value ast.Expr) {
+	d := destination{detail: "called by a template", reach: reach{methods: reachExportedMethods, fields: true, results: true}}
+	r.flow.readArgument(r.info, r.enclosing, value, &d, erasedFunction)
 }
 
 // hand reads one value put into a place of type t that holder, an object of a package
@@ -263,21 +315,17 @@ func (r *declarationReader) hand(value ast.Expr, t types.Type, holder types.Obje
 	if !encodes {
 		return
 	}
-	rule := crossingArgument
+	d := destination{detail: how + holder.Pkg().Path() + "." + holder.Name(), reach: encoded}
 	switch erased := isEmptyInterface(t); {
-	case signatureOf(r.info.TypeOf(value)) == nil && !erased:
-		return
-	case signatureOf(r.info.TypeOf(value)) == nil:
 	case erased:
-		rule = erasedFunction
-	default:
-		rule = calledFunction
+		r.flow.readArgument(r.info, r.enclosing, value, &d, crossingArgument)
+		r.flow.readArgument(r.info, r.enclosing, value, &d, erasedFunction)
+	case signatureOf(r.info.TypeOf(value)) != nil:
+		r.flow.readArgument(r.info, r.enclosing, value, &d, calledFunction)
 	}
 	if fn, isFunc := resolveObject(r.info, value).(*types.Func); isFunc && isAbstract(fn) {
 		r.flow.graph.stored.abstract[fn] = true
 	}
-	d := destination{detail: how + holder.Pkg().Path() + "." + holder.Name(), reach: encoded}
-	r.flow.readArgument(r.info, r.enclosing, value, &d, rule)
 }
 
 // functionResults is the types of the results of each function type in a list.

@@ -223,22 +223,25 @@ func (s *storedTypes) linkIndirect() {
 // holds interface values, error aside, and with every, the type of each other result. A
 // function literal's own boxed values are the may-read pass's ([MayRead]).
 func (s *storedTypes) returnedBy(info *types.Info, fn *types.Func, arg ast.Expr, every bool) []types.Type {
-	sig := signatureOf(info.TypeOf(arg))
-	if s == nil || sig == nil {
+	if s == nil {
 		return nil
 	}
 	w := &storeWalk{storedTypes: s, info: info, fn: fn}
+	arg = w.unconverted(arg)
+	sig := signatureOf(info.TypeOf(arg))
+	if sig == nil {
+		return nil
+	}
 	callee, named := resolveObject(info, arg).(*types.Func)
 	_, literal := ast.Unparen(arg).(*ast.FuncLit)
 	var found []types.Type
 	for i := range sig.Results().Len() {
 		switch t := sig.Results().At(i).Type(); {
 		case types.Identical(t, types.Universe.Lookup("error").Type()):
-		case len(typeParamsIn(t)) > 0: // a type argument's ([encodingFlow.encodedOutside])
+		case !every && len(typeParamsIn(t)) > 0: // a type argument's ([encodingFlow.encodedOutside])
+		case every && !types.IsInterface(t):
+			found = append(found, t)
 		case !holdsInterface(t):
-			if every {
-				found = append(found, t)
-			}
 		case named:
 			found = append(found, s.reaching(w.result(callee, i))...)
 		case !literal:
