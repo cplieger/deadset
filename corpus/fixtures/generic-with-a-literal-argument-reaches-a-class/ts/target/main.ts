@@ -70,3 +70,26 @@ export function tagged<U>(value: {
 }
 
 console.log(tagged<number>({ first: { value: "a" }, second: { value: new Mapped() } }));
+
+// parsed is called by the class a box of one of two string patterns holds.
+function parsed(): string {
+  return "parsed";
+}
+
+class Parsed {
+  toJSON(): string {
+    return parsed();
+  }
+}
+
+interface Entry<K> {
+  value?: K extends `json:${string}` ? Parsed : string;
+}
+
+const batch: {
+  raw: Entry<`text:${string}`>;
+  read: { item: Entry<`json:${string}`> };
+} = { raw: { value: "ready" }, read: { item: {} } };
+
+batch.read.item.value = new Parsed();
+console.log(JSON.stringify(batch));

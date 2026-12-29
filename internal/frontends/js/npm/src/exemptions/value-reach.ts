@@ -574,7 +574,11 @@ export function valueReach<Brand>(
   };
   const shapeRead = (type: Type, depth: number): Shape => {
     if ((type.flags & TypeFlags.Instantiable) !== 0) {
-      return intern("unresolved", true);
+      // A pattern such as `json:${string}` holds no type parameter, so it is resolved.
+      const pattern = (type.flags & (TypeFlags.TemplateLiteral | TypeFlags.StringMapping)) !== 0;
+      const resolved =
+        pattern && !queries.partsOf(type).some((part) => shapeOf(part, depth + 1).open);
+      return resolved ? intern(`type ${String(type.id)}`, false) : intern("unresolved", true);
     }
     if (type.isUnionType() || type.isIntersectionType()) {
       const parts = queries.constituents(type).map((part) => shapeOf(part, depth + 1));
