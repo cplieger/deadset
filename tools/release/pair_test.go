@@ -109,13 +109,14 @@ func TestInstalledPairs(t *testing.T) {
 }
 
 // cloneHead clones the repository's HEAD commit into work, so what the
-// worktree holds uncommitted is in no pair.
+// worktree holds uncommitted is in no pair, and without its tags: Go names a
+// build after a tag at the commit, which the release may have set by now.
 func cloneHead(ctx context.Context, t *testing.T, work string) string {
 	t.Helper()
 	root := strings.TrimSpace(output(ctx, t, ".", nil, "git", "rev-parse", "--show-toplevel"))
 	head := strings.TrimSpace(output(ctx, t, root, nil, "git", "rev-parse", "HEAD"))
 	src := filepath.Join(work, "src")
-	run(ctx, t, work, nil, "git", "clone", "--quiet", "--no-checkout", root, src)
+	run(ctx, t, work, nil, "git", "clone", "--quiet", "--no-tags", "--no-checkout", root, src)
 	run(ctx, t, src, nil, "git", "checkout", "--quiet", "--detach", head)
 	return src
 }
