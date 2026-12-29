@@ -128,4 +128,4 @@ A stale suppression fails the run whatever its severity. A run that ends with 2 
 
 ## Versions
 
-`deadset version` prints the version of the build and the contract version it implements, 8.6.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
+`deadset version` prints the version of the build and the contract version it implements, 8.7.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
