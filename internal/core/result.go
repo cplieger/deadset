@@ -30,10 +30,10 @@ func (r *Result) fate(n int) int {
 func (r *Result) dead(n int, limit uint8) bool { return !r.live(r.fate(n), limit) }
 
 // production reports whether n holds, in the view, a fact other than test
-// and whole, which say only how test code reads it.
+// and test-whole, which say only how test code reads it.
 func (r *Result) production(n int, limit uint8) bool {
 	for f := range nfacts {
-		if f != factTest && f != factWhole && r.tier[n*nfacts+f] <= limit {
+		if f != factTest && f != factTestWhole && r.tier[n*nfacts+f] <= limit {
 			return true
 		}
 	}
@@ -41,13 +41,13 @@ func (r *Result) production(n int, limit uint8) bool {
 }
 
 // testOnly reports whether n holds test and no other fact in the view but
-// whole, which says how test code reads it.
+// test-whole, which says how test code reads it.
 func (r *Result) testOnly(n int, limit uint8) bool {
 	if r.tier[n*nfacts+factTest] > limit {
 		return false
 	}
 	for f := range nfacts {
-		if f != factTest && f != factWhole && r.tier[n*nfacts+f] <= limit {
+		if f != factTest && f != factTestWhole && r.tier[n*nfacts+f] <= limit {
 			return false
 		}
 	}
@@ -120,15 +120,11 @@ type Step struct {
 }
 
 // Explain is the path that gives node n its strongest fact, from the node
-// back to its seed: each step's fact, tier and reason. It is empty for a node
-// that holds no fact.
+// back to its seed: each step's fact, tier and reason. A fact production code
+// gives in the unmarked view comes before one of test code, which keeps nothing
+// from a finding. It is empty for a node that holds no fact.
 func (r *Result) Explain(n int) []Step {
-	best, bt := -1, none
-	for f := range nfacts {
-		if t := r.tier[n*nfacts+f]; t < bt {
-			best, bt = f, t
-		}
-	}
+	best := r.strongest(n)
 	if best < 0 {
 		return nil
 	}
@@ -159,6 +155,22 @@ func (r *Result) Explain(n int) []Step {
 		x = r.predItem[x]
 	}
 	return steps
+}
+
+// strongest is the fact node n holds at the strongest tier, one of production
+// code's in the unmarked view before a test's, or -1 where it holds none.
+func (r *Result) strongest(n int) int {
+	best, bt := -1, none
+	production := r.production(n, tierExemption)
+	for f := range nfacts {
+		if production && (f == factTest || f == factTestWhole) {
+			continue
+		}
+		if t := r.tier[n*nfacts+f]; t < bt {
+			best, bt = f, t
+		}
+	}
+	return best
 }
 
 // Retainers is the reason of every seed of node n, of every adjacency entry

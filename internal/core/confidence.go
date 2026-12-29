@@ -123,7 +123,7 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 }
 
 // productionLive reports whether node n holds a fact other than test and
-// whole, which says how test code reads it, in the marked view.
+// test-whole, which says how test code reads it, in the marked view.
 func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
 
 // ceilingSubgraph adds to sg every production node that holds facts but none
@@ -156,20 +156,16 @@ func (r *Result) testsOwn(k *cand, own []bool) bool {
 // it, and what a file holds is not reached through it; what its top-level
 // code references, an edge with a use, is.
 func (r *Result) testUsed(sg subgraph) []bool {
-	reached := r.reachedUnits()
 	own := make([]bool, r.n())
-	var queue []int
 	held := map[int][]int{}
 	for i := range r.nreal {
 		if o := r.ownerOf(i); o >= 0 && sg.in[i] && r.declaration(o) {
 			held[o] = append(held[o], i)
 		}
 	}
-	for i := range r.n() {
-		if sg.in[i] && !r.Test(i) && r.tier[i*nfacts+factTest] <= tierExemption && !reached[unitOf(r.Ref(i).Value)] {
-			own[i] = true
-			queue = append(queue, i)
-		}
+	queue := r.namedByTests(sg)
+	for _, i := range queue {
+		own[i] = sg.in[i]
 	}
 	for len(queue) > 0 {
 		i := queue[0]
@@ -182,6 +178,25 @@ func (r *Result) testUsed(sg subgraph) []bool {
 		}
 	}
 	return own
+}
+
+// namedByTests is each production node of the subgraph test code names in a unit
+// no production declaration of reaches, and each such file: one of whose
+// declarations an exemption holds is evaluated and in no subgraph, and the test
+// that loads it still runs its top level.
+func (r *Result) namedByTests(sg subgraph) []int {
+	reached := r.reachedUnits()
+	var out []int
+	for i := range r.n() {
+		named := r.tier[i*nfacts+factTest] <= tierExemption || i < r.nreal && r.c.nodes[i].flags&flagTestNamed != 0
+		if r.Test(i) || !named || reached[unitOf(r.Ref(i).Value)] {
+			continue
+		}
+		if sg.in[i] || i < r.nreal && !r.declaration(i) {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // testUsedNext is each node testUsed's set passes on to from node i: every
@@ -202,12 +217,12 @@ func (r *Result) testUsedNext(i int) []int {
 	return out
 }
 
-// reachedUnits is every unit a production declaration of reaches or
-// exposes to outside programs, by the unit's ref prefix.
+// reachedUnits is every unit production code reaches, one it only loads
+// among them, or exposes to outside programs, by the unit's ref prefix.
 func (r *Result) reachedUnits() map[string]bool {
 	reached := map[string]bool{}
 	for i := range r.nreal {
-		if !r.Test(i) && r.declaration(i) && (r.reachesUnit(i) || r.exposed[i]) {
+		if !r.Test(i) && (r.declaration(i) || r.c.str[r.c.nodes[i].kind].Value == "file") && (r.reachesUnit(i) || r.exposed[i]) {
 			reached[unitOf(r.Ref(i).Value)] = true
 		}
 	}
@@ -235,7 +250,7 @@ var noCaller = func() map[string]bool {
 // unmarked view that a seed with a caller starts.
 func (r *Result) reachesUnit(n int) bool {
 	for f := range nfacts {
-		if f == factTest || f == factWhole || r.tier[n*nfacts+f] > tierExemption {
+		if f == factTest || f == factTestWhole || r.tier[n*nfacts+f] > tierExemption {
 			continue
 		}
 		if !noCaller[r.seedOf(n*nfacts+f)] {

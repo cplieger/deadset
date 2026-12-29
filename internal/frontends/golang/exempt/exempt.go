@@ -226,18 +226,15 @@ type Loaded struct {
 // memoises a pure answer per outside package on first ask, so the classes must
 // run on one goroutine.
 type Program struct {
-	// conversions is every site where a value of a concrete type reaches a
-	// position typed as an interface ([facts.Conversions]); a site converting an
-	// interface value is the interface kinds' subject rather than an exemption's.
+	// conversions is every site of the target and of each loaded consumer where a
+	// value of a concrete type reaches a position typed as an interface
+	// ([facts.Conversions]); a site converting an interface value is the interface
+	// kinds' subject rather than an exemption's.
 	conversions []facts.Conversion
 
 	// allConversions is every site, a site converting an interface value
 	// included, which is what a chain of sites between two interfaces is read from.
 	allConversions []facts.Conversion
-
-	// programConversions is conversions followed by every concrete site each
-	// loaded consumer writes, in the order the scope declares the consumers.
-	programConversions []facts.Conversion
 
 	// published is [publishedConversions]' sites.
 	published []facts.Conversion
@@ -285,13 +282,8 @@ func NewProgram(l *Loaded) (*Program, error) {
 		return nil, fmt.Errorf("%w: no file set", inventory.ErrIncompleteLoad)
 	}
 	p := &Program{Loaded: *l, sources: l.Result.Sources()}
-	groups := programGroups(p.Result)
-	p.allConversions = facts.Conversions(p.Resolve.Positions(), groups[0])
+	p.allConversions = facts.Conversions(p.Resolve.Positions(), p.testCode, programGroups(p.Result)...)
 	p.conversions = concrete(p.allConversions)
-	p.programConversions = slices.Clone(p.conversions)
-	for _, pkgs := range groups[1:] {
-		p.programConversions = append(p.programConversions, concrete(facts.Conversions(p.Resolve.Positions(), pkgs))...)
-	}
 	p.published = publishedConversions(p)
 	p.functions = programFunctions(p)
 	p.outside = p.Facts.Outside()
@@ -300,8 +292,24 @@ func NewProgram(l *Loaded) (*Program, error) {
 	return p, nil
 }
 
-// programGroups is the target's packages, then each loaded consumer's: every group
-// is read on its own, each file once under the variant that compiles it first
+// testCode reports whether the run's mode classifies the code at a position as test
+// code ([facts.Mode.TestCode]).
+func (in *Program) testCode(at token.Pos) bool {
+	build := in.Resolve.Build(at)
+	return in.Mode.TestCode(build, build.TestCode(in.Resolve.Positions().InTestFile(at)))
+}
+
+// evidence is an exemption with evidence at one position, and nothing else set.
+func (in *Program) evidence(at token.Pos) (Exemption, error) {
+	consumer, site, err := in.Resolve.Site(at)
+	if err != nil {
+		return Exemption{}, err
+	}
+	return Exemption{Consumer: consumer, Site: site, File: in.Resolve.File(at), Build: in.Resolve.Build(at)}, nil
+}
+
+// programGroups is the target's packages, then each loaded consumer's: each file
+// of a group is read once under the variant that compiles it first
 // ([inventory.Sources]), so a file two groups load is read in each.
 func programGroups(r *load.Result) [][]*packages.Package {
 	consumers := r.Referencing()

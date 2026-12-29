@@ -22,7 +22,7 @@ import (
 // type, so the assertion and the methods fall with a type only dead code builds. A
 // method satisfying two interfaces at two sites is retained once per site.
 func InterfaceSatisfactionDetector(in *Program) ([]Exemption, error) {
-	sites := slices.Concat(in.programConversions, in.published)
+	sites := slices.Concat(in.conversions, in.published)
 	scan := &satisfactionScan{outside: newOutsideAssertions(in)}
 
 	var retained []Exemption
@@ -139,22 +139,18 @@ func (s *satisfactionScan) retain(in *Program, c *facts.Conversion, retained []E
 	if len(methods) == 0 {
 		return retained, nil
 	}
-	consumer, site, err := in.Resolve.Site(c.Site)
+	held, err := in.evidence(c.Site)
 	if err != nil {
 		return nil, err
 	}
-	file, build := in.Resolve.File(c.Site), in.Resolve.Build(c.Site)
 	holder, coHolders, asserted := in.holderOf(c)
+	held.Class, held.Holder = string(vocab.InterfaceSatisfaction), holder
 	if asserted != "" && holder != "" {
-		retained = append(retained, Exemption{
-			ID: asserted, Class: string(vocab.InterfaceSatisfaction), Consumer: consumer, Build: build, File: file, Site: site,
-			Detail: "asserts " + c.Name, Holder: holder,
-		})
+		one := held
+		one.ID, one.Detail = asserted, "asserts "+c.Name
+		retained = append(retained, one)
 	}
-	held := Exemption{
-		Class: string(vocab.InterfaceSatisfaction), Consumer: consumer, Build: build, File: file, Site: site,
-		Detail: "satisfies " + c.Name, Holder: holder, CoHolders: coHolders,
-	}
+	held.Detail, held.CoHolders = "satisfies "+c.Name, coHolders
 	for _, m := range methods {
 		retained = retainAnswer(in, &m, &held, retained)
 	}

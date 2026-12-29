@@ -1,0 +1,84 @@
+An error type gets Unwrap from a struct it embeds, and errors.Is calls it there,
+so it is in use although the embedded type is never an error itself. Another
+type has Unwrap on its pointer alone and is an error as a value, so errors.Is
+cannot call it.
+-- want.json --
+{
+ "report": {
+  "findings": [
+   "DS1101 go://example.com/app#slow.Unwrap certain main.go:31"
+  ],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ },
+ "rows": [
+  "DS1101 go://example.com/app#slow.Unwrap main.go"
+ ],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 1,
+  "withheld_possible": 0,
+  "configurations": [
+   "linux-amd64"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "application"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "languages": [
+   "go"
+  ]
+ }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import (
+	"errors"
+	"io"
+	"os"
+)
+
+type cause struct{ err error }
+
+func (c cause) Unwrap() error { return c.err }
+
+type notFound struct {
+	cause
+	name string
+}
+
+func (n notFound) Error() string { return n.name + ": " + n.err.Error() }
+
+func find(name string) error {
+	if len(name) > 3 {
+		return slow{err: io.EOF}
+	}
+	return notFound{cause: cause{err: io.EOF}, name: name}
+}
+
+type slow struct{ err error }
+
+func (s slow) Error() string { return "slow: " + s.err.Error() }
+
+func (s *slow) Unwrap() error { return s.err }
+
+func main() {
+	if err := find(os.Args[0]); errors.Is(err, io.EOF) {
+		println(err.Error())
+	}
+}

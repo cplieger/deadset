@@ -127,6 +127,7 @@
         "evaluated",
         "escaped",
         "whole",
+        "test-whole",
         "passed",
         "used",
         "generated",
@@ -839,6 +840,10 @@
         },
         "test": {
           "description": "Declared in test code.",
+          "type": "boolean"
+        },
+        "test_named": {
+          "description": "Named by a test file though that keeps nothing of its kind, such as a TypeScript interface; absent where it is not.",
           "type": "boolean"
         },
         "caps": {

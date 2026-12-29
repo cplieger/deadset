@@ -139,7 +139,7 @@ func (f *encodingFlow) readInstances(info *types.Info, imports map[string][]stri
 // same positions, so the repeated records collapse on the site.
 func (f *encodingFlow) readFile(info *types.Info, file *ast.File) {
 	name := f.kept.in.Result.Fset.Position(file.FileStart).Filename
-	test := f.kept.in.Resolve.Build(file.FileStart).TestCode(f.kept.in.Resolve.Positions().InTestFile(file.FileStart))
+	test := f.kept.in.testCode(file.FileStart)
 	for _, decl := range file.Decls {
 		enclosing := enclosingFunc(info, decl)
 		r := &declarationReader{

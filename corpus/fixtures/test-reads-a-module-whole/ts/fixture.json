@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "run": {
+      "file": "target/counter.ts",
+      "line": 5
+    },
+    "resetForTest": {
+      "file": "target/counter.ts",
+      "line": 11
+    },
+    "copied": {
+      "file": "target/counter.ts",
+      "line": 16
+    }
+  }
+}

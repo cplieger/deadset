@@ -202,6 +202,7 @@ const (
 	FactEvaluated Fact = "evaluated"
 	factEscaped   Fact = "escaped"
 	FactWhole     Fact = "whole"
+	FactTestWhole Fact = "test-whole"
 	factPassed    Fact = "passed"
 	FactUsed      Fact = "used"
 	FactGenerated Fact = "generated"
@@ -209,7 +210,7 @@ const (
 )
 
 // allFacts lists every fact.
-var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, factPassed, FactUsed, FactGenerated, FactHeld}
+var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, FactTestWhole, factPassed, FactUsed, FactGenerated, FactHeld}
 
 // Facts is every fact in graph.md's order, the order a reader numbers them in.
 func Facts() []Fact { return slices.Clone(allFacts) }
@@ -443,6 +444,9 @@ type Node struct {
 	Reportable bool     `json:"reportable"`
 	Generated  bool     `json:"generated"`
 	Test       bool     `json:"test"`
+	// TestNamed is whether a test file names the node though that keeps nothing of
+	// its kind, such as a TypeScript interface.
+	TestNamed bool `json:"test_named,omitempty"`
 }
 
 // Remote names a node of another fragment by its public ref.

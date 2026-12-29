@@ -744,11 +744,13 @@ func (e *emission) rootOf(kind roots.RootKind, s *inventory.Symbol, fo *fragOut,
 }
 
 // exemptions writes every exemption under each configuration its symbol
-// exists in: a root at tier exemption, or an edge from each holder, and a
-// test file's evidence as test code's. A holder with co-holders is an edge
-// from each, which holds at least what the gate on all of them held. A
-// satisfaction assertion DS1203 judges takes none: its targets are rooted
-// in its place.
+// exists in: a root at tier exemption, or an edge from each holder. A holder
+// with co-holders is an edge from each, which holds at least what the gate on
+// all of them held. Evidence a test file writes or test code holds is test
+// code's alone: an edge from each holder that is test code, whatever
+// production code holds beside it, or a root under test where none is a
+// declaration of the target. A satisfaction assertion DS1203 judges takes
+// none: its targets are rooted in its place.
 func (e *emission) exemptions() {
 	for i := range e.f.Exemptions {
 		e.exemption(&e.f.Exemptions[i], false)
@@ -758,14 +760,15 @@ func (e *emission) exemptions() {
 	}
 }
 
-func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
+func (e *emission) exemption(x *exempt.Exemption, test bool) {
 	i, ok := e.ids[x.ID]
 	if !ok || e.f.Result.Shapes[x.ID].Assertion {
 		return
 	}
+	holders := e.holders(x, test)
 	give := graph.FactUsed
 	switch {
-	case evidence:
+	case test:
 		give = graph.FactTest
 	case x.Class == generatedClass:
 		give = graph.FactGenerated
@@ -776,11 +779,11 @@ func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 			to.caps[ti] = append(to.caps[ti], graph.Cap{Class: to.names.of(string(vocab.Possible)), Row: to.names.of(x.Class)})
 			continue
 		}
-		if x.Holder == "" {
+		if len(holders) == 0 {
 			to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{give}, Reason: to.names.of(x.Class)})
 			continue
 		}
-		for _, holder := range append([]inventory.SymbolID{x.Holder}, x.CoHolders...) {
+		for _, holder := range holders {
 			from, fi := e.at(holder, c)
 			if from == nil {
 				continue
@@ -791,6 +794,26 @@ func (e *emission) exemption(x *exempt.Exemption, evidence bool) {
 			})
 		}
 	}
+}
+
+// holders is the declarations an exemption's edges leave: those of its
+// holders that are test code where there is one or the evidence is a test's,
+// and all of them otherwise.
+func (e *emission) holders(x *exempt.Exemption, test bool) []inventory.SymbolID {
+	if x.Holder == "" {
+		return nil
+	}
+	all := append([]inventory.SymbolID{x.Holder}, x.CoHolders...)
+	var tests []inventory.SymbolID
+	for _, id := range all {
+		if i, ok := e.ids[id]; ok && (e.m.Symbols[i].InTestFile || e.m.Symbols[i].TestSupport) {
+			tests = append(tests, id)
+		}
+	}
+	if test || len(tests) > 0 {
+		return tests
+	}
+	return all
 }
 
 // capsOf writes the evidence rows that lower a declaration's class: the

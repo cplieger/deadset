@@ -135,28 +135,55 @@ func TestTestOnlyUseIsTheFindingsOwnPossible(t *testing.T) {
 
 // What the top-level code of a file only tests use calls is in that set too,
 // in another file a production declaration reaches: deleting it breaks the
-// test, so its finding is possible.
+// test, so its finding is possible, whether or not an exemption holds a
+// declaration of the file.
 func TestTopLevelCallOfATestUsedFileIsPossible(t *testing.T) {
+	t.Parallel()
+	const app = "ts://@example/app/"
+	for _, exempt := range []bool{false, true} {
+		f := newTF("ts", "@example/app", "tsconfig.json")
+		main := f.node(app + "main.ts#main")
+		live := f.node(app + "lib.ts#live")
+		warm := f.node(app + "lib.ts#warm")
+		file := f.node(app+"support/loader.ts#", func(n *graph.Node) { n.Kind = f.n("file") })
+		load := f.node(app + "support/loader.ts#load")
+		test := f.node(app+"loader.test.ts#testLoad", inTest)
+		f.root(main, graph.TierCaller, graph.FactReached)
+		f.root(test, graph.TierCaller, graph.FactTest)
+		f.edge(main, live)
+		f.edge(test, load)
+		f.edge(test, file)
+		f.edge(file, warm, when(graph.FactReached), gives(graph.FactReached))
+		if exempt {
+			f.roots = append(f.roots, graph.Root{Node: file, Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{graph.FactEvaluated}, Reason: f.n(string(vocab.SerializationContract))})
+		}
+		f.cand(warm, "DS1001")
+		for _, fd := range solve(t, f).Findings() {
+			if fd.Node == int(warm) && (fd.Class != vocab.Possible || fd.Confidence != vocab.Possible) {
+				t.Errorf("warm is class %q at %q with an exemption in its file %t, want possible at possible", fd.Class, fd.Confidence, exempt)
+			}
+		}
+	}
+}
+
+// A type a test names in a file only tests use is possible too, though the
+// naming keeps no type; one of a file production code reaches keeps its class.
+func TestATypeATestNamesInATestUsedFileIsPossible(t *testing.T) {
 	t.Parallel()
 	const app = "ts://@example/app/"
 	f := newTF("ts", "@example/app", "tsconfig.json")
 	main := f.node(app + "main.ts#main")
 	live := f.node(app + "lib.ts#live")
-	warm := f.node(app + "lib.ts#warm")
-	file := f.node(app+"support/loader.ts#", func(n *graph.Node) { n.Kind = f.n("file") })
-	load := f.node(app + "support/loader.ts#load")
-	test := f.node(app+"loader.test.ts#testLoad", inTest)
+	named := func(n *graph.Node) { n.Kind, n.TestNamed = f.n("interface"), true }
+	helped := f.node(app+"recorded.ts#Frames", named)
+	shared := f.node(app+"lib.ts#Shared", named)
 	f.root(main, graph.TierCaller, graph.FactReached)
-	f.root(test, graph.TierCaller, graph.FactTest)
 	f.edge(main, live)
-	f.edge(test, load)
-	f.edge(test, file)
-	f.edge(file, warm)
-	f.cand(warm, "DS1001")
-	for _, fd := range solve(t, f).Findings() {
-		if fd.Node == int(warm) && (fd.Class != vocab.Possible || fd.Confidence != vocab.Possible) {
-			t.Errorf("warm is class %q at %q, want possible at possible", fd.Class, fd.Confidence)
-		}
+	f.cand(helped, "DS1201")
+	f.cand(shared, "DS1201")
+	got := confidences(solve(t, f))
+	if got["Frames"] != vocab.Possible || got["Shared"] != vocab.Certain {
+		t.Errorf("confidences %v, want Frames possible and Shared certain", got)
 	}
 }
 

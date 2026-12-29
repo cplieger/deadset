@@ -1,0 +1,51 @@
+{
+  "name": "consumer-test-names-an-interface-and-copies-a-module",
+  "description": "A loaded consumer's test names an interface as a type and copies every export of a module. Each counts as a test of the target's does: the interface is used as a type by test code alone, and an export only the copy reads is a test-only use beside a production import of the same module.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "consumers": [
+    "consumer"
+  ],
+  "expect": [
+    {
+      "symbol": "run",
+      "report": "none"
+    },
+    {
+      "symbol": "Frames",
+      "report": "DS1201",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "interface",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "copied",
+      "report": "DS1102",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "limit",
+      "report": "DS1102",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "run",
+      "dead": "copied",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}

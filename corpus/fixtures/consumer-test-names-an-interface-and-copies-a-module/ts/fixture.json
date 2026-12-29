@@ -1,0 +1,20 @@
+{
+  "symbols": {
+    "run": {
+      "file": "target/counter.ts",
+      "line": 5
+    },
+    "copied": {
+      "file": "target/counter.ts",
+      "line": 11
+    },
+    "Frames": {
+      "file": "target/recorded.ts",
+      "line": 2
+    },
+    "limit": {
+      "file": "target/recorded.ts",
+      "line": 7
+    }
+  }
+}

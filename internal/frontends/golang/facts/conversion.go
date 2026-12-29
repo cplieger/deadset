@@ -36,18 +36,22 @@ type Conversion struct {
 	Site token.Pos
 }
 
-// Conversions returns every conversion site of one loaded configuration's
-// packages, each file walked once ([inventory.Sources]), ordered by position, then
-// by the type converted and the interface reached.
+// Conversions returns every conversion site of one loaded configuration's packages,
+// the target's and each consumer's a group, each file of a group walked once
+// ([inventory.Sources]), ordered by position, then by the type converted and the
+// interface reached. test tells whether a position is in test code.
 //
 // A type assertion takes a value out of an interface, so it is no site itself; a
 // concrete type whose value reaches the operand's interface and that implements the
-// asserted one reaches the asserted interface there ([conversionScan.asserted]).
-func Conversions(at *inventory.Positions, pkgs []*packages.Package) []Conversion {
-	s := &conversionScan{at: at}
-	for p, f := range inventory.Sources(pkgs, at.Fset) {
-		s.info = p.TypesInfo
-		s.walk(f)
+// asserted one reaches the asserted interface there ([conversionScan.asserted]),
+// whichever group converts the value and whichever asserts it.
+func Conversions(at *inventory.Positions, test func(token.Pos) bool, groups ...[]*packages.Package) []Conversion {
+	s := &conversionScan{at: at, test: test}
+	for _, pkgs := range groups {
+		for p, f := range inventory.Sources(pkgs, at.Fset) {
+			s.info = p.TypesInfo
+			s.walk(f)
+		}
 	}
 	s.sites = append(s.sites, s.asserted()...)
 	slices.SortFunc(s.sites, s.bySite)
@@ -72,6 +76,7 @@ type conversionScan struct {
 	holders    []token.Pos // per site, the start of the top-level declaration or specification holding it
 	assertions []assertion
 	holder     token.Pos
+	test       func(token.Pos) bool
 }
 
 // walk visits one file a top-level declaration, or a specification of a group, at

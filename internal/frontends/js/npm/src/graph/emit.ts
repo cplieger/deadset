@@ -41,7 +41,16 @@ const LANGUAGE = "ts";
 type GraphRecord = { readonly type: string } & Record<string, RecordValue>;
 
 /** The facts an edge or a root names, as graph.md spells them. */
-type Fact = "reached" | "test" | "evaluated" | "escaped" | "whole" | "passed" | "used" | "held";
+type Fact =
+  | "reached"
+  | "test"
+  | "evaluated"
+  | "escaped"
+  | "whole"
+  | "test-whole"
+  | "passed"
+  | "used"
+  | "held";
 
 /** What the emitter reads beside the analysis: each file's text, below the target root. */
 interface Sources {
@@ -179,7 +188,7 @@ interface Firing {
 /**
  * The firings of one reference by what it reads (references-ts.3 to .5): every reference
  * passes on production and test reach and the hold of a question; a whole read also gives
- * `whole`, which reaches what the target exports; a re-export that passes a namespace on
+ * `whole`, or `test-whole` from test code, which reaches what the target exports; a re-export that passes a namespace on
  * gives `passed` where its source passes on (`escaped` or `passed`) and `whole` where its
  * source is used by code the analysis does not see.
  */
@@ -188,7 +197,7 @@ function firingsOf(reads: Edge["reads"]): readonly Firing[] {
   if (reads === "whole") {
     return [
       { when: ["reached"], gives: ["reached", "whole"] },
-      { when: ["test"], gives: ["test", "whole"] },
+      { when: ["test"], gives: ["test", "test-whole"] },
       held,
     ];
   }
@@ -210,13 +219,12 @@ function firingsOf(reads: Edge["reads"]): readonly Firing[] {
 
 /**
  * The firings of a test file's reference: what test code reaches holds `test`, never a
- * production fact, as the production sweep follows no test reference; a whole read keeps
- * `whole`, so the exports a test reads whole hold `test` too, and a re-export's `passed`
- * becomes `whole`, since `passed` hands its exports `reached`.
+ * production fact, as the production sweep follows no test reference; a whole read and a
+ * re-export's `passed` become `test-whole`, which hands the exports `test` alone.
  */
 function testFirings(reads: Edge["reads"]): readonly Firing[] {
   const as = (fact: Fact): Fact =>
-    fact === "reached" ? "test" : fact === "passed" ? "whole" : fact;
+    fact === "reached" ? "test" : fact === "whole" || fact === "passed" ? "test-whole" : fact;
   return firingsOf(reads).map((firing) => ({
     when: firing.when,
     gives: [...new Set(firing.gives.map(as))],
@@ -225,8 +233,8 @@ function testFirings(reads: Edge["reads"]): readonly Firing[] {
 
 /** The firings of a whole read's step from a container to each declaration it exports. */
 const EXPORT_FIRINGS: readonly Firing[] = [
-  { when: ["whole", "reached"], gives: ["whole", "reached"] },
-  { when: ["whole", "test"], gives: ["whole", "test"] },
+  { when: ["whole"], gives: ["whole", "reached"] },
+  { when: ["test-whole"], gives: ["test-whole", "test"] },
   { when: ["passed"], gives: ["passed", "reached"] },
 ];
 
@@ -831,10 +839,15 @@ export function graphTransfer(
     }
   };
 
+  const testNamed = new Set<number>();
   // A guessed reference is held by the question its own answer left, not followed.
   graph.out.forEach((edges, from) => {
     for (const edge of edges) {
-      if (edge.guessed || (edge.test && kindJudged(graph, edge.to))) {
+      if (edge.guessed) {
+        continue;
+      }
+      if (edge.test && kindJudged(graph, edge.to)) {
+        testNamed.add(edge.to);
         continue;
       }
       const reference = graph.references[edge.reference];
@@ -968,11 +981,13 @@ export function graphTransfer(
       continue;
     }
     const test = edgeWithheldBy(mode, edge);
+    if (test && kindJudged(graph, edge.to)) {
+      testNamed.add(edge.to);
+      continue;
+    }
     const gives: Fact[] = test ? ["test"] : ["reached", "used"];
-    if (!test && edge.reads === "whole") {
-      gives.push("whole");
-    } else if (!test && edge.reads === "passes") {
-      gives.push("passed");
+    if (edge.reads === "whole" || edge.reads === "passes") {
+      gives.push(test ? "test-whole" : edge.reads === "whole" ? "whole" : "passed");
     }
     addRoot(edge.to, "caller", gives, "consumer");
   }
@@ -1139,6 +1154,7 @@ export function graphTransfer(
         placed,
         more,
         extraCaps,
+        testNamed,
         byteSpan,
         spell: (at, code) => declarationSpelling(input, graph, at, code),
       },
@@ -1176,6 +1192,8 @@ interface Context {
   readonly more: ReadonlyMap<number, readonly Spec[]>;
   /** The evidence rows capping a node the union holds no declaration for. */
   readonly extraCaps: ReadonlyMap<number, readonly string[]>;
+  /** What a test file names though that keeps nothing of its kind ({@link kindJudged}). */
+  readonly testNamed: ReadonlySet<number>;
   readonly byteSpan: (at: At) => { start: number; end: number };
   /** How a finding of a code about the declaration at a position reads. */
   readonly spell: (at: number, code: string) => Spelled | undefined;
@@ -1260,6 +1278,7 @@ function sendFragment(
         (graph.subject[at] === true && deadCodeOf(graph, at, shapes) !== ""),
       generated: fragment.generated,
       test: graph.test[at] === true || graph.support[at] === true,
+      ...(context.testNamed.has(at) ? { test_named: true } : {}),
     };
   });
   const pending: Pending[] = [];

@@ -1,0 +1,36 @@
+{
+  "symbols": {
+    "live": {
+      "file": "target/main.ts",
+      "line": 4
+    },
+    "Frames": {
+      "file": "target/recorded.ts",
+      "line": 2
+    },
+    "limit": {
+      "file": "target/recorded.ts",
+      "line": 7
+    },
+    "Spare": {
+      "file": "target/recorded.ts",
+      "line": 10
+    },
+    "Shape": {
+      "file": "target/shaped.ts",
+      "line": 2
+    },
+    "Marks": {
+      "file": "target/loaded.ts",
+      "line": 2
+    },
+    "shaped": {
+      "file": "target/helper.ts",
+      "line": 5
+    },
+    "frames": {
+      "file": "target/recorded.test.ts",
+      "line": 5
+    }
+  }
+}

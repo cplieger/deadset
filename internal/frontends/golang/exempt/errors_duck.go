@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"go/types"
 	"slices"
+	"strconv"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
@@ -18,7 +19,7 @@ import (
 // A type entering another interface, from which a chain of sites leads to error,
 // retains each method once per chain, held by every declaration holding a site of it.
 func ErrorsDuckTypingDetector(in *Program) ([]Exemption, error) {
-	scan := &errorsDuckScan{in: in, held: make(map[inventory.SymbolID]struct{}), chained: make(map[string]bool)}
+	scan := &errorsDuckScan{in: in, held: make(map[string]bool)}
 	scan.build()
 
 	all := slices.Concat(in.allConversions, in.published)
@@ -46,8 +47,7 @@ func ErrorsDuckTypingDetector(in *Program) ([]Exemption, error) {
 // errorsDuckScan accumulates the methods one configuration retains.
 type errorsDuckScan struct {
 	in         *Program
-	held       map[inventory.SymbolID]struct{} // retained unheld, through a site the program writes to error
-	chained    map[string]bool                 // retained held, by method and holders
+	held       map[string]bool // what is retained, by method, holders and whether test code holds the evidence
 	errorIface *types.Interface
 	forms      []errorsDuckForm
 	found      []errorsDuckRetained
@@ -61,21 +61,18 @@ type errorsDuckForm struct {
 	detail    string
 }
 
-// errorsDuckRetained is one retained method and the rendered position of its own
+// errorsDuckRetained is one retained member and the rendered position of its own
 // declaration, which is what orders the answer.
 type errorsDuckRetained struct {
 	at        token.Position
 	exemption Exemption
 }
 
-// errorsDuckSite is one conversion to error, with its site rendered, and the
-// declarations holding it where it is derived from sites several hold.
+// errorsDuckSite is one conversion to error and what it retains, but for the
+// method, held by declarations where it is derived from sites several hold.
 type errorsDuckSite struct {
-	from      types.Type
-	holder    inventory.SymbolID
-	coHolders []inventory.SymbolID
-	file      string // [Exemption.File]
-	at        token.Position
+	from types.Type
+	Exemption
 }
 
 // build assembles the four forms the helpers call and the interface the
@@ -134,20 +131,20 @@ func (s *errorsDuckScan) sites(conversions []facts.Conversion) ([]errorsDuckSite
 		if c.To == nil || !types.Identical(c.To, s.errorIface) || types.IsInterface(c.From) || len(c.Held) > 0 {
 			continue
 		}
-		at, err := s.site(c.Site)
+		site, err := s.in.evidence(c.Site)
 		if err != nil {
 			return nil, err
 		}
-		sites = append(sites, errorsDuckSite{from: c.From, at: at, file: s.in.Resolve.File(c.Site)})
+		sites = append(sites, errorsDuckSite{from: c.From, Exemption: site})
 	}
 	rank := func(site *errorsDuckSite) int {
-		if holdsInMode(&Exemption{File: site.file, Site: site.at}, s.in.Mode) {
+		if holdsInMode(&site.Exemption, s.in.Mode) {
 			return 0
 		}
 		return 1
 	}
 	slices.SortFunc(sites, func(a, b errorsDuckSite) int {
-		return cmp.Or(cmp.Compare(rank(&a), rank(&b)), inventory.ByPosition(a.at, b.at))
+		return cmp.Or(cmp.Compare(rank(&a), rank(&b)), inventory.ByPosition(a.Site, b.Site))
 	})
 	return sites, nil
 }
@@ -159,7 +156,7 @@ func (s *errorsDuckScan) sites(conversions []facts.Conversion) ([]errorsDuckSite
 func (s *errorsDuckScan) chains(all []facts.Conversion) error {
 	chains := facts.NewChains(s.in.Result.Fset, all, func(i int) string {
 		holder, _ := s.in.declarationAt(&all[i], all[i].Site)
-		return string(holder)
+		return string(holder) + "\x00" + strconv.FormatBool(s.in.testCode(all[i].Site))
 	})
 	for i := range all {
 		c := &all[i]
@@ -186,87 +183,67 @@ func (s *errorsDuckScan) throughChains(chains *facts.Chains, c *facts.Conversion
 	}
 	for _, route := range chains.Routes(c.To, s.errorIface) {
 		positions := append(slices.Clone(start), route...)
-		holder, coHolders := s.in.holdersAt(c, positions)
-		evidence := s.evidence(c.Site, positions)
-		at, err := s.site(evidence)
+		// A chain one of whose sites test code holds is a test's evidence.
+		at := c.Site
+		if i := slices.IndexFunc(positions, s.in.testCode); i >= 0 {
+			at = positions[i]
+		}
+		site, err := s.in.evidence(at)
 		if err != nil {
 			return err
 		}
-		site := errorsDuckSite{from: c.From, holder: holder, coHolders: coHolders, at: at, file: s.in.Resolve.File(evidence)}
-		if err := s.conversion(&site); err != nil {
+		site.Holder, site.CoHolders = s.in.holdersAt(c, positions)
+		if err := s.conversion(&errorsDuckSite{from: c.From, Exemption: site}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// evidence is where a chain's evidence stands: the first of its sites a test file
-// holds, because the chain is then a test's evidence, and its first site otherwise.
-func (s *errorsDuckScan) evidence(first token.Pos, positions []token.Pos) token.Pos {
-	for _, at := range positions {
-		if s.in.Resolve.Positions().InTestFile(at) {
-			return at
-		}
-	}
-	return first
-}
-
-// conversion retains the matching methods of one conversion's concrete type: once
-// per method for a site the program writes to error, and once per method and set
-// of holders for a held one.
+// conversion retains the matching methods in the method set of one conversion's
+// type, and each embedded field one is promoted through: once per method for a site
+// the program writes to error, and once per method and set of holders for a held one.
 func (s *errorsDuckScan) conversion(c *errorsDuckSite) error {
-	named := s.named(c.from)
-	if named == nil {
-		return nil
-	}
-	for method := range named.Methods() {
+	for sel := range types.NewMethodSet(c.from).Methods() {
+		method, isFunc := sel.Obj().(*types.Func)
+		if !isFunc {
+			continue
+		}
 		detail, matched := s.form(method)
 		if !matched {
 			continue
 		}
-		id, held := s.in.Resolve.Object(method)
-		if !held {
-			continue
+		for _, member := range append([]types.Object{method}, fieldObjects(embeddedPath(c.from, sel.Index()))...) {
+			id, held := s.in.Resolve.Object(member)
+			if !held || !s.first(id, c) {
+				continue
+			}
+			at, err := s.in.Resolve.Render(member.Pos())
+			if err != nil {
+				return err
+			}
+			one := c.Exemption
+			one.ID, one.Class, one.Detail = id, string(vocab.ErrorsDuckTyping), detail
+			s.found = append(s.found, errorsDuckRetained{at: at, exemption: one})
 		}
-		if !s.first(id, c) {
-			continue
-		}
-		at, err := s.site(method.Pos())
-		if err != nil {
-			return err
-		}
-		s.found = append(s.found, errorsDuckRetained{
-			at: at,
-			exemption: Exemption{
-				ID:        id,
-				Class:     string(vocab.ErrorsDuckTyping),
-				File:      c.file,
-				Site:      c.at,
-				Detail:    detail,
-				Holder:    c.holder,
-				CoHolders: c.coHolders,
-			},
-		})
 	}
 	return nil
 }
 
-// first reports whether one method is retained for the first time at one site: once
-// per method unheld, and once per method and set of holders held. A method retained
-// unheld is never retained again.
+// first reports whether one member is retained for the first time at one site: once
+// per member unheld, and once per method and set of holders held, a test's evidence
+// and the program's each for themselves. A method retained unheld is never retained
+// again.
 func (s *errorsDuckScan) first(id inventory.SymbolID, c *errorsDuckSite) bool {
-	if _, already := s.held[id]; already {
+	unheld := string(id) + "\x00" + strconv.FormatBool(holdsInMode(&c.Exemption, s.in.Mode))
+	key := unheld + "\x00" + string(c.Holder) + "\x00" + joinedIDs(c.CoHolders)
+	if s.held[unheld] || s.held[key] {
 		return false
 	}
-	if c.holder == "" {
-		s.held[id] = struct{}{}
-		return true
+	if c.Holder == "" {
+		key = unheld
 	}
-	key := string(id) + "\x00" + string(c.holder) + "\x00" + joinedIDs(c.coHolders)
-	if s.chained[key] {
-		return false
-	}
-	s.chained[key] = true
+	s.held[key] = true
 	return true
 }
 
@@ -281,28 +258,4 @@ func (s *errorsDuckScan) form(method *types.Func) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// named returns the defined type a conversion's concrete type names, through a
-// pointer and through an instantiation, and nil when the type is not a defined
-// one. A generic type's origin is what carries the methods a file declares.
-func (*errorsDuckScan) named(t types.Type) *types.Named {
-	if p, ok := t.(*types.Pointer); ok {
-		t = p.Elem()
-	}
-	named, ok := t.(*types.Named)
-	if !ok {
-		return nil
-	}
-	if origin := named.Origin(); origin != nil {
-		return origin
-	}
-	return named
-}
-
-// site renders one position. Every position the load compiled is a position of
-// the target, so one the resolver cannot render is a failure of the run rather
-// than a conversion to pass over.
-func (s *errorsDuckScan) site(pos token.Pos) (token.Position, error) {
-	return s.in.Resolve.Render(pos)
 }

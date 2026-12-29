@@ -1,0 +1,146 @@
+Consumer tests count as production, and one asserts a store the library returns
+to an interface with Delete. Eighteen tests of the library do the same, and
+however many do, the consumer's assertion counts, so nothing is reported.
+-- want.json --
+{
+ "consumers": [
+  "consumer"
+ ],
+ "report": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ },
+ "rows": [],
+ "readback": {
+  "findings": [],
+  "stale": [],
+  "in_effect": 0,
+  "withheld_possible": 0,
+  "loaded_consumers": [
+   "example.com/consumer"
+  ]
+ }
+}
+-- target/deadset.json --
+{
+ "target": {
+  "kind": "library"
+ },
+ "analysis": {
+  "min_confidence": "possible",
+  "consumer_tests": "production",
+  "languages": [
+   "go"
+  ]
+ },
+ "consumers": {
+  "complete": true
+ }
+}
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require example.com/target v0.0.0
+
+replace example.com/target => ../target
+-- consumer/main.go --
+package main
+
+import "example.com/target"
+
+func main() { println(target.New().Get()) }
+-- consumer/main_test.go --
+package main
+
+import (
+	"testing"
+
+	"example.com/target"
+)
+
+func TestDeleted(t *testing.T) { target.New().(target.Deleter).Delete() }
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/target_test.go --
+package target_test
+
+import (
+	"testing"
+
+	"example.com/target"
+)
+
+func TestDeleted1(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted2(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted3(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted4(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted5(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted6(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted7(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted8(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted9(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted10(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted11(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted12(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted13(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted14(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted15(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted16(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted17(t *testing.T) { target.New().(target.Deleter).Delete() }
+
+func TestDeleted18(t *testing.T) { target.New().(target.Deleter).Delete() }
+-- target/target.go --
+// Package target hands out a store.
+package target
+
+import "example.com/target/internal/store"
+
+// Reader reads a store.
+type Reader interface {
+	// Get is the store's value.
+	Get() int
+}
+
+// Deleter empties a store.
+type Deleter interface {
+	// Delete empties it.
+	Delete()
+}
+
+// New returns a store.
+func New() Reader { return store.New() }
+-- target/internal/store/store.go --
+package store
+
+type Store struct{ n int }
+
+func New() *Store { return &Store{n: 1} }
+
+func (s *Store) Get() int { return s.n }
+
+func (s *Store) Delete() { s.n = 0 }

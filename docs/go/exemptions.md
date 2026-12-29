@@ -54,7 +54,7 @@ Retains every method that satisfies an interface a value of the method's receive
 
 The evidence is the conversion set, every site in the target or in a loaded consumer where a value of a concrete type reaches a position typed as an interface. Such a site is an explicit conversion or a satisfaction assertion, an assignment, an argument, a return value, or an element stored in an interface-typed container. For each such pair of concrete type and interface, the methods of the type that answer what the interface requires are retained at that site.
 
-An assertion naming an interface, `errors.As` and `errors.AsType` included, adds a site for each type that implements it and whose value reaches the operand's interface. In a library whose run loads no consumer, a published parameter of an interface type adds one for each type an outside program can hold.
+An assertion naming an interface, `errors.As` and `errors.AsType` included, adds a site for each type that implements it and whose value reaches the operand's interface. The target and a loaded consumer count together: the consumer may assert on a value the target converts, and the target on one the consumer converts. In a library whose run loads no consumer, a published parameter of an interface type adds one for each type an outside program can hold.
 
 A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. An assertion's site is held by the assertion's declaration as well. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
 
@@ -94,7 +94,7 @@ The machinery prints each field of a struct it does not print through a method, 
 
 Retains the methods the standard error helpers reach by duck typing, on every type a value of which reaches a position typed as `error`. Such a method's name and signature match `Is(error) bool`, `As(any) bool`, `Unwrap() error` or `Unwrap() []error`.
 
-The signature decides as much as the name. A method named `Is` whose parameter is not `error` implements the program's own comparison rather than the helper's contract, `errors.Is` never calls it, and it is not retained. A type reaching an interface of the program's own also counts where a chain of conversions leads from it to `error`, while every declaration holding the chain is live.
+The signature decides as much as the name. A method named `Is` whose parameter is not `error` implements the program's own comparison rather than the helper's contract, `errors.Is` never calls it, and it is not retained. A method the type has from an embedded struct counts with the field that brings it, and a method only a pointer to the type has counts only where the pointer is the error. A type reaching an interface of the program's own also counts where a chain of conversions leads from it to `error`, while every declaration holding the chain is live.
 
 ### enum-group
 

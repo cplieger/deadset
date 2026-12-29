@@ -329,7 +329,7 @@ func (r *Result) usedInside(n int, x *refIndex) bool {
 func (r *Result) keptByTest(n int) bool {
 	kept := false
 	for f := range nfacts {
-		if f == factTest || f == factWhole || r.tier[n*nfacts+f] > tierMark {
+		if f == factTest || f == factTestWhole || r.tier[n*nfacts+f] > tierMark {
 			continue
 		}
 		at, ok := r.seedAt(n*nfacts + f)
