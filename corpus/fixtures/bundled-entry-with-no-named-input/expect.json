@@ -5,7 +5,6 @@
   "target_kind": "library",
   "min_confidence": "possible",
   "rules": ["roots.18"],
-  "notes": [],
   "expect": [
     { "symbol": "IndexFile", "report": "none" },
     {
@@ -31,6 +30,6 @@
     }
   ],
   "witnesses": [
-    { "live": "IndexFile", "dead": "PartFile", "reason": { "root_class": "manifest-entry" } }
+    { "live": "IndexFile", "dead": "Part", "reason": { "root_class": "manifest-entry" } }
   ]
 }
