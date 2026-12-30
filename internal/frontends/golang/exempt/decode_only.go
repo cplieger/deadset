@@ -103,26 +103,22 @@ func (d *decoders) compute(fn *types.Func) map[int]reach {
 // argument a decoding entry point or a decoding parameter receives, and there is at
 // least one.
 func (d *decoders) decodesInto(home *types.Package, info *types.Info, body *ast.BlockStmt, param *types.Var) (reach, bool) {
-	uses := 0
-	for _, obj := range info.Uses {
-		if obj == param {
-			uses++
-		}
-	}
-	if uses == 0 {
-		return reach{}, false
-	}
-	decoded := 0
+	uses, decoded := 0, 0
 	var held reach
 	ast.Inspect(body, func(n ast.Node) bool {
-		if call, isCall := n.(*ast.CallExpr); isCall {
-			count, r := d.decodedArguments(home, info, body, call, param)
+		switch n := n.(type) {
+		case *ast.Ident:
+			if info.Uses[n] == param {
+				uses++
+			}
+		case *ast.CallExpr:
+			count, r := d.decodedArguments(home, info, body, n, param)
 			decoded += count
 			held = held.union(r)
 		}
 		return true
 	})
-	return held, decoded == uses
+	return held, uses > 0 && decoded == uses
 }
 
 // decodedArguments counts the arguments of one call that pass the parameter to a
