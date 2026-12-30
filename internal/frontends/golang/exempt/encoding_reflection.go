@@ -903,16 +903,21 @@ func (f *encodingFlow) outsideMethod(fn *types.Func) (*types.Func, bool) {
 }
 
 // returnedValues reads the values one return statement of a method hands back at
-// an interface-typed result.
-func (f *encodingFlow) returnedValues(info *types.Info, fn *types.Func, ret *ast.ReturnStmt, d *destination) {
-	results := fn.Signature().Results()
-	if len(ret.Results) != results.Len() {
-		return
+// an interface-typed result, a bare one the named results: each leaves the analysis as
+// an argument of an outside callee does.
+func (r *declarationReader) returnedValues(ret *ast.ReturnStmt) {
+	values := ret.Results
+	if fd, isFunc := r.decl.(*ast.FuncDecl); isFunc && len(values) == 0 {
+		for _, field := range fd.Type.Results.List {
+			for _, name := range field.Names {
+				values = append(values, name)
+			}
+		}
 	}
-	for i, value := range ret.Results {
-		at := info.TypeOf(value)
-		if types.IsInterface(results.At(i).Type()) && at != nil && carriesStruct(at) {
-			f.graph.returns = append(f.graph.returns, arrival{d: *d, types: []types.Type{at}, at: value.Pos()})
+	results := r.enclosing.Signature().Results()
+	for _, value := range passedValues(r.info, values) {
+		if types.IsInterface(results.At(value.at).Type()) {
+			r.flow.graph.arguments = append(r.flow.graph.arguments, argumentSite{rule: crossingArgument, d: r.returns, info: r.info, enclosing: r.enclosing, passed: value})
 		}
 	}
 }
