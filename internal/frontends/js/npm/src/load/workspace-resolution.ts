@@ -18,6 +18,7 @@ import {
   relativePath,
   resolvePath,
 } from "../paths.ts";
+import { sourcesNamed } from "../source-names.ts";
 import { satisfies } from "../version-range.ts";
 import type { Workspace, WorkspaceMember } from "./workspace.ts";
 import { isRecord } from "../json-document.ts";
@@ -277,6 +278,20 @@ export function workspaceResolver(host: Host, workspace: Workspace): WorkspaceRe
   };
 
   /**
+   * The member's source an output path is built from as far as names tell, of the files its
+   * configurations compile: a bundler writes its output as no configuration says.
+   */
+  const named = (member: WorkspaceMember, path: string): string | undefined => {
+    const compiledFiles = member.configurations.flatMap(({ fileNames }) => [...fileNames]);
+    const owner = {
+      dir: member.dir,
+      name: member.name,
+      holds: (file: string) => workspace.memberOf(file) === member,
+    };
+    return OUTPUT.test(path) ? sourcesNamed(owner, path, compiledFiles)[0] : undefined;
+  };
+
+  /**
    * The member's source one of its paths is, or is compiled from: a TypeScript source
    * file, the source an output path maps back to, or a file one of the member's
    * configurations compiles. `undefined` where none is.
@@ -298,9 +313,12 @@ export function workspaceResolver(host: Host, workspace: Workspace): WorkspaceRe
       return found;
     }
     if (ignored(path)) {
-      return mirrored(member, path);
+      return mirrored(member, path) ?? named(member, path);
     }
-    return compiled(member, path) && host.kindOf(path) === "file" ? path : undefined;
+    if (host.kindOf(path) !== "file") {
+      return named(member, path);
+    }
+    return compiled(member, path) ? path : undefined;
   };
 
   /** The targets a member's manifest names for one subpath, the selected one first. */

@@ -1,0 +1,32 @@
+{
+  "name": "package-entry-without-a-source",
+  "description": "A library whose manifest names build output that no compiler configuration writes and no file of the package has the name of. The entry may be built from any file, so a file nothing imports is possible at most and what it exports and holds falls with it, and the package has one note, for the entry and not for its stylesheet.",
+  "languages": ["ts"],
+  "target_kind": "library",
+  "min_confidence": "possible",
+  "rules": ["confidence.36", "notes.4"],
+  "notes": [{ "kind": "unmapped-entry", "path": "." }],
+  "expect": [
+    {
+      "symbol": "MainFile",
+      "report": "DS1602",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "Start",
+      "report": "DS1101",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "Unread",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ]
+}

@@ -17,3 +17,4 @@ The evidence that lowers a finding's reachability class, generated from `contrac
 | `roots-incomplete` | `probable` | `ts` | [`confidence.25`](../contract/grammar/analysis/confidence.md) | A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true. |
 | `computed-load` | `probable` | `ts` | [`confidence.26`](../contract/grammar/analysis/confidence.md) | A finding the roots cap applies to, in a configuration that compiles a load by a computed path. |
 | `unwritten-run-path` | `possible` | `ts` | [`confidence.35`](../contract/grammar/analysis/confidence.md) | A file of a package one of whose command strings may run a file whose path no word of it writes. |
+| `unmapped-entry` | `possible` | `ts` | [`confidence.36`](../contract/grammar/analysis/confidence.md) | A file of a package one of whose manifest entries reads back to no source file. |

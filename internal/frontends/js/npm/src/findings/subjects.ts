@@ -320,8 +320,9 @@ function possiblyLoaded(input: EmitterInput, union: Graph): ReadonlySet<string> 
 /**
  * The evidence rows of confidence.json that lower each declaration to `possible`, by
  * identifier: a member an `in` operand spells, one only a callee outside the analysis
- * fills, what only a load the analysis does not see may reach, and every declaration of
- * a package a command may run a file of whose path no word writes.
+ * fills, what only a load the analysis does not see may reach, and every file of a package
+ * a command may run a file of whose path no word writes, or one of whose entries reads back
+ * to no source.
  */
 export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly string[]> {
   const union = input.run.matrix.union;
@@ -346,6 +347,13 @@ export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly 
       )
       .map((symbol) => symbol.id),
     "unwritten-run-path",
+  );
+  const unsourced = input.files.unsourced ?? new Set<string>();
+  add(
+    union.symbols
+      .filter(({ kind, position: { path } }) => kind === "file" && unsourced.has(path))
+      .map((symbol) => symbol.id),
+    "unmapped-entry",
   );
   return rows;
 }

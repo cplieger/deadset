@@ -59,6 +59,8 @@ export interface FileFacts {
    * which may run a file whose path no word of it writes (`roots.13`).
    */
   readonly unwrittenRuns?: ReadonlySet<string>;
+  /** The files, by path, of each package one of whose entries reads back to no source. */
+  readonly unsourced?: ReadonlySet<string>;
 }
 
 /** The line of the last character of one text, counted from one; an empty text is one line. */

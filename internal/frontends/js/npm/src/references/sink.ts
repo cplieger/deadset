@@ -149,7 +149,10 @@ export class Sink {
 
   /** Appends records another stage derived from these, rendered already. */
   extend(references: readonly Reference[]): void {
-    this.#found.push(...references);
+    // A project can make more records than one call takes arguments.
+    for (const one of references) {
+      this.#found.push(one);
+    }
   }
 
   /**

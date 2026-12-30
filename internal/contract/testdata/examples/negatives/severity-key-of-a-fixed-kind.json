@@ -1,4 +1,4 @@
 {
-  "contract_version": "8.13.0",
+  "contract_version": "8.14.0",
   "severity": { "DS9003": "allow" }
 }

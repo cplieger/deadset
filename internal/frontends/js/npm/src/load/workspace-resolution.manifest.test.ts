@@ -136,7 +136,7 @@ describe("a member manifest with no exports", () => {
     const { resolve } = workspaceAt(
       {
         "package.json": ROOT_MANIFEST,
-        "packages/a/package.json": JSON.stringify({ name: "a", types: "./dist/index.d.ts" }),
+        "packages/a/package.json": JSON.stringify({ name: "a", types: "./dist/bundle.d.ts" }),
         "packages/a/tsconfig.json": "{}",
         "packages/a/src/index.ts": "",
         "packages/b/package.json": JSON.stringify({ name: "b" }),
@@ -147,7 +147,7 @@ describe("a member manifest with no exports", () => {
     const answer = resolve("a", "packages/b/src");
 
     expect(answer.kind === "unresolved" ? answer.reason : "").toContain(
-      "its manifest names ./dist/index.d.ts, which does not exist and which no tsconfig*.json of the package compiles to",
+      "its manifest names ./dist/bundle.d.ts, which does not exist and which no tsconfig*.json of the package compiles to",
     );
   });
 

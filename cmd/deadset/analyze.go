@@ -137,6 +137,7 @@ func (c *command) run(ctx context.Context, stderr io.Writer, req *run.Request, s
 		return nil, routed(err)
 	}
 	printNotBuilt(stderr, result.Report.ConfigurationsNotBuilt)
+	printUnmapped(stderr, result.Report.Notes)
 	return result, nil
 }
 
@@ -215,6 +216,20 @@ func printNotBuilt(stderr io.Writer, unbuilt []report.ConfigurationNotBuilt) {
 	for i := range unbuilt {
 		c := &unbuilt[i]
 		fmt.Fprintf(stderr, "%s: the configuration %s does not build, so code that only it compiles is not checked: %s\n", run.Product, c.ID, c.Error)
+	}
+}
+
+// printUnmapped names one entry of each package whose manifest names a file the run
+// finds no source of, since it then calls no file of the package unused with certainty.
+func printUnmapped(stderr io.Writer, notes []report.Note) {
+	seen := map[string]bool{}
+	for i := range notes {
+		n := &notes[i]
+		if n.Kind != report.NoteKindUnmappedEntry || seen[n.Path] {
+			continue
+		}
+		seen[n.Path] = true
+		fmt.Fprintf(stderr, "%s: files of the package %s are possible findings at most: %s\n", run.Product, n.Path, n.Message)
 	}
 }
 

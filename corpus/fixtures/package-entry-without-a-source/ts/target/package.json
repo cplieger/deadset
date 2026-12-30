@@ -1,0 +1,9 @@
+{
+  "name": "@example/unsourced",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/bundle.js",
+    "./style.css": "./dist/style.css"
+  }
+}

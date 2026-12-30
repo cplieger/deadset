@@ -1,10 +1,11 @@
 {
   "name": "manifest-entry-unmapped-note",
-  "description": "A manifest entry that reads back to no source file of the target roots nothing, and the report notes it with the key that names the file it is built from; an entry read back by name reaches no rooted file of another package.",
+  "description": "A manifest entry that reads back to no source file of the target roots nothing, and the report notes it with the key that names the file it is built from, so a file of the package nothing imports is possible at most; an entry read back by name reaches no file of another package.",
   "languages": [
     "ts"
   ],
   "target_kind": "application",
+  "min_confidence": "possible",
   "notes": [
     {
       "kind": "unmapped-entry",
@@ -15,14 +16,14 @@
     {
       "symbol": "IndexFile",
       "report": "DS1602",
-      "confidence": "certain",
-      "reachability_class": "certain",
+      "confidence": "possible",
+      "reachability_class": "possible",
       "symbol_kind": "file"
     },
     {
       "symbol": "one",
       "report": "DS1001",
-      "confidence": "certain",
+      "confidence": "possible",
       "reachability_class": "certain",
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
