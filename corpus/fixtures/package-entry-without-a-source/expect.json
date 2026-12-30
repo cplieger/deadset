@@ -22,6 +22,27 @@
       "symbol_kind": "function"
     },
     {
+      "symbol": "Step",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "UnusedFile",
+      "report": "DS1602",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "Read",
+      "report": "DS1101",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "variable"
+    },
+    {
       "symbol": "Unread",
       "report": "DS1002",
       "confidence": "possible",
