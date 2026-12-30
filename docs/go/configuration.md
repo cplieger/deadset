@@ -80,40 +80,9 @@ A pattern in `roots.patterns` is matched against the reference of every symbol t
 
 The severity of `DS9003` and `DS9004` is fixed. A severity key naming either code, or the family prefix `DS17` whose range holds them, is an unimplemented key and exits with the usage code. So no configuration reduces a stale suppression or an unmatched root below a finding.
 
-## Verbs and flags
+## Commands and flags
 
-| Verb | What it does |
-| --- | --- |
-| `analyze` | Loads the target and its declared consumers, writes the report, exits with the verdict |
-| `explain` | Says why one symbol is dead, why it is live, or why it was not reported |
-| `print-config` | Prints the resolved configuration with the source of every setting |
-| `print-roots` | Prints the resolved root set |
-| `print-retained` | Prints every symbol an exemption held back, with the classes that held it |
-| `version` | Prints the analyzer version and the contract version |
-
-Every verb that resolves a configuration takes `--target` for the target root, `--config` and `--central` for the two configuration files, and `--min-confidence`. `analyze` and `explain` also take `--scope` for the scope document naming the target and its declared consumers.
-
-Five flags supply a setting and outrank both configuration files for it:
-
-| Flag | Setting |
-| --- | --- |
-| `--min-confidence` | `analysis.min_confidence` |
-| `--sort` | `reporters.sort` |
-| `--cascade` | `reporters.cascade` |
-| `--max-findings` | `reporters.max_findings` |
-| `--fail-on` | `reporters.fail_on` |
-
-The rest belong to the invocation and commit nothing to a configuration file:
-
-- `--report` names the path the JSON report is written to.
-- `--format` names one rendering written beside the report, and repeats. Naming any format replaces the default `text` rendering, so add `--format=text` to keep it.
-- `--template` names the file the template rendering reads. The file holds a template in the contract's [template subset](../../contract/grammar/template.md), which runs over the JSON report and names its members as the report spells them. A file that cannot be read or does not parse refuses the invocation with 2 before any analysis, and a rendering that fails exits 3 with the report already written.
-- `--baseline-write` names the path a baseline recording the findings of the target is written to.
-- `--exit-code=off` writes every document and exits clean.
-
-`print-retained` takes `--mode=production` or `--mode=plain`.
-
-No verb accepts a flag that asks for a source edit. A flag whose name carries `fix`, `edit`, `delete` or `rewrite` exits with the usage code naming the flag, whatever the verb.
+The commands and their flags are in [Commands and configuration](../commands.md).
 
 ## Suppressing a finding
 

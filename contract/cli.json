@@ -170,28 +170,6 @@
       "exit_codes": [0, 2, 3]
     },
     {
-      "verb": "print-roots",
-      "summary": "Print the root set, each root with its kind.",
-      "arguments": [],
-      "options": {
-        "go": ["target", "config", "central", "min-confidence"],
-        "ts": ["target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
-      },
-      "stdout": "roots",
-      "exit_codes": [0, 2, 3]
-    },
-    {
-      "verb": "print-retained",
-      "summary": "Print every symbol an exemption held back, with its position and the classes that held it.",
-      "arguments": [],
-      "options": {
-        "go": ["target", "config", "central", "scope", "min-confidence", "mode"],
-        "ts": ["target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
-      },
-      "stdout": "retained",
-      "exit_codes": [0, 2, 3]
-    },
-    {
       "verb": "version",
       "summary": "Print the product's version and the Contract version it implements.",
       "arguments": [],
@@ -200,16 +178,6 @@
         "ts": []
       },
       "stdout": "version",
-      "exit_codes": [0, 2, 3]
-    },
-    {
-      "verb": "print-projects",
-      "summary": "Print the compiler configurations the run would analyze, each with its origin.",
-      "arguments": [],
-      "options": {
-        "ts": ["target", "config", "central", "scope", "min-confidence", "sort", "cascade", "max-findings", "fail-on"]
-      },
-      "stdout": "projects",
       "exit_codes": [0, 2, 3]
     }
   ],
@@ -243,6 +211,14 @@
           "exit_codes": [0, 2, 3]
         },
         {
+          "verb": "print-kept",
+          "summary": "Analyze every language in scope and list what it keeps and why: every configuration read, every root, everything an exemption or a record keeps, and every finding it withholds.",
+          "arguments": [],
+          "options": ["target", "scope", "central", "languages", "min-confidence"],
+          "stdout": "kept",
+          "exit_codes": [0, 2, 3]
+        },
+        {
           "verb": "print-languages",
           "summary": "Print the languages a run puts in scope, as one JSON object, an instance of contract/census.schema.json.",
           "arguments": [],
@@ -264,13 +240,13 @@
       "product": "deadset-go",
       "role": "analyzer",
       "languages": ["go"],
-      "verbs": ["analyze", "explain", "print-config", "print-roots", "print-retained", "version"]
+      "verbs": ["analyze", "explain", "print-config", "version"]
     },
     {
       "product": "deadset-ts",
       "role": "analyzer",
       "languages": ["ts"],
-      "verbs": ["analyze", "explain", "print-config", "print-projects", "print-roots", "print-retained", "version"]
+      "verbs": ["analyze", "explain", "print-config", "version"]
     }
   ]
 }

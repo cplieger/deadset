@@ -33,6 +33,7 @@ var binders = map[string]func(c *command, set *flag.FlagSet) runner{
 	"analyze":         (*command).bindAnalyze,
 	"explain":         (*command).bindExplain,
 	"print-config":    (*command).bindPrintConfig,
+	"print-kept":      (*command).bindPrintKept,
 	"print-languages": (*command).bindPrintLanguages,
 	"version":         (*command).bindVersion,
 }

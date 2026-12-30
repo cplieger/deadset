@@ -26,7 +26,7 @@ Nine rules of that classification answer most questions about a symbol the analy
 
 A reference from a test file is a test reference, which is what separates the test-only kind from the unused kinds. A reference from a declared consumer the run loaded is an ordinary reference. A reference from a consumer's test files is a test reference unless the configuration counts consumer tests as production.
 
-Beyond the reference set, a symbol is held live by a root or by an exemption class. The root set is printable with `print-roots` and the retained set with `print-retained`. The classes are in [Exemption classes](exemptions.md) and the two liveness relations in [How the analysis decides](analysis.md).
+Beyond the reference set, a symbol is held live by a root or by an exemption class. `deadset print-kept` lists both. The classes are in [Exemption classes](exemptions.md) and the two liveness relations in [How the analysis decides](analysis.md).
 
 ## DS1000 to DS1099: unused
 
