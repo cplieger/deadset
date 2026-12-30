@@ -136,6 +136,8 @@ export interface ProjectNeeds {
    * which every manifest's dependency of that name serves.
    */
   readonly at: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
+  /** Per absolute path of a file, each declared dependency its text holds in quotation marks. */
+  readonly quoted?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** The run's dependency evidence. */
@@ -348,8 +350,8 @@ function bindingsOf(node: Node | undefined): readonly Texted[] {
  * One local walk and one batched resolution per file: a use of an import binding is
  * an identifier resolving to the binding's own symbol, so a local declaration that
  * shadows the name is not one. A string of a configuration file, as the entry sources
- * read them in `configuration`, uses each dependency the manifest beside the file
- * declares that it spells.
+ * read them in `configuration`, uses each dependency the manifest beside the file, or
+ * one above it, declares that it spells.
  */
 export function projectNeeds<Brand>(
   project: ProjectView<Brand>,
@@ -391,37 +393,36 @@ export function projectNeeds<Brand>(
   };
   use([PROJECT_OWNER], packages, project.configFile);
 
+  const root = resolvePath(host.workingDirectory(), targetRoot);
+  const above = new Map<string, readonly string[]>();
+  /** The dependencies the manifests in a directory and above it, up to the target root, declare. */
+  const declaredFrom = (dir: string): readonly string[] => {
+    let names = above.get(dir);
+    if (names === undefined) {
+      names = [...new Set(ancestors(dir, root).flatMap((one) => declaredBeside(host, one)))];
+      above.set(dir, names);
+    }
+    return names;
+  };
+  const quoted = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
+    const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
+    quoted.set(file.fileName, new Set(quotedNames(file.text).filter((one) => declared.has(one))));
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
     fileNeeds(project, held, file, { programPackages, automatic }, inFile);
     for (const { node, head } of computedLoads(file)) {
-      const dirs = ancestors(
-        dirnamePath(file.fileName),
-        resolvePath(host.workingDirectory(), targetRoot),
-      );
-      const names = dirs.flatMap((dir) => declaredBeside(host, dir));
       inFile(
         ownersOf(file, held, node),
-        names.filter((name) => name.startsWith(head)),
+        [...declared].filter((name) => name.startsWith(head)),
       );
     }
   }
 
-  const beside = new Map<string, readonly string[]>();
-  const declaredAt = (path: string): readonly string[] => {
-    const dir = dirnamePath(path);
-    let names = beside.get(dir);
-    if (names === undefined) {
-      names = declaredBeside(host, dir);
-      beside.set(dir, names);
-    }
-    return names;
-  };
   const files = sourceFilesOf(project, targetRoot);
   for (const { file, manifestDir } of configurationChain(files, configuration.modules)) {
-    const names = declaredAt(joinPath(manifestDir, MANIFEST));
+    const names = declaredFrom(manifestDir);
     for (const { node, text } of moduleKeys(file)) {
       use(ownersOf(file, held, node), names.includes(text) ? [text] : [], file.fileName);
     }
@@ -431,7 +432,7 @@ export function projectNeeds<Brand>(
   }
   for (const { strings, manifestDirs } of configuration.documents) {
     for (const manifestDir of manifestDirs) {
-      const names = declaredAt(joinPath(manifestDir, MANIFEST));
+      const names = declaredFrom(manifestDir);
       for (const text of strings) {
         use([PROJECT_OWNER], dependenciesNamed(text, names), joinPath(manifestDir, MANIFEST));
       }
@@ -446,7 +447,7 @@ export function projectNeeds<Brand>(
   );
   for (const { file, manifestDirs } of [...configuration.outside, ...ranFiles]) {
     for (const manifestDir of manifestDirs) {
-      const names = declaredAt(joinPath(manifestDir, MANIFEST));
+      const names = declaredFrom(manifestDir);
       for (const { text } of moduleStrings(file)) {
         use([PROJECT_OWNER], dependenciesNamed(text, names), joinPath(manifestDir, MANIFEST));
       }
@@ -455,7 +456,18 @@ export function projectNeeds<Brand>(
       }
     }
   }
-  return { uses, at };
+  return { uses, at, quoted };
+}
+
+/**
+ * Each package name a text holds in quotation marks, alone or before a path below the package:
+ * text that is evaluated or written into a file, and a load by a name the code computes, need
+ * the package though no import names it.
+ */
+function quotedNames(text: string): readonly string[] {
+  return [...text.matchAll(/["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu)].map(
+    ([, name]) => name ?? "",
+  );
 }
 
 /**
@@ -1187,6 +1199,21 @@ export function dependenciesOf(
   }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
+  for (const { quoted } of perProject) {
+    for (const [path, names] of quoted ?? []) {
+      for (const one of names) {
+        for (const dependency of nearestDeclaring(
+          byName.get(one) ?? [],
+          relativePath(root, path),
+        )) {
+          const key = declarationKey(dependency);
+          if (!needed.has(key)) {
+            mentioned.add(key);
+          }
+        }
+      }
+    }
+  }
   for (const tool of declared) {
     for (const dependency of declared) {
       if (loadsUnnamed(tool.name, dependency.name)) {

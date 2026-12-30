@@ -114,12 +114,12 @@
       "description": "A file of a package one of whose manifest entries reads back to no source file."
     },
     {
-      "evidence": "tool-configuration",
+      "evidence": "named-dependency",
       "rule": "confidence.37",
       "class": "possible",
       "languages": ["ts"],
       "codes": ["DS1701"],
-      "description": "A dependency that the text of a tool's configuration beside its manifest names."
+      "description": "A dependency that no import names, and that a tool's configuration beside its manifest or a quoted text in a source file does."
     }
   ]
 }

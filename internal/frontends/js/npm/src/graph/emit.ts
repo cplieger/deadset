@@ -480,7 +480,7 @@ function artifactNodes(
     const { path, line, column, endLine } = dependency.position;
     const caps = [
       ...(unbuilt.has(path) ? ["configurations-not-built"] : []),
-      ...(mentioned.has(key) ? ["tool-configuration"] : []),
+      ...(mentioned.has(key) ? ["named-dependency"] : []),
       ...(holders?.some((id) => published.has(id)) === true ? ["published-holder"] : []),
     ];
     const at = add(

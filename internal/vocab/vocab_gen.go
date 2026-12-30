@@ -673,7 +673,7 @@ var evidence = []Evidence{
 	{Name: "computed-load", Languages: []Language{TS}, Codes: []Code{UnusedExported, UnusedUnexported, UnusedMember, UnusedImport, UnusedEnumMember, UnusedTypeParameter, UnreachableExport, TestOnlyUse, TestOfDeadCode, DeprecatedUnused, UnusedInterface, UncalledInterfaceMethod, UnusedSatisfactionAssertion, WriteOnlySymbol, UnnecessaryExport, UnnecessaryExposure, RedundantExportKeyword, FileNeverImported}},
 	{Name: "unwritten-run-path", Languages: []Language{TS}, Codes: []Code{FileNeverBuilt, FileNeverImported}},
 	{Name: "unmapped-entry", Languages: []Language{TS}, Codes: []Code{FileNeverImported}},
-	{Name: "tool-configuration", Languages: []Language{TS}, Codes: []Code{UnusedDependency}},
+	{Name: "named-dependency", Languages: []Language{TS}, Codes: []Code{UnusedDependency}},
 }
 
 // The exit codes a product ends with.

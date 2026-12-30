@@ -1192,7 +1192,7 @@ export const EVIDENCE = [
     codes: ["DS1602"],
   },
   {
-    evidence: "tool-configuration",
+    evidence: "named-dependency",
     rule: "confidence.37",
     class: "possible",
     languages: ["ts"],

@@ -1,10 +1,14 @@
 {
   "name": "dependencies-a-tool-is-told-of",
-  "description": "A dependency a configuration module names by the key of an object or a helper of it names is needed, and so are one whose command a script of a package below runs and one whose name begins as the template does that a load is given. One that only the text of a tool's configuration names, a member of the manifest the tool is configured by, a command in such a member or a document in a directory whose name starts with a dot, is possible at most, since nothing says whether the tool reads it. A word of the manifest's description is no mention.",
-  "languages": ["ts"],
+  "description": "A dependency a configuration module names by the key of an object or a helper of it names is needed, one a package above declares as well, and so are one whose command a script of a package below runs and one whose name begins as the template does that a load is given. One that only the text of a tool's configuration names, a member of the manifest the tool is configured by, a command in such a member or a document in a directory whose name starts with a dot, is possible at most, since nothing says whether the tool reads it. One that a source file only holds in a quoted text is possible too, since the text may be run. A word of the manifest's description is no mention.",
+  "languages": [
+    "ts"
+  ],
   "target_kind": "application",
   "min_confidence": "possible",
-  "rules": ["confidence.37"],
+  "rules": [
+    "confidence.37"
+  ],
   "expect": [
     {
       "symbol": "Changelog",
@@ -12,7 +16,9 @@
       "confidence": "possible",
       "reachability_class": "possible",
       "symbol_kind": "dependency",
-      "details": { "dependency_class": "dev-dependency" }
+      "details": {
+        "dependency_class": "dev-dependency"
+      }
     },
     {
       "symbol": "Hooker",
@@ -20,7 +26,9 @@
       "confidence": "possible",
       "reachability_class": "possible",
       "symbol_kind": "dependency",
-      "details": { "dependency_class": "dev-dependency" }
+      "details": {
+        "dependency_class": "dev-dependency"
+      }
     },
     {
       "symbol": "Idle",
@@ -28,19 +36,49 @@
       "confidence": "certain",
       "reachability_class": "certain",
       "symbol_kind": "dependency",
-      "details": { "dependency_class": "dev-dependency" }
+      "details": {
+        "dependency_class": "dev-dependency"
+      }
     },
-    { "symbol": "Plugin", "report": "none" },
-    { "symbol": "Preset", "report": "none" },
-    { "symbol": "Keyed", "report": "none" },
-    { "symbol": "Sizer", "report": "none" },
+    {
+      "symbol": "Plugin",
+      "report": "none"
+    },
+    {
+      "symbol": "Lifted",
+      "report": "none"
+    },
+    {
+      "symbol": "Preset",
+      "report": "none"
+    },
+    {
+      "symbol": "Keyed",
+      "report": "none"
+    },
+    {
+      "symbol": "Quoted",
+      "report": "DS1701",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "dependency",
+      "details": {
+        "dependency_class": "dev-dependency"
+      }
+    },
+    {
+      "symbol": "Sizer",
+      "report": "none"
+    },
     {
       "symbol": "TidyStaged",
       "report": "DS1701",
       "confidence": "possible",
       "reachability_class": "possible",
       "symbol_kind": "dependency",
-      "details": { "dependency_class": "dev-dependency" }
+      "details": {
+        "dependency_class": "dev-dependency"
+      }
     }
   ]
 }
