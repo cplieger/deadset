@@ -212,6 +212,18 @@ func TestAnalyzeLeavesOutADetectedLanguageItsFrontEndFindsNoProgramOf(t *testing
 	}
 }
 
+// A configuration that does not build is named on stderr with its error, since what only
+// it compiles is in no answer, and the run reports the rest.
+func TestAnalyzeNamesAConfigurationThatDoesNotBuild(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{"legacy.go": "//go:build legacy\n\npackage main\n\nimport \"example.com/nowhere/missing\"\n\nvar _ = missing.Label\n"})
+	got := analyzeWith(t, &command{frontEnds: frontEnds(golang.New())}, dir, "--formats=text")
+	const named = "deadset: the configuration linux-amd64-legacy does not build, so code that only it compiles is not checked: "
+	if got.code != vocab.ExitFindings || !strings.Contains(got.stderr, named) {
+		t.Errorf("exit %d, stderr %q, want it to hold %q", got.code, got.stderr, named)
+	}
+}
+
 // No front end registered for a language in scope is missing-frontend.
 func TestAnalyzeWithNoFrontEndForALanguageIsMissingFrontend(t *testing.T) {
 	t.Parallel()
