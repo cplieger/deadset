@@ -569,16 +569,27 @@ func (s *storedTypes) of(field *types.Var, tests bool) []types.Type {
 	return s.fit(storeNode{at: s.sites.of(field), param: placeNode}, field.Type(), tests)
 }
 
-// storedInTests is the first place test code stores a type in one field that the
-// program's own code never does, and no place where it stores none.
-func (s *storedTypes) storedInTests(field *types.Var) token.Pos {
+// storedInTests is each type only test code stores in one field, with where it does. The
+// fields of two instances of one generic type share a node, so what the field cannot hold
+// is left out ([storedTypes.fit]).
+func (s *storedTypes) storedInTests(field *types.Var) []testValue {
 	if s == nil || !holdsInterface(field.Type()) {
-		return token.NoPos
+		return nil
 	}
-	for _, one := range s.onlyInTests(storeNode{at: s.sites.of(field), param: placeNode}) {
-		return one.at
+	node := storeNode{at: s.sites.of(field), param: placeNode}
+	only := s.onlyInTests(node)
+	if len(only) == 0 || methodInterface(field.Type()) == nil {
+		return only
 	}
-	return token.NoPos
+	fits := make(map[string]bool)
+	for _, t := range s.fit(node, field.Type(), true) {
+		fits[s.spell(t)] = true
+	}
+	fitting := slices.Clone(only)
+	for i := range fitting {
+		fitting[i].types = slices.DeleteFunc(slices.Clone(fitting[i].types), func(t types.Type) bool { return !fits[s.spell(t)] })
+	}
+	return slices.DeleteFunc(fitting, func(one testValue) bool { return len(one.types) == 0 })
 }
 
 // carried is the types the program stores in the value one call passes: the ones its

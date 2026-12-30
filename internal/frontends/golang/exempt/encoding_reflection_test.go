@@ -1542,6 +1542,40 @@ func TestEncodingReflectionReadsWhatAHandleFieldStoresAndNoHandleFromAName(t *te
 	}
 }
 
+// The places of one kind share one walk, which reads a type at each place whose answer
+// the others do not give.
+func TestOneWalkAnswersForEveryPlaceOfAKind(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-one-walk.txtar"
+	found := analysisOf(t, archive, Options{})
+
+	filled := make(map[string]bool)
+	symbols := found.inventory(t)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID })
+		if at >= 0 && one.Confidence != vocab.Possible {
+			filled[symbols[at].Ref] = true
+		}
+	}
+	for _, field := range []string{"row.Value", "cell.Value"} {
+		if !filled["go://example.com/onewalk#"+field] {
+			t.Errorf("EncodingReflectionDetector(%s) does not keep %s, which one call fills for the read of the other", archive, field)
+		}
+	}
+	if got := membersOf(retainedRefs(t, found, vocab.EncodingReflection), "unrelated"); len(got) > 0 {
+		t.Errorf("EncodingReflectionDetector(%s) retained %v, want nothing of a type the encoded field cannot hold", archive, got)
+	}
+	if got := membersOf(retainedRefs(t, found, vocab.EncodingReflection), "sealed"); slices.Contains(got, "go://example.com/onewalk#sealed.Value") {
+		t.Errorf("EncodingReflectionDetector(%s) retained %v, want no field of a type each encoder calls the method of", archive, got)
+	}
+	sites := evidenceSites(t, found, vocab.EncodingReflection)
+	for field, line := range map[string]string{"#opened.Value": "main_test.go:10", "/kinds#Nested.Value": "main_test.go:11"} {
+		if got := sites["go://example.com/onewalk"+field]; !slices.Equal(slices.Compact(got), []string{line}) {
+			t.Errorf("EncodingReflectionDetector(%s) retained %s at %v, want it at the test's store %s", archive, field, got, line)
+		}
+	}
+}
+
 // A value goes with the container that is the receiver of a method, however the program
 // names the method.
 func TestTheStoresFollowAValueInTheReceiverOfAMethod(t *testing.T) {

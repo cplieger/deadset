@@ -226,6 +226,9 @@ func (c *Core) Clone() *Core {
 	out.strs, out.rootsCap = maps.Clone(c.strs), maps.Clone(c.rootsCap)
 	out.str, out.frags, out.nodes, out.caps, out.deps, out.spans = slices.Clone(c.str), cloneFrags(c.frags), slices.Clone(c.nodes), slices.Clone(c.caps), slices.Clone(c.deps), slices.Clone(c.spans)
 	out.ends, out.edges, out.roots, out.cands = slices.Clone(c.ends), slices.Clone(c.edges), slices.Clone(c.roots), slices.Clone(c.cands)
+	for i := range out.edges {
+		out.edges[i].with = slices.Clone(c.edges[i].with)
+	}
 	out.details, out.conds, out.questions, out.unread = slices.Clone(c.details), slices.Clone(c.conds), slices.Clone(c.questions), slices.Clone(c.unread)
 	out.marks, out.notes, out.ints, out.coverage = slices.Clone(c.marks), slices.Clone(c.notes), slices.Clone(c.ints), slices.Clone(c.coverage)
 	out.entries, out.userRoots, out.records = slices.Clone(c.entries), slices.Clone(c.userRoots), slices.Clone(c.records)

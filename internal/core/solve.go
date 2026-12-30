@@ -60,6 +60,11 @@ type Result struct {
 	exposed  []bool
 	csrTo    []int
 	csrOff   []int
+	// with is, per edge that waits on further declarations, the nodes that
+	// stand for each, and waiting is, per node among them, the adjacency
+	// entries of those edges.
+	with    map[int][][]int
+	waiting map[int][]int
 	// keptOwner marks each owner that holds a fact, or has a member that
 	// does, in the marked view; built on first use.
 	keptOwner []bool
@@ -113,13 +118,16 @@ func (r *Result) index() {
 	}
 }
 
-// linkEdges resolves every front-end edge's ends into adjacency pairs, and
-// keeps each together edge apart: it propagates nothing.
+// linkEdges resolves every front-end edge's ends into adjacency pairs.
 func (r *Result) linkEdges(pairs *[][3]int) {
+	r.with = map[int][][]int{}
 	for i := range r.c.edges {
 		e := &r.c.edges[i]
 		if e.synthetic {
 			continue
+		}
+		for _, end := range e.with {
+			r.with[i] = append(r.with[i], r.resolve(end))
 		}
 		froms, tos := r.resolve(e.from), r.resolve(e.to)
 		if !slices.ContainsFunc(froms, r.Test) {
@@ -127,14 +135,19 @@ func (r *Result) linkEdges(pairs *[][3]int) {
 		}
 		for _, f := range froms {
 			for _, t := range tos {
-				if e.kind == graph.EdgeTogether {
-					r.together = append(r.together, [2]int{f, t})
-				} else {
-					*pairs = append(*pairs, [3]int{f, t, i})
-				}
+				r.link(pairs, f, t, i)
 			}
 		}
 	}
+}
+
+// link adds edge i between two nodes, a together edge apart: it propagates nothing.
+func (r *Result) link(pairs *[][3]int, from, to, i int) {
+	if r.c.edges[i].kind == graph.EdgeTogether {
+		r.together = append(r.together, [2]int{from, to})
+		return
+	}
+	*pairs = append(*pairs, [3]int{from, to, i})
 }
 
 // order sorts the fragments by key and renumbers every node and candidate so
@@ -200,6 +213,9 @@ func (c *Core) renumbering(nodeAt, candAt []int) (nodeOf, candOf func(int) int) 
 func (c *Core) renumber(nodeOf, candOf func(int) int) {
 	for i := range c.edges {
 		c.edges[i].from, c.edges[i].to = nodeOf(c.edges[i].from), nodeOf(c.edges[i].to)
+		for j := range c.edges[i].with {
+			c.edges[i].with[j] = nodeOf(c.edges[i].with[j])
+		}
 	}
 	for i := range c.roots {
 		c.roots[i].node = nodeOf(c.roots[i].node)
@@ -338,8 +354,9 @@ func (r *Result) refNodes(pairs *[][3]int) {
 
 // csr builds the adjacency from the (from, to, attribute) pairs, each
 // source's entries ordered by target, then by the edge's tier, reason, use,
-// kind, the facts it waits on, fires on and gives, and its discards, so a
-// predecessor never depends on the order a front end sent its edges in.
+// kind, the facts and declarations it waits on, the facts it fires on and
+// gives, and its discards, so a predecessor never depends on the order a front
+// end sent its edges in.
 func (r *Result) csr(pairs [][3]int) {
 	c := r.c
 	slices.SortStableFunc(pairs, func(a, b [3]int) int {
@@ -347,7 +364,8 @@ func (r *Result) csr(pairs [][3]int) {
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(ea.tier, eb.tier),
 			compareStr(c.str[ea.reason], c.str[eb.reason]), cmp.Compare(ea.use, eb.use), cmp.Compare(ea.kind, eb.kind),
 			cmp.Compare(ea.when, eb.when), cmp.Compare(ea.fires, eb.fires), cmp.Compare(ea.gives, eb.gives),
-			slices.Compare(ea.discards, eb.discards), cmp.Compare(ea.role, eb.role))
+			slices.Compare(ea.discards, eb.discards), cmp.Compare(ea.role, eb.role),
+			slices.CompareFunc(r.with[a[2]], r.with[b[2]], slices.Compare))
 	})
 	n := r.n()
 	r.csrOff = make([]int, n+1)
@@ -363,6 +381,14 @@ func (r *Result) csr(pairs [][3]int) {
 		at := fill[p[0]]
 		r.csrTo[at], r.csrAttr[at] = p[1], p[2]
 		fill[p[0]]++
+	}
+	r.waiting = map[int][]int{}
+	for i, attr := range r.csrAttr {
+		for _, nodes := range r.with[attr] {
+			for _, n := range nodes {
+				r.waiting[n] = append(r.waiting[n], i)
+			}
+		}
 	}
 }
 
@@ -391,21 +417,38 @@ func (r *Result) addSeed(n int, gives factSet, tier uint8, reason int, kind uint
 // seedReach seeds what a hypothetical root's node references: an outside
 // caller of the published API reaches and uses what it reaches, as
 // production code would, though the node itself holds no fact. Its links to the other nodes
-// of its own ref are not followed, so they do not hand the node a fact back.
+// of its own ref are not followed, so they do not hand the node a fact back, and an edge
+// that waits on a declaration outside the published API is the pass's to fire
+// ([worklist.wake]).
 func (r *Result) seedReach(rt root, index int) {
-	reached := factSet(1 << factReached)
 	for k := r.csrOff[rt.node]; k < r.csrOff[rt.node+1]; k++ {
 		e := &r.c.edges[r.csrAttr[k]]
-		if e.synthetic || !callerFires(e) {
+		if e.synthetic || !callerFires(e) || !r.published(k) {
 			continue
 		}
-		give := e.gives
-		if give == 0 {
-			give = reached
-		}
-		r.addSeed(r.csrTo[k], give, max(e.tier, rt.tier), rt.reason, seedRoot, index)
+		r.addSeed(r.csrTo[k], e.givenByCaller(), max(e.tier, rt.tier), rt.reason, seedRoot, index)
 		r.seeds[len(r.seeds)-1].via = k
 	}
+}
+
+// givenByCaller is what an edge gives from a node an outside caller of the published
+// API reaches.
+func (e *edge) givenByCaller() factSet {
+	if e.gives == 0 {
+		return 1 << factReached
+	}
+	return e.gives
+}
+
+// published reports whether every declaration entry i's edge waits on beside its source
+// is published API.
+func (r *Result) published(i int) bool {
+	for _, nodes := range r.with[r.csrAttr[i]] {
+		if !slices.ContainsFunc(nodes, func(n int) bool { return r.exposed[n] }) {
+			return false
+		}
+	}
+	return true
 }
 
 // seedRoots seeds every root: an observed one gives its facts, a

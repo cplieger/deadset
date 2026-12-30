@@ -205,12 +205,10 @@ func (r *Result) testUsedNext(i int) []int {
 	if i >= r.nreal {
 		return nil
 	}
-	if r.declaration(i) {
-		return r.csrTo[r.csrOff[i]:r.csrOff[i+1]]
-	}
+	declares := r.declaration(i)
 	var out []int
 	for k := r.csrOff[i]; k < r.csrOff[i+1]; k++ {
-		if e := &r.c.edges[r.csrAttr[k]]; !e.synthetic && e.use != "" {
+		if e := &r.c.edges[r.csrAttr[k]]; (declares || !e.synthetic && e.use != "") && !r.closed(i, k) {
 			out = append(out, r.csrTo[k])
 		}
 	}
