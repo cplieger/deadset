@@ -4,7 +4,7 @@ package vocab
 
 // The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
-	ContractVersion = "8.12.0"
+	ContractVersion = "8.13.0"
 	SchemaVersion   = "11.0.0"
 	Prefix          = "DS"
 )
