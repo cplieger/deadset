@@ -14,7 +14,6 @@ import (
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 	"github.com/cplieger/deadset/v2/internal/vocab"
 )
 
@@ -231,6 +230,8 @@ func EncodingReflectionDetector(in *Program) ([]Exemption, error) {
 		assert:       in.assert,
 		satisfying:   make(map[satisfactionKey]map[string]bool),
 		methodIDs:    make(map[*types.Named]map[string]bool),
+		closures:     make(map[*types.Package]*importClosure),
+		reached:      make(map[walkKey][]reachedType),
 		decoded:      make(map[token.Position][]evidence),
 		typeArgs:     in.Facts.Instantiations(),
 		reflectWalks: make(map[*ast.FuncDecl]*reflectWalk),
@@ -264,13 +265,8 @@ type encodingFlow struct {
 	templates *templateOrigins // which templates an execution's receiver holds
 	readings  *facts.Readings
 
-	// The tables [encodingFlow.index] fills from every arrival before any is
-	// retained: the import closure of each outside package an arrival reaches, by
-	// path, and what a walk of each type an arrival carries reads.
-	closures    map[*types.Package]*importClosure
-	walked      map[walkKey][]*types.Named
-	testStores  map[types.Type]token.Pos // [encodingFlow.testStore]'s answers
-	selfEncoded map[selfEncodingKey]selfEncodedTypes
+	closures map[*types.Package]*importClosure // the import closure of each outside package read
+	reached  map[walkKey][]reachedType         // [encodingFlow.membersReached]'s answers
 
 	satisfying map[satisfactionKey]map[string]bool // the method ids retained
 	methodIDs  map[*types.Named]map[string]bool    // [declaredMethodIDs], by type
@@ -314,8 +310,6 @@ func (f *encodingFlow) solve() error {
 	for i := range arrivals {
 		arrivals[i].types = f.bound(arrivals[i].types)
 	}
-	arrivals = append(arrivals, f.byTests(arrivals)...)
-	f.index(arrivals)
 	if err := f.retainAll(arrivals); err != nil {
 		return err
 	}
@@ -343,117 +337,6 @@ func (f *encodingFlow) bound(carried []types.Type) []types.Type {
 		if t != nil {
 			found = append(append(found, t), f.typeArgs.Bindings(t)...)
 		}
-	}
-	return found
-}
-
-// index fills the flow's tables from every arrival: the import closure of each
-// outside package one reaches, the types a walk of each type one carries reads, and
-// for an arrival read by standard encoders, the types that walk reads and enters,
-// which is read from the first.
-func (f *encodingFlow) index(arrivals []arrival) {
-	f.closures = make(map[*types.Package]*importClosure)
-	f.selfEncoded = make(map[selfEncodingKey]selfEncodedTypes)
-	for i := range arrivals {
-		for _, pkg := range arrivals[i].d.reach.outside {
-			f.closure(pkg)
-		}
-		for _, t := range arrivals[i].types {
-			f.walk(t, f.kept.in.testCode(arrivals[i].at))
-		}
-	}
-	for i := range arrivals {
-		f.indexSelfEncoded(&arrivals[i])
-	}
-}
-
-// indexSelfEncoded fills [encodingFlow.selfEncoded] for one arrival read by standard
-// encoders.
-func (f *encodingFlow) indexSelfEncoded(a *arrival) {
-	directions := a.d.reach.encoders
-	if directions == 0 {
-		return
-	}
-	tests := f.kept.in.testCode(a.at)
-	for _, t := range a.types {
-		key := selfEncodingKey{t: t, tests: tests, directions: directions}
-		if _, known := f.selfEncoded[key]; !known {
-			f.selfEncoded[key] = f.selfEncodedReach(key)
-		}
-	}
-}
-
-// walkKey is one walk of a type an arrival carries, with tests one that reads what test
-// code stores in a field too.
-type walkKey struct {
-	t     types.Type
-	tests bool
-}
-
-// walk is [encodingFlow.encoderReach], read once.
-func (f *encodingFlow) walk(t types.Type, tests bool) []*types.Named {
-	key := walkKey{t: t, tests: tests}
-	found, known := f.walked[key]
-	if !known {
-		found = f.encoderReach(t, tests)
-		f.walked[key] = found
-	}
-	return found
-}
-
-// byTests is each arrival of the program's own code once more at a store of test code,
-// for each type it carries that reaches another type only by what tests store in a field.
-func (f *encodingFlow) byTests(arrivals []arrival) []arrival {
-	f.walked, f.testStores = make(map[walkKey][]*types.Named), make(map[types.Type]token.Pos)
-	var found []arrival
-	for i := range arrivals {
-		a := &arrivals[i]
-		if f.kept.in.testCode(a.at) {
-			continue
-		}
-		for _, t := range a.types {
-			if at := f.testStore(t); at.IsValid() {
-				found = append(found, arrival{d: a.d, at: at, types: []types.Type{t}})
-			}
-		}
-	}
-	return found
-}
-
-// testStore is the first store of test code in a field a walk of t reads that leads the
-// walk to another type, and no place where none does.
-func (f *encodingFlow) testStore(t types.Type) token.Pos {
-	at, known := f.testStores[t]
-	if known {
-		return at
-	}
-	if all := f.walk(t, true); len(all) > len(f.walk(t, false)) {
-		at = f.firstTestStore(append([]types.Type{t}, underlying(all)...))
-	}
-	f.testStores[t] = at
-	return at
-}
-
-// firstTestStore is [storedTypes.storedInTests] for the first field that has one, of the
-// structs a list of types is composed of.
-func (f *encodingFlow) firstTestStore(composed []types.Type) token.Pos {
-	for _, one := range composed {
-		_, structs := typesReached(one)
-		for _, st := range structs {
-			for field := range st.Fields() {
-				if at := f.graph.stored.storedInTests(field); at.IsValid() {
-					return at
-				}
-			}
-		}
-	}
-	return token.NoPos
-}
-
-func underlying(named []*types.Named) []types.Type {
-	found := make([]types.Type, len(named))
-	for i, one := range named {
-		found[i] = one.Underlying()
 	}
 	return found
 }
@@ -531,34 +414,16 @@ type destination struct {
 	pointers bool
 }
 
-// calledResults is reached with every type the result of a method the destination
-// calls on a reached type reaches, until no type joins.
-func (f *encodingFlow) calledResults(reached []*types.Named, d *destination, tests bool) []*types.Named {
-	seen := make(map[*types.Named]bool, len(reached))
-	for _, named := range reached {
-		seen[named] = true
-	}
-	for i := 0; i < len(reached); i++ {
-		for _, next := range f.resultsCalled(reached[i], d, tests) {
-			if !seen[next] {
-				seen[next] = true
-				reached = append(reached, next)
-			}
-		}
-	}
-	return reached
-}
-
-// resultsCalled is every type the results reach of the methods of one type the
-// destination calls.
-func (f *encodingFlow) resultsCalled(named *types.Named, d *destination, tests bool) []*types.Named {
-	var found []*types.Named
+// resultsCalled is every type the results of the methods of one type the destination calls
+// are composed of.
+func (f *encodingFlow) resultsCalled(named *types.Named, d *destination, tests bool) []reachedType {
+	var found []reachedType
 	for m := range named.Origin().Methods() {
 		if !m.Exported() || (d.named != nil && !d.named[m.Name()]) {
 			continue
 		}
 		for result := range m.Signature().Results().Variables() {
-			found = append(found, f.encoderReach(result.Type(), tests)...)
+			found = append(found, f.encodedTypes(result.Type(), tests)...)
 		}
 	}
 	return found
@@ -1037,19 +902,6 @@ func (f *encodingFlow) returnedValues(info *types.Info, fn *types.Func, ret *ast
 	}
 }
 
-// retainAll retains what every arrival reaches ([retention.each]).
-func (f *encodingFlow) retainAll(arrivals []arrival) error {
-	readings := make([]reading, len(arrivals))
-	for i := range arrivals {
-		a, tests := &arrivals[i], f.kept.in.testCode(arrivals[i].at)
-		readings[i] = reading{at: a.at, types: a.types, keep: func(t types.Type, site *evidence) { f.retain(walkKey{t: t, tests: tests}, site, &a.d) }}
-		if a.d.named == nil {
-			readings[i].kind = a.d.key()
-		}
-	}
-	return f.kept.each(readings)
-}
-
 // key is what one destination reads and how it is named, the names of a template aside.
 func (d *destination) key() string {
 	read := d.reach
@@ -1065,36 +917,11 @@ func (d *destination) key() string {
 	return key.String()
 }
 
-// retain records what every defined type a destination walking one type reads keeps,
-// and the fields of each struct type with no name the type is composed of, which are
-// symbols of the type that holds it.
-func (f *encodingFlow) retain(one walkKey, site *evidence, d *destination) {
-	reached, encoded := f.walked[one], map[string]bool(nil)
-	if d.reach.encoders != 0 {
-		held := f.selfEncoded[selfEncodingKey{walkKey: one, directions: d.reach.encoders}]
-		reached, encoded = held.found, held.encoded
-	}
-	if d.reach.storesOnly() {
-		reached = concreteTypes(namedTypesReached(one.t))
-	} else {
-		_, unnamed := typesReached(one.t)
-		for _, st := range unnamed {
-			f.fields(st, site, d)
-		}
-	}
-	if d.reach.results {
-		reached = f.calledResults(slices.Clone(reached), d, one.tests)
-	}
-	for _, named := range reached {
-		f.members(named, site, d, encoded[resolve.Spell(named, nil)])
-	}
-}
-
 // members records what one destination reads of one defined type: the methods it
 // resolves by name, the methods an outside package can name, and, where it reads
 // fields and the type does not encode itself, the exported fields and every field
 // carrying a tag, because a tagged field is named by its tag and not by its visibility.
-func (f *encodingFlow) members(named *types.Named, site *evidence, d *destination, encodesItself bool) {
+func (f *encodingFlow) members(named *types.Named, site *evidence, d *destination, met *meeting) {
 	origin := named.Origin()
 	every, satisfying := f.outsideMethods(named, d.reach)
 	for m := range origin.Methods() {
@@ -1104,13 +931,16 @@ func (f *encodingFlow) members(named *types.Named, site *evidence, d *destinatio
 		}
 	}
 	st, isStruct := origin.Underlying().(*types.Struct)
-	switch {
-	case !isStruct:
-	case encodesItself:
-		f.keepPromoting(origin, site, d)
-	default:
-		f.fields(st, site, d)
+	if !isStruct {
+		return
 	}
+	if itself := encodesItself(met, d.reach.encoders); itself || met != nil && met.addressable && encodesItself(&meeting{named: met.named}, d.reach.encoders) {
+		f.keepPromoting(origin, site, d)
+		if itself {
+			return
+		}
+	}
+	f.fields(st, site, d)
 }
 
 // fields records the fields of one struct a destination reads, and those of each
@@ -1458,67 +1288,81 @@ func typesReached(t types.Type) ([]*types.Named, []*types.Struct) {
 	return found, structs
 }
 
-// encoderReach returns every defined type an encoder walking a value of t reads:
-// the types the value is composed of, then the types the members of each of those
-// are composed of, until no further type joins. A type reached by several paths
-// joins once, and a generic type instantiated twice joins once per instantiation,
-// because the members of the two carry different types.
-func (f *encodingFlow) encoderReach(t types.Type, tests bool) []*types.Named {
-	found := f.encodedTypes(t, tests)
-	seen := make(map[string]bool, len(found))
-	for _, named := range found {
-		seen[resolve.Spell(named, nil)] = true
-	}
-	for at := 0; at < len(found); at++ {
-		for _, next := range f.membersReached(found[at], tests) {
-			key := resolve.Spell(next, nil)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			found = append(found, next)
-		}
-	}
-	return found
-}
-
 // membersReached returns the defined types the members of one reached type are
 // composed of: the types of its fields, an embedded field among them, or the
 // elements of what it is built from where it is no struct ([encodingFlow.encodedTypes]).
-func (f *encodingFlow) membersReached(named *types.Named, tests bool) []*types.Named {
-	return concreteTypes(f.encodedTypes(named.Underlying(), tests))
+func (f *encodingFlow) membersReached(named *types.Named, tests bool) []reachedType {
+	key := walkKey{t: named, tests: tests}
+	found, known := f.reached[key]
+	if !known {
+		found = slices.DeleteFunc(f.encodedTypes(named.Underlying(), tests), func(one reachedType) bool { return types.IsInterface(one.named) })
+		f.reached[key] = found
+	}
+	return found
 }
 
 // encodedTypes returns the defined types a value of t is composed of, and the ones
 // the fields of each struct type with no name it is composed of reach, because an
 // encoder walks those fields as it walks a defined struct's. A field that is, or
 // holds as its element or map value, an interface reaches the types the program
-// stores in it ([storedTypes]), with tests what its tests store there too.
-func (f *encodingFlow) encodedTypes(t types.Type, tests bool) []*types.Named {
-	found, structs := typesReached(t)
-	seen := make(map[*types.Struct]bool, len(structs))
-	join := func(reached types.Type) {
-		named, inner := typesReached(reached)
-		found = append(found, concreteTypes(named)...)
-		structs = append(structs, inner...)
-	}
-	for len(structs) > 0 {
-		st := structs[len(structs)-1]
-		structs = structs[:len(structs)-1]
-		if seen[st] {
+// stores in it ([storedTypes]), with tests what its tests store there too, each with
+// where they do.
+func (f *encodingFlow) encodedTypes(t types.Type, tests bool) []reachedType {
+	var c composition
+	c.add(t, token.NoPos)
+	for seen := make(map[*types.Struct]bool); len(c.structs) > 0; {
+		one := c.structs[len(c.structs)-1]
+		c.structs = c.structs[:len(c.structs)-1]
+		if seen[one.st] {
 			continue
 		}
-		seen[st] = true
-		for field := range st.Fields() {
-			for _, stored := range f.graph.stored.of(field, tests) {
-				join(stored)
-			}
-			if !types.IsInterface(field.Type()) {
-				join(field.Type())
+		seen[one.st] = true
+		for field := range one.st.Fields() {
+			c.addField(f.graph.stored, field, one.at, tests)
+		}
+	}
+	return c.found
+}
+
+// composition is what one value is composed of: each defined type, and each struct type
+// with no name whose fields are still to be read.
+type composition struct {
+	found   []reachedType
+	structs []storedStruct
+}
+
+type storedStruct struct {
+	st *types.Struct
+	at token.Pos
+}
+
+func (c *composition) add(t types.Type, at token.Pos) {
+	named, structs := typesReached(t)
+	for _, one := range named {
+		c.found = append(c.found, reachedType{named: one, at: at})
+	}
+	for _, st := range structs {
+		c.structs = append(c.structs, storedStruct{st: st, at: at})
+	}
+}
+
+// addField adds the type of one field, where that is no interface, and each type the
+// stores put in it, with tests what test code alone puts there, at its store. The value
+// the field is of stands at at.
+func (c *composition) addField(stored *storedTypes, field *types.Var, at token.Pos, tests bool) {
+	for _, t := range stored.of(field, false) {
+		c.add(t, at)
+	}
+	if tests {
+		for _, only := range stored.storedInTests(field) {
+			for _, t := range only.types {
+				c.add(t, only.at)
 			}
 		}
 	}
-	return found
+	if !types.IsInterface(field.Type()) {
+		c.add(field.Type(), at)
+	}
 }
 
 // concreteTypes keeps the defined types whose values carry members of their own,

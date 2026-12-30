@@ -569,16 +569,12 @@ func (s *storedTypes) of(field *types.Var, tests bool) []types.Type {
 	return s.fit(storeNode{at: s.sites.of(field), param: placeNode}, field.Type(), tests)
 }
 
-// storedInTests is the first place test code stores a type in one field that the
-// program's own code never does, and no place where it stores none.
-func (s *storedTypes) storedInTests(field *types.Var) token.Pos {
+// storedInTests is each type only test code stores in one field, with where it does.
+func (s *storedTypes) storedInTests(field *types.Var) []testValue {
 	if s == nil || !holdsInterface(field.Type()) {
-		return token.NoPos
+		return nil
 	}
-	for _, one := range s.onlyInTests(storeNode{at: s.sites.of(field), param: placeNode}) {
-		return one.at
-	}
-	return token.NoPos
+	return s.onlyInTests(storeNode{at: s.sites.of(field), param: placeNode})
 }
 
 // carried is the types the program stores in the value one call passes: the ones its
