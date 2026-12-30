@@ -19,8 +19,8 @@ import (
 // program's functions only, so they name nothing of a reading.
 type decoders struct {
 	flow     *encodingFlow
-	answered map[*types.Func]map[int]reach
-	pending  map[*types.Func]bool
+	answered map[parameter]decodedParameter
+	reads    map[parameter]bool              // [decoders.readsFields]
 	declared map[*types.Func]programFunction // the program's own
 
 	// decoding is whether a package reaches an encoding package ([decoders.decodes]),
@@ -34,12 +34,25 @@ type decoders struct {
 	functions map[string]programFunction
 }
 
+// parameter is one parameter of a function, the origin's where it is generic.
+type parameter struct {
+	fn *types.Func
+	at int
+}
+
+// decodedParameter is whether a function only decodes into one parameter, and what the
+// decoding entry points it reaches retain.
+type decodedParameter struct {
+	reach   reach
+	decodes bool
+}
+
 // newDecoders starts the answer over one configuration.
 func newDecoders(f *encodingFlow) *decoders {
 	d := &decoders{
 		flow:     f,
-		answered: make(map[*types.Func]map[int]reach),
-		pending:  make(map[*types.Func]bool),
+		answered: make(map[parameter]decodedParameter),
+		reads:    make(map[parameter]bool),
 		declared: make(map[*types.Func]programFunction),
 		decoding: make(map[*types.Package]bool),
 		settled:  make(map[*types.Package]bool),
@@ -53,26 +66,20 @@ func newDecoders(f *encodingFlow) *decoders {
 // at reports whether the parameter at one position of fn only decodes, and what the
 // decoding entry points it reaches retain.
 func (d *decoders) at(fn *types.Func, param int) (reach, bool) {
-	key := fn.Origin()
-	if _, own := d.declared[key]; !own {
+	key := parameter{fn: fn.Origin(), at: param}
+	if _, own := d.declared[key.fn]; !own {
 		if fn.Pkg() == nil || !d.decodes(fn.Pkg()) {
 			return reach{}, false
 		}
 		d.settle(fn.Pkg())
 	}
-	if held, known := d.answered[key]; known {
-		r, decodes := held[param]
-		return r, decodes
+	held, known := d.answered[key]
+	if !known {
+		d.answered[key] = decodedParameter{} // where calls lead back here, they decode nothing
+		held = d.compute(key)
+		d.answered[key] = held
 	}
-	if d.pending[key] {
-		return reach{}, false
-	}
-	d.pending[key] = true
-	held := d.compute(fn)
-	delete(d.pending, key)
-	d.answered[key] = held
-	r, decodes := held[param]
-	return r, decodes
+	return held.reach, held.decodes
 }
 
 // decodes reports whether a package is, or imports directly or through others, one whose
@@ -86,8 +93,9 @@ func (d *decoders) decodes(pkg *types.Package) bool {
 	return held
 }
 
-// settle answers every function of a package outside the program, after the ones of the
-// packages it imports, so that each package is read once and only one at a time is held.
+// settle answers every question about the functions of a package outside the program,
+// after the ones of the packages it imports, so that each package is read once and only
+// one at a time is held.
 func (d *decoders) settle(pkg *types.Package) {
 	if d.settled[pkg] {
 		return
@@ -101,11 +109,11 @@ func (d *decoders) settle(pkg *types.Package) {
 	for _, name := range pkg.Scope().Names() {
 		switch obj := pkg.Scope().Lookup(name).(type) {
 		case *types.Func:
-			d.at(obj, 0)
+			d.answer(obj)
 		case *types.TypeName:
 			if named, isNamed := obj.Type().(*types.Named); isNamed {
 				for m := range named.Methods() {
-					d.at(m, 0)
+					d.answer(m)
 				}
 			}
 		}
@@ -113,27 +121,39 @@ func (d *decoders) settle(pkg *types.Package) {
 	d.last, d.functions = nil, nil
 }
 
-// compute answers every parameter of one function.
-func (d *decoders) compute(fn *types.Func) map[int]reach {
-	decl, info := d.body(fn)
-	if decl == nil || decl.Body == nil || info == nil {
-		return nil
-	}
-	defined, ok := info.Defs[decl.Name].(*types.Func)
-	if !ok {
-		return nil
-	}
-	sig := defined.Signature()
-	if sig.Params().Len() != fn.Signature().Params().Len() {
-		return nil
-	}
-	held := make(map[int]reach)
-	for i := range sig.Params().Len() {
-		if r, decodes := d.decodesInto(fn.Pkg(), info, decl.Body, sig.Params().At(i)); decodes {
-			held[i] = r
+// answer answers both questions about each parameter of one function: whether it only
+// decodes, and, where its name says that it fills it, whether it reads its fields too.
+func (d *decoders) answer(fn *types.Func) {
+	for i := range fn.Signature().Params().Len() {
+		d.at(fn, i)
+		if d.flow.fillsByName(fn, i) {
+			d.readsFields(fn, i)
 		}
 	}
-	return held
+}
+
+// compute answers one parameter.
+func (d *decoders) compute(key parameter) decodedParameter {
+	info, body, param := d.parameterOf(key)
+	if param == nil {
+		return decodedParameter{}
+	}
+	r, decodes := d.decodesInto(key.fn.Pkg(), info, body.Body, param)
+	return decodedParameter{reach: r, decodes: decodes}
+}
+
+// parameterOf is the declaration of a function with the parameter as its source declares
+// it, and nil where the analysis cannot read a body.
+func (d *decoders) parameterOf(key parameter) (*types.Info, *ast.FuncDecl, *types.Var) {
+	decl, info := d.body(key.fn)
+	if decl == nil || decl.Body == nil || info == nil {
+		return nil, nil, nil
+	}
+	defined, ok := info.Defs[decl.Name].(*types.Func)
+	if !ok || key.at >= defined.Signature().Params().Len() {
+		return nil, nil, nil
+	}
+	return info, decl, defined.Signature().Params().At(key.at)
 }
 
 // decodesInto reports whether every use of one parameter in a body of home is an
@@ -232,27 +252,29 @@ func decodingOnly(r reach) bool {
 // function the analysis does not know. A body the analysis cannot read hands it to
 // none.
 func (d *decoders) readsFields(fn *types.Func, at int) bool {
-	decl, info := d.body(fn)
-	if decl == nil || decl.Body == nil || info == nil {
-		return false
+	key := parameter{fn: fn.Origin(), at: at}
+	if _, own := d.declared[key.fn]; !own && fn.Pkg() != nil {
+		d.settle(fn.Pkg())
 	}
-	defined, ok := info.Defs[decl.Name].(*types.Func)
-	if !ok || at >= defined.Signature().Params().Len() {
-		return false
+	if reads, known := d.reads[key]; known {
+		return reads
 	}
-	param := defined.Signature().Params().At(at)
 	reads := false
-	ast.Inspect(decl.Body, func(n ast.Node) bool {
-		call, isCall := n.(*ast.CallExpr)
-		if reads || !isCall {
+	info, decl, param := d.parameterOf(key)
+	if param != nil {
+		ast.Inspect(decl.Body, func(n ast.Node) bool {
+			call, isCall := n.(*ast.CallExpr)
+			if reads || !isCall {
+				return !reads
+			}
+			if !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return usedParameter(info, arg) == param }) {
+				return true
+			}
+			reads = d.callReadsFields(info, decl, call)
 			return !reads
-		}
-		if !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return usedParameter(info, arg) == param }) {
-			return true
-		}
-		reads = d.callReadsFields(info, decl, call)
-		return !reads
-	})
+		})
+	}
+	d.reads[key] = reads
 	return reads
 }
 

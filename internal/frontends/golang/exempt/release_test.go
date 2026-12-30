@@ -155,8 +155,8 @@ func TestDecoderAnswersNameNoReading(t *testing.T) {
 		t.Fatalf("Setup: %d readings, %d parameters asked, %d answers", len(readings), asked, len(d.answered))
 	}
 	ofReadings := 0
-	for fn := range d.answered {
-		if _, held := loaded[fn.Pkg()]; fn.Pkg() != nil && !held {
+	for key := range d.answered {
+		if _, held := loaded[key.fn.Pkg()]; key.fn.Pkg() != nil && !held {
 			ofReadings++
 		}
 	}
