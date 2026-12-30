@@ -95,6 +95,10 @@ type reach struct {
 	// emits the fields and may call their IsZero methods ([encodingFlow.keepZeroMethod]).
 	// emits is set with it.
 	opaque bool
+
+	// prints is whether the destination may print the value, which reads every field,
+	// exported or not: one that nothing else reads is kept at the class possible.
+	prints bool
 }
 
 // tagKeys is a set of the struct tag keys an encoder names a field by.
@@ -157,6 +161,7 @@ func (r reach) union(other reach) reach {
 		layout:  r.layout || other.layout,
 		emits:   r.emits || other.emits,
 		opaque:  r.opaque || other.opaque,
+		prints:  r.prints || other.prints,
 	}
 	joined.keys, joined.encoders = r.joinReaders(other)
 	joined.outside = joinPackages(r.outside, other.outside)
@@ -206,7 +211,7 @@ func (r reach) covers(other reach) bool {
 		len(widened.contained) == len(r.contained) && widened.keys == r.keys && widened.xmlName == r.xmlName &&
 		widened.holders == r.holders && widened.encoders == r.encoders && widened.fills == r.fills &&
 		widened.results == r.results && widened.strict == r.strict && widened.layout == r.layout &&
-		widened.emits == r.emits && widened.opaque == r.opaque
+		widened.emits == r.emits && widened.opaque == r.opaque && widened.prints == r.prints
 }
 
 // storesOnly reports whether every destination of this reach is a standard
@@ -399,6 +404,7 @@ func (f *encodingFlow) fillsByName(fn *types.Func, at int) bool {
 // reads.
 func (r reach) filling() reach {
 	r.fields, r.fills, r.encoders, r.emits, r.opaque = r.strict || r.layout, true, 0, false, false
+	r.prints = false
 	if !r.strict {
 		r.keys = 0
 	}
@@ -881,7 +887,7 @@ func (f *encodingFlow) returnDestination(decl ast.Decl, fn *types.Func) (destina
 		detail: "returned through " + answered.FullName(),
 		reach: reach{
 			methods: reachEncoding | reachDecoding, fields: true, outside: []*types.Package{answered.Pkg()},
-			emits: true, opaque: true,
+			emits: true, opaque: true, prints: true,
 		},
 	}, true
 }
@@ -992,15 +998,15 @@ func (f *encodingFlow) keepEmbedding(named *types.Named, st *types.Struct, reads
 	}
 }
 
-// maybePrinted records, at the class possible, a field no encoder reads of a value that
-// goes to a callee outside the program, and reports whether it does: one that is no
-// encoder known by its keys may print the value, which reads every field.
-func (f *encodingFlow) maybePrinted(field *types.Var, site *evidence, d *destination) bool {
-	printed := d.reach.opaque && d.reach.keys == 0
-	if printed {
+// readsBelow reports whether the destination reads what one field holds: it visits the
+// field, or it may print the value, which reads every field. One it reads by printing
+// alone it keeps at the class possible.
+func (f *encodingFlow) readsBelow(field *types.Var, visited bool, site *evidence, d *destination) bool {
+	if d.reach.prints && (!visited || !d.reach.fields) {
 		f.filled.record(field, site, d.detail)
+		return true
 	}
-	return printed
+	return visited
 }
 
 // fields records the fields of one struct a destination reads, and those of each
@@ -1027,7 +1033,7 @@ func (f *encodingFlow) fields(st *types.Struct, site *evidence, d *destination) 
 		case f.readsAny(field, visited, d):
 			f.unwritten = append(f.unwritten, unwritten)
 		}
-		if !visited && !f.maybePrinted(field, site, d) {
+		if !f.readsBelow(field, visited, site, d) {
 			continue
 		}
 		f.keepZeroMethod(field.Type(), st.Tag(i), site, d)
@@ -1186,6 +1192,7 @@ func (f *encodingFlow) dynamicReach() reach {
 		layout:  slices.ContainsFunc(outside, func(pkg *types.Package) bool { return positionalCodecs[pkg.Path()] }),
 		emits:   true,
 		opaque:  true,
+		prints:  true,
 	}
 }
 

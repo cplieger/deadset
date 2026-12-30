@@ -163,8 +163,10 @@ func (f *encodingFlow) readInstances(info *types.Info) {
 		if a, reaches := f.typeArgumentArrival(info, id); reaches {
 			f.graph.typeArgs = append(f.graph.typeArgs, a)
 		}
-		if a, encodes := f.encodedOutside(info, id); encodes {
-			f.graph.typeArgs = append(f.graph.typeArgs, a)
+		for _, by := range []func(*types.Package) (reach, bool){f.encodedBy, f.printedBy} {
+			if a, taken := f.encodedOutside(info, id, by); taken {
+				f.graph.typeArgs = append(f.graph.typeArgs, a)
+			}
 		}
 	}
 }
@@ -209,10 +211,8 @@ func (r *declarationReader) visit(n ast.Node, stack []ast.Node) bool {
 		r.handArguments(n)
 		r.reflectedOperand(n)
 		r.typeAssertion(n)
-	case *ast.CompositeLit:
-		r.handFields(n)
-	case *ast.AssignStmt:
-		r.handAssigned(n)
+	case *ast.CompositeLit, *ast.AssignStmt, *ast.SendStmt:
+		r.handStored(n)
 	case *ast.ReturnStmt:
 		if r.answered && !inLiteral {
 			r.returnedValues(n)

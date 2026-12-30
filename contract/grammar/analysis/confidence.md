@@ -38,7 +38,7 @@ Rules `confidence.1` to `confidence.35` of [the analysis](../analysis.md). A rul
 
 ### Members of sent and received types
 
-**confidence.14** A finding about a field that the `encoding-reflection` class records only as filled by a callee outside the analyzed program, one whose name says it fills its argument, one handed a pointer to the value, or a generic function that makes the value, or only as emitted by an encoder though nothing writes it, or only as an unexported field without a tag of a value handed to such a callee, which may print the value and with it every field, has the reachability class `possible`, as [`exemptions.json`](../../exemptions.json) states.
+**confidence.14** A finding about a field that the `encoding-reflection` class records only as filled by a callee outside the analyzed program, one whose name says it fills its argument, one handed a pointer to the value, or a generic function that makes the value, or only as emitted by an encoder though nothing writes it, or only as a field of a value that such a callee, or another package outside the program the value is put into the hands of, may print, which reads every field, has the reachability class `possible`, as [`exemptions.json`](../../exemptions.json) states.
 
 **confidence.15** One rule holds in both languages for a data member of a type the program sends or receives.
 
