@@ -6,10 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"sync"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/facts"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 )
 
 // decoders answers which parameters of a function only decode into the value they
@@ -21,108 +19,164 @@ import (
 // program's functions only, so they name nothing of a reading.
 type decoders struct {
 	flow     *encodingFlow
-	answered map[*types.Func]map[int]reach
-	pending  map[*types.Func]bool
+	answered map[parameter]decodedParameter
+	reads    map[parameter]bool              // [decoders.readsFields]
 	declared map[*types.Func]programFunction // the program's own
 
-	// sources is, per package read, its functions by [declKey]: every package
-	// outside memory pressure, the last one read under it, none once pressure
-	// begins ([memory.OnPressureOf]).
-	sources map[*types.Package]map[string]programFunction
-	pressed func() bool
-	mu      sync.Mutex
+	// decoding is whether a package reaches an encoding package ([decoders.decodes]),
+	// and settled each package outside the program that is answered.
+	decoding map[*types.Package]bool
+	settled  map[*types.Package]bool
+
+	// last is the package outside the program read last, and functions its functions
+	// by [declKey].
+	last      *types.Package
+	functions map[string]programFunction
+}
+
+// parameter is one parameter of a function, the origin's where it is generic.
+type parameter struct {
+	fn *types.Func
+	at int
+}
+
+// decodedParameter is whether a function only decodes into one parameter, and what the
+// decoding entry points it reaches retain.
+type decodedParameter struct {
+	reach   reach
+	decodes bool
 }
 
 // newDecoders starts the answer over one configuration.
 func newDecoders(f *encodingFlow) *decoders {
 	d := &decoders{
 		flow:     f,
-		answered: make(map[*types.Func]map[int]reach),
-		pending:  make(map[*types.Func]bool),
+		answered: make(map[parameter]decodedParameter),
+		reads:    make(map[parameter]bool),
 		declared: make(map[*types.Func]programFunction),
-		sources:  make(map[*types.Package]map[string]programFunction),
-		pressed:  memory.Pressed,
+		decoding: make(map[*types.Package]bool),
+		settled:  make(map[*types.Package]bool),
 	}
 	for _, one := range f.kept.in.functions {
 		d.declared[one.fn.Origin()] = one
 	}
-	memory.OnPressureOf(d, (*decoders).drop)
 	return d
-}
-
-// drop forgets every source d read.
-func (d *decoders) drop() {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	clear(d.sources)
 }
 
 // at reports whether the parameter at one position of fn only decodes, and what the
 // decoding entry points it reaches retain.
 func (d *decoders) at(fn *types.Func, param int) (reach, bool) {
-	key := fn.Origin()
-	if held, known := d.answered[key]; known {
-		r, decodes := held[param]
-		return r, decodes
+	key := parameter{fn: fn.Origin(), at: param}
+	if _, own := d.declared[key.fn]; !own {
+		if fn.Pkg() == nil || !d.decodes(fn.Pkg()) {
+			return reach{}, false
+		}
+		d.settle(fn.Pkg())
 	}
-	if d.pending[key] {
-		return reach{}, false
+	held, known := d.answered[key]
+	if !known {
+		d.answered[key] = decodedParameter{} // where calls lead back here, they decode nothing
+		held = d.compute(key)
+		d.answered[key] = held
 	}
-	d.pending[key] = true
-	held := d.compute(fn)
-	delete(d.pending, key)
-	d.answered[key] = held
-	r, decodes := held[param]
-	return r, decodes
+	return held.reach, held.decodes
 }
 
-// compute answers every parameter of one function.
-func (d *decoders) compute(fn *types.Func) map[int]reach {
-	decl, info := d.body(fn)
-	if decl == nil || decl.Body == nil || info == nil {
-		return nil
-	}
-	defined, ok := info.Defs[decl.Name].(*types.Func)
-	if !ok {
-		return nil
-	}
-	sig := defined.Signature()
-	if sig.Params().Len() != fn.Signature().Params().Len() {
-		return nil
-	}
-	held := make(map[int]reach)
-	for i := range sig.Params().Len() {
-		if r, decodes := d.decodesInto(fn.Pkg(), info, decl.Body, sig.Params().At(i)); decodes {
-			held[i] = r
-		}
+// decodes reports whether a package is, or imports directly or through others, one whose
+// functions decode: no function of another package does.
+func (d *decoders) decodes(pkg *types.Package) bool {
+	held, known := d.decoding[pkg]
+	if !known {
+		held = destinations[pkg.Path()].methods&reachDecoding != 0 || slices.ContainsFunc(pkg.Imports(), d.decodes)
+		d.decoding[pkg] = held
 	}
 	return held
+}
+
+// settle answers every question about the functions of a package outside the program,
+// after the ones of the packages it imports, so that each package is read once. Its
+// reading is held until then, over the ones of packages its calls lead to otherwise.
+func (d *decoders) settle(pkg *types.Package) {
+	if d.settled[pkg] {
+		return
+	}
+	d.settled[pkg] = true
+	for _, imported := range pkg.Imports() {
+		if d.decodes(imported) {
+			d.settle(imported)
+		}
+	}
+	last, functions := d.last, d.functions
+	for _, name := range pkg.Scope().Names() {
+		switch obj := pkg.Scope().Lookup(name).(type) {
+		case *types.Func:
+			d.answer(obj)
+		case *types.TypeName:
+			if named, isNamed := obj.Type().(*types.Named); isNamed {
+				for m := range named.Methods() {
+					d.answer(m)
+				}
+			}
+		}
+	}
+	d.last, d.functions = last, functions
+}
+
+// answer answers both questions about each parameter of one function: whether it only
+// decodes, and, where its name says that it fills it, whether it reads its fields too.
+func (d *decoders) answer(fn *types.Func) {
+	for i := range fn.Signature().Params().Len() {
+		d.at(fn, i)
+		if d.flow.fillsByName(fn, i) {
+			d.readsFields(fn, i)
+		}
+	}
+}
+
+// compute answers one parameter.
+func (d *decoders) compute(key parameter) decodedParameter {
+	info, body, param := d.parameterOf(key)
+	if param == nil {
+		return decodedParameter{}
+	}
+	r, decodes := d.decodesInto(key.fn.Pkg(), info, body.Body, param)
+	return decodedParameter{reach: r, decodes: decodes}
+}
+
+// parameterOf is the declaration of a function with the parameter as its source declares
+// it, and nil where the analysis cannot read a body.
+func (d *decoders) parameterOf(key parameter) (*types.Info, *ast.FuncDecl, *types.Var) {
+	decl, info := d.body(key.fn)
+	if decl == nil || decl.Body == nil || info == nil {
+		return nil, nil, nil
+	}
+	defined, ok := info.Defs[decl.Name].(*types.Func)
+	if !ok || key.at >= defined.Signature().Params().Len() {
+		return nil, nil, nil
+	}
+	return info, decl, defined.Signature().Params().At(key.at)
 }
 
 // decodesInto reports whether every use of one parameter in a body of home is an
 // argument a decoding entry point or a decoding parameter receives, and there is at
 // least one.
 func (d *decoders) decodesInto(home *types.Package, info *types.Info, body *ast.BlockStmt, param *types.Var) (reach, bool) {
-	uses := 0
-	for _, obj := range info.Uses {
-		if obj == param {
-			uses++
-		}
-	}
-	if uses == 0 {
-		return reach{}, false
-	}
-	decoded := 0
+	uses, decoded := 0, 0
 	var held reach
 	ast.Inspect(body, func(n ast.Node) bool {
-		if call, isCall := n.(*ast.CallExpr); isCall {
-			count, r := d.decodedArguments(home, info, body, call, param)
+		switch n := n.(type) {
+		case *ast.Ident:
+			if info.Uses[n] == param {
+				uses++
+			}
+		case *ast.CallExpr:
+			count, r := d.decodedArguments(home, info, body, n, param)
 			decoded += count
 			held = held.union(r)
 		}
 		return true
 	})
-	return held, decoded == uses
+	return held, uses > 0 && decoded == uses
 }
 
 // decodedArguments counts the arguments of one call that pass the parameter to a
@@ -199,27 +253,29 @@ func decodingOnly(r reach) bool {
 // function the analysis does not know. A body the analysis cannot read hands it to
 // none.
 func (d *decoders) readsFields(fn *types.Func, at int) bool {
-	decl, info := d.body(fn)
-	if decl == nil || decl.Body == nil || info == nil {
-		return false
+	key := parameter{fn: fn.Origin(), at: at}
+	if _, own := d.declared[key.fn]; !own && fn.Pkg() != nil {
+		d.settle(fn.Pkg())
 	}
-	defined, ok := info.Defs[decl.Name].(*types.Func)
-	if !ok || at >= defined.Signature().Params().Len() {
-		return false
+	if reads, known := d.reads[key]; known {
+		return reads
 	}
-	param := defined.Signature().Params().At(at)
 	reads := false
-	ast.Inspect(decl.Body, func(n ast.Node) bool {
-		call, isCall := n.(*ast.CallExpr)
-		if reads || !isCall {
+	info, decl, param := d.parameterOf(key)
+	if param != nil {
+		ast.Inspect(decl.Body, func(n ast.Node) bool {
+			call, isCall := n.(*ast.CallExpr)
+			if reads || !isCall {
+				return !reads
+			}
+			if !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return usedParameter(info, arg) == param }) {
+				return true
+			}
+			reads = d.callReadsFields(info, decl, call)
 			return !reads
-		}
-		if !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return usedParameter(info, arg) == param }) {
-			return true
-		}
-		reads = d.callReadsFields(info, decl, call)
-		return !reads
-	})
+		})
+	}
+	d.reads[key] = reads
 	return reads
 }
 
@@ -292,12 +348,12 @@ func usedParameter(info *types.Info, arg ast.Expr) *types.Var {
 
 // body is the declaration and type information of one function: the program's own
 // where it declares the function, and otherwise the source its package was compiled
-// from ([load.Sources.Read]).
+// from ([load.Sources.Read]). A method of an interface has none.
 func (d *decoders) body(fn *types.Func) (*ast.FuncDecl, *types.Info) {
 	if one, held := d.declared[fn.Origin()]; held {
 		return one.decl, one.info
 	}
-	if fn.Pkg() == nil {
+	if recv := fn.Signature().Recv(); fn.Pkg() == nil || recv != nil && types.IsInterface(recv.Type()) {
 		return nil, nil
 	}
 	at := d.flow.kept.in.Result.Fset.PositionFor(fn.Pos(), false)
@@ -313,24 +369,13 @@ func (d *decoders) body(fn *types.Func) (*ast.FuncDecl, *types.Info) {
 
 // source is every function declaration of one package's source by [declKey].
 func (d *decoders) source(pkg *types.Package) map[string]programFunction {
-	d.mu.Lock()
-	held, known := d.sources[pkg]
-	d.mu.Unlock()
-	if known {
-		return held
+	if d.last == pkg {
+		return d.functions
 	}
-	held = make(map[string]programFunction)
-	defer func() {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		if d.pressed() {
-			clear(d.sources)
-		}
-		d.sources[pkg] = held
-	}()
+	d.last, d.functions = pkg, make(map[string]programFunction)
 	source, ok := d.flow.kept.in.sources.Read(pkg)
 	if !ok {
-		return held
+		return d.functions
 	}
 	for _, file := range source.Files {
 		for _, decl := range file.Decls {
@@ -342,12 +387,11 @@ func (d *decoders) source(pkg *types.Package) map[string]programFunction {
 			if !defines {
 				continue
 			}
-			one := programFunction{info: source.Info, decl: fd, fn: fn}
 			at := source.Fset.PositionFor(fd.Name.Pos(), false)
-			held[declKey(filepath.Base(at.Filename), at.Offset)] = one
+			d.functions[declKey(filepath.Base(at.Filename), at.Offset)] = programFunction{info: source.Info, decl: fd, fn: fn}
 		}
 	}
-	return held
+	return d.functions
 }
 
 // declKey names a declaration by the file and byte its name is written at, before

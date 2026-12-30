@@ -12,11 +12,18 @@ import (
 // assertable answers which interfaces a package outside the analysed program can
 // assert on a value it holds, each package's answer computed once.
 type assertable struct {
-	in         *Program
-	own        map[*types.Package][]*types.Interface // per reading of a package, as each states its types
-	imported   map[*types.Package]importedSet
-	assertions map[*types.Package][]*types.Interface
-	selfNamed  map[string]map[string]bool // by package path, the names [assertable.assertsOwn] reads
+	in       *Program
+	own      map[*types.Package][]*types.Interface // per reading of a package, as each states its types
+	imported map[*types.Package]importedSet
+	written  map[*types.Package]*writtenInterfaces
+}
+
+// writtenInterfaces is what the source of one package outside the program says of
+// interfaces, in the loaded program's types.
+type writtenInterfaces struct {
+	literals []*types.Interface
+	asserted []*types.Interface
+	named    map[string]bool // each package-level type of its own it asserts
 }
 
 // importedSet is what the packages one package imports at any depth can name: their
@@ -29,11 +36,10 @@ type importedSet struct {
 // newAssertable starts the answer over one program.
 func newAssertable(in *Program) *assertable {
 	return &assertable{
-		in:         in,
-		own:        make(map[*types.Package][]*types.Interface),
-		imported:   make(map[*types.Package]importedSet),
-		assertions: make(map[*types.Package][]*types.Interface),
-		selfNamed:  make(map[string]map[string]bool),
+		in:       in,
+		own:      make(map[*types.Package][]*types.Interface),
+		imported: make(map[*types.Package]importedSet),
+		written:  make(map[*types.Package]*writtenInterfaces),
 	}
 }
 
@@ -43,7 +49,7 @@ func (a *assertable) ownInterfaces(pkg *types.Package) []*types.Interface {
 	if held, known := a.own[pkg]; known {
 		return held
 	}
-	held := append(declaredInterfaces(pkg, true), a.literals(pkg)...)
+	held := append(declaredInterfaces(pkg, true), a.read(pkg).literals...)
 	a.own[pkg] = held
 	return held
 }
@@ -76,97 +82,46 @@ func (a *assertable) importedBy(pkg *types.Package) importedSet {
 	return held
 }
 
-// literals is every interface type literal one package's source writes that holds
-// methods alone and that the loaded program can state ([load.Sources.Read]). A
-// package-level type declaration is the scope's ([declaredInterfaces]), so its
-// literal is not read twice.
-func (a *assertable) literals(pkg *types.Package) []*types.Interface {
+// read is what one package's source says of interfaces, read once
+// ([load.Sources.Read]).
+func (a *assertable) read(pkg *types.Package) *writtenInterfaces {
+	held, known := a.written[pkg]
+	if known {
+		return held
+	}
+	held = &writtenInterfaces{named: make(map[string]bool)}
+	a.written[pkg] = held
 	source, ok := a.in.sources.Read(pkg)
 	if !ok {
-		return nil
+		return held
 	}
 	local := localizer{pkg: pkg}
-	var found []*types.Interface
 	for _, file := range source.Files {
-		declared := packageLevelTypes(file)
-		ast.Inspect(file, func(n ast.Node) bool {
-			literal, isInterface := n.(*ast.InterfaceType)
-			if !isInterface || declared[literal] {
-				return true
+		held.literals = append(held.literals, local.literals(file, source.Info)...)
+		for _, asserted := range assertedTypes(file, source.Info) {
+			if iface, stated := local.assertedInterface(asserted); stated {
+				held.asserted = append(held.asserted, iface)
 			}
-			iface, checked := source.Info.TypeOf(literal).(*types.Interface)
-			if !checked || !facts.HoldsValues(iface) {
-				return true
+			if named, isNamed := types.Unalias(asserted).(*types.Named); isNamed && packageLevel(named.Obj()) && named.Obj().Pkg().Path() == pkg.Path() {
+				held.named[named.Obj().Name()] = true
 			}
-			if loaded, stated := local.iface(iface); stated {
-				found = append(found, loaded)
-			}
-			return true
-		})
+		}
 	}
-	return found
+	return held
 }
 
 // asserted is every interface one package outside the program asserts: the interface
 // type of each type assertion and each type switch case its source writes, and the
 // interface of each errors.As and errors.AsType call there, wherever it stands and
-// whatever value it asserts on, read from its source ([load.Sources.Read]). A case
-// naming a type that is no interface asserts nothing.
-func (a *assertable) asserted(pkg *types.Package) []*types.Interface {
-	if held, known := a.assertions[pkg]; known {
-		return held
-	}
-	a.assertions[pkg] = nil
-	source, ok := a.in.sources.Read(pkg)
-	if !ok {
-		return nil
-	}
-	local := localizer{pkg: pkg}
-	var found []*types.Interface
-	for _, file := range source.Files {
-		for _, asserted := range assertedTypes(file, source.Info) {
-			if iface, stated := local.assertedInterface(asserted); stated {
-				found = append(found, iface)
-			}
-		}
-	}
-	a.assertions[pkg] = found
-	return found
-}
+// whatever value it asserts on. A case naming a type that is no interface asserts
+// nothing.
+func (a *assertable) asserted(pkg *types.Package) []*types.Interface { return a.read(pkg).asserted }
 
 // assertsOwn reports whether the source of the package declaring one defined
 // interface asserts that interface itself, by type assertion, type switch case,
-// errors.As or errors.AsType ([assertedTypes]). Each package's source is read once,
-// and only when asked.
+// errors.As or errors.AsType ([assertedTypes]).
 func (a *assertable) assertsOwn(iface *types.Named) bool {
-	pkg := iface.Obj().Pkg()
-	names, known := a.selfNamed[pkg.Path()]
-	if !known {
-		names = a.ownAsserted(pkg)
-		a.selfNamed[pkg.Path()] = names
-	}
-	return names[iface.Obj().Name()]
-}
-
-// ownAsserted is the name of every package-level type of one package outside the
-// program that the package's own source asserts.
-func (a *assertable) ownAsserted(pkg *types.Package) map[string]bool {
-	names := make(map[string]bool)
-	source, ok := a.in.sources.Read(pkg)
-	if !ok {
-		return names
-	}
-	for _, file := range source.Files {
-		for _, asserted := range assertedTypes(file, source.Info) {
-			named, isNamed := types.Unalias(asserted).(*types.Named)
-			if !isNamed || named.Obj().Pkg() == nil || named.Obj().Pkg().Path() != pkg.Path() ||
-				named.Obj().Parent() != named.Obj().Pkg().Scope() {
-				continue
-			}
-			names[named.Obj().Name()] = true
-		}
-	}
-	return names
+	return a.read(iface.Obj().Pkg()).named[iface.Obj().Name()]
 }
 
 // assertedTypes is the type every type assertion and every type switch case one file
@@ -228,6 +183,29 @@ func packageLevelTypes(file *ast.File) map[ast.Expr]bool {
 // object there, which no type of the program is identical to.
 type localizer struct {
 	pkg *types.Package
+}
+
+// literals is every interface type literal one file writes that holds methods alone
+// and that the loaded program can state. A package-level type declaration is the
+// scope's ([declaredInterfaces]), so its literal is not read twice.
+func (l localizer) literals(file *ast.File, info *types.Info) []*types.Interface {
+	declared := packageLevelTypes(file)
+	var found []*types.Interface
+	ast.Inspect(file, func(n ast.Node) bool {
+		literal, isInterface := n.(*ast.InterfaceType)
+		if !isInterface || declared[literal] {
+			return true
+		}
+		iface, checked := info.TypeOf(literal).(*types.Interface)
+		if !checked || !facts.HoldsValues(iface) {
+			return true
+		}
+		if loaded, stated := l.iface(iface); stated {
+			found = append(found, loaded)
+		}
+		return true
+	})
+	return found
 }
 
 // of is t in the loaded program's types ([facts.Restated]), and false where it has
