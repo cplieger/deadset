@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cplieger/deadset/v2/internal/contract"
-	"github.com/cplieger/go/textsafe"
+	"github.com/cplieger/go/textsafe/v2"
 )
 
 // segmentSets is each set by the name segment-corpus.json gives it.
