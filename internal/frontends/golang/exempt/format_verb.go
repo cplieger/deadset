@@ -779,7 +779,9 @@ func (w *printedWalk) beneath(t types.Type, methods bool) []printedValue {
 		for field := range u.Fields() {
 			w.fields = append(w.fields, field)
 			if w.tests && !w.testStore.IsValid() {
-				w.testStore = w.stored.storedInTests(field)
+				if only := w.stored.storedInTests(field); len(only) > 0 {
+					w.testStore = only[0].at
+				}
 			}
 			for _, held := range append([]types.Type{field.Type()}, w.stored.of(field, w.tests)...) {
 				next = append(next, printedValue{t: held, methods: methods && field.Exported()})
