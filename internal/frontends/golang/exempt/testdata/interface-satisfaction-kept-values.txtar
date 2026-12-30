@@ -1,0 +1,165 @@
+A command that puts values into its own variables of interface types and hands them
+to other packages later: to fmt through a parameter, a map, a channel, a function value
+and a field, to log/slog as an error, to database/sql and net/http through functions
+of its own, to the runtime as the value of a panic, wrapped by fmt.Errorf, and through
+type parameters. One value enters only an interface nothing outside the command takes,
+one never becomes an interface value, and one is converted as a value where only a
+pointer to it has the method.
+
+-- go.mod --
+module example.com/kept
+
+go 1.27.0
+-- main.go --
+package main
+
+import (
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+)
+
+type shown struct{ n int }
+
+func (s shown) String() string { return fmt.Sprint("shown ", s.n) }
+
+func show(v any) { fmt.Println(v) }
+
+type element struct{ n int }
+
+func (e element) String() string { return fmt.Sprint("element ", e.n) }
+
+type sent struct{ n int }
+
+func (s sent) String() string { return fmt.Sprint("sent ", s.n) }
+
+type called struct{ n int }
+
+func (c called) String() string { return fmt.Sprint("called ", c.n) }
+
+type stored struct{ n int }
+
+func (s stored) String() string { return fmt.Sprint("stored ", s.n) }
+
+type box struct{ v any }
+
+type logged struct{ n int }
+
+func (logged) Error() string { return "logged" }
+
+func (l logged) LogValue() slog.Value { return slog.IntValue(l.n) }
+
+func (l logged) Format(f fmt.State, _ rune) { fmt.Fprint(f, l.n) }
+
+func fail(n int) error { return logged{n} }
+
+type panicked struct{ n int }
+
+func (p panicked) String() string { return fmt.Sprint("panicked ", p.n) }
+
+type money struct{ n int64 }
+
+func (m money) Value() (driver.Value, error) { return m.n, nil }
+
+type cents struct{ n int64 }
+
+func (c *cents) Scan(src any) error {
+	c.n, _ = src.(int64)
+	return nil
+}
+
+func query(db *sql.DB, dst any, args ...any) error { return db.QueryRow("select ?", args...).Scan(dst) }
+
+type body struct{ io.Reader }
+
+func (body) Read([]byte) (int, error) { return 0, io.EOF }
+
+func (body) Close() error { return nil }
+
+func post(r io.Reader) error {
+	_, err := http.Post("http://localhost", "text/plain", r)
+	return err
+}
+
+type wrapped struct{ n int }
+
+func (wrapped) Error() string { return "wrapped" }
+
+func (w wrapped) ExitCode() int { return w.n }
+
+type exiter interface{ ExitCode() int }
+
+type boxed struct{ n int }
+
+func (b boxed) String() string { return fmt.Sprint("boxed ", b.n) }
+
+type generic struct{ n int }
+
+func (g generic) LogValue() slog.Value { return slog.IntValue(g.n) }
+
+func log[T any](v T) {
+	var held any = v
+	slog.Info("generic", "value", held)
+}
+
+type inner struct{ n int }
+
+func (i inner) String() string { return fmt.Sprint("inner ", i.n) }
+
+type outer struct{ In inner }
+
+type doer interface{ do() }
+
+type kept struct{ n int }
+
+func (kept) do() {}
+
+func (k kept) String() string { return fmt.Sprint("kept ", k.n) }
+
+type unconverted struct{ n int }
+
+func (u unconverted) String() string { return fmt.Sprint("unconverted ", u.n) }
+
+type pointed struct{ n int }
+
+func (p *pointed) String() string { return fmt.Sprint("pointed ", p.n) }
+
+func main() {
+	n := len(os.Args)
+	show(shown{n})
+	for _, v := range map[string]any{"a": element{n}} {
+		fmt.Println(v)
+	}
+	values := make(chan any, 1)
+	values <- sent{n}
+	fmt.Println(<-values)
+	call := func(v any) { fmt.Println(v) }
+	call(called{n})
+	b := box{v: stored{n}}
+	fmt.Println(b.v)
+	if err := fail(n); err != nil {
+		slog.Error("failed", "err", err)
+	}
+	db, err := sql.Open("none", "")
+	if err == nil {
+		err = query(db, &cents{}, money{int64(n)})
+	}
+	err = errors.Join(err, post(body{}), fmt.Errorf("run: %w", wrapped{n}))
+	var code exiter
+	if errors.As(err, &code) {
+		os.Exit(code.ExitCode())
+	}
+	show([]boxed{{n}})
+	log(generic{n})
+	show(&outer{In: inner{n}})
+	var d doer = kept{n}
+	d.do()
+	fmt.Println(unconverted{n}.n)
+	show(pointed{n})
+	panic(panicked{n})
+}

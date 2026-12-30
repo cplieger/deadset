@@ -5,6 +5,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/cplieger/deadset/v2/internal/config"
 	"github.com/cplieger/deadset/v2/internal/frontend"
@@ -31,6 +33,7 @@ var binders = map[string]func(c *command, set *flag.FlagSet) runner{
 	"analyze":         (*command).bindAnalyze,
 	"explain":         (*command).bindExplain,
 	"print-config":    (*command).bindPrintConfig,
+	"print-kept":      (*command).bindPrintKept,
 	"print-languages": (*command).bindPrintLanguages,
 	"version":         (*command).bindVersion,
 }
@@ -44,6 +47,8 @@ type command struct {
 	// frontEnds is the registry analyze runs, given where a worker's output
 	// goes; nil runs [defaultFrontEnds].
 	frontEnds func(stderr io.Writer) (*frontend.Registry, error)
+	// grace is [stopGrace] where it is zero.
+	grace time.Duration
 }
 
 func main() {
@@ -57,6 +62,7 @@ func main() {
 func (c *command) dispatch(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	context.AfterFunc(ctx, stop) // a second signal ends the process at once, whatever it waits for
 	return c.dispatchContext(ctx, args, stdout, stderr)
 }
 
@@ -98,11 +104,41 @@ func (c *command) dispatchContext(ctx context.Context, args []string, stdout, st
 		return vocab.ExitUsage
 	}
 
-	code, err := runVerb(ctx, stdout, stderr)
+	code, err := c.untilStopped(ctx, func() (int, error) { return runVerb(ctx, stdout, stderr) })
 	if err != nil {
 		return failed(ctx, stderr, err, set.Usage)
 	}
 	return code
+}
+
+// stopGrace is how long a run may take to end by itself once it is told to stop, which
+// lets it end its workers and remove what it wrote. A part of the analysis that never
+// asks whether to go on is left behind then: the process ends with it.
+const stopGrace = 2 * time.Second
+
+// untilStopped is what verb answers, or the cause of ctx's end where verb goes on for
+// longer than the grace after it.
+func (c *command) untilStopped(ctx context.Context, verb func() (int, error)) (int, error) {
+	type answer struct {
+		err  error
+		code int
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		code, err := verb()
+		answered <- answer{code: code, err: err}
+	}()
+	select {
+	case a := <-answered:
+		return a.code, a.err
+	case <-ctx.Done():
+	}
+	select {
+	case a := <-answered:
+		return a.code, a.err
+	case <-time.After(cmp.Or(c.grace, stopGrace)):
+		return 0, context.Cause(ctx)
+	}
 }
 
 // flags is the flag set of one verb, which defines exactly the options its

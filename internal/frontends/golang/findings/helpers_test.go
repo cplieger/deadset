@@ -290,7 +290,7 @@ func inputOfScope(t *testing.T, doc scope.Document, resolved config.Config, cons
 		if err != nil {
 			t.Fatalf("Setup: resolve.New(%s): %v", c.ID, err)
 		}
-		index, err := facts.NewIndex(result, resolver)
+		index, err := facts.NewIndex(result, resolver, true)
 		if err != nil {
 			t.Fatalf("Setup: facts.NewIndex(%s): %v", c.ID, err)
 		}

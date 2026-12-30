@@ -2,10 +2,9 @@ A command handing values to encoding/json three indirect ways: through an
 empty-interface parameter of its own function, as a named type that is no struct;
 as a struct embedding an unexported struct; and as a value a function of its own
 returns as an interface, held in a variable the encoder is then given. A fourth
-value is returned the same way and never encoded, and so is a value a function literal returns inside a
-function whose own result is encoded. A value a function used as a value returns
-reaches the encoder a call through a function value hands its result to, and one held
-in a variable reaches an empty-interface parameter of a dependency's function. A bound
+value is returned the same way and never encoded, and so is one a function literal
+returns that nothing calls. A value a function used as a value returns reaches the
+encoder a call through that value hands its result to, and one held in a variable reaches an empty-interface parameter of a dependency's function. A bound
 method value and a method expression are function values too, and a method only ever
 called directly, whose result is never encoded, keeps nothing.
 

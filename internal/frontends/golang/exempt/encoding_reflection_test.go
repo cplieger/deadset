@@ -8,6 +8,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -48,6 +49,25 @@ func retainedRefs(t *testing.T, shared *sharedAnalysis, class vocab.Exemption) [
 	}
 	slices.Sort(got)
 	return slices.Compact(got)
+}
+
+// evidenceSites is the file and line of each piece of evidence one class's detector
+// holds a symbol back by, per the symbol's reference, sorted.
+func evidenceSites(t *testing.T, shared *sharedAnalysis, class vocab.Exemption) map[string][]string {
+	t.Helper()
+	symbols := shared.inventory(t)
+	refs := make(map[inventory.SymbolID]string, len(symbols))
+	for i := range symbols {
+		refs[symbols[i].ID] = symbols[i].Ref
+	}
+	sites := make(map[string][]string)
+	for _, one := range retained(t, shared, class) {
+		sites[refs[one.ID]] = append(sites[refs[one.ID]], fmt.Sprintf("%s:%d", filepath.Base(one.Site.Filename), one.Site.Line))
+	}
+	for ref := range sites {
+		slices.Sort(sites[ref])
+	}
+	return sites
 }
 
 // membersOf keeps the references naming a member of one type.
@@ -566,7 +586,7 @@ func TestEncodingReflectionRetainsWhatCrossesOutOfTheProgram(t *testing.T) {
 		{
 			crossing: "a type the crossing value's fields reach",
 			typeName: "Nested",
-			want:     opaqueRefs("Nested", "Label"),
+			want:     opaqueRefs("Nested", "Label", "hidden"),
 		},
 		{
 			crossing: "a function of the target that hands its own erased parameter to such a method",
@@ -847,7 +867,7 @@ func TestFormatVerbContractAloneRecordsAnOperandOfTheFormattingPackage(t *testin
 // The mechanism text of the class, as the Contract states it for this language. The
 // class implements this text; a pin bump that moves it must be read against the
 // destination table before this literal moves with it.
-const encodingReflectionMechanismSHA256 = "fcfe60bdfc35542171ca2c1d022f676c7d73c1359e4ac3730cd00cae5c838aee"
+const encodingReflectionMechanismSHA256 = "22037759e0626d2b86477a5d16fb999d2989a7f973b08d398a9433b5033d7d45"
 
 func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 	t.Parallel()
@@ -1519,5 +1539,218 @@ func TestEncodingReflectionReadsWhatAHandleFieldStoresAndNoHandleFromAName(t *te
 					test.how, got, test.want)
 			}
 		})
+	}
+}
+
+// A callee outside the program may print the value it is given, which reads each field.
+func TestAFieldOnlyAnOutsideCalleeMayPrintIsPossible(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-visited-fields.txtar"
+	found := analysisOf(t, archive, Options{})
+	symbols := found.inventory(t)
+	class := make(map[string]vocab.Class)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		if at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID }); at >= 0 {
+			class[symbols[at].Ref] = one.Confidence
+		}
+	}
+	for _, field := range []string{"other.inner", "other.bare", "other.bare.count"} {
+		if got, recorded := class["go://example.com/visited#"+field]; !recorded || got != vocab.Possible {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
+		}
+	}
+}
+
+// A package outside the program that prints may print whatever is put into its hands,
+// which reads each field.
+func TestWhatAnOutsidePackageMayPrintIsPossible(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-printed-outside.txtar"
+	found := analysisOf(t, archive, Options{})
+	symbols := found.inventory(t)
+	class := make(map[string]vocab.Class)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		if at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID }); at >= 0 {
+			class[symbols[at].Ref] = one.Confidence
+		}
+	}
+	for _, field := range []string{"assigned.N", "literal.N", "listed.n", "indexed.N", "appended.N", "sent.N", "generic.N"} {
+		if got, recorded := class["go://example.com/printed#"+field]; !recorded || got != vocab.Possible {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
+		}
+	}
+	for method, want := range map[string]bool{"assigned.String": true, "generic.Format": true, "assigned.Unused": false} {
+		if _, got := class["go://example.com/printed#"+method]; got != want {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v, want %v", archive, method, got, want)
+		}
+	}
+	if got, recorded := class["go://example.com/printed#kept.N"]; recorded {
+		t.Errorf("EncodingReflectionDetector(%s) keeps kept.N at %q, want nothing of a value a package that prints nothing holds", archive, got)
+	}
+}
+
+// A value a method returns to a package outside the program leaves the analysis,
+// however the method comes to it.
+func TestAReturnedValueLeavesTheProgramHoweverItIsReturned(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-returned-value.txtar"
+	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.EncodingReflection)
+	for _, field := range []string{"direct.Kind", "full.Name", "short.Size", "named.Depth", "called.Width"} {
+		if !slices.Contains(refs, "go://example.com/returned#"+field) {
+			t.Errorf("EncodingReflectionDetector(%s) does not keep %s, which the outside package encodes", archive, field)
+		}
+	}
+}
+
+// An encoder reads nothing of what only a field it leaves out holds.
+func TestAnEncoderReadsNothingBelowAFieldItDoesNotVisit(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-visited-fields.txtar"
+	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.EncodingReflection)
+	for member, want := range map[string]bool{
+		"shown.Value": true, "promoted.Value": true, "visited.Value": true, "row.Value": true, "decoder.UnmarshalJSON": true,
+		"packet.rows": true, "decoded.decoder": true,
+		"hidden.Value": false, "skipped.Value": false, "stored.Value": false,
+	} {
+		holder, _, _ := strings.Cut(member, ".")
+		if got := slices.Contains(membersOf(refs, holder), "go://example.com/visited#"+member); got != want {
+			t.Errorf("EncodingReflectionDetector(%s) retains %s: %v, want %v", archive, member, got, want)
+		}
+	}
+}
+
+// The places of one kind share one walk, which reads a type at each place whose answer
+// the others do not give.
+func TestOneWalkAnswersForEveryPlaceOfAKind(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-one-walk.txtar"
+	found := analysisOf(t, archive, Options{})
+
+	filled := make(map[string]bool)
+	symbols := found.inventory(t)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID })
+		if at >= 0 && one.Confidence != vocab.Possible {
+			filled[symbols[at].Ref] = true
+		}
+	}
+	for _, field := range []string{"row.Value", "cell.Value"} {
+		if !filled["go://example.com/onewalk#"+field] {
+			t.Errorf("EncodingReflectionDetector(%s) does not keep %s, which one call fills for the read of the other", archive, field)
+		}
+	}
+	if got := membersOf(retainedRefs(t, found, vocab.EncodingReflection), "unrelated"); len(got) > 0 {
+		t.Errorf("EncodingReflectionDetector(%s) retained %v, want nothing of a type the encoded field cannot hold", archive, got)
+	}
+	if got := membersOf(retainedRefs(t, found, vocab.EncodingReflection), "sealed"); slices.Contains(got, "go://example.com/onewalk#sealed.Value") {
+		t.Errorf("EncodingReflectionDetector(%s) retained %v, want no field of a type each encoder calls the method of", archive, got)
+	}
+	sites := evidenceSites(t, found, vocab.EncodingReflection)
+	for field, line := range map[string]string{"#opened.Value": "main_test.go:10", "/kinds#Nested.Value": "main_test.go:11"} {
+		if got := sites["go://example.com/onewalk"+field]; !slices.Equal(slices.Compact(got), []string{line}) {
+			t.Errorf("EncodingReflectionDetector(%s) retained %s at %v, want it at the test's store %s", archive, field, got, line)
+		}
+	}
+}
+
+// A value goes with the container that is the receiver of a method, however the program
+// names the method.
+func TestTheStoresFollowAValueInTheReceiverOfAMethod(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-followed-receivers.txtar"
+	encoded := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.EncodingReflection)
+
+	for _, typeName := range []string{
+		"direct", "added", "promoted", "dispatched", "viaExpression", "viaValue", "pointed", "addressed",
+		"slotted", "inPair", "made", "boxed", "overOne", "inLiteral", "viaOuter", "viaPair", "viaPointers", "viaEmbedded",
+	} {
+		if got, want := membersOf(encoded, typeName), qualify("example.com/receivers", typeName, "A"); !slices.Contains(got, want[0]) {
+			t.Errorf("EncodingReflectionDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	if got := membersOf(encoded, "unread"); len(got) != 0 {
+		t.Errorf("EncodingReflectionDetector(%s) retained %v of unread, which a function over an array of another length returns, want nothing", archive, got)
+	}
+}
+
+// A value written into a container through one name of it is read through every other,
+// and one a test stores or hands on is read by the test alone.
+func TestTheStoresFollowAValueWrittenThroughAnotherName(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-followed-writes.txtar"
+	found := analysisOf(t, archive, Options{})
+	encoded, printed := retainedRefs(t, found, vocab.EncodingReflection), retainedRefs(t, found, vocab.FormatVerbContract)
+
+	for _, typeName := range []string{
+		"loaded", "viaTuple", "inInterface", "viaMethod", "viaFunction", "inner", "switched",
+		"copied", "mapsCopied", "appended", "handedOn", "inArray", "returned", "viaExpression", "inFailures",
+	} {
+		if got, want := membersOf(encoded, typeName), qualify("example.com/writes", typeName, "A"); !slices.Equal(got, want) {
+			t.Errorf("EncodingReflectionDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	if got, want := membersOf(encoded, "logged"), qualify("example.com/writes", "logged", "A", "LogValue"); !slices.Equal(got, want) {
+		t.Errorf("EncodingReflectionDetector(%s) retained, for logged, %v, want %v", archive, got, want)
+	}
+	for typeName, why := range map[string]string{"intoCopy": "is written into the copy of an array", "unread": "a function value of another signature returns", "besideFailure": "no error can be"} {
+		if got := membersOf(slices.Concat(encoded, printed), typeName); len(got) != 0 {
+			t.Errorf("the detectors retained %v of %s, which %s in %s, want nothing", got, typeName, why, archive)
+		}
+	}
+	if got, want := membersOf(printed, "failure"), qualify("example.com/writes", "failure", "Error"); !slices.Equal(got, want) {
+		t.Errorf("FormatVerbContractDetector(%s) retained, for failure, %v, want %v", archive, got, want)
+	}
+	for _, typeName := range []string{"incremented", "compound", "fromPair"} {
+		if got, want := membersOf(printed, typeName), qualify("example.com/writes", typeName, "String"); !slices.Equal(got, want) {
+			t.Errorf("FormatVerbContractDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	for _, test := range []struct {
+		class          vocab.Exemption
+		typeName, want string
+	}{
+		{class: vocab.FormatVerbContract, typeName: "handedByTest", want: "main_test.go:6"},
+		{class: vocab.FormatVerbContract, typeName: "storedByTest", want: "main_test.go:8"},
+		{class: vocab.FormatVerbContract, typeName: "printedByTest", want: "main_test.go:9"},
+		{class: vocab.EncodingReflection, typeName: "encodedByTest", want: "main_test.go:10"},
+	} {
+		got := evidenceSites(t, found, test.class)[qualify("example.com/writes", test.typeName, "A")[0]]
+		if !slices.Equal(slices.Compact(got), []string{test.want}) {
+			t.Errorf("%s retained, over %s, %s.A at %v, want it at the test's %s alone", test.class, archive, test.typeName, got, test.want)
+		}
+	}
+}
+
+// A value keeps the fields an encoder or a printing function reads, whatever place of
+// the program it went through on the way, and a value nothing reads keeps none.
+func TestTheStoresFollowAValueThroughEveryPlace(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-followed-values.txtar"
+	found := analysisOf(t, archive, Options{})
+	encoded, printed := retainedRefs(t, found, vocab.EncodingReflection), retainedRefs(t, found, vocab.FormatVerbContract)
+
+	for _, typeName := range []string{
+		"indexed", "switched", "asserted", "spread", "calledBack", "listed", "pointedTo", "named",
+		"ranged", "returned", "bound", "sent", "mapped", "loaded", "inContext", "nested",
+		"converted", "collected", "first", "recovered", "selected", "atomicEntry",
+		"aliased", "added", "cast", "dispatched", "answered", "paired", "keyed", "viaGeneric",
+	} {
+		if got, want := membersOf(encoded, typeName), qualify("example.com/followed", typeName, "A"); !slices.Equal(got, want) {
+			t.Errorf("EncodingReflectionDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	for typeName, field := range map[string]string{"printed": "A", "printedInField": "A", "box": "V"} {
+		if got, want := membersOf(printed, typeName), qualify("example.com/followed", typeName, field); !slices.Equal(got, want) {
+			t.Errorf("FormatVerbContractDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
+		}
+	}
+	for _, typeName := range []string{"kept", "besideAtomic", "beneath"} {
+		if got := membersOf(slices.Concat(encoded, printed), typeName); len(got) != 0 {
+			t.Errorf("the detectors retained %v of %s, a value nothing reads in %s, want nothing", got, typeName, archive)
+		}
+	}
+	stored := qualify("example.com/followed", "testStored", "A")[0]
+	if got, want := evidenceSites(t, found, vocab.FormatVerbContract)[stored], []string{"main_test.go:6"}; !slices.Equal(got, want) {
+		t.Errorf("FormatVerbContractDetector(%s) retained testStored.A at %v, want it at the test's store %v", archive, got, want)
 	}
 }

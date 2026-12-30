@@ -4,7 +4,7 @@ package vocab
 
 // The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
-	ContractVersion = "8.8.0"
+	ContractVersion = "8.13.0"
 	SchemaVersion   = "11.0.0"
 	Prefix          = "DS"
 )
@@ -782,6 +782,7 @@ var orchestratorVerbs = []Verb{
 	{Name: "analyze", Summary: "Analyze every language in scope and write the report on standard output.", ExitCodes: []int{0, 1, 2, 3}, Arguments: []string{}, Options: []string{"target", "scope", "central", "template", "sarif", "baseline-write", "exit-code", "languages", "min-confidence", "formats", "sort", "cascade", "max-findings", "fail-on"}},
 	{Name: "explain", Summary: "Analyze every language in scope and say why the declarations one public ref names are live or dead, and which findings report them.", ExitCodes: []int{0, 2, 3}, Arguments: []string{"symbol"}, Options: []string{"target", "scope", "central", "languages", "min-confidence"}},
 	{Name: "print-config", Summary: "Print the resolved configuration with the provenance of every setting.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{"target", "central", "languages", "min-confidence", "formats", "fail-on"}},
+	{Name: "print-kept", Summary: "Analyze every language in scope and list what it keeps and why: every configuration read, every root, everything an exemption or a record keeps, and every finding it withholds.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{"target", "scope", "central", "languages", "min-confidence"}},
 	{Name: "print-languages", Summary: "Print the languages a run puts in scope, as one JSON object, an instance of contract/census.schema.json.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{"target", "scope", "central", "languages"}},
 	{Name: "version", Summary: "Print the product's version and the Contract version it implements.", ExitCodes: []int{0, 2, 3}, Arguments: []string{}, Options: []string{}},
 }

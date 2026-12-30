@@ -24,7 +24,7 @@ A part is decided inside its declaration, whatever uses the declaration. So an u
 
 ## Roots
 
-A root makes a symbol live under reachability. `deadset-go print-roots` prints the resolved root set in file order, with the reason for each. A symbol that is a root for two reasons appears once per reason.
+A root makes a symbol live under reachability. `deadset print-kept` lists every root with its reason. A symbol that is a root for two reasons appears once per reason.
 
 | Root | What the analysis reads |
 | --- | --- |
@@ -153,7 +153,7 @@ The analysis has a boundary, and what crosses it is treated as fully reachable r
 - Evidence a test file carries does not hold under a production analysis.
 - A compiled file outside the target root is dropped at the load.
 - A reference from a declared consumer into the target is an ordinary reference, live under both relations.
-- An interface-typed field reaches the types the program stores in it, and no other dynamic type.
+- An interface value reaches the types the program stores in it, and no other dynamic type. The analysis follows the value through variables, fields, slices, maps, channels, parameters, results, pointers, function values, `sync.Map`, `atomic.Value` and a context.
 - A value converted to a defined interface of a package outside the program keeps what that package asserts on it, as [Exemption classes](exemptions.md#interface-satisfaction) describes.
 
 ## Cross-language edges

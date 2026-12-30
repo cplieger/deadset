@@ -239,6 +239,11 @@ type Program struct {
 	// published is [publishedConversions]' sites.
 	published []facts.Conversion
 
+	// interfaces follows the values of the program from one interface type to another,
+	// and stored from one place to another ([Program.stores]).
+	interfaces *interfaceFlow
+	stored     *storedTypes
+
 	// outside is [facts.Index.Outside].
 	outside []*types.Package
 
@@ -282,9 +287,12 @@ func NewProgram(l *Loaded) (*Program, error) {
 		return nil, fmt.Errorf("%w: no file set", inventory.ErrIncompleteLoad)
 	}
 	p := &Program{Loaded: *l, sources: l.Result.Sources()}
-	p.allConversions = facts.Conversions(p.Resolve.Positions(), p.testCode, programGroups(p.Result)...)
+	p.allConversions = facts.Conversions(facts.Reading{
+		Positions: p.Resolve.Positions(), Instances: p.Facts.Instantiations(), Callees: p.Facts.Callees(), Test: p.testCode, Wrapped: wrappedOperands,
+	}, programGroups(p.Result)...)
 	p.conversions = concrete(p.allConversions)
 	p.published = publishedConversions(p)
+	p.interfaces = newInterfaceFlow(p)
 	p.functions = programFunctions(p)
 	p.outside = p.Facts.Outside()
 	p.assert = newAssertable(p)

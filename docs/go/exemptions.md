@@ -4,7 +4,7 @@ An exemption is a named reason for which deadset-go keeps a symbol the reference
 
 ## Reading the retained set
 
-`deadset-go print-retained` lists every symbol an exemption held back, with its position and the class that held it. Each entry also carries one clause of detail naming the relation and the thing it relates to, and the source site the evidence was found at. That answers why a symbol was not reported. If the symbol is in the retained set, the class named beside it is the reason.
+`deadset print-kept` lists every symbol an exemption keeps, with its position and the class that keeps it. That answers why a symbol was not reported.
 
 Every finding a report carries names in `retained_by` the classes that retained its subject, where any did.
 
@@ -24,7 +24,7 @@ Two classes read files and retain nothing until the project configures them: `an
 
 ## Evidence in a test file does not hold for production
 
-A report is built from a production analysis, which counts no reference a test file made. An exemption whose evidence is in a test file does not hold there either. A test that marshals a value or compares one makes no member of that value live for production. Such evidence counts as a test reference, so a member nothing in production references is reported as `DS1102`. `print-retained --mode=plain` counts every reference and every piece of evidence, which is the wider set, and a symbol the report names may be held back in it.
+A report is built from a production analysis, which counts no reference a test file made. An exemption whose evidence is in a test file does not hold there either. A test that marshals a value or compares one makes no member of that value live for production. Such evidence counts as a test reference, so a member nothing in production references is reported as `DS1102`. The same holds where production code prints or encodes a variable or a field and only a test puts such a value into it.
 
 ## What leaves the analysis is fully reachable
 
@@ -32,7 +32,7 @@ A struct value or a pointer to one, handed to a parameter typed as the empty int
 
 So has such a value returned as an interface-typed result by a method that implements an exported interface declared outside the program. That interface's package then stands for the callee's package.
 
-The value flows into `encoding-reflection`, recorded at the call or the return. It keeps its fields and the encoding and decoding methods of both directions.
+The value flows into `encoding-reflection`, recorded at the call or the return. It keeps its fields and the encoding and decoding methods of both directions. An unexported field without a tag is read only by a callee that prints the value, as a logging library does, so a field of that kind that is written and never read is reported at the confidence `possible`.
 
 It also keeps every method by which it satisfies an interface the callee's package declares, exported or not, or writes as an interface type literal. An exported interface of a package in the callee's import closure counts too. So does an exported interface of an outside package of the program's import closure that imports the callee's package. Where the callee's package's imports include a template engine, the value keeps every exported method.
 
@@ -42,7 +42,7 @@ A callee whose body only decodes into the parameter is a decoding destination ra
 
 A function of the program that hands one of its own empty-interface parameters on inherits the crossing at that parameter, to a fixpoint. So a wrapper of a wrapper carries the rule of the call it forwards to. A declared consumer is inside the program, so a consumer's own wrapper is walked like the target's and a target value handed to it reaches the destination through it.
 
-A call through a function value reaches what a direct call of each function the value can hold reaches, for this rule and every other class that reads a call's callee. The value is a variable, a field, an element of a map, slice or array, a method value or a method expression, whose every write the analysis reads. A call through a value that may hold a function the analysis does not know is also a call of a function outside the program, whose arguments every outside package of the program's import closure may read. That is a parameter, a call's result, a function literal, a value whose address is taken or that is handed to other code that may write it, and an exported variable or field a non-test file of an importable package declares. A place nothing writes, and that code outside the analyzed program cannot write, holds no function, so a call through it reaches none. An exported variable or field a non-test file of an importable package declares is still a call of a function outside the analyzed program, whether or not the program writes it. A write in a test file reaches only the calls in test files, so a function only a test assigns is never what a production call reaches.
+A call through a function value reaches what a direct call of each function the value can hold reaches, for this rule and every other class that reads a call's callee. The value is a variable, a field, an element of a map, slice or array, a method value or a method expression, whose every write the analysis reads. A call through a value that may hold a function the analysis does not know is also a call of a function outside the program, whose arguments every outside package of the program's import closure may read. That is a call's result, a parameter of a function that is also used as a value, called through an interface or exported by a library, a value whose address is taken or that is handed to other code that may write it, and an exported variable or field a non-test file of an importable package declares. A place nothing writes, and that code outside the analyzed program cannot write, holds no function, so a call through it reaches none. An exported variable or field a non-test file of an importable package declares is still a call of a function outside the analyzed program, whether or not the program writes it. A write in a test file reaches only the calls in test files, so a function only a test assigns is never what a production call reaches.
 
 The empty interface is the one parameter type this rule reads. A value handed to any other interface is a conversion the conversion set records, and `interface-satisfaction` retains the methods that interface requires, which is everything the callee can reach through the parameter's own type.
 
@@ -56,15 +56,19 @@ The evidence is the conversion set, every site in the target or in a loaded cons
 
 An assertion naming an interface, `errors.As` and `errors.AsType` included, adds a site for each type that implements it and whose value reaches the operand's interface. The target and a loaded consumer count together: the consumer may assert on a value the target converts, and the target on one the consumer converts. In a library whose run loads no consumer, a published parameter of an interface type adds one for each type an outside program can hold.
 
-A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. An assertion's site is held by the assertion's declaration as well. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
+A method answering an interface method no call site invokes is not retained, and `DS1202` reports it with that interface method. Each retention is a use by the declaration that holds the site, so it holds only while that declaration is live. Where another declaration hands the value to a package, that one has to be live as well, unless more than eight declarations do. An assertion's site holds only while the assertion's declaration is live too. A satisfaction assertion is a use by the type it asserts, so it keeps nothing of a type only dead code builds.
 
-A value converted to a defined interface that a package outside the program declares is held by that package, which may assert another interface on it. So the value also keeps the methods by which it, or a pointer to it, satisfies an interface that package's source asserts. An asserted interface is one a type assertion, a type switch case, or an `errors.As` or `errors.AsType` call names, whichever package declares it. An interface that package declares and never asserts keeps nothing.
+A package outside the program may assert another interface on a value it takes. So the value also keeps the methods by which it satisfies an interface that package's source asserts. A package takes the arguments of its functions and methods, the values stored in its fields, and every value of an interface it declares. An asserted interface is one a type assertion, a type switch case, or an `errors.As` or `errors.AsType` call names, whichever package declares it. An interface that package declares and never asserts keeps nothing.
 
-A value converted to `error` may reach a dependency that asserts its own error interface on it, as a retry loop does with `errors.AsType[Transient](err)` on the error a callback returns. So the value also keeps the methods by which it satisfies a non-generic defined interface that embeds `error` or declares `Error() string`, where a package outside the program declares that interface and that package's own source asserts it. The type converted is the one that counts: a value of a type keeps no method only a pointer to it has, since the assertion cannot match that value. Only such a package's source is read for this, and only its assertions of that interface count.
+A program often keeps a value in an interface of its own first, as `func exec(q string, args ...any)` does before it calls `db.Exec(q, args...)`. Such a value reaches every package that takes a value of that interface type from the program: here `database/sql`, which asks it for `Value()`. A map, a channel, a field, a function value and a type parameter work the same way.
 
-A type whose values never reach an interface retains nothing whatever it happens to implement, because no caller can dispatch to it through an interface the program never builds.
+A package that is not part of the standard library may hand a value it takes on to a package it imports. An error and a value of a library can reach any package. Such a value keeps `Error() string` and the methods by which it satisfies an interface that one of those packages declares and asserts itself, `fmt.Stringer`, `slog.LogValuer` and `driver.Valuer` among them. A value given to `panic` keeps the method by which the runtime prints it. What a printing function calls is a rule of its own, `format-verb-contract`.
 
-A method satisfying two interfaces at two sites is retained twice, once per site, so the retained set shows every conversion that depends on the method. A type registered as a flag value, or used as a writer, a round tripper or a sort interface, is an ordinary member of the conversion set.
+The type converted is the one that counts: a value of a type keeps no method only a pointer to it has, since the assertion cannot match that value.
+
+A type whose values never reach an interface retains nothing, whatever it happens to implement. Neither does a value in an interface that only the program itself uses, beyond what that interface requires.
+
+A method that satisfies two interfaces, or that two declarations hold, is listed once for each. The site shown is the first one in the source. A type registered as a flag value, or used as a writer, a round tripper or a sort interface, is an ordinary member of the conversion set.
 
 ### encoding-reflection
 
@@ -74,7 +78,7 @@ Retains, on a type whose values reach a consumer that names members by string at
 
 ### format-verb-contract
 
-Retains the `String() string` and `Error() string` methods of a type whose values reach a facility that formats its operands with the `fmt` machinery, because the facility calls them through an interface and no static reference exists. It also retains `Format(fmt.State, rune)`, which the machinery calls under every verb, and `GoString() string` where a `%#v` verb can print the value, and it reads every field the machinery prints.
+Retains the method through which the `fmt` machinery prints a value, because it calls that method through an interface and no static reference exists. Where no method prints the value, it reads every field the machinery prints.
 
 The facilities are:
 
@@ -84,11 +88,15 @@ The facilities are:
 - The logging functions of `log/slog`, with the methods of its logger and its attribute constructors.
 - The functions of the analyzed program that forward their own variadic operands to any of those.
 
-Three rules narrow it. A format string the call computes rather than writes is read as binding every operand, which retains more than the call can reach and never less. A method is retained only in the form a verb calls, taking no argument and returning one string, so a method of another shape that shares the name is not. And the reach stops at an interface-typed field and at an unexported field, which the machinery prints without calling a method.
+The machinery takes the first of these methods that the value has:
 
-An operand reaches through a pointer, a slice, an array and a map, because the machinery asks each element for its string in turn. It also reaches through every exported or embedded field, of a defined struct type or of a struct type with no name, at any depth.
+1. `Format(fmt.State, rune)`, under every verb but `%T` and `%p`.
+2. `GoString() string`, under `%#v`.
+3. `Error() string`, and after it `String() string`, under `%v`, `%s`, `%q`, `%x`, `%X`, `%w` and in the forms without a format.
 
-The machinery prints each field of a struct it does not print through a method, exported or not, so those fields are read at the call whether or not anything writes them. A value printed through `Format`, `GoString`, `Error` or `String` under a verb that calls it has none of its fields printed, and a pointer below the operand prints as an address. That reading, and `Format` and `GoString`, hold only for an operand whose every printed value has a static type that is no interface and no `reflect.Value`; any other operand keeps `String` and `Error` alone.
+A method of another shape that shares the name is not one of them. A method that only a pointer has is called only where the program prints a pointer. Where the call computes its format string, each method that some verb would call is retained.
+
+A value printed through a method has nothing beneath it printed. Any other value is printed by what it holds. So each field is read at the call, exported or not, whether or not anything writes it, and the same rule goes on with the value of each field, element, key and map value. A value beneath an unexported field is printed without a call of a method, and a pointer below the operand prints as an address. An interface value reaches each type the program stores in it, wherever that happens.
 
 ### errors-duck-typing
 

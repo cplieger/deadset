@@ -1,0 +1,124 @@
+A command whose values reach one kind of place at several calls. Two of them reach one
+type through different wrappers, at a function of another module that may fill what it is
+given, so the field nobody writes is filled at one call for the read of the other. A type
+whose pointer encodes itself is encoded through a pointer, and stands by value below a
+type that encodes itself: nothing reads its field. A type of the same kind is met by
+value only where a test stores one, and another one only below a struct with no name that
+a test stores. A type two tests' stores hand to that function is filled at one for the
+read of the other, and a type a test stores in one instance of a generic type is not in
+the other, whose field cannot hold it.
+
+-- go.mod --
+module example.com/onewalk
+
+go 1.27.0
+
+require example.com/host v0.0.0
+
+replace example.com/host => ./host
+-- host/go.mod --
+module example.com/host
+
+go 1.27.0
+-- host/host.go --
+package host
+
+import "fmt"
+
+func Visit(v any) { fmt.Sscan("", v) }
+-- kinds/kinds.go --
+package kinds
+
+type Nested struct{ Value int }
+
+func (*Nested) MarshalJSON() ([]byte, error) { return []byte("4"), nil }
+
+type Box = struct{ Child Nested }
+-- main.go --
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"example.com/host"
+
+	"example.com/onewalk/kinds"
+)
+
+type row struct{ Value int }
+
+type first struct{ row }
+
+type second struct{ row }
+
+type sealed struct{ Value int }
+
+func (*sealed) MarshalJSON() ([]byte, error) { return []byte("1"), nil }
+
+type wrapper struct{ Hidden sealed }
+
+func (wrapper) MarshalJSON() ([]byte, error) { return []byte("2"), nil }
+
+type opened struct{ Value int }
+
+func (*opened) MarshalJSON() ([]byte, error) { return []byte("3"), nil }
+
+type state struct {
+	Direct opened
+	Slot   any
+}
+
+var current state
+
+var holder struct {
+	Slot   any
+	Direct *kinds.Box
+}
+
+type cell struct{ Value int }
+
+var left struct{ A any }
+
+var right struct{ B any }
+
+type marked interface{ Mark() }
+
+type slot[T any] struct{ Value T }
+
+type unrelated struct{ X int }
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func main() {
+	host.Visit(&first{})
+	host.Visit(&second{})
+	write(&sealed{Value: len(os.Args)})
+	write(wrapper{})
+	current.Slot = len(os.Args)
+	write(&current)
+	holder.Slot, holder.Direct = len(os.Args), &kinds.Box{}
+	write(&holder)
+	left.A, right.B = len(os.Args), len(os.Args)
+	host.Visit(&left)
+	host.Visit(&right)
+	write(slot[marked]{})
+}
+-- main_test.go --
+package main
+
+import (
+	"testing"
+
+	"example.com/onewalk/kinds"
+)
+
+func TestSlot(t *testing.T) {
+	current.Slot = opened{Value: 1}
+	holder.Slot = kinds.Box{Child: kinds.Nested{Value: 1}}
+	shared := &cell{}
+	left.A = shared
+	right.B = shared
+	_ = slot[any]{Value: unrelated{X: 1}}
+	main()
+}

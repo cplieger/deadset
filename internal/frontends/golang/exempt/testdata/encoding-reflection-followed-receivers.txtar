@@ -1,0 +1,163 @@
+A command whose values go through a container that is the receiver of a method: called on
+it, on a pointer to it, through an embedded field, through an interface, through a method
+expression and through a method value. Beside them, values that go through a pointer to a
+container or to a literal, a method value of atomic.Value a function returns, a generic
+type and a generic function used with two type arguments, and copy. A method expression
+names a promoted method, and one takes the results of a call. A function value over an array of another length returns a value nothing reads.
+
+-- go.mod --
+module example.com/receivers
+
+go 1.27.0
+-- main.go --
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"sync/atomic"
+)
+
+type direct struct{ A int }
+
+type added struct{ A int }
+
+type promoted struct{ A int }
+
+type dispatched struct{ A int }
+
+type viaExpression struct{ A int }
+
+type viaValue struct{ A int }
+
+type pointed struct{ A int }
+
+type addressed struct{ A int }
+
+type slotted struct{ A int }
+
+type inPair struct{ A int }
+
+type made struct{ A int }
+
+type inLiteral struct{ A int }
+
+type viaOuter struct{ A int }
+
+type viaPair struct{ A int }
+
+type viaPointers struct{ A int }
+
+type viaEmbedded struct{ A int }
+
+type unread struct{ A int }
+
+type overOne struct{ A int }
+
+type list []any
+
+func (l list) emit() { write(l) }
+
+type fields map[string]any
+
+func (f *fields) add(v any) { (*f)["a"] = v }
+
+type entry struct{ fields }
+
+type emitter interface{ emit() }
+
+type outer struct{ list }
+
+func (l list) emitTo(_ int) { write(l) }
+
+func listAnd(n int) (list, int) { return list{viaPair{n}}, n }
+
+type numbers []any
+
+func (l numbers) emit(_ int) { write(l) }
+
+func numbersAnd(n int) (*numbers, int) { return &numbers{viaPointers{n}}, n }
+
+type texts []any
+
+func (l texts) emit() { write(l) }
+
+type holder struct{ *texts }
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func expression() func(list) { return list.emit }
+
+func value(l list) func() { return l.emit }
+
+var slot atomic.Value
+
+func loader() func() any { return slot.Load }
+
+func pair(n int) (into, from []any) { return make([]any, 1), []any{inPair{n}} }
+
+type marked interface{ Mark() }
+
+type boxed[T any] struct{ A int }
+
+func (boxed[T]) Mark() {}
+
+func makeBox[T any](n int) any { return boxed[T]{A: n} }
+
+func makeItem[T any](T) any { return made{1} }
+
+func ints() func(int) any { return makeItem[int] }
+
+func strings() func(string) any { return makeItem[string] }
+
+func one(n int) func([1]int) any { return func([1]int) any { return overOne{n} } }
+
+func two(n int) func([2]int) any { return func([2]int) any { return unread{n} } }
+
+func main() {
+	n := len(os.Args)
+	list{direct{n}}.emit()
+
+	f := fields{}
+	f.add(added{n})
+	write(f)
+
+	e := entry{fields: fields{}}
+	e.add(promoted{n})
+	write(e.fields)
+
+	var all emitter = list{dispatched{n}}
+	all.emit()
+	expression()(list{viaExpression{n}})
+	value(list{viaValue{n}})()
+
+	items := []any{pointed{n}}
+	write(&items)
+	var held any = addressed{n}
+	at := &held
+	write(at)
+
+	literal := &[]any{inLiteral{n}}
+	write(literal)
+	outer.emit(outer{list{viaOuter{n}}})
+	list.emitTo(listAnd(n))
+	(*numbers).emit(numbersAnd(n))
+	holder{&texts{viaEmbedded{n}}}.emit()
+
+	slot.Store(slotted{n})
+	write(loader()())
+
+	_ = ints()(n)
+	write(strings()(""))
+	write(makeBox[int](n).(marked))
+
+	write(one(n)([1]int{}))
+	_ = two(n)([2]int{})
+	write(copyPair(n))
+}
+
+func copyPair(n int) any {
+	into, from := pair(n)
+	copy(into, from)
+	return into
+}

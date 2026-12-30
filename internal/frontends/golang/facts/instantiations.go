@@ -112,3 +112,70 @@ func (in *Instantiations) Declared(param *types.TypeParam) inventory.Offset {
 
 // Args is every type argument the parameter held under key takes, once per spelling.
 func (in *Instantiations) Args(key inventory.Offset) []types.Type { return in.args[key] }
+
+// Bindings is every type but a type parameter that a type parameter t holds stands
+// for in an instantiation the program holds, through the type parameters of
+// other generic declarations it is passed on to as a type argument.
+func (in *Instantiations) Bindings(t types.Type) []types.Type {
+	var found []types.Type
+	seen := make(map[inventory.Offset]bool)
+	var expand func(types.Type)
+	expand = func(t types.Type) {
+		for _, param := range TypeParamsIn(t) {
+			key := in.Declared(param)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			for _, arg := range in.Args(key) {
+				// A type built from a type parameter has members of its own.
+				if _, bare := types.Unalias(arg).(*types.TypeParam); !bare {
+					found = append(found, arg)
+				}
+				expand(arg)
+			}
+		}
+	}
+	expand(t)
+	return found
+}
+
+// TypeParamsIn is every type parameter one type is built from: itself, or one under
+// a pointer, a slice, an array, a map, a channel, a type argument or a field of a
+// struct type with no name.
+func TypeParamsIn(t types.Type) []*types.TypeParam {
+	var found []*types.TypeParam
+	seen := make(map[types.Type]bool)
+	stack := []types.Type{t}
+	for len(stack) > 0 {
+		cur := types.Unalias(stack[len(stack)-1])
+		stack = stack[:len(stack)-1]
+		if cur == nil || seen[cur] {
+			continue
+		}
+		seen[cur] = true
+		switch u := cur.(type) {
+		case *types.TypeParam:
+			found = append(found, u)
+		case *types.Named:
+			for arg := range u.TypeArgs().Types() {
+				stack = append(stack, arg)
+			}
+		case *types.Pointer:
+			stack = append(stack, u.Elem())
+		case *types.Slice:
+			stack = append(stack, u.Elem())
+		case *types.Array:
+			stack = append(stack, u.Elem())
+		case *types.Chan:
+			stack = append(stack, u.Elem())
+		case *types.Map:
+			stack = append(stack, u.Key(), u.Elem())
+		case *types.Struct:
+			for field := range u.Fields() {
+				stack = append(stack, field.Type())
+			}
+		}
+	}
+	return found
+}

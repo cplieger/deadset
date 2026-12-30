@@ -31,7 +31,7 @@ func inputForDir(t *testing.T, dir, subject string) *Program {
 	if err != nil {
 		t.Fatalf("Setup: resolve.New(%s): %v", subject, err)
 	}
-	index, err := facts.NewIndex(result, resolver)
+	index, err := facts.NewIndex(result, resolver, true)
 	if err != nil {
 		t.Fatalf("Setup: facts.NewIndex(%s): %v", subject, err)
 	}

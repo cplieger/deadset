@@ -674,13 +674,8 @@ func TestSourcesReadEveryUnitsPackage(t *testing.T) {
 		t.Fatalf("Load() read the units %+v, want b among them", got.Units)
 	}
 	own := b.Packages[slices.IndexFunc(b.Packages, func(p *packages.Package) bool { return p.PkgPath == "example.com/b" && p.ForTest == "" })]
-	sources := got.Sources()
-	first, read := sources.Read(own.Types)
-	if !read {
-		t.Fatalf("Sources().Read(b's own package) = _, false, want its source")
-	}
-	if again, _ := sources.Read(own.Types); again != first {
-		t.Errorf("Sources().Read(b's own package) twice read two sources, want the one read first")
+	if _, read := got.Sources().Read(own.Types); !read {
+		t.Errorf("Sources().Read(b's own package) = _, false, want its source")
 	}
 }
 

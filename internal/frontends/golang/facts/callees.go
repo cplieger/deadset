@@ -38,6 +38,13 @@ type Callees struct {
 	open     map[scoped]bool // a write the analysis does not follow reaches the place
 	writes   map[place][]written
 	solved   map[scoped]solvedPlace
+
+	// params is each function-typed parameter of a function or method the program
+	// declares, valued each of those the program uses other than by calling it, by
+	// where it is declared, and abstract the name of every interface method it calls.
+	params   map[place]*types.Func
+	valued   map[inventory.Offset]bool
+	abstract map[string]bool
 }
 
 // scoped is one place as the calls of test files, or of production files, see it.
@@ -53,22 +60,27 @@ type place struct {
 	elements bool
 }
 
-// written is one value a write puts in a place: a function, or what another place
-// holds.
+// written is one value a write puts in a place: a function, a function literal, or what
+// another place holds.
 type written struct {
-	callee Callee
-	from   place
-	linked bool
-	test   bool // a test file writes it
+	callee  Callee
+	from    place
+	linked  bool
+	literal *ast.FuncLit
+	test    bool // a test file writes it
 }
 
+// solvedPlace is what one place holds: each function it names, each function literal,
+// and whether it may hold a function the analysis does not know.
 type solvedPlace struct {
-	callees []Callee
-	dynamic bool
+	callees  []Callee
+	dynamic  bool
+	literals []*ast.FuncLit
 }
 
-// calleesOf reads every write of pkgs.
-func calleesOf(pkgs []*packages.Package, pos *inventory.Positions) *Callees {
+// calleesOf reads every write of pkgs, library reporting whether code outside the
+// program may name what a published package exports.
+func calleesOf(pkgs []*packages.Package, pos *inventory.Positions, library bool) *Callees {
 	c := &Callees{
 		pos:      pos,
 		program:  make(map[string]bool),
@@ -77,6 +89,9 @@ func calleesOf(pkgs []*packages.Package, pos *inventory.Positions) *Callees {
 		open:     make(map[scoped]bool),
 		writes:   make(map[place][]written),
 		solved:   make(map[scoped]solvedPlace),
+		params:   make(map[place]*types.Func),
+		valued:   make(map[inventory.Offset]bool),
+		abstract: make(map[string]bool),
 	}
 	for _, p := range pkgs {
 		if p.Types != nil {
@@ -88,46 +103,75 @@ func calleesOf(pkgs []*packages.Package, pos *inventory.Positions) *Callees {
 		if p.TypesInfo == nil {
 			continue
 		}
-		w := &calleeWalk{c: c, info: p.TypesInfo, published: load.Published(p.PkgPath, p.Name == mainPackage)}
+		w := &calleeWalk{c: c, info: p.TypesInfo, published: library && load.Published(p.PkgPath, p.Name == mainPackage)}
 		for _, f := range p.Syntax {
 			w.test = pos.InTestFile(f.Pos())
 			ast.PreorderStack(f, nil, w.visit)
 		}
 	}
+	for at, fn := range c.params {
+		if c.calledElsewhere(fn, library) {
+			c.open[scoped{at: at}] = true
+			c.open[scoped{at: elementsOf(at)}] = true
+		}
+	}
 	return c
 }
 
+// calledElsewhere reports whether a call that does not name fn may reach it: through a
+// function value, through an interface a method of its name is called on, or from code
+// outside a library that names it.
+func (c *Callees) calledElsewhere(fn *types.Func, library bool) bool {
+	return c.valued[c.pos.Offset(fn.Pos())] || fn.Signature().Recv() != nil && c.abstract[fn.Name()] ||
+		library && fn.Exported() && load.Published(fn.Pkg().Path(), fn.Pkg().Name() == mainPackage)
+}
+
 // Of is every function one call reaches, and whether it may also reach a function
-// the analysis does not know: a call through a parameter, a call result, a function
-// literal, or a place code outside the analysed program may write. A call of a
-// builtin or a conversion reaches none. A call in a package read apart from the
+// the analysis does not know: a call through a parameter of a function not only ever
+// called by its name, a call result, or a place code outside the analysed program may
+// write. A call of a builtin or a conversion reaches none, and neither does one of a
+// function literal, whose body the program holds. A call in a package read apart from the
 // program reaches a function value the analysis does not know.
 func (c *Callees) Of(info *types.Info, call *ast.CallExpr) (found []Callee, dynamic bool) {
+	held := c.of(info, call)
+	return held.callees, held.dynamic
+}
+
+// All is every function and every function literal one call reaches, and whether it
+// reaches no other.
+func (c *Callees) All(info *types.Info, call *ast.CallExpr) (found []Callee, literals []*ast.FuncLit, all bool) {
+	held := c.of(info, call)
+	return held.callees, held.literals, !held.dynamic && len(held.callees)+len(held.literals) > 0
+}
+
+func (c *Callees) of(info *types.Info, call *ast.CallExpr) (reached solvedPlace) {
 	fun := ast.Unparen(call.Fun)
 	if tv, typed := info.Types[fun]; typed && tv.IsType() {
-		return nil, false
+		return reached
 	}
 	if _, isBuiltin := info.Uses[calledIdent(fun)].(*types.Builtin); isBuiltin {
-		return nil, false
+		return reached
 	}
 	w := &calleeWalk{c: c, info: info}
 	test := c.pos.InTestFile(call.Pos())
 	for _, v := range w.values(fun) {
-		if v.linked && !c.infos[info] {
-			dynamic = true
-			continue
+		switch {
+		case v.literal != nil:
+			reached.literals = append(reached.literals, v.literal)
+		case !v.linked:
+			reached.callees = c.appendCallee(reached.callees, v.callee)
+		case !c.infos[info]:
+			reached.dynamic = true
+		default:
+			held := c.solve(scoped{at: v.from, test: test})
+			for _, callee := range held.callees {
+				reached.callees = c.appendCallee(reached.callees, callee)
+			}
+			reached.dynamic = reached.dynamic || held.dynamic
+			reached.literals = append(reached.literals, held.literals...)
 		}
-		if !v.linked {
-			found = c.appendCallee(found, v.callee)
-			continue
-		}
-		held := c.solve(scoped{at: v.from, test: test})
-		for _, callee := range held.callees {
-			found = c.appendCallee(found, callee)
-		}
-		dynamic = dynamic || held.dynamic
 	}
-	return found, dynamic
+	return reached
 }
 
 // solve is what one place holds, through every place it holds the value of, as the
@@ -148,6 +192,8 @@ func (c *Callees) solve(root scoped) solvedPlace {
 		for _, v := range c.writes[at] {
 			switch {
 			case v.test && !root.test:
+			case v.literal != nil:
+				held.literals = append(held.literals, v.literal)
 			case !v.linked:
 				held.callees = c.appendCallee(held.callees, v.callee)
 			case !seen[v.from]:
@@ -198,8 +244,10 @@ func (w *calleeWalk) visit(n ast.Node, stack []ast.Node) bool {
 		}
 	case *ast.CallExpr:
 		w.conversion(n)
+		w.passed(n)
 	case *ast.Ident:
 		w.use(n, stack)
+		w.namedFunction(n, stack)
 	case *ast.SelectorExpr:
 		w.use(n, stack)
 	}
@@ -364,13 +412,89 @@ func (w *calleeWalk) structLiteral(lit *ast.CompositeLit) {
 	}
 }
 
-// field declares each function-typed field of a struct type, and leaves a
-// parameter or a result to what its callers write.
+// passed records what one call of a function or a method the program declares, which
+// it names, passes for each function-typed parameter.
+func (w *calleeWalk) passed(call *ast.CallExpr) {
+	fn, isFunc := w.info.Uses[calleeName(call.Fun)].(*types.Func)
+	if !isFunc || fn.Pkg() == nil || !w.c.program[fn.Pkg().Path()] {
+		return
+	}
+	fn = fn.Origin()
+	sig := fn.Signature()
+	if recv := sig.Recv(); recv != nil && types.IsInterface(recv.Type()) {
+		w.c.abstract[fn.Name()] = true
+		return
+	}
+	for i := range sig.Params().Len() {
+		if holdsFunctions(sig.Params().At(i).Type()) {
+			w.passedFor(call, sig, i)
+		}
+	}
+}
+
+// passedFor records what one call passes for parameter i of signature sig.
+func (w *calleeWalk) passedFor(call *ast.CallExpr, sig *types.Signature, i int) {
+	param, last := sig.Params().At(i), sig.Params().Len()-1
+	at := place{at: w.c.pos.Offset(param.Pos())}
+	switch {
+	case len(call.Args) == 1 && last > 0:
+		w.openPlace(at) // the results of one call, or a variadic parameter given nothing
+	case sig.Variadic() && i == last && !call.Ellipsis.IsValid():
+		for _, arg := range call.Args[min(i, len(call.Args)):] {
+			w.write(elementsOf(at), arg)
+		}
+	case i < len(call.Args):
+		w.assign(at, param.Type(), call.Args[i])
+	}
+}
+
+// namedFunction records one name of a function the program uses other than by calling
+// it: a function or method value, or a method expression, called or not.
+func (w *calleeWalk) namedFunction(name *ast.Ident, stack []ast.Node) {
+	fn, isFunc := w.info.Uses[name].(*types.Func)
+	if !isFunc {
+		return
+	}
+	expr := ast.Expr(name)
+	for _, above := range slices.Backward(stack) {
+		if call, isCall := above.(*ast.CallExpr); isCall && call.Fun == expr {
+			return
+		}
+		outer, names := w.naming(above, expr)
+		if !names {
+			break
+		}
+		expr = outer
+	}
+	w.c.valued[w.c.pos.Offset(fn.Origin().Pos())] = true
+}
+
+// naming is the expression above expr that names the same function: a selector that
+// qualifies it or binds its receiver, an instantiation of it, or parentheses.
+func (w *calleeWalk) naming(above ast.Node, expr ast.Expr) (ast.Expr, bool) {
+	switch e := above.(type) {
+	case *ast.SelectorExpr:
+		selection := w.info.Selections[e]
+		return e, e.Sel == expr && (selection == nil || selection.Kind() != types.MethodExpr)
+	case *ast.ParenExpr:
+		return e, true
+	case *ast.IndexExpr:
+		return e, e.X == expr
+	case *ast.IndexListExpr:
+		return e, e.X == expr
+	}
+	return nil, false
+}
+
+// field declares each function-typed field of a struct type and parameter of a
+// declared function, and leaves any other parameter and a result to what the analysis
+// does not follow.
 func (w *calleeWalk) field(n *ast.Field, stack []ast.Node) {
 	if len(stack) < 2 {
 		return
 	}
 	_, inStruct := stack[len(stack)-2].(*ast.StructType)
+	declared := w.declaredWith(stack)
 	for _, name := range n.Names {
 		at, v, isPlace := w.placeOf(name)
 		if !isPlace || !holdsFunctions(v.Type()) {
@@ -378,10 +502,27 @@ func (w *calleeWalk) field(n *ast.Field, stack []ast.Node) {
 		}
 		w.declare(at, v)
 		w.declare(elementsOf(at), v)
-		if !inStruct {
+		switch {
+		case declared != nil:
+			w.c.params[at] = declared
+		case !inStruct:
 			w.openPlace(at)
 		}
 	}
+}
+
+// declaredWith is the function whose declaration holds a parameter list the nodes of
+// stack end at, and nil for any other list.
+func (w *calleeWalk) declaredWith(stack []ast.Node) *types.Func {
+	if len(stack) < 3 {
+		return nil
+	}
+	decl, isDecl := stack[len(stack)-3].(*ast.FuncDecl)
+	if !isDecl || decl.Type != stack[len(stack)-2] || decl.Type.Params != stack[len(stack)-1] || decl.Body == nil {
+		return nil
+	}
+	fn, _ := w.info.Defs[decl.Name].(*types.Func)
+	return fn
 }
 
 // escape leaves a place whose address is taken to what the analysis does not
@@ -410,7 +551,7 @@ func (w *calleeWalk) use(n ast.Expr, stack []ast.Node) {
 		return
 	}
 	at, v, isPlace := w.placeOf(n)
-	if !isPlace || !holdsFunctionElements(v.Type()) {
+	if _, declares := stack[len(stack)-1].(*ast.Field); declares || !isPlace || !holdsFunctionElements(v.Type()) {
 		return
 	}
 	expr, parents := n, stack
@@ -601,9 +742,11 @@ var unknownPlace = place{at: inventory.Offset{File: "<unknown>"}}
 
 // values is what one function-typed expression may hold: a function or method it
 // names, a method value or expression among them, what a place it names or indexes
-// holds, and otherwise a value the analysis does not follow.
+// holds, a function literal, and otherwise a value the analysis does not follow.
 func (w *calleeWalk) values(expr ast.Expr) []written {
 	switch e := ast.Unparen(expr).(type) {
+	case *ast.FuncLit:
+		return []written{{literal: e}}
 	case *ast.Ident:
 		if isNil(w.info, e) {
 			return nil
