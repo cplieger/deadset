@@ -102,8 +102,7 @@ func (r *Result) linkEntries(pairs *[][3]int) {
 }
 
 // readCompletely reports whether the front end of ref's language read the
-// package ref names in every configuration, loaded or complete and empty, and
-// left nothing in it unread.
+// package ref names in every configuration, loaded or complete and empty.
 func (r *Result) readCompletely(ref string) bool {
 	lang, rest, ok := strings.Cut(ref, "://")
 	if !ok {
@@ -111,9 +110,6 @@ func (r *Result) readCompletely(ref string) bool {
 	}
 	pkg, _, _ := strings.Cut(rest, "#")
 	l, p := r.c.lookup(graph.Text(lang)), r.c.lookup(graph.Text(pkg))
-	if r.unreadCovers(&frag{language: l, pkg: p}) {
-		return false
-	}
 	seen := false
 	for _, rd := range r.readings() {
 		if rd.language != l || rd.subject != p {
