@@ -80,6 +80,18 @@ func (f *tf) remote(from uint32, to *tf, ref string, opts ...func(*graph.Edge)) 
 	f.edges = append(f.edges, e)
 }
 
+// with makes an edge of f wait on node at of fragment to as well.
+func (f *tf) with(to *tf, at uint32) func(*graph.Edge) {
+	end := graph.Local(at)
+	if to != f {
+		end = graph.Endpoint{Remote: &graph.Remote{
+			Language: f.n(to.key.Language.Value), Package: f.n(to.key.Package.Value), Reading: f.n(to.key.Reading.Value),
+			Ref: f.n(to.names[to.nodes[at].Ref].Value),
+		}}
+	}
+	return func(e *graph.Edge) { e.With = append(e.With, end) }
+}
+
 func use(u graph.Use) func(*graph.Edge)       { return func(e *graph.Edge) { e.Use = u } }
 func tier(t graph.Tier) func(*graph.Edge)     { return func(e *graph.Edge) { e.Tier = t } }
 func when(fs ...graph.Fact) func(*graph.Edge) { return func(e *graph.Edge) { e.When = fs } }

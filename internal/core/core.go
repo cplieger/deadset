@@ -119,7 +119,10 @@ type edge struct {
 	role graph.Role
 	// discards is the result indexes a call's assignment gives the blank
 	// identifier.
-	discards  []uint32
+	discards []uint32
+	// with is the end of each further declaration that must be live for the
+	// edge to fire ([Result.with]).
+	with      []int
 	to        int
 	reason    int
 	frag      int
@@ -332,6 +335,9 @@ func (fd *folding) edges() {
 		}
 		if ed.from >= 0 && c.nodes[ed.from].flags&flagTest == 0 {
 			ed.fires &^= 1 << factTest
+		}
+		for j := range e.With {
+			ed.with = append(ed.with, fd.end(&e.With[j]))
 		}
 		c.edges = append(c.edges, ed)
 	}
