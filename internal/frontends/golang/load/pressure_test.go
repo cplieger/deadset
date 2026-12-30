@@ -83,10 +83,9 @@ func TestParseReadsItsFileOnlyOnceItHoldsTheSlot(t *testing.T) {
 	}
 }
 
-// Pressure drops the sources a reader holds, and a read under pressure keeps
-// nothing, so each read source and its file set are collectable once its caller
-// lets it go.
-func TestSourcesKeepNoReadUnderPressure(t *testing.T) {
+// A reader keeps nothing it read, so each read source and its file set are
+// collectable once its caller lets it go.
+func TestSourcesKeepNoRead(t *testing.T) {
 	stableToolchain(t)
 	root := writeTree(t, map[string]string{
 		"a/go.mod": "module example.com/a\n\ngo 1.27.1\n",
@@ -105,34 +104,12 @@ func TestSourcesKeepNoReadUnderPressure(t *testing.T) {
 		t.Fatalf("Setup: Sources().Read(strings) = _, false in %s", filepath.Join(root, "a"))
 	}
 	held, heldFiles := weak.Make(first), weak.Make(first.Fset)
-	sources.drop()
 	runtime.GC()
 	if held.Value() != nil {
-		t.Error("a source a dropped reader read is still reachable")
+		t.Error("a source its caller let go is still reachable")
 	}
 	if heldFiles.Value() != nil {
-		t.Error("the file set of a source a dropped reader read is still reachable")
-	}
-
-	sources.pressed = func() bool { return true }
-	underFiles := func() []weak.Pointer[token.FileSet] {
-		var held []weak.Pointer[token.FileSet]
-		var last *Source
-		for range 4 {
-			under, _ := sources.Read(dependency)
-			if under == last {
-				t.Fatal("two reads under pressure returned one held source, want each read afresh")
-			}
-			held = append(held, weak.Make(under.Fset))
-			last = under
-		}
-		return held
-	}()
-	runtime.GC()
-	for i, files := range underFiles {
-		if files.Value() != nil {
-			t.Errorf("the file set of read %d under pressure is still reachable after its caller let it go", i+1)
-		}
+		t.Error("the file set of a source its caller let go is still reachable")
 	}
 	runtime.KeepAlive(sources)
 }

@@ -102,25 +102,19 @@ func bodyInfo(d *decoders, pkg *types.Package) weak.Pointer[types.Info] {
 }
 
 // The decoder flow reads function bodies of packages outside the program from
-// their source. Pressure drops every reading it holds, and under pressure it holds
-// only the last, while the program and the flow stay alive.
-func TestDecodersKeepNoReadingUnderPressure(t *testing.T) {
+// their source and holds only the last reading, while the program and the flow stay
+// alive.
+func TestDecodersKeepOnlyTheLastReading(t *testing.T) {
 	in := inputOf(t, "encoding-reflection-relayed-outside.txtar", Options{})
 	d := newDecoders(&encodingFlow{kept: newRetention(in, vocab.EncodingReflection)})
 	pkgs := readBodies(t, in, d)
-
-	before := bodyInfo(d, pkgs[0])
 	underPressure(t)
-	runtime.GC()
-	if before.Value() != nil {
-		t.Error("a reading the decoder flow held when pressure began is still reachable")
-	}
 
 	first := bodyInfo(d, pkgs[0])
 	bodyInfo(d, pkgs[1])
 	runtime.GC()
 	if first.Value() != nil {
-		t.Error("under pressure a reading the decoder flow read before the last is still reachable")
+		t.Error("a reading the decoder flow read before the last is still reachable")
 	}
 	runtime.KeepAlive(d)
 	runtime.KeepAlive(in)

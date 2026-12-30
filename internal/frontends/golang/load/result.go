@@ -7,10 +7,8 @@ import (
 	"go/types"
 	"path/filepath"
 	"slices"
-	"sync"
 
 	"github.com/cplieger/deadset/v2/internal/exhaust"
-	"github.com/cplieger/deadset/v2/internal/frontends/golang/memory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"golang.org/x/tools/go/packages"
 )
@@ -270,35 +268,18 @@ type Source struct {
 	Files []*ast.File
 }
 
-// Sources reads the [Source] of packages of one load, each once outside memory
-// pressure. Its reads are the largest allocation of a run, so it lives with its
-// caller, never with the [Result]: dropping it frees every tree and type record it
-// read, and pressure drops the reads it holds ([memory.OnPressureOf]). names is the
-// root whose names the load gave its files ([scope.Root.Name]).
+// Sources reads the [Source] of packages of one load. A reading is the largest
+// allocation of a run, so none is kept: a caller keeps its answer and lets the reading
+// go. names is the root whose names the load gave its files ([scope.Root.Name]).
 type Sources struct {
 	byTypes map[*types.Package]*packages.Package
-	read    map[*types.Package]*sourceRead
-	pressed func() bool
 	names   scope.Root
-	mu      sync.Mutex
-}
-
-// sourceRead is one package's read, which concurrent readers of the package wait
-// for rather than read again.
-type sourceRead struct {
-	source *Source
-	ready  chan struct{}
 }
 
 // Sources starts a reader over every package r holds, a consumer's and a
 // dependency's included, by its types.
 func (r *Result) Sources() *Sources {
-	c := &Sources{
-		names:   r.root,
-		byTypes: make(map[*types.Package]*packages.Package),
-		read:    make(map[*types.Package]*sourceRead),
-		pressed: memory.Pressed,
-	}
+	c := &Sources{names: r.root, byTypes: make(map[*types.Package]*packages.Package)}
 	roots := slices.Clone(r.Packages)
 	for _, consumer := range r.Referencing() {
 		roots = append(roots, consumer.Packages...)
@@ -308,38 +289,18 @@ func (r *Result) Sources() *Sources {
 			c.byTypes[p.Types] = p
 		}
 	})
-	memory.OnPressureOf(c, (*Sources).drop)
 	return c
 }
 
-// Read returns the source of the loaded package pkg, and false where the load
-// holds no package of it or none of its files parses. Two reads of one package
-// may return two readings, each checked against the same loaded packages.
+// Read returns the source of the loaded package pkg, checked against the packages the
+// load holds, and false where it holds no package of it or none of its files parses.
 func (c *Sources) Read(pkg *types.Package) (*Source, bool) {
-	c.mu.Lock()
-	if held, known := c.read[pkg]; known {
-		c.mu.Unlock()
-		<-held.ready
-		return held.source, held.source != nil
-	}
-	held := &sourceRead{ready: make(chan struct{})}
-	if !c.pressed() {
-		c.read[pkg] = held
-	}
 	p := c.byTypes[pkg]
-	c.mu.Unlock()
-	if p != nil {
-		held.source = readSource(c.names, p)
+	if p == nil {
+		return nil, false
 	}
-	close(held.ready)
-	return held.source, held.source != nil
-}
-
-// drop forgets every source c read, without waiting for a read in progress.
-func (c *Sources) drop() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	clear(c.read)
+	source := readSource(c.names, p)
+	return source, source != nil
 }
 
 // readSource parses and type-checks one package's compiled files, each by the name
