@@ -204,6 +204,19 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			_, err := send(t, f, 4)
 			return err
 		},
+		"a together edge that waits on a declaration": func(t *testing.T) error {
+			f := sample(sampleNames)
+			f.edges[1].Kind, f.edges[1].Gives, f.edges[1].When, f.edges[1].Use = EdgeTogether, nil, nil, ""
+			f.edges[1].With = []Endpoint{Local(0)}
+			_, err := send(t, f, 4)
+			return err
+		},
+		"an edge that waits on a node outside the fragment": func(t *testing.T) error {
+			f := sample(sampleNames)
+			f.edges[0].With = []Endpoint{Local(7)}
+			_, err := send(t, f, 4)
+			return err
+		},
 		"a hypothetical root that gives a fact": func(t *testing.T) error {
 			f := sample(sampleNames)
 			f.roots[1].Gives = []Fact{FactReached}

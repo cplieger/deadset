@@ -620,7 +620,11 @@ func edgeKey(ed *graph.Edge) string {
 	if ed.Site != nil {
 		site = strconv.Itoa(int(ed.Site.Path)) + ":" + strconv.Itoa(int(ed.Site.Line)) + ":" + strconv.Itoa(int(ed.Site.Column))
 	}
-	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test) + fmt.Sprint(ed.Discards)
+	var with strings.Builder
+	for i := range ed.With {
+		with.WriteString("&" + end(ed.With[i]))
+	}
+	return end(ed.From) + ">" + end(ed.To) + "|" + string(ed.Kind) + string(ed.Use) + string(ed.Tier) + strconv.Itoa(int(ed.Reason)) + "|" + site + strconv.FormatBool(ed.Test) + fmt.Sprint(ed.Discards) + with.String()
 }
 
 // siteOf is a position as a site of fo, or nil where it names no line.
@@ -744,9 +748,8 @@ func (e *emission) rootOf(kind roots.RootKind, s *inventory.Symbol, fo *fragOut,
 }
 
 // exemptions writes every exemption under each configuration its symbol
-// exists in: a root at tier exemption, or an edge from each holder. A holder
-// with co-holders is an edge from each, which holds at least what the gate on
-// all of them held. Evidence a test file writes or test code holds is test
+// exists in: a root at tier exemption, or an edge from each holder, which waits on
+// its co-holders. Evidence a test file writes or test code holds is test
 // code's alone: an edge from each holder that is test code, whatever
 // production code holds beside it, or a root under test where none is a
 // declaration of the target. A satisfaction assertion DS1203 judges takes
@@ -791,9 +794,29 @@ func (e *emission) exemption(x *exempt.Exemption, test bool) {
 			from.add(&graph.Edge{
 				From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
 				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.m.Symbols[fi].InTestFile,
+				With: e.coHolders(from, holder, holders, test, c),
 			})
 		}
 	}
+}
+
+// coHolders is the end, as fragment from names it, of each holder of an exemption but
+// one, which must be live beside that one. Test code's evidence holds by each alone.
+func (e *emission) coHolders(from *fragOut, one inventory.SymbolID, holders []inventory.SymbolID, test bool, c int) []graph.Endpoint {
+	var with []graph.Endpoint
+	for _, other := range holders {
+		i, known := e.ids[other]
+		if !known || other == one {
+			continue
+		}
+		if test || e.m.Symbols[i].InTestFile || e.m.Symbols[i].TestSupport {
+			return nil
+		}
+		if at, oi := e.at(other, c); at != nil {
+			with = append(with, e.endpoint(from, at, oi))
+		}
+	}
+	return with
 }
 
 // holders is the declarations an exemption's edges leave: those of its

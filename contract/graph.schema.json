@@ -952,6 +952,13 @@
           },
           "uniqueItems": true
         },
+        "with": {
+          "description": "The further declarations that must each be live for the edge to fire.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/endpoint"
+          }
+        },
         "tier": {
           "description": "The edge's tier.",
           "$ref": "#/$defs/tier"

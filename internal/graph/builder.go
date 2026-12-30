@@ -466,6 +466,8 @@ func edgeShape(e *Edge) string {
 		return fmt.Sprintf("kind %q or tier %q is unknown", e.Kind, e.Tier)
 	case e.Kind == EdgeTogether && (len(e.When) > 0 || len(e.Gives) > 0 || e.Use != ""):
 		return "a together edge propagates nothing and has no use"
+	case e.Kind == EdgeTogether && len(e.With) > 0:
+		return "a together edge waits on no declaration"
 	case e.Kind == EdgeRuntime && !slices.Contains(allUses, e.Use):
 		return fmt.Sprintf("a runtime edge has use %q", e.Use)
 	case e.Kind == EdgeRequires && e.Use != "" && !slices.Contains(allUses, e.Use):
@@ -495,6 +497,11 @@ func (f *fragmentBuilder) Edge(e *Edge) error {
 	}
 	if err := f.endpoint(&e.To); err != nil {
 		return err
+	}
+	for i := range e.With {
+		if err := f.endpoint(&e.With[i]); err != nil {
+			return err
+		}
 	}
 	if reason := edgeShape(e); reason != "" {
 		return f.b.refuse("edge", "%s", reason)
@@ -809,7 +816,7 @@ func (f *fragmentBuilder) localIDs() error {
 	for i := range f.built.Edges {
 		e := &f.built.Edges[i]
 		refs = append(refs, func() error {
-			return check("edge", "node", nodes, append(optional(e.From.Node), optional(e.To.Node)...)...)
+			return check("edge", "node", nodes, e.locals()...)
 		})
 	}
 	for _, r := range f.built.Roots {
@@ -909,10 +916,23 @@ func cloneEndpoint(e Endpoint) Endpoint {
 	return e
 }
 
+// locals is the local node of each end of an edge that has one.
+func (e *Edge) locals() []uint32 {
+	named := append(optional(e.From.Node), optional(e.To.Node)...)
+	for i := range e.With {
+		named = append(named, optional(e.With[i].Node)...)
+	}
+	return named
+}
+
 func cloneEdge(p *Edge) Edge {
 	e := *p
 	e.Site, e.From, e.To = clonePtr(e.Site), cloneEndpoint(e.From), cloneEndpoint(e.To)
 	e.When, e.Gives, e.Discards = slices.Clone(e.When), slices.Clone(e.Gives), slices.Clone(e.Discards)
+	e.With = slices.Clone(e.With)
+	for i := range e.With {
+		e.With[i] = cloneEndpoint(e.With[i])
+	}
 	return e
 }
 

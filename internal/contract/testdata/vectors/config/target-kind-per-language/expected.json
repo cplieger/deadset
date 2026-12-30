@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.9.0",
+  "contract_version": "8.10.0",
   "target": {
     "kind": {
       "go": "application",

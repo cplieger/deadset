@@ -1,5 +1,7 @@
 package core
 
+import "slices"
+
 // pass runs the worklist of (node, fact) items to its fixpoint, then records
 // each held fact's predecessor. Tiers only strengthen, so the result does not
 // depend on the order items are taken in; reverse takes them in the opposite
@@ -69,6 +71,14 @@ func (w *worklist) take() {
 			w.offerSet(r.csrTo[i], give, t)
 		}
 	}
+	for _, i := range r.waiting[src] {
+		from := r.sourceOf(i)
+		for f := range nfacts {
+			if give, t, ok := r.fire(from, f, i); ok && r.tier[from*nfacts+f] != none {
+				w.offerSet(r.csrTo[i], give, t)
+			}
+		}
+	}
 }
 
 // fire is what adjacency entry i gives its target when its source src takes
@@ -80,7 +90,10 @@ func (r *Result) fire(src, f, i int) (give factSet, t uint8, ok bool) {
 	if !e.fires.has(f) || (e.when != 0 && !e.when.has(f)) {
 		return 0, none, false
 	}
-	t = max(e.tier, r.tier[src*nfacts+f])
+	t = max(e.tier, r.tier[src*nfacts+f], r.withTier(src, i))
+	if t == none {
+		return 0, none, false
+	}
 	give = e.gives
 	if e.when != 0 {
 		if t = r.whenTier(src, e.when, t); t == none {
@@ -114,6 +127,29 @@ func (r *Result) whenTier(src int, when factSet, t uint8) uint8 {
 		t = max(t, tw)
 	}
 	return t
+}
+
+// withTier is the weakest tier at which the declarations entry i's edge waits on
+// beside its source src are live, each at the strongest its nodes hold, and none
+// where one is dead. What only test code reaches is live for a source in test code
+// alone, and a library's published API is live.
+func (r *Result) withTier(src, i int) uint8 {
+	weakest := tierCaller
+	for _, nodes := range r.with[r.csrAttr[i]] {
+		strongest := none
+		for _, n := range nodes {
+			if n < r.nreal && r.exposed[n] {
+				strongest = tierCaller
+			}
+			for f := range nfacts {
+				if f != factTest || r.Test(src) || r.Test(n) {
+					strongest = min(strongest, r.tier[n*nfacts+f])
+				}
+			}
+		}
+		weakest = max(weakest, strongest)
+	}
+	return weakest
 }
 
 // predecessors records, for each held (node, fact), the seed or adjacency
@@ -156,18 +192,48 @@ func (r *Result) predecessors() {
 // assignFrom offers each target fact that item x's adjacency entries give at
 // its final tier to assign, keyed by the entry.
 func (r *Result) assignFrom(x int, assign func(x, key, from int)) {
-	src, f := x/nfacts, x%nfacts
+	src := x / nfacts
 	for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
-		give, t, ok := r.fire(src, f, i)
-		if !ok || !r.whenAssigned(src, i) {
-			continue
-		}
-		for g := range nfacts {
-			if y := r.csrTo[i]*nfacts + g; give.has(g) && r.tier[y] == t {
-				assign(y, len(r.seeds)+i, x)
+		r.assignEntry(x, i, assign)
+	}
+	for _, i := range r.waiting[src] {
+		from := r.sourceOf(i)
+		for f := range nfacts {
+			if y := from*nfacts + f; r.pred[y] >= 0 {
+				r.assignEntry(y, i, assign)
 			}
 		}
 	}
+}
+
+// assignEntry is [Result.assignFrom] for one adjacency entry of x's node.
+func (r *Result) assignEntry(x, i int, assign func(x, key, from int)) {
+	src, f := x/nfacts, x%nfacts
+	give, t, ok := r.fire(src, f, i)
+	if !ok || r.tier[x] == none || !r.whenAssigned(src, i) || !r.withAssigned(i) {
+		return
+	}
+	for g := range nfacts {
+		if y := r.csrTo[i]*nfacts + g; give.has(g) && r.tier[y] == t {
+			assign(y, len(r.seeds)+i, x)
+		}
+	}
+}
+
+// withAssigned reports whether a fact of every declaration entry i's edge waits on
+// beside its source already has a predecessor, or needs none.
+func (r *Result) withAssigned(i int) bool {
+	for _, nodes := range r.with[r.csrAttr[i]] {
+		if !slices.ContainsFunc(nodes, func(n int) bool {
+			if n < r.nreal && r.exposed[n] {
+				return true
+			}
+			return slices.ContainsFunc(r.pred[n*nfacts:(n+1)*nfacts], func(p int) bool { return p >= 0 })
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 // whenAssigned reports whether every fact entry i's edge waits on already has

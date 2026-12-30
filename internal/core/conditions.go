@@ -48,11 +48,15 @@ var views = [2]uint8{tierExemption, tierMark}
 
 // fired reports whether adjacency entry i is a use in the view: the source
 // holds, at the view's tier or stronger, a fact the edge fires on other than
-// held, and every fact its when names. A held source counts no use, so a
+// held, and every fact its when names, and each declaration its with names is
+// live there. A held source counts no use, so a
 // question's hold never makes a candidate look referenced. A library's
 // published API uses what it references, as an outside caller reaches it.
 func (r *Result) fired(src, i int, limit uint8) bool {
 	e := &r.c.edges[r.csrAttr[i]]
+	if r.withTier(src, i) > limit {
+		return false
+	}
 	if r.apiReach(src, e) {
 		return true
 	}

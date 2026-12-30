@@ -119,12 +119,13 @@ func (r *Result) judged() *refIndex {
 }
 
 // eachReference calls visit with the source and the edge of every reference of
-// a declaration x holds, and the declaration's place in x.
+// a declaration x holds, and the declaration's place in x. An edge that waits on
+// a declaration that is dead is no reference.
 func (r *Result) eachReference(x *refIndex, visit func(src, i, at int)) {
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
 			e, to := &r.c.edges[r.csrAttr[i]], r.csrTo[i]
-			if e.synthetic || e.use == "" || to >= r.nreal {
+			if e.synthetic || e.use == "" || to >= r.nreal || r.withTier(src, i) == none {
 				continue
 			}
 			if at, ok := x.decls[declaration{r.refOf[to], r.writtenAt(to)}]; ok {

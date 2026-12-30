@@ -58,6 +58,11 @@ type Result struct {
 	exposed  []bool
 	csrTo    []int
 	csrOff   []int
+	// with is, per edge that waits on further declarations, the nodes that
+	// stand for each, and waiting is, per node among them, the adjacency
+	// entries of those edges.
+	with    map[int][][]int
+	waiting map[int][]int
 	// keptOwner marks each owner that holds a fact, or has a member that
 	// does, in the marked view; built on first use.
 	keptOwner []bool
@@ -114,10 +119,14 @@ func (r *Result) index() {
 // linkEdges resolves every front-end edge's ends into adjacency pairs, and
 // keeps each together edge apart: it propagates nothing.
 func (r *Result) linkEdges(pairs *[][3]int) {
+	r.with = map[int][][]int{}
 	for i := range r.c.edges {
 		e := &r.c.edges[i]
 		if e.synthetic {
 			continue
+		}
+		for _, end := range e.with {
+			r.with[i] = append(r.with[i], r.resolve(end))
 		}
 		froms, tos := r.resolve(e.from), r.resolve(e.to)
 		for _, f := range froms {
@@ -195,6 +204,9 @@ func (c *Core) renumbering(nodeAt, candAt []int) (nodeOf, candOf func(int) int) 
 func (c *Core) renumber(nodeOf, candOf func(int) int) {
 	for i := range c.edges {
 		c.edges[i].from, c.edges[i].to = nodeOf(c.edges[i].from), nodeOf(c.edges[i].to)
+		for j := range c.edges[i].with {
+			c.edges[i].with[j] = nodeOf(c.edges[i].with[j])
+		}
 	}
 	for i := range c.roots {
 		c.roots[i].node = nodeOf(c.roots[i].node)
@@ -336,8 +348,9 @@ func (r *Result) refNodes(pairs *[][3]int) {
 
 // csr builds the adjacency from the (from, to, attribute) pairs, each
 // source's entries ordered by target, then by the edge's tier, reason, use,
-// kind, the facts it waits on, fires on and gives, and its discards, so a
-// predecessor never depends on the order a front end sent its edges in.
+// kind, the facts and declarations it waits on, the facts it fires on and
+// gives, and its discards, so a predecessor never depends on the order a front
+// end sent its edges in.
 func (r *Result) csr(pairs [][3]int) {
 	c := r.c
 	slices.SortStableFunc(pairs, func(a, b [3]int) int {
@@ -345,7 +358,8 @@ func (r *Result) csr(pairs [][3]int) {
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(ea.tier, eb.tier),
 			compareStr(c.str[ea.reason], c.str[eb.reason]), cmp.Compare(ea.use, eb.use), cmp.Compare(ea.kind, eb.kind),
 			cmp.Compare(ea.when, eb.when), cmp.Compare(ea.fires, eb.fires), cmp.Compare(ea.gives, eb.gives),
-			slices.Compare(ea.discards, eb.discards), cmp.Compare(ea.role, eb.role))
+			slices.Compare(ea.discards, eb.discards), cmp.Compare(ea.role, eb.role),
+			slices.CompareFunc(r.with[a[2]], r.with[b[2]], slices.Compare))
 	})
 	n := r.n()
 	r.csrOff = make([]int, n+1)
@@ -361,6 +375,14 @@ func (r *Result) csr(pairs [][3]int) {
 		at := fill[p[0]]
 		r.csrTo[at], r.csrAttr[at] = p[1], p[2]
 		fill[p[0]]++
+	}
+	r.waiting = map[int][]int{}
+	for i, attr := range r.csrAttr {
+		for _, nodes := range r.with[attr] {
+			for _, n := range nodes {
+				r.waiting[n] = append(r.waiting[n], i)
+			}
+		}
 	}
 }
 
