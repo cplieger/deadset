@@ -482,12 +482,12 @@ func (r *Result) namedByProduction() []bool {
 	return out
 }
 
-// sortSeeds puts the seeds in the fixed order: tier, node, kind, reason, and the
-// adjacency entry a hypothetical root's stands for.
+// sortSeeds puts the seeds in the fixed order: tier, node, kind, reason, what each
+// gives, and the adjacency entry a hypothetical root's stands for.
 func (r *Result) sortSeeds() {
 	c := r.c
 	slices.SortStableFunc(r.seeds, func(a, b seed) int {
-		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.node, b.node), cmp.Compare(a.kind, b.kind), compareStr(c.str[a.reason], c.str[b.reason]), cmp.Compare(a.via, b.via))
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.node, b.node), cmp.Compare(a.kind, b.kind), compareStr(c.str[a.reason], c.str[b.reason]), cmp.Compare(a.gives, b.gives), cmp.Compare(a.via, b.via))
 	})
 }
 
