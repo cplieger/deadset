@@ -41,7 +41,8 @@ var (
 )
 
 // drawGraph draws up to three fragments of one language with edges within
-// and across them, roots at every tier and edges waiting on facts.
+// and across them, roots at every tier and edges waiting on facts and on other
+// declarations.
 func drawGraph(t *rapid.T) []*tf {
 	nfrag := rapid.IntRange(1, 3).Draw(t, "fragments")
 	frags := make([]*tf, nfrag)
@@ -68,6 +69,11 @@ func drawGraph(t *rapid.T) []*tf {
 				f.root(uint32(node), tr, fact)
 			}
 		}
+		for n := range sizes[i] {
+			if rapid.IntRange(0, 3).Draw(t, "published") == 0 {
+				f.library(uint32(n))
+			}
+		}
 		for range rapid.IntRange(0, 8).Draw(t, "edges") {
 			from := uint32(rapid.IntRange(0, sizes[i]-1).Draw(t, "from"))
 			et := rapid.SampledFrom(drawTiers).Draw(t, "edge tier")
@@ -77,6 +83,12 @@ func drawGraph(t *rapid.T) []*tf {
 				w, g := rapid.SampledFrom(drawFacts).Draw(t, "when"), rapid.SampledFrom(drawFacts).Draw(t, "gives")
 				opts = append(opts, when(w), gives(g))
 				key += fmt.Sprint(w, g)
+			}
+			if rapid.Bool().Draw(t, "waits") {
+				other := rapid.IntRange(0, nfrag-1).Draw(t, "with fragment")
+				at := rapid.IntRange(0, sizes[other]-1).Draw(t, "with")
+				opts = append(opts, f.with(frags[other], uint32(at)))
+				key += fmt.Sprint("with", other, at)
 			}
 			to := rapid.IntRange(0, nfrag-1).Draw(t, "to fragment")
 			at := rapid.IntRange(0, sizes[to]-1).Draw(t, "to")
@@ -95,7 +107,7 @@ func drawGraph(t *rapid.T) []*tf {
 }
 
 // The pass's result is independent of arrival order: the fragments folded in
-// the opposite order, each fragment's edges sent in the opposite order, and
+// the opposite order, each fragment's edges and roots sent in the opposite order, and
 // the worklist taken last-in first-out give the same holdings, explanations
 // and findings.
 func TestTheResultIsIndependentOfArrivalOrder(t *testing.T) {
@@ -113,6 +125,7 @@ func TestTheResultIsIndependentOfArrivalOrder(t *testing.T) {
 		slices.Reverse(reversed)
 		for _, f := range reversed {
 			slices.Reverse(f.edges)
+			slices.Reverse(f.roots)
 		}
 		send(t, backward, reversed...)
 		got, err := backward.solve(true)

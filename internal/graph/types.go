@@ -477,6 +477,9 @@ type Edge struct {
 	Tier  Tier     `json:"tier"`
 	When  []Fact   `json:"when,omitempty"`
 	Gives []Fact   `json:"gives,omitempty"`
+	// With is the further declarations that must each be live for the edge to
+	// fire.
+	With []Endpoint `json:"with,omitempty"`
 	// Discards is, for a call whose results are assigned, the indexes of those
 	// the blank identifier takes, in increasing order.
 	Discards []uint32 `json:"discards,omitempty"`

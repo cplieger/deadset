@@ -648,7 +648,7 @@ func TestRetainsForTwoModulesOfOnePathEachTypeItsOwnMethods(t *testing.T) {
 		"func (E) Temporary() bool { return true }\n\ntype R struct{}\n\n" +
 		"func (R) Read([]byte) (int, error) { return 0, io.EOF }\n\n" +
 		"func (R) WriteTo(io.Writer) (int64, error) { return 0, nil }\n\n" +
-		"func main() {\n\tvar err error = E{}\n\tvar r io.Reader = R{}\n\tfmt.Println(err)\n\t_, _ = io.Copy(os.Stdout, r)\n\t_ = http.ErrAbortHandler\n}\n"
+		"func main() {\n\tvar err error = E{}\n\tvar r io.Reader = R{}\n\tfmt.Println(err != nil)\n\t_, _ = io.Copy(os.Stdout, r)\n\t_ = http.ErrAbortHandler\n}\n"
 	dir := writeModule(t, map[string]string{
 		"x/go.mod":         "module example\n\ngo 1.27.1\n",
 		"x/main.go":        failing,

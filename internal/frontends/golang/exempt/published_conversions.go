@@ -306,9 +306,8 @@ func (s *publishedScan) candidates() []*types.Named {
 	return found
 }
 
-// methodInterface is the interface a published parameter's type is, where it
-// requires methods and holds no type term and does not embed comparable, and nil
-// otherwise.
+// methodInterface is the interface type t is, where it requires methods and holds no
+// type term and does not embed comparable, and nil otherwise and for a type parameter.
 func methodInterface(t types.Type) *types.Interface {
 	if _, isParam := t.(*types.TypeParam); isParam || t == nil {
 		return nil

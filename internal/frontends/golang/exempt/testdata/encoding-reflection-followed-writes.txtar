@@ -1,0 +1,259 @@
+A command that writes a value into a container through one name and encodes or prints
+the container through another: a method value of atomic.Value, a map a call of several
+results returns, a map in an interface, a map a method of an interface or a function
+value fills, a map in a map, a type switch's variable, copy, maps.Copy, an append to a
+named result, and the key of an increment, of a compound assignment and of an
+assignment from a call of several results. A call of several results passes its values
+to a destination of the standard library, and to a function that hands them on. A value
+written into the copy of an array is not in the array it was copied from. A function
+value the analysis does not know returns a value, and one takes a value through a method
+expression. What one of another signature returns is not read. A map holds an error and
+another value, of which the one asserted to be an error is printed, and an error that is a
+list is encoded with what it holds. A test hands a value of the
+program on to a variable the program prints, stores another there, and stores one each in
+a field the program prints and in a field it encodes.
+
+-- go.mod --
+module example.com/writes
+
+go 1.27.0
+-- main.go --
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"maps"
+	"os"
+	"sync/atomic"
+)
+
+type loaded struct{ A int }
+
+type viaTuple struct{ A int }
+
+type inInterface struct{ A int }
+
+type viaMethod struct{ A int }
+
+type viaFunction struct{ A int }
+
+type inner struct{ A int }
+
+type switched struct{ A int }
+
+type copied struct{ A int }
+
+type mapsCopied struct{ A int }
+
+type appended struct{ A int }
+
+type logged struct{ A int }
+
+type handedOn struct{ A int }
+
+type intoCopy struct{ A int }
+
+type inArray struct{ A int }
+
+type returned struct{ A int }
+
+type viaExpression struct{ A int }
+
+type unread struct{ A int }
+
+type failure struct{ A int }
+
+func (failure) Error() string { return "failure" }
+
+type besideFailure struct{ A int }
+
+type failures []any
+
+func (failures) Error() string { return "failures" }
+
+type inFailures struct{ A int }
+
+type handedByTest struct{ A int }
+
+type storedByTest struct{ A int }
+
+type incremented int
+
+func (incremented) String() string { return "incremented" }
+
+type compound int
+
+func (compound) String() string { return "compound" }
+
+type fromPair int
+
+func (fromPair) String() string { return "fromPair" }
+
+type filler interface{ fill(m map[string]any, n int) }
+
+type filling struct{}
+
+func (filling) fill(m map[string]any, n int) { m["a"] = viaMethod{n} }
+
+type cache struct{ m map[string]any }
+
+func (c *cache) entries(_ int) (map[string]any, bool) { return c.m, true }
+
+func (l logged) LogValue() slog.Value { return slog.IntValue(l.A) }
+
+func logArgs(n int) (context.Context, string, string, any) {
+	return context.Background(), "started", "with", logged{n}
+}
+
+func two(n int) (int, bool) { return n, true }
+
+func row(n int) (string, any) { return "row", handedOn{n} }
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func label(_ string, v any) { write(v) }
+
+func addTo(v any, n int) { v.(map[string]any)["a"] = inInterface{n} }
+
+func addThrough(v any, n int) { addTo(v, n) }
+
+func results(n int) (out []any) {
+	out = append(out, appended{n})
+	return
+}
+
+type sink struct{}
+
+func (sink) keep(v any) { write(v) }
+
+func maker(n int) func(int) any { return func(int) any { return returned{n} } }
+
+func otherMaker(n int) func(string) any { return func(string) any { return unread{n} } }
+
+func keeper() func(sink, any) { return sink.keep }
+
+func functions(n int) {
+	write(maker(n)(1))
+	_ = otherMaker(n)("a")
+	keeper()(sink{}, viaExpression{n})
+}
+
+var source any = handedByTest{1}
+
+var payload any
+
+type printedByTest struct{ A int }
+
+type encodedByTest struct{ A int }
+
+type box struct{ V any }
+
+type shelf struct{ V any }
+
+var printedBox = box{V: 1}
+
+var encodedShelf = shelf{V: 1}
+
+func containers(n int) {
+	var v atomic.Value
+	load := v.Load
+	v.Store(loaded{n})
+	write(load())
+
+	c := &cache{m: map[string]any{}}
+	entries, _ := c.entries(n)
+	entries["a"] = viaTuple{n}
+	write(c.m)
+
+	held := map[string]any{}
+	addThrough(held, n)
+	write(held)
+
+	filled := map[string]any{}
+	var f filler = filling{}
+	f.fill(filled, n)
+	write(filled)
+
+	called := map[string]any{}
+	for _, one := range []func(map[string]any){func(m map[string]any) { m["a"] = viaFunction{n} }} {
+		one(called)
+	}
+	write(called)
+
+	within := map[string]any{}
+	outer := map[string]any{"within": within}
+	outer["within"].(map[string]any)["a"] = inner{n}
+	write(within)
+
+	chosen := map[string]any{}
+	var x any = chosen
+	switch m := x.(type) {
+	case map[string]any:
+		m["a"] = switched{n}
+	}
+	write(chosen)
+
+	into := make([]any, 1)
+	copy(into, []any{copied{n}})
+	write(into)
+
+	merged := map[string]any{}
+	maps.Copy(merged, map[string]any{"a": mapsCopied{n}})
+	write(merged)
+
+	write(results(n))
+
+	array := [1]any{inArray{n}}
+	other := array
+	other[0] = intoCopy{n}
+	write(array)
+}
+
+func errorsOnly(n int) {
+	held := map[string]any{"a": failure{n}, "b": besideFailure{n}}
+	err, _ := held["a"].(error)
+	fmt.Println(err)
+	var all error = failures{inFailures{n}}
+	write(all)
+}
+
+func keys(n int) {
+	counts := map[any]int{}
+	counts[incremented(n)]++
+	fmt.Println(counts)
+	sums := map[any]int{}
+	sums[compound(n)] += n
+	fmt.Println(sums)
+	pairs := map[any]int{}
+	pairs[fromPair(n)], _ = two(n)
+	fmt.Println(pairs)
+}
+
+func main() {
+	n := len(os.Args)
+	containers(n)
+	keys(n)
+	functions(n)
+	errorsOnly(n)
+	slog.InfoContext(logArgs(n))
+	label(row(n))
+	fmt.Println(source != nil, payload)
+	fmt.Println(printedBox)
+	write(encodedShelf)
+}
+-- main_test.go --
+package main
+
+import "testing"
+
+func TestPayload(t *testing.T) {
+	payload = source
+	main()
+	payload = storedByTest{1}
+	printedBox.V = printedByTest{1}
+	encodedShelf.V = encodedByTest{1}
+	main()
+}

@@ -45,7 +45,7 @@ func main() {
 	}
 	fmt.Println(s.ReadFrom(os.Stdin))
 	fmt.Println(s.Load(os.Stdin))
-	fmt.Println(state.Check())
+	fmt.Println(state.Check() == nil)
 }
 -- target/internal/state/state.go --
 // Package state holds methods whose signatures an imported interface fixes.

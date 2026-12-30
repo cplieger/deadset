@@ -31,7 +31,7 @@
       "class": "possible",
       "languages": ["go"],
       "codes": ["DS1001", "DS1002", "DS1101", "DS1102", "DS1104", "DS1501", "DS1502"],
-      "description": "A package-level Go declaration whose identifier a string literal of a production file spells."
+      "description": "A package-level Go declaration whose identifier a string literal of a production file spells, in a program that reads Go source or loads plugins."
     },
     {
       "evidence": "in-operand",
@@ -47,7 +47,7 @@
       "class": "possible",
       "languages": ["go"],
       "codes": ["DS1001", "DS1002", "DS1003", "DS1004", "DS1005", "DS1006", "DS1101", "DS1102", "DS1103", "DS1104", "DS1201", "DS1202", "DS1203", "DS1301", "DS1501", "DS1502", "DS1503"],
-      "description": "A field the encoding-reflection class records only as filled by a callee outside the analyzed program."
+      "description": "A field the encoding-reflection class records only as filled, or maybe printed, by a callee outside the analyzed program."
     },
     {
       "evidence": "decoded-outside",

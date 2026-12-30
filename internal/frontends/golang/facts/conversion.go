@@ -2,6 +2,7 @@ package facts
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -25,7 +26,7 @@ type Conversion struct {
 	From      types.Type
 	Interface types.Type
 	To        *types.Interface
-	Callee    *types.Package // on an argument site, the package declaring the function called
+	Callee    *types.Package // the package whose code takes the value ([conversionScan.taker])
 	Name      string
 
 	// Held is, on a site an assertion derives, the position of the assertion and
@@ -39,16 +40,17 @@ type Conversion struct {
 // Conversions returns every conversion site of one loaded configuration's packages,
 // the target's and each consumer's a group, each file of a group walked once
 // ([inventory.Sources]), ordered by position, then by the type converted and the
-// interface reached. test tells whether a position is in test code.
+// interface reached. A value of a type parameter's type is converted as each type
+// argument the program gives the parameter.
 //
 // A type assertion takes a value out of an interface, so it is no site itself; a
 // concrete type whose value reaches the operand's interface and that implements the
 // asserted one reaches the asserted interface there ([conversionScan.asserted]),
 // whichever group converts the value and whichever asserts it.
-func Conversions(at *inventory.Positions, test func(token.Pos) bool, groups ...[]*packages.Package) []Conversion {
-	s := &conversionScan{at: at, test: test}
+func Conversions(r Reading, groups ...[]*packages.Package) []Conversion {
+	s := &conversionScan{Reading: r, at: r.Positions}
 	for _, pkgs := range groups {
-		for p, f := range inventory.Sources(pkgs, at.Fset) {
+		for p, f := range inventory.Sources(pkgs, s.at.Fset) {
 			s.info = p.TypesInfo
 			s.walk(f)
 		}
@@ -60,23 +62,35 @@ func Conversions(at *inventory.Positions, test func(token.Pos) bool, groups ...[
 
 // conversionsIn returns the conversion sites one declaration's syntax holds,
 // under the type information of the package compiling it, in syntax order.
-func conversionsIn(info *types.Info, decl ast.Node) []Conversion {
-	s := &conversionScan{info: info}
+func conversionsIn(info *types.Info, instances *Instantiations, decl ast.Node) []Conversion {
+	s := &conversionScan{info: info, Instances: instances}
 	ast.Inspect(decl, s.visit)
 	return s.sites
 }
 
+// Reading is what the walk for conversion sites asks of one loaded configuration.
+type Reading struct {
+	Positions *inventory.Positions
+	Instances *Instantiations
+	Callees   *Callees
+
+	// Test tells whether a position is in test code, and Wrapped which of the operands
+	// of a call of fmt.Errorf a constant format wraps.
+	Test    func(token.Pos) bool
+	Wrapped func(format string, operands int) []int
+}
+
 // conversionScan accumulates the conversion sites of one loaded configuration.
 type conversionScan struct {
+	Reading
 	at         *inventory.Positions
 	info       *types.Info    // the type information of the variant compiling the file being walked
-	callee     *types.Package // the package of the call whose arguments are being recorded
+	callee     *types.Package // the package whose code takes the values being recorded
 	results    []types.Type   // the result types of the enclosing function
 	sites      []Conversion
 	holders    []token.Pos // per site, the start of the top-level declaration or specification holding it
 	assertions []assertion
 	holder     token.Pos
-	test       func(token.Pos) bool
 }
 
 // walk visits one file a top-level declaration, or a specification of a group, at
@@ -209,17 +223,35 @@ func (s *conversionScan) valueSpec(spec *ast.ValueSpec) {
 }
 
 // assign records an assignment into a variable, a field, an element or a
-// dereference of interface type. A short variable declaration gives its
-// destination the type of the value, so it converts nothing.
+// dereference of interface type. A short variable declaration gives each variable it
+// declares the type of the value, so it converts nothing there, and assigns to the
+// others it names.
 func (s *conversionScan) assign(a *ast.AssignStmt) {
-	if a.Tok != token.ASSIGN {
+	if a.Tok != token.ASSIGN && a.Tok != token.DEFINE {
 		return
+	}
+	if len(a.Lhs) == 1 {
+		s.callee = s.declaring(a.Lhs[0])
+		defer func() { s.callee = nil }()
 	}
 	declared := make([]types.Type, 0, len(a.Lhs))
 	for _, l := range a.Lhs {
+		if id, named := l.(*ast.Ident); named && s.info.Defs[id] != nil {
+			declared = append(declared, nil)
+			continue
+		}
 		declared = append(declared, s.typeOf(l))
 	}
 	s.into(declared, a.Rhs)
+}
+
+// declaring is the package that declares the variable or the field one expression
+// names, and nil for any other expression.
+func (s *conversionScan) declaring(expr ast.Expr) *types.Package {
+	if name := calleeName(expr); name != nil && s.info.Uses[name] != nil {
+		return s.info.Uses[name].Pkg()
+	}
+	return nil
 }
 
 // returnStmt records a value returned into a result of interface type.
@@ -248,9 +280,16 @@ func (s *conversionScan) call(c *ast.CallExpr) {
 		return
 	}
 	s.errorsAs(c)
-	held := s.callee
-	s.callee = s.calleePackage(c.Fun)
-	defer func() { s.callee = held }()
+	defer func() { s.callee = nil }()
+	for _, taker := range s.takers(c) {
+		s.callee = taker
+		s.arguments(c, sig)
+	}
+	s.wrapped(c)
+}
+
+// arguments records what one call of a function of signature sig passes.
+func (s *conversionScan) arguments(c *ast.CallExpr, sig *types.Signature) {
 	// One call supplying every parameter from one multi-valued operand.
 	if len(c.Args) == 1 && !c.Ellipsis.IsValid() {
 		if tuple, ok := s.typeOf(c.Args[0]).(*types.Tuple); ok {
@@ -262,21 +301,106 @@ func (s *conversionScan) call(c *ast.CallExpr) {
 	}
 	for i, arg := range c.Args {
 		s.record(gotypes.ParameterType(sig, i, c.Ellipsis.IsValid()), arg)
+		for _, held := range elementTypes(s.typeOf(arg)) {
+			s.keep(held, held, arg.Pos())
+		}
 	}
 }
 
-// calleePackage is the package that declares the function or method a call names,
-// the interface's package for a call through an interface value, and nil for a call
-// of a function value.
-func (s *conversionScan) calleePackage(fun ast.Expr) *types.Package {
-	name := calleeName(fun)
-	if name == nil {
+// Runtime is the package whose code takes the value of a panic, which it prints.
+var Runtime = types.NewPackage("runtime", "runtime")
+
+// takers is the package that declares the function or method a call names, whose code
+// takes the arguments: the interface's package for a call through an interface
+// value, and [Runtime] for panic; and for a call of a function value each package that
+// declares a function the value holds ([Callees.Of]). It is nil for a function value
+// that holds none, and for a function that hands the value back to the program
+// ([StandardContainer]).
+func (s *conversionScan) takers(c *ast.CallExpr) []*types.Package {
+	switch callee := s.info.Uses[calleeName(c.Fun)].(type) {
+	case *types.Builtin:
+		if callee.Name() == "panic" {
+			return []*types.Package{Runtime}
+		}
+		return []*types.Package{nil}
+	case *types.Func:
+		return []*types.Package{takerOf(callee)}
+	}
+	var takers []*types.Package
+	if s.Callees != nil {
+		callees, _ := s.Callees.Of(s.info, c)
+		for _, callee := range callees {
+			if taker := takerOf(callee.Fn); !slices.Contains(takers, taker) {
+				takers = append(takers, taker)
+			}
+		}
+	}
+	if len(takers) == 0 {
+		return []*types.Package{nil}
+	}
+	return takers
+}
+
+// takerOf is the package whose code takes the arguments of a call of fn, and nil where
+// fn hands them back.
+func takerOf(fn *types.Func) *types.Package {
+	if _, handsBack := StandardContainer(fn); handsBack {
 		return nil
 	}
-	if fn, isFunc := s.info.Uses[name].(*types.Func); isFunc {
-		return fn.Pkg()
+	return fn.Pkg()
+}
+
+// elementTypes is each interface type a value of t holds values of as an element, a
+// key or a map value, which whatever takes the container takes with it.
+func elementTypes(t types.Type) []types.Type {
+	var held []types.Type
+	switch u := gotypes.Underlying(t).(type) {
+	case *types.Slice:
+		held = []types.Type{u.Elem()}
+	case *types.Array:
+		held = []types.Type{u.Elem()}
+	case *types.Map:
+		held = []types.Type{u.Key(), u.Elem()}
 	}
-	return nil
+	return slices.DeleteFunc(held, func(t types.Type) bool { return interfaceOf(t) == nil })
+}
+
+// wrapped records each operand of a call of fmt.Errorf that %w wraps as converted to
+// error, which fmt does by a type assertion: any operand where the format is not a
+// constant or the call spreads its operands.
+func (s *conversionScan) wrapped(c *ast.CallExpr) {
+	if s.Callees == nil || len(c.Args) < 2 {
+		return
+	}
+	callees, _ := s.Callees.Of(s.info, c)
+	i := slices.IndexFunc(callees, func(callee Callee) bool { return callee.Fn.FullName() == "fmt.Errorf" })
+	if i < 0 {
+		return
+	}
+	s.callee = callees[i].Fn.Pkg()
+	operands := c.Args[1:]
+	if format := s.info.Types[c.Args[0]].Value; format != nil && !c.Ellipsis.IsValid() {
+		for _, at := range s.Wrapped(constant.StringVal(format), len(operands)) {
+			s.asError(operands[at])
+		}
+		return
+	}
+	for _, operand := range operands {
+		s.asError(operand)
+	}
+}
+
+// asError records one operand, and each element of a container it is, as converted to
+// error where it may be one.
+func (s *conversionScan) asError(operand ast.Expr) {
+	errorType := types.Universe.Lookup("error").Type()
+	for _, t := range append(elementTypes(s.typeOf(operand)), s.typeOf(operand)) {
+		for _, one := range s.converted(t) {
+			if interfaceOf(one) != nil || concrete(one) && Satisfies(one, interfaceOf(errorType)) {
+				s.keep(errorType, one, operand.Pos())
+			}
+		}
+	}
 }
 
 // errorsAs keeps a call of errors.As or errors.AsType as the assertion of an error
@@ -367,10 +491,12 @@ func (s *conversionScan) elements(elem, key types.Type, elts []ast.Expr) {
 
 // fields records the elements of one struct literal, keyed or positional.
 func (s *conversionScan) fields(st *types.Struct, elts []ast.Expr) {
+	defer func() { s.callee = nil }()
 	for i, e := range elts {
 		kv, keyed := e.(*ast.KeyValueExpr)
 		if !keyed {
 			if i < st.NumFields() {
+				s.callee = st.Field(i).Pkg()
 				s.record(st.Field(i).Type(), e)
 			}
 			continue
@@ -380,6 +506,7 @@ func (s *conversionScan) fields(st *types.Struct, elts []ast.Expr) {
 			continue
 		}
 		if field, ok := s.info.Uses[name].(*types.Var); ok {
+			s.callee = field.Pkg()
 			s.record(field.Type(), kv.Value)
 		}
 	}
@@ -484,14 +611,26 @@ func (s *conversionScan) record(dst types.Type, value ast.Expr) {
 }
 
 // keep holds one site, once dst names an interface and from names a type whose
-// method set is its own.
+// method set is its own, or one for each type argument of the type parameter from is.
 func (s *conversionScan) keep(dst, from types.Type, pos token.Pos) {
 	iface := interfaceOf(dst)
-	if iface == nil || !concrete(from) {
+	if iface == nil {
 		return
 	}
-	s.sites = append(s.sites, Conversion{From: from, Interface: dst, To: iface, Name: spell(dst), Site: pos, Callee: s.callee})
-	s.holders = append(s.holders, s.holder)
+	for _, one := range s.converted(from) {
+		if concrete(one) {
+			s.sites = append(s.sites, Conversion{From: one, Interface: dst, To: iface, Name: spell(dst), Site: pos, Callee: s.callee})
+			s.holders = append(s.holders, s.holder)
+		}
+	}
+}
+
+// converted is from, or each type argument of the type parameter it is.
+func (s *conversionScan) converted(from types.Type) []types.Type {
+	if param, isParam := from.(*types.TypeParam); isParam {
+		return s.Instances.Bindings(param)
+	}
+	return []types.Type{from}
 }
 
 // interfaceOf returns the interface dst is, and nil when it is not one. The

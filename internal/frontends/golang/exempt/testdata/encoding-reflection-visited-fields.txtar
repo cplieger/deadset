@@ -1,0 +1,97 @@
+A command that encodes a value as JSON. The encoder reads no field that is not exported
+and none its tag names "-", so it reads nothing of the types only such fields hold, also
+where the field is an interface. An embedded struct is read whatever its name, the XML
+encoder reads an embedded slice too, and a struct has the decoding method of an embedded
+type the tag leaves out. A function of another module that may read any field reads what
+each holds.
+
+-- go.mod --
+module example.com/visited
+
+go 1.27.0
+
+require example.com/host v0.0.0
+
+replace example.com/host => ./host
+-- host/go.mod --
+module example.com/host
+
+go 1.27.0
+-- host/host.go --
+package host
+
+import "fmt"
+
+func Visit(v any) { fmt.Sprint(v) }
+-- main.go --
+package main
+
+import (
+	"encoding/json"
+	"encoding/xml"
+	"os"
+
+	"example.com/host"
+)
+
+type shown struct{ Value int }
+
+type hidden struct{ Value int }
+
+type skipped struct{ Value int }
+
+type stored struct{ Value int }
+
+type embedded struct{ Inner promoted }
+
+type promoted struct{ Value int }
+
+type state struct {
+	embedded
+	Shown  shown
+	hidden hidden
+	Left   skipped `json:"-"`
+	slot   any
+}
+
+type row struct{ Value int }
+
+type rows []row
+
+type packet struct{ rows }
+
+type decoder struct{ Value int }
+
+func (d *decoder) UnmarshalJSON([]byte) error {
+	println(d.Value)
+	return nil
+}
+
+type decoded struct {
+	decoder `json:"-"`
+}
+
+type visited struct{ Value int }
+
+type other struct {
+	inner visited
+	bare  struct{ count int }
+}
+
+func main() {
+	n := len(os.Args)
+	s := state{
+		embedded: embedded{Inner: promoted{Value: n}},
+		Shown:    shown{Value: n},
+		hidden:   hidden{Value: n},
+		Left:     skipped{Value: n},
+		slot:     stored{Value: n},
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(&s)
+	_ = xml.NewEncoder(os.Stdout).Encode(packet{rows: rows{{Value: n}}})
+	into := decoded{decoder: decoder{Value: n}}
+	_ = json.Unmarshal([]byte("{}"), &into)
+	seen := other{inner: visited{Value: n}}
+	seen.bare.count = n
+	host.Visit(&seen)
+}

@@ -1,0 +1,73 @@
+Two programs in one module: one prints a word that is also the name of a function, the other is a
+generator that looks up a name a package of its own lists.
+
+-- fixture.json --
+{
+  "symbols": {
+    "spelled": {
+      "file": "target/main.go",
+      "line": 5
+    },
+    "listed": {
+      "file": "target/internal/model/model.go",
+      "line": 5
+    },
+    "ListedLiteral": {
+      "file": "target/internal/names/names.go",
+      "line": 4
+    },
+    "Live": {
+      "file": "target/internal/model/model.go",
+      "line": 3
+    }
+  }
+}
+-- target/go.mod --
+module example.com/app
+
+go 1.27.0
+-- target/main.go --
+package main
+
+import "example.com/app/internal/model"
+
+func spelled() {}
+
+func main() { println("spelled", model.Live()) }
+-- target/internal/model/model.go --
+package model
+
+func Live() int { return 1 }
+
+func listed() int { return 2 }
+-- target/internal/names/names.go --
+package names
+
+// All is the declarations the generator looks up.
+var All = []string{"listed"}
+-- target/cmd/gen/main.go --
+package main
+
+import (
+	"go/parser"
+	"go/token"
+
+	"example.com/app/internal/names"
+)
+
+func main() {
+	file, err := parser.ParseFile(token.NewFileSet(), "internal/model/model.go", nil, 0)
+	if err != nil {
+		panic(err)
+	}
+	for _, name := range names.All {
+		println(file.Scope.Lookup(name) != nil)
+	}
+}
+-- target/main_test.go --
+package main
+
+import "testing"
+
+// TestSmoke makes the go command build a test program, which links go/ast.
+func TestSmoke(t *testing.T) { t.Log("spelled") }

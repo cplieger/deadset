@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/cplieger/deadset/v2/internal/failure"
 	"github.com/cplieger/deadset/v2/internal/frontend"
@@ -212,12 +213,50 @@ func TestAnalyzeLeavesOutADetectedLanguageItsFrontEndFindsNoProgramOf(t *testing
 	}
 }
 
+// A configuration that does not build is named on stderr with its error, since what only
+// it compiles is in no answer, and the run reports the rest.
+func TestAnalyzeNamesAConfigurationThatDoesNotBuild(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{"legacy.go": "//go:build legacy\n\npackage main\n\nimport \"example.com/nowhere/missing\"\n\nvar _ = missing.Label\n"})
+	got := analyzeWith(t, &command{frontEnds: frontEnds(golang.New())}, dir, "--formats=text")
+	const named = "deadset: the configuration linux-amd64-legacy does not build, so code that only it compiles is not checked: "
+	if got.code != vocab.ExitFindings || !strings.Contains(got.stderr, named) {
+		t.Errorf("exit %d, stderr %q, want it to hold %q", got.code, got.stderr, named)
+	}
+}
+
 // No front end registered for a language in scope is missing-frontend.
 func TestAnalyzeWithNoFrontEndForALanguageIsMissingFrontend(t *testing.T) {
 	t.Parallel()
 	got := analyzeWith(t, &command{frontEnds: frontEnds()}, programAt(t, nil))
 	if got.code != vocab.ExitFailure || !strings.Contains(got.stderr, vocab.RunMissingFrontend) {
 		t.Errorf("exit %d, stderr %q", got.code, got.stderr)
+	}
+}
+
+// deaf is a front end that goes on until the test ends, whatever its context says.
+type deaf struct{ release <-chan struct{} }
+
+func (*deaf) Language() vocab.Language { return vocab.Go }
+
+func (d *deaf) Analyze(context.Context, *frontend.Input, graph.Sink) error {
+	<-d.release
+	return nil
+}
+
+// A run told to stop ends soon after, also in a part of the analysis that never asks
+// whether to go on.
+func TestARunToldToStopEndsWhereTheAnalysisGoesOn(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	ctx, cancel := context.WithCancelCause(t.Context())
+	cancel(errors.New("terminated"))
+	var stdout, stderr bytes.Buffer
+	c := &command{frontEnds: frontEnds(&deaf{release: release}), grace: time.Millisecond}
+	code := c.dispatchContext(ctx, []string{"analyze", "--target=" + programAt(t, nil)}, &stdout, &stderr)
+	if code != vocab.ExitFailure || !strings.Contains(stderr.String(), vocab.RunInterruptedRun) || !strings.Contains(stderr.String(), "terminated") {
+		t.Errorf("exit %d, stderr %q, want the failure %s with its cause", code, stderr.String(), vocab.RunInterruptedRun)
 	}
 }
 

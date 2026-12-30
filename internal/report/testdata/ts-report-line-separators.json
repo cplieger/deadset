@@ -1,6 +1,6 @@
 {
   "schema_version": "11.0.0",
-  "contract_version": "8.7.0",
+  "contract_version": "8.11.0",
   "analyzer": {
     "name": "deadset-ts",
     "version": "1.0.0",

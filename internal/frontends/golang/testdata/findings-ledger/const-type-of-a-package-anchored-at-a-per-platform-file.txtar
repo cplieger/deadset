@@ -28,3 +28,8 @@ var counter int
 type mode int
 
 const modeA mode = 1
+-- source.go --
+package main
+
+// The program reads Go source, so a name in a string may find a declaration.
+import _ "go/ast"

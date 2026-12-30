@@ -106,6 +106,7 @@ func TestAFileNameOfEveryClassIsReportedAsTheFileNamesIt(t *testing.T) {
 					"func dead() { hidden() }\n\nfunc lit() {}\n",
 				class.name: "package main\n\nfunc init() { counter = 1; shared = 2; println(\"lit\") }\n\n" +
 					"type Impl struct{}\n\nfunc (Impl) M() {}\n\nfunc hidden() {}\n",
+				"source.go":           "package main\n\nimport _ \"go/ast\"\n",
 				repositoryDocument:    `{"target": {"kind": "application"}, "analysis": {"min_confidence": "possible"}, "reporters": {"cascade": "full"}}`,
 				"deadset-ignore.json": `{"ignore": [{"code": "DS1104", "symbol": "go://example.com/app#forgotten", "path": "main.go", "reason": "Kept for the next release."}]}`,
 			})

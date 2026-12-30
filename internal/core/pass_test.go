@@ -13,6 +13,91 @@ const (
 	pkgB = "go://example.com/m/b"
 )
 
+// An edge that waits on a further declaration fires only where that one is live too,
+// at the weakest tier of all, in whatever order the two become live.
+func TestAnEdgeWaitsOnTheDeclarationsBesideItsSource(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		other func(a, b *tf, main, target, other uint32) // what holds the other declaration
+		want  graph.Tier
+	}{
+		"the other is dead": {other: func(*tf, *tf, uint32, uint32, uint32) {}},
+		"the other is live": {want: graph.TierCaller, other: func(a, b *tf, main, _, _ uint32) { a.remote(main, b, pkgB+"#other") }},
+		"the other is live at a weaker tier": {
+			want:  graph.TierMark,
+			other: func(_, b *tf, _, _, other uint32) { b.root(other, graph.TierMark, graph.FactReached) },
+		},
+		"only test code reaches the other": {
+			other: func(_, b *tf, _, _, other uint32) { b.root(other, graph.TierCaller, graph.FactTest) },
+		},
+		"an outside caller reaches the source, and the other is live": {
+			want: graph.TierCaller,
+			other: func(a, b *tf, main, _, other uint32) {
+				a.roots = nil
+				a.library(main)
+				b.root(other, graph.TierCaller, graph.FactReached)
+			},
+		},
+		"an outside caller reaches the source, and the other is dead": {
+			other: func(a, _ *tf, main, _, _ uint32) {
+				a.roots = nil
+				a.library(main)
+			},
+		},
+		"the other is a library's published API": {
+			want:  graph.TierCaller,
+			other: func(_, b *tf, _, _, other uint32) { b.library(other) },
+		},
+		"only what the edge would hold reaches the other": {
+			other: func(a, b *tf, _, target, _ uint32) { a.remote(target, b, pkgB+"#other") },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, b := newTF("go", "example.com/m/a", "linux-amd64"), newTF("go", "example.com/m/b", "linux-amd64")
+			main, target := a.node(pkgA+"#main"), a.node(pkgA+"#target")
+			other := b.node(pkgB + "#other")
+			a.root(main, graph.TierCaller, graph.FactReached)
+			a.edge(main, target, a.with(b, other), use(graph.UseOther))
+			a.cand(target, "DS1002")
+			c.other(a, b, main, target, other)
+			r := solve(t, a, b)
+			if got := holding(r, pkgA+"#target", graph.FactReached); got != c.want {
+				t.Errorf("the target holds %s at %q, want %q", graph.FactReached, got, c.want)
+			}
+			if got, _ := published(t, r, "DS1002", pkgA+"#target"); got != (c.want == "" || c.want == graph.TierMark) {
+				t.Errorf("the target's finding is published: %t", got)
+			}
+			if steps := r.Explain(r.Nodes(graph.Text(pkgA + "#target"))[0]); (len(steps) > 0) != (c.want != "") || len(steps) > 0 && !steps[len(steps)-1].Seed {
+				t.Errorf("explain gives %+v, want a path to a seed only where the target is live", steps)
+			}
+		})
+	}
+}
+
+// A copy of the core waits on the same declarations, however often one is solved.
+func TestACopyWaitsOnTheSameDeclarations(t *testing.T) {
+	t.Parallel()
+	a, b := newTF("go", "example.com/m/a", "linux-amd64"), newTF("go", "example.com/m/b", "linux-amd64")
+	b.node(pkgB + "#first")
+	main, target := a.node(pkgA+"#main"), a.node(pkgA+"#target")
+	other := a.node(pkgA + "#other")
+	a.root(main, graph.TierCaller, graph.FactReached)
+	a.root(other, graph.TierCaller, graph.FactReached)
+	a.edge(main, target, a.with(a, other), use(graph.UseOther))
+	c := New()
+	send(t, c, b, a)
+	for round := range 3 {
+		r, err := c.Clone().Solve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := holding(r, pkgA+"#target", graph.FactReached); got != graph.TierCaller {
+			t.Fatalf("solve %d: the target holds %s at %q, want %q", round, graph.FactReached, got, graph.TierCaller)
+		}
+	}
+}
+
 // A declaration two readings share keeps the callee only one reading of it
 // calls: the Linux reading's root reaches it, and the node both share passes
 // that to the Windows node, which calls the Windows-only callee.
@@ -84,6 +169,44 @@ func TestAnEdgeGivesTheWeakestTierItFiresOn(t *testing.T) {
 	r = solve(t, f)
 	if got := holding(r, pkgA+"#gated", graph.FactReached); got != graph.TierMark {
 		t.Errorf("an edge waiting on two facts gives reached at %q, want mark, the weaker fact's tier", got)
+	}
+}
+
+// An edge that names no facts to give, and waits on used, gives reached as one that waits
+// on nothing does: code the analysis does not see uses the source, and not its callee.
+func TestAReferenceThatWaitsOnUsedGivesReached(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	first := a.node(pkgA + "#first")
+	second := a.node(pkgA + "#second")
+	third := a.node(pkgA + "#third")
+	a.root(first, graph.TierCaller, graph.FactUsed)
+	a.edge(first, second, when(graph.FactUsed))
+	a.edge(second, third, when(graph.FactReached))
+	r := solve(t, a)
+	if got := holding(r, pkgA+"#third", graph.FactReached); got != graph.TierCaller {
+		t.Errorf("the callee's callee holds reached at %q, want %q", got, graph.TierCaller)
+	}
+}
+
+// Test code reaches what it names and nothing further, whichever fragment states the
+// reference of the production code it names.
+func TestATestReachesNoFurtherThroughAReferenceAnotherFragmentStates(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	test := a.node(pkgA+"#TestCaller", inTest)
+	caller := a.node(pkgA + "#caller")
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, caller)
+	b := newTF("go", "example.com/m/b", "linux-amd64")
+	callee := b.node(pkgB + "#callee")
+	b.remote(callee, a, pkgA+"#caller", func(e *graph.Edge) { e.From, e.To = e.To, e.From })
+	r := solve(t, a, b)
+	if got := holding(r, pkgA+"#caller", graph.FactTest); got != graph.TierCaller {
+		t.Fatalf("what the test names holds test at %q, want %q", got, graph.TierCaller)
+	}
+	if got := holding(r, pkgB+"#callee", graph.FactTest); got != "" {
+		t.Errorf("what that calls holds test at %q, want no fact", got)
 	}
 }
 

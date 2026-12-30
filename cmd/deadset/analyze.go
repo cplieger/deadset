@@ -136,6 +136,7 @@ func (c *command) run(ctx context.Context, stderr io.Writer, req *run.Request, s
 	if err != nil {
 		return nil, routed(err)
 	}
+	printNotBuilt(stderr, result.Report.ConfigurationsNotBuilt)
 	return result, nil
 }
 
@@ -205,6 +206,15 @@ func printOmitted(stderr io.Writer, omitted []run.Omission) {
 		o := &omitted[i]
 		fmt.Fprintf(stderr, "%s: the %s front end found no program (%s), so the run leaves %q out of scope%s\n",
 			run.Product, o.Language, o.Failure, string(o.Language), with(o.Dropped))
+	}
+}
+
+// printNotBuilt names each configuration that does not build: what only it compiles is
+// in no answer of the run.
+func printNotBuilt(stderr io.Writer, unbuilt []report.ConfigurationNotBuilt) {
+	for i := range unbuilt {
+		c := &unbuilt[i]
+		fmt.Fprintf(stderr, "%s: the configuration %s does not build, so code that only it compiles is not checked: %s\n", run.Product, c.ID, c.Error)
 	}
 }
 
