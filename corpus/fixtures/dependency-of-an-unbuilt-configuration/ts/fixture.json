@@ -1,5 +1,6 @@
 {
   "symbols": {
-    "GhostLib": { "file": "target/tools/package.json", "line": 7 }
+    "GhostLib": { "file": "target/tools/package.json", "line": 7 },
+    "IdleLib": { "file": "target/tools/package.json", "line": 8 }
   }
 }

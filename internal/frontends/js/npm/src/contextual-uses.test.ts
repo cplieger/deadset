@@ -99,6 +99,21 @@ describe("the uses a contextual type makes", () => {
     ).toEqual(["DS1301 Source.extra 3: type member Source.extra is written once and never read"]);
   });
 
+  it("ends over two types whose calls return new instantiations of them without end", () => {
+    expect(
+      contextualUsesOf(
+        lines(
+          "interface Row { id: number; extra: number }",
+          "interface Id { id: number }",
+          "interface Rows<T> { (next: T[]): Rows<T[]>; (): Row }",
+          "interface Ids<T> { (next: T[]): Ids<T[]>; (): Id }",
+          "declare const rows: Rows<string>;",
+          "export const ids: Ids<string> = rows;",
+        ),
+      ),
+    ).toEqual(["6:33 read Row.id"]);
+  });
+
   it("reads the members a position declares through the elements of an array", () => {
     expect(
       findings({

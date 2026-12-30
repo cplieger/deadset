@@ -175,6 +175,7 @@ function readProjects<Answer>(
       runFiles,
     };
     const heldFiles = new Set<string>();
+    const entryPatterns = config.ts.entry_files.map(globExpression);
     const sourcesOf = (files: SourceFiles): SourceFacts =>
       readSources({
         host,
@@ -182,6 +183,14 @@ function readProjects<Answer>(
         files,
         parse,
         testFiles: config.ts.test_files,
+        named: new Set([
+          ...[...files.byPath].flatMap(([path, file]) =>
+            entryPatterns.some((pattern) => pattern.test(path)) ? [file.fileName] : [],
+          ),
+          ...[...packages.manifest.entries, ...packages.entries].flatMap((entry) =>
+            entry.role === "script" ? [] : files.named(entry.path).map((file) => file.fileName),
+          ),
+        ]),
         conventions,
         workflows,
       });

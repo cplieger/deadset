@@ -80,6 +80,8 @@ interface SourceContext {
   readonly parse?: ParseFile | undefined;
   /** `ts.test_files` from the resolved configuration. */
   readonly testFiles: readonly string[];
+  /** The files, absolute, a manifest or `ts.entry_files` enters, which the roots stage reads. */
+  readonly named?: ReadonlySet<string> | undefined;
   /** The convention rows the run applied. */
   readonly conventions?: Conventions | undefined;
   /** The target root's workflow steps, git hooks and makefile, read once per run. */
@@ -207,11 +209,10 @@ const workflowSource: EntrySource = ({ workflows, files }) =>
     exports: true,
   }));
 
-/** Every source, each read once per project. */
+/** Every source but the tests, each read once per project. */
 const ENTRY_SOURCES: readonly EntrySource[] = [
   configurationSource,
   conventionSource,
-  testSource,
   htmlSource,
   documentSource,
   buildScriptSource,
@@ -221,7 +222,7 @@ const ENTRY_SOURCES: readonly EntrySource[] = [
 /**
  * The files a test runner loads in one project: each `ts.test_files` pattern's matches
  * below the target root, then each file an applied row names, once per pattern or row
- * string that names it, then each other test a runner no row reads must load.
+ * string that names it.
  */
 function testFilesOf(context: SourceContext): readonly TestFile[] {
   const found: TestFile[] = [];
@@ -243,12 +244,6 @@ function testFilesOf(context: SourceContext): readonly TestFile[] {
       found.push({ file, source });
     }
   }
-  const known = new Set(found.map(({ file }) => file.fileName));
-  for (const file of unnamedTests(context.files)) {
-    if (!known.has(file.fileName)) {
-      found.push({ file, source: "a test library" });
-    }
-  }
   return found;
 }
 
@@ -260,10 +255,22 @@ export function readSources(context: SourceContext): SourceFacts {
     context.files,
     context.parse,
   );
-  const tests = testFilesOf(context);
-  const input: SourceInput = { ...context, configuration, tests };
+  const named = testFilesOf(context);
+  const input: SourceInput = { ...context, configuration, tests: named };
+  const others = ENTRY_SOURCES.flatMap((source) => source(input));
+  // Something else enters the program's own files, whatever library one is written with.
+  const entered = new Set([
+    ...(context.named ?? []),
+    ...[...others, ...named].map(({ file }) => file.fileName),
+  ]);
+  const tests = [
+    ...named,
+    ...unnamedTests(context.files)
+      .filter((file) => !entered.has(file.fileName))
+      .map((file) => ({ file, source: "a test library" })),
+  ];
   return {
-    entered: ENTRY_SOURCES.flatMap((source) => source(input)),
+    entered: [...others, ...testSource({ ...input, tests })],
     testFiles: new Set(tests.map(({ file }) => file.fileName)),
     generated:
       context.conventions === undefined

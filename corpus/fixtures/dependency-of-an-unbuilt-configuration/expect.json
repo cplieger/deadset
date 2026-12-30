@@ -1,6 +1,6 @@
 {
   "name": "dependency-of-an-unbuilt-configuration",
-  "description": "A dependency of a manifest whose source sits only in a configuration the analysis derived and could not build is reported at possible, because the source that may import it was not analyzed. The configuration is dropped from the matrix and the run analyzes the configurations left.",
+  "description": "A manifest whose source sits only in a configuration the analysis derived and could not build. The run drops the configuration from the matrix and analyzes those left, and the dropped source still counts as a user: the dependency it imports is no finding. A dependency nothing imports is reported at possible, because that source was read without its types.",
   "languages": [
     "ts"
   ],
@@ -9,6 +9,10 @@
   "expect": [
     {
       "symbol": "GhostLib",
+      "report": "none"
+    },
+    {
+      "symbol": "IdleLib",
       "report": "DS1701",
       "confidence": "possible",
       "reachability_class": "possible",

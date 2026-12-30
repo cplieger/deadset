@@ -103,6 +103,15 @@ interface Called {
   readonly result: Type | undefined;
 }
 
+/** How many instantiations of one declaration a comparison follows into each other. */
+const EXPANSIONS = 3;
+
+/** The object types a comparison came through to the two it compares, outermost first. */
+interface Above {
+  readonly source: readonly Type[];
+  readonly target: readonly Type[];
+}
+
 /** One object type a value is checked as, and the position's object types it is checked against. */
 interface Checked {
   readonly source: Type;
@@ -366,19 +375,51 @@ export function contextualUses<Brand>(
     return called;
   };
 
+  const symbols = new Map<number, number | undefined>();
+  /** The id of the symbol that declares a type, read once per type. */
+  const symbolOf = (type: Type): number | undefined => {
+    if (!symbols.has(type.id)) {
+      symbols.set(type.id, queries.symbolOfType(type)?.id);
+    }
+    return symbols.get(type.id);
+  };
+  /**
+   * Whether a type is one more instantiation of a declaration the walk came through
+   * `EXPANSIONS` times, each made after the one before it, as the checker tells a type that
+   * expands without end from one written inside another of its kind.
+   */
+  const expands = (type: Type, above: readonly Type[]): boolean => {
+    if (above.length < EXPANSIONS) {
+      return false;
+    }
+    const symbol = symbolOf(type);
+    let made = 0;
+    let last = 0;
+    for (const one of symbol === undefined ? [] : above) {
+      if (one.id > last && symbolOf(one) === symbol) {
+        made += 1;
+        last = one.id;
+      }
+    }
+    return made >= EXPANSIONS && type.id > last;
+  };
+
   /**
    * Each object type a value of `source` is checked as against the object types of
    * `target`: the value's own, and through array elements, every pair of signatures
    * (parameters checked the other way, then results), which reads more than the overload
    * the checker picks, and the type arguments of two instantiations by place, as an array
    * reaches `Iterable<T>`. A source that is one of the target's own object types matches
-   * it as it stands. Each pair is compared once, which ends the walk over a recursive type.
+   * it as it stands. Each pair is compared once, which ends the walk over a recursive type,
+   * and a type whose signatures make new instantiations of it without end is followed to
+   * its third, where the checker's own comparison stops.
    */
   const compared = (
     source: Type | undefined,
     target: Type | undefined,
     into: Checked[],
     seen: Set<string>,
+    above: Above = { source: [], target: [] },
   ): void => {
     const key = `${String(source?.id)}>${String(target?.id)}`;
     if (source === undefined || target === undefined || source.id === target.id) {
@@ -402,16 +443,23 @@ export function contextualUses<Brand>(
       const called = element === undefined ? callsOf(one) : [];
       const sourceArguments = typeArgumentsOf(one);
       for (const part of targets) {
+        if (expands(one, above.source) || expands(part, above.target)) {
+          continue;
+        }
+        const below: Above = {
+          source: [...above.source, one],
+          target: [...above.target, part],
+        };
         const partElement = elementOf(part);
         if (element !== undefined && partElement !== undefined) {
-          compared(element, partElement, into, seen);
+          compared(element, partElement, into, seen, below);
           continue;
         }
         const targetArguments = typeArgumentsOf(part);
         // A defaulted trailing parameter, as `Iterable<T, TReturn, TNext>` has, leaves
         // the places two instantiations share comparable.
         sourceArguments.slice(0, targetArguments.length).forEach((argument, index) => {
-          compared(argument, targetArguments[index], into, seen);
+          compared(argument, targetArguments[index], into, seen, below);
         });
         if (element !== undefined || called.length === 0) {
           continue;
@@ -419,9 +467,12 @@ export function contextualUses<Brand>(
         for (const other of callsOf(part)) {
           for (const signature of called.filter((one) => one.kind === other.kind)) {
             other.parameters.forEach((parameter, index) => {
-              compared(parameter, signature.parameters[index], into, seen);
+              compared(parameter, signature.parameters[index], into, seen, {
+                source: below.target,
+                target: below.source,
+              });
             });
-            compared(signature.result, other.result, into, seen);
+            compared(signature.result, other.result, into, seen, below);
           }
         }
       }
