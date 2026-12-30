@@ -294,8 +294,8 @@ func (r *declarationReader) handAssigned(assign *ast.AssignStmt) {
 	for i, lhs := range assign.Lhs {
 		switch place := ast.Unparen(lhs).(type) {
 		case *ast.IndexExpr:
-			if len(assign.Lhs) == len(assign.Rhs) && isFuncMap(r.info.TypeOf(place.X)) {
-				r.handTemplate(assign.Rhs[i])
+			if len(assign.Lhs) == len(assign.Rhs) {
+				r.handElement(place, assign.Rhs[i])
 			}
 		case *ast.SelectorExpr:
 			field := selectedField(r.info, place)
@@ -306,6 +306,20 @@ func (r *declarationReader) handAssigned(assign *ast.AssignStmt) {
 			default:
 				r.handResult(assign.Rhs[0], i, field)
 			}
+		}
+	}
+}
+
+// handElement is [declarationReader.hand] for one element of a map or a list a field
+// holds, or a function put into a template's map.
+func (r *declarationReader) handElement(place *ast.IndexExpr, value ast.Expr) {
+	if isFuncMap(r.info.TypeOf(place.X)) {
+		r.handTemplate(value)
+		return
+	}
+	if sel, isSelector := ast.Unparen(place.X).(*ast.SelectorExpr); isSelector {
+		if field := selectedField(r.info, sel); field != nil {
+			r.hand(value, r.info.TypeOf(place), field, "stored in ")
 		}
 	}
 }

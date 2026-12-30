@@ -1,5 +1,6 @@
 A command that puts values into the hands of a module that prints: in a field of a struct
-of the module, by assignment and in a literal, in a map such a field holds, into a channel
+of the module, by assignment and in a literal, in a map or a list such a field holds, also
+in one the module made, into a channel
 of the module, and as a type argument. The printing calls a method of two of them. Another
 module only holds what it is given.
 
@@ -37,9 +38,12 @@ import "fmt"
 type Event struct {
 	Data any
 	Tags map[string]any
+	List []any
 }
 
 var Queue = make(chan any, 1)
+
+func New() *Event { return &Event{Tags: map[string]any{}} }
 
 func Send(e *Event) { fmt.Println(*e) }
 
@@ -67,6 +71,10 @@ type literal struct{ N int }
 
 type listed struct{ n int }
 
+type indexed struct{ N int }
+
+type appended struct{ N int }
+
 type sent struct{ N int }
 
 type generic struct{ N int }
@@ -81,6 +89,10 @@ func main() {
 	e.Data = assigned{N: n}
 	host.Send(e)
 	host.Send(&host.Event{Data: literal{N: n}, Tags: map[string]any{"a": listed{n: n}}})
+	made := host.New()
+	made.Tags["k"] = indexed{N: n}
+	made.List = append(made.List, appended{N: n})
+	host.Send(made)
 	host.Queue <- sent{N: n}
 	host.Drain()
 	host.Dump(&generic{N: n})

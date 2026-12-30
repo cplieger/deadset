@@ -1574,7 +1574,7 @@ func TestWhatAnOutsidePackageMayPrintIsPossible(t *testing.T) {
 			class[symbols[at].Ref] = one.Confidence
 		}
 	}
-	for _, field := range []string{"assigned.N", "literal.N", "listed.n", "sent.N", "generic.N"} {
+	for _, field := range []string{"assigned.N", "literal.N", "listed.n", "indexed.N", "appended.N", "sent.N", "generic.N"} {
 		if got, recorded := class["go://example.com/printed#"+field]; !recorded || got != vocab.Possible {
 			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
 		}
