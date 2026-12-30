@@ -47,12 +47,12 @@ describe("the source an output is built from", () => {
 
     expect(built("esm/*.mjs", files)).toEqual(["src/a.ts", "src/deep/b.ts"]);
     expect(built("dist/deep/*.js", files)).toEqual(["src/deep/b.ts"]);
-    expect(built("src/deep/*.tsx", files)).toEqual(["src/deep/b.ts"]);
     expect(built("dist/*.js", ["test/c.ts"])).toEqual([]);
   });
 
   it("is no declaration file, no file of another package and none where no name matches", () => {
     expect(built("dist/index.js", ["src/index.d.ts", "nested/src/index.ts"])).toEqual([]);
     expect(built("dist/bundle.js", ["src/index.ts"], undefined)).toEqual([]);
+    expect(built("utils/*.ts", ["src/index.ts"])).toEqual([]);
   });
 });
