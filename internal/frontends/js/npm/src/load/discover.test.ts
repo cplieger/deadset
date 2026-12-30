@@ -629,6 +629,7 @@ describe("a project's errors", () => {
 
       expect(errors.load).toEqual([]);
       expect(errors.unreadable).toBe(false);
+      expect(errors.unknown.map((one) => one.diagnostic.code)).toEqual([code]);
     },
   );
 

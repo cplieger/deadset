@@ -146,20 +146,28 @@ interface ProjectErrors {
   readonly check: readonly LocatedDiagnostic[];
   /** The libraries the configuration names that the compiler cannot find, of a project that loaded. */
   readonly unfound: readonly LocatedDiagnostic[];
+  /** The options the configuration names that the compiler does not know, of a project that loaded. */
+  readonly unknown: readonly LocatedDiagnostic[];
 }
 
 /** The errors one open project carries, each located in the file it names. */
 export function projectErrors(sets: ProjectDiagnostics): ProjectErrors {
   const unplaced = (kind: DiagnosticClass): readonly Diagnostic[] =>
     sets.unplaced.filter((diagnostic) => classOf(diagnostic, false) === kind);
-  const parsing = sets.configParsing.filter(
-    (diagnostic) => isError(diagnostic) && !UNKNOWN_OPTION.has(diagnostic.code),
-  );
+  const errors = sets.configParsing.filter(isError);
+  const parsing = errors.filter(({ code }) => !UNKNOWN_OPTION.has(code));
   const load = [...parsing, ...unplaced("load")];
   return {
     load: locatedIn(load, sets.locate),
     unreadable: parsing.some(({ code }) => code !== NO_INPUTS),
     check: load.length > 0 ? [] : locatedIn(diagnosticErrors(sets), sets.locate),
     unfound: load.length > 0 ? [] : locatedIn(unplaced("unfound-library"), sets.locate),
+    unknown:
+      load.length > 0
+        ? []
+        : locatedIn(
+            errors.filter(({ code }) => UNKNOWN_OPTION.has(code)),
+            sets.locate,
+          ),
   };
 }
