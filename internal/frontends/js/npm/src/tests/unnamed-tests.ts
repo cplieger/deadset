@@ -20,9 +20,12 @@ import { specifierCandidates } from "../entries/configuration-files.ts";
 import { relativeSpecifiers } from "../entries/static-module.ts";
 import { importBindings } from "../import-bindings.ts";
 import { isLiteralText } from "../index/sites.ts";
-import { dirnamePath } from "../paths.ts";
+import { dirnamePath, startsRelativePath } from "../paths.ts";
 import type { SourceFiles } from "../source-files.ts";
 import { namesTestPackage } from "./support.ts";
+
+/** What an import may leave out at the end of a module's path. */
+const MODULE_ENDING = /(?:\/index)?\.[cm]?[jt]sx?$/u;
 
 /** The globals the runners that inject any register tests by. */
 const REGISTERS: ReadonlySet<string> = new Set(["describe", "it", "suite", "test"]);
@@ -87,5 +90,24 @@ export function unnamedTests(files: SourceFiles): readonly SourceFile[] {
       ),
     ),
   );
-  return candidates.filter((file) => !imported.has(file.fileName));
+  // An alias or a package's name may lead to a file too, so an import that ends in its name counts.
+  const spelled = new Set(
+    own.flatMap((file) =>
+      file.imports.flatMap((one) =>
+        isLiteralText(one) && !startsRelativePath(one.text)
+          ? [
+              one.text
+                .replace(MODULE_ENDING, "")
+                .split(/[/#~@]/u)
+                .at(-1) ?? "",
+            ]
+          : [],
+      ),
+    ),
+  );
+  return candidates.filter((file) => {
+    const stem = file.fileName.replace(MODULE_ENDING, "");
+    const names = [stem, dirnamePath(stem)].map((path) => path.slice(path.lastIndexOf("/") + 1));
+    return !imported.has(file.fileName) && !names.some((name) => spelled.has(name));
+  });
 }

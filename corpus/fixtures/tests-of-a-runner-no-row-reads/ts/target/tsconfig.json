@@ -5,6 +5,7 @@
     "moduleResolution": "nodenext",
     "strict": true,
     "noEmit": true,
+    "types": ["runner-globals"],
     "allowImportingTsExtensions": true
   },
   "include": ["**/*.ts"]

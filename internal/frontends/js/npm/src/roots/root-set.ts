@@ -24,7 +24,13 @@ import { globExpression } from "../text/glob.ts";
 import { heldWords, type HeldText } from "../commands/held.ts";
 import { spelledFiles } from "../text/named-files.ts";
 import type { Workflows } from "../entries/workflow-steps.ts";
-import { outputName, SOURCE_EXTENSION, sourcesNamed } from "../source-names.ts";
+import {
+  filesByName,
+  outputName,
+  SOURCE_EXTENSION,
+  sourcesNamed,
+  type FilesByName,
+} from "../source-names.ts";
 import { publishedAPI, reachedTypes, releaseTagged } from "./published-reach.ts";
 import { skippedRoots, type Skip } from "../type-errors.ts";
 import { mergedGlobalInterfaces } from "../augmentations.ts";
@@ -234,15 +240,13 @@ function readBackByName(
  * configuration of the run compete, but for this project's test files.
  */
 function sourcesByName(
-  options: RootOptions,
+  { host }: RootOptions,
   files: SourceFiles,
+  sources: FilesByName,
   entry: ManifestEntry,
 ): readonly SourceFile[] {
-  const { host } = options;
   const dir = resolvePath(host.workingDirectory(), entry.dir);
   const output = resolvePath(host.workingDirectory(), entry.path);
-  const sources = new Set([...files.byName.keys(), ...(options.runFiles ?? [])]);
-  options.sources.testFiles.forEach((file) => sources.delete(file));
   const owner = {
     dir,
     name: manifestAt(host, dir)?.["name"],
@@ -376,6 +380,12 @@ function entryFileReader(
   readBackTo: readonly SourceFile[],
 ): (entry: ManifestEntry) => readonly SourceFile[] {
   const read = new Map<ManifestEntry, readonly SourceFile[]>();
+  let sources: FilesByName | undefined;
+  const allByName = (): FilesByName => {
+    const all = new Set([...files.byName.keys(), ...(options.runFiles ?? [])]);
+    options.sources.testFiles.forEach((file) => all.delete(file));
+    return filesByName(all);
+  };
   const readEntry = (entry: ManifestEntry): readonly SourceFile[] => {
     const named = files.named(entry.path);
     if (named.length > 0 || entry.role === "script") {
@@ -391,7 +401,9 @@ function entryFileReader(
       return byName;
     }
     const through = throughOutside(options, targetRoot, files, entry);
-    return through.length > 0 ? through : sourcesByName(options, files, entry);
+    return through.length > 0
+      ? through
+      : sourcesByName(options, files, (sources ??= allByName()), entry);
   };
   return (entry) => {
     const known = read.get(entry) ?? readEntry(entry);

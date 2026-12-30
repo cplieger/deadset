@@ -46,6 +46,20 @@ function sourceNames(dir: string, output: string, packageName: unknown): readonl
   return [...below, plain, ...(own ? ["index"] : [])];
 }
 
+/** Files by the last part of their name without its extension, so a name is looked up and not searched. */
+export type FilesByName = (name: string) => readonly string[];
+
+/** The lookup over some files, each absolute; a wildcard's name answers every file. */
+export function filesByName(files: Iterable<string>): FilesByName {
+  const all = [...files].filter((file) => !DECLARATION_FILE.test(file));
+  const named = Map.groupBy(all, (file) => lastPart(file.replace(SOURCE_EXTENSION, "")));
+  return (name) => (name.includes(SUBPATH_WILDCARD) ? all : (named.get(lastPart(name)) ?? []));
+}
+
+function lastPart(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
 /** The package one output belongs to. */
 interface OutputPackage {
   /** Its directory, absolute. */
@@ -65,15 +79,13 @@ interface OutputPackage {
 export function sourcesNamed(
   { dir, name, holds }: OutputPackage,
   output: string,
-  files: Iterable<string>,
+  files: FilesByName,
 ): readonly string[] {
-  const sources = [...files].flatMap((file) => {
-    const below = relativePath(dir, file);
-    return below === undefined || DECLARATION_FILE.test(file)
-      ? []
-      : [{ file, stem: below.replace(SOURCE_EXTENSION, "") }];
-  });
   for (const named of sourceNames(dir, output, name).filter((one) => one !== "")) {
+    const sources = files(named).flatMap((file) => {
+      const below = relativePath(dir, file);
+      return below === undefined ? [] : [{ file, stem: below.replace(SOURCE_EXTENSION, "") }];
+    });
     if (named.includes(SUBPATH_WILDCARD)) {
       const matched = sources.filter(
         ({ file, stem }) => matchesSubpath(`${SOURCE_DIRECTORY}/${named}`, stem) && holds(file),

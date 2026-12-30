@@ -3,5 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./src/main.ts"
+  "main": "./src/main.ts",
+  "imports": { "#boot": "./src/boot.ts" },
+  "devDependencies": { "runner-globals": "1.0.0" }
 }

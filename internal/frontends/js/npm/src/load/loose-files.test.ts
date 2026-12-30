@@ -59,6 +59,27 @@ describe("the loose files of a derived run", () => {
   );
 
   it(
+    "take the options of a configuration that holds files, not of one that only references it",
+    () => {
+      expect(
+        unjudged({
+          "tsconfig.json": JSON.stringify({
+            files: [],
+            references: [{ path: "./tsconfig.app.json" }],
+          }),
+          "tsconfig.app.json": JSON.stringify({
+            compilerOptions: { composite: true, paths: { "@/*": ["./src/*"] } },
+            include: ["src"],
+          }),
+          "src/format.ts": "export const format = 1;\n",
+          "qa/format.case.ts": "import { format } from '@/format';\nformat;\n",
+        }),
+      ).toEqual([["qa/format.case.ts", "src/format.ts"]]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
     "leave out what a build writes, git ignores or a test file rule joins to a configuration",
     () => {
       expect(

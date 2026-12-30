@@ -7,14 +7,14 @@ deadset reported a development dependency as unused with certainty when nothing 
 A dependency counts as needed in more cases:
 
 - A script of a package below runs its command.
-- A file that a configuration module imports names it.
+- A file that a configuration module imports names it, or a key of such a module does, as in `plugins: { autoprefixer: {} }`.
 - A `require()` or an `import()` loads a computed name that begins like it, such as `eslint-` followed by a version.
-- Its tool finds it without being told: `@vitest/coverage-v8`, `jest-environment-*`, `karma-*`, `@size-limit/*` and `eslint-import-resolver-*`.
 
-A dependency is a `possible` finding, which the default level leaves out, when only one of these texts names it. deadset cannot tell whether a tool reads them:
+A dependency is a `possible` finding, which the default level leaves out, in these cases, because deadset cannot tell whether a tool uses it:
 
-- a member of `package.json` that no convention row knows, such as `husky` or `ava`
-- a JSON or YAML file whose name, or whose directory's name, starts with a dot
+- Only a member of `package.json` that no convention row knows names it, such as `husky` or `ava`.
+- Only a JSON or YAML file names it whose name, or whose directory's name, starts with a dot.
+- Its tool can find it without being told: `@vitest/coverage-v8`, `jest-environment-*`, `karma-*`, `@size-limit/*` and `eslint-import-resolver-*`.
 
 ## What to change
 

@@ -34,8 +34,12 @@ export function looseConfigurations(
   root: string,
   { configurations, covered, output }: Loose,
 ): readonly Configuration[] {
+  // A configuration that only references others states no option of theirs.
   const inDir = Map.groupBy(
-    configurations.map((one) => one.configFile).sort(byPreference),
+    configurations
+      .filter((one) => one.parsed.fileNames.length > 0)
+      .map((one) => one.configFile)
+      .sort(byPreference),
     dirnamePath,
   );
   const groups = new Map<string, { nearest: string | undefined; files: string[] }>();

@@ -47,9 +47,10 @@ import {
   relativeURLPath,
   resolvePath,
   startsRelativePath,
+  relativePath,
 } from "../paths.ts";
 import { callsPlatform, isPlatformGlobal, startsThread } from "../platform-symbols.ts";
-import { isComponentFile, type Position } from "../position.ts";
+import { isComponentFile, positionKey, type Position } from "../position.ts";
 import { heldLiteral } from "../unwrap.ts";
 import type { Resolution } from "../references.ts";
 import { computedLoadsOf, type ComputedLoad } from "../roots/unseen-loads.ts";
@@ -93,6 +94,10 @@ export interface Pass<Brand> {
   readonly formedForNode: boolean;
   /** What an import {@link possibleLoad} retries names: its file and what it binds there. */
   readonly possiblyLoaded: Set<string>;
+  /** The files a path of a file's own directory names, whose exports some loader may read. */
+  readonly addressed: Set<string>;
+  /** The target's root, which a file of another program is named below. */
+  readonly targetRoot: string;
   readonly declaredIn: (moduleId: string) => readonly InventorySymbol[];
   /** The read set of one whole use of a namespace value, under both relations. */
   readonly exportsRead: (module: TSSymbol) => readonly ChainTarget[];
@@ -476,24 +481,46 @@ const urls: ReferenceSource = {
   },
 };
 
+/** A path a loader runs a file of the program at. */
+const MODULE_FILE = /(?<!\.d)\.[cm]?[jt]sx?$/u;
+
 /**
  * A path of the file's own directory and literals names the file some loader is handed: a
  * process to fork, a plugin to load. It runs, so the path is an import of it for its effects,
- * and what it exports the loader may read (references-ts.46).
+ * and what it exports the loader may read (references-ts.46). The file may be another
+ * program's, which this one never holds, since the path is no import.
  */
 const paths: ReferenceSource = {
-  batched: () => [],
-  emit({ file, paths: found }, _answered, pass) {
-    for (const { path, at, from } of found) {
-      for (const one of pass.ownFiles().named(resolvePath(dirnamePath(file.fileName), path))) {
-        const id = pass.held.declarations.get(nodeKey(one, one));
-        if (id === undefined || !pass.fileIds.has(id) || one === file) {
-          continue;
-        }
-        pass.sink.add(file, at, from, [id], "evaluation", "syntax");
-        for (const exported of pass.declaredIn(id).filter((held) => held.exported)) {
-          pass.possiblyLoaded.add(exported.id);
-        }
+  batched: ({ paths: found }) =>
+    found.flatMap(({ constructor: built }) =>
+      built === undefined
+        ? []
+        : built.holder === undefined
+          ? [built.constructor]
+          : [built.constructor, built.holder],
+    ),
+  emit({ file, paths: found }, answered, { project, held, sink, addressed, ...pass }) {
+    for (const { path, constructor: built, at, from } of found) {
+      const symbol = built === undefined ? undefined : answered.get(built.constructor);
+      const thread =
+        built !== undefined &&
+        startsThread(project, symbol, built.holder && answered.get(built.holder));
+      // The address of a worker is the worker's own rule's.
+      if (thread) {
+        continue;
+      }
+      const named = resolvePath(dirnamePath(file.fileName), path);
+      const own = pass.ownFiles().named(named);
+      const outside = relativePath(pass.targetRoot, named);
+      const ids =
+        own.length > 0
+          ? own.flatMap((one) => held.declarations.get(nodeKey(one, one)) ?? [])
+          : outside !== undefined && MODULE_FILE.test(outside)
+            ? [positionKey({ path: outside, line: 1, column: 1 })]
+            : [];
+      for (const id of ids.filter((one) => one !== held.declarations.get(nodeKey(file, file)))) {
+        sink.add(file, at, from, [id], "evaluation", "syntax");
+        addressed.add(id);
       }
     }
   },

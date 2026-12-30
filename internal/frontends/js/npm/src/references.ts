@@ -146,6 +146,8 @@ export interface References {
    * specifier Node leaves unresolved names (program.38), each once, ascending.
    */
   readonly possiblyLoaded: readonly string[];
+  /** The files a path of a file's own directory names (references-ts.46). */
+  readonly addressed: readonly string[];
 }
 
 /** How one run resolves references. */
@@ -445,6 +447,8 @@ export function references<Brand>(
     unseenLoads: [],
     formedForNode: options.formedForNode === true,
     possiblyLoaded: new Set(),
+    addressed: new Set(),
+    targetRoot,
     declaredIn,
     exportsRead,
     memberOf,
@@ -498,5 +502,6 @@ export function references<Brand>(
     references: sink.finish(new Map(sites.map((one) => [one.file, one.uses]))),
     unseenLoads: pass.unseenLoads,
     possiblyLoaded: [...pass.possiblyLoaded].sort(bytewise),
+    addressed: [...pass.addressed].sort(bytewise),
   };
 }

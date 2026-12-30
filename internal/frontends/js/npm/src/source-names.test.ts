@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { sourcesNamed } from "./source-names.ts";
+import { filesByName, sourcesNamed } from "./source-names.ts";
 
 /** What one output of the package at `/pkg` is built from, of the files given below it. */
 function built(output: string, files: readonly string[], name: unknown = "pkg"): string[] {
   return sourcesNamed(
     { dir: "/pkg", name, holds: (file) => !file.startsWith("/pkg/nested/") },
     `/pkg/${output}`,
-    files.map((file) => `/pkg/${file}`),
+    filesByName(files.map((file) => `/pkg/${file}`)),
   ).map((file) => file.slice("/pkg/".length));
 }
 

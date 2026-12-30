@@ -56,7 +56,7 @@ import type { SpanPosition } from "./position.ts";
 import { inWithBody } from "./namespace-objects.ts";
 import type { Handle, ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
-import { configurationChain, loadsUnnamed, toolTexts } from "./tool-configuration.ts";
+import { configurationChain, loadsUnnamed, moduleKeys, toolTexts } from "./tool-configuration.ts";
 import { manifestCommands, nodemonTexts } from "./roots/manifest.ts";
 import { writtenName } from "./platform-calls.ts";
 import { callsPlatform } from "./platform-symbols.ts";
@@ -154,8 +154,9 @@ export interface Dependencies {
   readonly ran: ReadonlySet<string>;
   /**
    * The declared dependencies, by {@link declarationKey}, that the text of a tool's
-   * configuration beside their manifest names, by name or by command, and what such a one
-   * brings along: nothing says whether the tool reads it, so one nothing needs is `possible`.
+   * configuration beside their manifest names, by name or by command, or that a declared tool
+   * loads unnamed ({@link loadsUnnamed}), and what such a one brings along: nothing says
+   * whether the tool does, so one nothing needs is `possible`.
    */
   readonly mentioned: ReadonlySet<string>;
   /**
@@ -421,6 +422,9 @@ export function projectNeeds<Brand>(
   const files = sourceFilesOf(project, targetRoot);
   for (const { file, manifestDir } of configurationChain(files, configuration.modules)) {
     const names = declaredAt(joinPath(manifestDir, MANIFEST));
+    for (const { node, text } of moduleKeys(file)) {
+      use(ownersOf(file, held, node), names.includes(text) ? [text] : [], file.fileName);
+    }
     for (const { node, text } of moduleStrings(file)) {
       use(ownersOf(file, held, node), dependenciesNamed(text, names), file.fileName);
     }
@@ -445,6 +449,9 @@ export function projectNeeds<Brand>(
       const names = declaredAt(joinPath(manifestDir, MANIFEST));
       for (const { text } of moduleStrings(file)) {
         use([PROJECT_OWNER], dependenciesNamed(text, names), joinPath(manifestDir, MANIFEST));
+      }
+      for (const { text } of moduleKeys(file)) {
+        use([PROJECT_OWNER], names.includes(text) ? [text] : [], joinPath(manifestDir, MANIFEST));
       }
     }
   }
@@ -1026,9 +1033,9 @@ function nearestDeclaring(
 
 /**
  * Adds to `needed` each declared dependency that the installed manifest of a needed or
- * run declared dependency names as a peer, or that it loads unnamed ({@link loadsUnnamed}),
- * until no further one joins: the declaration of that name in the needing dependency's
- * manifest or in a manifest above it, where the installed peer is resolved from. `peers` holds each declaration's installed peers by
+ * run declared dependency names as a peer, until no further one joins: the declaration of
+ * that name in the needing dependency's manifest or in a manifest above it, where the
+ * installed peer is resolved from. `peers` holds each declaration's installed peers by
  * {@link declarationKey}.
  */
 function addNeededPeers(
@@ -1047,7 +1054,7 @@ function addNeededPeers(
       const key = declarationKey(dependency);
       if (
         !needed.has(key) &&
-        (named.has(dependency.name) || loadsUnnamed(next.name, dependency.name)) &&
+        named.has(dependency.name) &&
         (below === manifestDir(dependency) || isInside(below, manifestDir(dependency)))
       ) {
         needed.add(key);
@@ -1180,6 +1187,13 @@ export function dependenciesOf(
   }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
+  for (const tool of declared) {
+    for (const dependency of declared) {
+      if (loadsUnnamed(tool.name, dependency.name)) {
+        mentioned.add(declarationKey(dependency));
+      }
+    }
+  }
   addNeededPeers(declared, peers, mentioned, new Set());
   const heldBy = new Map<string, readonly string[]>();
   for (const [key, held] of holders) {

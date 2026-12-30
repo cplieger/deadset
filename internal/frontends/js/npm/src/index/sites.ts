@@ -41,6 +41,7 @@ import {
   isVoidExpression,
   SyntaxKind,
   type Identifier,
+  type NewExpression,
   type Node,
   type ObjectBindingPattern,
   type ParameterDeclaration,
@@ -322,6 +323,8 @@ interface ModuleURLAt extends ModuleURL {
 interface ModulePathAt {
   /** The path below the file's own directory. */
   readonly path: string;
+  /** What the path is the first argument of the construction of, a worker perhaps, as {@link WorkerSite} names it. */
+  readonly constructor: Pick<WorkerSite, "constructor" | "holder"> | undefined;
   readonly at: Node;
   readonly from: string;
 }
@@ -452,24 +455,36 @@ function moduleURLOf(node: Node): ModuleURL | undefined {
   return undefined;
 }
 
-/**
- * The path below the file's own directory one expression writes, where it writes one; none for
- * the address of a worker, which {@link workerOf} reads.
- */
-function modulePathOf(node: Node): string | undefined {
+/** The path below the file's own directory one expression writes, where it writes one. */
+function modulePathOf(node: Node): Omit<ModulePathAt, "at" | "from"> | undefined {
   if (!isCallExpression(node) && !isTemplateExpression(node) && !isBinaryExpression(node)) {
     return undefined;
   }
-  const { parent } = node;
-  if (
-    isNewExpression(parent) &&
-    parent.arguments?.[0] === node &&
-    WORKER_CONSTRUCTORS.has(writtenName(parent.expression)?.text ?? "")
-  ) {
+  const value = writtenValue(node);
+  if (value.kind !== "directory") {
     return undefined;
   }
-  const value = writtenValue(node);
-  return value.kind === "directory" ? value.segments.join("/") : undefined;
+  const { parent } = node;
+  const constructor =
+    isNewExpression(parent) && parent.arguments?.[0] === node
+      ? writtenName(parent.expression)
+      : undefined;
+  return {
+    path: value.segments.join("/"),
+    constructor:
+      constructor === undefined
+        ? undefined
+        : { constructor, holder: holderOf(parent as NewExpression) },
+  };
+}
+
+/** The namespace a constructor is read through, as `threads` in `new threads.Worker(...)`. */
+function holderOf(node: NewExpression): Identifier | undefined {
+  const callee = parenthesesRemoved(node.expression);
+  const holder = isPropertyAccessExpression(callee)
+    ? parenthesesRemoved(callee.expression)
+    : undefined;
+  return holder !== undefined && isIdentifier(holder) ? holder : undefined;
 }
 
 /** The constructors whose first argument addresses a worker. */
@@ -513,15 +528,11 @@ function workerOf(node: Node): Omit<WorkerSite, "from"> | undefined {
     ) {
       return undefined;
     }
-    const callee = parenthesesRemoved(node.expression);
-    const holder = isPropertyAccessExpression(callee)
-      ? parenthesesRemoved(callee.expression)
-      : undefined;
     return {
       address: text,
       ownDirectory,
       constructor,
-      holder: holder !== undefined && isIdentifier(holder) ? holder : undefined,
+      holder: holderOf(node),
       evaluated: evaluatesCode(options),
       at: node,
     };
@@ -900,7 +911,7 @@ export function sitesOf(
     }
     const path = modulePathOf(node);
     if (path !== undefined) {
-      paths.push({ path, at: node, from: enclosing });
+      paths.push({ ...path, at: node, from: enclosing });
     }
     const worker = workerOf(node);
     if (worker !== undefined) {

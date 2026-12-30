@@ -4,7 +4,12 @@
  * built from.
  */
 
-import type { SourceFile } from "@typescript/native/ast";
+import {
+  isIdentifier,
+  isPropertyAssignment,
+  type Node,
+  type SourceFile,
+} from "@typescript/native/ast";
 import { specifierCandidates, type ConfigurationFiles } from "./entries/configuration-files.ts";
 import { relativeSpecifiers } from "./entries/static-module.ts";
 import { entriesOf, filesIn } from "./fs/tree.ts";
@@ -125,6 +130,24 @@ export function configurationChain(
     }
   }
   return [...found.values()];
+}
+
+/**
+ * The names one configuration module gives its objects' members without quotes, as PostCSS
+ * names its plugins: `{ plugins: { autoprefixer: {} } }`.
+ */
+export function moduleKeys(
+  file: SourceFile,
+): readonly { readonly node: Node; readonly text: string }[] {
+  const found: { node: Node; text: string }[] = [];
+  const visit = (node: Node): void => {
+    if (isPropertyAssignment(node) && isIdentifier(node.name)) {
+      found.push({ node: node.name, text: node.name.text });
+    }
+    node.forEachChild(visit);
+  };
+  file.forEachChild(visit);
+  return found;
 }
 
 /**

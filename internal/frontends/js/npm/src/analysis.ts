@@ -124,6 +124,8 @@ interface UnjudgedUses {
   readonly imports: ReadonlyMap<string, readonly string[]>;
   readonly needs: ReturnType<typeof projectNeeds>;
   readonly inOperands: readonly string[];
+  /** The files a path one of them writes names. */
+  readonly addressed: readonly string[];
 }
 
 /** What reading a loaded run's projects answered. */
@@ -302,6 +304,7 @@ interface SweptProject<Extra> {
   readonly filledOutside: readonly string[];
   /** What only a bundler's retry of an import Node leaves unresolved names (program.38). */
   readonly possiblyLoaded: readonly string[];
+  readonly addressed: readonly string[];
   readonly typeErrorSkips: readonly TypeErrorSkip[];
   readonly skipped: readonly SkippedUnit[];
   /** The component files the project holds of its own, by path below the target root. */
@@ -318,6 +321,7 @@ interface ReadProject<Extra> {
   readonly projectRead: ProjectRead;
   readonly references: readonly Reference[];
   readonly possiblyLoaded: readonly string[];
+  readonly addressed: readonly string[];
   readonly testFiles: readonly string[];
   readonly evidence: readonly Exemption[];
   readonly componentFiles: readonly string[];
@@ -483,6 +487,7 @@ function readRun<Extra>(
       projectRead,
       references: resolved.references,
       possiblyLoaded: resolved.possiblyLoaded,
+      addressed: resolved.addressed,
       testFiles,
       evidence,
       componentFiles: components.map(pathOf),
@@ -523,7 +528,7 @@ function readRun<Extra>(
     const paths = new Map(held.symbols.map((symbol) => [symbol.id, symbol.position.path]));
     // A file a built configuration holds too makes its references there.
     const counts = (at: Position, to: string): boolean =>
-      !judges(at.path) && judges(paths.get(to) ?? "");
+      !judges(at.path) && judges(paths.get(to) ?? to.replace(/:1:1$/u, ""));
     const made = references(project, held, targetRoot, { testFile, directories, formedForNode });
     return {
       references: [
@@ -546,6 +551,7 @@ function readRun<Extra>(
       imports: importsOf(project, targetRoot),
       needs: needsOf(engine, host, targetRoot, project, held, sources),
       inOperands: inOperandNames(project, targetRoot, testFiles),
+      addressed: made.addressed,
     };
   };
   const read = readProjects<ReadProject<Extra>>(engine, host, scope, config, stage, uses);
@@ -639,6 +645,7 @@ function readRun<Extra>(
       ],
       filledOutside: one.decoded.filled,
       possiblyLoaded: one.possiblyLoaded,
+      addressed: one.addressed,
       typeErrorSkips: projectRead.typeErrorSkips,
       unmappedEntries: projectRead.rooted.unmappedEntries,
       heldScripts: projectRead.rooted.heldScripts,
@@ -967,6 +974,7 @@ function emitterInputOver(
       encapsulated: readManifest(host, targetRoot).declaresExports,
       filledOutside: new Set(projects.flatMap((one) => one.filledOutside)),
       possiblyLoaded: new Set(projects.flatMap((one) => one.possiblyLoaded)),
+      addressed: new Set([...projects, ...read.unjudged].flatMap((one) => one.addressed)),
       carriers: {
         named: new Map(
           [

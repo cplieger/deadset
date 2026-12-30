@@ -18,7 +18,7 @@ import {
   relativePath,
   resolvePath,
 } from "../paths.ts";
-import { sourcesNamed } from "../source-names.ts";
+import { filesByName, sourcesNamed, type FilesByName } from "../source-names.ts";
 import { satisfies } from "../version-range.ts";
 import type { Workspace, WorkspaceMember } from "./workspace.ts";
 import { isRecord } from "../json-document.ts";
@@ -277,18 +277,22 @@ export function workspaceResolver(host: Host, workspace: Workspace): WorkspaceRe
     return undefined;
   };
 
+  const compiledByName = new Map<WorkspaceMember, FilesByName>();
   /**
    * The member's source an output path is built from as far as names tell, of the files its
    * configurations compile: a bundler writes its output as no configuration says.
    */
   const named = (member: WorkspaceMember, path: string): string | undefined => {
-    const compiledFiles = member.configurations.flatMap(({ fileNames }) => [...fileNames]);
+    const files =
+      compiledByName.get(member) ??
+      filesByName(member.configurations.flatMap(({ fileNames }) => [...fileNames]));
+    compiledByName.set(member, files);
     const owner = {
       dir: member.dir,
       name: member.name,
       holds: (file: string) => workspace.memberOf(file) === member,
     };
-    return OUTPUT.test(path) ? sourcesNamed(owner, path, compiledFiles)[0] : undefined;
+    return OUTPUT.test(path) ? sourcesNamed(owner, path, files)[0] : undefined;
   };
 
   /**
