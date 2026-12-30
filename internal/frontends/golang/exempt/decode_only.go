@@ -348,12 +348,12 @@ func usedParameter(info *types.Info, arg ast.Expr) *types.Var {
 
 // body is the declaration and type information of one function: the program's own
 // where it declares the function, and otherwise the source its package was compiled
-// from ([load.Sources.Read]).
+// from ([load.Sources.Read]). A method of an interface has none.
 func (d *decoders) body(fn *types.Func) (*ast.FuncDecl, *types.Info) {
 	if one, held := d.declared[fn.Origin()]; held {
 		return one.decl, one.info
 	}
-	if fn.Pkg() == nil {
+	if recv := fn.Signature().Recv(); fn.Pkg() == nil || recv != nil && types.IsInterface(recv.Type()) {
 		return nil, nil
 	}
 	at := d.flow.kept.in.Result.Fset.PositionFor(fn.Pos(), false)
