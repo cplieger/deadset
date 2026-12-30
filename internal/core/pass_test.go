@@ -30,6 +30,20 @@ func TestAnEdgeWaitsOnTheDeclarationsBesideItsSource(t *testing.T) {
 		"only test code reaches the other": {
 			other: func(_, b *tf, _, _, other uint32) { b.root(other, graph.TierCaller, graph.FactTest) },
 		},
+		"an outside caller reaches the source, and the other is live": {
+			want: graph.TierCaller,
+			other: func(a, b *tf, main, _, other uint32) {
+				a.roots = nil
+				a.library(main)
+				b.root(other, graph.TierCaller, graph.FactReached)
+			},
+		},
+		"an outside caller reaches the source, and the other is dead": {
+			other: func(a, _ *tf, main, _, _ uint32) {
+				a.roots = nil
+				a.library(main)
+			},
+		},
 		"the other is a library's published API": {
 			want:  graph.TierCaller,
 			other: func(_, b *tf, _, _, other uint32) { b.library(other) },
@@ -58,6 +72,29 @@ func TestAnEdgeWaitsOnTheDeclarationsBesideItsSource(t *testing.T) {
 				t.Errorf("explain gives %+v, want a path to a seed only where the target is live", steps)
 			}
 		})
+	}
+}
+
+// A copy of the core waits on the same declarations, however often one is solved.
+func TestACopyWaitsOnTheSameDeclarations(t *testing.T) {
+	t.Parallel()
+	a, b := newTF("go", "example.com/m/a", "linux-amd64"), newTF("go", "example.com/m/b", "linux-amd64")
+	b.node(pkgB + "#first")
+	main, target := a.node(pkgA+"#main"), a.node(pkgA+"#target")
+	other := a.node(pkgA + "#other")
+	a.root(main, graph.TierCaller, graph.FactReached)
+	a.root(other, graph.TierCaller, graph.FactReached)
+	a.edge(main, target, a.with(a, other), use(graph.UseOther))
+	c := New()
+	send(t, c, b, a)
+	for round := range 3 {
+		r, err := c.Clone().Solve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := holding(r, pkgA+"#target", graph.FactReached); got != graph.TierCaller {
+			t.Fatalf("solve %d: the target holds %s at %q, want %q", round, graph.FactReached, got, graph.TierCaller)
+		}
 	}
 }
 

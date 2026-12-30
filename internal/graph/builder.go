@@ -255,7 +255,7 @@ func (b *Builder) keep(f *Built) {
 	}
 	b.refs[f.Fragment.Key] = held
 	for i := range f.Edges {
-		for _, end := range []*Endpoint{&f.Edges[i].From, &f.Edges[i].To} {
+		for _, end := range f.Edges[i].ends() {
 			if r := end.Remote; r != nil {
 				to := FragmentKey{Language: f.Names[r.Language], Package: f.Names[r.Package], Reading: f.Names[r.Reading]}
 				b.remotes = append(b.remotes, remoteRef{from: f.Fragment.Key, to: to, ref: f.Names[r.Ref]})
@@ -916,11 +916,20 @@ func cloneEndpoint(e Endpoint) Endpoint {
 	return e
 }
 
+// ends is every declaration an edge names.
+func (e *Edge) ends() []*Endpoint {
+	ends := []*Endpoint{&e.From, &e.To}
+	for i := range e.With {
+		ends = append(ends, &e.With[i])
+	}
+	return ends
+}
+
 // locals is the local node of each end of an edge that has one.
 func (e *Edge) locals() []uint32 {
-	named := append(optional(e.From.Node), optional(e.To.Node)...)
-	for i := range e.With {
-		named = append(named, optional(e.With[i].Node)...)
+	var named []uint32
+	for _, end := range e.ends() {
+		named = append(named, optional(end.Node)...)
 	}
 	return named
 }

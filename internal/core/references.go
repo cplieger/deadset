@@ -125,7 +125,7 @@ func (r *Result) eachReference(x *refIndex, visit func(src, i, at int)) {
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
 			e, to := &r.c.edges[r.csrAttr[i]], r.csrTo[i]
-			if e.synthetic || e.use == "" || to >= r.nreal || r.withTier(src, i) == none {
+			if e.synthetic || e.use == "" || to >= r.nreal || r.closed(src, i) {
 				continue
 			}
 			if at, ok := x.decls[declaration{r.refOf[to], r.writtenAt(to)}]; ok {

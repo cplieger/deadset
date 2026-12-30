@@ -72,14 +72,37 @@ func (w *worklist) take() {
 		}
 	}
 	for _, i := range r.waiting[src] {
-		from := r.sourceOf(i)
-		for f := range nfacts {
-			if give, t, ok := r.fire(from, f, i); ok && r.tier[from*nfacts+f] != none {
-				w.offerSet(r.csrTo[i], give, t)
-			}
-		}
+		w.wake(i)
 	}
 }
+
+// wake fires entry i again, whose edge waits on a declaration that took a fact, from
+// each fact its source holds and from an outside caller of a published source.
+func (w *worklist) wake(i int) {
+	r := w.r
+	src := r.sourceOf(i)
+	for f := range nfacts {
+		if give, t, ok := r.fire(src, f, i); ok && r.tier[src*nfacts+f] != none {
+			w.offerSet(r.csrTo[i], give, t)
+		}
+	}
+	if give, t, ok := r.fireForCaller(src, i); ok {
+		w.offerSet(r.csrTo[i], give, t)
+	}
+}
+
+// fireForCaller is what entry i, whose edge waits on further declarations, gives its
+// target where an outside caller of the published API reaches its source src.
+func (r *Result) fireForCaller(src, i int) (give factSet, t uint8, ok bool) {
+	e := &r.c.edges[r.csrAttr[i]]
+	if len(e.with) == 0 || !r.apiReach(src, e) || r.closed(src, i) {
+		return 0, none, false
+	}
+	return e.givenByCaller(), max(e.tier, r.withTier(src, i)), true
+}
+
+// closed reports whether entry i's edge waits on a declaration that is dead.
+func (r *Result) closed(src, i int) bool { return r.withTier(src, i) == none }
 
 // fire is what adjacency entry i gives its target when its source src takes
 // fact f: the facts and their tier, the weakest of the edge's tier and the
@@ -135,6 +158,9 @@ func (r *Result) whenTier(src int, when factSet, t uint8) uint8 {
 // alone, and a library's published API is live.
 func (r *Result) withTier(src, i int) uint8 {
 	weakest := tierCaller
+	if len(r.c.edges[r.csrAttr[i]].with) == 0 {
+		return weakest
+	}
 	for _, nodes := range r.with[r.csrAttr[i]] {
 		strongest := none
 		for _, n := range nodes {
@@ -203,6 +229,9 @@ func (r *Result) assignFrom(x int, assign func(x, key, from int)) {
 				r.assignEntry(y, i, assign)
 			}
 		}
+		if give, t, ok := r.fireForCaller(from, i); ok && r.withAssigned(i) {
+			r.assignGiven(x, i, give, t, assign)
+		}
 	}
 }
 
@@ -213,6 +242,11 @@ func (r *Result) assignEntry(x, i int, assign func(x, key, from int)) {
 	if !ok || r.tier[x] == none || !r.whenAssigned(src, i) || !r.withAssigned(i) {
 		return
 	}
+	r.assignGiven(x, i, give, t, assign)
+}
+
+// assignGiven offers each fact entry i gives at its target's final tier to assign.
+func (r *Result) assignGiven(x, i int, give factSet, t uint8, assign func(x, key, from int)) {
 	for g := range nfacts {
 		if y := r.csrTo[i]*nfacts + g; give.has(g) && r.tier[y] == t {
 			assign(y, len(r.seeds)+i, x)

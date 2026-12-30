@@ -107,7 +107,7 @@ func (r *Result) counts(need map[int]bool) *useIndex {
 func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	e := &r.c.edges[r.csrAttr[i]]
 	to := r.csrTo[i]
-	if e.synthetic || e.use == "" || to >= r.nreal || !need[r.refOf[to]] {
+	if e.synthetic || e.use == "" || to >= r.nreal || !need[r.refOf[to]] || r.closed(src, i) {
 		return
 	}
 	c := out.refs[r.refOf[to]]
@@ -408,7 +408,7 @@ func (r *Result) referencedBy(tests map[int]bool) (byCode, byTests []bool) {
 			by = byTests
 		}
 		for k := r.csrOff[src]; k < r.csrOff[src+1]; k++ {
-			if e, to := &r.c.edges[r.csrAttr[k]], r.csrTo[k]; !e.synthetic && e.use != "" && r.refOf[src] != r.refOf[to] {
+			if e, to := &r.c.edges[r.csrAttr[k]], r.csrTo[k]; !e.synthetic && e.use != "" && r.refOf[src] != r.refOf[to] && !r.closed(src, k) {
 				by[to] = true
 			}
 		}

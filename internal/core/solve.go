@@ -411,21 +411,38 @@ func (r *Result) addSeed(n int, gives factSet, tier uint8, reason int, kind uint
 // seedReach seeds what a hypothetical root's node references: an outside
 // caller of the published API reaches and uses what it reaches, as
 // production code would, though the node itself holds no fact. Its links to the other nodes
-// of its own ref are not followed, so they do not hand the node a fact back.
+// of its own ref are not followed, so they do not hand the node a fact back, and an edge
+// that waits on a declaration outside the published API is the pass's to fire
+// ([worklist.wake]).
 func (r *Result) seedReach(rt root, index int) {
-	reached := factSet(1 << factReached)
 	for k := r.csrOff[rt.node]; k < r.csrOff[rt.node+1]; k++ {
 		e := &r.c.edges[r.csrAttr[k]]
-		if e.synthetic || !callerFires(e) {
+		if e.synthetic || !callerFires(e) || !r.published(k) {
 			continue
 		}
-		give := e.gives
-		if give == 0 {
-			give = reached
-		}
-		r.addSeed(r.csrTo[k], give, max(e.tier, rt.tier), rt.reason, seedRoot, index)
+		r.addSeed(r.csrTo[k], e.givenByCaller(), max(e.tier, rt.tier), rt.reason, seedRoot, index)
 		r.seeds[len(r.seeds)-1].via = k
 	}
+}
+
+// givenByCaller is what an edge gives from a node an outside caller of the published
+// API reaches.
+func (e *edge) givenByCaller() factSet {
+	if e.gives == 0 {
+		return 1 << factReached
+	}
+	return e.gives
+}
+
+// published reports whether every declaration entry i's edge waits on beside its source
+// is published API.
+func (r *Result) published(i int) bool {
+	for _, nodes := range r.with[r.csrAttr[i]] {
+		if !slices.ContainsFunc(nodes, func(n int) bool { return r.exposed[n] }) {
+			return false
+		}
+	}
+	return true
 }
 
 // seedRoots seeds every root: an observed one gives its facts, a

@@ -217,6 +217,12 @@ func TestABuilderRefusesAnIncompleteOrMisorderedTransfer(t *testing.T) {
 			_, err := send(t, f, 4)
 			return err
 		},
+		"an edge that waits on a ref no fragment carries": func(t *testing.T) error {
+			f := sample(sampleNames)
+			f.edges[0].With = []Endpoint{{Remote: &Remote{Ref: 1}}}
+			_, err := send(t, f, 4)
+			return err
+		},
 		"a hypothetical root that gives a fact": func(t *testing.T) error {
 			f := sample(sampleNames)
 			f.roots[1].Gives = []Fact{FactReached}

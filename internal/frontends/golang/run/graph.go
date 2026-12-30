@@ -791,32 +791,35 @@ func (e *emission) exemption(x *exempt.Exemption, test bool) {
 			if from == nil {
 				continue
 			}
+			with, held := e.coHolders(from, holder, holders, c)
+			if !held {
+				continue
+			}
 			from.add(&graph.Edge{
 				From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
 				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.m.Symbols[fi].InTestFile,
-				With: e.coHolders(from, holder, holders, test, c),
+				With: with,
 			})
 		}
 	}
 }
 
 // coHolders is the end, as fragment from names it, of each holder of an exemption but
-// one, which must be live beside that one. Test code's evidence holds by each alone.
-func (e *emission) coHolders(from *fragOut, one inventory.SymbolID, holders []inventory.SymbolID, test bool, c int) []graph.Endpoint {
+// one, which must be live beside that one, and false where configuration c does not
+// compile them all: the evidence is another's.
+func (e *emission) coHolders(from *fragOut, one inventory.SymbolID, holders []inventory.SymbolID, c int) ([]graph.Endpoint, bool) {
 	var with []graph.Endpoint
 	for _, other := range holders {
-		i, known := e.ids[other]
-		if !known || other == one {
+		if _, known := e.ids[other]; !known || other == one {
 			continue
 		}
-		if test || e.m.Symbols[i].InTestFile || e.m.Symbols[i].TestSupport {
-			return nil
+		at, i := e.at(other, c)
+		if at == nil {
+			return nil, false
 		}
-		if at, oi := e.at(other, c); at != nil {
-			with = append(with, e.endpoint(from, at, oi))
-		}
+		with = append(with, e.endpoint(from, at, i))
 	}
-	return with
+	return with, true
 }
 
 // holders is the declarations an exemption's edges leave: those of its
