@@ -28,7 +28,7 @@ type meeting struct {
 // addressable where it is met through a pointer, as a slice element, or as an array
 // element or a field of an addressable value, and not as the value itself, a map key
 // or value, or a value an interface holds (https://pkg.go.dev/reflect#Value.CanAddr).
-func (f *encodingFlow) addressing(values []types.Type, directions methodReach, tests bool) map[string]*meeting {
+func (f *encodingFlow) addressing(values []types.Type, by *reach, tests bool) map[string]*meeting {
 	type step struct {
 		spelled     string
 		addressable bool
@@ -52,10 +52,10 @@ func (f *encodingFlow) addressing(values []types.Type, directions methodReach, t
 		}
 		seen[key] = true
 		named, isNamed := types.Unalias(cur.t).(*types.Named)
-		if isNamed && meets(met, key.spelled, &meeting{named: named, plain: !cur.addressable, addressable: cur.addressable}, directions) {
+		if isNamed && meets(met, key.spelled, &meeting{named: named, plain: !cur.addressable, addressable: cur.addressable}, by.encoders) {
 			continue
 		}
-		stack = append(stack, f.beneath(cur, tests)...)
+		stack = append(stack, f.beneath(cur, by.keys, tests)...)
 	}
 	return met
 }
@@ -80,7 +80,7 @@ type walkStep struct {
 }
 
 // beneath is the steps one step of [encodingFlow.addressing] leads to.
-func (f *encodingFlow) beneath(cur walkStep, tests bool) []walkStep {
+func (f *encodingFlow) beneath(cur walkStep, keys tagKeys, tests bool) []walkStep {
 	switch u := types.Unalias(cur.t).(type) {
 	case *types.Named:
 		if !types.IsInterface(u) {
@@ -96,7 +96,11 @@ func (f *encodingFlow) beneath(cur walkStep, tests bool) []walkStep {
 		return []walkStep{{t: u.Key()}, {t: u.Elem()}}
 	case *types.Struct:
 		var next []walkStep
-		for field := range u.Fields() {
+		for i := range u.NumFields() {
+			field := u.Field(i)
+			if !keys.enter(field, u.Tag(i)) {
+				continue
+			}
 			for _, stored := range f.graph.stored.of(field, tests) {
 				next = append(next, walkStep{t: stored})
 			}
