@@ -269,7 +269,12 @@ func (r *Result) inverse() (children, dependedOn [][]int) {
 // heldWith is every node a held node holds: each it references, its owner,
 // its members, and each node it is a dependent of.
 func (r *Result) heldWith(i int, children, dependedOn [][]int) []int {
-	with := slices.Clone(r.csrTo[r.csrOff[i]:r.csrOff[i+1]])
+	var with []int
+	for k := r.csrOff[i]; k < r.csrOff[i+1]; k++ {
+		if !r.closed(i, k) {
+			with = append(with, r.csrTo[k])
+		}
+	}
 	if o := r.ownerOf(i); o >= 0 {
 		with = append(with, o)
 	}

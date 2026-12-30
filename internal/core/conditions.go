@@ -48,11 +48,15 @@ var views = [2]uint8{tierExemption, tierMark}
 
 // fired reports whether adjacency entry i is a use in the view: the source
 // holds, at the view's tier or stronger, a fact the edge fires on other than
-// held, and every fact its when names. A held source counts no use, so a
+// held, and every fact its when names, and each declaration its with names is
+// live there. A held source counts no use, so a
 // question's hold never makes a candidate look referenced. A library's
 // published API uses what it references, as an outside caller reaches it.
 func (r *Result) fired(src, i int, limit uint8) bool {
 	e := &r.c.edges[r.csrAttr[i]]
+	if r.withTier(src, i) > limit {
+		return false
+	}
 	if r.apiReach(src, e) {
 		return true
 	}
@@ -92,7 +96,9 @@ func (r *Result) counts(need map[int]bool) *useIndex {
 	out := &useIndex{refs: map[int]*[2]useCounts{}, reached: [2]map[int]bool{{}, {}}}
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
-			r.countEntry(src, i, need, out)
+			if !r.closed(src, i) {
+				r.countEntry(src, i, need, out)
+			}
 		}
 	}
 	return out
@@ -404,7 +410,7 @@ func (r *Result) referencedBy(tests map[int]bool) (byCode, byTests []bool) {
 			by = byTests
 		}
 		for k := r.csrOff[src]; k < r.csrOff[src+1]; k++ {
-			if e, to := &r.c.edges[r.csrAttr[k]], r.csrTo[k]; !e.synthetic && e.use != "" && r.refOf[src] != r.refOf[to] {
+			if e, to := &r.c.edges[r.csrAttr[k]], r.csrTo[k]; !e.synthetic && e.use != "" && r.refOf[src] != r.refOf[to] && !r.closed(src, k) {
 				by[to] = true
 			}
 		}
