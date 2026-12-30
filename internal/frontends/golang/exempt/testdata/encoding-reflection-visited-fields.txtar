@@ -73,7 +73,10 @@ type decoded struct {
 
 type visited struct{ Value int }
 
-type other struct{ inner visited }
+type other struct {
+	inner visited
+	bare  struct{ count int }
+}
 
 func main() {
 	n := len(os.Args)
@@ -88,5 +91,7 @@ func main() {
 	_ = xml.NewEncoder(os.Stdout).Encode(packet{rows: rows{{Value: n}}})
 	into := decoded{decoder: decoder{Value: n}}
 	_ = json.Unmarshal([]byte("{}"), &into)
-	host.Visit(&other{inner: visited{Value: n}})
+	seen := other{inner: visited{Value: n}}
+	seen.bare.count = n
+	host.Visit(&seen)
 }

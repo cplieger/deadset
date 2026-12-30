@@ -1548,16 +1548,17 @@ func TestAFieldOnlyAnOutsideCalleeMayPrintIsPossible(t *testing.T) {
 	const archive = "encoding-reflection-visited-fields.txtar"
 	found := analysisOf(t, archive, Options{})
 	symbols := found.inventory(t)
+	class := make(map[string]vocab.Class)
 	for _, one := range retained(t, found, vocab.EncodingReflection) {
-		at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID })
-		if at >= 0 && symbols[at].Ref == "go://example.com/visited#other.inner" {
-			if one.Confidence != vocab.Possible {
-				t.Errorf("EncodingReflectionDetector(%s) keeps other.inner at %q, want %q", archive, one.Confidence, vocab.Possible)
-			}
-			return
+		if at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID }); at >= 0 {
+			class[symbols[at].Ref] = one.Confidence
 		}
 	}
-	t.Errorf("EncodingReflectionDetector(%s) does not record other.inner, which the outside callee may print", archive)
+	for _, field := range []string{"other.inner", "other.bare", "other.bare.count"} {
+		if got, recorded := class["go://example.com/visited#"+field]; !recorded || got != vocab.Possible {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
+		}
+	}
 }
 
 // An encoder reads nothing of what only a field it leaves out holds.
