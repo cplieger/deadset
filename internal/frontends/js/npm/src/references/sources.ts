@@ -477,6 +477,29 @@ const urls: ReferenceSource = {
 };
 
 /**
+ * A path of the file's own directory and literals names the file some loader is handed: a
+ * process to fork, a plugin to load. It runs, so the path is an import of it for its effects,
+ * and what it exports the loader may read (references-ts.46).
+ */
+const paths: ReferenceSource = {
+  batched: () => [],
+  emit({ file, paths: found }, _answered, pass) {
+    for (const { path, at, from } of found) {
+      for (const one of pass.ownFiles().named(resolvePath(dirnamePath(file.fileName), path))) {
+        const id = pass.held.declarations.get(nodeKey(one, one));
+        if (id === undefined || !pass.fileIds.has(id) || one === file) {
+          continue;
+        }
+        pass.sink.add(file, at, from, [id], "evaluation", "syntax");
+        for (const exported of pass.declaredIn(id).filter((held) => held.exported)) {
+          pass.possiblyLoaded.add(exported.id);
+        }
+      }
+    }
+  },
+};
+
+/**
  * A worker address names the file a runtime starts (references-ts.2): Node's `Worker` reads
  * a relative path against the working directory and a path of the module's own directory
  * against that directory, a browser's an address against the module's URL.
@@ -835,6 +858,7 @@ const REFERENCE_SOURCES: readonly ReferenceSource[] = [
   wholes,
   dynamics,
   urls,
+  paths,
   workers,
   markup,
   loads,

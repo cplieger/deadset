@@ -1,0 +1,50 @@
+{
+  "name": "path-of-the-own-directory",
+  "description": "A path written of the file's own directory and literals names the file it reaches, whoever loads it: a join of the directory a file computes from import.meta.url, and a template that begins with it. The files so named run, so they are no finding, and what they export is possible at most, since the loader may read it, with what only that uses. A path with a computed part names nothing, and a file beside them that no path names stays a certain finding.",
+  "languages": ["ts"],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "rules": ["references-ts.46"],
+  "expect": [
+    { "symbol": "CleanFile", "report": "none" },
+    {
+      "symbol": "CleanRun",
+      "report": "DS1001",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "Sweep",
+      "report": "DS1002",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function"
+    },
+    { "symbol": "IndexFile", "report": "none" },
+    {
+      "symbol": "All",
+      "report": "DS1001",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "variable"
+    },
+    {
+      "symbol": "StaleFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "StaleRun",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ],
+  "witnesses": [
+    { "live": "CleanFile", "dead": "StaleRun", "reason": { "root_class": "manifest-entry" } }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "tests-of-a-runner-no-row-reads",
+  "description": "A file nothing imports, whose top level runs and that is written with a test library or registers its tests by a global, is a test file, whatever runner loads it and wherever it lies. So neither it nor what it uses is a finding, while a function it declares and never calls is one. A file that imports a test library and only declares functions is a helper nobody imports, and stays a finding.",
+  "languages": ["ts"],
+  "target_kind": "application",
+  "rules": ["tests.1"],
+  "expect": [
+    { "symbol": "AddsFile", "report": "none" },
+    { "symbol": "NamesFile", "report": "none" },
+    {
+      "symbol": "Leftover",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "HelperFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "Same",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ],
+  "witnesses": [
+    { "live": "AddsFile", "dead": "Same", "reason": { "root_class": "test-runner" } }
+  ]
+}

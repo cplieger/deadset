@@ -28,6 +28,7 @@ import { dirnamePath } from "../paths.ts";
 import type { SourceFiles } from "../source-files.ts";
 import { globExpression } from "../text/glob.ts";
 import { workflowEntries, type Workflows } from "./workflow-steps.ts";
+import { unnamedTests } from "../tests/unnamed-tests.ts";
 
 /** Which source entered a file. */
 export type EntryRule =
@@ -37,7 +38,7 @@ export type EntryRule =
   | "configuration-string"
   /** An entry a build script's bundler call names, whose exports the bundle exposes. */
   | "bundler-entry"
-  /** A test file `ts.test_files` or an applied convention row names. */
+  /** A test file `ts.test_files` or an applied convention row names, or a test library tells. */
   | "test-runner"
   /** A file an applied convention row's globs match. */
   | "convention"
@@ -220,7 +221,7 @@ const ENTRY_SOURCES: readonly EntrySource[] = [
 /**
  * The files a test runner loads in one project: each `ts.test_files` pattern's matches
  * below the target root, then each file an applied row names, once per pattern or row
- * string that names it.
+ * string that names it, then each other test a runner no row reads must load.
  */
 function testFilesOf(context: SourceContext): readonly TestFile[] {
   const found: TestFile[] = [];
@@ -240,6 +241,12 @@ function testFilesOf(context: SourceContext): readonly TestFile[] {
     const file = context.files.byName.get(name);
     if (file !== undefined) {
       found.push({ file, source });
+    }
+  }
+  const known = new Set(found.map(({ file }) => file.fileName));
+  for (const file of unnamedTests(context.files)) {
+    if (!known.has(file.fileName)) {
+      found.push({ file, source: "a test library" });
     }
   }
   return found;

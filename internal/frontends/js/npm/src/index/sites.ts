@@ -9,6 +9,7 @@ import {
   isArrayLiteralExpression,
   isAsExpression,
   isBinaryExpression,
+  isTemplateExpression,
   isCallExpression,
   isDecorator,
   isDeleteExpression,
@@ -317,6 +318,14 @@ interface ModuleURLAt extends ModuleURL {
   readonly from: string;
 }
 
+/** One path of the file's own directory and literals an expression writes (references-ts.46). */
+interface ModulePathAt {
+  /** The path below the file's own directory. */
+  readonly path: string;
+  readonly at: Node;
+  readonly from: string;
+}
+
 /** One worker a call starts by a literal address (references-ts.2), and the declaration whose code starts it. */
 interface WorkerSite {
   readonly address: string;
@@ -391,6 +400,7 @@ export interface FileSites {
   readonly wholes: readonly WholeRead[];
   readonly dynamics: readonly DynamicSite[];
   readonly urls: readonly ModuleURLAt[];
+  readonly paths: readonly ModulePathAt[];
   readonly workers: readonly WorkerSite[];
   readonly loadCalls: readonly LoadCall[];
   readonly decorated: readonly Decorated[];
@@ -440,6 +450,26 @@ function moduleURLOf(node: Node): ModuleURL | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * The path below the file's own directory one expression writes, where it writes one; none for
+ * the address of a worker, which {@link workerOf} reads.
+ */
+function modulePathOf(node: Node): string | undefined {
+  if (!isCallExpression(node) && !isTemplateExpression(node) && !isBinaryExpression(node)) {
+    return undefined;
+  }
+  const { parent } = node;
+  if (
+    isNewExpression(parent) &&
+    parent.arguments?.[0] === node &&
+    WORKER_CONSTRUCTORS.has(writtenName(parent.expression)?.text ?? "")
+  ) {
+    return undefined;
+  }
+  const value = writtenValue(node);
+  return value.kind === "directory" ? value.segments.join("/") : undefined;
 }
 
 /** The constructors whose first argument addresses a worker. */
@@ -721,6 +751,7 @@ export function sitesOf(
   const dynamics: DynamicSite[] = [];
   const spelled: SpelledSite[] = [];
   const urls: ModuleURLAt[] = [];
+  const paths: ModulePathAt[] = [];
   const workers: WorkerSite[] = [];
   const loadCalls: LoadCall[] = [];
   const decorated: Decorated[] = [];
@@ -867,6 +898,10 @@ export function sitesOf(
     if (url !== undefined) {
       urls.push({ ...url, from: enclosing });
     }
+    const path = modulePathOf(node);
+    if (path !== undefined) {
+      paths.push({ path, at: node, from: enclosing });
+    }
     const worker = workerOf(node);
     if (worker !== undefined) {
       workers.push({ ...worker, from: enclosing });
@@ -907,6 +942,7 @@ export function sitesOf(
     wholes,
     dynamics,
     urls,
+    paths,
     workers,
     loadCalls,
     decorated,
