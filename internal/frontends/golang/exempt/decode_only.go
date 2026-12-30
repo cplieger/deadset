@@ -94,8 +94,8 @@ func (d *decoders) decodes(pkg *types.Package) bool {
 }
 
 // settle answers every question about the functions of a package outside the program,
-// after the ones of the packages it imports, so that each package is read once and only
-// one at a time is held.
+// after the ones of the packages it imports, so that each package is read once. Its
+// reading is held until then, over the ones of packages its calls lead to otherwise.
 func (d *decoders) settle(pkg *types.Package) {
 	if d.settled[pkg] {
 		return
@@ -106,6 +106,7 @@ func (d *decoders) settle(pkg *types.Package) {
 			d.settle(imported)
 		}
 	}
+	last, functions := d.last, d.functions
 	for _, name := range pkg.Scope().Names() {
 		switch obj := pkg.Scope().Lookup(name).(type) {
 		case *types.Func:
@@ -118,7 +119,7 @@ func (d *decoders) settle(pkg *types.Package) {
 			}
 		}
 	}
-	d.last, d.functions = nil, nil
+	d.last, d.functions = last, functions
 }
 
 // answer answers both questions about each parameter of one function: whether it only
