@@ -11,7 +11,7 @@ import { relativePath } from "./paths.ts";
 
 /**
  * Every diagnostic line of `run`, each without a prefix: the configurations dropped, the
- * configurations whose component files or libraries were not
+ * configurations whose component files, libraries or options were not
  * read, the inputs that could not be read, and the component start tags no block was read
  * for. `targetRoot` is absolute, and every path is named below it.
  */
@@ -23,9 +23,9 @@ export function diagnostics(run: RunAnalysis["run"], targetRoot: string): readon
       ({ configFile, reason }) =>
         `${below(configFile)}: its component files are not read: ${reason}`,
     ),
-    ...run.librariesUnfound.map(
-      ({ configFile, error }) =>
-        `${below(configFile)}: ${error}: the configuration is analyzed without that library`,
+    ...run.unfound.map(
+      ({ configFile, what, error }) =>
+        `${below(configFile)}: ${error}: the configuration is analyzed without that ${what}`,
     ),
     ...run.unread.map((one) => unreadLine(one, below)),
     ...run.componentWarnings.map(

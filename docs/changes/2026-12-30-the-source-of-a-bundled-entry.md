@@ -8,7 +8,7 @@ A TypeScript package often names a built file as its entry, such as `./dist/inde
 - An import of a workspace package that is not built yet finds its source in the same way. Its configuration is checked now, where it was left out before.
 - When no file has the name, the findings about files of that package are `possible` at most, so the default level leaves them out. Standard error names the entry.
 
-- A compiler configuration with an option that TypeScript 7 does not know, such as `noStrictGenericChecks`, is read without that option. Before, deadset left the whole configuration out.
+- A compiler configuration with an option that TypeScript 7 does not know, such as `noStrictGenericChecks`, is read without that option, and standard error names it. Before, deadset left the whole configuration out.
 - A project with more than about 120,000 references no longer ends with `Maximum call stack size exceeded`.
 
 ## What to change

@@ -19,7 +19,7 @@ import { configurationNeeds, dependenciesOf, projectNeeds } from "./dependencies
 import { carriersOf, NO_CARRIERS, type Carriers } from "./exposure.ts";
 import { deprecatedDeclarations } from "./deprecation.ts";
 import { moduleIdentity, type LoadedConsumer, type NotBuilt } from "./load/discover.ts";
-import type { LibraryUnfound } from "./load/classify.ts";
+import type { Unfound } from "./load/classify.ts";
 import { loadRun, type LoadedRun } from "./load/load.ts";
 import type { AppliedConvention } from "./entries/conventions.ts";
 import { readSources, type SourceFacts } from "./entries/sources.ts";
@@ -312,8 +312,8 @@ interface ReadRun<Extra> {
   readonly notBuilt: readonly NotBuilt[];
   /** Per configuration whose component files the run cannot read, the reason. */
   readonly componentsUnread: readonly ComponentsUnread[];
-  /** Per analyzed configuration, each library it names that the compiler cannot find. */
-  readonly librariesUnfound: readonly LibraryUnfound[];
+  /** Per analyzed configuration, each library or option it names that the compiler does not have. */
+  readonly unfound: readonly Unfound[];
   /** The relative specifiers of the run's unchecked JavaScript files that resolve to no file. */
   readonly unresolvedSpecifiers: readonly UnresolvedSpecifier[];
   /** The inputs the run could not read. */
@@ -592,7 +592,7 @@ function readRun<Extra>(
     declaresConsumers: scope.consumers.length > 0,
     notBuilt: read.classified.notBuilt,
     componentsUnread: read.plan.workspace?.componentsUnread ?? [],
-    librariesUnfound: read.classified.librariesUnfound,
+    unfound: read.classified.unfound,
     unresolvedSpecifiers: read.classified.unresolvedSpecifiers,
     unread: read.plan.unread,
     conventionsApplied: read.plan.conventions.applied,
@@ -934,8 +934,8 @@ interface RunFacts {
   readonly componentWarnings: readonly ComponentWarning[];
   /** Per configuration whose component files the run cannot read, the reason. */
   readonly componentsUnread: readonly ComponentsUnread[];
-  /** Per analyzed configuration, each library it names that the compiler cannot find. */
-  readonly librariesUnfound: readonly LibraryUnfound[];
+  /** Per analyzed configuration, each library or option it names that the compiler does not have. */
+  readonly unfound: readonly Unfound[];
   /** The relative specifiers of the run's unchecked JavaScript files that resolve to no file. */
   readonly unresolvedSpecifiers: readonly UnresolvedSpecifier[];
   /** The inputs the run could not read. */
@@ -1015,7 +1015,7 @@ function runFactsOf(config: ResolvedConfig, read: ReadRun<EmitterExtra>): RunFac
     consumers: read.consumers,
     notBuilt: read.notBuilt,
     componentsUnread: read.componentsUnread,
-    librariesUnfound: read.librariesUnfound,
+    unfound: read.unfound,
     unresolvedSpecifiers: read.unresolvedSpecifiers,
     unread: read.unread,
     conventionsApplied: read.conventionsApplied,
