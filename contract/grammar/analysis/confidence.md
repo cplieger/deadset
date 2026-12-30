@@ -1,6 +1,6 @@
 # Confidence
 
-Rules `confidence.1` to `confidence.35` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
+Rules `confidence.1` to `confidence.36` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
 
 ## The reachability class
 
@@ -97,3 +97,7 @@ Rules `confidence.1` to `confidence.35` of [the analysis](../analysis.md). A rul
 ## A file a command may run
 
 **confidence.35** A finding that a file is never built or never imported, `DS1601` or `DS1602`, about a file below the directory of a package one of whose words, as `roots.13` reads a package's command strings and values, may write the file a command runs and writes no path, `node $1`, `node ./${{ matrix.tool }}` and `$1` as a program word among them, has the reachability class `possible`, because that command may run the file and only its run knows which. Such a word holds no file, so the package's other findings keep their class but where the component cap lowers them, and the report carries the package's `unread-command` note, which `notes.7` defines.
+
+## A package whose entry has no source
+
+**confidence.36** A finding that a file is never imported, `DS1602`, about a file of a package that carries an `unmapped-entry` note, which `notes.4` defines, has the reachability class `possible`, because the entry may be built from that file and nothing the analysis reads says from which. A file belongs to the package of the nearest `package.json` at or above it. The package's other findings keep their class but where the component cap lowers them, so what only such a file reaches falls to `possible` with it.

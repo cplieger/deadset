@@ -45,9 +45,10 @@ const POLICY: Readonly<Record<Origin, Readonly<Record<Failed["kind"], "drop" | "
   consumer: { load: "end", setup: "end", unopened: "end" },
 };
 
-/** One library an analyzed configuration names that the compiler cannot find. */
-export interface LibraryUnfound {
+/** One library or option an analyzed configuration names that the compiler does not have. */
+export interface Unfound {
   readonly configFile: string;
+  readonly what: "library" | "option";
   /** The compiler's error, rendered as a dropped configuration's is. */
   readonly error: string;
 }
@@ -77,7 +78,7 @@ export interface Classified {
   readonly consumed: readonly Consumed<unknown>[];
   /** The derived configurations dropped, discovery's first, then in configuration order. */
   readonly notBuilt: readonly NotBuilt[];
-  readonly librariesUnfound: readonly LibraryUnfound[];
+  readonly unfound: readonly Unfound[];
   /** The unresolved specifiers of every analyzed project, each once, in configuration order. */
   readonly unresolvedSpecifiers: readonly UnresolvedSpecifier[];
 }
@@ -147,7 +148,7 @@ function classifyTarget<Brand>(
   run: RunPlan,
   plan: ProgramPlan,
   view: ProjectView<Brand>,
-  unfound: LibraryUnfound[],
+  unfound: Unfound[],
 ): Failed | Analyzed<Brand> {
   const { workspace, root } = run;
   const unbuildable = workspace?.unbuildable(plan.configFile);
@@ -200,10 +201,13 @@ function classifyTarget<Brand>(
   }
   const display = (path: string): string => relativePath(root, path) ?? path;
   unfound.push(
-    ...raw.unfound.map((one) => ({
-      configFile: plan.configFile,
-      error: renderDiagnostic(one, display),
-    })),
+    ...(["library", "option"] as const).flatMap((what) =>
+      (what === "library" ? raw.unfound : raw.unknown).map((one) => ({
+        configFile: plan.configFile,
+        what,
+        error: renderDiagnostic(one, display),
+      })),
+    ),
   );
   const missingGlobal = raw.unfound.find(
     ({ diagnostic }) => diagnostic.code === MISSING_GLOBAL_TYPE,
@@ -357,7 +361,7 @@ export function classify(
 ): Classified {
   const { root } = run;
   const notBuilt: NotBuilt[] = [...run.discovery.notBuilt];
-  const librariesUnfound: LibraryUnfound[] = [];
+  const unfound: Unfound[] = [];
   const analyzed: Analyzed<unknown>[] = [];
   const consumed: Consumed<unknown>[] = [];
   const ended = new Map<Failed["kind"], { plan: ProgramPlan; failed: Failed }[]>();
@@ -372,7 +376,7 @@ export function classify(
               plan,
               outcome:
                 plan.consumer === undefined
-                  ? classifyTarget(engine, host, run, plan, view, librariesUnfound)
+                  ? classifyTarget(engine, host, run, plan, view, unfound)
                   : classifyConsumer(engine, host, run, plan, plan.consumer, view),
             },
           ];
@@ -429,5 +433,5 @@ export function classify(
         }),
     ).values(),
   ];
-  return { analyzed, consumed, notBuilt, librariesUnfound, unresolvedSpecifiers };
+  return { analyzed, consumed, notBuilt, unfound, unresolvedSpecifiers };
 }

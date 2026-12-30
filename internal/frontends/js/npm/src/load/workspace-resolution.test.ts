@@ -238,7 +238,7 @@ describe("a member import's resolution", () => {
     const { resolve } = workspaceAt(
       {
         ...COMPILED,
-        "packages/a/package.json": JSON.stringify({ name: "a", types: "./dist/index.d.ts" }),
+        "packages/a/package.json": JSON.stringify({ name: "a", types: "./dist/bundle.d.ts" }),
       },
       { "packages/b/node_modules/a": "packages/a" },
       { "packages/a/tsconfig.json": { files: ["packages/a/src/index.ts"] } },

@@ -1,0 +1,12 @@
+{
+  "name": "@example/bundled",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/esm/index.min.js"
+    },
+    "./package.json": "./package.json"
+  }
+}

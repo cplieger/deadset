@@ -19,12 +19,12 @@ import type { ProjectView } from "../session.ts";
 import { sourceFilesOf, type SourceFiles } from "../source-files.ts";
 import { typeQueryAliases } from "../type-query-alias.ts";
 import { bytewise } from "../text/compare.ts";
-import { holdsManifest } from "../fs/manifest.ts";
+import { holdsManifest, manifestAt } from "../fs/manifest.ts";
 import { globExpression } from "../text/glob.ts";
 import { heldWords, type HeldText } from "../commands/held.ts";
 import { spelledFiles } from "../text/named-files.ts";
 import type { Workflows } from "../entries/workflow-steps.ts";
-import { extensionOf, OUTPUT_EXTENSIONS } from "../extensions.ts";
+import { outputName, SOURCE_EXTENSION, sourcesNamed } from "../source-names.ts";
 import { publishedAPI, reachedTypes, releaseTagged } from "./published-reach.ts";
 import { skippedRoots, type Skip } from "../type-errors.ts";
 import { mergedGlobalInterfaces } from "../augmentations.ts";
@@ -193,9 +193,6 @@ const READ_BACK_RULES: ReadonlySet<EntryRule> = new Set([
   "html-import",
 ]);
 
-/** The extension a source file's name drops. */
-const SOURCE_EXTENSION = /\.(?:d\.)?[cm]?[jt]sx?$/u;
-
 /** Whether no `package.json` sits between one file and the manifest's directory, which holds it. */
 function ofPackage(host: Host, dir: string, file: string): boolean {
   const between = ancestors(dirnamePath(file), dir);
@@ -203,11 +200,9 @@ function ofPackage(host: Host, dir: string, file: string): boolean {
 }
 
 /**
- * The rooted files one manifest target reads back to by name: its path below the
- * manifest's directory, past its first directory where it names one, without its output
- * extension, is the name, and a rooted file of the manifest's own package is one whose
- * path below the same directory, without its source extension, ends with that name at a
- * directory boundary.
+ * The rooted files one manifest target reads back to by its {@link outputName}: a rooted
+ * file of the manifest's own package whose path below the manifest's directory, without its
+ * source extension, ends with that name at a directory boundary.
  */
 function readBackByName(
   host: Host,
@@ -215,16 +210,7 @@ function readBackByName(
   rooted: readonly SourceFile[],
 ): readonly SourceFile[] {
   const dir = resolvePath(host.workingDirectory(), entry.dir);
-  const below = relativePath(dir, resolvePath(host.workingDirectory(), entry.path));
-  if (below === undefined || below === "") {
-    return [];
-  }
-  const cut = below.indexOf("/");
-  const written = cut === -1 ? below : below.slice(cut + 1);
-  const name = written.slice(
-    0,
-    written.length - (extensionOf(written, OUTPUT_EXTENSIONS)?.length ?? 0),
-  );
+  const name = outputName(dir, resolvePath(host.workingDirectory(), entry.path));
   if (name === "") {
     return [];
   }
@@ -240,6 +226,29 @@ function readBackByName(
     }
   }
   return [...found.values()];
+}
+
+/**
+ * The files of this project one manifest target is built from as far as names tell
+ * ({@link sourcesNamed}), where nothing else reads it back. The files of every
+ * configuration of the run compete, but for this project's test files.
+ */
+function sourcesByName(
+  options: RootOptions,
+  files: SourceFiles,
+  entry: ManifestEntry,
+): readonly SourceFile[] {
+  const { host } = options;
+  const dir = resolvePath(host.workingDirectory(), entry.dir);
+  const output = resolvePath(host.workingDirectory(), entry.path);
+  const sources = new Set([...files.byName.keys(), ...(options.runFiles ?? [])]);
+  options.sources.testFiles.forEach((file) => sources.delete(file));
+  const owner = {
+    dir,
+    name: manifestAt(host, dir)?.["name"],
+    holds: (file: string) => ofPackage(host, dir, file),
+  };
+  return sourcesNamed(owner, output, sources).flatMap((file) => files.byName.get(file) ?? []);
 }
 
 /**
@@ -358,7 +367,7 @@ function packageEntries(options: RootOptions): readonly PackageEntry[] {
 /**
  * The program files one manifest entry names, read once per entry: its path, else its
  * output's source, else a rooted file of `readBackTo` by name, else the chain it starts
- * outside every program.
+ * outside every program, else the source its name tells.
  */
 function entryFileReader(
   options: RootOptions,
@@ -378,7 +387,11 @@ function entryFileReader(
       return shipped;
     }
     const byName = readBackByName(options.host, entry, readBackTo);
-    return byName.length > 0 ? byName : throughOutside(options, targetRoot, files, entry);
+    if (byName.length > 0) {
+      return byName;
+    }
+    const through = throughOutside(options, targetRoot, files, entry);
+    return through.length > 0 ? through : sourcesByName(options, files, entry);
   };
   return (entry) => {
     const known = read.get(entry) ?? readEntry(entry);
@@ -404,10 +417,24 @@ function patternedFiles(
   return patterned;
 }
 
+/** An entry whose extension no source is compiled to: a stylesheet or the manifest itself. */
+const ASSET = /(?<!\.[cm]?[jt]sx?)(?<=\.[^./*]+)$/u;
+
+/**
+ * What of its package one manifest entry is a build of: the subpath an `exports` member is
+ * written under, the package itself for the members before `exports`, or its own command. The
+ * targets of one are builds of one source for several conditions.
+ */
+function surfaceOf({ dir, member, role }: ManifestEntry): string {
+  const subpath = /exports\["(?<subpath>\.[^"]*)"\]/u.exec(member)?.groups?.["subpath"];
+  return `${dir}\u0000${subpath ?? (role === "run" || member.includes("browser[") ? member : ".")}`;
+}
+
 /**
  * The files every root source enters, in the order manifest entries, entry-file patterns,
  * entry sources; the files whose exports a consumer outside the target reaches; and the
- * entries that name no file even read back by name to another entered file.
+ * entries of code that name no file, even read back by name to another entered file, where no
+ * other build of the same {@link surfaceOf} names one.
  */
 function enteredFiles(
   options: RootOptions,
@@ -438,14 +465,19 @@ function enteredFiles(
   const patterned = patternedFiles(files, options.entryFiles);
   const entered: Entered[] = [];
   const unmapped: ManifestEntry[] = [];
+  const sourced = new Set<string>();
   const mapped = patterned.map(({ file }) => file);
   for (const { entry } of entries) {
     if (entry.held !== undefined) {
       continue;
     }
     const named = entryFiles(entry);
-    if (named.length === 0 && entry.role !== "script") {
-      unmapped.push(entry);
+    if (entry.role !== "script" && !ASSET.test(entry.path)) {
+      if (named.length > 0) {
+        sourced.add(surfaceOf(entry));
+      } else {
+        unmapped.push(entry);
+      }
     }
     mapped.push(...named);
     for (const file of named) {
@@ -474,7 +506,8 @@ function enteredFiles(
     entered,
     published,
     unmappedEntries: unmapped.filter(
-      (entry) => readBackByName(options.host, entry, mapped).length === 0,
+      (entry) =>
+        !sourced.has(surfaceOf(entry)) && readBackByName(options.host, entry, mapped).length === 0,
     ),
   };
 }

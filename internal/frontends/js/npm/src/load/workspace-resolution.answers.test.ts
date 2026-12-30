@@ -131,6 +131,17 @@ describe("a member import nothing answers for", () => {
     expect(resolve("a", "packages/b/src")).toEqual(source(root, "packages/a/src/index.ts", "a"));
   });
 
+  it("reads a missing target no configuration writes back by name to a source of the package", () => {
+    const { root, resolve } = linkedTo(
+      { exports: { ".": "./dist/index.js", "./cli": "./dist/esm/cli.mjs" } },
+      ["src/index.ts", "src/cli.ts", "src/deep/cli.ts"],
+      { "tsconfig.json": { files: ["src/index.ts", "src/deep/cli.ts", "src/cli.ts"] } },
+    );
+
+    expect(resolve("a", "packages/b/src")).toEqual(source(root, "packages/a/src/index.ts", "a"));
+    expect(resolve("a/cli", "packages/b/src")).toEqual(source(root, "packages/a/src/cli.ts", "a"));
+  });
+
   it.each([
     [
       "a source target that does not exist",
@@ -141,17 +152,17 @@ describe("a member import nothing answers for", () => {
     ],
     [
       "a declaration file a configuration lists that does not exist",
-      { types: "./types/index.d.ts" },
+      { types: "./types/globals.d.ts" },
       ["src/index.ts"],
-      { "tsconfig.json": { files: ["src/index.ts", "types/index.d.ts"] } },
-      "its manifest names ./types/index.d.ts, which does not exist and which no tsconfig*.json of the package compiles to",
+      { "tsconfig.json": { files: ["src/index.ts", "types/globals.d.ts"] } },
+      "its manifest names ./types/globals.d.ts, which does not exist and which no tsconfig*.json of the package compiles to",
     ],
     [
       "built targets no configuration maps back to source",
-      { exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } } },
-      ["src/index.ts", "dist/index.js"],
+      { exports: { ".": { types: "./dist/bundle.d.ts", default: "./dist/bundle.js" } } },
+      ["src/index.ts", "dist/bundle.js"],
       COMPILED_IN_PLACE,
-      "its manifest names ./dist/index.d.ts, ./dist/index.js, output no tsconfig*.json of the package maps back to source",
+      "its manifest names ./dist/bundle.d.ts, ./dist/bundle.js, output no tsconfig*.json of the package maps back to source",
     ],
     [
       "a missing target of a package with no configuration",

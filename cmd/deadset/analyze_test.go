@@ -225,6 +225,23 @@ func TestAnalyzeNamesAConfigurationThatDoesNotBuild(t *testing.T) {
 	}
 }
 
+// One entry without a source is named on stderr for each package, and no other note is.
+func TestPrintUnmappedNamesOneEntryOfEachPackage(t *testing.T) {
+	t.Parallel()
+	var stderr strings.Builder
+	printUnmapped(&stderr, []report.Note{
+		{Kind: report.NoteKindComputedLoad, Path: "src", Message: "a load"},
+		{Kind: report.NoteKindUnmappedEntry, Path: ".", Message: "main has no source"},
+		{Kind: report.NoteKindUnmappedEntry, Path: ".", Message: "types has no source"},
+		{Kind: report.NoteKindUnmappedEntry, Path: "packages/a", Message: "bin has no source"},
+	})
+	const want = "deadset: files of the package . are possible findings at most: main has no source\n" +
+		"deadset: files of the package packages/a are possible findings at most: bin has no source\n"
+	if got := stderr.String(); got != want {
+		t.Errorf("printUnmapped wrote %q, want %q", got, want)
+	}
+}
+
 // No front end registered for a language in scope is missing-frontend.
 func TestAnalyzeWithNoFrontEndForALanguageIsMissingFrontend(t *testing.T) {
 	t.Parallel()
