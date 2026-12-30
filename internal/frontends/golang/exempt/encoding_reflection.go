@@ -938,11 +938,7 @@ func (d *destination) key() string {
 // carrying a tag, because a tagged field is named by its tag and not by its visibility.
 func (f *encodingFlow) members(named *types.Named, site *evidence, d *destination, met *meeting) {
 	origin := named.Origin()
-	every, satisfying := f.outsideMethods(named, d.reach)
-	reads := func(m *types.Func) bool {
-		resolved := d.reach.methods.reads(m) && (d.named == nil || d.named[m.Name()] || printingMethods[m.Name()])
-		return resolved || (every && m.Exported()) || satisfying[m.Id()]
-	}
+	reads := f.methodsRead(named, d)
 	for m := range origin.Methods() {
 		if reads(m) {
 			f.kept.record(m, site, d.detail)
@@ -962,6 +958,16 @@ func (f *encodingFlow) members(named *types.Named, site *evidence, d *destinatio
 		}
 	}
 	f.fields(st, site, d)
+}
+
+// methodsRead reports of a method of one defined type whether the destination reads it: it
+// resolves it by name, or an outside package can name it.
+func (f *encodingFlow) methodsRead(named *types.Named, d *destination) func(*types.Func) bool {
+	every, satisfying := f.outsideMethods(named, d.reach)
+	return func(m *types.Func) bool {
+		resolved := d.reach.methods.reads(m) && (d.named == nil || d.named[m.Name()] || printingMethods[m.Name()])
+		return resolved || (every && m.Exported()) || satisfying[m.Id()]
+	}
 }
 
 // keepEmbedding keeps each embedded field through which a struct type has a method the
