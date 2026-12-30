@@ -61,6 +61,7 @@ func main() {
 func (c *command) dispatch(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	context.AfterFunc(ctx, stop) // a second signal ends the process at once, whatever it waits for
 	return c.dispatchContext(ctx, args, stdout, stderr)
 }
 
