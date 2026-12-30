@@ -1561,6 +1561,19 @@ func TestAFieldOnlyAnOutsideCalleeMayPrintIsPossible(t *testing.T) {
 	}
 }
 
+// A value a method returns to a package outside the program leaves the analysis,
+// however the method comes to it.
+func TestAReturnedValueLeavesTheProgramHoweverItIsReturned(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-returned-value.txtar"
+	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.EncodingReflection)
+	for _, field := range []string{"direct.Kind", "full.Name", "short.Size", "named.Depth", "called.Width"} {
+		if !slices.Contains(refs, "go://example.com/returned#"+field) {
+			t.Errorf("EncodingReflectionDetector(%s) does not keep %s, which the outside package encodes", archive, field)
+		}
+	}
+}
+
 // An encoder reads nothing of what only a field it leaves out holds.
 func TestAnEncoderReadsNothingBelowAFieldItDoesNotVisit(t *testing.T) {
 	t.Parallel()

@@ -215,7 +215,7 @@ func (r *declarationReader) visit(n ast.Node, stack []ast.Node) bool {
 		r.handAssigned(n)
 	case *ast.ReturnStmt:
 		if r.answered && !inLiteral {
-			f.returnedValues(r.info, r.enclosing, n, &r.returns)
+			r.returnedValues(n)
 			r.handReturned(n)
 		}
 	case *ast.TypeAssertExpr:

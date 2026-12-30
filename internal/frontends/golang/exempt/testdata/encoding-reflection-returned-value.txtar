@@ -1,0 +1,87 @@
+Methods that implement an interface of another module and return a value as any, which
+that module encodes: directly, through a variable that holds one of two types, through a
+named result, and as one of the results of a call.
+
+-- go.mod --
+module example.com/returned
+
+go 1.27.0
+
+require example.com/host v0.0.0
+
+replace example.com/host => ./host
+-- host/go.mod --
+module example.com/host
+
+go 1.27.0
+-- host/host.go --
+package host
+
+import (
+	"encoding/json"
+	"os"
+)
+
+type Marshaler interface{ MarshalYAML() (any, error) }
+
+func Marshal(v any) {
+	if m, ok := v.(Marshaler); ok {
+		v, _ = m.MarshalYAML()
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(v)
+}
+-- main.go --
+package main
+
+import (
+	"os"
+
+	"example.com/host"
+)
+
+type full struct{ Name string }
+
+type short struct{ Size int }
+
+type direct struct{ Kind int }
+
+type named struct{ Depth int }
+
+type called struct{ Width int }
+
+type byVariable struct{ n int }
+
+func (c byVariable) MarshalYAML() (any, error) {
+	var out any
+	if c.n > 1 {
+		out = full{Name: "x"}
+	} else {
+		out = short{Size: c.n}
+	}
+	return out, nil
+}
+
+type byLiteral struct{ n int }
+
+func (c byLiteral) MarshalYAML() (any, error) { return direct{Kind: c.n}, nil }
+
+type byName struct{ n int }
+
+func (c byName) MarshalYAML() (v any, err error) {
+	v = named{Depth: c.n}
+	return
+}
+
+type byCall struct{ n int }
+
+func (c byCall) MarshalYAML() (any, error) { return build(c.n) }
+
+func build(n int) (called, error) { return called{Width: n}, nil }
+
+func main() {
+	n := len(os.Args)
+	host.Marshal(byVariable{n: n})
+	host.Marshal(byLiteral{n: n})
+	host.Marshal(byName{n: n})
+	host.Marshal(byCall{n: n})
+}
