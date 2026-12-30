@@ -80,7 +80,7 @@ describe("an output path a library exports", () => {
     ).toEqual([]);
   });
 
-  it("names no source for a declaration output below the code output directory, where a declaration directory is declared", () => {
+  it("is read back by its name alone for a declaration output below the code output directory, where a declaration directory is declared", () => {
     expect(
       findingsOfLibrary({
         compilerOptions: { outDir: "dist", declaration: true, declarationDir: "types" },
@@ -88,6 +88,6 @@ describe("an output path a library exports", () => {
         exports: { ".": { types: "./dist/a.d.ts" }, "./b": "./dist/b.js" },
         files: { "src/a.ts": exporting("a"), "src/b.ts": exporting("b") },
       }),
-    ).toEqual(["DS1602 src/a.ts", "DS1101 a"]);
+    ).toEqual([]);
   });
 });
