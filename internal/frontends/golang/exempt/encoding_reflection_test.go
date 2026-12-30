@@ -586,7 +586,7 @@ func TestEncodingReflectionRetainsWhatCrossesOutOfTheProgram(t *testing.T) {
 		{
 			crossing: "a type the crossing value's fields reach",
 			typeName: "Nested",
-			want:     opaqueRefs("Nested", "Label"),
+			want:     opaqueRefs("Nested", "Label", "hidden"),
 		},
 		{
 			crossing: "a function of the target that hands its own erased parameter to such a method",
@@ -1539,6 +1539,25 @@ func TestEncodingReflectionReadsWhatAHandleFieldStoresAndNoHandleFromAName(t *te
 					test.how, got, test.want)
 			}
 		})
+	}
+}
+
+// A callee outside the program may print the value it is given, which reads each field.
+func TestAFieldOnlyAnOutsideCalleeMayPrintIsPossible(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-visited-fields.txtar"
+	found := analysisOf(t, archive, Options{})
+	symbols := found.inventory(t)
+	class := make(map[string]vocab.Class)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		if at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID }); at >= 0 {
+			class[symbols[at].Ref] = one.Confidence
+		}
+	}
+	for _, field := range []string{"other.inner", "other.bare", "other.bare.count"} {
+		if got, recorded := class["go://example.com/visited#"+field]; !recorded || got != vocab.Possible {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
+		}
 	}
 }
 
