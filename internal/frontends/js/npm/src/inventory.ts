@@ -3,6 +3,7 @@ import {
   isComputedPropertyName,
   isConstructorDeclaration,
   isEnumMember,
+  isExportSpecifier,
   isFunctionDeclaration,
   isGetAccessorDeclaration,
   isIdentifier,
@@ -106,7 +107,8 @@ export interface InventorySymbol {
   /**
    * Whether the export table of the module or namespace that holds the declaration names
    * it: false for every member of a class, an interface, a type or an enum and for every
-   * type parameter, whose reach is its visibility and its container's.
+   * type parameter, whose reach is its visibility and its container's. An export specifier
+   * is exported by its form, since a declaration merged through it takes its place there.
    */
   readonly exported: boolean;
   readonly visibility: Visibility;
@@ -471,7 +473,7 @@ export class Builder {
       localName: undefined,
       visibility: "public",
       static: false,
-      exported: false,
+      exported: isExportSpecifier(node),
       typeParameter: undefined,
       holder: undefined,
       ...fields,
