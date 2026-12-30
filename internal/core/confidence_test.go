@@ -94,6 +94,9 @@ func TestCapsAndUnreadScopesLowerTheClass(t *testing.T) {
 	h := newTF("go", "example.com/m/c", "linux-amd64")
 	inC := h.node("go://example.com/m/c#dead")
 	h.cand(inC, "DS1002")
+	used := h.node("go://example.com/m/c#used")
+	h.root(used, graph.TierCaller, graph.FactReached)
+	h.cands[h.cand(used, "DS1401")].Subject.Part = &graph.Span{Path: h.n("a.go"), Start: 1, End: 2, Line: 1, EndLine: 1, Column: 2}
 	h.unread = []graph.Unread{{Scope: graph.ScopePackage, Paths: []graph.Name{h.n("c/_x/x.go")}, Class: h.n("unlisted")}}
 	got := confidences(solve(t, f, g, h))
 	if got["Named"] != vocab.Possible || got["callee"] != vocab.Possible {
@@ -105,10 +108,10 @@ func TestCapsAndUnreadScopesLowerTheClass(t *testing.T) {
 	r := solve(t, f, g, h)
 	for _, fd := range r.Findings() {
 		want := vocab.Certain
-		if fd.Ref.Value == "go://example.com/m/c#dead" {
+		if strings.HasPrefix(fd.Ref.Value, "go://example.com/m/c#") {
 			want = vocab.Possible
 		}
-		if strings.HasSuffix(fd.Ref.Value, "#dead") && fd.Confidence != want {
+		if fd.Ref.Value != pkgA+"#Named" && fd.Ref.Value != pkgA+"#callee" && fd.Confidence != want {
 			t.Errorf("%s is %q, want %q", fd.Ref.Value, fd.Confidence, want)
 		}
 	}

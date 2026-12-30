@@ -37,11 +37,13 @@ type seed struct {
 // Result is a solved run: every node's facts with their tiers and
 // predecessors, read by the candidates, components and confidence.
 type Result struct {
-	c        *Core
-	lost     map[int]bool
-	byKey    map[[3]int]int
-	refIndex map[int][]int
-	stale    []int
+	c    *Core
+	lost map[int]bool
+	// supported is [Result.liveSupport] of each view of this pass.
+	supported map[uint8]map[int]bool
+	byKey     map[[3]int]int
+	refIndex  map[int][]int
+	stale     []int
 	// paired is each node an edges-file entry names as a side.
 	paired    map[int]bool
 	unmatched []int
@@ -120,6 +122,9 @@ func (r *Result) linkEdges(pairs *[][3]int) {
 			continue
 		}
 		froms, tos := r.resolve(e.from), r.resolve(e.to)
+		if !slices.ContainsFunc(froms, r.Test) {
+			e.fires &^= 1 << factTest
+		}
 		for _, f := range froms {
 			for _, t := range tos {
 				if e.kind == graph.EdgeTogether {
@@ -239,9 +244,6 @@ func (c *Core) permute(nodeOf, candOf func(int) int, rank []int) {
 // sortRecords puts every per-fragment record list in fragment-key order and
 // rewrites each record's fragment to its rank.
 func (c *Core) sortRecords(rank []int) {
-	for i := range c.ends {
-		c.ends[i].frag = rank[c.ends[i].frag]
-	}
 	sortBy(c.edges, func(e *edge) *int { return &e.frag }, rank)
 	sortBy(c.questions, func(q *question) *int { return &q.frag }, rank)
 	sortBy(c.unread, func(u *unread) *int { return &u.frag }, rank)
@@ -480,11 +482,12 @@ func (r *Result) namedByProduction() []bool {
 	return out
 }
 
-// sortSeeds puts the seeds in the fixed order: tier, node, kind, reason.
+// sortSeeds puts the seeds in the fixed order: tier, node, kind, reason, and the
+// adjacency entry a hypothetical root's stands for.
 func (r *Result) sortSeeds() {
 	c := r.c
 	slices.SortStableFunc(r.seeds, func(a, b seed) int {
-		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.node, b.node), cmp.Compare(a.kind, b.kind), compareStr(c.str[a.reason], c.str[b.reason]))
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.node, b.node), cmp.Compare(a.kind, b.kind), compareStr(c.str[a.reason], c.str[b.reason]), cmp.Compare(a.via, b.via))
 	})
 }
 
@@ -494,18 +497,22 @@ func (r *Result) questionNodes(q *question) []int {
 	if q.scope == graph.ScopeNodes {
 		return c.ints[q.nodesAt : q.nodesAt+q.nodesN]
 	}
-	f := &c.frags[q.frag]
 	var out []int
-	for i := range c.nodes {
-		g := &c.frags[c.nodes[i].frag]
-		switch {
-		case q.scope == graph.ScopeRun,
-			q.scope == graph.ScopeTarget && g.language == f.language,
-			q.scope == graph.ScopePackage && g.language == f.language && g.pkg == f.pkg:
-			out = append(out, i)
+	for i := range c.frags {
+		if f := &c.frags[i]; covers(q.scope, &c.frags[q.frag], f) {
+			for n := range f.nodes {
+				out = append(out, f.firstNode+n)
+			}
 		}
 	}
 	return out
+}
+
+// covers reports whether a scope wider than nodes, stated in fragment from, holds
+// fragment to.
+func covers(scope graph.Scope, from, to *frag) bool {
+	return scope == graph.ScopeRun || from.language == to.language &&
+		(scope == graph.ScopeTarget || scope == graph.ScopePackage && from.pkg == to.pkg)
 }
 
 // lostReadings holds the whole target of each language with a target reading
