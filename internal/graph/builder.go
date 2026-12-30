@@ -918,7 +918,8 @@ func cloneEndpoint(e Endpoint) Endpoint {
 
 // ends is every declaration an edge names.
 func (e *Edge) ends() []*Endpoint {
-	ends := []*Endpoint{&e.From, &e.To}
+	ends := make([]*Endpoint, 0, 2+len(e.With))
+	ends = append(ends, &e.From, &e.To)
 	for i := range e.With {
 		ends = append(ends, &e.With[i])
 	}
@@ -927,7 +928,7 @@ func (e *Edge) ends() []*Endpoint {
 
 // locals is the local node of each end of an edge that has one.
 func (e *Edge) locals() []uint32 {
-	var named []uint32
+	named := make([]uint32, 0, 2+len(e.With))
 	for _, end := range e.ends() {
 		named = append(named, optional(end.Node)...)
 	}

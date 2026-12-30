@@ -96,7 +96,9 @@ func (r *Result) counts(need map[int]bool) *useIndex {
 	out := &useIndex{refs: map[int]*[2]useCounts{}, reached: [2]map[int]bool{{}, {}}}
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
-			r.countEntry(src, i, need, out)
+			if !r.closed(src, i) {
+				r.countEntry(src, i, need, out)
+			}
 		}
 	}
 	return out
@@ -107,7 +109,7 @@ func (r *Result) counts(need map[int]bool) *useIndex {
 func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	e := &r.c.edges[r.csrAttr[i]]
 	to := r.csrTo[i]
-	if e.synthetic || e.use == "" || to >= r.nreal || !need[r.refOf[to]] || r.closed(src, i) {
+	if e.synthetic || e.use == "" || to >= r.nreal || !need[r.refOf[to]] {
 		return
 	}
 	c := out.refs[r.refOf[to]]

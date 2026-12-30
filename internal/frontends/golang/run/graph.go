@@ -786,21 +786,27 @@ func (e *emission) exemption(x *exempt.Exemption, test bool) {
 			to.roots = append(to.roots, graph.Root{Node: to.local[ti], Tier: graph.TierExemption, Caller: graph.CallerObserved, Gives: []graph.Fact{give}, Reason: to.names.of(x.Class)})
 			continue
 		}
-		for _, holder := range holders {
-			from, fi := e.at(holder, c)
-			if from == nil {
-				continue
-			}
-			with, held := e.coHolders(from, holder, holders, c)
-			if !held {
-				continue
-			}
-			from.add(&graph.Edge{
-				From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
-				Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.m.Symbols[fi].InTestFile,
-				With: with,
-			})
+		e.heldBy(x, holders, to, ti, c)
+	}
+}
+
+// heldBy writes the edge from each holder of an exemption to its symbol, node ti of
+// fragment to, under configuration c.
+func (e *emission) heldBy(x *exempt.Exemption, holders []inventory.SymbolID, to *fragOut, ti, c int) {
+	for _, holder := range holders {
+		from, fi := e.at(holder, c)
+		if from == nil {
+			continue
 		}
+		with, compiled := e.coHolders(from, holder, holders, c)
+		if !compiled {
+			continue
+		}
+		from.add(&graph.Edge{
+			From: graph.Local(from.local[fi]), To: e.endpoint(from, to, ti), Kind: graph.EdgeRuntime, Use: graph.UseOther,
+			Tier: graph.TierExemption, Reason: from.names.of(x.Class), Test: e.m.Symbols[fi].InTestFile,
+			With: with,
+		})
 	}
 }
 

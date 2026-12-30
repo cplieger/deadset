@@ -154,8 +154,7 @@ func (r *Result) whenTier(src int, when factSet, t uint8) uint8 {
 
 // withTier is the weakest tier at which the declarations entry i's edge waits on
 // beside its source src are live, each at the strongest its nodes hold, and none
-// where one is dead. What only test code reaches is live for a source in test code
-// alone, and a library's published API is live.
+// where one is dead.
 func (r *Result) withTier(src, i int) uint8 {
 	weakest := tierCaller
 	if len(r.c.edges[r.csrAttr[i]].with) == 0 {
@@ -164,18 +163,27 @@ func (r *Result) withTier(src, i int) uint8 {
 	for _, nodes := range r.with[r.csrAttr[i]] {
 		strongest := none
 		for _, n := range nodes {
-			if n < r.nreal && r.exposed[n] {
-				strongest = tierCaller
-			}
-			for f := range nfacts {
-				if f != factTest || r.Test(src) || r.Test(n) {
-					strongest = min(strongest, r.tier[n*nfacts+f])
-				}
-			}
+			strongest = min(strongest, r.liveTier(n, r.Test(src)))
 		}
 		weakest = max(weakest, strongest)
 	}
 	return weakest
+}
+
+// liveTier is the strongest tier at which node n is live, and none where it is dead.
+// What only test code reaches is live for test code alone, and a library's published API
+// is live.
+func (r *Result) liveTier(n int, forTest bool) uint8 {
+	if n < r.nreal && r.exposed[n] {
+		return tierCaller
+	}
+	strongest := none
+	for f := range nfacts {
+		if f != factTest || forTest || r.Test(n) {
+			strongest = min(strongest, r.tier[n*nfacts+f])
+		}
+	}
+	return strongest
 }
 
 // predecessors records, for each held (node, fact), the seed or adjacency
