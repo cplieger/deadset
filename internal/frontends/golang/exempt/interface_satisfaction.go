@@ -204,11 +204,8 @@ type takenAnswer struct {
 // package for an error and for a value of a library's published API, and otherwise the
 // ones a package that hands it on imports.
 func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, methods []answer) []takenAnswer {
-	if types.IsInterface(c.From) || facts.Uninstantiated(c.From) {
+	if types.IsInterface(c.From) || facts.Uninstantiated(c.From) || readByValue(in, c) {
 		return nil
-	}
-	if in.interfaces.outside(c.Callee) && c.Callee != facts.Runtime && isEmptyInterface(c.To) && (followed(c.Callee) || carriesStruct(c.From)) {
-		return nil // the encoding-reflection and format-verb classes read the call
 	}
 	var found []takenAnswer
 	add := func(answers []answer, site token.Pos) {
@@ -226,6 +223,12 @@ func (s *satisfactionScan) outsideAnswers(in *Program, c *facts.Conversion, meth
 		add(s.outside.askedBy(one.pkg, c.From), one.site)
 	}
 	return found
+}
+
+// readByValue reports whether the encoding-reflection and format-verb classes read the
+// call one site is an argument of.
+func readByValue(in *Program, c *facts.Conversion) bool {
+	return in.interfaces.outside(c.Callee) && c.Callee != facts.Runtime && isEmptyInterface(c.To) && (followed(c.Callee) || carriesStruct(c.From))
 }
 
 // takings are the packages outside the program that take the value of one site: the
@@ -357,7 +360,7 @@ func (o *outsideAssertions) anywhere(t types.Type) []answer {
 		held, known := o.knownOf[key]
 		if !known {
 			held = o.implemented(key)
-			for _, beneath := range membersPrinted(o.assert.in.stores(), named, anyVerb, false).called {
+			for _, beneath := range membersPrinted(o.assert.in.stores(), named, anyVerb, false, true).called {
 				if one, isNamed := definedType(beneath.t); isNamed && one != named {
 					held = append(held, o.implemented(heldType{named: one, value: types.Unalias(beneath.t) == types.Type(one)})...)
 				}

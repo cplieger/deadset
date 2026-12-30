@@ -24,7 +24,7 @@ Two classes read files and retain nothing until the project configures them: `an
 
 ## Evidence in a test file does not hold for production
 
-A report is built from a production analysis, which counts no reference a test file made. An exemption whose evidence is in a test file does not hold there either. A test that marshals a value or compares one makes no member of that value live for production. Such evidence counts as a test reference, so a member nothing in production references is reported as `DS1102`. `print-retained --mode=plain` counts every reference and every piece of evidence, which is the wider set, and a symbol the report names may be held back in it.
+A report is built from a production analysis, which counts no reference a test file made. An exemption whose evidence is in a test file does not hold there either. A test that marshals a value or compares one makes no member of that value live for production. Such evidence counts as a test reference, so a member nothing in production references is reported as `DS1102`. The same holds where production code prints or encodes a variable or a field and only a test puts such a value into it. `print-retained --mode=plain` counts every reference and every piece of evidence, which is the wider set, and a symbol the report names may be held back in it.
 
 ## What leaves the analysis is fully reachable
 

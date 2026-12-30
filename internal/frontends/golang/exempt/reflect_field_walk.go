@@ -448,7 +448,7 @@ func (r *reachWalk) fields(st *types.Struct) {
 		fieldCovered := false
 		if holdsInterface(field.Type()) {
 			fieldCovered = true
-			for _, stored := range r.f.graph.stored.of(field) {
+			for _, stored := range r.f.graph.stored.of(field, true) {
 				r.queue = append(r.queue, reachItem{t: stored})
 			}
 		}

@@ -4,7 +4,7 @@ A program often keeps a value in an interface of its own before it hands it to a
 
 ## What is no longer reported
 
-- `String`, `Format`, `GoString` and the fields of a value that the program prints, and the fields and the encoding methods of one it encodes, whatever the value went through on the way: a parameter, a variadic one too, a result, a field, a map, a slice, a channel, a pointer, a loop, a type switch, a type assertion, a function value, `sync.Map`, `atomic.Value`, a context or a generic function.
+- `String`, `Format`, `GoString` and the fields of a value that the program prints, and the fields and the encoding methods of one it encodes, whatever the value went through on the way: a parameter, a variadic one too, the map or list a method is called on, a result, a field, a map, a slice, a channel, a pointer, a loop, a type switch, a type assertion, a function value, `sync.Map`, `atomic.Value`, a context or a generic function. That holds as well where the program writes the value into a map or a slice under one name and prints it under another.
 - What an interface-typed field of a printed struct holds, and the field itself.
 - `LogValue` and `Format` of an error. Any package may print or log an error it gets.
 - `Error` and `String` of a value given to `panic`.

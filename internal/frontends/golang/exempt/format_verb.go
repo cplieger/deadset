@@ -352,35 +352,42 @@ func parametersNamed(info *types.Info, args []ast.Expr, strung map[*types.Var]in
 // operands of the function it stands in records none, since each call of that function
 // records its own ([forwardingWrappers]).
 func (f *formatFlow) call(call *printCall, fn *types.Func, sig printSignature) {
-	passed := call.passed()
-	if passed <= sig.operands || call.forwards() {
+	passed := passedValues(call.info, call.Args)
+	if len(passed) <= sig.operands || call.forwards() {
 		return
 	}
-	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, passed-sig.operands) {
-		operands, at := f.operandTypes(call, sig.operands+op.at)
+	stores := f.kept.in.stores()
+	for _, op := range printedOperandsOf(call.info, call.CallExpr, sig, len(passed)-sig.operands) {
+		value := &passed[sig.operands+op.at]
 		detail := "formatted by " + fn.FullName() + op.under
-		one := reading{at: at, types: operands, kind: fmt.Sprint(op.verb, op.sharpV, "\x00", detail), keep: func(t types.Type, site *evidence) {
-			recordPrinted(f.kept, t, site, detail, op)
+		tests := stores.inTest(value.expr.Pos())
+		one := reading{at: value.expr.Pos(), types: f.operandTypes(call, value), kind: fmt.Sprint(op.verb, op.sharpV, "\x00", detail), keep: func(t types.Type, site *evidence) {
+			recordPrinted(f.kept, t, site, detail, op, tests || site.testCode())
 		}}
 		f.prints = append(f.prints, one)
-		if len(call.Args) == passed {
-			for stored, types := range f.kept.in.stores().testValues(call.info, call.enclosing, call.Args[sig.operands+op.at]) {
-				one.at, one.types = stored, types
-				f.prints = append(f.prints, one)
-			}
+		if !tests {
+			f.prints = append(f.prints, printedInTests(stores, &one, op)...)
+		}
+		for _, stored := range stores.testValues(call.info, call.enclosing, value) {
+			one.at, one.types = stored.at, stored.types
+			f.prints = append(f.prints, one)
 		}
 	}
 }
 
-// passed is how many arguments the call passes: the results of the one call that is its
-// argument, or one for each it is written with.
-func (c *printCall) passed() int {
-	if len(c.Args) == 1 {
-		if results, isTuple := c.info.TypeOf(c.Args[0]).(*types.Tuple); isTuple {
-			return results.Len()
+// printedInTests is one reading of the program's own code once more at a store of test
+// code, for each type it prints that holds more only by what tests store in a field.
+func printedInTests(stores *storedTypes, one *reading, op operand) []reading {
+	var found []reading
+	for _, t := range one.types {
+		all := membersPrinted(stores, t, op.verb, op.sharpV, true)
+		if all.testStore.IsValid() {
+			again := *one
+			again.at, again.types = all.testStore, []types.Type{t}
+			found = append(found, again)
 		}
 	}
-	return len(c.Args)
+	return found
 }
 
 // forwards reports whether the call spreads the variadic parameter of the function it
@@ -393,25 +400,14 @@ func (c *printCall) forwards() bool {
 	return forwardsOperands(c.info, c.CallExpr, params.At(params.Len()-1))
 }
 
-// operandTypes is the type of argument i of one call, each type argument the program
+// operandTypes is the type of one value a call passes, each type argument the program
 // gives a type parameter it is built from, and each type the program stores in the
-// interface values it is or holds ([storedTypes]), with where it is written.
-func (f *formatFlow) operandTypes(call *printCall, i int) ([]types.Type, token.Pos) {
-	stored := f.kept.in.stores()
-	var t types.Type
-	var held []types.Type
-	at := call.Args[min(i, len(call.Args)-1)]
-	if results, isTuple := call.info.TypeOf(at).(*types.Tuple); isTuple {
-		t = results.At(i).Type()
-		held = stored.result(call.info, call.enclosing, at, i)
-	} else {
-		t = call.info.TypeOf(at)
-		held = slices.Concat(stored.value(call.info, call.enclosing, at), stored.argument(call.info, call.enclosing, at))
+// interface values it is or holds ([storedTypes]).
+func (f *formatFlow) operandTypes(call *printCall, value *passedValue) []types.Type {
+	if value.t == nil {
+		return nil
 	}
-	if t == nil {
-		return nil, at.Pos()
-	}
-	return slices.Concat([]types.Type{t}, f.kept.in.Facts.Instantiations().Bindings(t), held), at.Pos()
+	return slices.Concat([]types.Type{value.t}, f.kept.in.Facts.Instantiations().Bindings(value.t), f.kept.in.stores().carried(call.info, call.enclosing, value))
 }
 
 // printedOperandsOf returns the operands one call prints, each with whether a verb
@@ -665,8 +661,8 @@ func printsAs(m *types.Func) bool {
 // recordPrinted records what the formatting machinery reads of one operand of type t it
 // prints under one verb: every field it prints, written or not, and every method it
 // prints a value through, with the embedded fields a promoted one is reached by.
-func recordPrinted(kept *retention, t types.Type, site *evidence, detail string, op operand) {
-	read := membersPrinted(kept.in.stores(), t, op.verb, op.sharpV)
+func recordPrinted(kept *retention, t types.Type, site *evidence, detail string, op operand, tests bool) {
+	read := membersPrinted(kept.in.stores(), t, op.verb, op.sharpV, tests)
 	for _, field := range read.fields {
 		kept.record(field, site, detail)
 	}
@@ -680,10 +676,12 @@ func recordPrinted(kept *retention, t types.Type, site *evidence, detail string,
 }
 
 // printedMembers is what fmt reads to print one value: fields, and methods, each on the
-// type of the value it is called on.
+// type of the value it is called on, and the first place test code stores a type in one
+// of the fields that the program's own code never does.
 type printedMembers struct {
-	fields []*types.Var
-	called []printingMethod
+	fields    []*types.Var
+	called    []printingMethod
+	testStore token.Pos
 }
 
 type printingMethod struct {
@@ -696,14 +694,15 @@ type printingMethod struct {
 // value whose method set holds a method the verb calls ([printedWalk.handlers]) is
 // printed through it and nothing beneath it is read, no method is called below an
 // unexported field, and only the operand itself is dereferenced. A field of an
-// interface type prints each type the program stores in it. What a reflect.Value or an
+// interface type prints each type the program stores in it, with tests each its tests
+// store there too. What a reflect.Value or an
 // interface value the stores do not give holds prints members the walk does not see.
-func membersPrinted(stored *storedTypes, t types.Type, verb rune, sharpV bool) *printedMembers {
-	key := printedOperand{t: t, verb: verb, sharpV: sharpV}
+func membersPrinted(stored *storedTypes, t types.Type, verb rune, sharpV, tests bool) *printedMembers {
+	key := printedOperand{t: t, verb: verb, sharpV: sharpV, tests: tests}
 	if held, known := stored.printed[key]; known {
 		return held
 	}
-	w := printedWalk{stored: stored, verb: verb, sharpV: sharpV, seen: make(map[string]bool)}
+	w := printedWalk{stored: stored, verb: verb, sharpV: sharpV, tests: tests, seen: make(map[string]bool)}
 	queue := w.step(printedValue{t: t, methods: true})
 	if pointer, isPointer := t.Underlying().(*types.Pointer); isPointer && len(w.called) == 0 || isPointer && verb == anyVerb {
 		queue = append(queue, printedValue{t: pointer.Elem(), methods: true})
@@ -720,6 +719,7 @@ type printedOperand struct {
 	t      types.Type
 	verb   rune
 	sharpV bool
+	tests  bool
 }
 
 // printedValue is one value the formatting machinery prints, by its static type,
@@ -736,6 +736,7 @@ type printedWalk struct {
 	seen   map[string]bool
 	verb   rune
 	sharpV bool
+	tests  bool
 }
 
 // step records what one printed value reads and returns the values beneath it the
@@ -777,7 +778,10 @@ func (w *printedWalk) beneath(t types.Type, methods bool) []printedValue {
 		var next []printedValue
 		for field := range u.Fields() {
 			w.fields = append(w.fields, field)
-			for _, held := range append([]types.Type{field.Type()}, w.stored.of(field)...) {
+			if w.tests && !w.testStore.IsValid() {
+				w.testStore = w.stored.storedInTests(field)
+			}
+			for _, held := range append([]types.Type{field.Type()}, w.stored.of(field, w.tests)...) {
 				next = append(next, printedValue{t: held, methods: methods && field.Exported()})
 			}
 		}

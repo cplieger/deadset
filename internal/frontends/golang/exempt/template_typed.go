@@ -368,7 +368,7 @@ func (w *templateWalk) print(t types.Type, text string, verb rune, sharpV bool) 
 		return
 	}
 	op := operand{verb: verb, sharpV: sharpV}
-	recordPrinted(w.kept, t, &w.site, "formatted by "+actionText(text), op)
+	recordPrinted(w.kept, t, &w.site, "formatted by "+actionText(text), op, true)
 }
 
 // indirectType is the type the engine evaluates a value of type t as: t through

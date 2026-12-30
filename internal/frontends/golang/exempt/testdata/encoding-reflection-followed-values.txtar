@@ -5,8 +5,8 @@ result, an iterator, a function value, a method value, a channel, a map, sync.Ma
 context, atomic.Value, a container in a container, a conversion of a struct, a generic
 function of the standard library and of its own, a select, a panic, another name of a
 map, a function that writes into a map it is given, a conversion where it is encoded,
-an interface of the program in either direction, a call of several results and the key
-of a map. Two are printed, one of them from a field. One goes into a variable nothing
+an interface of the program in either direction, a call of several results, the key of a
+map and a function value a generic function calls. Two are printed, one of them from a field. One goes into a variable nothing
 reads, and three go where only a value beside them is read: another atomic.Value, a
 method that prints the whole value, and a test's store in a variable the program
 prints. A type that contains itself holds no interface.
@@ -86,6 +86,8 @@ type paired struct{ A int }
 
 type keyed struct{ A int }
 
+type viaGeneric struct{ A int }
+
 type besideAtomic struct{ A int }
 
 type beneath struct{ A int }
@@ -117,7 +119,12 @@ func pair(n int) (any, int) { return paired{n}, n }
 
 func first2(v any, _ int) any { return v }
 
+func same() func(viaGeneric) any { return func(v viaGeneric) any { return v } }
+
+func apply[T any](get func() func(T) any, v T) any { return get()(v) }
+
 func more(n int) {
+	write(apply(same, viaGeneric{n}))
 	m := map[string]any{}
 	other := m
 	other["a"] = aliased{n}

@@ -1,10 +1,10 @@
 package exempt
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -36,13 +36,6 @@ func holdsHandles(t types.Type) bool {
 		return carriesHandle(u.Elem())
 	}
 	return false
-}
-
-// heldHandles is what one node holds of reflect handles: each origin, and whether it
-// also holds one whose origin the stores do not follow.
-type heldHandles struct {
-	origins   []reflectOrigin
-	untracked bool
 }
 
 // handle is the node of the reflect handle one expression makes: for a call of
@@ -196,48 +189,22 @@ func (r *declarationReader) handTo(expr ast.Expr, pkgs []*types.Package, detail 
 // keepHanded records, for every handoff, the methods by which each type reachable
 // from what the handles the value holds describe ([encodingFlow.reflectReach])
 // satisfies an interface the receiving package can name ([encodingFlow.outsideMethods]).
-// A handle whose origin the analysis does not follow may be any the program makes.
 func (f *encodingFlow) keepHanded() error {
-	g := &f.graph
-	if len(g.reflected) == 0 && len(g.described) == 0 {
+	if len(f.graph.reflected) == 0 && len(f.graph.described) == 0 {
 		return nil
 	}
-	var every []*types.Named
-	everyRead := false
-	for i := range g.handoffs {
-		h := &g.handoffs[i]
+	for i := range f.graph.handoffs {
+		h := &f.graph.handoffs[i]
 		held := f.handedHandles(h)
-		var reached []*types.Named
-		switch {
-		case held.untracked:
-			if !everyRead {
-				every, everyRead = f.reflectReach(slices.Concat(g.reflected, g.described)), true
-			}
-			reached = every
-		case len(held.origins) == 0:
+		if held.empty() {
 			continue
-		default:
-			reached = f.reflectReach(held.origins)
 		}
-		if err := f.keepSatisfying(h, reached); err != nil {
+		site, err := f.kept.site(h.expr.Pos())
+		if err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// keepSatisfying records the methods by which each reached type satisfies an
-// interface a package one handoff reaches can name.
-func (f *encodingFlow) keepSatisfying(h *handoff, reached []*types.Named) error {
-	site, err := f.kept.site(h.expr.Pos())
-	if err != nil {
-		return err
-	}
-	r := reach{outside: h.pkgs}
-	for _, named := range reached {
-		all, ids := f.outsideMethods(named, r)
-		for m := range named.Origin().Methods() {
-			if (all && m.Exported()) || ids[m.Id()] {
+		for _, pkg := range h.pkgs {
+			for _, m := range f.handedTo(held, pkg) {
 				f.kept.record(m, &site, h.detail)
 			}
 		}
@@ -245,55 +212,221 @@ func (f *encodingFlow) keepSatisfying(h *handoff, reached []*types.Named) error 
 	return nil
 }
 
-// handedHandles is what one handed value holds of reflect handles ([handleScan]).
-func (f *encodingFlow) handedHandles(h *handoff) heldHandles {
-	s := &handleScan{
-		f:       f,
-		w:       &storeWalk{storedTypes: f.graph.stored, info: h.info, fn: h.fn},
-		seen:    make(map[types.Type]bool),
-		visited: make(map[storeNode]bool),
+// handleAnswers is what the parts of handed values hold of reflect handles, and what
+// follows from it. A set of handles has a bit for each origin, by its index in origins,
+// and [anyHandle] for one whose origin the stores do not follow, which may be any the
+// program makes.
+type handleAnswers struct {
+	origins []reflectOrigin
+	indexes map[reflectOrigin]int
+	held    map[handlePart]egBits
+	reached map[string][]*types.Named
+	methods map[handedMethods][]*types.Func
+}
+
+func newHandleAnswers() handleAnswers {
+	return handleAnswers{
+		origins: make([]reflectOrigin, anyHandle+1),
+		indexes: make(map[reflectOrigin]int),
+		held:    make(map[handlePart]egBits),
+		reached: make(map[string][]*types.Named),
+		methods: make(map[handedMethods][]*types.Func),
 	}
+}
+
+// anyHandle is the bit of a handle that may be any the program makes.
+const anyHandle = 0
+
+// originSet is the set of one origin.
+func (h *handleAnswers) originSet(origin reflectOrigin) egBits {
+	at, known := h.indexes[origin]
+	if !known {
+		at = len(h.origins)
+		h.origins = append(h.origins, origin)
+		h.indexes[origin] = at
+	}
+	return egBits(nil).with(at)
+}
+
+// handlePart is one place, or one type of a value, that a reflect handle may be in.
+type handlePart struct {
+	node storeNode
+	t    types.Type // nil for a place
+}
+
+// handedMethods is one question [encodingFlow.handedTo] answers: the handles, spelled,
+// and the package that gets them.
+type handedMethods struct {
+	held string
+	pkg  *types.Package
+}
+
+// handedTo is the methods by which each type the handles describe satisfies an interface
+// one package can name.
+func (f *encodingFlow) handedTo(held egBits, pkg *types.Package) []*types.Func {
+	key := handedMethods{held: fmt.Sprint(held), pkg: pkg}
+	found, known := f.handles.methods[key]
+	if known {
+		return found
+	}
+	for _, named := range f.describedBy(key.held, held) {
+		all, ids := f.outsideMethods(named, reach{outside: []*types.Package{pkg}})
+		for m := range named.Origin().Methods() {
+			if (all && m.Exported()) || ids[m.Id()] {
+				found = append(found, m)
+			}
+		}
+	}
+	f.handles.methods[key] = found
+	return found
+}
+
+// describedBy is each type reachable from what the handles of one set describe, by the
+// set's spelling.
+func (f *encodingFlow) describedBy(spelled string, held egBits) []*types.Named {
+	reached, known := f.handles.reached[spelled]
+	if known {
+		return reached
+	}
+	var origins []reflectOrigin
+	held.each(func(i int) {
+		if i == anyHandle {
+			origins = slices.Concat(f.graph.reflected, f.graph.described)
+		} else if !held.has(anyHandle) {
+			origins = append(origins, f.handles.origins[i])
+		}
+	})
+	reached = f.reflectReach(origins)
+	f.handles.reached[spelled] = reached
+	return reached
+}
+
+// handedHandles is what one handed value holds of reflect handles ([handleScan]).
+func (f *encodingFlow) handedHandles(h *handoff) egBits {
+	s := &handleScan{f: f, w: &storeWalk{storedTypes: f.graph.stored, info: h.info, fn: h.fn}}
 	if fd, isFunc := h.decl.(*ast.FuncDecl); isFunc && fd.Body != nil && h.fn != nil &&
 		fd.Body.Pos() <= h.expr.Pos() && h.expr.End() <= fd.Body.End() {
 		s.walk = f.reflectWalkOf(h.info, fd)
 	}
 	s.value(h.expr)
-	single := len(s.queue) == 1 && len(s.seen) == 0 && len(s.held.origins) == 0 && !s.held.untracked
-	if single {
-		if held, known := f.bare.held[s.queue[0]]; known {
-			return held
-		}
-		defer func(start storeNode) { f.bare.held[start] = s.held }(s.queue[0])
+	held := s.held
+	for _, part := range s.parts {
+		held = held.or(f.heldBy(part))
 	}
-	s.drain()
-	if !s.held.untracked && len(s.held.origins) == 0 {
-		maps.Copy(f.bare.types, s.seen)
-		maps.Copy(f.bare.nodes, s.visited)
-	}
-	return s.held
+	return held
 }
 
-// bareParts is each type and node a [handleScan] that found no reflect handle has
-// read, where a later one finds none either, and what a scan starting at one node found.
-type bareParts struct {
-	held  map[storeNode]heldHandles
-	types map[types.Type]bool
-	nodes map[storeNode]bool
+// heldBy is what one part and every part it leads to hold, one answer for the parts of
+// each cycle.
+func (f *encodingFlow) heldBy(start handlePart) egBits {
+	answered := func(part handlePart) bool { _, known := f.handles.held[part]; return known }
+	if !answered(start) {
+		components(start, f.handleParts, answered, func(cycle []handlePart) {
+			var held egBits
+			for _, part := range cycle {
+				held = held.or(f.ownHandles(part))
+				for _, next := range f.handleParts(part) {
+					held = held.or(f.handles.held[next])
+				}
+			}
+			for _, part := range cycle {
+				f.handles.held[part] = held
+			}
+		})
+	}
+	return f.handles.held[start]
+}
+
+// ownHandles is what one part holds itself: the handle it is, and any handle where it is
+// in a position no store records.
+func (f *encodingFlow) ownHandles(part handlePart) egBits {
+	if part.t == nil {
+		if origin, made := f.graph.stored.described[part.node]; made {
+			return f.handles.originSet(origin)
+		}
+		if part.node == untrackedHandle {
+			return egBits(nil).with(anyHandle)
+		}
+		return nil
+	}
+	sig, isFunc := types.Unalias(part.t).Underlying().(*types.Signature)
+	if carriesHandle(part.t) || isFunc && slices.ContainsFunc(slices.Collect(sig.Results().Variables()), func(v *types.Var) bool { return holdsHandles(v.Type()) }) {
+		return egBits(nil).with(anyHandle)
+	}
+	return nil
+}
+
+// handleParts is each part one part leads to. A place leads to the places it is filled
+// from, by a store or by a link only a handle's reading follows, and to each type stored
+// in it, except a handle, which has a place of its own. A type, which has no place of its
+// own, leads to each field of a struct the program can write, an interface-typed one by
+// its place, and to the element and key of anything else.
+func (f *encodingFlow) handleParts(part handlePart) []handlePart {
+	if part.t == nil {
+		return f.partsOfPlace(part.node)
+	}
+	if carriesHandle(part.t) {
+		return nil
+	}
+	switch u := types.Unalias(part.t).Underlying().(type) {
+	case *types.Struct:
+		var parts []handlePart
+		for field := range u.Fields() {
+			parts = append(parts, f.partsOfField(field)...)
+		}
+		return parts
+	case *types.Map:
+		return []handlePart{{t: u.Key()}, {t: u.Elem()}}
+	case interface{ Elem() types.Type }: // a pointer, slice, array or channel
+		return []handlePart{{t: u.Elem()}}
+	}
+	return nil
+}
+
+func (f *encodingFlow) partsOfPlace(node storeNode) []handlePart {
+	stored := f.graph.stored
+	var parts []handlePart
+	for _, link := range stored.from[node] {
+		parts = append(parts, handlePart{node: link.node})
+	}
+	for _, source := range stored.handleFrom[node] {
+		parts = append(parts, handlePart{node: source})
+	}
+	for _, t := range stored.stored(node, true) {
+		if !carriesHandle(t) {
+			parts = append(parts, handlePart{t: t})
+		}
+	}
+	return parts
+}
+
+// partsOfField is none for an unexported field of a package outside the program, which
+// holds only what that package puts there: any handle the program hands it is a handoff
+// of its own.
+func (f *encodingFlow) partsOfField(field *types.Var) []handlePart {
+	if !field.Exported() && field.Pkg() != nil && !f.own[field.Pkg().Path()] {
+		return nil
+	}
+	if !holdsInterface(field.Type()) {
+		return []handlePart{{t: field.Type()}}
+	}
+	parts := []handlePart{{node: storeNode{at: f.graph.stored.sites.of(field), param: placeNode}}}
+	if m, isMap := types.Unalias(field.Type()).Underlying().(*types.Map); isMap {
+		parts = append(parts, handlePart{t: m.Key()})
+	}
+	return parts
 }
 
 // handleScan reads what one handed value holds of reflect handles: what its composite
 // literals write at any depth, what a handle-typed operand is followed back to in its
-// body ([reflectWalk.held]), and otherwise what the stores hold in the value's node
-// and in every interface-typed field reachable from its type or from a type stored in
-// one of them. A handle in a position no store records is untracked.
+// body ([reflectWalk.held]), and otherwise the parts whose handles it holds
+// ([encodingFlow.heldBy]).
 type handleScan struct {
-	f       *encodingFlow
-	w       *storeWalk
-	walk    *reflectWalk // the walk of the body the value is written in, nil outside one
-	seen    map[types.Type]bool
-	visited map[storeNode]bool
-	queue   []storeNode
-	held    heldHandles
+	f     *encodingFlow
+	w     *storeWalk
+	walk  *reflectWalk // the walk of the body the value is written in, nil outside one
+	parts []handlePart
+	held  egBits
 }
 
 // value reads one expression of the handed value.
@@ -314,15 +447,17 @@ func (s *handleScan) value(expr ast.Expr) {
 	held := s.w.valueOf(expr)
 	switch {
 	case held.from != nil && (carriesHandle(t) || holdsInterface(t)):
-		s.queue = append(s.queue, *held.from)
+		s.parts = append(s.parts, handlePart{node: *held.from})
 	case holdsInterface(t):
-		s.held.untracked = s.held.untracked || holdsHandles(t)
+		if holdsHandles(t) {
+			s.held = s.held.with(anyHandle)
+		}
 	default:
-		s.part(t)
+		s.parts = append(s.parts, handlePart{t: t})
 		return
 	}
 	if m, isMap := types.Unalias(t).Underlying().(*types.Map); isMap {
-		s.part(m.Key())
+		s.parts = append(s.parts, handlePart{t: m.Key()})
 	}
 }
 
@@ -356,7 +491,7 @@ func (s *handleScan) followed(expr ast.Expr, t types.Type) bool {
 		return false
 	}
 	for i := range held {
-		s.held.origins = append(s.held.origins, held[i].origin)
+		s.held = s.held.or(s.f.handles.originSet(held[i].origin))
 	}
 	return true
 }
@@ -370,90 +505,9 @@ func (s *handleScan) function(expr ast.Expr, sig *types.Signature) {
 		result := sig.Results().At(i).Type()
 		switch {
 		case named && fn.Pkg() != nil && s.f.own[fn.Pkg().Path()] && holdsInterface(result):
-			s.queue = append(s.queue, s.w.result(fn, i))
+			s.parts = append(s.parts, handlePart{node: s.w.result(fn, i)})
 		case holdsHandles(result):
-			s.held.untracked = true
+			s.held = s.held.with(anyHandle)
 		}
-	}
-}
-
-// part reads a part of the handed value's type, which has no node of its own: each
-// field of a struct the program can write, an interface-typed one through its node,
-// and the element and key of anything else. A handle met here is in a position no
-// store records. An unexported field of a package outside the program holds only
-// what that package puts there, and any handle the program hands it is a handoff of
-// its own.
-func (s *handleScan) part(t types.Type) {
-	if t == nil || s.seen[t] || s.f.bare.types[t] {
-		return
-	}
-	s.seen[t] = true
-	if carriesHandle(t) {
-		s.held.untracked = true
-		return
-	}
-	switch u := types.Unalias(t).Underlying().(type) {
-	case *types.Struct:
-		s.fields(u)
-	case *types.Map:
-		s.part(u.Key())
-		s.part(u.Elem())
-	case interface{ Elem() types.Type }: // a pointer, slice, array or channel
-		s.part(u.Elem())
-	case *types.Signature:
-		for result := range u.Results().Variables() {
-			s.held.untracked = s.held.untracked || holdsHandles(result.Type())
-		}
-	}
-}
-
-// fields reads each field of a struct part the program can write.
-func (s *handleScan) fields(st *types.Struct) {
-	for field := range st.Fields() {
-		switch {
-		case !field.Exported() && field.Pkg() != nil && !s.f.own[field.Pkg().Path()]:
-		case !holdsInterface(field.Type()):
-			s.part(field.Type())
-		default:
-			s.queue = append(s.queue, s.w.field(field))
-			if m, isMap := types.Unalias(field.Type()).Underlying().(*types.Map); isMap {
-				s.part(m.Key())
-			}
-		}
-	}
-}
-
-// drain reads every node the scan reached: the handle it is, the nodes it is filled
-// from, by a store or by a link only a handle's reading follows, and the parts of each
-// concrete type stored in it, until the scan holds a handle that may be any.
-func (s *handleScan) drain() {
-	for len(s.queue) > 0 && !s.held.untracked {
-		n := s.queue[0]
-		s.queue = s.queue[1:]
-		if s.visited[n] || s.f.bare.nodes[n] {
-			continue
-		}
-		s.visited[n] = true
-		s.held.untracked = n == untrackedHandle
-		if origin, made := s.w.described[n]; made {
-			s.held.origins = append(s.held.origins, origin)
-		}
-		for _, link := range s.w.from[n] {
-			s.queue = append(s.queue, link.node)
-		}
-		s.queue = append(s.queue, s.w.handleFrom[n]...)
-		for _, one := range s.w.direct[n] {
-			s.stored(one.t)
-			for _, bound := range s.w.typeArgs.Bindings(one.t) {
-				s.stored(bound)
-			}
-		}
-	}
-}
-
-// stored reads one type stored in a node. A handle there has a node of its own.
-func (s *handleScan) stored(t types.Type) {
-	if !carriesHandle(t) {
-		s.part(t)
 	}
 }

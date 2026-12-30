@@ -68,9 +68,36 @@ type arrival struct {
 type argumentSite struct {
 	info      *types.Info
 	enclosing *types.Func
-	arg       ast.Expr
+	passed    passedValue
 	d         destination
 	rule      argumentRule
+}
+
+// passedValue is one value a call passes: the argument at one position, or where the
+// call's one argument is a call of several results, the result at that position.
+type passedValue struct {
+	expr    ast.Expr
+	t       types.Type // nil where the type checker recorded none
+	at      int
+	several bool
+}
+
+// passedValues is every value the arguments of one call pass, in order.
+func passedValues(info *types.Info, args []ast.Expr) []passedValue {
+	if len(args) == 1 {
+		if results, isTuple := info.TypeOf(args[0]).(*types.Tuple); isTuple {
+			passed := make([]passedValue, results.Len())
+			for i := range passed {
+				passed[i] = passedValue{expr: args[0], t: results.At(i).Type(), at: i, several: true}
+			}
+			return passed
+		}
+	}
+	passed := make([]passedValue, len(args))
+	for i, arg := range args {
+		passed[i] = passedValue{expr: arg, t: info.TypeOf(arg), at: i}
+	}
+	return passed
 }
 
 // argumentRule is what an argument carries to the callee that reads it.
