@@ -1547,9 +1547,14 @@ func TestAnEncoderReadsNothingBelowAFieldItDoesNotVisit(t *testing.T) {
 	t.Parallel()
 	const archive = "encoding-reflection-visited-fields.txtar"
 	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.EncodingReflection)
-	for holder, want := range map[string]bool{"shown": true, "promoted": true, "visited": true, "hidden": false, "skipped": false, "stored": false} {
-		if got := slices.Contains(membersOf(refs, holder), "go://example.com/visited#"+holder+".Value"); got != want {
-			t.Errorf("EncodingReflectionDetector(%s) retains %s.Value: %v, want %v", archive, holder, got, want)
+	for member, want := range map[string]bool{
+		"shown.Value": true, "promoted.Value": true, "visited.Value": true, "row.Value": true, "decoder.UnmarshalJSON": true,
+		"packet.rows": true, "decoded.decoder": true,
+		"hidden.Value": false, "skipped.Value": false, "stored.Value": false,
+	} {
+		holder, _, _ := strings.Cut(member, ".")
+		if got := slices.Contains(membersOf(refs, holder), "go://example.com/visited#"+member); got != want {
+			t.Errorf("EncodingReflectionDetector(%s) retains %s: %v, want %v", archive, member, got, want)
 		}
 	}
 }

@@ -130,15 +130,19 @@ func (k tagKeys) skips(tag string) bool {
 }
 
 // visits reports whether an encoder reads one field: an exported, a tagged and an
-// embedded struct field (https://pkg.go.dev/encoding/json#Marshal) none of its keys
-// names "-".
+// embedded struct field (https://pkg.go.dev/encoding/json#Marshal), and for encoding/xml
+// an embedded one of any type, none of its keys names "-".
 func (k tagKeys) visits(field *types.Var, tag string) bool {
-	return (field.Exported() || tag != "" || embedsStruct(field)) && !k.skips(tag)
+	embedded := embedsStruct(field) || k&xmlKey != 0 && field.Embedded()
+	return (field.Exported() || tag != "" || embedded) && !k.skips(tag)
 }
 
 // enter reports whether a walk goes on through one field: every field, but where each
-// reader is an encoder of k, which reads nothing below a field it does not visit.
-func (k tagKeys) enter(field *types.Var, tag string) bool { return k == 0 || k.visits(field, tag) }
+// reader is an encoder of k, which reads nothing below a field it does not visit. An
+// embedded field it leaves out still gives the struct its methods.
+func (k tagKeys) enter(field *types.Var, tag string) bool {
+	return k == 0 || field.Embedded() || k.visits(field, tag)
+}
 
 // union is what a value reaching both destinations retains.
 func (r reach) union(other reach) reach {
@@ -935,15 +939,21 @@ func (d *destination) key() string {
 func (f *encodingFlow) members(named *types.Named, site *evidence, d *destination, met *meeting) {
 	origin := named.Origin()
 	every, satisfying := f.outsideMethods(named, d.reach)
-	for m := range origin.Methods() {
+	reads := func(m *types.Func) bool {
 		resolved := d.reach.methods.reads(m) && (d.named == nil || d.named[m.Name()] || printingMethods[m.Name()])
-		if resolved || (every && m.Exported()) || satisfying[m.Id()] {
+		return resolved || (every && m.Exported()) || satisfying[m.Id()]
+	}
+	for m := range origin.Methods() {
+		if reads(m) {
 			f.kept.record(m, site, d.detail)
 		}
 	}
 	st, isStruct := origin.Underlying().(*types.Struct)
 	if !isStruct {
 		return
+	}
+	if d.reach.encoders == 0 {
+		f.keepEmbedding(origin, st, reads, site, d)
 	}
 	if itself := encodesItself(met, d.reach.encoders); itself || met != nil && met.addressable && encodesItself(&meeting{named: met.named}, d.reach.encoders) {
 		f.keepPromoting(origin, site, d)
@@ -952,6 +962,20 @@ func (f *encodingFlow) members(named *types.Named, site *evidence, d *destinatio
 		}
 	}
 	f.fields(st, site, d)
+}
+
+// keepEmbedding keeps each embedded field through which a struct type has a method the
+// destination reads: without the field the type has no such method. Which one an encoder
+// calls is [encodingFlow.keepPromoting]'s.
+func (f *encodingFlow) keepEmbedding(named *types.Named, st *types.Struct, reads func(*types.Func) bool, site *evidence, d *destination) {
+	if !slices.ContainsFunc(slices.Collect(st.Fields()), (*types.Var).Embedded) {
+		return
+	}
+	for sel := range types.NewMethodSet(types.NewPointer(named)).Methods() {
+		if m, isFunc := sel.Obj().(*types.Func); isFunc && reads(m) {
+			f.kept.promoted(named, sel, site, d.detail)
+		}
+	}
 }
 
 // fields records the fields of one struct a destination reads, and those of each
