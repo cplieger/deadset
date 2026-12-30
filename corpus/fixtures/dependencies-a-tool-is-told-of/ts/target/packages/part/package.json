@@ -1,0 +1,8 @@
+{
+  "name": "@example/part",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./part.ts",
+  "scripts": { "size": "sizer --report ." }
+}

@@ -1,4 +1,4 @@
 {
-  "contract_version": "8.15.0",
+  "contract_version": "8.16.0",
   "exemptions": { "disabled": ["template-field", "planted-class"] }
 }

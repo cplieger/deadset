@@ -1,0 +1,11 @@
+{
+  "symbols": {
+    "Changelog": { "file": "target/package.json", "line": 10 },
+    "Hooker": { "file": "target/package.json", "line": 11 },
+    "Idle": { "file": "target/package.json", "line": 12 },
+    "Plugin": { "file": "target/package.json", "line": 13 },
+    "Preset": { "file": "target/package.json", "line": 14 },
+    "Sizer": { "file": "target/package.json", "line": 15 },
+    "TidyStaged": { "file": "target/package.json", "line": 16 }
+  }
+}

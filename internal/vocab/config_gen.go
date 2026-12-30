@@ -89,7 +89,7 @@ var configKeys = []ConfigKey{
 		Role:      RoleSetting,
 		ReadBy:    []Language{Go, TS},
 		Delivered: []Language{Go, TS},
-		Default:   `"8.15.0"`,
+		Default:   `"8.16.0"`,
 		Value:     `{"type":"string","pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+$"}`,
 	},
 	{

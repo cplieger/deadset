@@ -1,0 +1,150 @@
+/**
+ * What the tools of a package are told, as text: the members of its manifest a tool reads, the
+ * documents beside it whose names start with a dot, and the modules a configuration module is
+ * built from.
+ */
+
+import type { SourceFile } from "@typescript/native/ast";
+import { specifierCandidates, type ConfigurationFiles } from "./entries/configuration-files.ts";
+import { relativeSpecifiers } from "./entries/static-module.ts";
+import { entriesOf, filesIn } from "./fs/tree.ts";
+import type { Host } from "./host.ts";
+import { dirnamePath, joinPath } from "./paths.ts";
+import type { SourceFiles } from "./source-files.ts";
+
+/**
+ * The members of a manifest that describe the package or list what it installs: the name of a
+ * dependency in one of them is no use. Every other member is a tool's configuration.
+ */
+const DESCRIPTIVE_MEMBERS: ReadonlySet<string> = new Set([
+  "author",
+  "bin",
+  "browser",
+  "bugs",
+  "bundleDependencies",
+  "bundledDependencies",
+  "contributors",
+  "dependencies",
+  "description",
+  "devDependencies",
+  "devEngines",
+  "engines",
+  "exports",
+  "files",
+  "funding",
+  "homepage",
+  "imports",
+  "keywords",
+  "license",
+  "main",
+  "maintainers",
+  "module",
+  "name",
+  "optionalDependencies",
+  "overrides",
+  "packageManager",
+  "peerDependencies",
+  "peerDependenciesMeta",
+  "pnpm",
+  "repository",
+  "resolutions",
+  "scripts",
+  "types",
+  "typings",
+  "version",
+  "workspaces",
+]);
+
+/** A configuration document a tool reads beside a manifest or in a directory of its own there. */
+const DOT_DOCUMENT = /^\.[\w-]+(?:rc|\.(?:jsonc?|ya?ml))$/u;
+const DOCUMENT = /\.(?:jsonc?|ya?ml)$/u;
+
+/** A directory beside a manifest that a tool reads its configuration from, no editor's or repository's. */
+const TOOL_DIRECTORY = /^\.(?!git|github$|idea$|vscode$)/u;
+
+/** The largest configuration document read, in characters: a longer one is a tool's cache. */
+const DOCUMENT_LIMIT = 100_000;
+
+/**
+ * The text of each tool's configuration beside one manifest: the manifest's own members that
+ * are one, the member's name included, since a tool reads the member it is named by, and each
+ * document whose name, or whose directory's, starts with a dot.
+ */
+export function toolTexts(
+  host: Host,
+  dir: string,
+  manifest: Record<string, unknown>,
+): readonly string[] {
+  const paths = [
+    ...filesIn(host, dir, (name) => DOT_DOCUMENT.test(name)),
+    ...entriesOf(host, dir)
+      .filter((one) => one.directory && TOOL_DIRECTORY.test(one.name))
+      .flatMap(({ name: below }) =>
+        filesIn(host, joinPath(dir, below), (name) => DOCUMENT.test(name)).map(
+          (name) => `${below}/${name}`,
+        ),
+      ),
+  ];
+  const documents = paths.flatMap((path) => {
+    try {
+      const text = host.readFile(joinPath(dir, path));
+      return text.length > DOCUMENT_LIMIT ? [] : [text];
+    } catch {
+      return [];
+    }
+  });
+  const members = Object.entries(manifest).filter(([member]) => !DESCRIPTIVE_MEMBERS.has(member));
+  return [JSON.stringify(Object.fromEntries(members)), ...documents];
+}
+
+/**
+ * Each configuration module of a project and each own file one imports by a relative specifier,
+ * until no further file joins, read against the manifest directory its module is: a tool's
+ * configuration is often built by a helper several packages share.
+ */
+export function configurationChain(
+  files: SourceFiles,
+  modules: ConfigurationFiles["modules"],
+): readonly { readonly file: SourceFile; readonly manifestDir: string }[] {
+  const found = new Map<string, { readonly file: SourceFile; readonly manifestDir: string }>();
+  const pending: { file: SourceFile; manifestDir: string }[] = [...modules];
+  for (let next = pending.shift(); next !== undefined; next = pending.shift()) {
+    const { file, manifestDir } = next;
+    const key = `${file.fileName}\u0000${manifestDir}`;
+    if (found.has(key)) {
+      continue;
+    }
+    found.set(key, next);
+    for (const specifier of relativeSpecifiers(file)) {
+      const imported = specifierCandidates(dirnamePath(file.fileName), specifier)
+        .map((path) => files.byName.get(path))
+        .find((one) => one !== undefined);
+      if (imported !== undefined) {
+        pending.push({ file: imported, manifestDir });
+      }
+    }
+  }
+  return [...found.values()];
+}
+
+/**
+ * Per tool, by its package, the packages it loads by a name no configuration need spell: the
+ * default of a setting, or whatever sibling its name pattern finds.
+ */
+const COMPANIONS: ReadonlyMap<string, RegExp> = new Map([
+  // https://github.com/import-js/eslint-plugin-import#resolvers: set by its short name.
+  ["eslint", /^eslint-import-resolver-/u],
+  // https://jestjs.io/docs/configuration#testenvironment-string: also set in a test's own comment.
+  ["jest", /^jest-environment-/u],
+  // https://karma-runner.github.io/latest/config/plugins.html: every sibling is loaded.
+  ["karma", /^karma-/u],
+  // https://github.com/ai/size-limit#plugins-and-presets: every sibling is loaded.
+  ["size-limit", /^@size-limit\//u],
+  // https://vitest.dev/config/coverage: v8 is the provider where none is set.
+  ["vitest", /^@vitest\/coverage-v8$/u],
+]);
+
+/** Whether `tool` loads the package `name` without a configuration that need name it. */
+export function loadsUnnamed(tool: string, name: string): boolean {
+  return COMPANIONS.get(tool)?.test(name) === true;
+}

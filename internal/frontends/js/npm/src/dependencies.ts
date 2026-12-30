@@ -22,6 +22,7 @@ import {
   isShorthandPropertyAssignment,
   isStringLiteral,
   isNoSubstitutionTemplateLiteral,
+  isTemplateExpression,
   SyntaxKind,
   type Identifier,
   type Node,
@@ -55,6 +56,7 @@ import type { SpanPosition } from "./position.ts";
 import { inWithBody } from "./namespace-objects.ts";
 import type { Handle, ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
+import { configurationChain, loadsUnnamed, toolTexts } from "./tool-configuration.ts";
 import { manifestCommands, nodemonTexts } from "./roots/manifest.ts";
 import { writtenName } from "./platform-calls.ts";
 import { callsPlatform } from "./platform-symbols.ts";
@@ -150,6 +152,12 @@ export interface Dependencies {
    * or a workflow step of the target, runs, each by {@link declarationKey}.
    */
   readonly ran: ReadonlySet<string>;
+  /**
+   * The declared dependencies, by {@link declarationKey}, that the text of a tool's
+   * configuration beside their manifest names, by name or by command, and what such a one
+   * brings along: nothing says whether the tool reads it, so one nothing needs is `possible`.
+   */
+  readonly mentioned: ReadonlySet<string>;
   /**
    * The manifests, by their path below the target root, whose directory holds source only
    * in configurations the run could not build, so a dependency they declare that nothing
@@ -387,6 +395,17 @@ export function projectNeeds<Brand>(
       use(owners, named, file.fileName);
     };
     fileNeeds(project, held, file, { programPackages, automatic }, inFile);
+    for (const { node, head } of computedLoads(file)) {
+      const dirs = ancestors(
+        dirnamePath(file.fileName),
+        resolvePath(host.workingDirectory(), targetRoot),
+      );
+      const names = dirs.flatMap((dir) => declaredBeside(host, dir));
+      inFile(
+        ownersOf(file, held, node),
+        names.filter((name) => name.startsWith(head)),
+      );
+    }
   }
 
   const beside = new Map<string, readonly string[]>();
@@ -400,7 +419,7 @@ export function projectNeeds<Brand>(
     return names;
   };
   const files = sourceFilesOf(project, targetRoot);
-  for (const { file, manifestDir } of configuration.modules) {
+  for (const { file, manifestDir } of configurationChain(files, configuration.modules)) {
     const names = declaredAt(joinPath(manifestDir, MANIFEST));
     for (const { node, text } of moduleStrings(file)) {
       use(ownersOf(file, held, node), dependenciesNamed(text, names), file.fileName);
@@ -802,6 +821,34 @@ function runtimeLoads(file: SourceFile): readonly RuntimeLoad[] {
   return found;
 }
 
+/**
+ * The loads of one file whose specifier is a template that begins with literal text, a package
+ * name's beginning, such as `eslint-${version}`: any package so named may be the one it loads.
+ */
+function computedLoads(
+  file: SourceFile,
+): readonly { readonly node: Node; readonly head: string }[] {
+  const found: { node: Node; head: string }[] = [];
+  const visit = (node: Node): void => {
+    if (isCallExpression(node)) {
+      const [argument] = node.arguments;
+      const callee = parenthesesRemoved(node.expression);
+      const loads =
+        callee.kind === SyntaxKind.ImportKeyword ||
+        (isIdentifier(callee) && callee.text === "require");
+      if (loads && argument !== undefined && isTemplateExpression(argument)) {
+        const head = argument.head.text;
+        if (head !== "" && !/^[./#]/u.test(head) && !head.includes(":")) {
+          found.push({ node: argument, head });
+        }
+      }
+    }
+    node.forEachChild(visit);
+  };
+  visit(file);
+  return found;
+}
+
 /** The offset just past the JSON value that starts at `at` in text the parser has accepted. */
 function valueEnd(text: string, at: number): number {
   const first = text.charAt(at);
@@ -979,9 +1026,9 @@ function nearestDeclaring(
 
 /**
  * Adds to `needed` each declared dependency that the installed manifest of a needed or
- * run declared dependency names as a peer, until no further one joins: the declaration of
- * that name in the needing dependency's manifest or in a manifest above it, where the
- * installed peer is resolved from. `peers` holds each declaration's installed peers by
+ * run declared dependency names as a peer, or that it loads unnamed ({@link loadsUnnamed}),
+ * until no further one joins: the declaration of that name in the needing dependency's
+ * manifest or in a manifest above it, where the installed peer is resolved from. `peers` holds each declaration's installed peers by
  * {@link declarationKey}.
  */
 function addNeededPeers(
@@ -995,17 +1042,16 @@ function addNeededPeers(
   );
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const below = manifestDir(next);
-    for (const peer of peers.get(declarationKey(next)) ?? []) {
-      for (const dependency of declared) {
-        const key = declarationKey(dependency);
-        if (
-          dependency.name === peer &&
-          !needed.has(key) &&
-          (below === manifestDir(dependency) || isInside(below, manifestDir(dependency)))
-        ) {
-          needed.add(key);
-          pending.push(dependency);
-        }
+    const named = new Set(peers.get(declarationKey(next)));
+    for (const dependency of declared) {
+      const key = declarationKey(dependency);
+      if (
+        !needed.has(key) &&
+        (named.has(dependency.name) || loadsUnnamed(next.name, dependency.name)) &&
+        (below === manifestDir(dependency) || isInside(below, manifestDir(dependency)))
+      ) {
+        needed.add(key);
+        pending.push(dependency);
       }
     }
   }
@@ -1047,21 +1093,31 @@ export function dependenciesOf(
   const workflow = workflowUses(workflows);
   const declared: DeclaredDependency[] = [];
   const ran = new Set<string>();
+  const mentioned = new Set<string>();
   const peers = new Map<string, readonly string[]>();
   const uninstalledHere = new Set(nested);
-  for (const [dir, path] of manifests) {
+  const packages = [...manifests].flatMap(([dir, path]) => {
     const read = readDocument(host, joinPath(dir, MANIFEST));
     if (read === undefined || !isRecord(read.value)) {
-      continue;
+      return [];
     }
-    const own = manifestUses(host, dir, read.value);
+    const dependencies = declaredIn(read.text, read.value, path, scopeOf(path));
+    const told = toolTexts(host, dir, read.value).join("\n");
+    return [{ dir, dependencies, own: manifestUses(host, dir, read.value), told }];
+  });
+  for (const { dir, dependencies, own, told } of packages) {
     const held = `${own.held}\n${workflow.held}`;
-    for (const dependency of declaredIn(read.text, read.value, path, scopeOf(path))) {
+    // A package manager puts the commands of the packages above on the path of a script.
+    const below = packages.filter((one) => relativePath(dir, one.dir) !== undefined);
+    for (const dependency of dependencies) {
       const found = installedOf(host, dir, dependency.name);
       if (found === undefined && uninstalledHere.has(dir)) {
         continue;
       }
       declared.push(dependency);
+      if (heldNames(told, [dependency.name, ...(found?.commands ?? [])]).size > 0) {
+        mentioned.add(declarationKey(dependency));
+      }
       if (
         own.preloads.has(dependency.name) ||
         workflow.preloads.has(dependency.name) ||
@@ -1074,7 +1130,13 @@ export function dependenciesOf(
       }
       peers.set(declarationKey(dependency), found.peers);
       const runs = (command: string): boolean =>
-        own.words.has(command) || workflow.words.has(command);
+        own.words.has(command) ||
+        workflow.words.has(command) ||
+        below.some(
+          (one) =>
+            one.own.words.has(command) &&
+            !one.dependencies.some(({ name }) => name === dependency.name),
+        );
       if (found.commands.some(runs) || heldNames(held, found.commands).size > 0) {
         ran.add(declarationKey(dependency));
       }
@@ -1118,6 +1180,7 @@ export function dependenciesOf(
   }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
+  addNeededPeers(declared, peers, mentioned, new Set());
   const heldBy = new Map<string, readonly string[]>();
   for (const [key, held] of holders) {
     if (!live.has(key) && !ran.has(key)) {
@@ -1150,5 +1213,5 @@ export function dependenciesOf(
       fileLastUses.set(path, [...(fileLastUses.get(path) ?? []), one]);
     }
   }
-  return { declared, needed, ran, unbuilt, heldBy, lastUses, fileLastUses };
+  return { declared, needed, ran, mentioned, unbuilt, heldBy, lastUses, fileLastUses };
 }
