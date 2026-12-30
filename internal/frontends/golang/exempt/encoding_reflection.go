@@ -904,7 +904,8 @@ func (f *encodingFlow) outsideMethod(fn *types.Func) (*types.Func, bool) {
 
 // returnedValues reads the values one return statement of a method hands back at
 // an interface-typed result, a bare one the named results: each leaves the analysis as
-// an argument of an outside callee does.
+// an argument of an outside callee does. An error the method holds as one does not: it
+// may be any error of the program, and its caller asks for its text.
 func (r *declarationReader) returnedValues(ret *ast.ReturnStmt) {
 	values := ret.Results
 	if fd, isFunc := r.decl.(*ast.FuncDecl); isFunc && len(values) == 0 {
@@ -916,7 +917,9 @@ func (r *declarationReader) returnedValues(ret *ast.ReturnStmt) {
 	}
 	results := r.enclosing.Signature().Results()
 	for _, value := range passedValues(r.info, values) {
-		if types.IsInterface(results.At(value.at).Type()) {
+		result := results.At(value.at).Type()
+		anyError := types.Identical(result, types.Universe.Lookup("error").Type()) && value.t != nil && types.IsInterface(value.t)
+		if types.IsInterface(result) && !anyError {
 			r.flow.graph.arguments = append(r.flow.graph.arguments, argumentSite{rule: crossingArgument, d: r.returns, info: r.info, enclosing: r.enclosing, passed: value})
 		}
 	}
