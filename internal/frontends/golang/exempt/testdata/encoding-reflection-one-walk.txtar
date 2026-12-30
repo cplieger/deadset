@@ -26,6 +26,14 @@ package host
 import "fmt"
 
 func Visit(v any) { fmt.Sscan("", v) }
+-- kinds/kinds.go --
+package kinds
+
+type Nested struct{ Value int }
+
+func (*Nested) MarshalJSON() ([]byte, error) { return []byte("4"), nil }
+
+type Box = struct{ Child Nested }
 -- main.go --
 package main
 
@@ -34,6 +42,8 @@ import (
 	"os"
 
 	"example.com/host"
+
+	"example.com/onewalk/kinds"
 )
 
 type row struct{ Value int }
@@ -61,15 +71,9 @@ type state struct {
 
 var current state
 
-type nested struct{ Value int }
-
-func (*nested) MarshalJSON() ([]byte, error) { return []byte("4"), nil }
-
-type box = struct{ Child nested }
-
 var holder struct {
 	Slot   any
-	Direct *box
+	Direct *kinds.Box
 }
 
 type cell struct{ Value int }
@@ -93,7 +97,7 @@ func main() {
 	write(wrapper{})
 	current.Slot = len(os.Args)
 	write(&current)
-	holder.Slot, holder.Direct = len(os.Args), &box{}
+	holder.Slot, holder.Direct = len(os.Args), &kinds.Box{}
 	write(&holder)
 	left.A, right.B = len(os.Args), len(os.Args)
 	host.Visit(&left)
@@ -103,11 +107,15 @@ func main() {
 -- main_test.go --
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"example.com/onewalk/kinds"
+)
 
 func TestSlot(t *testing.T) {
 	current.Slot = opened{Value: 1}
-	holder.Slot = box{Child: nested{Value: 1}}
+	holder.Slot = kinds.Box{Child: kinds.Nested{Value: 1}}
 	shared := &cell{}
 	left.A = shared
 	right.B = shared

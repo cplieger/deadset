@@ -1569,8 +1569,8 @@ func TestOneWalkAnswersForEveryPlaceOfAKind(t *testing.T) {
 		t.Errorf("EncodingReflectionDetector(%s) retained %v, want no field of a type each encoder calls the method of", archive, got)
 	}
 	sites := evidenceSites(t, found, vocab.EncodingReflection)
-	for field, line := range map[string]string{"opened.Value": "main_test.go:6", "nested.Value": "main_test.go:7"} {
-		if got := sites["go://example.com/onewalk#"+field]; !slices.Equal(slices.Compact(got), []string{line}) {
+	for field, line := range map[string]string{"#opened.Value": "main_test.go:10", "/kinds#Nested.Value": "main_test.go:11"} {
+		if got := sites["go://example.com/onewalk"+field]; !slices.Equal(slices.Compact(got), []string{line}) {
 			t.Errorf("EncodingReflectionDetector(%s) retained %s at %v, want it at the test's store %s", archive, field, got, line)
 		}
 	}
