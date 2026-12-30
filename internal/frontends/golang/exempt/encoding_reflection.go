@@ -271,7 +271,7 @@ func EncodingReflectionDetector(in *Program) ([]Exemption, error) {
 type encodingFlow struct {
 	typeArgs  *facts.Instantiations
 	kept      *retention
-	filled    *retention          // the fields kept only at the class possible ([unwrittenRead])
+	filled    *retention          // the fields kept only at the class possible ([unwrittenRead]), or that only an outside callee's printing may read
 	own       map[string]bool     // the program's package paths
 	imports   map[string][]string // [sourceImports]
 	edge      *boundary
@@ -1009,6 +1009,9 @@ func (f *encodingFlow) fields(st *types.Struct, site *evidence, d *destination) 
 			f.unwritten = append(f.unwritten, unwritten)
 		}
 		if !visited {
+			if d.reach.opaque { // the callee may print the value, which reads every field
+				f.filled.record(field, site, d.detail)
+			}
 			continue
 		}
 		f.keepZeroMethod(field.Type(), st.Tag(i), site, d)

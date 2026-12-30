@@ -586,7 +586,7 @@ func TestEncodingReflectionRetainsWhatCrossesOutOfTheProgram(t *testing.T) {
 		{
 			crossing: "a type the crossing value's fields reach",
 			typeName: "Nested",
-			want:     opaqueRefs("Nested", "Label"),
+			want:     opaqueRefs("Nested", "Label", "hidden"),
 		},
 		{
 			crossing: "a function of the target that hands its own erased parameter to such a method",
@@ -1540,6 +1540,24 @@ func TestEncodingReflectionReadsWhatAHandleFieldStoresAndNoHandleFromAName(t *te
 			}
 		})
 	}
+}
+
+// A callee outside the program may print the value it is given, which reads each field.
+func TestAFieldOnlyAnOutsideCalleeMayPrintIsPossible(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-visited-fields.txtar"
+	found := analysisOf(t, archive, Options{})
+	symbols := found.inventory(t)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID })
+		if at >= 0 && symbols[at].Ref == "go://example.com/visited#other.inner" {
+			if one.Confidence != vocab.Possible {
+				t.Errorf("EncodingReflectionDetector(%s) keeps other.inner at %q, want %q", archive, one.Confidence, vocab.Possible)
+			}
+			return
+		}
+	}
+	t.Errorf("EncodingReflectionDetector(%s) does not record other.inner, which the outside callee may print", archive)
 }
 
 // An encoder reads nothing of what only a field it leaves out holds.
