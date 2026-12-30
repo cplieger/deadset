@@ -308,12 +308,14 @@ func (r *Result) exposure() map[int]vocab.Class {
 	return out
 }
 
-// classOf is a candidate's reachability class: certain for a part, else G3's
-// class on the exposed surface, lowered by every cap any node carrying the
-// ref holds or a binds endpoint sets on it, and to possible inside an unread
-// scope.
+// classOf is a candidate's reachability class: possible inside an unread scope,
+// else certain for a part, else G3's class on the exposed surface, lowered by every
+// cap any node carrying the ref holds or a binds endpoint sets on it.
 func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 	c := r.c
+	if r.unreadCovers(&c.frags[c.nodes[k.node].frag]) {
+		return vocab.Possible
+	}
 	if k.part != nil {
 		// A part's own rule may lower it (graph.md's detail class).
 		if class := vocab.Class(r.detail(k, "class")); rank(class) < rank(vocab.Certain) && class != "" {
@@ -330,9 +332,6 @@ func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 	}
 	for _, m := range r.refIndex[r.refOf[k.node]] {
 		class = r.cappedAt(k, m, class)
-	}
-	if r.unreadCovers(&c.frags[c.nodes[k.node].frag]) {
-		class = vocab.Possible
 	}
 	return class
 }

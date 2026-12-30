@@ -41,6 +41,37 @@ func TestAPublishedExportAReferenceNamesIsHeld(t *testing.T) {
 	}
 }
 
+// An edges-file side no declaration carries is proven absent only where its package was
+// read whole.
+func TestASideInAPackageWithAnUnreadEntryIsNotAbsent(t *testing.T) {
+	t.Parallel()
+	for name, unread := range map[string]bool{"read whole": false, "one entry unread": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newTF("go", "example.com/m/a", "linux-amd64")
+			a.node(pkgA + "#handler")
+			b := newTF("go", "example.com/m/b", "linux-amd64")
+			b.node(pkgB + "#other")
+			if unread {
+				b.unread = []graph.Unread{{Scope: graph.ScopePackage, Paths: []graph.Name{b.n("b/_x/x.go")}, Class: b.n("unlisted")}}
+			}
+			c := New()
+			send(t, c, a, b)
+			c.EdgesEntry("route", pkgA+"#handler", pkgB+"#missing")
+			r, err := c.Solve()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := len(r.StaleEdges()) == 1; got == unread {
+				t.Errorf("the edge is reported as out of date: %v, want %v", got, !unread)
+			}
+			if !liveRef(r, pkgA+"#handler") {
+				t.Error("the other side of the edge is dead, want it held")
+			}
+		})
+	}
+}
+
 // A published test of dead code withholds its node's dead-code candidate:
 // the test of dead code stands for it.
 func TestATestOfDeadCodeWithholdsItsDeadCodeFinding(t *testing.T) {
