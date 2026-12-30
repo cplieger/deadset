@@ -24,7 +24,7 @@ A part is decided inside its declaration, whatever uses the declaration. So an u
 
 ## Roots
 
-A root makes a symbol live under reachability. `deadset-go print-roots` prints the resolved root set in file order, with the reason for each. A symbol that is a root for two reasons appears once per reason.
+A root makes a symbol live under reachability. `deadset print-kept` lists every root with its reason. A symbol that is a root for two reasons appears once per reason.
 
 | Root | What the analysis reads |
 | --- | --- |

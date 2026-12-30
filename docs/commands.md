@@ -8,6 +8,7 @@ This page lists what deadset reads, what it runs and what it writes. It is for a
 | --- | --- |
 | `deadset analyze` | Runs the front end of every language in scope, decides every finding over the one graph they send, prints the result and exits with the verdict |
 | `deadset explain <ref>` | Analyzes as `analyze` does, then prints why the declarations one public ref names are live or dead, and the findings about them |
+| `deadset print-kept` | Analyzes as `analyze` does, then lists what the run keeps and why |
 | `deadset print-config` | Prints the resolved configuration as JSON and the source of every setting |
 | `deadset print-languages` | Prints, as JSON, the languages a run puts in scope |
 | `deadset version` | Prints the deadset version and the contract version it implements, one to a line |
@@ -30,6 +31,24 @@ findings: none
 ```
 
 `answer` is `live` when a declaration carrying the ref holds a fact from a caller or an exemption, and `dead` otherwise. Each declaration carrying the ref gets a `declaration` line, its configurations and the facts it holds, then the path that gives it its strongest fact, from the declaration back to the root, exemption or record it starts at. A `step` names the edge's reason and the ref it comes from, in whatever language. `crossing edge-side` in it marks a link of `deadset-edges.json`. A `finding` line names each finding the report lists about the ref, and a `withheld` line each one a dial or a record keeps out of the report, with what keeps it out. A ref no declaration of the run carries ends the run with exit code 2 and lists the refs that contain it.
+
+## Listing everything a run keeps
+
+`deadset print-kept` takes the options of `explain` and prints one line for each thing, so `grep` finds all of one kind:
+
+```text
+configuration linux-amd64
+root main.go:5:6 function go://example.com/app#main: main
+kept store.go:12:2 field go://example.com/app#row.ID: encoding-reflection
+withheld go://example.com/app#legacy: DS1002, certain, by an ignore entry
+```
+
+| Line | What it names |
+| --- | --- |
+| `configuration` | A configuration the run read, or could not build |
+| `root` | A declaration that is live without a reference, and the rule that says so |
+| `kept` | A declaration an exemption or a record keeps, whether or not something uses it too, and which one |
+| `withheld` | A finding the report leaves out, its code, its confidence and what leaves it out |
 
 ## Flags of analyze
 
@@ -128,4 +147,4 @@ A stale suppression fails the run whatever its severity. A run that ends with 2 
 
 ## Versions
 
-`deadset version` prints the version of the build and the contract version it implements, 8.12.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
+`deadset version` prints the version of the build and the contract version it implements, 8.13.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.

@@ -1,7 +1,9 @@
 package core
 
 import (
+	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/graph"
 )
@@ -106,6 +108,39 @@ func (r *Result) Holds(n int) []Holding {
 		}
 	}
 	return out
+}
+
+// Kept is one reason node Node is live without a reference: a root at tier caller, an
+// exemption or a held question at tier exemption, a record at tier mark.
+type Kept struct {
+	Reason string
+	Tier   graph.Tier
+	Node   int
+}
+
+// Kept is every reason that keeps a declaration by itself, a published API's among
+// them, the strongest tier first and then in id order, whether or not a reference keeps
+// the declaration too.
+func (r *Result) Kept() []Kept {
+	c := r.c
+	var out []Kept
+	add := func(n, reason int, tier uint8) {
+		if n < r.nreal {
+			out = append(out, Kept{Reason: c.str[reason].Value, Tier: tiers[tier], Node: n})
+		}
+	}
+	for _, rt := range c.roots {
+		add(rt.node, rt.reason, rt.tier)
+	}
+	for i := range r.seeds {
+		if s := &r.seeds[i]; s.kind != seedRoot {
+			add(s.node, s.reason, s.tier)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Kept) int {
+		return cmp.Or(cmp.Compare(tierOf(a.Tier), tierOf(b.Tier)), cmp.Compare(a.Node, b.Node), strings.Compare(a.Reason, b.Reason))
+	})
+	return slices.Compact(out)
 }
 
 // Step is one link of an explanation: the seed that starts it, or the edge
