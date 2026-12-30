@@ -1561,6 +1561,34 @@ func TestAFieldOnlyAnOutsideCalleeMayPrintIsPossible(t *testing.T) {
 	}
 }
 
+// A package outside the program that prints may print whatever is put into its hands,
+// which reads each field.
+func TestWhatAnOutsidePackageMayPrintIsPossible(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-printed-outside.txtar"
+	found := analysisOf(t, archive, Options{})
+	symbols := found.inventory(t)
+	class := make(map[string]vocab.Class)
+	for _, one := range retained(t, found, vocab.EncodingReflection) {
+		if at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID }); at >= 0 {
+			class[symbols[at].Ref] = one.Confidence
+		}
+	}
+	for _, field := range []string{"assigned.N", "literal.N", "listed.n", "indexed.N", "appended.N", "sent.N", "generic.N"} {
+		if got, recorded := class["go://example.com/printed#"+field]; !recorded || got != vocab.Possible {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
+		}
+	}
+	for method, want := range map[string]bool{"assigned.String": true, "generic.Format": true, "assigned.Unused": false} {
+		if _, got := class["go://example.com/printed#"+method]; got != want {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v, want %v", archive, method, got, want)
+		}
+	}
+	if got, recorded := class["go://example.com/printed#kept.N"]; recorded {
+		t.Errorf("EncodingReflectionDetector(%s) keeps kept.N at %q, want nothing of a value a package that prints nothing holds", archive, got)
+	}
+}
+
 // A value a method returns to a package outside the program leaves the analysis,
 // however the method comes to it.
 func TestAReturnedValueLeavesTheProgramHoweverItIsReturned(t *testing.T) {
