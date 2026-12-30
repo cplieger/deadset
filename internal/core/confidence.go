@@ -88,7 +88,7 @@ func (r *Result) place(f *Finding, n int, comps []Component, of []int) {
 	}
 	f.Component = of[n]
 	cp := &comps[f.Component]
-	f.Root = slices.Contains(cp.Roots, n)
+	_, f.Root = slices.BinarySearch(cp.Roots, n)
 	f.Deletable = cp.Deletable && !cp.Held && r.c.nodes[n].flags&flagGenerated == 0
 }
 
@@ -331,7 +331,7 @@ func (r *Result) classOf(k *cand, g3 map[int]vocab.Class) vocab.Class {
 	for _, m := range r.refIndex[r.refOf[k.node]] {
 		class = r.cappedAt(k, m, class)
 	}
-	if r.unreadCovers(k.node) {
+	if r.unreadCovers(&c.frags[c.nodes[k.node].frag]) {
 		class = vocab.Possible
 	}
 	return class
@@ -352,20 +352,9 @@ func (r *Result) cappedAt(k *cand, m int, class vocab.Class) vocab.Class {
 	return class
 }
 
-// unreadCovers reports whether an unread entry's scope holds node n.
-func (r *Result) unreadCovers(n int) bool {
-	c := r.c
-	g := &c.frags[c.nodes[n].frag]
-	for _, u := range c.unread {
-		f := &c.frags[u.frag]
-		switch {
-		case u.scope == graph.ScopeRun,
-			u.scope == graph.ScopeTarget && f.language == g.language,
-			u.scope == graph.ScopePackage && f.language == g.language && f.pkg == g.pkg:
-			return true
-		}
-	}
-	return false
+// unreadCovers reports whether an unread entry's scope holds fragment f.
+func (r *Result) unreadCovers(f *frag) bool {
+	return slices.ContainsFunc(r.c.unread, func(u unread) bool { return covers(u.scope, &r.c.frags[u.frag], f) })
 }
 
 // maxClass is the kind's max_class; a code the vocabulary does not hold is
@@ -478,10 +467,11 @@ func (r *Result) floors(out []Finding, shared []vocab.Class, comps []Component, 
 	floor, seen = make([]vocab.Class, len(comps)), make([]bool, len(comps))
 	for i := range out {
 		k := &r.c.cands[i]
-		if !out[i].Published || k.part != nil || of[k.node] < 0 || !slices.Contains(comps[of[k.node]].Roots, k.node) {
+		if !out[i].Published || k.part != nil || of[k.node] < 0 {
 			continue
 		}
-		if at := of[k.node]; !seen[at] || rank(shared[i]) < rank(floor[at]) {
+		at := of[k.node]
+		if _, root := slices.BinarySearch(comps[at].Roots, k.node); root && (!seen[at] || rank(shared[i]) < rank(floor[at])) {
 			floor[at], seen[at] = shared[i], true
 		}
 	}

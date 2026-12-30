@@ -94,6 +94,9 @@ func callerFires(e *edge) bool {
 // a use of any occurrence counts for all of them.
 func (r *Result) counts(need map[int]bool) *useIndex {
 	out := &useIndex{refs: map[int]*[2]useCounts{}, reached: [2]map[int]bool{{}, {}}}
+	if len(need) == 0 {
+		return out
+	}
 	for src := range r.n() {
 		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
 			if !r.closed(src, i) {
@@ -269,13 +272,14 @@ func setAside(out []Finding) (restore func()) {
 	}
 }
 
-// counted is every ref a candidate's use predicate reads the counts of.
+// counted is every ref a candidate's use predicate reads the counts of, none of one
+// judged by references.
 func (r *Result) counted() map[int]bool {
 	c := r.c
 	need := map[int]bool{}
 	for i := range c.cands {
 		for _, p := range c.conds[c.cands[i].condAt : c.cands[i].condAt+c.cands[i].condN] {
-			if p.Op != graph.OpDead && p.Op != graph.OpTestOnly && p.Op != graph.OpAlways {
+			if !p.References && slices.Contains(useOps, p.Op) {
 				need[r.refOf[c.cands[i].node]] = true
 			}
 		}
@@ -737,7 +741,7 @@ func (r *Result) targetsDead(k *cand, limit uint8) bool {
 		case detailSupport:
 			// Test-support code holds a production fact only from a configured root,
 			// which takes it out of test-support code (tests.1): it is a live target.
-			if r.anyProduction(r.tested(k, d.value), limit) || r.sharedSupport(d.value, k, limit) {
+			if r.anyProduction(r.tested(k, d.value), limit) || r.liveSupport(limit)[d.value] {
 				return false
 			}
 		}
@@ -786,19 +790,29 @@ func (r *Result) targetAsked(k *cand, limit uint8) bool {
 	return false
 }
 
-// sharedSupport reports whether another test that names the test-support
-// declaration of ref also names production code holding a production fact:
-// the shared declaration then counts as a live target of every test naming
-// it.
-func (r *Result) sharedSupport(ref int, k *cand, limit uint8) bool {
+// liveSupport is the ref of each test-support declaration a test with a live target
+// names, in the view: the shared declaration then counts as a live target of every
+// test naming it.
+func (r *Result) liveSupport(limit uint8) map[int]bool {
+	refs, known := r.supported[limit]
+	if known {
+		return refs
+	}
 	c := r.c
+	refs = map[int]bool{}
 	for i := range c.cands {
-		o := &c.cands[i]
-		if o != k && c.str[o.code].Value == testOfDeadCode && r.hasDetail(o, detailSupport, ref) && r.liveTarget(o, limit) {
-			return true
+		k := &c.cands[i]
+		if c.str[k.code].Value != testOfDeadCode || !r.liveTarget(k, limit) {
+			continue
+		}
+		for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
+			if c.str[d.key].Value == detailSupport {
+				refs[d.value] = true
+			}
 		}
 	}
-	return false
+	r.supported[limit] = refs
+	return refs
 }
 
 // hasDetail reports whether candidate k carries the detail key with value.

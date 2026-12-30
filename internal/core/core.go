@@ -104,7 +104,6 @@ type span struct {
 // endpoint is a remote node; an edge names one by a negative index, and a
 // local node by its id.
 type endpoint struct {
-	frag     int
 	language int
 	pkg      int
 	reading  int
@@ -320,7 +319,7 @@ func (fd *folding) end(e *graph.Endpoint) int {
 		return fd.local(*e.Node)
 	case e.Remote != nil:
 		r := e.Remote
-		c.ends = append(c.ends, endpoint{frag: fd.fi, language: names[r.Language], pkg: names[r.Package], reading: names[r.Reading], ref: names[r.Ref]})
+		c.ends = append(c.ends, endpoint{language: names[r.Language], pkg: names[r.Package], reading: names[r.Reading], ref: names[r.Ref]})
 	}
 	return -len(c.ends)
 }
@@ -332,9 +331,6 @@ func (fd *folding) edges() {
 		ed := edge{
 			from: fd.end(&e.From), to: fd.end(&e.To), reason: names[e.Reason], kind: e.Kind, use: e.Use,
 			tier: tierOf(e.Tier), when: setOf(e.When), gives: setOf(e.Gives), fires: allFacts, frag: fd.fi, discards: e.Discards,
-		}
-		if ed.from >= 0 && c.nodes[ed.from].flags&flagTest == 0 {
-			ed.fires &^= 1 << factTest
 		}
 		for j := range e.With {
 			ed.with = append(ed.with, fd.end(&e.With[j]))

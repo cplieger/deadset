@@ -1,6 +1,9 @@
 package core
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 // pass runs the worklist of (node, fact) items to its fixpoint, then records
 // each held fact's predecessor. Tiers only strengthen, so the result does not
@@ -11,6 +14,7 @@ func (r *Result) pass() {
 	for i := range r.tier {
 		r.tier[i] = none
 	}
+	r.supported = map[uint8]map[int]bool{}
 	w := worklist{r: r, queued: make([]bool, len(r.tier))}
 	for i := range r.seeds {
 		s := &r.seeds[i]
@@ -122,15 +126,13 @@ func (r *Result) fire(src, f, i int) (give factSet, t uint8, ok bool) {
 		if t = r.whenTier(src, e.when, t); t == none {
 			return 0, none, false
 		}
-		if give == 0 {
-			give = e.when
-		}
-	} else if give == 0 {
-		give = 1 << f
+	}
+	if give == 0 {
+		give = cmp.Or(e.when, 1<<f)
 		// Code the analysis does not see uses the source, not what the
 		// source references: that is reached as production code reaches it.
-		if f == factUsed && !e.synthetic {
-			give = 1 << factReached
+		if give.has(factUsed) && !e.synthetic {
+			give = give&^(1<<factUsed) | 1<<factReached
 		}
 	}
 	return give, t, true

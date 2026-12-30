@@ -172,6 +172,44 @@ func TestAnEdgeGivesTheWeakestTierItFiresOn(t *testing.T) {
 	}
 }
 
+// An edge that names no facts to give, and waits on used, gives reached as one that waits
+// on nothing does: code the analysis does not see uses the source, and not its callee.
+func TestAReferenceThatWaitsOnUsedGivesReached(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	first := a.node(pkgA + "#first")
+	second := a.node(pkgA + "#second")
+	third := a.node(pkgA + "#third")
+	a.root(first, graph.TierCaller, graph.FactUsed)
+	a.edge(first, second, when(graph.FactUsed))
+	a.edge(second, third, when(graph.FactReached))
+	r := solve(t, a)
+	if got := holding(r, pkgA+"#third", graph.FactReached); got != graph.TierCaller {
+		t.Errorf("the callee's callee holds reached at %q, want %q", got, graph.TierCaller)
+	}
+}
+
+// Test code reaches what it names and nothing further, whichever fragment states the
+// reference of the production code it names.
+func TestATestReachesNoFurtherThroughAReferenceAnotherFragmentStates(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	test := a.node(pkgA+"#TestCaller", inTest)
+	caller := a.node(pkgA + "#caller")
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, caller)
+	b := newTF("go", "example.com/m/b", "linux-amd64")
+	callee := b.node(pkgB + "#callee")
+	b.remote(callee, a, pkgA+"#caller", func(e *graph.Edge) { e.From, e.To = e.To, e.From })
+	r := solve(t, a, b)
+	if got := holding(r, pkgA+"#caller", graph.FactTest); got != graph.TierCaller {
+		t.Fatalf("what the test names holds test at %q, want %q", got, graph.TierCaller)
+	}
+	if got := holding(r, pkgB+"#callee", graph.FactTest); got != "" {
+		t.Errorf("what that calls holds test at %q, want no fact", got)
+	}
+}
+
 // A question holds what it names and that node's callees, live in both
 // views, and counts no use for them.
 func TestAQuestionHoldsWithoutAUse(t *testing.T) {
