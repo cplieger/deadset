@@ -69,6 +69,11 @@ func drawGraph(t *rapid.T) []*tf {
 				f.root(uint32(node), tr, fact)
 			}
 		}
+		for n := range sizes[i] {
+			if rapid.IntRange(0, 3).Draw(t, "published") == 0 {
+				f.library(uint32(n))
+			}
+		}
 		for range rapid.IntRange(0, 8).Draw(t, "edges") {
 			from := uint32(rapid.IntRange(0, sizes[i]-1).Draw(t, "from"))
 			et := rapid.SampledFrom(drawTiers).Draw(t, "edge tier")
@@ -102,7 +107,7 @@ func drawGraph(t *rapid.T) []*tf {
 }
 
 // The pass's result is independent of arrival order: the fragments folded in
-// the opposite order, each fragment's edges sent in the opposite order, and
+// the opposite order, each fragment's edges and roots sent in the opposite order, and
 // the worklist taken last-in first-out give the same holdings, explanations
 // and findings.
 func TestTheResultIsIndependentOfArrivalOrder(t *testing.T) {
@@ -120,6 +125,7 @@ func TestTheResultIsIndependentOfArrivalOrder(t *testing.T) {
 		slices.Reverse(reversed)
 		for _, f := range reversed {
 			slices.Reverse(f.edges)
+			slices.Reverse(f.roots)
 		}
 		send(t, backward, reversed...)
 		got, err := backward.solve(true)
