@@ -16,8 +16,9 @@ A program often keeps a value in an interface of its own before it hands it to a
 
 - A method that only a pointer has, where the program prints or hands over the value itself. `fmt` cannot call it there, so the program prints without it.
 - `String` of an error where nothing else calls it. Whoever prints an error calls `Error`.
-- A member that only a dead function prints, encodes or hands on out of an interface value it takes.
+- A member that only a dead function prints or encodes out of an interface value it takes.
 - What a function parameter is called with, where every function the program passes for it is known and none of them reads the value.
+- A member that only a test uses, where the test puts the value into a variable or a field that the program prints or encodes.
 
 ## What to change
 
