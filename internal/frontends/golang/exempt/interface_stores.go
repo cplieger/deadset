@@ -725,6 +725,9 @@ func (s *storedTypes) result(info *types.Info, fn *types.Func, passed *passedVal
 // resultNode is the node of one of the several results of a call, where it is or holds
 // an interface value.
 func (w *storeWalk) resultNode(passed *passedValue) (storeNode, bool) {
+	if held, points := pointedContainer(passed.t); points {
+		return w.shared(addressedPlaces, held), true
+	}
 	call, isCall := ast.Unparen(passed.expr).(*ast.CallExpr)
 	if !isCall || !holdsInterface(passed.t) {
 		return storeNode{}, false
@@ -1234,7 +1237,12 @@ func (w *storeWalk) receives(sel *ast.SelectorExpr) {
 	}
 	if path := selection.Index(); len(path) > 1 {
 		embedded := embeddedPath(selection.Recv(), path)
-		w.join(to.node, w.field(embedded[len(embedded)-1]), to.t)
+		holder := embedded[len(embedded)-1]
+		from := w.field(holder)
+		if _, points := pointedContainer(holder.Type()); points {
+			from = w.shared(addressedPlaces, to.t)
+		}
+		w.join(to.node, from, to.t)
 		return
 	}
 	if selection.Kind() == types.MethodVal {
@@ -1749,11 +1757,11 @@ func (w *storeWalk) carrier(expr ast.Expr) (storeNode, bool) {
 	if t == nil {
 		return storeNode{}, false
 	}
-	if pointer, isPointer := types.Unalias(t).Underlying().(*types.Pointer); isPointer && holdsInterface(pointer.Elem()) {
+	if held, points := pointedContainer(t); points {
 		if e, isAddress := ast.Unparen(expr).(*ast.UnaryExpr); isAddress && e.Op == token.AND {
-			return w.source(e.X, pointer.Elem())
+			return w.source(e.X, held)
 		}
-		return w.shared(addressedPlaces, pointer.Elem()), true
+		return w.shared(addressedPlaces, held), true
 	}
 	if !holdsInterfaceElements(t) {
 		return storeNode{}, false
@@ -1768,6 +1776,16 @@ func (w *storeWalk) carrier(expr ast.Expr) (storeNode, bool) {
 		return node, true
 	}
 	return w.container(expr)
+}
+
+// pointedContainer is what t points to, where that is an interface or a container of
+// interface values.
+func pointedContainer(t types.Type) (types.Type, bool) {
+	pointer, isPointer := types.Unalias(t).Underlying().(*types.Pointer)
+	if !isPointer || !holdsInterface(pointer.Elem()) {
+		return nil, false
+	}
+	return pointer.Elem(), true
 }
 
 // calledContainer is [storeWalk.carrier] for a call or a conversion.

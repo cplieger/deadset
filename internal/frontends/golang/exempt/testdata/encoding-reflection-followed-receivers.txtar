@@ -46,6 +46,10 @@ type viaOuter struct{ A int }
 
 type viaPair struct{ A int }
 
+type viaPointers struct{ A int }
+
+type viaEmbedded struct{ A int }
+
 type unread struct{ A int }
 
 type overOne struct{ A int }
@@ -67,6 +71,18 @@ type outer struct{ list }
 func (l list) emitTo(_ int) { write(l) }
 
 func listAnd(n int) (list, int) { return list{viaPair{n}}, n }
+
+type numbers []any
+
+func (l numbers) emit(_ int) { write(l) }
+
+func numbersAnd(n int) (*numbers, int) { return &numbers{viaPointers{n}}, n }
+
+type texts []any
+
+func (l texts) emit() { write(l) }
+
+type holder struct{ *texts }
 
 func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
 
@@ -92,7 +108,7 @@ func makeItem[T any](T) any { return made{1} }
 
 func ints() func(int) any { return makeItem[int] }
 
-func texts() func(string) any { return makeItem[string] }
+func strings() func(string) any { return makeItem[string] }
 
 func one(n int) func([1]int) any { return func([1]int) any { return overOne{n} } }
 
@@ -125,12 +141,14 @@ func main() {
 	write(literal)
 	outer.emit(outer{list{viaOuter{n}}})
 	list.emitTo(listAnd(n))
+	(*numbers).emit(numbersAnd(n))
+	holder{&texts{viaEmbedded{n}}}.emit()
 
 	slot.Store(slotted{n})
 	write(loader()())
 
 	_ = ints()(n)
-	write(texts()(""))
+	write(strings()(""))
 	write(makeBox[int](n).(marked))
 
 	write(one(n)([1]int{}))

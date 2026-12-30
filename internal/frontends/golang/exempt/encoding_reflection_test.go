@@ -1551,7 +1551,7 @@ func TestTheStoresFollowAValueInTheReceiverOfAMethod(t *testing.T) {
 
 	for _, typeName := range []string{
 		"direct", "added", "promoted", "dispatched", "viaExpression", "viaValue", "pointed", "addressed",
-		"slotted", "inPair", "made", "boxed", "overOne", "inLiteral", "viaOuter", "viaPair",
+		"slotted", "inPair", "made", "boxed", "overOne", "inLiteral", "viaOuter", "viaPair", "viaPointers", "viaEmbedded",
 	} {
 		if got, want := membersOf(encoded, typeName), qualify("example.com/receivers", typeName, "A"); !slices.Contains(got, want[0]) {
 			t.Errorf("EncodingReflectionDetector(%s) retained, for %s, %v, want %v", archive, typeName, got, want)
