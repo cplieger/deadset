@@ -32,7 +32,7 @@ A struct value or a pointer to one, handed to a parameter typed as the empty int
 
 So has such a value returned as an interface-typed result by a method that implements an exported interface declared outside the program. That interface's package then stands for the callee's package.
 
-The value flows into `encoding-reflection`, recorded at the call or the return. It keeps its fields and the encoding and decoding methods of both directions.
+The value flows into `encoding-reflection`, recorded at the call or the return. It keeps its fields and the encoding and decoding methods of both directions. An unexported field without a tag is read only by a callee that prints the value, as a logging library does, so a field of that kind that is written and never read is reported at the confidence `possible`.
 
 It also keeps every method by which it satisfies an interface the callee's package declares, exported or not, or writes as an interface type literal. An exported interface of a package in the callee's import closure counts too. So does an exported interface of an outside package of the program's import closure that imports the callee's package. Where the callee's package's imports include a template engine, the value keeps every exported method.
 

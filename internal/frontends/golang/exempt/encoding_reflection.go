@@ -271,7 +271,7 @@ func EncodingReflectionDetector(in *Program) ([]Exemption, error) {
 type encodingFlow struct {
 	typeArgs  *facts.Instantiations
 	kept      *retention
-	filled    *retention          // the fields kept only at the class possible ([unwrittenRead])
+	filled    *retention          // the fields kept only at the class possible ([unwrittenRead]), or that only an outside callee's printing may read
 	own       map[string]bool     // the program's package paths
 	imports   map[string][]string // [sourceImports]
 	edge      *boundary
@@ -984,6 +984,17 @@ func (f *encodingFlow) keepEmbedding(named *types.Named, st *types.Struct, reads
 	}
 }
 
+// maybePrinted records, at the class possible, a field no encoder reads of a value that
+// goes to a callee outside the program, and reports whether it does: one that is no
+// encoder known by its keys may print the value, which reads every field.
+func (f *encodingFlow) maybePrinted(field *types.Var, site *evidence, d *destination) bool {
+	printed := d.reach.opaque && d.reach.keys == 0
+	if printed {
+		f.filled.record(field, site, d.detail)
+	}
+	return printed
+}
+
 // fields records the fields of one struct a destination reads, and those of each
 // struct type with no name a field it visits holds, whose fields are symbols of the
 // type that holds the struct. An exported, a tagged and an embedded struct field are
@@ -1008,7 +1019,7 @@ func (f *encodingFlow) fields(st *types.Struct, site *evidence, d *destination) 
 		case f.readsAny(field, visited, d):
 			f.unwritten = append(f.unwritten, unwritten)
 		}
-		if !visited {
+		if !visited && !f.maybePrinted(field, site, d) {
 			continue
 		}
 		f.keepZeroMethod(field.Type(), st.Tag(i), site, d)
