@@ -28,7 +28,7 @@ const GROUP_CONFIGURATION = "jsconfig.json";
  * emit, no installed package's JavaScript, which is not the target's code and grows the
  * program with the depth of `node_modules`, and every type package visible.
  */
-const FORMED_OPTIONS = {
+export const FORMED_OPTIONS = {
   allowJs: true,
   checkJs: false,
   noEmit: true,
@@ -127,7 +127,7 @@ export function packageOf(host: Host, root: string, file: string): string {
 
 type Runtime = "bundler" | "node";
 
-const RUNTIME_OPTIONS = {
+export const RUNTIME_OPTIONS = {
   bundler: { module: "preserve", moduleResolution: "bundler" },
   node: { module: "nodenext", moduleResolution: "nodenext" },
 } as const satisfies Record<Runtime, Readonly<Record<string, string>>>;

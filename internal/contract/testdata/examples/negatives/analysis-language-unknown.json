@@ -1,4 +1,4 @@
 {
-  "contract_version": "8.14.0",
+  "contract_version": "8.15.0",
   "analysis": { "languages": ["go", "py"] }
 }

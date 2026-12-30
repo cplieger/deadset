@@ -26,6 +26,8 @@ A target can sit in a workspace that `pnpm-workspace.yaml` or the `workspaces` f
 
 A workspace package can be imported before it is built, when a bundler's `dist/` is not there yet. deadset then reads the source file with the name of the missing file, such as `src/index.ts` for `dist/index.js`. When the package has no file of that name, a discovered project that imports it is dropped, and its error names the package and the fix. When `analysis.configurations` names that project, the run ends with exit code 3 instead.
 
+The files of a dropped project still count as users. A test that imports the missing `dist/` also imports your helpers and your development dependencies, so deadset reads what it uses and reports nothing about the test itself. It treats a TypeScript file that no configuration lists in the same way, such as a test that a loader runs directly.
+
 Every question the analysis asks the compiler is guarded. A question the compiler server fails on is answered as unknown. Every declaration that answer could have kept live is kept live and reported by nothing, as is every declaration only those keep live or whose own references went unanswered. Standard error counts the unanswered questions by project.
 
 A declaration is reported only when it is dead in every project that holds it.

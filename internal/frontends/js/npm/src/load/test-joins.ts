@@ -18,7 +18,7 @@ import type { ProgramPlan } from "./plan.ts";
 const PREFERRED = "/tsconfig.json";
 
 /** The configurations of one directory in the order a file joins them: `tsconfig.json` first. */
-function byPreference(a: string, b: string): number {
+export function byPreference(a: string, b: string): number {
   const first = a.endsWith(PREFERRED) ? 0 : 1;
   const second = b.endsWith(PREFERRED) ? 0 : 1;
   return first - second || bytewise(a, b);
