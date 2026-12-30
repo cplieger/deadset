@@ -417,7 +417,7 @@ func (r *reachWalk) walk() {
 // step adds what one reached type reaches.
 func (r *reachWalk) step(t types.Type, covered bool) {
 	if param, isParam := t.(*types.TypeParam); isParam {
-		for _, bound := range bindings(r.f.typeArgs, param) {
+		for _, bound := range r.f.typeArgs.Bindings(param) {
 			r.queue = append(r.queue, reachItem{t: bound})
 		}
 		return
@@ -448,7 +448,7 @@ func (r *reachWalk) fields(st *types.Struct) {
 		fieldCovered := false
 		if holdsInterface(field.Type()) {
 			fieldCovered = true
-			for _, stored := range r.f.graph.stored.of(field) {
+			for _, stored := range r.f.graph.stored.of(field, true) {
 				r.queue = append(r.queue, reachItem{t: stored})
 			}
 		}

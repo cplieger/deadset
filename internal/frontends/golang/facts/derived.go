@@ -272,7 +272,7 @@ func (r *derivation) derive(e *derivable, assertion int, to *types.Interface) []
 	for _, route := range r.chains.indexRoutes(e.to, a.operand) {
 		d := r.scan.joined(e, a, to, route)
 		site, holder, test := a.site, a.holder, false
-		if at := slices.IndexFunc(d.held, r.scan.test); at >= 0 {
+		if at := slices.IndexFunc(d.held, r.scan.Test); at >= 0 {
 			site, holder, test = d.held[at], d.decls[at], true
 		}
 		pair := e.key + "\x00" + r.names[assertion] + "\x00" + strconv.FormatBool(test)

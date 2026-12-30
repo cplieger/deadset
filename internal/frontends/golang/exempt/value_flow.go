@@ -55,7 +55,7 @@ func (g *flowGraph) reflectedValues() []reflectOrigin {
 
 // arrival is one value that reaches a destination: where, what reads it there, and
 // every type it carries, a type parameter's followed by each type argument the
-// program instantiates the parameter with ([bindings]).
+// program instantiates the parameter with ([facts.Instantiations.Bindings]).
 type arrival struct {
 	types []types.Type
 	d     destination
@@ -68,9 +68,36 @@ type arrival struct {
 type argumentSite struct {
 	info      *types.Info
 	enclosing *types.Func
-	arg       ast.Expr
+	passed    passedValue
 	d         destination
 	rule      argumentRule
+}
+
+// passedValue is one value a call passes: the argument at one position, or where the
+// call's one argument is a call of several results, the result at that position.
+type passedValue struct {
+	expr    ast.Expr
+	t       types.Type // nil where the type checker recorded none
+	at      int
+	several bool
+}
+
+// passedValues is every value the arguments of one call pass, in order.
+func passedValues(info *types.Info, args []ast.Expr) []passedValue {
+	if len(args) == 1 {
+		if results, isTuple := info.TypeOf(args[0]).(*types.Tuple); isTuple {
+			passed := make([]passedValue, results.Len())
+			for i := range passed {
+				passed[i] = passedValue{expr: args[0], t: results.At(i).Type(), at: i, several: true}
+			}
+			return passed
+		}
+	}
+	passed := make([]passedValue, len(args))
+	for i, arg := range args {
+		passed[i] = passedValue{expr: arg, t: info.TypeOf(arg), at: i}
+	}
+	return passed
 }
 
 // argumentRule is what an argument carries to the callee that reads it.
@@ -110,7 +137,7 @@ type fieldWrites struct {
 func (f *encodingFlow) readFlow() {
 	in := f.kept.in
 	f.graph = flowGraph{
-		stored: newStoredTypes(f.edge.sites, f.typeArgs, in.Facts.Callees(), f.own),
+		stored: in.stores(),
 		writes: fieldWrites{
 			assigned:   make(map[token.Position]bool),
 			every:      make(map[token.Position]bool),
@@ -126,7 +153,6 @@ func (f *encodingFlow) readFlow() {
 			f.readFile(p.TypesInfo, file)
 		}
 	}
-	f.graph.stored.link(in)
 }
 
 // readInstances reads the type arguments of one package's instantiations, in
@@ -153,7 +179,6 @@ func (f *encodingFlow) readFile(info *types.Info, file *ast.File) {
 		enclosing := enclosingFunc(info, decl)
 		r := &declarationReader{
 			flow: f, info: info, decl: decl, enclosing: enclosing, dir: filepath.Dir(name), test: test,
-			store: &storeWalk{storedTypes: f.graph.stored, info: info, fn: enclosing},
 		}
 		r.returns, r.answered = f.returnDestination(decl, enclosing)
 		ast.PreorderStack(decl, nil, r.visit)
@@ -166,7 +191,6 @@ type declarationReader struct {
 	info      *types.Info
 	decl      ast.Decl
 	enclosing *types.Func // the function decl declares, nil for any other declaration
-	store     *storeWalk
 	dir       string
 	returns   destination // what reads the values the method returns, where answered
 	answered  bool
@@ -177,7 +201,6 @@ type declarationReader struct {
 func (r *declarationReader) visit(n ast.Node, stack []ast.Node) bool {
 	f := r.flow
 	inLiteral := slices.ContainsFunc(stack, isFuncLit)
-	r.store.visit(n, inLiteral)
 	f.graph.writes.read(f.edge.sites, r.info, n, r.test)
 	switch n := n.(type) {
 	case *ast.CallExpr:

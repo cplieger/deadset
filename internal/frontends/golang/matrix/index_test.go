@@ -30,7 +30,7 @@ func TestIndexNamesEveryGeneratedFileByItsHeaderLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	index, err := facts.NewIndex(result, rs)
+	index, err := facts.NewIndex(result, rs, true)
 	if err != nil {
 		t.Fatalf("facts.NewIndex() error: %v", err)
 	}

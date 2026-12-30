@@ -17,9 +17,9 @@ type selfEncoder struct {
 	some            bool
 }
 
-// selfEncodingKey is one walked type and the encoding directions of its walk.
+// selfEncodingKey is one walk and its encoding directions.
 type selfEncodingKey struct {
-	t          types.Type
+	walkKey
 	directions methodReach
 }
 
@@ -34,17 +34,18 @@ type selfEncodedTypes struct {
 // selfEncodedReach is [encodingFlow.encoderReach] for destinations that are standard
 // encoders of the directions given, read once per type by [encodingFlow.index] after
 // the type's own walk.
-func (f *encodingFlow) selfEncodedReach(t types.Type, directions methodReach) selfEncodedTypes {
+func (f *encodingFlow) selfEncodedReach(key selfEncodingKey) selfEncodedTypes {
+	t, directions, tests := key.t, key.directions, key.tests
 	encoded := make(map[string]bool)
-	for key, met := range f.addressing(t) {
+	for key, met := range f.addressing(t, tests) {
 		if encodesItself(met, directions) {
 			encoded[key] = true
 		}
 	}
 	if len(encoded) == 0 {
-		return selfEncodedTypes{found: f.walked[t]}
+		return selfEncodedTypes{found: f.walk(t, tests)}
 	}
-	found := f.encodedTypes(t)
+	found := f.encodedTypes(t, tests)
 	seen := make(map[string]bool, len(found))
 	for _, named := range found {
 		seen[resolve.Spell(named, nil)] = true
@@ -53,7 +54,7 @@ func (f *encodingFlow) selfEncodedReach(t types.Type, directions methodReach) se
 		if encoded[resolve.Spell(found[at], nil)] {
 			continue
 		}
-		for _, next := range f.membersReached(found[at]) {
+		for _, next := range f.membersReached(found[at], tests) {
 			if key := resolve.Spell(next, nil); !seen[key] {
 				seen[key] = true
 				found = append(found, next)
@@ -75,7 +76,7 @@ type meeting struct {
 // addressable where it is met through a pointer, as a slice element, or as an array
 // element or a field of an addressable value, and not as the value itself, a map key
 // or value, or a value an interface holds (https://pkg.go.dev/reflect#Value.CanAddr).
-func (f *encodingFlow) addressing(t types.Type) map[string]*meeting {
+func (f *encodingFlow) addressing(t types.Type, tests bool) map[string]*meeting {
 	met := make(map[string]*meeting)
 	seen := make(map[string]bool)
 	stack := []walkStep{{t: t}}
@@ -94,7 +95,7 @@ func (f *encodingFlow) addressing(t types.Type) map[string]*meeting {
 			}
 			met[spelled].plain = met[spelled].plain || !cur.addressable
 		}
-		stack = append(stack, f.beneath(cur)...)
+		stack = append(stack, f.beneath(cur, tests)...)
 	}
 	return met
 }
@@ -107,7 +108,7 @@ type walkStep struct {
 }
 
 // beneath is the steps one step of [encodingFlow.addressing] leads to.
-func (f *encodingFlow) beneath(cur walkStep) []walkStep {
+func (f *encodingFlow) beneath(cur walkStep, tests bool) []walkStep {
 	switch u := types.Unalias(cur.t).(type) {
 	case *types.Named:
 		if !types.IsInterface(u) {
@@ -124,7 +125,7 @@ func (f *encodingFlow) beneath(cur walkStep) []walkStep {
 	case *types.Struct:
 		var next []walkStep
 		for field := range u.Fields() {
-			for _, stored := range f.graph.stored.of(field) {
+			for _, stored := range f.graph.stored.of(field, tests) {
 				next = append(next, walkStep{t: stored})
 			}
 			if !types.IsInterface(field.Type()) {

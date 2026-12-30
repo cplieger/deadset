@@ -45,6 +45,7 @@ type destinationRow struct {
 // The packages a rule also reads other than through [destinations].
 const (
 	reflectPackage = "reflect"
+	fmtPackage     = "fmt"
 	xmlPackage     = "encoding/xml"
 	htmlTemplate   = "html/template"
 )
@@ -110,7 +111,7 @@ var destinations = map[string]destinationRow{
 	},
 	"database/sql": {scanners: map[string]bool{"Rows": true, "Row": true}},
 	"sort":         {},
-	"fmt":          {prints: formatFunctions},
+	fmtPackage:     {prints: formatFunctions},
 	"log":          {prints: logFunctions},
 	"testing":      {prints: testingFunctions},
 	"log/slog":     {prints: slogFunctions, logValues: true},
@@ -134,10 +135,25 @@ func readsByTag(outside []*types.Package, tag string) bool {
 	return false
 }
 
+// followed reports whether the encoding-reflection and format-verb classes follow the
+// values one package outside the program takes: an encoder, a template engine, reflect,
+// or a package that prints.
+func followed(pkg *types.Package) bool {
+	row := destinations[pkg.Path()]
+	return row.methods != 0 || row.prints != nil
+}
+
 // namedDestination reports whether a rule names the destinations of one package.
 func namedDestination(path string) bool {
 	_, named := destinations[path]
 	return named
+}
+
+// standardLibrary reports whether path is one of the standard library's, whose first
+// element holds no dot (https://go.dev/ref/mod#module-path).
+func standardLibrary(path string) bool {
+	first, _, _ := strings.Cut(path, "/")
+	return !strings.Contains(first, ".")
 }
 
 // templateEngine reports whether one package is a template engine.

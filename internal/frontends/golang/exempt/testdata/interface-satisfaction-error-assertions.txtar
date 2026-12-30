@@ -49,7 +49,7 @@ func (*upstream) Hint() string { return "later" }
 
 func (*upstream) Code() int { return 503 }
 
-func (*upstream) Timeout() bool { return false }
+func (*upstream) Expired() bool { return false }
 
 func fetch() error { return &upstream{err: errors.New("busy")} }
 
@@ -117,11 +117,11 @@ type coded interface {
 	Code() int
 }
 
-// Timeout is an error that timed out, which nothing here asks for: the assertion
+// Expired is an error that expired, which nothing here asks for: the assertion
 // below names the base package's interface of the same name.
-type Timeout interface {
+type Expired interface {
 	error
-	Timeout() bool
+	Expired() bool
 }
 
 // Do calls fn until it returns nil or an error that will not pass.
@@ -142,8 +142,8 @@ func Do(fn func() error) error {
 		case coded:
 			_ = e.Code()
 		}
-		if b, ok := err.(base.Timeout); ok {
-			_ = b.Timeout()
+		if b, ok := err.(base.Expired); ok {
+			_ = b.Expired()
 		}
 	}
 	return errors.New("gave up")
@@ -170,8 +170,8 @@ func Watch(r Reporter) {
 // Package base holds an error interface the retry package asserts.
 package base
 
-// Timeout is an error that says whether it timed out.
-type Timeout interface {
+// Expired is an error that says whether it expired.
+type Expired interface {
 	error
-	Timeout() bool
+	Expired() bool
 }

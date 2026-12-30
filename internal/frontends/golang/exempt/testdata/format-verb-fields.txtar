@@ -1,8 +1,9 @@
-One printed value whose fields hold types with a String or an Error method: an
-exported field, a field of a defined struct type, a field of a struct type with no
-name, an element of a slice field, a map value of a defined map type, an embedded
-field, an embedded field of an unexported type whose method the struct holding it
-promotes, an unexported field and an interface-typed field.
+Two printed values whose fields hold types with a String or an Error method. In one
+they are an exported field, a field of a defined struct type, a field of a struct type
+with no name, an element of a slice field, a map value of a defined map type, an
+embedded field of an unexported type whose method the struct holding it promotes, an
+unexported field and an interface-typed field. The other embeds a type whose method
+prints it, so the method of its other field is never called.
 
 -- go.mod --
 module example.com/fields
@@ -59,8 +60,16 @@ type Wrapper struct {
 	local
 }
 
-type Event struct {
+type Quiet int
+
+func (Quiet) String() string { return "quiet" }
+
+type Based struct {
 	Base
+	Quiet Quiet
+}
+
+type Event struct {
 	Wrap   Wrapper
 	Level  Level
 	Detail Detail
@@ -71,8 +80,8 @@ type Event struct {
 	Held   fmt.Stringer
 }
 
-// Print prints one event.
-func Print(e Event) {
+// Print prints one event and what it is based on.
+func Print(e Event, b Based) {
 	e.Held = Behind(0)
-	fmt.Println(e)
+	fmt.Println(e, b)
 }

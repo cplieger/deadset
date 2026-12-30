@@ -47,7 +47,7 @@ func (*recorder) SetDeadline(int) error { return nil }
 // Close implements an exported interface of a package that package imports.
 func (*recorder) Close() error { return nil }
 
-// Label implements only an unexported interface of a package that package imports.
+// Label implements an unexported interface of the package it hands the value to.
 func (*recorder) Label() string { return "recorder" }
 
 // Spare implements no interface.

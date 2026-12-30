@@ -37,9 +37,10 @@ type Generated struct {
 	Site token.Position
 }
 
-// NewIndex indexes r. A generated file's package clause that does not render is
+// NewIndex indexes r, library reporting whether code outside the program may call the
+// published API of the target. A generated file's package clause that does not render is
 // [inventory.ErrSource].
-func NewIndex(r *load.Result, rs *resolve.Resolver) (*Index, error) {
+func NewIndex(r *load.Result, rs *resolve.Resolver, library bool) (*Index, error) {
 	referencing := r.Referencing()
 	x := &Index{
 		fset:      r.Fset,
@@ -66,7 +67,7 @@ func NewIndex(r *load.Result, rs *resolve.Resolver) (*Index, error) {
 	x.interfaces = interfacesOf(x, rs)
 	x.outside = outsideOf(x)
 	x.instances = instantiationsOf(x.Program(), rs.Positions())
-	x.callees = calleesOf(x.Program(), rs.Positions())
+	x.callees = calleesOf(x.Program(), rs.Positions(), library)
 	x.published = publishedOf(x, rs)
 	return x, nil
 }
