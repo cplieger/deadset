@@ -1542,6 +1542,18 @@ func TestEncodingReflectionReadsWhatAHandleFieldStoresAndNoHandleFromAName(t *te
 	}
 }
 
+// An encoder reads nothing of what only a field it leaves out holds.
+func TestAnEncoderReadsNothingBelowAFieldItDoesNotVisit(t *testing.T) {
+	t.Parallel()
+	const archive = "encoding-reflection-visited-fields.txtar"
+	refs := retainedRefs(t, analysisOf(t, archive, Options{}), vocab.EncodingReflection)
+	for holder, want := range map[string]bool{"shown": true, "promoted": true, "visited": true, "hidden": false, "skipped": false, "stored": false} {
+		if got := slices.Contains(membersOf(refs, holder), "go://example.com/visited#"+holder+".Value"); got != want {
+			t.Errorf("EncodingReflectionDetector(%s) retains %s.Value: %v, want %v", archive, holder, got, want)
+		}
+	}
+}
+
 // The places of one kind share one walk, which reads a type at each place whose answer
 // the others do not give.
 func TestOneWalkAnswersForEveryPlaceOfAKind(t *testing.T) {

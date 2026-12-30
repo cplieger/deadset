@@ -1,0 +1,69 @@
+A command that encodes a value as JSON. The encoder reads no field that is not exported
+and none its tag names "-", so it reads nothing of the types only such fields hold, also
+where the field is an interface. An embedded struct is read whatever its name, and a
+function of another module that may read any field reads what each holds.
+
+-- go.mod --
+module example.com/visited
+
+go 1.27.0
+
+require example.com/host v0.0.0
+
+replace example.com/host => ./host
+-- host/go.mod --
+module example.com/host
+
+go 1.27.0
+-- host/host.go --
+package host
+
+import "fmt"
+
+func Visit(v any) { fmt.Sprint(v) }
+-- main.go --
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"example.com/host"
+)
+
+type shown struct{ Value int }
+
+type hidden struct{ Value int }
+
+type skipped struct{ Value int }
+
+type stored struct{ Value int }
+
+type embedded struct{ Inner promoted }
+
+type promoted struct{ Value int }
+
+type state struct {
+	embedded
+	Shown  shown
+	hidden hidden
+	Left   skipped `json:"-"`
+	slot   any
+}
+
+type visited struct{ Value int }
+
+type other struct{ inner visited }
+
+func main() {
+	n := len(os.Args)
+	s := state{
+		embedded: embedded{Inner: promoted{Value: n}},
+		Shown:    shown{Value: n},
+		hidden:   hidden{Value: n},
+		Left:     skipped{Value: n},
+		slot:     stored{Value: n},
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(&s)
+	host.Visit(&other{inner: visited{Value: n}})
+}

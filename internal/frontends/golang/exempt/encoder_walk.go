@@ -59,9 +59,10 @@ type reachedType struct {
 }
 
 // walkKey is one step of a walk, with tests one that reads what test code stores in a
-// field too.
+// field too, by the encoders of keys ([tagKeys.enter]).
 type walkKey struct {
 	t     types.Type
+	keys  tagKeys
 	tests bool
 }
 
@@ -138,7 +139,7 @@ func (w *encoderWalk) value(t types.Type, site *evidence) {
 	for _, st := range unnamed {
 		w.f.fields(st, site, w.d)
 	}
-	for queue := w.f.encodedTypes(t, w.tests); len(queue) > 0; queue = queue[1:] {
+	for queue := w.f.encodedTypes(t, w.d.reach.keys, w.tests); len(queue) > 0; queue = queue[1:] {
 		if named := queue[0].named; w.members(named, site) {
 			queue = append(queue, w.next(named, w.tests)...)
 		}
@@ -152,7 +153,7 @@ func (w *encoderWalk) retainTests() error {
 	passed := make(visits[string, token.Pos])
 	for i := range w.from {
 		for _, t := range w.from[i].types {
-			for queue := w.f.encodedTypes(t, true); len(queue) > 0; queue = queue[1:] {
+			for queue := w.f.encodedTypes(t, w.d.reach.keys, true); len(queue) > 0; queue = queue[1:] {
 				if !passed.add(w.f.graph.stored.spell(queue[0].named), queue[0].at, w.places()+1) {
 					continue
 				}
@@ -219,7 +220,7 @@ func (w *encoderWalk) opened(spelled string) bool {
 func (w *encoderWalk) next(named *types.Named, tests bool) []reachedType {
 	var next []reachedType
 	if !encodesItself(w.met[w.f.graph.stored.spell(named)], w.d.reach.encoders) {
-		next = w.f.membersReached(named, tests)
+		next = w.f.membersReached(named, w.d.reach.keys, tests)
 	}
 	if w.d.reach.results {
 		next = append(slices.Clone(next), w.f.resultsCalled(named, w.d, tests)...)
@@ -237,5 +238,5 @@ func (w *encoderWalk) meet(tests bool) {
 	for i := range w.from {
 		values = append(values, w.from[i].types...)
 	}
-	w.met = w.f.addressing(values, w.d.reach.encoders, tests)
+	w.met = w.f.addressing(values, &w.d.reach, tests)
 }

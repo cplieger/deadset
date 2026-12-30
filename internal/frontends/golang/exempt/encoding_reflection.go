@@ -129,6 +129,17 @@ func (k tagKeys) skips(tag string) bool {
 	return true
 }
 
+// visits reports whether an encoder reads one field: an exported, a tagged and an
+// embedded struct field (https://pkg.go.dev/encoding/json#Marshal) none of its keys
+// names "-".
+func (k tagKeys) visits(field *types.Var, tag string) bool {
+	return (field.Exported() || tag != "" || embedsStruct(field)) && !k.skips(tag)
+}
+
+// enter reports whether a walk goes on through one field: every field, but where each
+// reader is an encoder of k, which reads nothing below a field it does not visit.
+func (k tagKeys) enter(field *types.Var, tag string) bool { return k == 0 || k.visits(field, tag) }
+
 // union is what a value reaching both destinations retains.
 func (r reach) union(other reach) reach {
 	joined := reach{
@@ -423,7 +434,7 @@ func (f *encodingFlow) resultsCalled(named *types.Named, d *destination, tests b
 			continue
 		}
 		for result := range m.Signature().Results().Variables() {
-			found = append(found, f.encodedTypes(result.Type(), tests)...)
+			found = append(found, f.encodedTypes(result.Type(), d.reach.keys, tests)...)
 		}
 	}
 	return found
@@ -951,8 +962,7 @@ func (f *encodingFlow) members(named *types.Named, site *evidence, d *destinatio
 func (f *encodingFlow) fields(st *types.Struct, site *evidence, d *destination) {
 	for i := range st.NumFields() {
 		field := st.Field(i)
-		visited := d.reach.layout ||
-			(field.Exported() || st.Tag(i) != "" || embedsStruct(field)) && !d.reach.keys.skips(st.Tag(i))
+		visited := d.reach.layout || d.reach.keys.visits(field, st.Tag(i))
 		f.noteDecoded(field, visited, site, d)
 		emits := d.reach.emits && !d.reach.keys.omitsZero(field.Type(), st.Tag(i))
 		unwritten := unwrittenRead{field: field, site: *site, detail: d.detail, emits: emits}
@@ -1291,11 +1301,11 @@ func typesReached(t types.Type) ([]*types.Named, []*types.Struct) {
 // membersReached returns the defined types the members of one reached type are
 // composed of: the types of its fields, an embedded field among them, or the
 // elements of what it is built from where it is no struct ([encodingFlow.encodedTypes]).
-func (f *encodingFlow) membersReached(named *types.Named, tests bool) []reachedType {
-	key := walkKey{t: named, tests: tests}
+func (f *encodingFlow) membersReached(named *types.Named, keys tagKeys, tests bool) []reachedType {
+	key := walkKey{t: named, keys: keys, tests: tests}
 	found, known := f.reached[key]
 	if !known {
-		found = slices.DeleteFunc(f.encodedTypes(named.Underlying(), tests), func(one reachedType) bool { return types.IsInterface(one.named) })
+		found = slices.DeleteFunc(f.encodedTypes(named.Underlying(), keys, tests), func(one reachedType) bool { return types.IsInterface(one.named) })
 		f.reached[key] = found
 	}
 	return found
@@ -1307,7 +1317,7 @@ func (f *encodingFlow) membersReached(named *types.Named, tests bool) []reachedT
 // holds as its element or map value, an interface reaches the types the program
 // stores in it ([storedTypes]), with tests what its tests store there too, each with
 // where they do.
-func (f *encodingFlow) encodedTypes(t types.Type, tests bool) []reachedType {
+func (f *encodingFlow) encodedTypes(t types.Type, keys tagKeys, tests bool) []reachedType {
 	var c composition
 	c.add(t, token.NoPos)
 	for seen := make(map[walkKey]bool); len(c.structs) > 0; {
@@ -1318,8 +1328,10 @@ func (f *encodingFlow) encodedTypes(t types.Type, tests bool) []reachedType {
 			continue
 		}
 		seen[key] = true
-		for field := range one.st.Fields() {
-			c.addField(f.graph.stored, field, one.at, tests)
+		for i := range one.st.NumFields() {
+			if field := one.st.Field(i); keys.enter(field, one.st.Tag(i)) {
+				c.addField(f.graph.stored, field, one.at, tests)
+			}
 		}
 	}
 	return c.found
