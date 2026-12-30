@@ -639,7 +639,10 @@ describe("a component file of a workspace package", () => {
 });
 
 describe("a workspace package with no source to read", () => {
-  /** `b` imports `c`, whose manifest names a bundler's `dist/` and whose configuration emits nothing. */
+  /**
+   * `b` imports `c`, whose manifest names a bundler's `dist/`, whose configuration emits
+   * nothing and whose source has another name than the output.
+   */
   const BUNDLED: Readonly<Record<string, string>> = {
     "package.json": manifest({ name: "root", private: true, workspaces: ["packages/*"] }),
     "packages/c/package.json": manifest({
@@ -649,7 +652,7 @@ describe("a workspace package with no source to read", () => {
       dependencies: {},
     }),
     "packages/c/tsconfig.json": tsconfig({ noEmit: true }),
-    "packages/c/src/index.ts": "export function fromSource(): number {\n  return 1;\n}\n",
+    "packages/c/src/source.ts": "export function fromSource(): number {\n  return 1;\n}\n",
     "packages/b/package.json": manifest({
       name: "b",
       private: true,
