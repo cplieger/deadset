@@ -28,7 +28,7 @@ type meeting struct {
 // addressable where it is met through a pointer, as a slice element, or as an array
 // element or a field of an addressable value, and not as the value itself, a map key
 // or value, or a value an interface holds (https://pkg.go.dev/reflect#Value.CanAddr).
-func (f *encodingFlow) addressing(values []types.Type, tests bool) map[string]*meeting {
+func (f *encodingFlow) addressing(values []types.Type, directions methodReach, tests bool) map[string]*meeting {
 	type step struct {
 		spelled     string
 		addressable bool
@@ -58,6 +58,9 @@ func (f *encodingFlow) addressing(values []types.Type, tests bool) map[string]*m
 				met[spell(named)] = one
 			}
 			one.plain, one.addressable = one.plain || !cur.addressable, one.addressable || cur.addressable
+			if encodesItself(&meeting{named: named, plain: !cur.addressable}, directions) {
+				continue
+			}
 		}
 		stack = append(stack, f.beneath(cur, tests)...)
 	}

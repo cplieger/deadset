@@ -17,8 +17,32 @@ type encoderWalk struct {
 	d     *destination
 	tests bool // the places are in test code, whose own stores count
 	from  []sitedArrival
-	read  map[string]bool     // the defined types read, by their spelling
-	met   map[string]*meeting // how a standard encoder meets each type
+
+	read   visits[string]      // the defined types read, by their spelling
+	itself map[string]bool     // the ones among them read as types that encode themselves
+	met    map[string]*meeting // how a standard encoder meets each type
+}
+
+// visits is the places that have read one thing.
+type visits[K comparable] map[K][]evidence
+
+// add records one more place, and reports whether it is new and no more than most have.
+func (v visits[K]) add(read K, site *evidence, most int) bool {
+	if len(v[read]) == most || slices.Contains(v[read], *site) {
+		return false
+	}
+	v[read] = append(v[read], *site)
+	return true
+}
+
+// places is how many places read each thing: the first, and where a place may fill what
+// it reads a second, because each such read needs the decoder of another place
+// ([unwrittenRead.filledBy]).
+func (w *encoderWalk) places() int {
+	if w.d.reach.fills {
+		return 2
+	}
+	return 1
 }
 
 // sitedArrival is one arrival with its evidence.
@@ -68,7 +92,7 @@ func (f *encodingFlow) retainAll(arrivals []arrival) error {
 		}
 		w := kinds[kind]
 		if w == nil {
-			w = &encoderWalk{f: f, d: &a.d, tests: f.kept.in.testCode(a.at), read: make(map[string]bool)}
+			w = &encoderWalk{f: f, d: &a.d, tests: f.kept.in.testCode(a.at), read: make(visits[string]), itself: make(map[string]bool)}
 			kinds[kind] = w
 			walks = append(walks, w)
 		}
@@ -86,11 +110,10 @@ func (f *encodingFlow) retainAll(arrivals []arrival) error {
 // code stores in the fields it reads.
 func (w *encoderWalk) retain() error {
 	w.meet(w.tests)
-	seen := make(map[types.Type]bool)
+	values := make(visits[types.Type])
 	for i := range w.from {
 		for _, t := range w.from[i].types {
-			if !seen[t] {
-				seen[t] = true
+			if values.add(t, &w.from[i].site, w.places()) {
 				w.value(t, &w.from[i].site)
 			}
 		}
@@ -126,15 +149,19 @@ func (w *encoderWalk) value(t types.Type, site *evidence) {
 // of the program's own code lead to only by what tests store in a field.
 func (w *encoderWalk) retainTests() error {
 	w.meet(true)
-	passed := make(map[string]bool)
+	type step struct {
+		spelled string
+		byTest  bool
+	}
+	passed := make(map[step]bool)
 	for i := range w.from {
 		for _, t := range w.from[i].types {
 			for queue := w.f.encodedTypes(t, true); len(queue) > 0; queue = queue[1:] {
-				spelled := w.f.graph.stored.spell(queue[0].named)
-				if passed[spelled] {
+				at := step{spelled: w.f.graph.stored.spell(queue[0].named), byTest: queue[0].at.IsValid()}
+				if passed[at] {
 					continue
 				}
-				passed[spelled] = true
+				passed[at] = true
 				if err := w.storedByTest(&queue[0]); err != nil {
 					return err
 				}
@@ -145,9 +172,12 @@ func (w *encoderWalk) retainTests() error {
 	return nil
 }
 
-// storedByTest retains one type only a store of test code leads to, at that store.
+// storedByTest retains one type only a store of test code leads to, at that store, also
+// where the program's own code reads the type only as one that encodes itself and the
+// stored value does not.
 func (w *encoderWalk) storedByTest(one *reachedType) error {
-	if !one.at.IsValid() || w.read[w.f.graph.stored.spell(one.named)] {
+	spelled := w.f.graph.stored.spell(one.named)
+	if !one.at.IsValid() || len(w.read[spelled]) > 0 && !w.opened(spelled) {
 		return nil
 	}
 	site, err := w.f.kept.site(one.at)
@@ -170,16 +200,22 @@ func (w *encoderWalk) after(one *reachedType) []reachedType {
 	return next
 }
 
-// members retains what the walk reads of one defined type, the first time it reaches it,
-// and reports whether it does now.
+// members retains what the walk reads of one defined type, for as many places as read it
+// ([encoderWalk.places]), and reports whether it does now.
 func (w *encoderWalk) members(named *types.Named, site *evidence) bool {
 	spelled := w.f.graph.stored.spell(named)
-	if w.read[spelled] {
+	if opened := w.opened(spelled); !w.read.add(spelled, site, w.places()) && !opened {
 		return false
 	}
-	w.read[spelled] = true
+	w.itself[spelled] = encodesItself(w.met[spelled], w.d.reach.encoders)
 	w.f.members(named, site, w.d, w.met[spelled])
 	return true
+}
+
+// opened reports whether a type read as one that encodes itself is met now by a value
+// that does not.
+func (w *encoderWalk) opened(spelled string) bool {
+	return w.itself[spelled] && !encodesItself(w.met[spelled], w.d.reach.encoders)
 }
 
 // next is each defined type one reached type leads to: the ones its members are composed
@@ -206,5 +242,5 @@ func (w *encoderWalk) meet(tests bool) {
 	for i := range w.from {
 		values = append(values, w.from[i].types...)
 	}
-	w.met = w.f.addressing(values, tests)
+	w.met = w.f.addressing(values, w.d.reach.encoders, tests)
 }

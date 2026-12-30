@@ -1,0 +1,79 @@
+A command whose values reach one kind of place at several calls. Two of them reach one
+type through different wrappers, at a function of another module that may fill what it is
+given, so the field nobody writes is filled at one call for the read of the other. A type
+whose pointer encodes itself is encoded through a pointer, and stands by value below a
+type that encodes itself: nothing reads its field. A type of the same kind is met by
+value only where a test stores one.
+
+-- go.mod --
+module example.com/onewalk
+
+go 1.27.0
+
+require example.com/host v0.0.0
+
+replace example.com/host => ./host
+-- host/go.mod --
+module example.com/host
+
+go 1.27.0
+-- host/host.go --
+package host
+
+import "fmt"
+
+func Visit(v any) { fmt.Sscan("", v) }
+-- main.go --
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"example.com/host"
+)
+
+type row struct{ Value int }
+
+type first struct{ row }
+
+type second struct{ row }
+
+type sealed struct{ Value int }
+
+func (*sealed) MarshalJSON() ([]byte, error) { return []byte("1"), nil }
+
+type wrapper struct{ Hidden sealed }
+
+func (wrapper) MarshalJSON() ([]byte, error) { return []byte("2"), nil }
+
+type opened struct{ Value int }
+
+func (*opened) MarshalJSON() ([]byte, error) { return []byte("3"), nil }
+
+type state struct {
+	Direct opened
+	Slot   any
+}
+
+var current state
+
+func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
+
+func main() {
+	host.Visit(&first{})
+	host.Visit(&second{})
+	write(&sealed{Value: len(os.Args)})
+	write(wrapper{})
+	current.Slot = len(os.Args)
+	write(&current)
+}
+-- main_test.go --
+package main
+
+import "testing"
+
+func TestSlot(t *testing.T) {
+	current.Slot = opened{Value: 1}
+	main()
+}
