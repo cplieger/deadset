@@ -1,6 +1,7 @@
 A command that puts values into the hands of a module that prints: in a field of a struct
 of the module, by assignment and in a literal, in a map such a field holds, into a channel
-of the module, and as a type argument. Another module only holds what it is given.
+of the module, and as a type argument. The printing calls a method of two of them. Another
+module only holds what it is given.
 
 -- go.mod --
 module example.com/printed
@@ -49,6 +50,7 @@ func Dump[T any](v T) { fmt.Println(v) }
 package main
 
 import (
+	"fmt"
 	"os"
 
 	"example.com/holder"
@@ -57,6 +59,10 @@ import (
 
 type assigned struct{ N int }
 
+func (a assigned) String() string { return "assigned" }
+
+func (a assigned) Unused() string { return "never" }
+
 type literal struct{ N int }
 
 type listed struct{ n int }
@@ -64,6 +70,8 @@ type listed struct{ n int }
 type sent struct{ N int }
 
 type generic struct{ N int }
+
+func (g *generic) Format(fmt.State, rune) {}
 
 type kept struct{ N int }
 
@@ -75,7 +83,7 @@ func main() {
 	host.Send(&host.Event{Data: literal{N: n}, Tags: map[string]any{"a": listed{n: n}}})
 	host.Queue <- sent{N: n}
 	host.Drain()
-	host.Dump(generic{N: n})
+	host.Dump(&generic{N: n})
 	slot := holder.Slot{Value: kept{N: n}}
 	println(slot.Value != nil)
 }

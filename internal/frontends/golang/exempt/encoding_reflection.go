@@ -975,11 +975,12 @@ func (f *encodingFlow) members(named *types.Named, site *evidence, d *destinatio
 }
 
 // methodsRead reports of a method of one defined type whether the destination reads it: it
-// resolves it by name, or an outside package can name it.
+// resolves it by name, printing the value calls it, or an outside package can name it.
 func (f *encodingFlow) methodsRead(named *types.Named, d *destination) func(*types.Func) bool {
 	every, satisfying := f.outsideMethods(named, d.reach)
 	return func(m *types.Func) bool {
-		resolved := d.reach.methods.reads(m) && (d.named == nil || d.named[m.Name()] || printingMethods[m.Name()])
+		prints := printingMethods[m.Name()]
+		resolved := (d.reach.methods.reads(m) || d.reach.prints && prints) && (d.named == nil || d.named[m.Name()] || prints)
 		return resolved || (every && m.Exported()) || satisfying[m.Id()]
 	}
 }

@@ -1579,6 +1579,11 @@ func TestWhatAnOutsidePackageMayPrintIsPossible(t *testing.T) {
 			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v at %q, want it at %q", archive, field, recorded, got, vocab.Possible)
 		}
 	}
+	for method, want := range map[string]bool{"assigned.String": true, "generic.Format": true, "assigned.Unused": false} {
+		if _, got := class["go://example.com/printed#"+method]; got != want {
+			t.Errorf("EncodingReflectionDetector(%s) keeps %s: %v, want %v", archive, method, got, want)
+		}
+	}
 	if got, recorded := class["go://example.com/printed#kept.N"]; recorded {
 		t.Errorf("EncodingReflectionDetector(%s) keeps kept.N at %q, want nothing of a value a package that prints nothing holds", archive, got)
 	}
