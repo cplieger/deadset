@@ -1549,23 +1549,30 @@ func TestOneWalkAnswersForEveryPlaceOfAKind(t *testing.T) {
 	const archive = "encoding-reflection-one-walk.txtar"
 	found := analysisOf(t, archive, Options{})
 
-	filled := false
+	filled := make(map[string]bool)
 	symbols := found.inventory(t)
 	for _, one := range retained(t, found, vocab.EncodingReflection) {
 		at := slices.IndexFunc(symbols, func(s inventory.Symbol) bool { return s.ID == one.ID })
-		if at >= 0 && symbols[at].Ref == "go://example.com/onewalk#row.Value" && one.Confidence != vocab.Possible {
-			filled = true
+		if at >= 0 && one.Confidence != vocab.Possible {
+			filled[symbols[at].Ref] = true
 		}
 	}
-	if !filled {
-		t.Errorf("EncodingReflectionDetector(%s) does not keep row.Value, which one call fills for the read of the other", archive)
+	for _, field := range []string{"row.Value", "cell.Value"} {
+		if !filled["go://example.com/onewalk#"+field] {
+			t.Errorf("EncodingReflectionDetector(%s) does not keep %s, which one call fills for the read of the other", archive, field)
+		}
+	}
+	if got := membersOf(retainedRefs(t, found, vocab.EncodingReflection), "unrelated"); len(got) > 0 {
+		t.Errorf("EncodingReflectionDetector(%s) retained %v, want nothing of a type the encoded field cannot hold", archive, got)
 	}
 	if got := membersOf(retainedRefs(t, found, vocab.EncodingReflection), "sealed"); slices.Contains(got, "go://example.com/onewalk#sealed.Value") {
 		t.Errorf("EncodingReflectionDetector(%s) retained %v, want no field of a type each encoder calls the method of", archive, got)
 	}
-	sites := evidenceSites(t, found, vocab.EncodingReflection)["go://example.com/onewalk#opened.Value"]
-	if want := []string{"main_test.go:6"}; !slices.Equal(slices.Compact(sites), want) {
-		t.Errorf("EncodingReflectionDetector(%s) retained opened.Value at %v, want it at the test's store %v", archive, sites, want)
+	sites := evidenceSites(t, found, vocab.EncodingReflection)
+	for field, line := range map[string]string{"opened.Value": "main_test.go:6", "nested.Value": "main_test.go:7"} {
+		if got := sites["go://example.com/onewalk#"+field]; !slices.Equal(slices.Compact(got), []string{line}) {
+			t.Errorf("EncodingReflectionDetector(%s) retained %s at %v, want it at the test's store %s", archive, field, got, line)
+		}
 	}
 }
 

@@ -51,20 +51,25 @@ func (f *encodingFlow) addressing(values []types.Type, directions methodReach, t
 			continue
 		}
 		seen[key] = true
-		if named, isNamed := types.Unalias(cur.t).(*types.Named); isNamed {
-			one := met[spell(named)]
-			if one == nil {
-				one = &meeting{named: named}
-				met[spell(named)] = one
-			}
-			one.plain, one.addressable = one.plain || !cur.addressable, one.addressable || cur.addressable
-			if encodesItself(&meeting{named: named, plain: !cur.addressable}, directions) {
-				continue
-			}
+		named, isNamed := types.Unalias(cur.t).(*types.Named)
+		if isNamed && meets(met, key.spelled, &meeting{named: named, plain: !cur.addressable, addressable: cur.addressable}, directions) {
+			continue
 		}
 		stack = append(stack, f.beneath(cur, tests)...)
 	}
 	return met
+}
+
+// meets adds how one value meets its defined type to met, and reports whether the value
+// encodes itself.
+func meets(met map[string]*meeting, spelled string, as *meeting, directions methodReach) bool {
+	if one := met[spelled]; one != nil {
+		one.plain, one.addressable = one.plain || as.plain, one.addressable || as.addressable
+	} else {
+		both := *as
+		met[spelled] = &both
+	}
+	return encodesItself(as, directions)
 }
 
 // walkStep is one type [encodingFlow.addressing] meets, and whether the value met is

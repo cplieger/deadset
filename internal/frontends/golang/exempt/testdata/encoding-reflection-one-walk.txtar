@@ -3,7 +3,10 @@ type through different wrappers, at a function of another module that may fill w
 given, so the field nobody writes is filled at one call for the read of the other. A type
 whose pointer encodes itself is encoded through a pointer, and stands by value below a
 type that encodes itself: nothing reads its field. A type of the same kind is met by
-value only where a test stores one.
+value only where a test stores one, and another one only below a struct with no name that
+a test stores. A type two tests' stores hand to that function is filled at one for the
+read of the other, and a type a test stores in one instance of a generic type is not in
+the other, whose field cannot hold it.
 
 -- go.mod --
 module example.com/onewalk
@@ -58,6 +61,29 @@ type state struct {
 
 var current state
 
+type nested struct{ Value int }
+
+func (*nested) MarshalJSON() ([]byte, error) { return []byte("4"), nil }
+
+type box = struct{ Child nested }
+
+var holder struct {
+	Slot   any
+	Direct *box
+}
+
+type cell struct{ Value int }
+
+var left struct{ A any }
+
+var right struct{ B any }
+
+type marked interface{ Mark() }
+
+type slot[T any] struct{ Value T }
+
+type unrelated struct{ X int }
+
 func write(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
 
 func main() {
@@ -67,6 +93,12 @@ func main() {
 	write(wrapper{})
 	current.Slot = len(os.Args)
 	write(&current)
+	holder.Slot, holder.Direct = len(os.Args), &box{}
+	write(&holder)
+	left.A, right.B = len(os.Args), len(os.Args)
+	host.Visit(&left)
+	host.Visit(&right)
+	write(slot[marked]{})
 }
 -- main_test.go --
 package main
@@ -75,5 +107,10 @@ import "testing"
 
 func TestSlot(t *testing.T) {
 	current.Slot = opened{Value: 1}
+	holder.Slot = box{Child: nested{Value: 1}}
+	shared := &cell{}
+	left.A = shared
+	right.B = shared
+	_ = slot[any]{Value: unrelated{X: 1}}
 	main()
 }

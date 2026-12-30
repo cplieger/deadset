@@ -18,20 +18,20 @@ type encoderWalk struct {
 	tests bool // the places are in test code, whose own stores count
 	from  []sitedArrival
 
-	read   visits[string]      // the defined types read, by their spelling
-	itself map[string]bool     // the ones among them read as types that encode themselves
-	met    map[string]*meeting // how a standard encoder meets each type
+	read   visits[string, evidence] // the defined types read, by their spelling
+	itself map[string]bool          // the ones among them read as types that encode themselves
+	met    map[string]*meeting      // how a standard encoder meets each type
 }
 
 // visits is the places that have read one thing.
-type visits[K comparable] map[K][]evidence
+type visits[K, P comparable] map[K][]P
 
 // add records one more place, and reports whether it is new and no more than most have.
-func (v visits[K]) add(read K, site *evidence, most int) bool {
-	if len(v[read]) == most || slices.Contains(v[read], *site) {
+func (v visits[K, P]) add(read K, place P, most int) bool {
+	if len(v[read]) == most || slices.Contains(v[read], place) {
 		return false
 	}
-	v[read] = append(v[read], *site)
+	v[read] = append(v[read], place)
 	return true
 }
 
@@ -92,7 +92,7 @@ func (f *encodingFlow) retainAll(arrivals []arrival) error {
 		}
 		w := kinds[kind]
 		if w == nil {
-			w = &encoderWalk{f: f, d: &a.d, tests: f.kept.in.testCode(a.at), read: make(visits[string]), itself: make(map[string]bool)}
+			w = &encoderWalk{f: f, d: &a.d, tests: f.kept.in.testCode(a.at), read: make(visits[string, evidence]), itself: make(map[string]bool)}
 			kinds[kind] = w
 			walks = append(walks, w)
 		}
@@ -110,10 +110,10 @@ func (f *encodingFlow) retainAll(arrivals []arrival) error {
 // code stores in the fields it reads.
 func (w *encoderWalk) retain() error {
 	w.meet(w.tests)
-	values := make(visits[types.Type])
+	values := make(visits[types.Type, evidence])
 	for i := range w.from {
 		for _, t := range w.from[i].types {
-			if values.add(t, &w.from[i].site, w.places()) {
+			if values.add(t, w.from[i].site, w.places()) {
 				w.value(t, &w.from[i].site)
 			}
 		}
@@ -149,19 +149,13 @@ func (w *encoderWalk) value(t types.Type, site *evidence) {
 // of the program's own code lead to only by what tests store in a field.
 func (w *encoderWalk) retainTests() error {
 	w.meet(true)
-	type step struct {
-		spelled string
-		byTest  bool
-	}
-	passed := make(map[step]bool)
+	passed := make(visits[string, token.Pos])
 	for i := range w.from {
 		for _, t := range w.from[i].types {
 			for queue := w.f.encodedTypes(t, true); len(queue) > 0; queue = queue[1:] {
-				at := step{spelled: w.f.graph.stored.spell(queue[0].named), byTest: queue[0].at.IsValid()}
-				if passed[at] {
+				if !passed.add(w.f.graph.stored.spell(queue[0].named), queue[0].at, w.places()+1) {
 					continue
 				}
-				passed[at] = true
 				if err := w.storedByTest(&queue[0]); err != nil {
 					return err
 				}
@@ -177,7 +171,8 @@ func (w *encoderWalk) retainTests() error {
 // stored value does not.
 func (w *encoderWalk) storedByTest(one *reachedType) error {
 	spelled := w.f.graph.stored.spell(one.named)
-	if !one.at.IsValid() || len(w.read[spelled]) > 0 && !w.opened(spelled) {
+	byProgram := slices.ContainsFunc(w.read[spelled], func(site evidence) bool { return !site.testCode() })
+	if !one.at.IsValid() || byProgram && !w.opened(spelled) {
 		return nil
 	}
 	site, err := w.f.kept.site(one.at)
@@ -204,7 +199,7 @@ func (w *encoderWalk) after(one *reachedType) []reachedType {
 // ([encoderWalk.places]), and reports whether it does now.
 func (w *encoderWalk) members(named *types.Named, site *evidence) bool {
 	spelled := w.f.graph.stored.spell(named)
-	if opened := w.opened(spelled); !w.read.add(spelled, site, w.places()) && !opened {
+	if opened := w.opened(spelled); !w.read.add(spelled, *site, w.places()) && !opened {
 		return false
 	}
 	w.itself[spelled] = encodesItself(w.met[spelled], w.d.reach.encoders)

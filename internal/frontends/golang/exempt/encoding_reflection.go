@@ -1310,13 +1310,14 @@ func (f *encodingFlow) membersReached(named *types.Named, tests bool) []reachedT
 func (f *encodingFlow) encodedTypes(t types.Type, tests bool) []reachedType {
 	var c composition
 	c.add(t, token.NoPos)
-	for seen := make(map[*types.Struct]bool); len(c.structs) > 0; {
+	for seen := make(map[walkKey]bool); len(c.structs) > 0; {
 		one := c.structs[len(c.structs)-1]
 		c.structs = c.structs[:len(c.structs)-1]
-		if seen[one.st] {
+		key := walkKey{t: one.st, tests: one.at.IsValid()}
+		if seen[key] {
 			continue
 		}
-		seen[one.st] = true
+		seen[key] = true
 		for field := range one.st.Fields() {
 			c.addField(f.graph.stored, field, one.at, tests)
 		}
