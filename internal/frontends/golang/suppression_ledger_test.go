@@ -59,11 +59,11 @@ func TestARecordNamingACodeAboutNoDeclarationMarksNothing(t *testing.T) {
 		t.Errorf("stale suppressions = %q, want %q: no finding about a function carries a record, file or import code", got.stale, want)
 	}
 	want = []string{
-		"inline directive for DS9003 on go://example.com/app#record matches no current finding, because DS9003 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead, and its declaration reports DS1002 at certain",
-		"inline directive for DS9004 on go://example.com/app#root matches no current finding, because DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead, and its declaration reports DS1002 at certain",
-		"inline directive for DS1601 on go://example.com/app#built matches no current finding, because DS1601 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1601 instead, and its declaration reports DS1002 at certain",
-		"inline directive for DS1602 on go://example.com/app#imported matches no current finding, because DS1602 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1602 instead, and its declaration reports DS1002 at certain",
-		"inline directive for DS1004 on go://example.com/app#binding matches no current finding, and its declaration reports DS1002 at certain",
+		"correct the inline directive for DS9003 on go://example.com/app#record, which matches no current finding, because DS9003 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead, and its declaration reports DS1002 at certain",
+		"correct the inline directive for DS9004 on go://example.com/app#root, which matches no current finding, because DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead, and its declaration reports DS1002 at certain",
+		"correct the inline directive for DS1601 on go://example.com/app#built, which matches no current finding, because DS1601 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1601 instead, and its declaration reports DS1002 at certain",
+		"correct the inline directive for DS1602 on go://example.com/app#imported, which matches no current finding, because DS1602 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1602 instead, and its declaration reports DS1002 at certain",
+		"correct the inline directive for DS1004 on go://example.com/app#binding, which matches no current finding, and its declaration reports DS1002 at certain",
 	}
 	if !slices.Equal(got.messages, want) {
 		t.Errorf("stale messages = %q, want %q: each says why its code names nothing a directive binds, then the code its function reports", got.messages, want)
@@ -83,13 +83,13 @@ func TestAStaleMessageNamesEachCodeBesideWithItsConfidenceAndWhatWithholdsIt(t *
 		t.Errorf("findings = %q, want %q: only the finding nothing withholds is reported", got.findings, want)
 	}
 	want := []string{
-		"inline directive for DS1002 on go://example.com/app#TestOnly matches no current finding, and its declaration reports DS1102 at possible, withheld by analysis.min_confidence",
-		"inline directive for DS1401 on go://example.com/app#unreached matches no current finding, and its declaration reports DS1002 at certain",
-		"inline directive for DS1401 on go://example.com/app#retired matches no current finding, and its declaration reports DS1104 at certain, withheld by severity allow",
-		"inline directive for DS1002 on go://example.com/app#broken.y matches no current finding",
-		"inline directive for DS1401 on go://example.com/app#claimed matches no current finding, and its declaration reports DS1002 at certain, withheld by an inline directive",
-		"inline directive for DS1401 on go://example.com/app#entered matches no current finding, and its declaration reports DS1002 at certain, withheld by an ignore entry",
-		"inline directive for DS1401 on go://example.com/app#recorded matches no current finding, and its declaration reports DS1002 at certain, withheld by a baseline row",
+		"correct the inline directive for DS1002 on go://example.com/app#TestOnly, which matches no current finding, and its declaration reports DS1102 at possible, withheld by analysis.min_confidence",
+		"correct the inline directive for DS1401 on go://example.com/app#unreached, which matches no current finding, and its declaration reports DS1002 at certain",
+		"correct the inline directive for DS1401 on go://example.com/app#retired, which matches no current finding, and its declaration reports DS1104 at certain, withheld by severity allow",
+		"remove the inline directive for DS1002 on go://example.com/app#broken.y, which matches no current finding",
+		"correct the inline directive for DS1401 on go://example.com/app#claimed, which matches no current finding, and its declaration reports DS1002 at certain, withheld by an inline directive",
+		"correct the inline directive for DS1401 on go://example.com/app#entered, which matches no current finding, and its declaration reports DS1002 at certain, withheld by an ignore entry",
+		"correct the inline directive for DS1401 on go://example.com/app#recorded, which matches no current finding, and its declaration reports DS1002 at certain, withheld by a baseline row",
 	}
 	if !slices.Equal(got.messages, want) {
 		t.Errorf("stale messages = %q, want %q", got.messages, want)

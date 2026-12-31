@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.20.0",
+  "contract_version": "8.21.0",
   "target": {
     "kind": "application"
   },

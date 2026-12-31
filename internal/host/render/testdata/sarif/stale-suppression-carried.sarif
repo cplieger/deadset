@@ -689,7 +689,7 @@
           "ruleIndex": 27,
           "level": "error",
           "message": {
-            "text": "ignore entry for DS1001 matches no current finding"
+            "text": "remove the ignore entry for DS1001, which matches no current finding"
           },
           "locations": [
             {

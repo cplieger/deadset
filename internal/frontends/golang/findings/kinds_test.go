@@ -26,7 +26,7 @@ func TestCheckMessageFindsTheSubjectAsAWholeToken(t *testing.T) {
 		{"target", "exported field has no reference in the target and none from any loaded consumer", false},
 		{"target", "exported field target has no reference in the target", true},
 		{"payload.Hidden", "exported field payload.Hidden has no reference in the target", true},
-		{"kindEnd", "inline directive for DS1102 on go://example.com/app#kindEnd matches no current finding", true},
+		{"kindEnd", "remove the inline directive for DS1102 on go://example.com/app#kindEnd, which matches no current finding", true},
 		{"x", "store to x in function f is never read", true},
 		{"x_test.go", "no configuration of the build matrix compiles file x_test.go", true},
 		{"a", "a parameter of method Doc.Get is never read in the body", false},

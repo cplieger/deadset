@@ -141,7 +141,7 @@ func TestAnnotationsWriteOneLinePerRecord(t *testing.T) {
 			name: "stale-suppression-carried",
 			want: []string{
 				"::error file=deadset-ignore.json,line=4,col=5,endLine=4,title=DS9003 stale-suppression::" +
-					"ignore entry for DS1001 matches no current finding\n",
+					"remove the ignore entry for DS1001, which matches no current finding\n",
 			},
 		},
 		{name: "pending-pair-live", want: []string{}},
