@@ -44,6 +44,8 @@ import {
   formedPrograms,
   packageOf,
 } from "./synthesize.ts";
+import { looseConfigurations } from "./loose-files.ts";
+import { isRecord } from "../json-document.ts";
 import { joinedTestFiles, joinedTests } from "./test-joins.ts";
 import { testGlobals } from "./test-globals.ts";
 import { findWorkspace, withFormed, type ParsedLayout, type Workspace } from "./workspace.ts";
@@ -147,14 +149,22 @@ export function baseUrlPaths(options: CompilerOptions): Record<string, string[]>
 
 function planned(configuration: Configuration): ProgramPlan {
   const { options } = configuration.parsed;
-  if (configuration.written !== undefined) {
+  const paths = baseUrlPaths(options);
+  const { written } = configuration;
+  if (written !== undefined) {
+    const held = written["compilerOptions"];
     return {
       ...configuration,
       options,
-      build: { kind: "configuration", value: configuration.written },
+      build: {
+        kind: "configuration",
+        value:
+          paths === undefined || !isRecord(held)
+            ? written
+            : { ...written, compilerOptions: { ...held, paths } },
+      },
     };
   }
-  const paths = baseUrlPaths(options);
   return {
     ...configuration,
     options: paths === undefined ? options : { ...options, paths },
@@ -286,7 +296,7 @@ function outputsOf({ parsed }: Configuration): readonly string[] {
 
 /**
  * The plan of one run: the configurations discovery names and the programs formed for the
- * JavaScript files none lists, each built through the steps in order (the `baseUrl` paths,
+ * JavaScript and the loose TypeScript files none lists, each built through the steps in order (the `baseUrl` paths,
  * the workspace members read from source, the test runner's globals, the joined test files),
  * the package set and the convention rows. A formed program's files wait for the joins and
  * the rows, and its module system is fixed before any workspace round reads it. A nested
@@ -425,12 +435,24 @@ export function planRun(engine: Engine, host: Host, scope: Scope, config: Partia
       });
     }
   }
+  const generated = conventions.generated.map(({ dir, below }) => joinPath(dir, below));
+  const loose =
+    discovery.mode === "derived"
+      ? looseConfigurations(engine, host, root, {
+          configurations: readTargets,
+          covered,
+          output: (path) =>
+            [...outputs, ...generated].some((dir) => relativePath(dir, path) !== undefined) ||
+            targetIgnored(path),
+        })
+      : [];
   let plans: readonly ProgramPlan[] = [
     ...discovery.targets.flatMap((target) =>
       target.kind === "configuration"
         ? [target.configuration]
         : (formedFor.get(target) ?? []).map(({ configuration }) => configuration),
     ),
+    ...loose,
     ...discovery.configurations.filter((one) => !isTargetConfiguration(one)),
     ...consumerFormed.map(({ configuration }) => configuration),
   ].map(planned);

@@ -175,6 +175,29 @@ describe("the chain an alias heads", () => {
     expect(walked).toEqual({ declarations: [], chain: [], next: [] });
   });
 
+  it("passes each re-export a module augmentation goes through, which the merged symbol hides", () => {
+    const walked = walkedFrom({
+      "rules.ts": lines("export interface Rules {}"),
+      "middle.ts": lines('export type { Rules } from "./rules";'),
+      "index.ts": lines('export type { Rules } from "./middle";'),
+      "augment.ts": lines(
+        'declare module "./index" {',
+        "  interface Rules { retry?: number }",
+        "}",
+        "export {};",
+      ),
+      "main.ts": lines('import type { Rules as R } from "./index";', "export { R };"),
+    }).heads["R"];
+
+    expect(walked?.chain).toEqual([
+      "main.ts#R",
+      "augment.ts#'./index'.Rules stepped",
+      "rules.ts#Rules stepped",
+      "index.ts#Rules stepped",
+      "middle.ts#Rules stepped",
+    ]);
+  });
+
   it("steps over every link no declaration holds to the next declared one", () => {
     const walked = walkedFrom({
       "a.ts": lines('import f = require("./f");', "export = f;"),

@@ -290,13 +290,21 @@ function testedByIn(input: EmitterInput, union: Graph): ReadonlySet<string> {
 }
 
 /**
- * What only a bundler's retry of an import Node leaves unresolved names (program.38), and
- * each declaration it reaches, as confidence.20 reads what only tests reach: each is dead
+ * What only a bundler's retry of an import Node leaves unresolved names (program.38), what a
+ * file named by a path exports (references-ts.46), and each declaration one of them reaches, as confidence.20 reads what only tests reach: each is dead
  * only while no loader the analysis does not see loads the file. A declaration it reaches
  * that something else holds live is reported by nothing, so its row lowers nothing.
  */
 function possiblyLoaded(input: EmitterInput, union: Graph): ReadonlySet<string> {
-  const seeds = input.boundary.possiblyLoaded ?? new Set<string>();
+  const { addressed, possiblyLoaded: loaded } = input.boundary;
+  const seeds = new Set([
+    ...(loaded ?? []),
+    ...((addressed?.size ?? 0) === 0
+      ? []
+      : union.symbols
+          .filter((symbol) => symbol.exported && addressed?.has(symbol.parent) === true)
+          .map((symbol) => symbol.id)),
+  ]);
   if (seeds.size === 0) {
     return seeds;
   }

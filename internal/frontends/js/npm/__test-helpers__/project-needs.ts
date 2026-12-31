@@ -1,4 +1,5 @@
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { nodeHost } from "../src/node-host.ts";
 import { targetConfigFiles, writeProject } from "./projects.ts";
 import { configurationFiles } from "../src/entries/configuration-files.ts";
@@ -23,10 +24,20 @@ export interface Needs {
   readonly at: Record<string, string[]>;
 }
 
-/** The needs of the one project `files` (paths below the root) make. */
-export function needsOf(files: Readonly<Record<string, string>>): Needs {
+/**
+ * The needs of the one project `files` (paths below the root) make, with each path of `links`
+ * linked to the directory it names.
+ */
+export function needsOf(
+  files: Readonly<Record<string, string>>,
+  links: Readonly<Record<string, string>> = {},
+): Needs {
   const root = writeProject(files);
   try {
+    for (const [path, target] of Object.entries(links)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      symlinkSync(join(root, target), join(root, path));
+    }
     const host = nodeHost();
     const engine = openEngine({ collectTiming: false });
     const configFiles = targetConfigFiles(discoverProjects(engine, host, scopeForDir(host, root)));

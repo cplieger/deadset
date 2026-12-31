@@ -1,0 +1,8 @@
+{
+  "symbols": {
+    "RulesExport": { "file": "target/src/index.ts", "line": 3 },
+    "BuiltExport": { "file": "target/src/index.ts", "line": 2 },
+    "Rules": { "file": "target/src/rules.ts", "line": 5 },
+    "Spare": { "file": "target/src/rules.ts", "line": 7 }
+  }
+}

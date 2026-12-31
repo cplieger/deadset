@@ -1,0 +1,10 @@
+{
+  "symbols": {
+    "Spare": { "file": "target/src/boot.ts", "line": 4 },
+    "AddsFile": { "file": "target/checks/adds.ts", "line": 1 },
+    "NamesFile": { "file": "target/checks/boot/names.ts", "line": 1 },
+    "Leftover": { "file": "target/checks/boot/names.ts", "line": 3 },
+    "HelperFile": { "file": "target/checks/helper.ts", "line": 1 },
+    "Same": { "file": "target/checks/helper.ts", "line": 3 }
+  }
+}

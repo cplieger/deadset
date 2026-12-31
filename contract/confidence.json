@@ -112,6 +112,14 @@
       "languages": ["ts"],
       "codes": ["DS1602"],
       "description": "A file of a package one of whose manifest entries reads back to no source file."
+    },
+    {
+      "evidence": "named-dependency",
+      "rule": "confidence.37",
+      "class": "possible",
+      "languages": ["ts"],
+      "codes": ["DS1701"],
+      "description": "A dependency that no import names, and that a tool's configuration beside its manifest or an import in the text of a string does."
     }
   ]
 }

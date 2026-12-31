@@ -437,7 +437,7 @@ function artifactNodes(
   }
   const configuration = [...input.run.matrix.configurations].sort(bytewise)[0];
   const files = neverBuilt(input);
-  const { declared, ran, needed, heldBy, unbuilt } = input.dependencies;
+  const { declared, ran, needed, mentioned, heldBy, unbuilt } = input.dependencies;
   if (configuration === undefined || (files.length === 0 && declared.length === 0)) {
     return { byKey, byRef, rooted, reasons, required };
   }
@@ -480,6 +480,7 @@ function artifactNodes(
     const { path, line, column, endLine } = dependency.position;
     const caps = [
       ...(unbuilt.has(path) ? ["configurations-not-built"] : []),
+      ...(mentioned.has(key) ? ["named-dependency"] : []),
       ...(holders?.some((id) => published.has(id)) === true ? ["published-holder"] : []),
     ];
     const at = add(

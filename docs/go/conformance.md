@@ -4,7 +4,7 @@ This page states what deadset-go implements, what it declines, where it runs and
 
 ## The contract version
 
-deadset-go implements deadset contract version 8.14.0, and writes and reads report schema version 11.0.0. Every report names both in its `contract_version` and `schema_version` members, beside the analyzer's own version. A consumer that requires a particular contract version reads it there rather than from the analyzer's version number. The two move independently.
+deadset-go implements deadset contract version 8.17.0, and writes and reads report schema version 11.0.0. Every report names both in its `contract_version` and `schema_version` members, beside the analyzer's own version. A consumer that requires a particular contract version reads it there rather than from the analyzer's version number. The two move independently.
 
 ## The corpus
 

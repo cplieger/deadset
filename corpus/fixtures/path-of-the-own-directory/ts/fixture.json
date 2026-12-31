@@ -1,0 +1,11 @@
+{
+  "symbols": {
+    "CleanFile": { "file": "target/src/jobs/clean.ts", "line": 1 },
+    "CleanRun": { "file": "target/src/jobs/clean.ts", "line": 2 },
+    "Sweep": { "file": "target/src/jobs/clean.ts", "line": 5 },
+    "IndexFile": { "file": "target/src/jobs/index.ts", "line": 1 },
+    "All": { "file": "target/src/jobs/index.ts", "line": 2 },
+    "StaleFile": { "file": "target/src/jobs/stale.ts", "line": 1 },
+    "StaleRun": { "file": "target/src/jobs/stale.ts", "line": 2 }
+  }
+}

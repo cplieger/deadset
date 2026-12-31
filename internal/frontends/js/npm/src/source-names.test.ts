@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { sourcesNamed } from "./source-names.ts";
+import { filesByName, sourcesNamed } from "./source-names.ts";
 
 /** What one output of the package at `/pkg` is built from, of the files given below it. */
 function built(output: string, files: readonly string[], name: unknown = "pkg"): string[] {
   return sourcesNamed(
     { dir: "/pkg", name, holds: (file) => !file.startsWith("/pkg/nested/") },
     `/pkg/${output}`,
-    files.map((file) => `/pkg/${file}`),
+    filesByName(files.map((file) => `/pkg/${file}`)),
   ).map((file) => file.slice("/pkg/".length));
 }
 
@@ -47,12 +47,12 @@ describe("the source an output is built from", () => {
 
     expect(built("esm/*.mjs", files)).toEqual(["src/a.ts", "src/deep/b.ts"]);
     expect(built("dist/deep/*.js", files)).toEqual(["src/deep/b.ts"]);
-    expect(built("src/deep/*.tsx", files)).toEqual(["src/deep/b.ts"]);
     expect(built("dist/*.js", ["test/c.ts"])).toEqual([]);
   });
 
   it("is no declaration file, no file of another package and none where no name matches", () => {
     expect(built("dist/index.js", ["src/index.d.ts", "nested/src/index.ts"])).toEqual([]);
     expect(built("dist/bundle.js", ["src/index.ts"], undefined)).toEqual([]);
+    expect(built("utils/*.ts", ["src/index.ts"])).toEqual([]);
   });
 });

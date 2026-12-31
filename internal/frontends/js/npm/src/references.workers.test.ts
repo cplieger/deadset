@@ -302,7 +302,12 @@ describe("a thread Node's Worker starts", () => {
             "",
           ].join("\n"),
         }),
-      ).toEqual(["a src/pool/joined.ts", "b src/pool/resolved.ts", "c src/pool/meta.ts"]);
+      ).toEqual([
+        "a src/pool/joined.ts",
+        "b src/pool/resolved.ts",
+        "c src/pool/meta.ts",
+        "e src/pool/web.ts",
+      ]);
     },
     LOAD_TIMEOUT,
   );

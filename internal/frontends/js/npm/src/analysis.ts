@@ -26,7 +26,7 @@ import { readSources, type SourceFacts } from "./entries/sources.ts";
 import { readWorkflows, type Workflows } from "./entries/workflow-steps.ts";
 import { generatedFilesOf, type GeneratedFact } from "./exemptions/generated-file.ts";
 import { inOperandNames } from "./findings/in-operands.ts";
-import { sourceFilesOf } from "./source-files.ts";
+import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { DETECTORS, detection } from "./exemptions/detectors.ts";
 import { exemptionsOf, settle, type Detectors, type Exemption } from "./exemptions/lifecycle.ts";
 import { heldByInclusion, sourcePaths, sourceTree } from "./file-facts.ts";
@@ -47,7 +47,7 @@ import {
   relativePath,
   resolvePath,
 } from "./paths.ts";
-import { isComponentFile } from "./position.ts";
+import { isComponentFile, type Position } from "./position.ts";
 import type { TypeErrorSkip } from "./type-errors.ts";
 import { skippedUnits, type SkippedUnit } from "./type-errors.ts";
 import { references, type Reference } from "./references.ts";
@@ -113,9 +113,25 @@ interface OpenedProject {
   readonly read: () => ProjectRead;
 }
 
+/**
+ * What the files only a dropped configuration or no configuration at all holds use; the run
+ * reports nothing about them.
+ */
+interface UnjudgedUses {
+  /** Their references to declarations the run judges, each held by no declaration. */
+  readonly references: readonly Reference[];
+  readonly testFiles: readonly string[];
+  readonly imports: ReadonlyMap<string, readonly string[]>;
+  readonly needs: ReturnType<typeof projectNeeds>;
+  readonly inOperands: readonly string[];
+  /** The files a path one of them writes names. */
+  readonly addressed: readonly string[];
+}
+
 /** What reading a loaded run's projects answered. */
 interface ProjectsRead<Answer> {
   readonly answers: readonly Answer[];
+  readonly unjudged: readonly UnjudgedUses[];
   /** Every reference a consumer makes to a declaration of the target, each once. */
   readonly references: readonly Reference[];
   /** The test files below the target root no project the run reads holds, parsed. */
@@ -135,6 +151,11 @@ function readProjects<Answer>(
   scope: Scope,
   config: PartialConfig,
   stage: <Brand>(project: ProjectView<Brand>, opened: OpenedProject) => Answer,
+  uses: <Brand>(
+    project: ProjectView<Brand>,
+    read: Pick<ProjectRead, "held" | "sources" | "formedForNode">,
+    judges: (path: string) => boolean,
+  ) => UnjudgedUses,
 ): LoadedRun<ProjectsRead<Answer>> {
   const targetRoot = scope.target.path;
   const absoluteRoot = resolvePath(host.workingDirectory(), targetRoot);
@@ -154,19 +175,30 @@ function readProjects<Answer>(
       runFiles,
     };
     const heldFiles = new Set<string>();
+    const entryPatterns = config.ts.entry_files.map(globExpression);
+    const sourcesOf = (files: SourceFiles): SourceFacts =>
+      readSources({
+        host,
+        targetRoot,
+        files,
+        parse,
+        testFiles: config.ts.test_files,
+        named: new Set([
+          ...[...files.byPath].flatMap(([path, file]) =>
+            entryPatterns.some((pattern) => pattern.test(path)) ? [file.fileName] : [],
+          ),
+          ...[...packages.manifest.entries, ...packages.entries].flatMap((entry) =>
+            entry.role === "script" ? [] : files.named(entry.path).map((file) => file.fileName),
+          ),
+        ]),
+        conventions,
+        workflows,
+      });
     const answers = classified.analyzed.map(({ plan: planned, project, skips, referenceOnly }) => {
       const read = (): ProjectRead => {
         const held = inventory(project, host, targetRoot);
         const own = sourceFilesOf(project, targetRoot);
-        const sources = readSources({
-          host,
-          targetRoot,
-          files: own,
-          parse,
-          testFiles: config.ts.test_files,
-          conventions,
-          workflows,
-        });
+        const sources = sourcesOf(own);
         const rooted = rootSet(project, held, targetRoot, { ...options, sources, skips });
         const generated = generatedFilesOf(own, sources.generated);
         return {
@@ -190,6 +222,18 @@ function readProjects<Answer>(
       }
       return stage(project, { configuration: planned.id, read });
     });
+    const judged = new Set(heldFiles);
+    const unjudged = classified.unjudged.map(({ plan: planned, project }) => {
+      for (const file of project.ownSourceFiles()) {
+        heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
+      }
+      const read = {
+        held: inventory(project, host, targetRoot),
+        sources: sourcesOf(sourceFilesOf(project, targetRoot)),
+        formedForNode: formedForNode(planned),
+      };
+      return uses(project, read, (path) => judged.has(path));
+    });
     const consumed = new Map<string, Reference>();
     for (const { project, consumer } of classified.consumed) {
       const side = { id: consumer.id, root: consumer.path };
@@ -208,6 +252,7 @@ function readProjects<Answer>(
     );
     return {
       answers,
+      unjudged,
       references: [...consumed.values()],
       outsideTests,
       workflows,
@@ -268,6 +313,7 @@ interface SweptProject<Extra> {
   readonly filledOutside: readonly string[];
   /** What only a bundler's retry of an import Node leaves unresolved names (program.38). */
   readonly possiblyLoaded: readonly string[];
+  readonly addressed: readonly string[];
   readonly typeErrorSkips: readonly TypeErrorSkip[];
   readonly skipped: readonly SkippedUnit[];
   /** The component files the project holds of its own, by path below the target root. */
@@ -284,6 +330,7 @@ interface ReadProject<Extra> {
   readonly projectRead: ProjectRead;
   readonly references: readonly Reference[];
   readonly possiblyLoaded: readonly string[];
+  readonly addressed: readonly string[];
   readonly testFiles: readonly string[];
   readonly evidence: readonly Exemption[];
   readonly componentFiles: readonly string[];
@@ -308,6 +355,8 @@ interface ReadRun<Extra> {
   readonly consumers: readonly LoadedConsumer[];
   /** Whether the scope declares a consumer, loaded or not. */
   readonly declaresConsumers: boolean;
+  /** What the files of the dropped configurations the compiler opened, and the loose ones, use. */
+  readonly unjudged: readonly UnjudgedUses[];
   /** The derived configurations the run dropped. */
   readonly notBuilt: readonly NotBuilt[];
   /** Per configuration whose component files the run cannot read, the reason. */
@@ -375,6 +424,34 @@ function testEvidence(
   };
 }
 
+/** The specifiers each of a project's own files imports, by its path below the target root. */
+function importsOf<Brand>(
+  project: ProjectView<Brand>,
+  targetRoot: string,
+): ReadonlyMap<string, readonly string[]> {
+  const injected = project.program
+    .getSourceFileNames()
+    .some((name) => name.endsWith(`/node_modules/${GLOBALS_RUNNER}/globals.d.ts`));
+  return new Map(
+    project.ownSourceFiles().flatMap((file) => {
+      const path = relativePath(targetRoot, file.fileName);
+      if (path === undefined) {
+        return [];
+      }
+      const specifiers = file.imports.filter(isStringLiteralLikeNode).map((one) => one.text);
+      // A file calling the globals a program declares is written for their runner.
+      return [
+        [
+          path,
+          injected && namesTestGlobals(project, file)
+            ? [...specifiers, GLOBALS_RUNNER]
+            : specifiers,
+        ],
+      ];
+    }),
+  );
+}
+
 /**
  * Reads every project of the run, its references and exemptions, and `extra`'s answer,
  * while the project's view is open, and merges the projects into one matrix in the run's
@@ -402,7 +479,7 @@ function readRun<Extra>(
   const directories = runDirectories(host, targetRoot, (fileName, text) =>
     engine.parseSourceFile(fileName, text),
   );
-  const read = readProjects<ReadProject<Extra>>(engine, host, scope, config, (project, opened) => {
+  const stage = <Brand>(project: ProjectView<Brand>, opened: OpenedProject): ReadProject<Extra> => {
     const projectRead = opened.read();
     const testFile = targetTestFile(projectRead.sources.testFiles);
     const resolved = references(project, projectRead.held, targetRoot, {
@@ -413,36 +490,17 @@ function readRun<Extra>(
     const testFiles = testFilePaths(project, targetRoot, testFile);
     const evidence = detect({ project, held: projectRead.held, generated: projectRead.generated });
     const components = project.ownSourceFiles().filter(isComponentFile);
-    const injected = project.program
-      .getSourceFileNames()
-      .some((name) => name.endsWith(`/node_modules/${GLOBALS_RUNNER}/globals.d.ts`));
     const pathOf = (file: (typeof components)[number]): string =>
       relativePath(targetRoot, file.fileName) ?? file.fileName;
     return {
       projectRead,
       references: resolved.references,
       possiblyLoaded: resolved.possiblyLoaded,
+      addressed: resolved.addressed,
       testFiles,
       evidence,
       componentFiles: components.map(pathOf),
-      imports: new Map(
-        project.ownSourceFiles().flatMap((file) => {
-          const path = relativePath(targetRoot, file.fileName);
-          if (path === undefined) {
-            return [];
-          }
-          const specifiers = file.imports.filter(isStringLiteralLikeNode).map((one) => one.text);
-          // A file calling the globals a program declares is written for their runner.
-          return [
-            [
-              path,
-              injected && namesTestGlobals(project, file)
-                ? [...specifiers, GLOBALS_RUNNER]
-                : specifiers,
-            ],
-          ];
-        }),
-      ),
+      imports: importsOf(project, targetRoot),
       componentWarnings: components.flatMap((file) =>
         readComponent(file.originalText, extensionOf(file.fileName)).warnings.map((warning) => ({
           path: pathOf(file),
@@ -467,15 +525,55 @@ function readRun<Extra>(
         })),
       ),
     };
-  });
+  };
+  const uses = <Brand>(
+    project: ProjectView<Brand>,
+    { held, sources, formedForNode }: Pick<ProjectRead, "held" | "sources" | "formedForNode">,
+    judges: (path: string) => boolean,
+  ): UnjudgedUses => {
+    const testFile = targetTestFile(sources.testFiles);
+    const testFiles = testFilePaths(project, targetRoot, testFile);
+    const tests = new Set(testFiles);
+    const paths = new Map(held.symbols.map((symbol) => [symbol.id, symbol.position.path]));
+    // A file a built configuration holds too makes its references there.
+    const counts = (at: Position, to: string): boolean =>
+      !judges(at.path) && judges(paths.get(to) ?? to.replace(/:1:1$/u, ""));
+    const made = references(project, held, targetRoot, { testFile, directories, formedForNode });
+    return {
+      references: [
+        ...made.references
+          .filter((one) => counts(one.position, one.to))
+          .map((one): Reference => ({ ...one, unheld: true })),
+        ...detect({ project, held, generated: new Map() })
+          .filter((one) => one.open === undefined && counts(one.site, one.id))
+          .map((one): Reference => ({
+            from: `${one.site.path}#`,
+            to: one.id,
+            position: one.site,
+            use: "read",
+            resolution: "syntax",
+            test: tests.has(one.site.path),
+            unheld: true,
+          })),
+      ],
+      testFiles,
+      imports: importsOf(project, targetRoot),
+      needs: needsOf(engine, host, targetRoot, project, held, sources),
+      inOperands: inOperandNames(project, targetRoot, testFiles),
+      addressed: made.addressed,
+    };
+  };
+  const read = readProjects<ReadProject<Extra>>(engine, host, scope, config, stage, uses);
+  const unjudgedUses = read.result.unjudged;
   const outsidePaths = read.result.outsideTests.map((one) => one.path);
   const withOutside = read.result.answers.map((one) => ({
     ...one,
     references: [
       ...one.references,
       ...outsideTestReferences(read.result.outsideTests, one.projectRead.held, targetRoot),
+      ...unjudgedUses.flatMap((one) => one.references),
     ],
-    testFiles: [...one.testFiles, ...outsidePaths],
+    testFiles: [...one.testFiles, ...outsidePaths, ...unjudgedUses.flatMap((one) => one.testFiles)],
   }));
   // Test-support code is code only test code imports in any configuration of the run: a
   // configuration that holds no test file says nothing about what the tests import.
@@ -489,7 +587,7 @@ function readRun<Extra>(
       ),
     ),
     withOutside.flatMap((one) => one.testFiles),
-    testEvidence(host, targetRoot, withOutside),
+    testEvidence(host, targetRoot, [...withOutside, ...unjudgedUses]),
   );
   // A member a decode fills or a copy carries is written: a value decoded and sent again
   // carries it on.
@@ -556,6 +654,7 @@ function readRun<Extra>(
       ],
       filledOutside: one.decoded.filled,
       possiblyLoaded: one.possiblyLoaded,
+      addressed: one.addressed,
       typeErrorSkips: projectRead.typeErrorSkips,
       unmappedEntries: projectRead.rooted.unmappedEntries,
       heldScripts: projectRead.rooted.heldScripts,
@@ -590,6 +689,7 @@ function readRun<Extra>(
     projects,
     consumers: read.plan.discovery.consumers,
     declaresConsumers: scope.consumers.length > 0,
+    unjudged: unjudgedUses,
     notBuilt: read.classified.notBuilt,
     componentsUnread: read.plan.workspace?.componentsUnread ?? [],
     unfound: read.classified.unfound,
@@ -669,6 +769,19 @@ function productionFiles<Brand>(
   );
 }
 
+/** What one project needs from outside the target. */
+function needsOf<Brand>(
+  engine: Engine,
+  host: Host,
+  targetRoot: string,
+  project: ProjectView<Brand>,
+  held: Inventory,
+  { configuration, workflows }: SourceFacts,
+): ReturnType<typeof projectNeeds> {
+  const parse = (fileName: string, text: string) => engine.parseSourceFile(fileName, text);
+  return projectNeeds(project, held, host, targetRoot, parse, configuration, workflows);
+}
+
 /** Reads a run's projects with every per-project fact an emitter reads. */
 export function readEmitterRun(
   engine: Engine,
@@ -691,15 +804,7 @@ export function readEmitterRun(
       return {
         deprecated: deprecatedDeclarations(project, read.held),
         accessors: accessorsOf(project, read.held),
-        needs: projectNeeds(
-          project,
-          read.held,
-          host,
-          targetRoot,
-          (fileName, text) => engine.parseSourceFile(fileName, text),
-          read.sources.configuration,
-          read.sources.workflows,
-        ),
+        needs: needsOf(engine, host, targetRoot, project, read.held, read.sources),
         implementations: implementations(project, read.held),
         heldByInclusion: heldByInclusion(project, targetRoot),
         generated: read.generated,
@@ -839,7 +944,11 @@ function emitterInputOver(
       host,
       targetRoot,
       read.workflows,
-      [...projects.map((one) => one.extra.needs), configurationNeeds(read.conventionUses)],
+      [
+        ...projects.map((one) => one.extra.needs),
+        ...read.unjudged.map((one) => one.needs),
+        configurationNeeds(read.conventionUses),
+      ],
       members.read,
       members.unbuilt,
       read.nestedDirs,
@@ -849,7 +958,10 @@ function emitterInputOver(
       tree: sourceTree(host, targetRoot),
       heldByInclusion: new Set(projects.flatMap((one) => one.extra.heldByInclusion)),
       generated: new Set(projects.flatMap((one) => [...one.extra.generated.keys()])),
-      inOperands: new Set(projects.flatMap((one) => one.extra.inOperands)),
+      inOperands: new Set([
+        ...projects.flatMap((one) => one.extra.inOperands),
+        ...read.unjudged.flatMap((one) => one.inOperands),
+      ]),
       unseenLoads: projects.flatMap((one) => one.extra.unseenLoads),
       unsourced: unsourcedFiles(host, targetRoot, read),
       unwrittenRuns: new Set(
@@ -871,6 +983,7 @@ function emitterInputOver(
       encapsulated: readManifest(host, targetRoot).declaresExports,
       filledOutside: new Set(projects.flatMap((one) => one.filledOutside)),
       possiblyLoaded: new Set(projects.flatMap((one) => one.possiblyLoaded)),
+      addressed: new Set([...projects, ...read.unjudged].flatMap((one) => one.addressed)),
       carriers: {
         named: new Map(
           [

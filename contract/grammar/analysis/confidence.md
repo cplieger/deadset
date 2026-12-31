@@ -1,6 +1,6 @@
 # Confidence
 
-Rules `confidence.1` to `confidence.36` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
+Rules `confidence.1` to `confidence.37` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
 
 ## The reachability class
 
@@ -101,3 +101,7 @@ Rules `confidence.1` to `confidence.36` of [the analysis](../analysis.md). A rul
 ## A package whose entry has no source
 
 **confidence.36** A finding that a file is never imported, `DS1602`, about a file of a package that carries an `unmapped-entry` note, which `notes.4` defines, has the reachability class `possible`, because the entry may be built from that file and nothing the analysis reads says from which. A file belongs to the package of the nearest `package.json` at or above it. The package's other findings keep their class but where the component cap lowers them, so what only such a file reaches falls to `possible` with it.
+
+## A dependency that only a text names
+
+**confidence.37** A finding that a dependency is unused, `DS1701`, about a dependency whose name or command the text of a tool's configuration beside its manifest holds has the reachability class `possible`, because the tool may load the package the text names and nothing the analysis reads says whether it reads the text. That text is each member of the manifest that neither describes the package nor lists what it installs, the member's name included, as a tool's member is often named by its package, and each JSON or YAML document of at most 100,000 characters whose name starts with a dot or that is in a directory beside the manifest whose name does, `.git`, `.github`, `.idea` and `.vscode` aside, with the name of a document beside the manifest, less its dot and what follows the tool's name, `husky` for `.huskyrc.json`. A dependency such a one names as a peer has the class too, and so has one that a declared tool may load without being told its name: for `eslint` each `eslint-import-resolver-` package, for `jest` each `jest-environment-` package, for `karma` each `karma-` package, for `size-limit` each package of the `@size-limit` scope and for `vitest` `@vitest/coverage-v8`. The class applies as well to a dependency that no import names and that the text of a source file imports or requires all the same, in a string or a comment, alone or before a path below the package, because code that writes or evaluates such a text needs the package. It is the declaration an import written there would need, the one of the nearest manifest at or above the file. A member a convention row reads is a use, as `conventions.md` states.

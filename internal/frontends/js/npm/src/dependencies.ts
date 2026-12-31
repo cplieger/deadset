@@ -22,6 +22,7 @@ import {
   isShorthandPropertyAssignment,
   isStringLiteral,
   isNoSubstitutionTemplateLiteral,
+  isTemplateExpression,
   SyntaxKind,
   type Identifier,
   type Node,
@@ -55,6 +56,7 @@ import type { SpanPosition } from "./position.ts";
 import { inWithBody } from "./namespace-objects.ts";
 import type { Handle, ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
+import { configurationChain, loadsUnnamed, moduleKeys, toolTexts } from "./tool-configuration.ts";
 import { manifestCommands, nodemonTexts } from "./roots/manifest.ts";
 import { writtenName } from "./platform-calls.ts";
 import { callsPlatform } from "./platform-symbols.ts";
@@ -134,6 +136,8 @@ export interface ProjectNeeds {
    * which every manifest's dependency of that name serves.
    */
   readonly at: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
+  /** Per absolute path of a file, each declared dependency its text imports, a string's text too. */
+  readonly written?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** The run's dependency evidence. */
@@ -150,6 +154,13 @@ export interface Dependencies {
    * or a workflow step of the target, runs, each by {@link declarationKey}.
    */
   readonly ran: ReadonlySet<string>;
+  /**
+   * The declared dependencies, by {@link declarationKey}, that the text of a tool's
+   * configuration beside their manifest names, by name or by command, or that a declared tool
+   * loads unnamed ({@link loadsUnnamed}), and what such a one brings along: nothing says
+   * whether the tool does, so one nothing needs is `possible`.
+   */
+  readonly mentioned: ReadonlySet<string>;
   /**
    * The manifests, by their path below the target root, whose directory holds source only
    * in configurations the run could not build, so a dependency they declare that nothing
@@ -339,8 +350,8 @@ function bindingsOf(node: Node | undefined): readonly Texted[] {
  * One local walk and one batched resolution per file: a use of an import binding is
  * an identifier resolving to the binding's own symbol, so a local declaration that
  * shadows the name is not one. A string of a configuration file, as the entry sources
- * read them in `configuration`, uses each dependency the manifest beside the file
- * declares that it spells.
+ * read them in `configuration`, uses each dependency the manifest beside the file, or
+ * one above it, declares that it spells.
  */
 export function projectNeeds<Brand>(
   project: ProjectView<Brand>,
@@ -358,12 +369,30 @@ export function projectNeeds<Brand>(
       programPackages.add(named);
     }
   }
+  const root = resolvePath(host.workingDirectory(), targetRoot);
+  const above = new Map<string, readonly string[]>();
+  /** The dependencies the manifests in a directory and above it, up to the target root, declare. */
+  const declaredFrom = (dir: string): readonly string[] => {
+    let names = above.get(dir);
+    if (names === undefined) {
+      names = [...new Set(ancestors(dir, root).flatMap((one) => declaredBeside(host, one)))];
+      above.set(dir, names);
+    }
+    return names;
+  };
+  const configDir = dirnamePath(project.configFile);
+  const aliased = typeAliasesFrom(host, configDir, root).filter(
+    ([, name]) => !declaredFrom(configDir).includes(name),
+  );
   const options = project.program.getCompilerOptions() as Readonly<Record<string, unknown>>;
   const packages = configurationPackages(host, project.configFile, options, programPackages, parse);
   const automatic = automaticTypes(host, project.configFile, options, parse);
   const uses = new Map<string, Set<string>>();
   const at = new Map<string, Map<string, Set<string>>>();
-  const use = (owners: readonly string[], named: Iterable<string>, path: string): void => {
+  const use = (owners: readonly string[], packages: Iterable<string>, path: string): void => {
+    const named = new Set(packages);
+    // No import spells a type package, and the path of its files may spell the installed name.
+    aliased.filter(([, name]) => named.has(name)).forEach(([alias]) => named.add(alias));
     for (const one of named) {
       const inFile = at.get(path) ?? new Map<string, Set<string>>();
       at.set(path, inFile);
@@ -382,33 +411,39 @@ export function projectNeeds<Brand>(
   };
   use([PROJECT_OWNER], packages, project.configFile);
 
+  const written = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
+    const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
+    written.set(
+      file.fileName,
+      new Set(importedNames(file.text).filter((one) => declared.has(one))),
+    );
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
     fileNeeds(project, held, file, { programPackages, automatic }, inFile);
+    for (const { node, head } of computedLoads(file)) {
+      inFile(
+        ownersOf(file, held, node),
+        [...declared].filter((name) => name.startsWith(head)),
+      );
+    }
   }
 
-  const beside = new Map<string, readonly string[]>();
-  const declaredAt = (path: string): readonly string[] => {
-    const dir = dirnamePath(path);
-    let names = beside.get(dir);
-    if (names === undefined) {
-      names = declaredBeside(host, dir);
-      beside.set(dir, names);
-    }
-    return names;
-  };
   const files = sourceFilesOf(project, targetRoot);
-  for (const { file, manifestDir } of configuration.modules) {
-    const names = declaredAt(joinPath(manifestDir, MANIFEST));
+  for (const { file, manifestDir } of configurationChain(files, configuration.modules)) {
+    const names = declaredFrom(manifestDir);
+    const manifest = joinPath(manifestDir, MANIFEST);
+    for (const { node, text } of moduleKeys(file)) {
+      use(ownersOf(file, held, node), names.includes(text) ? [text] : [], manifest);
+    }
     for (const { node, text } of moduleStrings(file)) {
-      use(ownersOf(file, held, node), dependenciesNamed(text, names), file.fileName);
+      use(ownersOf(file, held, node), dependenciesNamed(text, names), manifest);
     }
   }
   for (const { strings, manifestDirs } of configuration.documents) {
     for (const manifestDir of manifestDirs) {
-      const names = declaredAt(joinPath(manifestDir, MANIFEST));
+      const names = declaredFrom(manifestDir);
       for (const text of strings) {
         use([PROJECT_OWNER], dependenciesNamed(text, names), joinPath(manifestDir, MANIFEST));
       }
@@ -423,13 +458,49 @@ export function projectNeeds<Brand>(
   );
   for (const { file, manifestDirs } of [...configuration.outside, ...ranFiles]) {
     for (const manifestDir of manifestDirs) {
-      const names = declaredAt(joinPath(manifestDir, MANIFEST));
+      const names = declaredFrom(manifestDir);
       for (const { text } of moduleStrings(file)) {
         use([PROJECT_OWNER], dependenciesNamed(text, names), joinPath(manifestDir, MANIFEST));
       }
+      for (const { text } of moduleKeys(file)) {
+        use([PROJECT_OWNER], names.includes(text) ? [text] : [], joinPath(manifestDir, MANIFEST));
+      }
     }
   }
-  return { uses, at };
+  return { uses, at, written };
+}
+
+/**
+ * Each type package the manifests in a directory and above it, up to `root`, declare under a
+ * name of their own, with the package it installs:
+ * https://docs.npmjs.com/cli/v11/using-npm/package-spec#aliases
+ */
+function typeAliasesFrom(
+  host: Host,
+  dir: string,
+  root: string,
+): readonly (readonly [alias: string, name: string])[] {
+  return ancestors(dir, root).flatMap((one) => {
+    const manifest = readDocument(host, joinPath(one, MANIFEST))?.value;
+    return SECTIONS.flatMap(([member]) => {
+      const section = isRecord(manifest) ? manifest[member] : undefined;
+      return Object.entries(isRecord(section) ? section : {}).flatMap(([alias, wanted]) =>
+        typeof wanted === "string" && wanted.startsWith(`npm:${TYPES_SCOPE}`)
+          ? [[alias, wanted.slice("npm:".length).replace(/(?<=.)@[^@/]*$/u, "")] as const]
+          : [],
+      );
+    });
+  });
+}
+
+/**
+ * Each package a text imports or requires, in a string or a comment too: code that a file
+ * writes or evaluates needs the package though no import of the file names it.
+ */
+function importedNames(text: string): readonly string[] {
+  const imported =
+    /\b(?:from|import|require)\s*\(?\s*\\?["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
+  return [...text.matchAll(imported)].flatMap(([, name]) => name ?? []);
 }
 
 /**
@@ -802,6 +873,34 @@ function runtimeLoads(file: SourceFile): readonly RuntimeLoad[] {
   return found;
 }
 
+/**
+ * The loads of one file whose specifier is a template that begins with literal text, a package
+ * name's beginning, such as `eslint-${version}`: any package so named may be the one it loads.
+ */
+function computedLoads(
+  file: SourceFile,
+): readonly { readonly node: Node; readonly head: string }[] {
+  const found: { node: Node; head: string }[] = [];
+  const visit = (node: Node): void => {
+    if (isCallExpression(node)) {
+      const [argument] = node.arguments;
+      const callee = parenthesesRemoved(node.expression);
+      const loads =
+        callee.kind === SyntaxKind.ImportKeyword ||
+        (isIdentifier(callee) && callee.text === "require");
+      if (loads && argument !== undefined && isTemplateExpression(argument)) {
+        const head = argument.head.text;
+        if (head !== "" && !/^[./#]/u.test(head) && !head.includes(":")) {
+          found.push({ node: argument, head });
+        }
+      }
+    }
+    node.forEachChild(visit);
+  };
+  visit(file);
+  return found;
+}
+
 /** The offset just past the JSON value that starts at `at` in text the parser has accepted. */
 function valueEnd(text: string, at: number): number {
   const first = text.charAt(at);
@@ -995,17 +1094,16 @@ function addNeededPeers(
   );
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const below = manifestDir(next);
-    for (const peer of peers.get(declarationKey(next)) ?? []) {
-      for (const dependency of declared) {
-        const key = declarationKey(dependency);
-        if (
-          dependency.name === peer &&
-          !needed.has(key) &&
-          (below === manifestDir(dependency) || isInside(below, manifestDir(dependency)))
-        ) {
-          needed.add(key);
-          pending.push(dependency);
-        }
+    const named = new Set(peers.get(declarationKey(next)));
+    for (const dependency of declared) {
+      const key = declarationKey(dependency);
+      if (
+        !needed.has(key) &&
+        named.has(dependency.name) &&
+        (below === manifestDir(dependency) || isInside(below, manifestDir(dependency)))
+      ) {
+        needed.add(key);
+        pending.push(dependency);
       }
     }
   }
@@ -1047,21 +1145,31 @@ export function dependenciesOf(
   const workflow = workflowUses(workflows);
   const declared: DeclaredDependency[] = [];
   const ran = new Set<string>();
+  const mentioned = new Set<string>();
   const peers = new Map<string, readonly string[]>();
   const uninstalledHere = new Set(nested);
-  for (const [dir, path] of manifests) {
+  const packages = [...manifests].flatMap(([dir, path]) => {
     const read = readDocument(host, joinPath(dir, MANIFEST));
     if (read === undefined || !isRecord(read.value)) {
-      continue;
+      return [];
     }
-    const own = manifestUses(host, dir, read.value);
+    const dependencies = declaredIn(read.text, read.value, path, scopeOf(path));
+    const told = toolTexts(host, dir, read.value).join("\n");
+    return [{ dir, dependencies, own: manifestUses(host, dir, read.value), told }];
+  });
+  for (const { dir, dependencies, own, told } of packages) {
     const held = `${own.held}\n${workflow.held}`;
-    for (const dependency of declaredIn(read.text, read.value, path, scopeOf(path))) {
+    // A package manager puts the commands of the packages above on the path of a script.
+    const below = packages.filter((one) => relativePath(dir, one.dir) !== undefined);
+    for (const dependency of dependencies) {
       const found = installedOf(host, dir, dependency.name);
       if (found === undefined && uninstalledHere.has(dir)) {
         continue;
       }
       declared.push(dependency);
+      if (heldNames(told, [dependency.name, ...(found?.commands ?? [])]).size > 0) {
+        mentioned.add(declarationKey(dependency));
+      }
       if (
         own.preloads.has(dependency.name) ||
         workflow.preloads.has(dependency.name) ||
@@ -1074,7 +1182,13 @@ export function dependenciesOf(
       }
       peers.set(declarationKey(dependency), found.peers);
       const runs = (command: string): boolean =>
-        own.words.has(command) || workflow.words.has(command);
+        own.words.has(command) ||
+        workflow.words.has(command) ||
+        below.some(
+          (one) =>
+            one.own.words.has(command) &&
+            !one.dependencies.some(({ name }) => name === dependency.name),
+        );
       if (found.commands.some(runs) || heldNames(held, found.commands).size > 0) {
         ran.add(declarationKey(dependency));
       }
@@ -1118,6 +1232,29 @@ export function dependenciesOf(
   }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
+  for (const { written } of perProject) {
+    for (const [path, names] of written ?? []) {
+      for (const one of names) {
+        for (const dependency of nearestDeclaring(
+          byName.get(one) ?? [],
+          relativePath(root, path),
+        )) {
+          const key = declarationKey(dependency);
+          if (!needed.has(key)) {
+            mentioned.add(key);
+          }
+        }
+      }
+    }
+  }
+  for (const tool of declared) {
+    for (const dependency of declared) {
+      if (loadsUnnamed(tool.name, dependency.name)) {
+        mentioned.add(declarationKey(dependency));
+      }
+    }
+  }
+  addNeededPeers(declared, peers, mentioned, new Set());
   const heldBy = new Map<string, readonly string[]>();
   for (const [key, held] of holders) {
     if (!live.has(key) && !ran.has(key)) {
@@ -1150,5 +1287,5 @@ export function dependenciesOf(
       fileLastUses.set(path, [...(fileLastUses.get(path) ?? []), one]);
     }
   }
-  return { declared, needed, ran, unbuilt, heldBy, lastUses, fileLastUses };
+  return { declared, needed, ran, mentioned, unbuilt, heldBy, lastUses, fileLastUses };
 }
