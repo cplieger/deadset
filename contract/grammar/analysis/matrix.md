@@ -1,6 +1,6 @@
 # The build matrix
 
-Rules `matrix.1` to `matrix.6` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
+Rules `matrix.1` to `matrix.7` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
 
 ## The derived Go matrix
 
@@ -17,3 +17,7 @@ Rules `matrix.1` to `matrix.6` of [the analysis](../analysis.md). A rule is cite
 **matrix.5** Nor is a symbol reported that a configuration compiles a reference to from a declaration that is not reported, because deleting it would break that configuration's build, and neither is any declaration a reference from one so kept names, until no declaration joins. In the run that counts no test reference, a reference a test file makes does not count for this.
 
 **matrix.6** A finding about a part of a declaration, a parameter, a receiver, a result, a statement, a case or a store, is reported only where every configuration that compiles the part's file reports it, under the same code and at the same position: a configuration that compiles the file and reports nothing there keeps the part.
+
+## A TypeScript configuration that repeats another
+
+**matrix.7** A TypeScript configuration the run derives is not read where the run analyzes another derived one that lists every file it lists, under the same options and the same project references, the options aside that say what the compiler writes and where or that only add errors about unused code. The other compiles each of its files in the same way, so nothing it holds would change a finding. Of two that list the same files one is read. The report names the configurations that were read, and a finding only those. A configuration the configuration document or a scope declares is always read.
