@@ -369,12 +369,30 @@ export function projectNeeds<Brand>(
       programPackages.add(named);
     }
   }
+  const root = resolvePath(host.workingDirectory(), targetRoot);
+  const above = new Map<string, readonly string[]>();
+  /** The dependencies the manifests in a directory and above it, up to the target root, declare. */
+  const declaredFrom = (dir: string): readonly string[] => {
+    let names = above.get(dir);
+    if (names === undefined) {
+      names = [...new Set(ancestors(dir, root).flatMap((one) => declaredBeside(host, one)))];
+      above.set(dir, names);
+    }
+    return names;
+  };
+  const configDir = dirnamePath(project.configFile);
+  const aliased = aliasesFrom(host, configDir, root).filter(
+    ([, name]) => !declaredFrom(configDir).includes(name),
+  );
   const options = project.program.getCompilerOptions() as Readonly<Record<string, unknown>>;
   const packages = configurationPackages(host, project.configFile, options, programPackages, parse);
   const automatic = automaticTypes(host, project.configFile, options, parse);
   const uses = new Map<string, Set<string>>();
   const at = new Map<string, Map<string, Set<string>>>();
-  const use = (owners: readonly string[], named: Iterable<string>, path: string): void => {
+  const use = (owners: readonly string[], packages: Iterable<string>, path: string): void => {
+    const named = new Set(packages);
+    // The path of an installed file spells the package, not the name the manifest gives it.
+    aliased.filter(([, name]) => named.has(name)).forEach(([alias]) => named.add(alias));
     for (const one of named) {
       const inFile = at.get(path) ?? new Map<string, Set<string>>();
       at.set(path, inFile);
@@ -393,17 +411,6 @@ export function projectNeeds<Brand>(
   };
   use([PROJECT_OWNER], packages, project.configFile);
 
-  const root = resolvePath(host.workingDirectory(), targetRoot);
-  const above = new Map<string, readonly string[]>();
-  /** The dependencies the manifests in a directory and above it, up to the target root, declare. */
-  const declaredFrom = (dir: string): readonly string[] => {
-    let names = above.get(dir);
-    if (names === undefined) {
-      names = [...new Set(ancestors(dir, root).flatMap((one) => declaredBeside(host, one)))];
-      above.set(dir, names);
-    }
-    return names;
-  };
   const quoted = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
     const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
@@ -460,13 +467,39 @@ export function projectNeeds<Brand>(
 }
 
 /**
+ * Each dependency the manifests in a directory and above it, up to `root`, declare under a name
+ * of their own, with the package it installs, by which the path of its files may name it:
+ * https://docs.npmjs.com/cli/v11/using-npm/package-spec#aliases
+ */
+function aliasesFrom(
+  host: Host,
+  dir: string,
+  root: string,
+): readonly (readonly [alias: string, name: string])[] {
+  return ancestors(dir, root).flatMap((one) => {
+    const manifest = readDocument(host, joinPath(one, MANIFEST))?.value;
+    return SECTIONS.flatMap(([member]) => {
+      const section = isRecord(manifest) ? manifest[member] : undefined;
+      return Object.entries(isRecord(section) ? section : {}).flatMap(([alias, wanted]) =>
+        typeof wanted === "string" && wanted.startsWith("npm:")
+          ? [[alias, wanted.slice("npm:".length).replace(/(?<=.)@[^@/]*$/u, "")] as const]
+          : [],
+      );
+    });
+  });
+}
+
+/**
  * Each package name a text holds in quotation marks, alone or before a path below the package:
  * text that is evaluated or written into a file, and a load by a name the code computes, need
- * the package though no import names it.
+ * the package though no import names it. A name that is a plain word, as `ws` is, counts only
+ * where the text imports it.
  */
 function quotedNames(text: string): readonly string[] {
-  return [...text.matchAll(/["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu)].map(
-    ([, name]) => name ?? "",
+  const quoted =
+    /(\b(?:from|import|require)\s*\(?\s*\\?)?["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
+  return [...text.matchAll(quoted)].flatMap(([, imports, name]) =>
+    name !== undefined && (imports !== undefined || /[@/-]/u.test(name)) ? [name] : [],
   );
 }
 

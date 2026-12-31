@@ -142,6 +142,32 @@ describe("what one project's files need", () => {
   );
 
   it(
+    "holds the type package of an import installed under a name of the manifest's own, wherever the link to it leads",
+    () => {
+      const store = "node_modules/.store/node_modules/@types/real";
+      const needs = projectNeedsOf(
+        {
+          "package.json": JSON.stringify({
+            devDependencies: {
+              renamed: "npm:real@1.0.0",
+              "@types/renamed": "npm:@types/real@1.2.3",
+            },
+          }),
+          "node_modules/renamed/package.json": JSON.stringify({ name: "real", main: "index.js" }),
+          "node_modules/renamed/index.js": "module.exports = 1;\n",
+          [`${store}/package.json`]: JSON.stringify({ name: "@types/real", types: "index.d.ts" }),
+          [`${store}/index.d.ts`]: "declare const one: number;\nexport default one;\n",
+          "src/main.ts": 'import one from "renamed";\nexport const two = one;\n',
+        },
+        { "node_modules/@types/renamed": store },
+      );
+
+      expect(needs.at).toEqual({ "src/main.ts": ["@types/real", "@types/renamed", "renamed"] });
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
     "holds no package for a relative import or a global augmentation",
     () => {
       const main = [

@@ -1,8 +1,9 @@
 /**
- * The command strings beside a target root's packages: a CI workflow's `run:` steps, the git
- * hooks, the hook managers' commands and scripts and the makefile's recipe lines, each with the
- * directory it runs in. A workflow or hook manager file is read by `text/yaml.ts`, and one it does not
- * read gives no command; each command is read by `commands/read.ts`.
+ * The command strings beside a target root's packages: the `run:` steps of a CI workflow and of
+ * the repository's own actions it uses, the git hooks, the hook managers' commands and scripts
+ * and the makefile's recipe lines, each with the directory it runs in. A workflow, action or hook
+ * manager file is read by `text/yaml.ts`, and one it does not read gives no command; each command
+ * is read by `commands/read.ts`.
  */
 
 import type { SourceFile } from "@typescript/native/ast";
@@ -184,6 +185,33 @@ function lefthookScripts(text: string, root: string): readonly CommandString[] {
   return found;
 }
 
+/** A step's `uses` of an action of the same repository, by the action's directory. */
+const LOCAL_ACTION = /\buses:\s*["']?\.\/([^\s"'#]+)/gu;
+
+/**
+ * The path of each file at `root` GitHub Actions reads steps from: every workflow file, and the
+ * `action.yml` or `action.yaml` of each action of the repository one of them, or such an action,
+ * uses: https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax
+ */
+function stepFiles(host: Host, root: string): readonly string[] {
+  const found = new Set(
+    filesIn(host, joinPath(root, WORKFLOWS), (name) => /\.ya?ml$/u.test(name)).map((name) =>
+      joinPath(root, WORKFLOWS, name),
+    ),
+  );
+  for (const path of found) {
+    for (const [, dir] of (readText(host, path) ?? "").matchAll(LOCAL_ACTION)) {
+      for (const name of ["action.yml", "action.yaml"]) {
+        const action = joinPath(root, dir ?? "", name);
+        if (host.kindOf(action) === "file") {
+          found.add(action);
+        }
+      }
+    }
+  }
+  return [...found];
+}
+
 /** The path of each git hook script at `root`, every file in {@link HOOK_DIRS}. */
 function hookScripts(host: Host, root: string): readonly string[] {
   return HOOK_DIRS.flatMap((dir) =>
@@ -251,21 +279,15 @@ function recipeLines(host: Host, root: string): readonly CommandString[] {
 
 /**
  * Every command the target root's workflow steps, git hooks, hook managers and makefile run:
- * the `run:` steps of the workflow files in `.github/workflows`, each file in `.husky` and
+ * the `run:` steps of the files {@link stepFiles} gives, each file in `.husky` and
  * `.githooks` as one shell script, the `entry:` commands of `.pre-commit-config.yaml`, the
  * `run:` commands and the scripts of a lefthook file and the makefile's recipe lines.
  */
 export function workflowCommands(host: Host, targetRoot: string): readonly CommandString[] {
   const root = resolvePath(host.workingDirectory(), targetRoot);
-  const workflows = filesIn(host, joinPath(root, WORKFLOWS), (name) => /\.ya?ml$/u.test(name));
   return [
-    ...workflows.flatMap((name) =>
-      keyedCommands(
-        readText(host, joinPath(root, WORKFLOWS, name)) ?? "",
-        root,
-        "run",
-        WORKING_DIRECTORY,
-      ),
+    ...stepFiles(host, root).flatMap((path) =>
+      keyedCommands(readText(host, path) ?? "", root, "run", WORKING_DIRECTORY),
     ),
     ...hookScripts(host, root).map((path): CommandString => ({
       text: readText(host, path) ?? "",
@@ -297,10 +319,7 @@ function commandFiles(
 ): readonly { readonly path: string; readonly key: string | undefined }[] {
   const root = resolvePath(host.workingDirectory(), targetRoot);
   return [
-    ...filesIn(host, joinPath(root, WORKFLOWS), (name) => /\.ya?ml$/u.test(name)).map((name) => ({
-      path: joinPath(root, WORKFLOWS, name),
-      key: "run",
-    })),
+    ...stepFiles(host, root).map((path) => ({ path, key: "run" })),
     ...hookScripts(host, root).map((path) => ({ path, key: undefined })),
     ...HOOK_MANAGERS.map(({ name, key }) => ({ path: joinPath(root, name), key })),
     ...[makefileAt(host, root) ?? []].flat().map((path) => ({ path, key: undefined })),

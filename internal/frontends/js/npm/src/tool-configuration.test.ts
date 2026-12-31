@@ -46,7 +46,7 @@ describe("the text of a package's tool configuration", () => {
       {},
     );
 
-    expect(texts).toEqual(["{}", "a", "b", "c"]);
+    expect(texts).toEqual(["{}", "lintstaged\na", "simple-git-hooks\nb", "\nc"]);
   });
 });
 

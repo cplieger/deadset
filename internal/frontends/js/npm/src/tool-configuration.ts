@@ -73,7 +73,8 @@ const DOCUMENT_LIMIT = 100_000;
 /**
  * The text of each tool's configuration beside one manifest: the manifest's own members that
  * are one, the member's name included, since a tool reads the member it is named by, and each
- * document whose name, or whose directory's, starts with a dot.
+ * document whose name, or whose directory's, starts with a dot, with the tool its name spells,
+ * `husky` for `.huskyrc.json`.
  */
 export function toolTexts(
   host: Host,
@@ -93,7 +94,8 @@ export function toolTexts(
   const documents = paths.flatMap((path) => {
     try {
       const text = host.readFile(joinPath(dir, path));
-      return text.length > DOCUMENT_LIMIT ? [] : [text];
+      const tool = /^\.([\w-]+?)(?:rc)?(?:\.\w+)?$/u.exec(path)?.[1] ?? "";
+      return text.length > DOCUMENT_LIMIT ? [] : [`${tool}\n${text}`];
     } catch {
       return [];
     }
