@@ -39,5 +39,14 @@
       "symbol": "EmptyFile",
       "report": "none"
     }
+  ],
+  "witnesses": [
+    {
+      "live": "formatDay",
+      "dead": "formatYear",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
   ]
 }
