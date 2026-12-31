@@ -5,6 +5,7 @@ import { named } from "../graph/spell.ts";
 import { parameterRef } from "../ref.ts";
 import type { PartFact, PartKind } from "../intra-function-parts.ts";
 import type { EmitterInput } from "./emitter.ts";
+import { lineKey } from "./expected-errors.ts";
 
 /**
  * The code each part kind is reported under, and what its finding says before the overlap
@@ -109,12 +110,14 @@ function parameterVerdict(
  * Whether one part is reported. A parameter needs its function's signature free to
  * change; a result needs that, every call in the loaded program to discard it, and every
  * call site to be in the loaded program, so a function with a root or one a module
- * exports to callers the run cannot see has no result to report. Every other part is
+ * exports to callers the run cannot see has no result to report. A store of test code on a
+ * line where the types must fail is that check, and is not reported. Every other part is
  * reported wherever no project found it in use.
  */
 function reported(
   input: EmitterInput,
   part: PartFact,
+  test: boolean,
   rooted: ReadonlySet<string>,
   unknown: ReadonlySet<string>,
 ): boolean {
@@ -128,6 +131,8 @@ function reported(
         discardedEverywhere.has(part.declaration) &&
         !unknown.has(part.declaration)
       );
+    case "store":
+      return !test || input.files.expectedErrors?.has(lineKey(part.position)) !== true;
     default:
       return true;
   }
@@ -153,15 +158,18 @@ interface ReportedPart {
  */
 export function reportedParts(input: EmitterInput): readonly ReportedPart[] {
   const union = input.run.matrix.union;
-  const byId = new Map(union.symbols.map((symbol) => [symbol.id, symbol]));
+  const byId = new Map(
+    union.symbols.map((symbol, at) => [symbol.id, { symbol, test: union.test[at] === true }]),
+  );
   const rooted = rootedIds(input);
   const unknown = callersUnknown(input);
   const out: ReportedPart[] = [];
   for (const part of input.intraFunction.parts) {
-    const declaration = byId.get(part.declaration);
-    if (declaration === undefined || !reported(input, part, rooted, unknown)) {
+    const held = byId.get(part.declaration);
+    if (held === undefined || !reported(input, part, held.test, rooted, unknown)) {
       continue;
     }
+    const declaration = held.symbol;
     const verdict =
       part.kind === "parameter"
         ? parameterVerdict(

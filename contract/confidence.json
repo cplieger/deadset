@@ -311,6 +311,14 @@
       "languages": ["ts"],
       "codes": ["DS1602"],
       "description": "A file that a line of a shell script, of a task runner's or a container's file or of a page of the target runs."
+    },
+    {
+      "evidence": "expected-error",
+      "rule": "confidence.39",
+      "class": "possible",
+      "languages": ["ts"],
+      "codes": ["DS1001", "DS1002", "DS1003", "DS1005", "DS1006", "DS1101", "DS1102", "DS1103", "DS1104", "DS1201", "DS1202", "DS1203", "DS1301", "DS1501", "DS1502", "DS1503"],
+      "description": "A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types."
     }
   ]
 }

@@ -9,6 +9,7 @@ import { OUTSIDE, type Graph } from "../graph/union.ts";
 import { positionKey, type SpanPosition } from "../position.ts";
 import { PUBLISHING, type RootKind } from "../roots/root-set.ts";
 import type { EmitterInput } from "./emitter.ts";
+import { lineKey } from "./expected-errors.ts";
 
 /** How far the references to one declaration reach, from the narrowest. */
 type Reach = "file" | "package" | "outside";
@@ -330,7 +331,8 @@ function possiblyLoaded(input: EmitterInput, union: Graph): ReadonlySet<string> 
  * identifier: a member an `in` operand spells, one only a callee outside the analysis
  * fills, what only a load the analysis does not see may reach, and every file of a package
  * a command may run a file of whose path no word writes, or one of whose entries reads back
- * to no source, and a file that a line of some text runs.
+ * to no source, a file that a line of some text runs, and a declaration on a line where the
+ * types must fail.
  */
 export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly string[]> {
   const union = input.run.matrix.union;
@@ -355,6 +357,11 @@ export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly 
       )
       .map((symbol) => symbol.id),
     "unwritten-run-path",
+  );
+  const expected = input.files.expectedErrors ?? new Set<string>();
+  add(
+    union.symbols.filter(({ position }) => expected.has(lineKey(position))).map(({ id }) => id),
+    "expected-error",
   );
   const unsourced = input.files.unsourced ?? new Set<string>();
   add(

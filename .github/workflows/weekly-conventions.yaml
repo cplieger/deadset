@@ -7,8 +7,7 @@ on:
   pull_request:
     paths:
       - "internal/frontends/js/npm/starters/**"
-      - "internal/frontends/js/npm/src/convention-rows.ts"
-      - "internal/frontends/js/npm/src/conventions.ts"
+      - "internal/frontends/js/npm/src/entries/**"
       - "internal/frontends/js/npm/package.json"
       - "internal/frontends/js/npm/package-lock.json"
       - "cmd/deadset/**"

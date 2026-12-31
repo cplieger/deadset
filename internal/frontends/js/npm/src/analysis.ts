@@ -25,6 +25,7 @@ import type { AppliedConvention } from "./entries/conventions.ts";
 import { readSources, type SourceFacts } from "./entries/sources.ts";
 import { readWorkflows, type Workflows } from "./entries/workflow-steps.ts";
 import { generatedFilesOf, type GeneratedFact } from "./exemptions/generated-file.ts";
+import { expectedErrorLines } from "./findings/expected-errors.ts";
 import { inOperandNames } from "./findings/in-operands.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { DETECTORS, detection } from "./exemptions/detectors.ts";
@@ -751,6 +752,7 @@ interface EmitterExtra {
   readonly heldByInclusion: readonly string[];
   readonly generated: ReadonlyMap<string, GeneratedFact>;
   readonly inOperands: readonly string[];
+  readonly expectedErrors: readonly string[];
   readonly directives: readonly InlineDirective[];
   readonly declarationsNamed: readonly boolean[];
   readonly parts: ProjectParts;
@@ -810,6 +812,7 @@ export function readEmitterRun(
         heldByInclusion: heldByInclusion(project, targetRoot, read.generated),
         generated: read.generated,
         inOperands: inOperandNames(project, targetRoot, testFiles),
+        expectedErrors: expectedErrorLines(project, targetRoot),
         directives: inlineDirectives(project, read.held, targetRoot, parts.imports).filter(
           (directive) => !read.referenceOnly.includes(directive.site.path),
         ),
@@ -963,6 +966,7 @@ function emitterInputOver(
         ...projects.flatMap((one) => one.extra.inOperands),
         ...read.unjudged.flatMap((one) => one.inOperands),
       ]),
+      expectedErrors: new Set(projects.flatMap((one) => one.extra.expectedErrors)),
       unseenLoads: projects.flatMap((one) => one.extra.unseenLoads),
       unsourced: unsourcedFiles(host, targetRoot, read),
       writtenRuns: writtenRuns(

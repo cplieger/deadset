@@ -52,6 +52,8 @@ export interface FileFacts {
   readonly generated?: ReadonlySet<string>;
   /** The property names an `in` expression of a production file tests by a literal. */
   readonly inOperands?: ReadonlySet<string>;
+  /** The lines an `@ts-expect-error` comment covers, each as `lineKey` spells it. */
+  readonly expectedErrors?: ReadonlySet<string>;
   /** The loads of production files whose target the analysis cannot resolve. */
   readonly unseenLoads?: readonly UnseenLoad[];
   /**
