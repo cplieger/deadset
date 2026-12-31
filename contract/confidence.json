@@ -119,7 +119,7 @@
       "class": "possible",
       "languages": ["ts"],
       "codes": ["DS1701"],
-      "description": "A dependency that no import names, and that a tool's configuration beside its manifest or a quoted text in a source file does."
+      "description": "A dependency that no import names, and that a tool's configuration beside its manifest or an import in the text of a string does."
     }
   ]
 }

@@ -16,7 +16,7 @@ A dependency is a `possible` finding, which the default level leaves out, in the
 
 - Only a member of `package.json` that no convention row knows names it, such as `husky` or `ava`.
 - Only a JSON or YAML file names it whose name, or whose directory's name, starts with a dot. The name of such a file counts too, as in `.huskyrc.json`.
-- Only a text in quotation marks in a source file names it, such as code that the file writes or evaluates.
+- Only code that a source file holds as text imports it, such as a template the file writes.
 - Its tool can find it without being told: `@vitest/coverage-v8`, `jest-environment-*`, `karma-*`, `@size-limit/*` and `eslint-import-resolver-*`.
 
 ## What to change

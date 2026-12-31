@@ -136,8 +136,8 @@ export interface ProjectNeeds {
    * which every manifest's dependency of that name serves.
    */
   readonly at: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
-  /** Per absolute path of a file, each declared dependency its text holds in quotation marks. */
-  readonly quoted?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Per absolute path of a file, each declared dependency its text imports, a string's text too. */
+  readonly written?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** The run's dependency evidence. */
@@ -411,10 +411,13 @@ export function projectNeeds<Brand>(
   };
   use([PROJECT_OWNER], packages, project.configFile);
 
-  const quoted = new Map<string, ReadonlySet<string>>();
+  const written = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
     const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
-    quoted.set(file.fileName, new Set(quotedNames(file.text).filter((one) => declared.has(one))));
+    written.set(
+      file.fileName,
+      new Set(importedNames(file.text).filter((one) => declared.has(one))),
+    );
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
@@ -464,7 +467,7 @@ export function projectNeeds<Brand>(
       }
     }
   }
-  return { uses, at, quoted };
+  return { uses, at, written };
 }
 
 /**
@@ -491,17 +494,13 @@ function typeAliasesFrom(
 }
 
 /**
- * Each package name a text holds in quotation marks, alone or before a path below the package:
- * text that is evaluated or written into a file, and a load by a name the code computes, need
- * the package though no import names it. A name that is a plain word, as `ws` is, counts only
- * where the text imports it.
+ * Each package a text imports or requires, in a string or a comment too: code that a file
+ * writes or evaluates needs the package though no import of the file names it.
  */
-function quotedNames(text: string): readonly string[] {
-  const quoted =
-    /(\b(?:from|import|require)\s*\(?\s*\\?)?["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
-  return [...text.matchAll(quoted)].flatMap(([, imports, name]) =>
-    name !== undefined && (imports !== undefined || /[@/-]/u.test(name)) ? [name] : [],
-  );
+function importedNames(text: string): readonly string[] {
+  const imported =
+    /\b(?:from|import|require)\s*\(?\s*\\?["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
+  return [...text.matchAll(imported)].flatMap(([, name]) => name ?? []);
 }
 
 /**
@@ -1233,15 +1232,15 @@ export function dependenciesOf(
   }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
-  for (const { quoted } of perProject) {
-    for (const [path, names] of quoted ?? []) {
+  for (const { written } of perProject) {
+    for (const [path, names] of written ?? []) {
       for (const one of names) {
-        for (const dependency of byName.get(one) ?? []) {
+        for (const dependency of nearestDeclaring(
+          byName.get(one) ?? [],
+          relativePath(root, path),
+        )) {
           const key = declarationKey(dependency);
-          if (
-            !needed.has(key) &&
-            isInside(relativePath(root, path) ?? "", manifestDir(dependency))
-          ) {
+          if (!needed.has(key)) {
             mentioned.add(key);
           }
         }
