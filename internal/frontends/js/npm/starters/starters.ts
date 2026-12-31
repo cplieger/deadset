@@ -34,6 +34,8 @@ interface Starter {
   readonly prepare?: readonly string[];
   /** The files below the project the framework's documentation calls entries. */
   readonly entries: readonly string[];
+  /** What nothing in the starter uses at the pins, as `<code> <path> <name>`, looked up by hand. */
+  readonly unused?: readonly string[];
 }
 
 const PROJECT = "<project>";
@@ -63,6 +65,10 @@ export const STARTERS: readonly Starter[] = [
     latest: "latest",
     create: [PROJECT, "--template", "default", "--no-install", "--no-agents-md"],
     entries: ["src/app/_layout.tsx", "src/app/index.tsx", "src/app/explore.tsx"],
+    unused: [
+      "DS1503 src/components/themed-text.tsx ThemedTextProps",
+      "DS1503 src/components/themed-view.tsx ThemedViewProps",
+    ],
   },
   {
     row: "next",
@@ -119,6 +125,13 @@ export const STARTERS: readonly Starter[] = [
       "src/routes/demo/flower/index.tsx",
       "src/routes/demo/todolist/index.tsx",
     ],
+    unused: [
+      "DS1503 src/components/starter/next-steps/next-steps.tsx GETTING_STARTED_STEPS",
+      "DS1401 src/routes/demo/flower/index.tsx ev",
+      "DS1401 vite.config.ts command",
+      "DS1401 vite.config.ts mode",
+      "DS1404 vite.config.ts msg",
+    ],
   },
   {
     row: "react-router",
@@ -151,6 +164,7 @@ export const STARTERS: readonly Starter[] = [
       "app/entry.server.tsx",
       "app/routes/_index.tsx",
     ],
+    unused: ["DS1401 app/entry.server.tsx loadContext"],
   },
   {
     row: "solidstart",
@@ -193,6 +207,12 @@ export const STARTERS: readonly Starter[] = [
       "src/stories/Button.stories.ts",
       "src/stories/Header.stories.ts",
       "src/stories/Page.stories.ts",
+    ],
+    unused: [
+      "DS1004 src/stories/Button.tsx React",
+      "DS1503 src/stories/Button.tsx ButtonProps",
+      "DS1004 src/stories/Header.tsx React",
+      "DS1503 src/stories/Header.tsx HeaderProps",
     ],
   },
   {
