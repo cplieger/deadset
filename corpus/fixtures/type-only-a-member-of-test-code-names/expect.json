@@ -1,0 +1,32 @@
+{
+  "name": "type-only-a-member-of-test-code-names",
+  "description": "A type a test uses has members that nothing reads, and only they name two other types, one through the other. No finding is about a member of test code, so the types stay as well: without them the used one does not compile. A type of the test that nothing names is a finding.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "library",
+  "rules": [
+    "matrix.5"
+  ],
+  "expect": [
+    {
+      "symbol": "Outer",
+      "report": "none"
+    },
+    {
+      "symbol": "Middle",
+      "report": "none"
+    },
+    {
+      "symbol": "Inner",
+      "report": "none"
+    },
+    {
+      "symbol": "Spare",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "type"
+    }
+  ]
+}

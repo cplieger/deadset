@@ -14,7 +14,7 @@ Rules `matrix.1` to `matrix.7` of [the analysis](../analysis.md). A rule is cite
 
 **matrix.4** A symbol is reported only when it is dead in every configuration of the run, and each finding names the configurations in which it holds.
 
-**matrix.5** Nor is a symbol reported that a configuration compiles a reference to from a declaration that is not reported, because deleting it would break that configuration's build, and neither is any declaration a reference from one so kept names, until no declaration joins. In the run that counts no test reference, a reference a test file makes does not count for this.
+**matrix.5** Nor is a symbol reported that a configuration compiles a reference to from a declaration that is not reported, because deleting it would break that configuration's build, and neither is any declaration a reference from one so kept names, until no declaration joins. In the run that counts no test reference, a reference a test file makes does not count for this. A member of a declaration of test code is reported under no code of its own, so what it names is used while its container is.
 
 **matrix.6** A finding about a part of a declaration, a parameter, a receiver, a result, a statement, a case or a store, is reported only where every configuration that compiles the part's file reports it, under the same code and at the same position: a configuration that compiles the file and reports nothing there keeps the part.
 
