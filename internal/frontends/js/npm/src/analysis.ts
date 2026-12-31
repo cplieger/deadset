@@ -495,6 +495,7 @@ function readRun<Extra>(
       project,
       held: projectRead.held,
       references: resolved.references,
+      roots: new Set(projectRead.rooted.liveUnderReachability.map((root) => root.id)),
       generated: projectRead.generated,
     });
     const components = project.ownSourceFiles().filter(isComponentFile);
@@ -556,7 +557,13 @@ function readRun<Extra>(
         ...made.references
           .filter((one) => counts(one.position, one.to))
           .map((one): Reference => ({ ...one, unheld: true })),
-        ...detect({ project, held, references: made.references, generated: new Map() })
+        ...detect({
+          project,
+          held,
+          references: made.references,
+          roots: new Set(),
+          generated: new Map(),
+        })
           .filter(
             (one) => one.open === undefined && one.erased === undefined && counts(one.site, one.id),
           )

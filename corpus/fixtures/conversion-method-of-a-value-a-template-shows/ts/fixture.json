@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "Written.toString": {
+      "file": "target/money.ts",
+      "line": 5
+    },
+    "Shown.toString": {
+      "file": "target/money.ts",
+      "line": 14
+    },
+    "Kept.toString": {
+      "file": "target/money.ts",
+      "line": 23
+    }
+  }
+}

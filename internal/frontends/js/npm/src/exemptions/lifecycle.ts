@@ -89,6 +89,8 @@ export interface DetectorInput<Brand> {
   readonly ts: ResolvedConfig["ts"];
   /** The absolute path of each declared consumer, whose modules are part of the analysis. */
   readonly consumers: readonly string[];
+  /** The declarations code outside the analysis is given: what an entry exports, what a library publishes. */
+  readonly roots: ReadonlySet<string>;
   /** The project's generated files, by path below the target root, each with what decided it. */
   readonly generated?: ReadonlyMap<string, GeneratedFact>;
 }

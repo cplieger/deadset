@@ -46,7 +46,7 @@ const INSTANTIATIONS = 32;
 const WALK_BUDGET = 4096;
 
 /** What a value of one type carries that the target declares. */
-export interface Reached {
+interface Reached {
   /** The identifiers of the target's classes the value holds. */
   readonly classes: ReadonlySet<string>;
   /** The data members of the interfaces and object types the target writes, other than its classes. */

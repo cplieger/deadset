@@ -10,7 +10,6 @@ import {
   isClassDeclaration,
   isClassExpression,
   isInterfaceDeclaration,
-  isObjectLiteralExpression,
   isPropertyDeclaration,
   isSatisfiesExpression,
   isSpreadElement,
@@ -42,7 +41,7 @@ import {
   spelledEntry,
 } from "../roots/configured-declarations.ts";
 import type { ProjectView } from "../session.ts";
-import { parenthesesRemoved } from "../unwrap.ts";
+import { objectLiteralOf, parenthesesRemoved } from "../unwrap.ts";
 import {
   layoutOf,
   placesIn,
@@ -98,12 +97,12 @@ function implementedOwners<Brand>(
         (isVariableDeclaration(node) || isPropertyDeclaration(node)) &&
         node.type !== undefined &&
         node.initializer !== undefined &&
-        isObjectLiteralExpression(parenthesesRemoved(node.initializer))
+        objectLiteralOf(node.initializer) !== undefined
       ) {
         naming.push(node.type);
       } else if (
         (isSatisfiesExpression(node) || isAsExpression(node)) &&
-        isObjectLiteralExpression(parenthesesRemoved(node.expression))
+        objectLiteralOf(node.expression) !== undefined
       ) {
         naming.push(node.type);
       }
@@ -154,8 +153,6 @@ interface Bindings {
   of(call: CallExpression): readonly Binding[];
   /** Asks the checker for every call in batches; the bindings of each. */
   all(calls: readonly CallExpression[]): readonly Binding[];
-  /** The places each argument of one call fills, read as `argument-places.ts` reads them. */
-  spans(call: CallExpression): readonly Span[];
 }
 
 /** One value read once, at its first use. */
@@ -275,7 +272,7 @@ function callBindings<Brand>(
     });
     return calls.flatMap(of);
   };
-  return { of, all, spans };
+  return { of, all };
 }
 
 /** One signature a call or a `new` expression binds its arguments to. */
@@ -300,6 +297,8 @@ export interface Callees {
   outside(node: CallExpression | NewExpression): boolean;
   /** The function a call runs, as a record names it. */
   name(node: CallExpression | NewExpression): string;
+  /** The generic signature a call or a `new` expression instantiates, where it is one. */
+  generic(node: CallExpression | NewExpression): Signature | undefined;
   /** The value a call through `call`, `apply` or `bind` gives the function as `this`. */
   receiver(call: CallExpression): Expression | undefined;
   /** Each value a call or a `new` expression hands on; none where the checker resolves no signature. */
@@ -453,6 +452,10 @@ export function calleesOf<Brand>(
           .getText()
           .replace(/\s+/gu, "")
       );
+    },
+    generic: (node) => {
+      const [one] = isCallExpression(node) ? bindings.of(node) : (constructions.get(node) ?? []);
+      return (one?.declared?.typeParameters ?? []).length > 0 ? one?.declared : undefined;
     },
     receiver: (call) => {
       const through = invocation(call);

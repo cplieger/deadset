@@ -41,7 +41,7 @@ import { parenthesesRemoved } from "../unwrap.ts";
 import { decoratorsOf, invocations, type Invocations } from "./calls.ts";
 
 /** One call of the project's own files, and the class `this` is a value of where it is written. */
-export interface CallSite {
+interface CallSite {
   readonly call: CallExpression;
   /** The inventory's identifier of the class, where `this` is an instance of one. */
   readonly self: string | undefined;
@@ -61,7 +61,7 @@ interface FlowSite {
 }
 
 /** One identifier-named parameter of a function, method or function-valued variable of the project. */
-export interface ParameterSite {
+interface ParameterSite {
   /** The inventory's identifier of the function's declaration. */
   readonly fn: string;
   /** Its place among the arguments a call binds, a `this` parameter taking none. */

@@ -9,6 +9,7 @@
  */
 
 import {
+  canHaveDecorators,
   isArrayLiteralExpression,
   isArrowFunction,
   isAsExpression,
@@ -19,16 +20,21 @@ import {
   isClassExpression,
   isComputedPropertyName,
   isConditionalExpression,
+  isDecorator,
   isElementAccessExpression,
+  isExportAssignment,
   isExpression,
   isForOfStatement,
+  isFunctionDeclaration,
   isFunctionExpression,
   isFunctionLikeDeclaration,
   isIdentifier,
   isIfStatement,
+  isImportDeclaration,
   isInterfaceDeclaration,
   isJsxAttribute,
   isJsxExpression,
+  isNamedImports,
   isNewExpression,
   isNonNullExpression,
   isObjectLiteralExpression,
@@ -49,11 +55,14 @@ import {
   isTypeAssertion,
   isTypeOfExpression,
   isTypePredicateNode,
+  isVariableDeclaration,
+  isVariableStatement,
   isVoidExpression,
   isYieldExpression,
   SyntaxKind,
   type CallExpression,
   type Expression,
+  type FunctionLikeDeclaration,
   type NewExpression,
   type Node,
 } from "@typescript/native/ast";
@@ -68,10 +77,10 @@ import {
 } from "@typescript/native/sync";
 import { aliasChains, type AliasChains } from "../alias-chain.ts";
 import { memberComponent, typesAt } from "../class-members.ts";
-import { handedOn, valuesOf } from "../index/values.ts";
+import { handedOn } from "../index/values.ts";
 import { nodeKey, type Inventory, type InventorySymbol } from "../inventory.ts";
 import { relativePath } from "../paths.ts";
-import { renderPosition } from "../position.ts";
+import { isComponentFile, renderPosition } from "../position.ts";
 import type { Reference } from "../references.ts";
 import type { ProjectView } from "../session.ts";
 import { parenthesesRemoved } from "../unwrap.ts";
@@ -91,6 +100,12 @@ const TEXTUAL: ReadonlySet<string> = new Set([
   "valueOf",
   "[Symbol.toPrimitive]",
 ]);
+
+/** Whether a conversion calls methods of a name. */
+const isConversion = (name: string): boolean => name === SERIALIZED || TEXTUAL.has(name);
+
+/** The methods that make texts of the elements only where no function orders them. */
+const SORTS: ReadonlySet<string> = new Set(["sort", "toSorted"]);
 
 /** The functions outside the analysis that convert their argument to a text or a number alone. */
 const TEXT_FUNCTIONS: ReadonlySet<string> = new Set(["String", "Number", "BigInt"]);
@@ -144,9 +159,9 @@ type Name = string;
 
 /**
  * `text` calls the textual methods but `toLocaleString`, `local` that one too, `serialized`
- * `toJSON`, `outside` may do all, `erased` hides who does.
+ * `toJSON`, `call` the one it names, `outside` may do all, `erased` hides who does.
  */
-type How = "text" | "local" | "serialized" | "outside" | "erased";
+type How = "text" | "local" | "serialized" | "outside" | "erased" | `call ${string}`;
 
 /** What a place does with the values it is given. */
 interface Taken {
@@ -185,6 +200,8 @@ interface Naming {
   /** Reads a value of `source` going to a place of `target`; answers the names of what is lost there. */
   relate(source: Type, target: Type): ReadonlySet<Name>;
   readonly edges: ReadonlyMap<Name, ReadonlySet<Name>>;
+  /** What each type that was given to a place holds, by the name the type goes by there. */
+  readonly wholes: ReadonlyMap<Name, ReadonlySet<Name>>;
 }
 
 /** The names a type gives itself, and the types it is spelled from. */
@@ -207,6 +224,7 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
   const topNames = new Map<number, ReadonlySet<Name>>();
   const related = new Map<string, ReadonlySet<Name>>();
   const spellings = new Map<number, Spelled>();
+  const wholes = new Map<Name, ReadonlySet<Name>>();
 
   const edge = (from: Iterable<Name>, to: Iterable<Name>): void => {
     const targets = [...to];
@@ -326,9 +344,7 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
   };
   /** The declarations of a conversion method an object type with no name declares. */
   const converting = (property: TSSymbol): readonly Name[] =>
-    property.name === SERIALIZED || TEXTUAL.has(property.name)
-      ? chains.declarationsOf(property)
-      : [];
+    isConversion(property.name) ? chains.declarationsOf(property) : [];
 
   /** The types a class or an interface of the target is given stand for its type parameters inside it. */
   const bind = (type: Type): void => {
@@ -380,7 +396,8 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
           return { own: [], from: queries.constituents(one) };
         }
         const { own: named, from } = spelled(one);
-        const inside = one.isTypeParameter() || (one.isObjectType() && isList(one));
+        // A type not worked out yet, as `Awaited<T>` or `T[K]`, is what it is made of.
+        const inside = !one.isObjectType() || isList(one);
         return { own: named, from: inside ? from : [] };
       });
       topNames.set(type.id, known);
@@ -408,6 +425,16 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
               ]),
       };
     });
+
+  /** Whether a type says nothing of a part of it. */
+  const hides = (type: Type): boolean => {
+    let open = false;
+    read(type, (one) => {
+      open ||= erases(one);
+      return spelled(one);
+    });
+    return open;
+  };
 
   /** Whether one type is left out of a comparison: it is no object, or the other says all it says. */
   const plain = (type: Type): boolean =>
@@ -472,7 +499,27 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
         depth,
       );
     }
-    edge(top(source), top(target));
+    const [is, holds] = [top(source), names(source)];
+    edge(is, top(target));
+    if (holds.size > is.size) {
+      const itself = `whole ${String(source.id)}`;
+      wholes.set(itself, holds);
+      edge([itself], top(target));
+    }
+    if (target.isTypeParameter() || source.isTypeParameter()) {
+      const constraint = queries.baseConstraintOf(target.isTypeParameter() ? target : source);
+      if (constraint === undefined || constraint.isTypeParameter() || erases(constraint)) {
+        return NONE;
+      }
+      if (source.isTypeParameter() && !target.isTypeParameter()) {
+        const lost = relate(constraint, target, depth + 1);
+        // What the constraint calls `unknown` is known of no value the parameter stands for.
+        return hides(constraint) ? joined([lost, names(source)]) : lost;
+      }
+      // A type parameter keeps the type it stands for, whatever its constraint leaves out.
+      relate(source, constraint, depth + 1);
+      return NONE;
+    }
     if (!(source.isObjectType() || source.isIntersectionType()) || !target.isObjectType()) {
       return NONE;
     }
@@ -491,9 +538,18 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
     // Of two generics that differ, as an array and an iterable, an argument of the one is
     // lost only where no argument of the other keeps it.
     const places = taken.filter((one) => !plain(one) || isErased(one));
+    const foreign = [source, target].every(
+      (one) =>
+        isList(one) ||
+        queries.symbolOfType(one)?.declarations.every(({ path }) => !own.has(path)) === true,
+    );
     const beside = given.flatMap((one) => {
       const lost = places.map((to) => relate(one, to, depth + 1));
-      return lost.some((one_) => one_.size === 0) ? [] : lost;
+      return taken.length === 0 && foreign && instanceOf(target) !== undefined
+        ? [names(one)]
+        : lost.some((each) => each.size === 0)
+          ? []
+          : lost;
     });
     for (const kind of [SignatureKind.Call, SignatureKind.Construct]) {
       pairs.push(
@@ -513,13 +569,11 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
         ...values.flatMap((one) => (one === undefined ? [] : [[one, indexed.valueType] as const])),
       );
     }
-    const symbol = queries.symbolOfType(target);
-    const library = symbol?.declarations.every(({ path }) => !own.has(path)) === true;
-    if (!library) {
+    if (!foreign) {
       const held = new Map(queries.propertiesOf(source).map((one) => [one.escapedName, one]));
       const met = queries.propertiesOf(target).flatMap((to) => {
         const from = held.get(to.escapedName);
-        return from === undefined || isShared(from, to) ? [] : [[from, to] as const];
+        return from === undefined || from.id === to.id ? [] : [[from, to] as const];
       });
       const types = queries.typesOfSymbols(met.flat());
       met.forEach((_pair, at) => {
@@ -557,14 +611,6 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
           : [[results[0], results[1]] as const]),
       ];
     });
-  /** Whether two members are one declaration, which two types that inherit it share. */
-  const isShared = (a: TSSymbol, b: TSSymbol): boolean => {
-    const [one] = a.declarations;
-    const [other] = b.declarations;
-    return (
-      a.id === b.id || (one !== undefined && one.path === other?.path && one.index === other.index)
-    );
-  };
   return {
     names,
     top,
@@ -583,15 +629,16 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
     parameter: parameterName,
     relate: (source, target) => relate(source, target),
     edges,
+    wholes,
   };
 }
 
 /** A value at a place, and the declaration the place is written in. */
-interface Placed {
-  readonly value: Expression;
+interface Placed<Value extends Node = Expression> {
+  readonly value: Value;
   readonly within: string;
   /** What the value is compared with, or the place it goes to where no context types it. */
-  readonly other?: Expression | undefined;
+  readonly other?: Node | undefined;
 }
 
 /** Every place of one project's own files that a value goes to, by what is asked of it. */
@@ -605,6 +652,12 @@ interface Places {
   readonly copied: readonly Placed[];
   /** What a `for…of` over a target declared elsewhere iterates, each beside that target. */
   readonly iterated: readonly Placed[];
+  /** The parts of an expression the checker makes one type of, each beside the whole. */
+  readonly united: readonly Placed[];
+  /** The answers of a function that writes no result type, each beside what names the function. */
+  readonly answered: readonly Placed[];
+  /** What code out of sight reads: a class with a decorator, a component file's names, a root's value. */
+  readonly shown: readonly Placed<Node>[];
   /** The places that take any value and say nothing of it. */
   readonly untyped: readonly Placed[];
   readonly calls: readonly { readonly node: CallExpression; readonly within: string }[];
@@ -692,6 +745,72 @@ function placedBy(node: Node): readonly Expression[] {
     : handedOn(node);
 }
 
+/** The parts one expression is made of by its type: the elements of a list, the branches of a choice. */
+function unitedBy(node: Node): readonly Expression[] {
+  if (isArrayLiteralExpression(node)) {
+    return node.elements.filter((one) => !isSpreadElement(one));
+  }
+  return isConditionalExpression(node)
+    ? [node.whenTrue, node.whenFalse]
+    : isBinaryExpression(node) && CHOOSING.has(node.operatorToken.kind)
+      ? [node.left, node.right]
+      : [];
+}
+
+/** The name a declaration is written with, where it has one. */
+const nameIn = (node: Node): Node | undefined => (node as { readonly name?: Node }).name;
+
+/** What a function that writes no result type answers and yields, where it does so more than once. */
+function answersOf(fn: Node): readonly Expression[] {
+  if (!isFunctionLikeDeclaration(fn) || fn.type !== undefined || fn.body === undefined) {
+    return [];
+  }
+  const found: Expression[] = [];
+  const visit = (node: Node): void => {
+    if ((isReturnStatement(node) || isYieldExpression(node)) && node.expression !== undefined) {
+      found.push(node.expression);
+    }
+    if (!isFunctionLikeDeclaration(node)) {
+      node.forEachChild(visit);
+    }
+  };
+  fn.body.forEachChild(visit);
+  return found.length > 1 ? found : [];
+}
+
+/** Whether a class or a member of it carries a decorator, by which a framework reads it. */
+function isShown(node: Node): boolean {
+  return (
+    (isClassDeclaration(node) || isClassExpression(node)) &&
+    [node, ...node.members].some(
+      (one) => canHaveDecorators(one) && one.modifiers?.some(isDecorator) === true,
+    )
+  );
+}
+
+/** What names each value that is read of a class or a statement handed out of the analysis. */
+function shownBy(node: Node): readonly Node[] {
+  if (isClassDeclaration(node) || isClassExpression(node)) {
+    return node.members.flatMap((one) => nameIn(one) ?? []);
+  }
+  if (isVariableStatement(node)) {
+    return node.declarationList.declarations.map((one) => one.name);
+  }
+  if (isImportDeclaration(node)) {
+    const { name, namedBindings } = node.importClause ?? {};
+    return [
+      ...(name === undefined ? [] : [name]),
+      ...(namedBindings !== undefined && isNamedImports(namedBindings)
+        ? namedBindings.elements.map((one) => one.name)
+        : []),
+    ];
+  }
+  if (isFunctionDeclaration(node) || isVariableDeclaration(node)) {
+    return node.name === undefined ? [] : [node.name];
+  }
+  return isExportAssignment(node) ? [node.expression] : [];
+}
+
 /** Whether a callee is written `Object.assign`. */
 function isObjectAssign(callee: Expression): boolean {
   return (
@@ -715,26 +834,47 @@ function literalAround(value: Node): Expression | undefined {
   return found;
 }
 
-function placesOf<Brand>(project: ProjectView<Brand>, held: Inventory, targetRoot: string): Places {
+function placesOf<Brand>(
+  project: ProjectView<Brand>,
+  held: Inventory,
+  targetRoot: string,
+  roots: ReadonlySet<string>,
+): Places {
   const found = {
     converted: [] as Placed[],
     compared: [] as Placed[],
     typed: [] as Placed[],
     copied: [] as Placed[],
     iterated: [] as Placed[],
+    united: [] as Placed[],
+    answered: [] as Placed[],
+    shown: [] as Placed<Node>[],
     untyped: [] as Placed[],
     calls: [] as { readonly node: CallExpression; readonly within: string }[],
     made: [] as { readonly node: NewExpression; readonly within: string }[],
     types: new Map<string, Node>(),
   };
   for (const file of project.ownSourceFiles()) {
+    const component = isComponentFile(file);
     const visit = (node: Node, around: string): void => {
       const id = held.declarations.get(nodeKey(file, node));
       const within = id ?? around;
-      const at = (values: readonly Expression[], other?: Expression): readonly Placed[] =>
+      const at = (values: readonly Expression[], other?: Node): readonly Placed[] =>
         values.map((value) => ({ value, within, other }));
       found.converted.push(...at(convertedBy(node)));
-      found.typed.push(...at(placedBy(node).flatMap(valuesOf)));
+      found.typed.push(...at(placedBy(node)));
+      found.united.push(...at(unitedBy(node), node));
+      const answers = answersOf(node);
+      if (answers.length > 0) {
+        found.answered.push(...at(answers, nameIn(node) ?? node));
+      }
+      if (
+        isShown(node) ||
+        (component && node.parent === file) ||
+        (id !== undefined && roots.has(id))
+      ) {
+        found.shown.push(...shownBy(node).map((value) => ({ value, within })));
+      }
       if (
         isBinaryExpression(node) &&
         LOOSE.has(node.operatorToken.kind) &&
@@ -823,6 +963,42 @@ function handsOn(node: Node): boolean {
   );
 }
 
+/** The parameter one place of a signature is, in the function that runs: behind an overload, its body. */
+function parameterAt<Brand>(
+  project: ProjectView<Brand>,
+  signature: Signature | undefined,
+  place: number,
+):
+  | { readonly fn: FunctionLikeDeclaration; readonly name: Node; readonly behind: boolean }
+  | undefined {
+  const declaration = signature?.declaration;
+  const written = declaration === undefined ? undefined : project.declarationAt(declaration)?.node;
+  if (written === undefined || !isFunctionLikeDeclaration(written)) {
+    return undefined;
+  }
+  let fn = written;
+  if (written.body === undefined) {
+    written.parent.forEachChild((one) => {
+      if (
+        isFunctionLikeDeclaration(one) &&
+        one.kind === written.kind &&
+        one.body !== undefined &&
+        nameIn(one)?.getText() === nameIn(written)?.getText()
+      ) {
+        fn = one;
+      }
+    });
+  }
+  const parameters = fn.parameters.filter(
+    ({ name }) => !(isIdentifier(name) && name.text === "this"),
+  );
+  const last = parameters.at(-1);
+  const parameter = parameters[place] ?? (last?.dotDotDotToken === undefined ? undefined : last);
+  return fn.body === undefined || parameter === undefined
+    ? undefined
+    : { fn, name: parameter.name, behind: fn !== written };
+}
+
 /**
  * What a function of the target does with one of its parameters whose type says nothing of
  * it: nothing where it only tests it, by `typeof`, `instanceof`, a comparison, `void` or a
@@ -834,35 +1010,30 @@ function fates<Brand>(
   callees: Callees,
 ): (signature: Signature | undefined, place: number) => ReadonlySet<How> {
   const known = new Map<Node, Set<How>>();
+  const reading: Node[] = [];
   const erased: ReadonlySet<How> = new Set(["erased"]);
   const fate = (signature: Signature | undefined, place: number): ReadonlySet<How> => {
-    const declaration = signature?.declaration;
-    const fn = declaration === undefined ? undefined : project.declarationAt(declaration)?.node;
-    if (fn === undefined || !isFunctionLikeDeclaration(fn) || fn.body === undefined) {
-      return erased;
-    }
-    const parameters = fn.parameters.filter(
-      ({ name }) => !(isIdentifier(name) && name.text === "this"),
-    );
-    const last = parameters.at(-1);
-    const parameter = parameters[place] ?? (last?.dotDotDotToken === undefined ? undefined : last);
+    const parameter = parameterAt(project, signature, place);
     if (parameter === undefined || !isIdentifier(parameter.name)) {
       return erased;
     }
-    const answered = known.get(parameter);
+    const { fn, name } = parameter;
+    const answered = known.get(name);
     if (answered !== undefined) {
-      return answered;
+      // The answer of a function still being read is not whole for another one.
+      return reading.includes(name) && reading.at(-1) !== name ? erased : answered;
     }
     const found = new Set<How>();
-    known.set(parameter, found);
-    const { name } = parameter;
+    known.set(name, found);
+    reading.push(name);
     const visit = (node: Node): void => {
       if (isIdentifier(node) && node.text === name.text && node !== name) {
         usedAs(node).forEach((how) => found.add(how));
       }
       node.forEachChild(visit);
     };
-    fn.body.forEachChild(visit);
+    fn.body?.forEachChild(visit);
+    reading.pop();
     return found;
   };
   const NOTHING: ReadonlySet<How> = new Set();
@@ -906,27 +1077,23 @@ function fates<Brand>(
 }
 
 /**
- * What else says the type of a value: the types it is checked against by `satisfies`, and
- * the expression under an assertion, which changes the type and not the value.
+ * What else says the type of a value: the types it is checked against by `satisfies`, the
+ * expression under an assertion, which changes the type and not the value, and each branch
+ * of a choice, whose types the checker unites and may drop one of.
  */
 function besides(value: Node): readonly Node[] {
-  const found: Node[] = [];
-  let at = value;
-  while (
-    isParenthesizedExpression(at) ||
-    isSatisfiesExpression(at) ||
-    isAsExpression(at) ||
-    isTypeAssertion(at) ||
-    isNonNullExpression(at)
-  ) {
-    if (isSatisfiesExpression(at)) {
-      found.push(at.type);
-    } else if (!isParenthesizedExpression(at)) {
-      found.push(at.expression);
-    }
-    at = at.expression;
+  if (isSatisfiesExpression(value)) {
+    return [value.type, ...besides(value.expression)];
   }
-  return found;
+  if (isAsExpression(value) || isTypeAssertion(value) || isNonNullExpression(value)) {
+    return [value.expression, ...besides(value.expression)];
+  }
+  if (isParenthesizedExpression(value)) {
+    return besides(value.expression);
+  }
+  return isArrayLiteralExpression(value)
+    ? []
+    : unitedBy(value).flatMap((one) => [one, ...besides(one)]);
 }
 
 /** Whether `==` converts an object compared with a value of the type: a primitive, or nobody can say. */
@@ -949,15 +1116,15 @@ function takenIn<Brand>(
     how: How,
     named: ReadonlySet<Name>,
     detail: string,
-    { value: at, within }: Placed,
+    { value: at, within }: Placed<Node>,
   ): void => {
     if (named.size > 0) {
       taken.push({ how, names: named, detail, at, within });
     }
   };
   const read = (
-    placed: readonly Placed[],
-    each: (type: Type, placed: Placed, at: number) => void,
+    placed: readonly Placed<Node>[],
+    each: (type: Type, placed: Placed<Node>, at: number, node: Node) => void,
   ): void => {
     const nodes = placed.flatMap((one, at) =>
       [one.value, ...besides(one.value)].map((node) => ({ node, one, at })),
@@ -968,12 +1135,22 @@ function takenIn<Brand>(
     ).forEach((type, index) => {
       const found = nodes[index];
       if (type !== undefined && found !== undefined) {
-        each(type, found.one, found.at);
+        each(type, found.one, found.at, found.node);
       }
     });
   };
+  const isPrimitive = (type: Type | undefined): boolean =>
+    type !== undefined && (type.flags & TypeFlags.Primitive) !== 0;
   read(places.converted, (type, one) => {
+    const open = !type.isObjectType() && !type.isUnionType() && !type.isIntersectionType();
+    if (open && !isPrimitive(type) && isPrimitive(queries.baseConstraintOf(type))) {
+      return;
+    }
     add("text", types.top(type), "converted to a text", one);
+    // A type not worked out yet may be anything of what it is made of.
+    if (open && !type.isTypeParameter()) {
+      add("erased", types.names(type), "", one);
+    }
   });
   const beside = (placed: readonly Placed[]): (Type | undefined)[] =>
     typesAt(
@@ -1010,6 +1187,36 @@ function takenIn<Brand>(
       add("erased", types.relate(element, target), "", one);
     }
   });
+  const unions = beside(places.united);
+  read(places.united, (type, one, at) => {
+    const whole = unions[at];
+    const listed = one.other !== undefined && isArrayLiteralExpression(one.other);
+    const element = listed && whole !== undefined ? queries.typeArguments(whole)[0] : whole;
+    if (element !== undefined) {
+      add("erased", types.relate(type, element), "", one);
+    }
+  });
+  /** What the functions of a type answer, and what their promises and generators hold. */
+  const answersIn = (type: Type | undefined): readonly Type[] =>
+    (type === undefined ? [] : queries.signaturesOf(type, SignatureKind.Call)).flatMap(
+      (signature) => {
+        const result = queries.returnTypeOf(signature);
+        return result === undefined
+          ? []
+          : [result, ...(result.isObjectType() ? queries.typeArguments(result) : [])];
+      },
+    );
+  const functions = beside(places.answered);
+  read(places.answered, (type, one, at) => {
+    for (const result of answersIn(functions[at])) {
+      add("erased", types.relate(type, result), "", one);
+    }
+  });
+  read(places.shown, (type, one) => {
+    for (const part of [type, ...answersIn(type)]) {
+      add("erased", types.names(part), "", one);
+    }
+  });
   const contexts = queries.contextualTypes(places.typed.map((one) => one.value));
   // A literal handed over whole is read where it goes, so its parts need no place there.
   const literals = places.typed.map((one) => literalAround(one.value));
@@ -1035,9 +1242,13 @@ function takenIn<Brand>(
       }),
     ),
   );
-  read(passed, (valued, one, at) => {
+  read(passed, (valued, one, at, from) => {
     const { node, argument } = passed[at] ?? {};
     if (node === undefined) {
+      return;
+    }
+    // Of a list that is spread, the call says which part of it the place is given.
+    if (argument?.given !== undefined && from !== one.value) {
       return;
     }
     const type = argument?.given ?? valued;
@@ -1057,7 +1268,13 @@ function takenIn<Brand>(
       return;
     }
     const declared = argument?.declared;
-    if (declared !== undefined && !types.erases(declared)) {
+    const meant = parameterAt(project, argument?.signature, argument?.place ?? 0);
+    const [taking] = meant?.behind === true ? typesAt(project, [meant.name]) : [];
+    if (taking !== undefined && !types.erases(taking)) {
+      add("erased", types.relate(type, taking), "", one);
+    }
+    const hidden = taking !== undefined && types.erases(taking);
+    if (declared !== undefined && !types.erases(declared) && !hidden) {
       add("erased", types.relate(type, declared), "", one);
       // A type argument the call writes may say less than the value it is given.
       if (argument?.instantiated !== undefined && argument.instantiated.id !== declared.id) {
@@ -1067,6 +1284,23 @@ function takenIn<Brand>(
     }
     for (const how of fate(argument?.signature, argument?.place ?? 0)) {
       add(how, how === "text" ? types.top(type) : types.names(type), `passed to ${callee}`, one);
+    }
+  });
+  // What each generic the program makes or is answered stands for inside the generic.
+  const generics = [...places.calls, ...places.made].flatMap(({ node, within }) => {
+    const generic = callees.generic(node);
+    // A class that writes no constructor has none to name the file by.
+    const path = generic?.declaration?.path;
+    return generic === undefined || (path !== undefined && !project.ownPaths().has(path))
+      ? []
+      : [{ value: node, within, generic }];
+  });
+  read(generics, (type, one, at) => {
+    const generic = generics[at]?.generic;
+    const answer = generic === undefined ? undefined : queries.returnTypeOf(generic);
+    types.names(type);
+    if (answer !== undefined && !types.erases(answer)) {
+      add("erased", types.relate(type, answer), "", one);
     }
   });
   // The object a function is called on through `call`, `apply` or `bind`.
@@ -1079,28 +1313,35 @@ function takenIn<Brand>(
       add("erased", types.names(type), "", one);
     },
   );
-  // A method outside the analysis that makes a text of what it is called on.
+  // A method that makes a text of what it is called on, and a conversion method called by
+  // its name, which what the value is may declare without the value's type naming it.
   const receivers = places.calls.flatMap(({ node: call, within }) => {
     const callee = parenthesesRemoved(call.expression);
-    return isPropertyAccessExpression(callee) &&
-      TEXT_METHODS.has(callee.name.text) &&
-      callees.outside(call)
-      ? [{ value: callee.expression, within, method: callee.name.text }]
+    if (!isPropertyAccessExpression(callee)) {
+      return [];
+    }
+    const method = callee.name.text;
+    const texts = TEXT_METHODS.has(method) && callees.outside(call);
+    // A sort by a function of its own makes no text.
+    return (texts && !(SORTS.has(method) && call.arguments.length > 0)) || isConversion(method)
+      ? [{ value: callee.expression, within, method, texts }]
       : [];
   });
   read(receivers, (type, one, at) => {
-    const method = receivers[at]?.method ?? "";
-    add(method === LOCAL ? "local" : "text", types.top(type), `converted by ${method}`, one);
+    const { method = "", texts } = receivers[at] ?? {};
+    const how =
+      texts === true ? (method === LOCAL ? "local" : "text") : (`call ${method}` as const);
+    add(how, types.top(type), `converted by ${method}`, one);
   });
   return taken;
 }
 
 /**
- * What code outside the analysis is given out of sight: all the value's names where the
- * parameter says nothing of it, or is typed by a type parameter nothing constrains that the
- * result does not hand back, and otherwise those the parameter's type leaves out. A
- * container of the standard library converts nothing it holds, so one that is told nothing
- * of a value only hides it.
+ * What code outside the analysis is given out of sight: all the value's names, converted
+ * where the parameter says nothing of it, or is typed by a type parameter nothing constrains
+ * that the result does not hand back, and otherwise maybe converted. The standard library
+ * keeps to what its types say, so it hides only what the parameter's type leaves out, and a
+ * container of it converts nothing it holds.
  */
 function leftOutside<Brand>(
   types: Naming,
@@ -1140,10 +1381,10 @@ function leftOutside<Brand>(
       ? (constraint === undefined || types.leavesOpen(constraint)) && (copied || !back.has(name))
       : !standard && !back.has(name);
   });
-  if (kept) {
-    return { how: "outside", names: types.names(type) };
+  if (kept || !standard) {
+    return { how: kept ? "outside" : "erased", names: types.names(type) };
   }
-  const contained = standard && written.some((name) => !own.has(name));
+  const contained = written.some((name) => !own.has(name));
   return { how: contained ? "erased" : "outside", names: types.relate(type, instantiated) };
 }
 
@@ -1184,20 +1425,18 @@ function closure(start: Iterable<Name>, next: (name: Name) => Iterable<Name>): R
 }
 
 /** The uses of the conversion methods of one project's declarations. */
-export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
+function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
   const { project, held, targetRoot } = input;
   const byId = new Map(held.symbols.map((symbol) => [symbol.id, symbol]));
   /** The name a conversion calls a member by, on an instance or on the class itself. */
   const called = (symbol: InventorySymbol): string =>
     (memberComponent(symbol, byId) ?? "").replace(/:static$/u, "");
-  const methods = held.symbols.filter(
-    (symbol) => called(symbol) === SERIALIZED || TEXTUAL.has(called(symbol)),
-  );
+  const methods = held.symbols.filter((symbol) => isConversion(called(symbol)));
   if (methods.length === 0) {
     return { used: [], erased: NONE };
   }
   const chains = aliasChains(project, held);
-  const places = placesOf(project, held, targetRoot);
+  const places = placesOf(project, held, targetRoot, input.roots);
   const callees = calleesOf(
     input,
     chains,
@@ -1206,6 +1445,7 @@ export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
   const types = naming(project, chains);
   const taken = takenIn(input, places, callees, types);
 
+  const lost = new Set<Name>();
   const bases = new Map<Name, readonly Name[]>();
   const typeNames = [...places.types];
   typesAt(
@@ -1214,7 +1454,11 @@ export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
   ).forEach((type, at) => {
     const id = typeNames[at]?.[0];
     if (type !== undefined && id !== undefined) {
-      bases.set(id, [...project.queries.baseTypes(type).flatMap((base) => [...types.top(base)])]);
+      const extended = project.queries.baseTypes(type);
+      bases.set(id, [...extended.flatMap((base) => [...types.top(base)])]);
+      for (const base of extended) {
+        types.relate(type, base).forEach((name) => lost.add(name));
+      }
     }
   });
   const derived = new Map<Name, Name[]>();
@@ -1226,7 +1470,6 @@ export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
     }
   }
   const byName = new Map<Name, Taken[]>();
-  const lost = new Set<Name>();
   for (const one of taken) {
     for (const name of one.names) {
       if (one.how === "erased") {
@@ -1238,18 +1481,32 @@ export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
       }
     }
   }
-  const leads = holders(held, input.references);
+  const holding = holders(held, input.references);
+  const within = new Map<Name, Name[]>();
+  for (const [whole, parts] of types.wholes) {
+    for (const part of parts) {
+      const known = within.get(part) ?? [];
+      known.push(whole);
+      within.set(part, known);
+    }
+  }
+  const leads = (name: Name): Iterable<Name> => [...holding(name), ...(within.get(name) ?? [])];
   const onward = (name: Name): Iterable<Name> => [
     ...(types.edges.get(name) ?? []),
     ...(bases.get(name) ?? []),
   ];
-  const declaring = new Set(
-    methods
-      .filter((symbol) => !symbol.static)
-      .map((symbol) => `${symbol.parent} ${called(symbol)}`),
+  const declaring = new Map(
+    methods.flatMap((symbol) =>
+      symbol.static ? [] : [[`${symbol.parent} ${called(symbol)}`, symbol] as const],
+    ),
   );
   const erased = new Set<string>();
-  const used = methods.flatMap((symbol): readonly Evidence[] => {
+  const read = new Map<InventorySymbol, ReadonlyMap<string, Taken>>();
+  const usesOf = (symbol: InventorySymbol): ReadonlyMap<string, Taken> => {
+    const known = read.get(symbol);
+    if (known !== undefined) {
+      return known;
+    }
     const name = called(symbol);
     // A type that does not declare the method itself has its base's. A class's own type
     // goes by the methods it declares.
@@ -1258,8 +1515,9 @@ export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
     );
     const is = closure([symbol.id, ...owners], onward);
     const holds = closure(is, (one) => [...onward(one), ...leads(one)]);
-    const asked: ReadonlySet<How> = new Set([
+    const asked = new Set<How>([
       "outside",
+      `call ${name}`,
       ...(name === SERIALIZED
         ? (["serialized"] as const)
         : name === LOCAL
@@ -1279,12 +1537,29 @@ export function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
         }
       }
     }
-    return [...uses.values()].map(({ detail, at, within }) => ({
-      id: symbol.id,
-      detail,
-      site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
-      whileLive: within,
-    }));
+    read.set(symbol, uses);
+    return uses;
+  };
+  const used = methods.flatMap((symbol): readonly Evidence[] => {
+    // What uses the method a class overrides uses the class's own by the override.
+    const above = symbol.static
+      ? []
+      : [...closure([symbol.parent], (one) => bases.get(one) ?? [])].flatMap((id) => {
+          const one = declaring.get(`${id} ${called(symbol)}`);
+          return one === undefined || one === symbol ? [] : [usesOf(one)];
+        });
+    return [...usesOf(symbol)].flatMap(([key, { detail, at, within: whileLive }]) =>
+      above.some((one) => one.has(key))
+        ? []
+        : [
+            {
+              id: symbol.id,
+              detail,
+              site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
+              whileLive,
+            },
+          ],
+    );
   });
   const live = new Set(used.map((one) => one.id));
   return { used, erased: new Set([...erased].filter((id) => !live.has(id))) };

@@ -527,8 +527,10 @@ function violations(cases: readonly Case[]): readonly string[] {
       const serialized = held.has(`${name}.toJSON`);
       const shown = held.has(`${name}.toString`);
       const label = `${form} ${sink} ${one.label}`;
-      // A function outside the program may convert what its leading `object` place takes too.
-      const handed = reached || (one.lead && sink.startsWith("outside"));
+      // A function outside the program converts what its leading `object` place takes too,
+      // and may convert it where a number can stand there as well.
+      const handed =
+        reached || (one.lead && sink.startsWith("outside") && one.shape !== "tuple or array union");
       const errors: string[] = [];
       if (handed && !serialized) {
         errors.push(`${label}: toJSON reported dead`);

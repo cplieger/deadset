@@ -142,8 +142,6 @@ describe("each value an argument can be, read alone by every detector", () => {
       expect(retained(run)).toEqual([
         "Base.toJSON main.ts:4:16 serialization-contract: passed to JSON.stringify",
         "Base.toJSON main.ts:6:7 serialization-contract: passed to relay",
-        "Derived.toJSON main.ts:4:16 serialization-contract: passed to JSON.stringify",
-        "Derived.toJSON main.ts:6:7 serialization-contract: passed to relay",
       ]);
     },
     LOAD_TIMEOUT,

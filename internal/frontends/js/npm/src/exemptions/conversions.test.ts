@@ -383,7 +383,7 @@ const CASES: readonly Case[] = [
       "place(new Plate());",
       "place.call(undefined, new Dish());",
     ],
-    methods: { "Plate.toJSON": "dead", "Dish.toJSON": "dead" },
+    methods: { "Plate.toJSON": "possible", "Dish.toJSON": "possible" },
   },
   {
     title:
@@ -395,7 +395,7 @@ const CASES: readonly Case[] = [
       "store(new Shelf());",
       "store.call(undefined, new Bin(), 1);",
     ],
-    methods: { "Shelf.toJSON": "dead", "Bin.toJSON": "used" },
+    methods: { "Shelf.toJSON": "possible", "Bin.toJSON": "used" },
   },
   {
     title: "passes on through call every argument after the value bound to `this`",
@@ -423,7 +423,7 @@ const CASES: readonly Case[] = [
       "class Tail { toJSON(): unknown { return 0; } id = 1; }",
       "hold.bind(undefined, new Head())(new Tail());",
     ],
-    methods: { "Head.toJSON": "used", "Tail.toJSON": "dead" },
+    methods: { "Head.toJSON": "used", "Tail.toJSON": "possible" },
   },
   {
     title:
@@ -1453,7 +1453,7 @@ const CASES: readonly Case[] = [
     others: {
       "outside.ts": "export declare function emit<A extends unknown[]>(...args: A): A;\n",
     },
-    methods: { "Parcel.toJSON": "dead", "Parcel.toString": "dead" },
+    methods: { "Parcel.toJSON": "possible", "Parcel.toString": "possible" },
   },
   {
     title:
@@ -1467,7 +1467,7 @@ const CASES: readonly Case[] = [
     others: {
       "outside.ts": "export declare function emit<A extends unknown[]>(...args: A): A;\n",
     },
-    methods: { "Parcel.toJSON": "dead", "Parcel.toString": "dead" },
+    methods: { "Parcel.toJSON": "possible", "Parcel.toString": "possible" },
   },
   {
     title:
@@ -1481,7 +1481,7 @@ const CASES: readonly Case[] = [
     others: {
       "outside.ts": "export declare function emit<A extends unknown[]>(...args: A): A;\n",
     },
-    methods: { "Parcel.toJSON": "dead", "Parcel.toString": "dead" },
+    methods: { "Parcel.toJSON": "possible", "Parcel.toString": "possible" },
   },
   {
     title: "a call binds to a parameter typed by a type parameter that its function serializes",
@@ -1550,7 +1550,7 @@ const CASES: readonly Case[] = [
       "declare function emit(...args: [Parcel, unknown] | [Parcel]): void;",
       "emit(new Parcel(), 1);",
     ],
-    methods: { "Parcel.toJSON": "dead", "Parcel.toString": "dead" },
+    methods: { "Parcel.toJSON": "possible", "Parcel.toString": "possible" },
   },
   {
     title: "a class at a place an outside union rest types with it, through call",
@@ -1559,7 +1559,7 @@ const CASES: readonly Case[] = [
       "declare function emit(...args: [Parcel, unknown] | [Parcel]): void;",
       "emit.call(undefined, new Parcel(), 1);",
     ],
-    methods: { "Parcel.toJSON": "dead", "Parcel.toString": "dead" },
+    methods: { "Parcel.toJSON": "possible", "Parcel.toString": "possible" },
   },
   {
     title: "a class at a place an outside union rest types with it, through apply",
@@ -1568,7 +1568,7 @@ const CASES: readonly Case[] = [
       "declare function emit(...args: [Parcel, unknown] | [Parcel]): void;",
       "emit.apply(undefined, [new Parcel(), 1]);",
     ],
-    methods: { "Parcel.toJSON": "dead", "Parcel.toString": "dead" },
+    methods: { "Parcel.toJSON": "possible", "Parcel.toString": "possible" },
   },
   {
     title:
@@ -1662,7 +1662,7 @@ const CASES: readonly Case[] = [
       'const pair: [Parcel, string] = [new Parcel(), "s"];',
       "hold(...pair);",
     ],
-    methods: { "Parcel.toJSON": "dead" },
+    methods: { "Parcel.toJSON": "possible" },
   },
   {
     title:
@@ -1673,7 +1673,7 @@ const CASES: readonly Case[] = [
       'const pair: [Parcel, string] = [new Parcel(), "s"];',
       "hold(...pair);",
     ],
-    methods: { "Parcel.toJSON": "dead" },
+    methods: { "Parcel.toJSON": "possible" },
   },
   {
     title: "a fixed tuple spread puts at the serialized place of a function of the project",
@@ -2236,7 +2236,7 @@ const CASES: readonly Case[] = [
       "Object.assign(state, { view: new Item(), any: new Loose() });",
       "console.log(JSON.stringify(state));",
     ],
-    methods: { "Item.toJSON": "used", "Loose.toJSON": "possible" },
+    methods: { "Item.toJSON": "used", "Loose.toJSON": "used" },
   },
   {
     title: "a loose comparison with a number, and none with nothing or with another object",
