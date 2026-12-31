@@ -315,10 +315,10 @@ export function carriersOf<Brand>(project: ProjectView<Brand>, held: Inventory):
   }
   // The checker resolves `keyof` of a library type to its keys, while the declaration
   // output prints the union it was resolved from, as `keyof readonly T0[]`, which the API
-  // does not expose: the printed union names the target's types that text spells.
+  // does not expose: the printed union names the target's types that text spells, whatever
+  // else the union holds beside the keys.
   const printedKeys = (type: Type, into: Set<string>): void => {
-    const keys = queries.constituents(type);
-    if (keys.length === 0 || keys.some((key) => (key.flags & KEYS) === 0)) {
+    if (queries.constituents(type).every((part) => (part.flags & KEYS) === 0)) {
       return;
     }
     const printed = queries.typeToString(type);

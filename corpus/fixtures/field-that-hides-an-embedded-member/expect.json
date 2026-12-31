@@ -1,0 +1,84 @@
+{
+  "name": "field-that-hides-an-embedded-member",
+  "description": "A Go field may do its work by its name alone: it hides a member an embedded type would give the struct. An encoder then leaves the embedded field of the same name out, and a value of the struct has no method the embedded type would give it, so whoever asks an interface value for that method does not find it. Deleting such a field changes what the program writes or calls, though nothing reads it. So a field that hides another one from an encoder reading the struct is kept, whether its declared name or its tag gives the name, and so is one that hides a method of a struct that is converted to an interface, with the embedded type's own member where the hiding field is embedded. A field that hides nothing is reported, and so is one that hides a member of a struct no encoder reads and no interface holds.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "row.ID",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "row.Sort",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "row.Gone",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "noKind",
+      "report": "none"
+    },
+    {
+      "symbol": "noKind.Kind",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "unsent.Title",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "writerOnly.WriteTo",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "noWriteTo",
+      "report": "none"
+    },
+    {
+      "symbol": "noWriteTo.WriteTo",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "plainReader.noWriteTo",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "unconverted.WriteTo",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+The Go rendering: a command that encodes structs whose fields take the JSON name of
+an embedded struct's field, and hands io.Copy structs that hide the WriteTo method of
+an embedded reader, once by a field and once by an embedded type. One field hides
+nothing, and two hide a member nobody asks for.
+
+-- fixture.json --
+{
+  "symbols": {
+    "row.ID": { "file": "target/main.go", "line": 19 },
+    "row.Sort": { "file": "target/main.go", "line": 20 },
+    "row.Gone": { "file": "target/main.go", "line": 21 },
+    "noKind": { "file": "target/main.go", "line": 26 },
+    "noKind.Kind": { "file": "target/main.go", "line": 27 },
+    "unsent.Title": { "file": "target/main.go", "line": 37 },
+    "writerOnly.WriteTo": { "file": "target/main.go", "line": 43 },
+    "noWriteTo": { "file": "target/main.go", "line": 48 },
+    "noWriteTo.WriteTo": { "file": "target/main.go", "line": 50 },
+    "plainReader.noWriteTo": { "file": "target/main.go", "line": 53 },
+    "unconverted.WriteTo": { "file": "target/main.go", "line": 59 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/main.go --
+// Command target has fields whose only work is to hide a member of an embedded type.
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"os"
+	"strings"
+)
+
+type record struct {
+	ID    int    `json:"id"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+}
+
+// row leaves the id and the kind out of what it prints.
+type row struct {
+	ID   *struct{} `json:"id,omitempty"`
+	Sort *struct{} `json:"kind,omitempty"`
+	Gone *struct{} `json:"gone,omitempty"`
+	record
+}
+
+// noKind leaves the kind out where it is embedded beside a record.
+type noKind struct {
+	Kind *struct{} `json:"kind,omitempty"`
+}
+
+type brief struct {
+	noKind
+	record
+}
+
+// unsent is read by no encoder.
+type unsent struct {
+	Title int
+	record
+}
+
+// writerOnly keeps io.Copy from finding the WriteTo of its reader.
+type writerOnly struct {
+	WriteTo struct{}
+	*strings.Reader
+}
+
+// noWriteTo does the same where it is embedded.
+type noWriteTo struct{}
+
+func (noWriteTo) WriteTo(io.Writer) (int64, error) { panic("not called") }
+
+type plainReader struct {
+	noWriteTo
+	*strings.Reader
+}
+
+// unconverted never becomes an interface value.
+type unconverted struct {
+	WriteTo struct{}
+	*strings.Reader
+}
+
+func main() {
+	held := record{ID: 1, Kind: "a", Title: "b"}
+	out := json.NewEncoder(os.Stdout)
+	if out.Encode(row{record: held}) != nil || out.Encode(brief{record: held}) != nil {
+		os.Exit(1)
+	}
+	var both unsent
+	both.record = held
+	println(both.record.Title, held.ID, held.Kind)
+	if _, err := io.Copy(os.Stdout, writerOnly{Reader: strings.NewReader("x")}); err != nil {
+		os.Exit(1)
+	}
+	if _, err := io.Copy(os.Stdout, plainReader{Reader: strings.NewReader("y")}); err != nil {
+		os.Exit(1)
+	}
+	last := unconverted{Reader: strings.NewReader("z")}
+	println(last.Reader.Len())
+}

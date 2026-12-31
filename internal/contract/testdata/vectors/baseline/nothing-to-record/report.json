@@ -1,6 +1,6 @@
 {
   "schema_version": "11.0.0",
-  "contract_version": "8.22.0",
+  "contract_version": "8.23.0",
   "analyzer": {
     "name": "deadset-go",
     "version": "1.20.2",

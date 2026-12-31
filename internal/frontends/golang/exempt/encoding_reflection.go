@@ -1017,6 +1017,7 @@ func (f *encodingFlow) readsBelow(field *types.Var, visited bool, site *evidence
 // visited (https://pkg.go.dev/encoding/json#Marshal), and every field where the
 // destination reads the struct's layout.
 func (f *encodingFlow) fields(st *types.Struct, site *evidence, d *destination) {
+	f.keepHiders(st, site, d)
 	for i := range st.NumFields() {
 		field := st.Field(i)
 		visited := d.reach.layout || d.reach.keys.visits(field, st.Tag(i))
@@ -1043,6 +1044,17 @@ func (f *encodingFlow) fields(st *types.Struct, site *evidence, d *destination) 
 		for _, held := range inner {
 			f.fields(held, site, d)
 		}
+	}
+}
+
+// keepHiders keeps each field of a struct, written or not, that hides another one from
+// an encoder or a decoder ([tagKeys.hiders]).
+func (f *encodingFlow) keepHiders(st *types.Struct, site *evidence, d *destination) {
+	if d.named != nil || !d.reach.fields && !d.reach.fills && !d.reach.holders {
+		return
+	}
+	for _, hider := range d.reach.keys.hiders(st) {
+		f.kept.record(hider, site, d.detail)
 	}
 }
 
