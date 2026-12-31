@@ -113,7 +113,7 @@ jobs:
         run: npm run test:starters
 
   oracle:
-    name: Serialized members against the runtime at a larger count
+    name: Conversion methods against the runtime at a larger count
     # On a pull request this is a check nothing requires: a dependency bump, a compiler
     # nightly above all, is read here at the weekly count before it merges.
     runs-on: ubuntu-26.04
@@ -145,7 +145,7 @@ jobs:
           DEADSET_ORACLE_SEED: ${{ github.run_number }}
         run: |
           set -o pipefail
-          npx vitest --run src/exemptions/serialization-contract.property.test.ts -t "a member serialized when the program runs" 2>&1 | tee "$RUNNER_TEMP/oracle.log"
+          npx vitest --run src/exemptions/conversions.property.test.ts 2>&1 | tee "$RUNNER_TEMP/oracle.log"
 
       # The tracker issue carries the shrunk input, so the failure can be replayed from it.
       - name: Report the counterexample

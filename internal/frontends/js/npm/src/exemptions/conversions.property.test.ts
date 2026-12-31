@@ -164,41 +164,55 @@ function programOf(rows: readonly Row[]): string {
   ].join("\n");
 }
 
+/** The draws and the seed CI runs; the weekly job raises the one and varies the other. */
+const RUNS = Number(process.env["DEADSET_ORACLE_RUNS"] ?? "20");
+const SEED = Number(process.env["DEADSET_ORACLE_SEED"] ?? "20261231");
+/** Milliseconds for the whole property, ten times what a draw takes. */
+const BUDGET = RUNS * 20_000;
+
 /**
  * Property: a conversion method the program calls when it runs is never called dead, and
  * one of a class whose values keep their type and are only tested is.
  */
 describe("a conversion method of a drawn program", () => {
-  it("is dead only where no run of the program calls it", () => {
-    fc.assert(
-      fc.property(fc.array(row, { minLength: 4, maxLength: 8 }), (rows) => {
-        const main = programOf(rows);
-        const root = writeProject({ "package.json": '{ "type": "module" }', "main.ts": main });
-        let ran: readonly string[];
-        try {
-          const { stdout, stderr, status } = spawnSync(process.execPath, ["main.ts"], {
-            cwd: root,
-            encoding: "utf8",
+  it(
+    "is dead only where no run of the program calls it",
+    () => {
+      fc.assert(
+        fc.property(fc.array(row, { minLength: 4, maxLength: 8 }), (rows) => {
+          const main = programOf(rows);
+          const root = writeProject({ "package.json": '{ "type": "module" }', "main.ts": main });
+          let ran: readonly string[];
+          try {
+            const { stdout, stderr, status } = spawnSync(process.execPath, ["main.ts"], {
+              cwd: root,
+              encoding: "utf8",
+            });
+            expect(status, stderr).toBe(0);
+            ran = JSON.parse(stdout) as string[];
+          } finally {
+            rmSync(root, { recursive: true, force: true });
+          }
+          const fates = fatesOf({ "main.ts": main });
+          expect(ran.filter((name) => fates[name] === "dead")).toEqual([]);
+          const quiet = rows.flatMap((one, at) => {
+            const { used, sink } = fitted(one);
+            const calls = SINKS[sink]?.calls;
+            return calls !== undefined && used.every((name) => KEEPING.has(name))
+              ? ["toJSON", "toString"]
+                  .filter((name) => name !== calls)
+                  .map((name) => `C${String(at)}.${name}`)
+              : [];
           });
-          expect(status, stderr).toBe(0);
-          ran = JSON.parse(stdout) as string[];
-        } finally {
-          rmSync(root, { recursive: true, force: true });
-        }
-        const fates = fatesOf({ "main.ts": main });
-        expect(ran.filter((name) => fates[name] === "dead")).toEqual([]);
-        const quiet = rows.flatMap((one, at) => {
-          const { used, sink } = fitted(one);
-          const calls = SINKS[sink]?.calls;
-          return calls !== undefined && used.every((name) => KEEPING.has(name))
-            ? ["toJSON", "toString"]
-                .filter((name) => name !== calls)
-                .map((name) => `C${String(at)}.${name}`)
-            : [];
-        });
-        expect(quiet.filter((name) => fates[name] !== "dead")).toEqual([]);
-      }),
-      { numRuns: 20, plugins: [fc.interruptAfterTimeLimit(120_000, { failOnInterrupt: false })] },
-    );
-  }, 150_000);
+          expect(quiet.filter((name) => fates[name] !== "dead")).toEqual([]);
+        }),
+        {
+          numRuns: RUNS,
+          seed: SEED,
+          plugins: [fc.interruptAfterTimeLimit(BUDGET, { failOnInterrupt: true })],
+        },
+      );
+    },
+    BUDGET + 60_000,
+  );
 });
