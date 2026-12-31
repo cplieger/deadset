@@ -80,5 +80,21 @@
       "symbol_kind": "field",
       "liveness_relation": "reference-counting"
     }
+  ],
+  "witnesses": [
+    {
+      "live": "row.ID",
+      "dead": "row.Gone",
+      "reason": {
+        "exemption": "encoding-reflection"
+      }
+    },
+    {
+      "live": "writerOnly.WriteTo",
+      "dead": "unconverted.WriteTo",
+      "reason": {
+        "exemption": "interface-satisfaction"
+      }
+    }
   ]
 }

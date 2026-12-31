@@ -1,0 +1,55 @@
+{
+  "name": "field-written-through-what-it-holds",
+  "description": "An encoder reads a field the program writes. A write into a struct or an array that a Go field holds by value writes the field, and so may code that is given the field's address, so an encoder that reads the struct reads such a field. A field that nothing writes in any of these ways holds its zero value whenever it is encoded: it is reported where its tag leaves the zero value out.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "answer.Page",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "answer.Sums",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "answer.Filled",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "part.Name",
+      "report": "none",
+      "retained_by": [
+        "encoding-reflection"
+      ]
+    },
+    {
+      "symbol": "answer.Left",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "field",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "answer.Page",
+      "dead": "answer.Left",
+      "reason": {
+        "root_class": "main"
+      }
+    }
+  ]
+}

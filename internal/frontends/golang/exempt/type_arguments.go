@@ -14,9 +14,10 @@ import (
 // function of a destination package, and a generic function, method or type of a
 // package outside the program whose own imports name a standard decoder, which
 // reaches a decoding entry point of each such decoder whether or not the generic's
-// body decodes it, and the generic's package, which can read through reflect the
-// methods by which a type argument satisfies an interface of that package's import
-// closure; and otherwise the ones [encodingFlow.madeOutside] fills.
+// body decodes it. Such a package, and one whose own imports name reflect, can ask a
+// type argument, and each type its fields reach, for the methods by which it satisfies
+// an interface of that package's import closure. Otherwise it is the ones
+// [encodingFlow.madeOutside] fills.
 func (f *encodingFlow) typeArgumentArrival(info *types.Info, id *ast.Ident) (arrival, bool) {
 	d, reaches := f.typeArgumentDestination(info.Uses[id])
 	if !reaches {
@@ -74,7 +75,7 @@ func (f *encodingFlow) typeArgumentDestination(object types.Object) (destination
 		return destination{}, false
 	}
 	var decoded reach
-	var decodes bool
+	decodes := slices.Contains(f.imports[pkg.Path()], reflectPackage)
 	for _, path := range f.imports[pkg.Path()] {
 		if row := destinations[path]; row.methods&reachDecoding != 0 {
 			decoded = decoded.union(entryPoint(&row, "Decode", f.strict[path]))

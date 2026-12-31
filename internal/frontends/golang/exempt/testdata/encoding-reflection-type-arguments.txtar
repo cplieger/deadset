@@ -7,7 +7,8 @@ which imports encoding/json, decodes nothing, and further generics of the progra
 a function and a generic type's method, hand their type parameter on. A generic of
 the dependency that asserts its type argument to the dependency's own unexported
 interface through reflect, and a type with the same method that no generic of the
-dependency receives.
+dependency receives. Last, a generic type of a dependency package that imports reflect
+and no decoder, which asks the fields of its type argument the same.
 
 -- go.mod --
 module example.com/typeargs
@@ -25,6 +26,7 @@ import (
 	"reflect"
 
 	"example.com/dep"
+	"example.com/dep/ask"
 	"example.com/dep/plain"
 )
 
@@ -87,6 +89,12 @@ type bound int64
 
 func (bound) Range() (lo, hi int64) { return 0, 9 }
 
+type days int64
+
+func (days) Range() (lo, hi int64) { return 0, 9 }
+
+type history struct{ Runs days }
+
 func hold[T any](t T) T { return t }
 
 func outerGet[T any]() (T, error) { return get[T]() }
@@ -118,6 +126,7 @@ func main() {
 	_, _ = decode[local](nil)
 	_ = dep.Bind[id]()
 	_ = bound(1)
+	println(ask.Row[history]{}.Bounded())
 	println(reflect.TypeFor[shadow]().NumField())
 }
 
@@ -171,3 +180,22 @@ func Keep[T any](t T) T { return t }
 
 // Upper is the upper case of s.
 func Upper(s string) string { return strings.ToUpper(s) }
+-- dep/ask/ask.go --
+package ask
+
+import "reflect"
+
+type ranged interface{ Range() (lo, hi int64) }
+
+// Row is one row of a form over a value of T.
+type Row[T any] struct{ Rule func(T) error }
+
+// Bounded reports whether each field of T declares a range.
+func (Row[T]) Bounded() bool {
+	for field := range reflect.TypeFor[T]().Fields() {
+		if !field.Type.Implements(reflect.TypeFor[ranged]()) {
+			return false
+		}
+	}
+	return true
+}
