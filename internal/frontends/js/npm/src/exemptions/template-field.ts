@@ -235,6 +235,23 @@ function namesOf(text: string, delimiters: TemplateDelimiters): readonly Named[]
   }
 }
 
+/**
+ * Every name the markup of one component file may use a global by: each identifier of an action,
+ * and each element's name, one written with hyphens as the framework registers it, `app-logo`
+ * as `AppLogo`: https://vuejs.org/guide/components/registration.html#component-name-casing
+ */
+export function markupGlobalNames(text: string, extension: string): ReadonlySet<string> {
+  const { markup, tags } = readComponent(text, extension);
+  return new Set([
+    ...markup.flatMap((one) => identifiersOf(one.text, true).map(({ name }) => name)),
+    ...[...tags].map((tag) =>
+      tag.includes("-")
+        ? tag.replace(/(?:^|-)(\w)/gu, (_, first: string) => first.toUpperCase())
+        : tag,
+    ),
+  ]);
+}
+
 /** Every identifier the markup of one component file writes in an action. */
 function markupNamesOf(file: TemplateFile): readonly Named[] {
   return readComponent(file.text, extensionOf(file.path)).markup.flatMap((one) =>

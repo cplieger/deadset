@@ -1,0 +1,28 @@
+{
+  "name": "interface-merged-into-a-package",
+  "description": "An interface a module augmentation declares that merges into one of the package, or into one the package exports again from another, is used, because the package's own declarations read it. An interface of the augmentation that the package has none of, and that nothing names, is a finding.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "rules": [
+    "references-ts.8"
+  ],
+  "expect": [
+    {
+      "symbol": "Options",
+      "report": "none"
+    },
+    {
+      "symbol": "Register",
+      "report": "none"
+    },
+    {
+      "symbol": "Fresh",
+      "report": "DS1201",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface"
+    }
+  ]
+}

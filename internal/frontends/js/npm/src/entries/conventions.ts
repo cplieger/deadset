@@ -198,7 +198,7 @@ interface NotLiteral {
  * Reads the values at one path of keys below one object into `values`, and answers the
  * first place that does not write its value out: an object that is no object literal, a
  * spread or a computed key, a value at the path's end that is no literal, or one before
- * it that is no object literal.
+ * it that is no object literal, nor an array of them where `elements`.
  */
 function readPath(
   object: Value,
@@ -224,10 +224,13 @@ function readPath(
       }
       values.push(...texts);
     } else {
-      const failed =
-        member.value.kind === "object" ? readPath(member.value, rest, values, elements) : member;
-      if (failed !== undefined) {
-        return failed;
+      const held =
+        elements && member.value.kind === "array" ? member.value.elements : [member.value];
+      for (const one of held) {
+        const failed = one.kind === "object" ? readPath(one, rest, values, elements) : member;
+        if (failed !== undefined) {
+          return failed;
+        }
       }
     }
   }

@@ -66,11 +66,11 @@ function holdersOf(
 }
 
 /**
- * The ambient interfaces of the global scope among `interfaces`: each one a declaration
- * file or a `declare` holds that a `declare global` block, or the top level of a file in
- * `scripts`, declares, directly or inside a namespace there.
+ * The ambient interfaces among `interfaces` that may merge with one of another file: each one
+ * a declaration file or a `declare` holds that a `declare global` block, a module declaration,
+ * or the top level of a file in `scripts`, declares, directly or inside a namespace there.
  */
-function ambientGlobalInterfaces(
+function ambientInterfaces(
   held: Inventory,
   interfaces: readonly string[],
   scripts: ReadonlySet<string>,
@@ -78,18 +78,21 @@ function ambientGlobalInterfaces(
   const holders = holdersOf(held, scripts);
   return holders === undefined
     ? []
-    : interfaces.filter((id) => held.ambient.has(id) && holders(id).global);
+    : interfaces.filter((id) => {
+        const { ids, global } = holders(id);
+        return held.ambient.has(id) && (global || ids.length > 0);
+      });
 }
 
-/** The ambient global interfaces of a project's own files that merge into a declaration outside them. */
-interface GlobalMerges {
+/** The ambient interfaces of a project's own files that merge into a declaration outside them. */
+interface OutsideMerges {
   /** The files that are no module, by identifier. */
   readonly scripts: ReadonlySet<string>;
   /** Each such interface, by identifier. */
   readonly interfaces: ReadonlySet<string>;
   /**
    * Each such interface with every interface, namespace and block between it and the global
-   * scope: the outside declaration names it wherever a value is typed by it. Where every
+   * scope or the module: the outside declaration names it wherever a value is typed by it. Where every
    * outside declaration is a package's, not the compiler's library, and declares no member,
    * each member it declares as well: such an interface is a slot the package reads by type,
    * as `keyof` does, in declarations the analysis does not walk.
@@ -98,14 +101,14 @@ interface GlobalMerges {
 }
 
 /**
- * Which ambient global interfaces of the project's own files, `files`, merge into an interface
- * declared outside them, and what each merge keeps.
+ * Which ambient interfaces of the project's own files, `files`, merge into an interface declared
+ * outside them, a global one or one of a package's module, and what each merge keeps.
  */
-export function mergedGlobalInterfaces<Brand>(
+export function mergedOutsideInterfaces<Brand>(
   project: ProjectView<Brand>,
   held: Inventory,
   files: SourceFiles,
-): GlobalMerges {
+): OutsideMerges {
   const scripts = new Set<string>();
   const names = new Map<string, Node>();
   for (const file of files.byName.values()) {
@@ -125,8 +128,8 @@ export function mergedGlobalInterfaces<Brand>(
     };
     file.forEachChild(visit);
   }
-  const global = new Set(ambientGlobalInterfaces(held, [...names.keys()], scripts));
-  const asked = [...names].filter(([id]) => global.has(id));
+  const ambient = new Set(ambientInterfaces(held, [...names.keys()], scripts));
+  const asked = [...names].filter(([id]) => ambient.has(id));
   if (asked.length === 0) {
     return { scripts, interfaces: new Set(), kept: [] };
   }

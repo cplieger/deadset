@@ -1,0 +1,40 @@
+{
+  "name": "dependencies-a-document-loads",
+  "description": "A stylesheet's rule that loads a file, a page's script and the style block of a component each need the package they name. A package no text loads is a finding, though a class of a page is named like it.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Fonts",
+      "report": "none"
+    },
+    {
+      "symbol": "IdleKit",
+      "report": "DS1701",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "dependency",
+      "details": {
+        "dependency_class": "dependency"
+      }
+    },
+    {
+      "symbol": "PageKit",
+      "report": "none"
+    },
+    {
+      "symbol": "ScriptKit",
+      "report": "none"
+    },
+    {
+      "symbol": "Theme",
+      "report": "none"
+    },
+    {
+      "symbol": "Utility",
+      "report": "none"
+    }
+  ]
+}

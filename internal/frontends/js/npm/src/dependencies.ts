@@ -119,6 +119,10 @@ interface InstalledDependency {
   readonly commands: readonly string[];
   /** The packages its manifest's `peerDependencies` names, optional ones included. */
   readonly peers: readonly string[];
+  /** Whether it declares its own types. */
+  readonly typed: boolean;
+  /** Whether a build of a native app links it for being installed. */
+  readonly linked: boolean;
 }
 
 /** What one project's own files and configuration need from outside the target. */
@@ -213,6 +217,11 @@ export function packageOfPath(path: string): string | undefined {
   return at < 0 ? undefined : packageOfSpecifier(path.slice(at + MODULES_SEGMENT.length));
 }
 
+/** The type package of one package: https://www.typescriptlang.org/tsconfig/#types */
+function typePackageOf(name: string): string {
+  return TYPES_SCOPE + (name.startsWith("@") ? name.slice(1).replace("/", "__") : name);
+}
+
 /**
  * The packages a type reference names: the type package the compiler reads for it
  * where the program holds a file of one, else the package of that name, else both.
@@ -225,7 +234,7 @@ function typePackages(name: string, programPackages: ReadonlySet<string>): reado
   if (named.startsWith(TYPES_SCOPE)) {
     return [named];
   }
-  const typed = TYPES_SCOPE + (named.startsWith("@") ? named.slice(1).replace("/", "__") : named);
+  const typed = typePackageOf(named);
   for (const candidate of [typed, named]) {
     if (programPackages.has(candidate)) {
       return [candidate];
@@ -497,12 +506,19 @@ function typeAliasesFrom(
   });
 }
 
+/** A document that loads packages by its scripts or its style rules, and is no module. */
+const STYLED = /\.(?:html|css|scss|sass|less|pcss|postcss|styl|vue|svelte|astro)$/u;
+
 /** A package's name as a specifier or a path writes it. */
 const PACKAGE_NAME = String.raw`(?:@[\w.~-]+\/)?[\w.~-]+`;
 
-/** A package a text loads, by an import or a path into the installed package, or quotes. */
+/**
+ * A package a text loads, by an import, a stylesheet's rule that loads a file or a path into the
+ * installed package, or quotes: https://sass-lang.com/documentation/at-rules/use/#pkg-urls,
+ * https://tailwindcss.com/docs/functions-and-directives
+ */
 const NAMED_PACKAGE = new RegExp(
-  String.raw`(?:(?:\b(?:from|import|require)\s*\(?\s*\\?["'\x60]|\bnode_modules\/)(?<loaded>${PACKAGE_NAME})|["'\x60](?!node_modules\/)(?<quoted>${PACKAGE_NAME}))(?=["'\x60/\\])`,
+  String.raw`(?:(?:\b(?:from|import|require)\s*\(?\s*\\?["'\x60]|@(?:import|use|forward|plugin|reference)\s+(?:url\(\s*)?["'](?:~|pkg:)?|\bnode_modules\/)(?<loaded>${PACKAGE_NAME})|["'\x60](?!node_modules\/)(?<quoted>${PACKAGE_NAME}))(?=["'\x60/\\])`,
   "gu",
 );
 
@@ -1005,13 +1021,21 @@ function lineAndColumn(text: string, offset: number): { line: number; column: nu
 /** The installed copy of one dependency, read where the package manager puts it for the target. */
 function installedOf(host: Host, root: string, name: string): InstalledDependency | undefined {
   for (const dir of ancestors(root)) {
-    const read = readDocument(host, joinPath(dir, INSTALLED_PACKAGES, name, MANIFEST));
+    const at = joinPath(dir, INSTALLED_PACKAGES, name);
+    const read = readDocument(host, joinPath(at, MANIFEST));
     if (read !== undefined && isRecord(read.value)) {
-      const bin = read.value["bin"];
-      const peers = read.value["peerDependencies"];
+      const { bin, exports, peerDependencies: peers, types, typings } = read.value;
+      const holds = (path: string): boolean => host.kindOf(joinPath(at, path)) === "file";
       // A string `bin` names one command, the package's name without its scope.
       return {
         peers: isRecord(peers) ? Object.keys(peers) : [],
+        typed:
+          types !== undefined ||
+          typings !== undefined ||
+          (exports !== undefined && JSON.stringify(exports).includes('"types"')) ||
+          holds("index.d.ts"),
+        // https://docs.expo.dev/modules/autolinking/
+        linked: holds("expo-module.config.json"),
         commands:
           typeof bin === "string"
             ? bin === ""
@@ -1186,7 +1210,13 @@ export function dependenciesOf(
         continue;
       }
       declared.push(dependency);
-      if (heldNames(told, [dependency.name, ...(found?.commands ?? [])]).size > 0) {
+      const typesOf = dependencies.find((one) => typePackageOf(one.name) === dependency.name);
+      if (
+        heldNames(told, [dependency.name, ...(found?.commands ?? [])]).size > 0 ||
+        found?.linked === true ||
+        // The declaration files of another package may import a package that has no types.
+        (typesOf !== undefined && installedOf(host, dir, typesOf.name)?.typed === false)
+      ) {
         mentioned.add(declarationKey(dependency));
       }
       if (
@@ -1249,7 +1279,7 @@ export function dependenciesOf(
       }
     }
   }
-  for (const below of filesBelow(host, root, (name) => name.endsWith(".html"))) {
+  for (const below of filesBelow(host, root, (name) => STYLED.test(name))) {
     for (const one of namesIn(textOf(host, joinPath(root, below))).loaded) {
       for (const dependency of nearestDeclaring(byName.get(one) ?? [], below)) {
         needed.add(declarationKey(dependency));

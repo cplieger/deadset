@@ -9,10 +9,14 @@ import {
   isIdentifier,
   isImportTypeNode,
   isIndexedAccessTypeNode,
+  isInterfaceDeclaration,
   isLiteralTypeNode,
   isModuleBlock,
   isModuleDeclaration,
+  isParenthesizedTypeNode,
+  isPropertySignatureDeclaration,
   isStringLiteral,
+  isTypeReferenceNode,
   isVariableStatement,
   type Node,
   type SourceFile,
@@ -35,6 +39,58 @@ interface TypeQueryAlias {
   readonly containers: readonly Node[];
 }
 
+/** What one member of an interface of a declaration file names by its type. */
+interface TypeQueryMember {
+  readonly name: string;
+  /** The node whose symbol is the module, or the export. */
+  readonly node: Node;
+}
+
+/**
+ * The module and the export each member of an interface of a declaration file names, where its
+ * type, or its type's argument, is a type query of a module's export, as a generated `components.d.ts` lists the components
+ * that markup uses by name alone:
+ * https://vuejs.org/guide/typescript/composition-api.html#typing-component-template-refs
+ */
+export function typeQueryMembers(file: SourceFile): readonly TypeQueryMember[] {
+  const found: TypeQueryMember[] = [];
+  const visit = (node: Node): void => {
+    if (isInterfaceDeclaration(node)) {
+      for (const member of node.members.filter(isPropertySignatureDeclaration)) {
+        const { name, type } = member;
+        const held =
+          type !== undefined && isTypeReferenceNode(type) ? type.typeArguments?.[0] : type;
+        const exported = held === undefined ? undefined : exportedBy(held);
+        if (exported !== undefined && (isIdentifier(name) || isStringLiteral(name))) {
+          for (const node of [...moduleOf(held), exported]) {
+            found.push({ name: name.text, node });
+          }
+        }
+      }
+    } else if (isModuleDeclaration(node) || isModuleBlock(node)) {
+      node.forEachChild(visit);
+    }
+  };
+  if (file.isDeclarationFile) {
+    file.forEachChild(visit);
+  }
+  return found;
+}
+
+/** One type without the parentheses around it, which a formatter writes around a type query. */
+function unparenthesized(type: Node): Node {
+  return isParenthesizedTypeNode(type) ? unparenthesized(type.type) : type;
+}
+
+/** The string naming the module of one type {@link exportedBy} answers for. */
+function moduleOf(type: Node | undefined): readonly Node[] {
+  const query =
+    type !== undefined && isIndexedAccessTypeNode(type) ? unparenthesized(type.objectType) : type;
+  return query !== undefined && isImportTypeNode(query) && isLiteralTypeNode(query.argument)
+    ? [query.argument.literal]
+    : [];
+}
+
 /** Whether one type is `typeof import("<string>")`, with no type argument. */
 function typeOfImport(node: Node): boolean {
   if (!isImportTypeNode(node) || !node.isTypeOf || node.typeArguments !== undefined) {
@@ -48,7 +104,7 @@ function typeOfImport(node: Node): boolean {
 function exportedBy(type: Node): Node | undefined {
   if (isIndexedAccessTypeNode(type)) {
     const index = type.indexType;
-    const object = type.objectType;
+    const object = unparenthesized(type.objectType);
     if (
       typeOfImport(object) &&
       isImportTypeNode(object) &&

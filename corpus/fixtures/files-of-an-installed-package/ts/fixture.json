@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "Shapes": {
+      "file": "target/package.json",
+      "line": 12
+    },
+    "Idle": {
+      "file": "target/package.json",
+      "line": 11
+    }
+  }
+}
