@@ -23,6 +23,10 @@
     "EmptyFile": {
       "file": "target/src/environment.d.ts",
       "line": 1
+    },
+    "SideFile": {
+      "file": "target/src/parts/SideBar.vue",
+      "line": 1
     }
   }
 }

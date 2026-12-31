@@ -986,7 +986,7 @@ describe("the rows of a documentation site and an Angular CLI project", () => {
     expect(
       uses({
         "/repo/.eslintrc.cjs":
-          'module.exports = { overrides: [{ files: ["*.ts"] }, { plugins: ["react"], extends: "airbnb" }] };',
+          'module.exports = { overrides: [...shared, { files: ["*.ts"] }, { plugins: ["react"], extends: "airbnb" }] };',
       }),
     ).toEqual(["eslint-config-airbnb", "eslint-plugin-react"]);
   });

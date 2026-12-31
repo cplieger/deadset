@@ -1,6 +1,6 @@
 {
   "name": "file-a-text-runs",
-  "description": "A shell script, a task runner's file and a page each run a file that no code imports, so each such file is possible at most, and so is the function only one of them calls. A file that a page only names, in a line that runs nothing, stays a certain finding.",
+  "description": "A shell script, a task runner's file and a page each run a file that no code imports, so each such file is possible at most, and so is the function only one of them calls. A file that a page only names, and that a command only takes as an argument, stays a certain finding.",
   "languages": [
     "ts"
   ],

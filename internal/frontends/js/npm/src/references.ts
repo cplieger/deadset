@@ -28,7 +28,7 @@ import type { ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { bytewise } from "./text/compare.ts";
 import type { TestFile } from "./tests/file-class.ts";
-import { markupGlobalNames } from "./exemptions/template-field.ts";
+import { markupNames } from "./exemptions/template-field.ts";
 import { typeQueryAliases, typeQueryMembers } from "./type-query-alias.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -486,24 +486,28 @@ export function references<Brand>(
   // declaration file says by a type query of the export.
   const components = sites.filter((one) => isComponentFile(one.file));
   if (components.length > 0) {
-    const globals = new Map<string, ChainTarget[]>();
-    const register = (name: string, targets: readonly ChainTarget[]): void => {
-      globals.set(name, [...(globals.get(name) ?? []), ...targets]);
-    };
+    const registered = new Map<string, ChainTarget[]>();
     const members = project.ownSourceFiles().flatMap(typeQueryMembers);
     project.symbolsAt(members.map((one) => project.handle(one.node))).forEach((symbol, index) => {
       const name = members[index]?.name;
       if (symbol !== undefined && name !== undefined) {
-        register(name, chains.chainOf(symbol));
+        registered.set(name, [...(registered.get(name) ?? []), ...chains.chainOf(symbol)]);
       }
     });
-    for (const { declaration } of aliases) {
-      const name = (declaration as { readonly name?: { readonly text?: string } }).name?.text;
-      register(name ?? "", aliased.get(declaredAt(declaration) ?? "") ?? []);
-    }
+    const globals = new Map(
+      aliases.map(({ declaration }) => [
+        (declaration as { readonly name?: { readonly text?: string } }).name?.text ?? "",
+        aliased.get(declaredAt(declaration) ?? "") ?? [],
+      ]),
+    );
     for (const { file, fileId } of components) {
-      for (const name of markupGlobalNames(file.originalText, extensionOf(file.fileName))) {
-        sink.add(file, file, fileId, globals.get(name) ?? [], "read", "syntax");
+      const names = markupNames(file.originalText, extensionOf(file.fileName));
+      for (const [used, among] of [
+        [names.components, registered],
+        [names.values, globals],
+      ] as const) {
+        const targets = [...used].flatMap((name) => among.get(name) ?? []);
+        sink.add(file, file, fileId, targets, "read", "syntax");
       }
     }
   }

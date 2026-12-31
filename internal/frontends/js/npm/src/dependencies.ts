@@ -323,7 +323,7 @@ function configurationPackages(
       continue;
     }
     seen.add(file);
-    loadedNames(textOf(host, file)).forEach(add);
+    documentNames(textOf(host, file)).forEach(add);
     for (const entry of extendsOf(host, file, parse)) {
       if (cannotStartPackageName(entry)) {
         const local = resolvePath(dirnamePath(file), entry);
@@ -514,7 +514,15 @@ const STYLED = /\.(?:html|css|scss|sass|less|pcss|postcss|styl|vue|svelte|astro)
  * https://tailwindcss.com/docs/functions-and-directives
  */
 const LOADED_PACKAGE =
-  /(?:\b(?:from|import|require)\s*\(?\s*\\?["'`]|@(?:import|use|forward|plugin|reference)\s+(?:url\(\s*)?["'](?:~|pkg:)?|\bnode_modules\/)((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
+  /(?:\b(?:from|import|require)\s*(?:\(\s*)?\\?["'`]|@(?:import|use|forward|plugin|reference)\s+(?:url\(\s*)?["'](?:~|pkg:)?|\bnode_modules\/)((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
+
+/** A comment of a stylesheet, a page or a compiler configuration, none after code on its line. */
+const DOCUMENT_COMMENT = /\/\*[^]*?\*\/|<!--[^]*?-->|^[ \t]*\/\/.*$/gmu;
+
+/** Each package a document or a compiler configuration loads outside its comments. */
+function documentNames(text: string): readonly string[] {
+  return loadedNames(text.replace(DOCUMENT_COMMENT, ""));
+}
 
 /**
  * Each package a text loads, in a string or a comment too: code that a file writes or evaluates
@@ -1266,7 +1274,7 @@ export function dependenciesOf(
     }
   }
   for (const below of filesBelow(host, root, (name) => STYLED.test(name))) {
-    for (const one of loadedNames(textOf(host, joinPath(root, below)))) {
+    for (const one of documentNames(textOf(host, joinPath(root, below)))) {
       for (const dependency of nearestDeclaring(byName.get(one) ?? [], below)) {
         needed.add(declarationKey(dependency));
         live.add(declarationKey(dependency));
@@ -1292,7 +1300,11 @@ export function dependenciesOf(
   }
   for (const tool of declared) {
     for (const dependency of declared) {
-      if (loadsUnnamed(tool.name, dependency.name)) {
+      const [dir, tools] = [manifestDir(dependency), manifestDir(tool)];
+      if (
+        loadsUnnamed(tool.name, dependency.name) &&
+        (dir === tools || isInside(dir, tools) || isInside(tools, dir))
+      ) {
         mentioned.add(declarationKey(dependency));
       }
     }

@@ -1,6 +1,6 @@
 {
   "name": "component-a-declaration-file-registers",
-  "description": "A tool registers components and functions by name and lists them in a generated declaration file, each by a type query of its export. The markup of a live component uses what it names, a component by a tag written in either case and a function in an expression, and nothing else the list holds is used for being in it. A generated file that holds no declaration is no finding.",
+  "description": "A tool registers components and functions by name and lists them in a generated declaration file, each by a type query of its export. The markup of a live component uses what it names, a component by a tag written in either case or by an `is` binding and a function in an expression, and nothing else the list holds is used for being in it or for a class of its name. A generated file that holds no declaration is no finding.",
   "languages": [
     "ts"
   ],
@@ -15,6 +15,10 @@
     },
     {
       "symbol": "MenuFile",
+      "report": "none"
+    },
+    {
+      "symbol": "SideFile",
       "report": "none"
     },
     {

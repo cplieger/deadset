@@ -1,6 +1,6 @@
 {
   "name": "dependencies-a-document-loads",
-  "description": "A stylesheet's rule that loads a file, a page's script and the style block of a component each need the package they name. A package no text loads is a finding, though a class of a page is named like it.",
+  "description": "A stylesheet's rule that loads a file, a page's script and the style block of a component each need the package they name. A package no text loads is a finding, though a class of a page is named like it and a comment holds a rule that loaded it.",
   "languages": [
     "ts"
   ],

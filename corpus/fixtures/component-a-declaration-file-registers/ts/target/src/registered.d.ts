@@ -13,4 +13,5 @@ export interface GlobalComponents {
   IconLogo: (typeof import("./parts/IconLogo.vue"))["default"];
   IdlePanel: (typeof import("./parts/IdlePanel.vue"))["default"];
   MainMenu: (typeof import("./parts/MainMenu.vue"))["default"];
+  SideBar: (typeof import("./parts/SideBar.vue"))["default"];
 }

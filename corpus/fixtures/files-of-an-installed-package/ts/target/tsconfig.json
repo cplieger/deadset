@@ -10,10 +10,12 @@
       "kit": [
         "./node_modules/kit/index.d.ts"
       ]
-    }
+    },
+    "resolveJsonModule": true
   },
   "include": [
     "src",
-    "node_modules/shapes/extra.d.ts"
+    "node_modules/shapes/extra.d.ts",
+    "package.json"
   ]
 }

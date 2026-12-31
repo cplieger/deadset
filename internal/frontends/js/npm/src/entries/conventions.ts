@@ -226,11 +226,12 @@ function readPath(
     } else {
       const held =
         elements && member.value.kind === "array" ? member.value.elements : [member.value];
+      let failed: NotLiteral | undefined;
       for (const one of held) {
-        const failed = one.kind === "object" ? readPath(one, rest, values, elements) : member;
-        if (failed !== undefined) {
-          return failed;
-        }
+        failed = (one.kind === "object" ? readPath(one, rest, values, elements) : member) ?? failed;
+      }
+      if (failed !== undefined) {
+        return failed;
       }
     }
   }

@@ -47,7 +47,8 @@ interface TypeQueryMember {
 }
 
 /**
- * The module and the export each member of an interface of a declaration file names, where its
+ * The module and the export each member of a `GlobalComponents` interface of a declaration file,
+ * Vue's own or one Nuxt has it extend, names, where its
  * type, or its type's argument, is a type query of a module's export, as a generated `components.d.ts` lists the components
  * that markup uses by name alone:
  * https://vuejs.org/guide/typescript/composition-api.html#typing-component-template-refs
@@ -55,7 +56,7 @@ interface TypeQueryMember {
 export function typeQueryMembers(file: SourceFile): readonly TypeQueryMember[] {
   const found: TypeQueryMember[] = [];
   const visit = (node: Node): void => {
-    if (isInterfaceDeclaration(node)) {
+    if (isInterfaceDeclaration(node) && node.name.text.endsWith("GlobalComponents")) {
       for (const member of node.members.filter(isPropertySignatureDeclaration)) {
         const { name, type } = member;
         const held =

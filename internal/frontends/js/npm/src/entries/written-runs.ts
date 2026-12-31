@@ -18,12 +18,22 @@ const TEXT_LIMIT = 200_000;
 /** A line a `#` opens, a comment where it is no heading. */
 const COMMENT = /^[ \t]*#.*$/gmu;
 
-/** A line that runs JavaScript, from the word that does to its end, a comment or that of its code span. */
-const RUN = /\b(?:node|nodejs|tsx|ts-node|vite-node|jiti|bunx?|deno|npx|pnpm|yarn)\s[^\n`#]*/gu;
+/** A command that runs JavaScript, from the word that does to its end or that of its code span. */
+const RUN =
+  /\b(?:node|nodejs|tsx|ts-node|vite-node|jiti|bunx?|deno|npx|pnpm|yarn)[ \t][^\n`#&|;]*/gu;
 
-/** A path of a source file such a line writes. */
-const SOURCE_PATH =
-  /(?<![\w@$}*./-])(?:\.{1,2}\/)*[\w@-][\w@.-]*(?:\/[\w@.-]+)*\.[cm]?[jt]sx?(?![\w/.-])/gu;
+/** A word that is the path of a source file. */
+const SOURCE_PATH = /^[\w@.-][\w@./-]*\.[cm]?[jt]sx?$/u;
+
+/** The source files one command starts or loads: each value of an option, up to the first other. */
+function startedBy(command: string): readonly string[] {
+  const words = command.split(/[\s"'=]+/u);
+  const paths = words.flatMap((word, at) =>
+    SOURCE_PATH.test(word) ? [{ word, option: words[at - 1]?.startsWith("-") === true }] : [],
+  );
+  const first = paths.findIndex((one) => !one.option);
+  return (first < 0 ? paths : paths.slice(0, first + 1)).map((one) => one.word);
+}
 
 /**
  * The paths below `root` of the files in `held` that a text of the target runs: each path a
@@ -39,8 +49,8 @@ export function writtenRuns(
   const found = new Set<string>();
   for (const below of filesBelow(host, root, (name) => TEXT.test(name))) {
     const path = joinPath(root, below);
-    const written = [...textOf(host, path).replace(COMMENT, "").matchAll(RUN)].flatMap(([line]) =>
-      [...line.matchAll(SOURCE_PATH)].map(([one]) => one),
+    const written = [...textOf(host, path).replace(COMMENT, "").matchAll(RUN)].flatMap(
+      ([command]) => startedBy(command),
     );
     for (const dir of written.length === 0 ? [] : ancestors(dirnamePath(path), root)) {
       for (const one of written) {

@@ -4,6 +4,7 @@ const started = 1;
 
 <template>
   <IconLogo />
-  <main-menu :since="started" />
+  <main-menu :since="started" class="formatYear" />
+  <component :is="'side-bar'" />
   <p>{{ formatDay(started) }}</p>
 </template>

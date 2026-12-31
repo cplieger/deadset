@@ -107,9 +107,13 @@ export function sourceTree(host: Host, targetRoot: string): readonly TreeFile[] 
   });
 }
 
-/** Whether one file changes what the program sees by being included in it. */
+/**
+ * Whether one file changes what the program sees by being included in it, or is a manifest a
+ * configuration lists, which the package manager reads.
+ */
 function actsByInclusion(file: SourceFile): boolean {
   return (
+    file.fileName.endsWith("/package.json") ||
     file.referencedFiles.length > 0 ||
     file.typeReferenceDirectives.length > 0 ||
     file.libReferenceDirectives.length > 0 ||
