@@ -1,0 +1,11 @@
+{
+  "sets": {
+    "full": {
+      "shards": 1,
+      "cells": [
+        { "scenario": "own-repository", "scale": "x1", "engine": "go", "width": "all", "seconds": 50 },
+        { "scenario": "own-repository", "scale": "x1", "engine": "ts", "width": "all", "seconds": 326 }
+      ]
+    }
+  }
+}
