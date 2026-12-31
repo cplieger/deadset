@@ -1,6 +1,6 @@
 {
   "name": "dependencies-a-tool-is-told-of",
-  "description": "A dependency a configuration module names by the key of an object or a helper of it names is needed, one a package above declares as well, and so are one whose command a script of a package below runs and one whose name begins as the template does that a load is given. One that only the text of a tool's configuration names, a member of the manifest the tool is configured by, a command in such a member or a document in a directory whose name starts with a dot, is possible at most, since nothing says whether the tool reads it. One that a source file only holds in a quoted text is possible too, since the text may be run. A word of the manifest's description is no mention.",
+  "description": "A dependency a configuration module names by the key of an object or a helper of it names is needed, one a package above declares as well, and so are one whose command a script of a package below runs and one whose name begins as the template does that a load is given. One that only the text of a tool's configuration names, a member of the manifest the tool is configured by, a command in such a member or a document in a directory whose name starts with a dot, is possible at most, since nothing says whether the tool reads it. One that only a text in a source file imports is possible too, since the text may be run. A word of the manifest's description is no mention.",
   "languages": [
     "ts"
   ],

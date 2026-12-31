@@ -37,7 +37,7 @@ Before reporting: On the Go side the rule is the semantics of `go mod tidy -diff
 What lowers its confidence:
 
 - The kind's ceiling, `max_class`, is `certain`.
-- `possible` ([`confidence.37`](../../contract/grammar/analysis/confidence.md)): A dependency that no import names, and that a tool's configuration beside its manifest or a quoted text in a source file does.
+- `possible` ([`confidence.37`](../../contract/grammar/analysis/confidence.md)): A dependency that no import names, and that a tool's configuration beside its manifest or an import in the text of a string does.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1702 unused-module-directive

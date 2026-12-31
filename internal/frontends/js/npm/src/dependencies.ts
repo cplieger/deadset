@@ -141,8 +141,8 @@ export interface ProjectNeeds {
    * which every manifest's dependency of that name serves.
    */
   readonly at: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
-  /** Per absolute path of a file, each declared dependency its text holds in quotation marks. */
-  readonly quoted?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Per absolute path of a file, each declared dependency its text imports, a string's text too. */
+  readonly written?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** The run's dependency evidence. */
@@ -323,7 +323,7 @@ function configurationPackages(
       continue;
     }
     seen.add(file);
-    namesIn(textOf(host, file)).loaded.forEach(add);
+    loadedNames(textOf(host, file)).forEach(add);
     for (const entry of extendsOf(host, file, parse)) {
       if (cannotStartPackageName(entry)) {
         const local = resolvePath(dirnamePath(file), entry);
@@ -426,11 +426,10 @@ export function projectNeeds<Brand>(
   };
   use([PROJECT_OWNER], packages, project.configFile);
 
-  const quoted = new Map<string, ReadonlySet<string>>();
+  const written = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
     const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
-    const names = Object.values(namesIn(file.text)).flat();
-    quoted.set(file.fileName, new Set(names.filter((one) => declared.has(one))));
+    written.set(file.fileName, new Set(loadedNames(file.text).filter((one) => declared.has(one))));
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
@@ -480,7 +479,7 @@ export function projectNeeds<Brand>(
       }
     }
   }
-  return { uses, at, quoted };
+  return { uses, at, written };
 }
 
 /**
@@ -509,33 +508,20 @@ function typeAliasesFrom(
 /** A document that loads packages by its scripts or its style rules, and is no module. */
 const STYLED = /\.(?:html|css|scss|sass|less|pcss|postcss|styl|vue|svelte|astro)$/u;
 
-/** A package's name as a specifier or a path writes it. */
-const PACKAGE_NAME = String.raw`(?:@[\w.~-]+\/)?[\w.~-]+`;
-
 /**
  * A package a text loads, by an import, a stylesheet's rule that loads a file or a path into the
- * installed package, or quotes: https://sass-lang.com/documentation/at-rules/use/#pkg-urls,
+ * installed package: https://sass-lang.com/documentation/at-rules/use/#pkg-urls,
  * https://tailwindcss.com/docs/functions-and-directives
  */
-const NAMED_PACKAGE = new RegExp(
-  String.raw`(?:(?:\b(?:from|import|require)\s*\(?\s*\\?["'\x60]|@(?:import|use|forward|plugin|reference)\s+(?:url\(\s*)?["'](?:~|pkg:)?|\bnode_modules\/)(?<loaded>${PACKAGE_NAME})|["'\x60](?!node_modules\/)(?<quoted>${PACKAGE_NAME}))(?=["'\x60/\\])`,
-  "gu",
-);
+const LOADED_PACKAGE =
+  /(?:\b(?:from|import|require)\s*\(?\s*\\?["'`]|@(?:import|use|forward|plugin|reference)\s+(?:url\(\s*)?["'](?:~|pkg:)?|\bnode_modules\/)((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
 
 /**
- * The package names one text holds: those it loads and those it quotes otherwise. Text that is
- * evaluated or written into a file, and a load by a name the code computes, need a package
- * though no import names it, but a quoted plain word, as `ws` is, is no such name.
+ * Each package a text loads, in a string or a comment too: code that a file writes or evaluates
+ * needs the package though no import of the file names it.
  */
-function namesIn(text: string): {
-  readonly loaded: readonly string[];
-  readonly quoted: readonly string[];
-} {
-  const groups = [...text.matchAll(NAMED_PACKAGE)].map(({ groups }) => groups);
-  return {
-    loaded: groups.flatMap((group) => group?.["loaded"] ?? []),
-    quoted: groups.flatMap((group) => group?.["quoted"] ?? []).filter((one) => /[@/-]/u.test(one)),
-  };
+function loadedNames(text: string): readonly string[] {
+  return [...text.matchAll(LOADED_PACKAGE)].flatMap(([, name]) => name ?? []);
 }
 
 /**
@@ -1280,7 +1266,7 @@ export function dependenciesOf(
     }
   }
   for (const below of filesBelow(host, root, (name) => STYLED.test(name))) {
-    for (const one of namesIn(textOf(host, joinPath(root, below))).loaded) {
+    for (const one of loadedNames(textOf(host, joinPath(root, below)))) {
       for (const dependency of nearestDeclaring(byName.get(one) ?? [], below)) {
         needed.add(declarationKey(dependency));
         live.add(declarationKey(dependency));
@@ -1289,15 +1275,15 @@ export function dependenciesOf(
   }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
-  for (const { quoted } of perProject) {
-    for (const [path, names] of quoted ?? []) {
+  for (const { written } of perProject) {
+    for (const [path, names] of written ?? []) {
       for (const one of names) {
-        for (const dependency of byName.get(one) ?? []) {
+        for (const dependency of nearestDeclaring(
+          byName.get(one) ?? [],
+          relativePath(root, path),
+        )) {
           const key = declarationKey(dependency);
-          if (
-            !needed.has(key) &&
-            isInside(relativePath(root, path) ?? "", manifestDir(dependency))
-          ) {
+          if (!needed.has(key)) {
             mentioned.add(key);
           }
         }
