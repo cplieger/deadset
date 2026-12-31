@@ -1,0 +1,28 @@
+{
+  "symbols": {
+    "ScriptRun": {
+      "file": "target/packages/part/tools/build.ts",
+      "line": 1
+    },
+    "TaskRun": {
+      "file": "target/tools/watch.ts",
+      "line": 1
+    },
+    "PageRun": {
+      "file": "target/tools/report.ts",
+      "line": 1
+    },
+    "OnlyNamed": {
+      "file": "target/tools/old.ts",
+      "line": 1
+    },
+    "stamp": {
+      "file": "target/tools/stamp.ts",
+      "line": 2
+    },
+    "StampFile": {
+      "file": "target/tools/stamp.ts",
+      "line": 1
+    }
+  }
+}

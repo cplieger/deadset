@@ -53,6 +53,8 @@ interface ComponentFile {
   readonly warnings: readonly ComponentWarning[];
   /** Every expression and attribute value of the markup, in file order. */
   readonly markup: readonly MarkupAction[];
+  /** The name of each element of the markup, as its start tag writes it. */
+  readonly tags: ReadonlySet<string>;
 }
 
 /** The module the compiler reads in place of one component file. */
@@ -504,6 +506,7 @@ export function readComponent(text: string, extension: string): ComponentFile {
   const imports: SourceImport[] = [];
   const warnings: ComponentWarning[] = [];
   const markup: MarkupAction[] = [];
+  const tags = new Set<string>();
   const front = frontmatter(text);
   if (front !== undefined) {
     blocks.push(front);
@@ -554,6 +557,7 @@ export function readComponent(text: string, extension: string): ComponentFile {
       continue;
     }
     const tag = readStartTag(text, lt, nameStop, dialect);
+    tags.add(text.slice(lt + 1, nameStop));
     const rawText = open.length === 0 && RAW_TEXT.has(tag.name);
     for (const attribute of rawText ? [] : tag.attributes) {
       if (attribute.value !== "") {
@@ -584,7 +588,7 @@ export function readComponent(text: string, extension: string): ComponentFile {
     }
     at = tag.end;
   }
-  return { blocks, imports, warnings: warnings.sort((a, b) => a.offset - b.offset), markup };
+  return { blocks, imports, warnings: warnings.sort((a, b) => a.offset - b.offset), markup, tags };
 
   /** Reads one top-level script element that begins a line. */
   function script(tag: StartTag, lt: number, contentEnd: number): void {

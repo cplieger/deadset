@@ -39,6 +39,7 @@ import {
   type OutsideModule,
   type ParseFile,
 } from "./entries/configuration-files.ts";
+import { filesBelow } from "./fs/tree.ts";
 import type { Host } from "./host.ts";
 import { declarationBindings } from "./import-bindings.ts";
 import { nodeKey, type Inventory } from "./inventory.ts";
@@ -118,6 +119,10 @@ interface InstalledDependency {
   readonly commands: readonly string[];
   /** The packages its manifest's `peerDependencies` names, optional ones included. */
   readonly peers: readonly string[];
+  /** Whether it declares its own types. */
+  readonly typed: boolean;
+  /** Whether a build of a native app links it for being installed. */
+  readonly linked: boolean;
 }
 
 /** What one project's own files and configuration need from outside the target. */
@@ -212,6 +217,11 @@ export function packageOfPath(path: string): string | undefined {
   return at < 0 ? undefined : packageOfSpecifier(path.slice(at + MODULES_SEGMENT.length));
 }
 
+/** The type package of one package: https://www.typescriptlang.org/tsconfig/#types */
+function typePackageOf(name: string): string {
+  return TYPES_SCOPE + (name.startsWith("@") ? name.slice(1).replace("/", "__") : name);
+}
+
 /**
  * The packages a type reference names: the type package the compiler reads for it
  * where the program holds a file of one, else the package of that name, else both.
@@ -224,7 +234,7 @@ function typePackages(name: string, programPackages: ReadonlySet<string>): reado
   if (named.startsWith(TYPES_SCOPE)) {
     return [named];
   }
-  const typed = TYPES_SCOPE + (named.startsWith("@") ? named.slice(1).replace("/", "__") : named);
+  const typed = typePackageOf(named);
   for (const candidate of [typed, named]) {
     if (programPackages.has(candidate)) {
       return [candidate];
@@ -233,18 +243,21 @@ function typePackages(name: string, programPackages: ReadonlySet<string>): reado
   return [typed, named];
 }
 
+/** The text of one file, or none where it cannot be read. */
+function textOf(host: Host, path: string): string {
+  try {
+    return host.readFile(path);
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The strings the `extends` member of one compiler configuration file holds, read as the
  * compiler reads the file, comments and trailing commas allowed; none where it cannot be read.
  */
 function extendsOf(host: Host, path: string, parse: ParseFile): readonly string[] {
-  let text: string;
-  try {
-    text = host.readFile(path);
-  } catch {
-    return [];
-  }
-  const [statement] = parse(path, text).statements;
+  const [statement] = parse(path, textOf(host, path)).statements;
   const document =
     statement !== undefined && isExpressionStatement(statement) ? statement.expression : undefined;
   const object = objectLiteralOf(document);
@@ -264,8 +277,9 @@ function extendsOf(host: Host, path: string, parse: ParseFile): readonly string[
 
 /**
  * The packages the compiler configuration of one project names: its type packages,
- * its JSX import source, the helper library it imports, its plugins, and every
- * package a configuration file it extends through is read from.
+ * its JSX import source, the helper library it imports, its plugins, every package a
+ * configuration file it extends through is read from, and every one such a file names a
+ * path into.
  */
 function configurationPackages(
   host: Host,
@@ -309,6 +323,7 @@ function configurationPackages(
       continue;
     }
     seen.add(file);
+    documentNames(textOf(host, file)).forEach(add);
     for (const entry of extendsOf(host, file, parse)) {
       if (cannotStartPackageName(entry)) {
         const local = resolvePath(dirnamePath(file), entry);
@@ -414,10 +429,7 @@ export function projectNeeds<Brand>(
   const written = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
     const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
-    written.set(
-      file.fileName,
-      new Set(importedNames(file.text).filter((one) => declared.has(one))),
-    );
+    written.set(file.fileName, new Set(loadedNames(file.text).filter((one) => declared.has(one))));
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
@@ -493,14 +505,31 @@ function typeAliasesFrom(
   });
 }
 
+/** A document that loads packages by its scripts or its style rules, and is no module. */
+const STYLED = /\.(?:html|css|scss|sass|less|pcss|postcss|styl|vue|svelte|astro)$/u;
+
 /**
- * Each package a text imports or requires, in a string or a comment too: code that a file
- * writes or evaluates needs the package though no import of the file names it.
+ * A package a text loads, by an import, a stylesheet's rule that loads a file or a path into the
+ * installed package: https://sass-lang.com/documentation/at-rules/use/#pkg-urls,
+ * https://tailwindcss.com/docs/functions-and-directives
  */
-function importedNames(text: string): readonly string[] {
-  const imported =
-    /\b(?:from|import|require)\s*\(?\s*\\?["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
-  return [...text.matchAll(imported)].flatMap(([, name]) => name ?? []);
+const LOADED_PACKAGE =
+  /(?:\b(?:from|import|require)\s*(?:\(\s*)?\\?["'`]|@(?:import|use|forward|plugin|reference)\s+(?:url\(\s*)?["'](?:~|pkg:)?|\bnode_modules\/)((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
+
+/** A comment of a stylesheet, a page or a compiler configuration, none after code on its line. */
+const DOCUMENT_COMMENT = /\/\*[^]*?\*\/|<!--[^]*?-->|^[ \t]*\/\/.*$/gmu;
+
+/** Each package a document or a compiler configuration loads outside its comments. */
+function documentNames(text: string): readonly string[] {
+  return loadedNames(text.replace(DOCUMENT_COMMENT, ""));
+}
+
+/**
+ * Each package a text loads, in a string or a comment too: code that a file writes or evaluates
+ * needs the package though no import of the file names it.
+ */
+function loadedNames(text: string): readonly string[] {
+  return [...text.matchAll(LOADED_PACKAGE)].flatMap(([, name]) => name ?? []);
 }
 
 /**
@@ -986,13 +1015,21 @@ function lineAndColumn(text: string, offset: number): { line: number; column: nu
 /** The installed copy of one dependency, read where the package manager puts it for the target. */
 function installedOf(host: Host, root: string, name: string): InstalledDependency | undefined {
   for (const dir of ancestors(root)) {
-    const read = readDocument(host, joinPath(dir, INSTALLED_PACKAGES, name, MANIFEST));
+    const at = joinPath(dir, INSTALLED_PACKAGES, name);
+    const read = readDocument(host, joinPath(at, MANIFEST));
     if (read !== undefined && isRecord(read.value)) {
-      const bin = read.value["bin"];
-      const peers = read.value["peerDependencies"];
+      const { bin, exports, peerDependencies: peers, types, typings } = read.value;
+      const holds = (path: string): boolean => host.kindOf(joinPath(at, path)) === "file";
       // A string `bin` names one command, the package's name without its scope.
       return {
         peers: isRecord(peers) ? Object.keys(peers) : [],
+        typed:
+          types !== undefined ||
+          typings !== undefined ||
+          (exports !== undefined && JSON.stringify(exports).includes('"types"')) ||
+          holds("index.d.ts"),
+        // https://docs.expo.dev/modules/autolinking/
+        linked: holds("expo-module.config.json"),
         commands:
           typeof bin === "string"
             ? bin === ""
@@ -1167,7 +1204,13 @@ export function dependenciesOf(
         continue;
       }
       declared.push(dependency);
-      if (heldNames(told, [dependency.name, ...(found?.commands ?? [])]).size > 0) {
+      const typesOf = dependencies.find((one) => typePackageOf(one.name) === dependency.name);
+      if (
+        heldNames(told, [dependency.name, ...(found?.commands ?? [])]).size > 0 ||
+        found?.linked === true ||
+        // The declaration files of another package may import a package that has no types.
+        (typesOf !== undefined && installedOf(host, dir, typesOf.name)?.typed === false)
+      ) {
         mentioned.add(declarationKey(dependency));
       }
       if (
@@ -1230,6 +1273,14 @@ export function dependenciesOf(
       }
     }
   }
+  for (const below of filesBelow(host, root, (name) => STYLED.test(name))) {
+    for (const one of documentNames(textOf(host, joinPath(root, below)))) {
+      for (const dependency of nearestDeclaring(byName.get(one) ?? [], below)) {
+        needed.add(declarationKey(dependency));
+        live.add(declarationKey(dependency));
+      }
+    }
+  }
   addNeededPeers(declared, peers, needed, ran);
   addNeededPeers(declared, peers, live, ran);
   for (const { written } of perProject) {
@@ -1249,7 +1300,11 @@ export function dependenciesOf(
   }
   for (const tool of declared) {
     for (const dependency of declared) {
-      if (loadsUnnamed(tool.name, dependency.name)) {
+      const [dir, tools] = [manifestDir(dependency), manifestDir(tool)];
+      if (
+        loadsUnnamed(tool.name, dependency.name) &&
+        (dir === tools || isInside(dir, tools) || isInside(tools, dir))
+      ) {
         mentioned.add(declarationKey(dependency));
       }
     }

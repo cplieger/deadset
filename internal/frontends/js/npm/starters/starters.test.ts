@@ -8,7 +8,8 @@ import { generate, STARTERS, testName, versionsFor, type Mode } from "./starters
 /**
  * Each row against its framework's official starter: generated, installed and analyzed,
  * the row must apply and no file the documentation calls an entry may be reported as
- * never imported or as an unused export. By default each row installs the dependency tree
+ * never imported or as an unused export. At the pins, the findings are what the row lists as
+ * unused and nothing else, since a project nobody has changed yet uses the rest. By default each row installs the dependency tree
  * recorded for its pins; `DEADSET_STARTERS=record` resolves the tree at the pins afresh
  * and records it, and `DEADSET_STARTERS=latest` checks each row's latest release instead
  * of the pins. A record run reads npm's own settings, so `npm_config_before` records the
@@ -30,6 +31,7 @@ interface Report {
   readonly findings: readonly {
     readonly code: string;
     readonly position: { readonly path: string };
+    readonly symbol: { readonly name: string };
   }[];
 }
 
@@ -80,6 +82,14 @@ describe(`the convention rows against their starters (${MODE})`, () => {
           .filter((one) => one.position.path === entry && ENTRY_CODES.has(one.code))
           .map((one) => one.code);
         expect(reported, `row ${starter.row}: ${entry} is reported`).toEqual([]);
+      }
+      if (MODE !== "latest") {
+        expect(
+          report.findings
+            .map((one) => `${one.code} ${one.position.path} ${one.symbol.name}`)
+            .sort(),
+          `row ${starter.row}: the starter's findings`,
+        ).toEqual([...(starter.unused ?? [])].sort());
       }
     });
   });

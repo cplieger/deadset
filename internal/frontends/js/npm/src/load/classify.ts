@@ -153,18 +153,21 @@ function nonEmpty<T>(items: readonly T[]): readonly [T, ...T[]] | undefined {
 
 /**
  * One target project with the target's files as its own: a file outside the target root that a
- * program reaches is none, so no position below the root names it.
+ * program reaches is none, so no position below the root names it, and neither is a file of an
+ * installed package that the configuration names by its path.
  */
 function targetOwned<Brand>(
   { root, workspace }: RunPlan,
   view: ProjectView<Brand>,
 ): ProjectView<Brand> {
-  return ownedAs(
-    view,
-    (file, external) =>
-      relativePath(root, file) !== undefined &&
-      (workspace === undefined ? !external : workspace.ownFile(file, external)),
-  );
+  return ownedAs(view, (file, external) => {
+    const below = relativePath(root, file);
+    return (
+      below !== undefined &&
+      !`/${below}`.includes("/node_modules/") &&
+      (workspace === undefined ? !external : workspace.ownFile(file, external))
+    );
+  });
 }
 
 /** One target project read for what keeps it from being analyzed, or the skips it is analyzed with. */

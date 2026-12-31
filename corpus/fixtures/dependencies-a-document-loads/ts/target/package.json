@@ -1,0 +1,15 @@
+{
+  "name": "@example/target",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/main.ts",
+  "dependencies": {
+    "fonts": "1.0.0",
+    "idle-kit": "1.0.0",
+    "page-kit": "1.0.0",
+    "script-kit": "1.0.0",
+    "theme": "1.0.0",
+    "utility": "1.0.0"
+  }
+}

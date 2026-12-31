@@ -33,7 +33,7 @@ import {
 } from "../source-names.ts";
 import { publishedAPI, reachedTypes, releaseTagged } from "./published-reach.ts";
 import { skippedRoots, type Skip } from "../type-errors.ts";
-import { mergedGlobalInterfaces } from "../augmentations.ts";
+import { mergedOutsideInterfaces } from "../augmentations.ts";
 
 /** Why one declaration is a root. */
 export type RootKind =
@@ -661,7 +661,7 @@ export function rootSet<Brand>(
   for (const id of skippedRoots(project, held, options.skips)) {
     add(id, "type-error", "");
   }
-  for (const id of mergedGlobalInterfaces(project, held, files).kept) {
+  for (const id of mergedOutsideInterfaces(project, held, files).kept) {
     add(id, "global-augmentation", "");
   }
 

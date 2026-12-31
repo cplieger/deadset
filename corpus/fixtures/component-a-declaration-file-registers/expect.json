@@ -1,0 +1,56 @@
+{
+  "name": "component-a-declaration-file-registers",
+  "description": "A tool registers components and functions by name and lists them in a generated declaration file, each by a type query of its export. The markup of a live component uses what it names, a component by a tag written in either case or by an `is` binding and a function in an expression, and nothing else the list holds is used for being in it or for a class of its name. A generated file that holds no declaration is no finding.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "rules": [
+    "program.20"
+  ],
+  "expect": [
+    {
+      "symbol": "LogoFile",
+      "report": "none"
+    },
+    {
+      "symbol": "MenuFile",
+      "report": "none"
+    },
+    {
+      "symbol": "SideFile",
+      "report": "none"
+    },
+    {
+      "symbol": "IdleFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "formatDay",
+      "report": "none"
+    },
+    {
+      "symbol": "formatYear",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "EmptyFile",
+      "report": "none"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "formatDay",
+      "dead": "formatYear",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}

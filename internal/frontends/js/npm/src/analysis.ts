@@ -29,6 +29,7 @@ import { inOperandNames } from "./findings/in-operands.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { DETECTORS, detection } from "./exemptions/detectors.ts";
 import { exemptionsOf, settle, type Detectors, type Exemption } from "./exemptions/lifecycle.ts";
+import { writtenRuns } from "./entries/written-runs.ts";
 import { heldByInclusion, sourcePaths, sourceTree } from "./file-facts.ts";
 import type { EmitterInput } from "./findings/emitter.ts";
 import type { Host } from "./host.ts";
@@ -806,7 +807,7 @@ export function readEmitterRun(
         accessors: accessorsOf(project, read.held),
         needs: needsOf(engine, host, targetRoot, project, read.held, read.sources),
         implementations: implementations(project, read.held),
-        heldByInclusion: heldByInclusion(project, targetRoot),
+        heldByInclusion: heldByInclusion(project, targetRoot, read.generated),
         generated: read.generated,
         inOperands: inOperandNames(project, targetRoot, testFiles),
         directives: inlineDirectives(project, read.held, targetRoot, parts.imports).filter(
@@ -964,6 +965,15 @@ function emitterInputOver(
       ]),
       unseenLoads: projects.flatMap((one) => one.extra.unseenLoads),
       unsourced: unsourcedFiles(host, targetRoot, read),
+      writtenRuns: writtenRuns(
+        host,
+        targetRoot,
+        new Set(
+          read.matrix.union.symbols.flatMap(({ kind, position }) =>
+            kind === "file" ? [position.path] : [],
+          ),
+        ),
+      ),
       unwrittenRuns: new Set(
         projects.flatMap((one) =>
           one.heldScripts

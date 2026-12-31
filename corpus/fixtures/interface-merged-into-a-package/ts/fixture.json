@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "Options": {
+      "file": "target/src/main.ts",
+      "line": 4
+    },
+    "Register": {
+      "file": "target/src/main.ts",
+      "line": 7
+    },
+    "Fresh": {
+      "file": "target/src/main.ts",
+      "line": 10
+    }
+  }
+}

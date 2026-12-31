@@ -1,0 +1,28 @@
+{
+  "symbols": {
+    "Fonts": {
+      "file": "target/package.json",
+      "line": 8
+    },
+    "IdleKit": {
+      "file": "target/package.json",
+      "line": 9
+    },
+    "PageKit": {
+      "file": "target/package.json",
+      "line": 10
+    },
+    "ScriptKit": {
+      "file": "target/package.json",
+      "line": 11
+    },
+    "Theme": {
+      "file": "target/package.json",
+      "line": 12
+    },
+    "Utility": {
+      "file": "target/package.json",
+      "line": 13
+    }
+  }
+}

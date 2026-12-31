@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "kit": [
+        "./node_modules/kit/index.d.ts"
+      ]
+    },
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src",
+    "node_modules/shapes/extra.d.ts",
+    "package.json"
+  ]
+}

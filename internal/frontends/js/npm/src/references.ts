@@ -9,7 +9,7 @@
 import { isPrefixUnaryExpression, SyntaxKind, type Node } from "@typescript/native/ast";
 import type { Symbol as TSSymbol } from "@typescript/native/sync";
 import { aliasChains, type ChainTarget } from "./alias-chain.ts";
-import { augmentationReferences, mergedGlobalInterfaces } from "./augmentations.ts";
+import { augmentationReferences, mergedOutsideInterfaces } from "./augmentations.ts";
 import { contextualUses } from "./contextual-uses.ts";
 import { destructuring } from "./destructuring.ts";
 import { specifierCandidates } from "./entries/configuration-files.ts";
@@ -17,7 +17,8 @@ import type { RunDirectories } from "./entries/run-directories.ts";
 import { bindingsOf } from "./import-bindings.ts";
 import { isLiteralText, sitesOf } from "./index/sites.ts";
 import { heldName, nodeKey, type Inventory, type InventorySymbol } from "./inventory.ts";
-import { dirnamePath, relativePath, relativeURLPath, resolvePath } from "./paths.ts";
+import { dirnamePath, extensionOf, relativePath, relativeURLPath, resolvePath } from "./paths.ts";
+import { isComponentFile } from "./position.ts";
 import type { Position } from "./position.ts";
 import { DEFAULT_BATCH_CAP, propertyTables } from "./query.ts";
 import { READ_RULES } from "./references/read-rules.ts";
@@ -27,7 +28,8 @@ import type { ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { bytewise } from "./text/compare.ts";
 import type { TestFile } from "./tests/file-class.ts";
-import { typeQueryAliases } from "./type-query-alias.ts";
+import { markupNames } from "./exemptions/template-field.ts";
+import { typeQueryAliases, typeQueryMembers } from "./type-query-alias.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
 /**
@@ -480,6 +482,35 @@ export function references<Brand>(
   for (const one of sites) {
     emitFile(prepared(one, pass, loadable), pass);
   }
+  // Markup uses a component or a function some tool registers by its name alone, which a
+  // declaration file says by a type query of the export.
+  const components = sites.filter((one) => isComponentFile(one.file));
+  if (components.length > 0) {
+    const registered = new Map<string, ChainTarget[]>();
+    const members = project.ownSourceFiles().flatMap(typeQueryMembers);
+    project.symbolsAt(members.map((one) => project.handle(one.node))).forEach((symbol, index) => {
+      const name = members[index]?.name;
+      if (symbol !== undefined && name !== undefined) {
+        registered.set(name, [...(registered.get(name) ?? []), ...chains.chainOf(symbol)]);
+      }
+    });
+    const globals = new Map(
+      aliases.map(({ declaration }) => [
+        (declaration as { readonly name?: { readonly text?: string } }).name?.text ?? "",
+        aliased.get(declaredAt(declaration) ?? "") ?? [],
+      ]),
+    );
+    for (const { file, fileId } of components) {
+      const names = markupNames(file.originalText, extensionOf(file.fileName));
+      for (const [used, among] of [
+        [names.components, registered],
+        [names.values, globals],
+      ] as const) {
+        const targets = [...used].flatMap((name) => among.get(name) ?? []);
+        sink.add(file, file, fileId, targets, "read", "syntax");
+      }
+    }
+  }
   const context = { project, held, chains };
   for (const rule of rules) {
     for (const read of rule.reads(context)) {
@@ -496,7 +527,7 @@ export function references<Brand>(
     }
   }
 
-  const merges = mergedGlobalInterfaces(project, held, pass.ownFiles());
+  const merges = mergedOutsideInterfaces(project, held, pass.ownFiles());
   sink.extend(augmentationReferences(held, sink.made, merges.scripts, merges.interfaces));
   return {
     references: sink.finish(new Map(sites.map((one) => [one.file, one.uses]))),
