@@ -42,9 +42,16 @@ func staleSites(stale []Record) [][]Record {
 
 // StaleMessage is the message of the stale-suppression finding of the records
 // one site holds, against would, the findings the run would produce were no
-// record there, which ledger decided: the codes the site names, then [besideClause].
+// record there, which ledger decided: what to do with the record, the codes the
+// site names, then [besideClause]. A record whose declaration reports another code
+// is to be corrected, and any other removed.
 func StaleMessage(site []Record, ref string, would []Finding, ledger *Ledger) string {
-	return site[0].Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " on " + ref + " matches no current finding" + unnameable(site) + besideClause(site, would, ledger)
+	beside := besideClause(site, would, ledger)
+	remedy := "remove"
+	if beside != "" {
+		remedy = "correct"
+	}
+	return remedy + " the " + site[0].Mechanism.Written() + " for " + spellCodes(namedAt(site)) + " on " + ref + ", which matches no current finding" + unnameable(site) + beside
 }
 
 // unnameable is why no record of the site's mechanism can match the codes it

@@ -1,6 +1,6 @@
 {
   "schema_version": "11.0.0",
-  "contract_version": "8.19.0",
+  "contract_version": "8.21.0",
   "analyzer": {
     "name": "deadset",
     "version": "1.0.0",
@@ -44,7 +44,7 @@
         "column": 5
       },
       "symbol": "go://example.com/app/internal/store#Purge",
-      "message": "ignore entry for DS1001 matches no current finding"
+      "message": "remove the ignore entry for DS1001, which matches no current finding"
     }
   ],
   "excluded_by_cgo": [],

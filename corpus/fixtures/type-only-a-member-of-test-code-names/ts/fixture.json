@@ -1,0 +1,20 @@
+{
+  "symbols": {
+    "Inner": {
+      "file": "target/test/shapes.test.ts",
+      "line": 3
+    },
+    "Middle": {
+      "file": "target/test/shapes.test.ts",
+      "line": 4
+    },
+    "Outer": {
+      "file": "target/test/shapes.test.ts",
+      "line": 5
+    },
+    "Spare": {
+      "file": "target/test/shapes.test.ts",
+      "line": 6
+    }
+  }
+}

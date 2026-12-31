@@ -13,7 +13,7 @@ is stale.
   "withheld_possible": 0,
   "identities": {
    "DS9003 go://example.com/app#Value deadset-ignore.json:4:3": {
-    "message": "ignore entry for DS1501 on go://example.com/app#Value matches no current finding, and its declaration reports DS1301 at certain, withheld by severity allow"
+    "message": "correct the ignore entry for DS1501 on go://example.com/app#Value, which matches no current finding, and its declaration reports DS1301 at certain, withheld by severity allow"
    }
   }
  },

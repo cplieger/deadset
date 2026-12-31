@@ -891,6 +891,20 @@ export function graphTransfer(
       }
     }
   });
+  // A member of test code is reported under no code of its own, so what it names stays while
+  // its container does: deleting that alone would break the container.
+  for (const [at, symbol] of graph.symbols.entries()) {
+    const container = graph.parent[at] ?? OUTSIDE;
+    if (
+      container !== OUTSIDE &&
+      MEMBER_KINDS.has(symbol.kind) &&
+      (graph.test[at] === true || graph.support[at] === true)
+    ) {
+      for (const firing of firingsOf("none")) {
+        addEdge(container, at, "requires", undefined, firing, true, "member-of-test-code");
+      }
+    }
+  }
   graph.exportsOf.forEach((exports, from) => {
     for (const to of exports) {
       for (const firing of EXPORT_FIRINGS) {

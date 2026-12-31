@@ -15,7 +15,7 @@ with the finding's, and readback reports nothing.
   "withheld_possible": 0,
   "identities": {
    "DS9003 go://example.com/app#gone deadset-baseline.json:4:5": {
-    "message": "baseline row for DS1002 on go://example.com/app#gone matches no current finding"
+    "message": "remove the baseline row for DS1002 on go://example.com/app#gone, which matches no current finding"
    }
   }
  },

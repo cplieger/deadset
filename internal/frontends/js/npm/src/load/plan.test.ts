@@ -50,10 +50,8 @@ describe("the load phase", () => {
         classified.analyzed.map(({ plan }) => plan.configFile),
       );
 
-      expect(loaded.result).toEqual([
-        join(root, "tools", "tsconfig.json"),
-        join(root, "tsconfig.json"),
-      ]);
+      // The one at the root lists the files of the other as well.
+      expect(loaded.result).toEqual([join(root, "tsconfig.json")]);
       expect(Object.fromEntries(parsed)).toEqual({
         [join(root, "tsconfig.json")]: 1,
         [join(root, "tools", "tsconfig.json")]: 1,

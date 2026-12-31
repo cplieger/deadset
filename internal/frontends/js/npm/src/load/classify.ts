@@ -21,6 +21,7 @@ import {
 import { missingModule, pathsOf, type ModuleContext } from "./expected-module.ts";
 import { FailureExit, failureLine, type Failure } from "../failure.ts";
 import type { ProgramPlan, RunPlan } from "./plan.ts";
+import { repeatedBy } from "./repeated.ts";
 import { JAVASCRIPT_FILE } from "../javascript-file.ts";
 import { readSpecifiers, type UnresolvedSpecifier } from "./specifiers.ts";
 import { ownErrors } from "./workspace-run.ts";
@@ -393,20 +394,31 @@ export function classify(
     run.plans.filter((plan) => (plan.loose === true) === one),
   ) as [ProgramPlan[], ProgramPlan[]];
   const unopened = judged.filter((plan) => !views.has(plan.configFile));
+  const repeated = repeatedBy(judged);
+  const answers = new Map<ProgramPlan, Failed | Analyzed<unknown> | Consumed<unknown>>();
+  // A configuration that repeats another is read only where none of those it repeats is.
+  for (const plan of [
+    ...judged.filter((one) => !repeated.has(one)),
+    ...judged.filter((one) => repeated.has(one)),
+  ]) {
+    const view = views.get(plan.configFile);
+    const read = repeated.get(plan)?.some((one) => {
+      const answer = answers.get(one);
+      return answer !== undefined && !("kind" in answer);
+    });
+    if (view !== undefined && read !== true) {
+      answers.set(
+        plan,
+        plan.consumer === undefined
+          ? classifyTarget(engine, host, run, plan, view, unfound)
+          : classifyConsumer(engine, host, run, plan, plan.consumer, view),
+      );
+    }
+  }
   const outcomes = [
     ...judged.flatMap((plan) => {
-      const view = views.get(plan.configFile);
-      return view === undefined
-        ? []
-        : [
-            {
-              plan,
-              outcome:
-                plan.consumer === undefined
-                  ? classifyTarget(engine, host, run, plan, view, unfound)
-                  : classifyConsumer(engine, host, run, plan, plan.consumer, view),
-            },
-          ];
+      const outcome = answers.get(plan);
+      return outcome === undefined ? [] : [{ plan, outcome }];
     }),
     ...unopened.map((plan) => ({ plan, outcome: { kind: "unopened" } as const })),
   ];

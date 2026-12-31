@@ -24,7 +24,7 @@ linux field is reported and recorded.
     ]
    },
    "DS9003 go://example.com/app#pair.a deadset-ignore.json:4:3": {
-    "message": "ignore entry for DS1301 on go://example.com/app#pair.a matches no current finding"
+    "message": "remove the ignore entry for DS1301 on go://example.com/app#pair.a, which matches no current finding"
    }
   }
  },
@@ -44,7 +44,7 @@ linux field is reported and recorded.
   ],
   "identities": {
    "DS9003 go://example.com/app#pair.a deadset-ignore.json:4:3": {
-    "message": "ignore entry for DS1301 on go://example.com/app#pair.a matches no current finding"
+    "message": "remove the ignore entry for DS1301 on go://example.com/app#pair.a, which matches no current finding"
    }
   }
  }

@@ -168,6 +168,34 @@ describe("what one project's files need", () => {
   );
 
   it(
+    "holds the type package of a global that a package it hands on declares, and of none a type package it names does",
+    () => {
+      const typed = (name: string, text: string): Readonly<Record<string, string>> => ({
+        [`node_modules/${name}/package.json`]: JSON.stringify({ name, types: "index.d.ts" }),
+        [`node_modules/${name}/index.d.ts`]: text,
+      });
+      const needs = projectNeedsOf({
+        "tsconfig.json":
+          '{ "compilerOptions": { "module": "nodenext", "target": "es2023", "strict": true, "noEmit": true }, "include": ["src"] }\n',
+        ...typed("@types/runtime", '/// <reference types="runtime-types" />\n'),
+        ...typed(
+          "runtime-types",
+          '/// <reference types="host" />\ndeclare const Runtime: { serve(): void };\n',
+        ),
+        ...typed("@types/host", "declare const Host: { stop(): void };\n"),
+        "src/main.ts": "Runtime.serve();\n",
+        "src/other.ts": "Host.stop();\n",
+      });
+
+      expect(needs.at).toEqual({
+        "src/main.ts": ["@types/runtime"],
+        "src/other.ts": ["@types/host"],
+      });
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
     "holds no package for a relative import or a global augmentation",
     () => {
       const main = [
