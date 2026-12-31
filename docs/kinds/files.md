@@ -66,4 +66,5 @@ What lowers its confidence:
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.35`](../../contract/grammar/analysis/confidence.md)): A file of a package one of whose command strings may run a file whose path no word of it writes.
 - `possible` ([`confidence.36`](../../contract/grammar/analysis/confidence.md)): A file of a package one of whose manifest entries reads back to no source file.
+- `possible` ([`confidence.38`](../../contract/grammar/analysis/confidence.md)): A file that a line of a shell script, of a task runner's or a container's file or of a page of the target runs.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.

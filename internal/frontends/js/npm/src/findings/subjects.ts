@@ -330,7 +330,7 @@ function possiblyLoaded(input: EmitterInput, union: Graph): ReadonlySet<string> 
  * identifier: a member an `in` operand spells, one only a callee outside the analysis
  * fills, what only a load the analysis does not see may reach, and every file of a package
  * a command may run a file of whose path no word writes, or one of whose entries reads back
- * to no source.
+ * to no source, and a file that a line of some text runs.
  */
 export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly string[]> {
   const union = input.run.matrix.union;
@@ -362,6 +362,13 @@ export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly 
       .filter(({ kind, position: { path } }) => kind === "file" && unsourced.has(path))
       .map((symbol) => symbol.id),
     "unmapped-entry",
+  );
+  const written = input.files.writtenRuns ?? new Set<string>();
+  add(
+    union.symbols
+      .filter(({ kind, position: { path } }) => kind === "file" && written.has(path))
+      .map((symbol) => symbol.id),
+    "written-run",
   );
   return rows;
 }

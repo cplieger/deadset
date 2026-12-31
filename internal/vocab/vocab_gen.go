@@ -4,7 +4,7 @@ package vocab
 
 // The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
-	ContractVersion = "8.18.0"
+	ContractVersion = "8.19.0"
 	SchemaVersion   = "11.0.0"
 	Prefix          = "DS"
 )
@@ -674,6 +674,7 @@ var evidence = []Evidence{
 	{Name: "unwritten-run-path", Languages: []Language{TS}, Codes: []Code{FileNeverBuilt, FileNeverImported}},
 	{Name: "unmapped-entry", Languages: []Language{TS}, Codes: []Code{FileNeverImported}},
 	{Name: "named-dependency", Languages: []Language{TS}, Codes: []Code{UnusedDependency}},
+	{Name: "written-run", Languages: []Language{TS}, Codes: []Code{FileNeverImported}},
 }
 
 // The exit codes a product ends with.

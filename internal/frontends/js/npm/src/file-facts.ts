@@ -61,6 +61,8 @@ export interface FileFacts {
   readonly unwrittenRuns?: ReadonlySet<string>;
   /** The files, by path, of each package one of whose entries reads back to no source. */
   readonly unsourced?: ReadonlySet<string>;
+  /** The files, by path, that a line of some text of the target runs. */
+  readonly writtenRuns?: ReadonlySet<string>;
 }
 
 /** The line of the last character of one text, counted from one; an empty text is one line. */

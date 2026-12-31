@@ -1,0 +1,56 @@
+{
+  "name": "file-a-text-runs",
+  "description": "A shell script, a task runner's file and a page each run a file that no code imports, so each such file is possible at most, and so is the function only one of them calls. A file that a page only names, in a line that runs nothing, stays a certain finding.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "rules": [
+    "confidence.38"
+  ],
+  "expect": [
+    {
+      "symbol": "ScriptRun",
+      "report": "DS1602",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "TaskRun",
+      "report": "DS1602",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "PageRun",
+      "report": "DS1602",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "OnlyNamed",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "StampFile",
+      "report": "DS1602",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "stamp",
+      "report": "DS1001",
+      "confidence": "possible",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ]
+}

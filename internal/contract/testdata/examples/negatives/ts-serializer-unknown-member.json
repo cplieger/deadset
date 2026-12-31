@@ -1,5 +1,5 @@
 {
-  "contract_version": "8.18.0",
+  "contract_version": "8.19.0",
   "target": { "kind": "application" },
   "ts": {
     "serializers": [{ "global": "structuredClone", "returns": "string" }]
