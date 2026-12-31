@@ -185,8 +185,22 @@ function lefthookScripts(text: string, root: string): readonly CommandString[] {
   return found;
 }
 
-/** A step's `uses` of an action of the same repository, by the action's directory. */
-const LOCAL_ACTION = /\buses:\s*["']?\.\/([^\s"'#]+)/gu;
+/** The directory of each action of the same repository a step of one YAML file uses by its path. */
+function localActions(text: string): readonly string[] {
+  const found: string[] = [];
+  const visit = (node: unknown): void => {
+    if (typeof node !== "object" || node === null) {
+      return;
+    }
+    const used = isRecord(node) ? node["uses"] : undefined;
+    if (typeof used === "string" && used.startsWith("./")) {
+      found.push(used);
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(yamlDocument(text));
+  return found;
+}
 
 /**
  * The path of each file at `root` GitHub Actions reads steps from: every workflow file, and the
@@ -200,9 +214,9 @@ function stepFiles(host: Host, root: string): readonly string[] {
     ),
   );
   for (const path of found) {
-    for (const [, dir] of (readText(host, path) ?? "").matchAll(LOCAL_ACTION)) {
+    for (const dir of localActions(readText(host, path) ?? "")) {
       for (const name of ["action.yml", "action.yaml"]) {
-        const action = joinPath(root, dir ?? "", name);
+        const action = joinPath(resolvePath(root, dir), name);
         if (host.kindOf(action) === "file") {
           found.add(action);
         }

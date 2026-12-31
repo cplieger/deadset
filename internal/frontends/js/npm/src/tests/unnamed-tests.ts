@@ -107,7 +107,6 @@ export function unnamedTests(files: SourceFiles): readonly SourceFile[] {
   );
   return candidates.filter((file) => {
     const stem = file.fileName.replace(MODULE_ENDING, "");
-    const names = [stem, dirnamePath(stem)].map((path) => path.slice(path.lastIndexOf("/") + 1));
-    return !imported.has(file.fileName) && !names.some((name) => spelled.has(name));
+    return !imported.has(file.fileName) && !spelled.has(stem.slice(stem.lastIndexOf("/") + 1));
   });
 }

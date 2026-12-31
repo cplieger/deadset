@@ -381,7 +381,7 @@ export function projectNeeds<Brand>(
     return names;
   };
   const configDir = dirnamePath(project.configFile);
-  const aliased = aliasesFrom(host, configDir, root).filter(
+  const aliased = typeAliasesFrom(host, configDir, root).filter(
     ([, name]) => !declaredFrom(configDir).includes(name),
   );
   const options = project.program.getCompilerOptions() as Readonly<Record<string, unknown>>;
@@ -391,7 +391,7 @@ export function projectNeeds<Brand>(
   const at = new Map<string, Map<string, Set<string>>>();
   const use = (owners: readonly string[], packages: Iterable<string>, path: string): void => {
     const named = new Set(packages);
-    // The path of an installed file spells the package, not the name the manifest gives it.
+    // No import spells a type package, and the path of its files may spell the installed name.
     aliased.filter(([, name]) => named.has(name)).forEach(([alias]) => named.add(alias));
     for (const one of named) {
       const inFile = at.get(path) ?? new Map<string, Set<string>>();
@@ -430,11 +430,12 @@ export function projectNeeds<Brand>(
   const files = sourceFilesOf(project, targetRoot);
   for (const { file, manifestDir } of configurationChain(files, configuration.modules)) {
     const names = declaredFrom(manifestDir);
+    const manifest = joinPath(manifestDir, MANIFEST);
     for (const { node, text } of moduleKeys(file)) {
-      use(ownersOf(file, held, node), names.includes(text) ? [text] : [], file.fileName);
+      use(ownersOf(file, held, node), names.includes(text) ? [text] : [], manifest);
     }
     for (const { node, text } of moduleStrings(file)) {
-      use(ownersOf(file, held, node), dependenciesNamed(text, names), file.fileName);
+      use(ownersOf(file, held, node), dependenciesNamed(text, names), manifest);
     }
   }
   for (const { strings, manifestDirs } of configuration.documents) {
@@ -467,11 +468,11 @@ export function projectNeeds<Brand>(
 }
 
 /**
- * Each dependency the manifests in a directory and above it, up to `root`, declare under a name
- * of their own, with the package it installs, by which the path of its files may name it:
+ * Each type package the manifests in a directory and above it, up to `root`, declare under a
+ * name of their own, with the package it installs:
  * https://docs.npmjs.com/cli/v11/using-npm/package-spec#aliases
  */
-function aliasesFrom(
+function typeAliasesFrom(
   host: Host,
   dir: string,
   root: string,
@@ -481,7 +482,7 @@ function aliasesFrom(
     return SECTIONS.flatMap(([member]) => {
       const section = isRecord(manifest) ? manifest[member] : undefined;
       return Object.entries(isRecord(section) ? section : {}).flatMap(([alias, wanted]) =>
-        typeof wanted === "string" && wanted.startsWith("npm:")
+        typeof wanted === "string" && wanted.startsWith(`npm:${TYPES_SCOPE}`)
           ? [[alias, wanted.slice("npm:".length).replace(/(?<=.)@[^@/]*$/u, "")] as const]
           : [],
       );
@@ -1235,12 +1236,12 @@ export function dependenciesOf(
   for (const { quoted } of perProject) {
     for (const [path, names] of quoted ?? []) {
       for (const one of names) {
-        for (const dependency of nearestDeclaring(
-          byName.get(one) ?? [],
-          relativePath(root, path),
-        )) {
+        for (const dependency of byName.get(one) ?? []) {
           const key = declarationKey(dependency);
-          if (!needed.has(key)) {
+          if (
+            !needed.has(key) &&
+            isInside(relativePath(root, path) ?? "", manifestDir(dependency))
+          ) {
             mentioned.add(key);
           }
         }

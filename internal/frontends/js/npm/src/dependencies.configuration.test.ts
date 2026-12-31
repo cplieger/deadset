@@ -135,10 +135,7 @@ describe("what the configuration files a tool loads need", () => {
 
       expect(needsOf(files)).toEqual({
         uses: { "vite.config.ts:1:8": ["vite-plugin"], "": ["babel-preset", "eslint-plugin"] },
-        at: {
-          "vite.config.ts": ["vite-plugin"],
-          "package.json": ["babel-preset", "eslint-plugin"],
-        },
+        at: { "package.json": ["babel-preset", "eslint-plugin", "vite-plugin"] },
       });
     },
     LOAD_TIMEOUT,

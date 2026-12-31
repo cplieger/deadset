@@ -289,7 +289,10 @@ describe("workflowCommands, the workflow run steps", () => {
 describe("workflowCommands, the repository's own actions", () => {
   it("reads the steps of each action a workflow or such an action uses by path, and of no other", () => {
     const files = new Map([
-      ["/repo/.github/workflows/ci.yml", "steps:\n  - uses: ./.github/actions/measure\n"],
+      [
+        "/repo/.github/workflows/ci.yml",
+        "steps: [{ uses: ./.github/actions/measure }]\n# uses: ./.github/actions/idle\n",
+      ],
       [
         "/repo/.github/actions/measure/action.yml",
         "runs:\n  steps:\n    - uses: './tools/setup' # first\n    - run: measure --all\n      working-directory: bench\n",

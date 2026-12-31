@@ -116,7 +116,7 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     }
     const ids: string[] = [];
     const module = declaration.parent.parent;
-    const name = (declaration as { readonly name?: Node }).name;
+    const name = (declaration as { readonly name?: { readonly text?: string } }).name?.text;
     if (isModuleDeclaration(module) && isStringLiteral(module.name) && name !== undefined) {
       const target = project.symbolsAt([project.handle(module.name)])[0];
       const specifiers = (target?.declarations ?? []).flatMap((handle) => {
@@ -345,15 +345,15 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
   };
 }
 
-/** The names of a module's export specifiers that export what `name` spells. */
-function reexported(file: SourceFile, name: Node): readonly Node[] {
+/** The names of a module's export specifiers that export `name`. */
+function reexported(file: SourceFile, name: string): readonly Node[] {
   return file.statements.flatMap((statement) =>
     isExportDeclaration(statement) &&
     statement.exportClause !== undefined &&
     isNamedExports(statement.exportClause)
       ? statement.exportClause.elements
           .map((element) => element.name)
-          .filter((one) => one.getText(file) === name.getText())
+          .filter((one) => one.text === name)
       : [],
   );
 }
