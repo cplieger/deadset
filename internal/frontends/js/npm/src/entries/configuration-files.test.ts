@@ -128,14 +128,13 @@ describe("a string that names a dependency", () => {
 });
 
 describe("the configuration files of a project", () => {
-  it("uses each dependency the manifest beside a configuration file declares that one of its strings spells", () => {
+  it("uses each dependency that the manifest beside a configuration file or one above it declares and one of its strings spells", () => {
     expect(unusedOf(TARGET)).toEqual([
       "dep-broken",
       "dep-member",
       "dep-nested",
       "dep-nested-json",
       "dep-prefix",
-      "dep-root-only",
       "dep-substituted",
     ]);
   });
