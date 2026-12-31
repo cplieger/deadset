@@ -371,16 +371,16 @@ func isFuncLit(n ast.Node) bool {
 }
 
 // read records the fields one node writes: by a composite literal, an assignment
-// or an increment or a decrement, and the fields a conversion from a value of
-// another type produces.
+// or an increment or a decrement, or through its address, and the fields a conversion
+// from a value of another type produces.
 func (w *fieldWrites) read(sites *declarationSites, info *types.Info, n ast.Node, test bool) {
 	var assigned, converted []*types.Var
-	selected := func(expr ast.Expr) {
-		if sel, isSelector := ast.Unparen(expr).(*ast.SelectorExpr); isSelector {
-			assigned = append(assigned, selectedField(info, sel))
-		}
-	}
+	selected := func(expr ast.Expr) { assigned = append(assigned, fieldsWritten(info, expr)...) }
 	switch n := n.(type) {
+	case *ast.UnaryExpr:
+		if n.Op == token.AND {
+			selected(n.X)
+		}
 	case *ast.CompositeLit:
 		assigned = literalFields(info, n)
 	case *ast.AssignStmt:
@@ -407,6 +407,36 @@ func (w *fieldWrites) read(sites *declarationSites, info *types.Info, n ast.Node
 			w.assigned[sites.of(field)] = true
 		}
 	}
+}
+
+// fieldsWritten is each field a write to one place writes: the field the place is, and
+// each that holds it by value, a struct a field of it is written in or an array an
+// element of it is.
+func fieldsWritten(info *types.Info, place ast.Expr) []*types.Var {
+	var written []*types.Var
+	for {
+		switch at := ast.Unparen(place).(type) {
+		case *ast.SelectorExpr:
+			written = append(written, selectedField(info, at))
+			place = at.X
+			if _, isStruct := underlyingStruct(info.TypeOf(place)); !isStruct {
+				return written
+			}
+		case *ast.IndexExpr:
+			place = at.X
+			if t := info.TypeOf(place); t == nil || !isArray(t) {
+				return written
+			}
+		default:
+			return written
+		}
+	}
+}
+
+// isArray reports whether a type is an array, which holds its elements by value.
+func isArray(t types.Type) bool {
+	_, array := t.Underlying().(*types.Array)
+	return array
 }
 
 // forSite is every field the code one destination's site stands for writes: the

@@ -867,7 +867,7 @@ func TestFormatVerbContractAloneRecordsAnOperandOfTheFormattingPackage(t *testin
 // The mechanism text of the class, as the Contract states it for this language. The
 // class implements this text; a pin bump that moves it must be read against the
 // destination table before this literal moves with it.
-const encodingReflectionMechanismSHA256 = "22037759e0626d2b86477a5d16fb999d2989a7f973b08d398a9433b5033d7d45"
+const encodingReflectionMechanismSHA256 = "1557afea35d79c81f3ee6e8d600761fcf96f233f833dc09a7ec1250b6ab334ad"
 
 func TestEncodingReflectionImplementsTheContractsMechanismText(t *testing.T) {
 	t.Parallel()
@@ -929,6 +929,7 @@ func TestEncodingReflectionReadsTheTypeArgumentsADestinationReaches(t *testing.T
 		{typeName: "shadow", want: qualify("example.com/typeargs", "shadow", "Tagged")},
 		{typeName: "id", want: qualify("example.com/typeargs", "id", "Range")},
 		{typeName: "bound", want: nil},
+		{typeName: "days", want: qualify("example.com/typeargs", "days", "Range")},
 	} {
 		t.Run(test.typeName, func(t *testing.T) {
 			if got := membersOf(refs, test.typeName); !slices.Equal(got, test.want) {

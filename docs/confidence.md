@@ -20,3 +20,4 @@ The evidence that lowers a finding's reachability class, generated from `contrac
 | `unmapped-entry` | `possible` | `ts` | [`confidence.36`](../contract/grammar/analysis/confidence.md) | A file of a package one of whose manifest entries reads back to no source file. |
 | `named-dependency` | `possible` | `ts` | [`confidence.37`](../contract/grammar/analysis/confidence.md) | A dependency that no import names, and that a tool's configuration beside its manifest or an import in the text of a string does. |
 | `written-run` | `possible` | `ts` | [`confidence.38`](../contract/grammar/analysis/confidence.md) | A file that a line of a shell script, of a task runner's or a container's file or of a page of the target runs. |
+| `expected-error` | `possible` | `ts` | [`confidence.39`](../contract/grammar/analysis/confidence.md) | A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types. |

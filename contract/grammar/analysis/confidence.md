@@ -1,6 +1,6 @@
 # Confidence
 
-Rules `confidence.1` to `confidence.38` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
+Rules `confidence.1` to `confidence.39` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
 
 ## The reachability class
 
@@ -109,3 +109,7 @@ Rules `confidence.1` to `confidence.38` of [the analysis](../analysis.md). A rul
 ## A file that a text runs
 
 **confidence.38** A finding that a file is never imported, `DS1602`, about a file that a line of a text of the target runs has the reachability class `possible`, because the line says that somebody or some tool may run the file, and nothing the analysis reads says when. Such a text is a file of at most 200,000 characters whose name ends with `.sh`, `.bash`, `.zsh`, `.fish`, `.ps1`, `.cmd`, `.bat`, `.toml`, `.yml`, `.yaml`, `.just`, `.md`, `.mdx` or `.txt`, or is `Dockerfile`, `justfile`, `Procfile`, `Taskfile` or `Earthfile`, in any case. A line that a `#` opens runs nothing. In any other line one of the words `node`, `nodejs`, `tsx`, `ts-node`, `vite-node`, `jiti`, `bun`, `bunx`, `deno`, `npx`, `pnpm` and `yarn` starts a command, which ends at the next `&`, `|`, `;`, `#` or backtick. The command runs the first path of a JavaScript or TypeScript file it writes that is no value of an option, and each such value before it. A path is read against the text's directory and each one above it, up to the target root, a path that ends in `.js` also as the TypeScript file of that name. The package's other findings keep their class but where the component cap lowers them, so what only such a file reaches falls to `possible` with it. A command that `roots.13`, `roots.15` or `roots.16` reads is a use.
+
+## A declaration whose types must fail
+
+**confidence.39** A TypeScript declaration whose name is on the line that an `@ts-expect-error` comment covers has the reachability class `possible` under every code but `DS1004`, because the compiler fails on the comment once the line holds no error, so the declaration checks the types and deleting it deletes the check. The comment is on a line of its own, a line comment or the last line of a block comment, and the line it covers is the next one that is neither blank nor opened by `//`. An import binding keeps its class: the comment lets the import load a module without types, and an unread binding checks nothing.

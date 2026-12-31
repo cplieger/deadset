@@ -42,6 +42,7 @@ What lowers its confidence:
 - `possible` ([`confidence.23`](../../contract/grammar/analysis/confidence.md)): A member that only records of exemption classes whose confidence is possible hold.
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
+- `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1202 uncalled-interface-method
@@ -84,6 +85,7 @@ What lowers its confidence:
 - `possible` ([`confidence.23`](../../contract/grammar/analysis/confidence.md)): A member that only records of exemption classes whose confidence is possible hold.
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
+- `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1203 unused-satisfaction-assertion

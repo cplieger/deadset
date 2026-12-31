@@ -1,0 +1,54 @@
+The Go rendering: a command that encodes one struct after it has written a field of a
+struct one field holds, an element of an array another holds, and a third through its
+address. It writes nothing into the last field.
+
+-- fixture.json --
+{
+  "symbols": {
+    "answer.Page": { "file": "target/main.go", "line": 11 },
+    "answer.Sums": { "file": "target/main.go", "line": 14 },
+    "answer.Filled": { "file": "target/main.go", "line": 15 },
+    "answer.Left": { "file": "target/main.go", "line": 16 },
+    "part.Name": { "file": "target/main.go", "line": 20 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/main.go --
+// Command target encodes a value whose fields it fills through what they hold.
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+)
+
+type answer struct {
+	Page struct {
+		Items []string `json:"items"`
+	} `json:"page"`
+	Sums   [2]int `json:"sums"`
+	Filled part   `json:"filled"`
+	Left   int    `json:"left,omitempty"`
+}
+
+type part struct {
+	Name string `json:"name"`
+}
+
+func fill(p *part, name string) {
+	p.Name = name
+}
+
+func main() {
+	var one answer
+	one.Page.Items = strings.Fields("a b")
+	one.Sums[0]++
+	fill(&one.Filled, "c")
+	if json.NewEncoder(os.Stdout).Encode(one) != nil {
+		os.Exit(1)
+	}
+}

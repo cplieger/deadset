@@ -109,7 +109,7 @@ The `angular` and `angular-devkit` rows also read `angular.json`. A package that
 | `remix` | `@remix-run/dev` | `>=2.0.0 <3.0.0` | The same files as `react-router`, which `appDirectory` moves |
 | `rolldown` | `rolldown` | `>=1.0.0 <2.0.0` | Nothing. `@oxc-project/runtime` counts as used where `rolldown.config.*` sets `transform.helpers.mode` to `Runtime` |
 | `solidstart` | `@solidjs/start` | `>=1.0.0 <3.0.0` | `app`, `entry-client`, `entry-server`, the middleware and the routes below `src`, which `appRoot` and `routeDir` move |
-| `storybook` | `storybook` | `>=7.0.0 <11.0.0` | The `.storybook` configuration files and every `*.stories.*` file |
+| `storybook` | `storybook` | `>=7.0.0 <12.0.0` | The `.storybook` configuration files and every `*.stories.*` file |
 | `playwright` | `@playwright/test` | `>=1.0.0 <2.0.0` | `playwright.config.*` beside the `package.json`, and the test files of its test directory |
 | `prettier` | `prettier` | `>=3.0.0 <4.0.0` | Every `prettier.config.*` and `.prettierrc.*` module. A package that the `prettier` key of the declaring `package.json` names counts as used |
 | `stryker` | `@stryker-mutator/core` | `>=7.0.0 <11.0.0` | Every `stryker.conf.*` and `stryker.config.*` module, with or without a leading dot. The runner and checker packages `testRunner` and `checkers` name count as used |

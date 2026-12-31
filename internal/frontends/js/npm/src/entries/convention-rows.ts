@@ -770,7 +770,7 @@ export const CONVENTION_ROWS: readonly ConventionRow[] = [
     name: "storybook",
     bundles: true,
     package: "storybook",
-    range: ">=7.0.0 <11.0.0",
+    range: ">=7.0.0 <12.0.0",
     entries: [
       `.storybook/{main,preview,manager,test-runner,vitest.setup}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}`,
       "**/*.stories.{js,jsx,mjs,ts,tsx,mts,svelte,vue}",

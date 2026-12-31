@@ -331,6 +331,18 @@ describe("a type a published declaration's surface names", () => {
                 { declaration: "parameter", wraps: [], target: "class", hidden: true },
               ],
             ],
+            // A `keyof` of a library type in a union with `undefined`, which is no key.
+            [
+              [
+                {
+                  declaration: "conditional initializer",
+                  wraps: ["keyof a key spelled as a type name", "tuple"],
+                  target: "class",
+                  hidden: false,
+                },
+                { declaration: "parameter", wraps: [], target: "class", hidden: false },
+              ],
+            ],
           ],
           plugins: [fc.interruptAfterTimeLimit(120_000, { failOnInterrupt: true })],
         },

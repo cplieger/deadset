@@ -23,7 +23,7 @@ import (
 // method satisfying two interfaces at two sites is retained once per site.
 func InterfaceSatisfactionDetector(in *Program) ([]Exemption, error) {
 	sites := slices.Concat(in.conversions, in.published)
-	scan := &satisfactionScan{outside: newOutsideAssertions(in)}
+	scan := &satisfactionScan{outside: newOutsideAssertions(in), hiders: make(map[string][]answer)}
 
 	var retained []Exemption
 	var err error
@@ -82,6 +82,21 @@ func valueSpecs(f *ast.File) []*ast.ValueSpec {
 // satisfactionScan is the interface-satisfaction class over one configuration.
 type satisfactionScan struct {
 	outside *outsideAssertions
+	hiders  map[string][]answer // [methodHiders], by type
+}
+
+// hiding is what [methodHiders] answers of the type one site converts.
+func (s *satisfactionScan) hiding(in *Program, t types.Type) []answer {
+	if types.IsInterface(t) {
+		return nil
+	}
+	key := in.Resolve.TypeKey(t)
+	found, known := s.hiders[key]
+	if !known {
+		found = methodHiders(t, make(map[*types.Struct]bool))
+		s.hiders[key] = found
+	}
+	return found
 }
 
 // holderOf is the declaration whose use one conversion is: the asserted type for a
@@ -128,16 +143,18 @@ func (in *Program) declarationAt(c *facts.Conversion, at token.Pos) (holder, ass
 }
 
 // retain appends what one conversion site retains: the methods of the concrete type
-// that answer the interface, the satisfaction assertion the site is, if it is one, and
-// the methods that code outside the program may call on the value
-// ([satisfactionScan.outsideAnswers]).
+// that answer the interface, the satisfaction assertion the site is, if it is one, the
+// methods that code outside the program may call on the value
+// ([satisfactionScan.outsideAnswers]), and each member that keeps the value from having
+// a method, which whoever holds the interface value may ask it for.
 func (s *satisfactionScan) retain(in *Program, c *facts.Conversion, retained []Exemption) ([]Exemption, error) {
 	if !facts.Satisfies(c.From, c.To) {
 		return retained, nil
 	}
 	methods := satisfying(c.From, c.To)
 	taken := s.outsideAnswers(in, c, methods)
-	if len(methods) == 0 && len(taken) == 0 {
+	hiding := s.hiding(in, c.From)
+	if len(methods) == 0 && len(taken) == 0 && len(hiding) == 0 {
 		return retained, nil
 	}
 	held, err := in.evidence(c.Site)
@@ -154,6 +171,11 @@ func (s *satisfactionScan) retain(in *Program, c *facts.Conversion, retained []E
 	held.Detail = "satisfies " + c.Name
 	for i := range methods {
 		retained = retainAnswer(in, &methods[i], &held, retained)
+	}
+	hides := held
+	hides.Detail = "hides a method from " + c.Name
+	for i := range hiding {
+		retained = retainAnswer(in, &hiding[i], &hides, retained)
 	}
 	for i := range taken {
 		one, err := in.handedOver(c, &held, taken[i].site)
