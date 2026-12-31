@@ -53,7 +53,7 @@ interface SpecifierReading {
  */
 function optional(node: StringLiteralLikeNode): boolean {
   const call = node.parent;
-  let operand: Node = call;
+  let operand = call;
   let parent = call.parent as Node | undefined;
   while (parent !== undefined && isParenthesizedExpression(parent)) {
     operand = parent;
