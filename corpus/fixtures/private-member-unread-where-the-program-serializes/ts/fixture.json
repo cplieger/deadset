@@ -7,6 +7,10 @@
     "Holder.shown": {
       "file": "target/main.ts",
       "line": 5
+    },
+    "Holder.counted": {
+      "file": "target/main.ts",
+      "line": 6
     }
   }
 }

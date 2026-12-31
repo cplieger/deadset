@@ -86,19 +86,6 @@ function spread<Brand>(
   return { types: [type, ...queries.typeArguments(type)], fixed: false, least: 0 };
 }
 
-/** The element types of a tuple of `count` required elements; none for another type. */
-export function knownElements<Brand>(
-  project: ProjectView<Brand>,
-  type: Type,
-  count: number,
-): readonly (Type | undefined)[] | undefined {
-  if (!type.isTupleType()) {
-    return undefined;
-  }
-  const elements = spread(project, type);
-  return elements.fixed && elements.types.length === count ? elements.types : undefined;
-}
-
 /**
  * The places each argument fills, `types` holding the type of each argument's value; it
  * may be empty where no argument is a spread and no given type is read. `listed` reads
@@ -181,17 +168,4 @@ export function placesIn(spans: readonly Span[], layout: Layout): readonly Place
     }
   }
   return placed;
-}
-
-/**
- * Whether a span fills the parameter declared at `index`, a rest parameter every place
- * from it on; with `element`, whether that element of a span that is not open does.
- */
-export function fills(span: Span, index: number, rest: boolean, element?: number): boolean {
-  if (element !== undefined && !span.open) {
-    const place = span.first + element;
-    return rest ? place >= index : place === index;
-  }
-  const last = span.open ? Number.POSITIVE_INFINITY : span.first + span.given.length - 1;
-  return rest ? last >= index : span.first <= index && index <= last;
 }

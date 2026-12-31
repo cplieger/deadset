@@ -21,6 +21,11 @@ const SHAPES: readonly string[] = [
   "destructuring.ts propertyReadsOf",
   "destructuring.ts sourceOf",
   "entries/static-module.ts isWriteTarget",
+  "exemptions/conversions.ts besides",
+  "exemptions/conversions.ts handsOn",
+  "exemptions/conversions.ts literalAround",
+  "exemptions/conversions.ts takenIn.listed",
+  "exemptions/conversions.ts unitedBy",
   "exemptions/sites.ts functionOf",
   "exemptions/sites.ts resetsThis",
   "exposure.ts printedAsWritten",
@@ -34,15 +39,10 @@ const SHAPES: readonly string[] = [
 
 /**
  * Files that keep deadset-ts 8.0.0-dev.23's literal reads until their rule is rebuilt on its
- * own: the serializer's (references-ts.41), and the unimplemented-callee read
- * (references-ts.18), where a literal behind an assertion claims the asserted type.
+ * own: the unimplemented-callee read (references-ts.18), where a literal behind an
+ * assertion claims the asserted type.
  */
-const DEV23_READS = new Set([
-  "exemptions/erased-stores.ts",
-  "exemptions/serialization-contract.ts",
-  "exemptions/value-reach.ts",
-  "unimplemented-callees.ts",
-]);
+const DEV23_READS = new Set(["unimplemented-callees.ts"]);
 
 /** Each place below `src/`, but `unwrap.ts` and the files above, that tests a literal's kind. */
 function literalChecks(): readonly string[] {

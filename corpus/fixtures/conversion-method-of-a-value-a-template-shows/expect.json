@@ -1,0 +1,43 @@
+{
+  "name": "conversion-method-of-a-value-a-template-shows",
+  "description": "The markup of a component file may show each name its script declares or imports, and the framework makes a text of what it shows. So a finding about the toString of such a value's class is only possible, the toString that the script itself asks for is live, and the one of a class no component file names is reported with certainty.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Written.toString",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Shown.toString",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Kept.toString",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Written.toString",
+      "dead": "Kept.toString",
+      "reason": {
+        "exemption": "serialization-contract"
+      }
+    }
+  ]
+}

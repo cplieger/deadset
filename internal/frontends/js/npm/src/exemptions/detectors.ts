@@ -7,6 +7,7 @@
 import type { ResolvedConfig } from "../config.ts";
 import type { Host } from "../host.ts";
 import type { Inventory } from "../inventory.ts";
+import type { Reference } from "../references.ts";
 import type { ProjectView } from "../session.ts";
 import type { TSExemptionClass } from "./classes.ts";
 import { decorator } from "./decorator.ts";
@@ -17,7 +18,8 @@ import { injectionContainer } from "./injection-container.ts";
 import { interfaceSatisfaction } from "./interface-satisfaction.ts";
 import { detect, type Detector, type Detectors, type Exemption } from "./lifecycle.ts";
 import { reflectiveLookup } from "./reflective-lookup.ts";
-import { openRetention, serializationContract } from "./serialization-contract.ts";
+import { serializationContract } from "./conversions.ts";
+import { openRetention } from "./open-retention.ts";
 import { readTemplates, templateField } from "./template-field.ts";
 
 export const DETECTORS: Detectors = new Map<TSExemptionClass, Detector>([
@@ -36,6 +38,8 @@ export const DETECTORS: Detectors = new Map<TSExemptionClass, Detector>([
 interface DetectedProject<Brand> {
   readonly project: ProjectView<Brand>;
   readonly held: Inventory;
+  readonly references: readonly Reference[];
+  readonly roots: ReadonlySet<string>;
   /** The project's generated files, by path below the target root, each with what decided it. */
   readonly generated: ReadonlyMap<string, GeneratedFact>;
 }
@@ -61,11 +65,13 @@ export function detection(
   // The open retention asks the checker nothing, so it stands outside the failure scope a
   // detector's walk has: it holds wherever its class runs, whether or not the walk finishes.
   const open = detectors.has("serialization-contract") && !disabled.has("serialization-contract");
-  return ({ project, held, generated }) => [
+  return ({ project, held, references, roots, generated }) => [
     ...detect(
       {
         project,
         held,
+        references,
+        roots,
         targetRoot,
         templates,
         ts: config.ts,

@@ -21,9 +21,13 @@
       "retained_by": [
         "serialization-contract"
       ]
+    },
+    {
+      "symbol": "Holder.counted",
+      "report": "none"
     }
   ],
   "witnesses": [
-    { "live": "Holder.shown", "dead": "Holder.hidden", "reason": { "exemption": "serialization-contract" } }
+    { "live": "Holder.counted", "dead": "Holder.hidden", "reason": { "root_class": "manifest-entry" } }
   ]
 }

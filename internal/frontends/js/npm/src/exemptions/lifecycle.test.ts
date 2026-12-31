@@ -138,9 +138,8 @@ describe("the records the run settles", () => {
   const method = { ...declared("Shape.area", 3), kind: "interface-method" as const };
   const member = declared("Square.area", 4);
   const kept = declared("kept", 5);
-  const written = declared("written", 6);
   const tested = declared("tested", 7);
-  const held = { symbols: [source, method, member, kept, written, tested] } as unknown as Inventory;
+  const held = { symbols: [source, method, member, kept, tested] } as unknown as Inventory;
   const records: Exemption[] = [
     {
       ...exemptionOf(member),
@@ -148,11 +147,10 @@ describe("the records the run settles", () => {
       implementing: { methods: [method.id], empty: false },
     },
     exemptionOf(kept),
-    { ...exemptionOf(written), whileWritten: true },
     { ...exemptionOf(tested), site: { path: "src/a.test.ts", line: 2, column: 1 } },
   ];
   const testSource = file("src/a.test.ts");
-  const run = (mode: Mode, written: readonly string[], calls: readonly Reference[] = []) =>
+  const run = (mode: Mode, calls: readonly Reference[] = []) =>
     settle(
       [
         {
@@ -162,11 +160,11 @@ describe("the records the run settles", () => {
           support: new Set<string>(),
         },
       ],
-      { references: calls, written: new Set(written), mode },
+      { references: calls, mode },
     );
 
-  it("drops what implements only uncalled methods, waits for a write, and turns test-file evidence into a test reference", () => {
-    const [only] = run(PRODUCTION, []);
+  it("drops what implements only uncalled methods, and turns test-file evidence into a test reference", () => {
+    const [only] = run(PRODUCTION);
 
     expect(only?.records.map((one) => one.id)).toEqual([kept.id]);
     expect(only?.references.map((one) => `${one.from} ${one.to} ${String(one.test)}`)).toEqual([
@@ -175,11 +173,11 @@ describe("the records the run settles", () => {
     ]);
   });
 
-  it("keeps what a called method, a counted write and a mode with no production split hold", () => {
-    const [only] = run(PLAIN, [written.id], [reference(kept, method)]);
+  it("keeps what a called method and a mode with no production split hold", () => {
+    const [only] = run(PLAIN, [reference(kept, method)]);
 
     expect(only?.records.map((one) => one.id).sort()).toEqual(
-      [member.id, kept.id, written.id, tested.id].sort(),
+      [member.id, kept.id, tested.id].sort(),
     );
     expect(only?.references).toEqual([]);
   });

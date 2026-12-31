@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "Lost.toJSON": {
+      "file": "target/main.ts",
+      "line": 3
+    },
+    "Held.toJSON": {
+      "file": "target/main.ts",
+      "line": 10
+    }
+  }
+}

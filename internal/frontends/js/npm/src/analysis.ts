@@ -55,7 +55,7 @@ import { skippedUnits, type SkippedUnit } from "./type-errors.ts";
 import { references, type Reference } from "./references.ts";
 import { rootSet, type Roots, type HeldScripts } from "./roots/root-set.ts";
 import type { Scope } from "./scope.ts";
-import { decodedMembers, type Decoded } from "./exemptions/serialization-contract.ts";
+import { decodedMembers } from "./exemptions/decoded-members.ts";
 import { outsideTestReferences, testFilesAt, type OutsideTest } from "./tests/outside.ts";
 import type { UnseenLoad } from "./roots/unseen-loads.ts";
 import type { UnresolvedSpecifier } from "./load/specifiers.ts";
@@ -66,7 +66,6 @@ import {
   targetTestFile,
   testFilePaths,
   testFileRulesOf,
-  withheldBy,
   type TestFileRule,
 } from "./tests/file-class.ts";
 import { testSupportFiles, type TestEvidence } from "./tests/support.ts";
@@ -306,6 +305,8 @@ interface SweptProject<Extra> {
    * findings stage withholds each member's own finding.
    */
   readonly opened: readonly Exemption[];
+  /** The conversion methods a value of whose type goes where nobody can tell who converts it. */
+  readonly erased: readonly string[];
   /**
    * The declarations of the project whose use the analysis cannot tell: what a command string
    * may name, an entry of a CommonJS export table, and what a guessed reference names.
@@ -340,7 +341,7 @@ interface ReadProject<Extra> {
   /** Per own file below the target root, the module specifiers its imports write. */
   readonly imports: ReadonlyMap<string, readonly string[]>;
   /** The data members its production code decodes into. */
-  readonly decoded: Decoded;
+  readonly filledOutside: readonly string[];
   readonly extra: Extra;
 }
 
@@ -490,7 +491,13 @@ function readRun<Extra>(
       formedForNode: projectRead.formedForNode,
     });
     const testFiles = testFilePaths(project, targetRoot, testFile);
-    const evidence = detect({ project, held: projectRead.held, generated: projectRead.generated });
+    const evidence = detect({
+      project,
+      held: projectRead.held,
+      references: resolved.references,
+      roots: new Set(projectRead.rooted.liveUnderReachability.map((root) => root.id)),
+      generated: projectRead.generated,
+    });
     const components = project.ownSourceFiles().filter(isComponentFile);
     const pathOf = (file: (typeof components)[number]): string =>
       relativePath(targetRoot, file.fileName) ?? file.fileName;
@@ -510,12 +517,16 @@ function readRun<Extra>(
           reason: warning.reason,
         })),
       ),
-      decoded: decodedMembers(
-        project,
-        projectRead.held,
-        productionFiles(project, targetRoot, testFiles),
-        consumers,
-      ),
+      // Who fills a data member matters only where no record of the open retention withholds
+      // what is found of the member.
+      filledOutside: evidence.every((one) => one.open === undefined)
+        ? decodedMembers(
+            project,
+            projectRead.held,
+            productionFiles(project, targetRoot, testFiles),
+            consumers,
+          )
+        : [],
       extra: extra(
         project,
         projectRead,
@@ -546,8 +557,16 @@ function readRun<Extra>(
         ...made.references
           .filter((one) => counts(one.position, one.to))
           .map((one): Reference => ({ ...one, unheld: true })),
-        ...detect({ project, held, generated: new Map() })
-          .filter((one) => one.open === undefined && counts(one.site, one.id))
+        ...detect({
+          project,
+          held,
+          references: made.references,
+          roots: new Set(),
+          generated: new Map(),
+        })
+          .filter(
+            (one) => one.open === undefined && one.erased === undefined && counts(one.site, one.id),
+          )
           .map((one): Reference => ({
             from: `${one.site.path}#`,
             to: one.id,
@@ -591,30 +610,17 @@ function readRun<Extra>(
     withOutside.flatMap((one) => one.testFiles),
     testEvidence(host, targetRoot, [...withOutside, ...unjudgedUses]),
   );
-  // A member a decode fills or a copy carries is written: a value decoded and sent again
-  // carries it on.
-  const written = new Set([
-    ...countedWrites(
-      [...withOutside.flatMap((one) => one.references), ...read.result.references],
-      support,
-      mode,
-    ),
-    ...withOutside.flatMap((one) => [
-      ...one.decoded.filled,
-      ...one.decoded.parsed,
-      ...one.decoded.copied,
-    ]),
-  ]);
   const settled = settle(
     withOutside.map((one) => ({
-      records: one.evidence.filter((record) => record.open === undefined),
+      records: one.evidence.filter(
+        (record) => record.open === undefined && record.erased === undefined,
+      ),
       held: one.projectRead.held,
       testFiles: new Set(one.testFiles),
       support,
     })),
     {
       references: [...withOutside.flatMap((one) => one.references), ...read.result.references],
-      written,
       mode,
     },
   );
@@ -649,12 +655,13 @@ function readRun<Extra>(
       configured,
       exempt,
       opened: one.evidence.filter((record) => record.open !== undefined),
+      erased: one.evidence.flatMap((record) => (record.erased === undefined ? [] : [record.id])),
       uncertain: [
         ...projectRead.held.tableHeld,
         ...projectRead.rooted.commandHeld,
         ...made.filter((reference) => reference.guessed === true).map((reference) => reference.to),
       ],
-      filledOutside: one.decoded.filled,
+      filledOutside: one.filledOutside,
       possiblyLoaded: one.possiblyLoaded,
       addressed: one.addressed,
       typeErrorSkips: projectRead.typeErrorSkips,
@@ -703,22 +710,6 @@ function readRun<Extra>(
     nestedDirs: read.plan.packages.nested,
     workflows: read.result.workflows,
   };
-}
-
-/**
- * The declarations a write the mode counts stores into, a write a test-support file
- * makes being a test's.
- */
-function countedWrites(
-  references: readonly Reference[],
-  support: ReadonlySet<string>,
-  mode: Mode,
-): ReadonlySet<string> {
-  return new Set(
-    references.flatMap((reference) =>
-      reference.use === "write" && !withheldBy(mode, reference, support) ? [reference.to] : [],
-    ),
-  );
 }
 
 /** The merged reference graph of a read run, with the records the transfer sends beside it. */
@@ -967,6 +958,7 @@ function emitterInputOver(
         ...read.unjudged.flatMap((one) => one.inOperands),
       ]),
       expectedErrors: new Set(projects.flatMap((one) => one.extra.expectedErrors)),
+      erased: new Set(projects.flatMap((one) => one.erased)),
       unseenLoads: projects.flatMap((one) => one.extra.unseenLoads),
       unsourced: unsourcedFiles(host, targetRoot, read),
       writtenRuns: writtenRuns(

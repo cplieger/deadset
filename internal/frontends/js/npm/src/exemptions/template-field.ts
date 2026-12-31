@@ -333,7 +333,7 @@ export function templateField<Brand>(input: DetectorInput<Brand>): readonly Evid
           id: member.id,
           detail: `named by ${named.action}`,
           site: positionIn(file, named.offset),
-          ...(markup ? { whileLive: file.path } : {}),
+          ...(markup ? { whileLive: `${file.path}:1:1` } : {}),
         });
       }
     }

@@ -4,7 +4,7 @@ package vocab
 
 // The versions this module states: of the Contract, and of the newest report schema it admits.
 const (
-	ContractVersion = "8.23.0"
+	ContractVersion = "8.24.0"
 	SchemaVersion   = "11.0.0"
 	Prefix          = "DS"
 )
@@ -676,6 +676,7 @@ var evidence = []Evidence{
 	{Name: "named-dependency", Languages: []Language{TS}, Codes: []Code{UnusedDependency}},
 	{Name: "written-run", Languages: []Language{TS}, Codes: []Code{FileNeverImported}},
 	{Name: "expected-error", Languages: []Language{TS}, Codes: []Code{UnusedExported, UnusedUnexported, UnusedMember, UnusedEnumMember, UnusedTypeParameter, UnreachableExport, TestOnlyUse, TestOfDeadCode, DeprecatedUnused, UnusedInterface, UncalledInterfaceMethod, UnusedSatisfactionAssertion, WriteOnlySymbol, UnnecessaryExport, UnnecessaryExposure, RedundantExportKeyword}},
+	{Name: "erased-value", Languages: []Language{TS}, Codes: []Code{UnusedExported, UnusedUnexported, UnusedMember, UnusedEnumMember, UnusedTypeParameter, UnreachableExport, TestOnlyUse, TestOfDeadCode, DeprecatedUnused, UnusedInterface, UncalledInterfaceMethod, UnusedSatisfactionAssertion, WriteOnlySymbol, UnnecessaryExport, UnnecessaryExposure, RedundantExportKeyword}},
 }
 
 // The exit codes a product ends with.

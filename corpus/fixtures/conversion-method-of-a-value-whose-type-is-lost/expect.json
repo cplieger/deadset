@@ -1,0 +1,27 @@
+{
+  "name": "conversion-method-of-a-value-whose-type-is-lost",
+  "description": "A value stored under unknown can be converted by whoever reads the store, so the finding about a conversion method of its class that no place asks for is only possible, while the same finding about a class whose values stay under their own type is certain.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Lost.toJSON",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Held.toJSON",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

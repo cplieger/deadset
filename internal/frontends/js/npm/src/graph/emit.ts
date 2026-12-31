@@ -1006,11 +1006,6 @@ export function graphTransfer(
     }
     addRoot(edge.to, "caller", gives, "consumer");
   }
-  const files = new Map(
-    graph.symbols.flatMap((symbol, at) =>
-      symbol.kind === "file" ? [[symbol.position.path, at] as const] : [],
-    ),
-  );
   for (const record of input.run.exempt) {
     const at = graph.at(record.id);
     if (at === OUTSIDE) {
@@ -1019,12 +1014,12 @@ export function graphTransfer(
     if (record.whileLive === undefined) {
       addRoot(at, "exemption", ["reached", "used"], record.class);
     } else {
-      const file = files.get(record.whileLive);
-      if (file !== undefined) {
-        // The record holds once its component file is live: an edge from the file.
+      const writer = graph.at(record.whileLive);
+      if (writer !== OUTSIDE) {
+        // The record holds once what writes it is live: an edge from there.
         for (const fact of ["reached", "test"] as const) {
-          const from = fileOf(file);
-          const source = from?.local.get(file);
+          const from = fileOf(writer);
+          const source = from?.local.get(writer);
           if (from === undefined || source === undefined) {
             continue;
           }
