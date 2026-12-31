@@ -84,12 +84,12 @@ const main = (...lines: readonly string[]): Record<string, string> => ({
 
 describe("a value of the polymorphic `this` type reaching a serializer", () => {
   it(
-    "holds back the class's data members, and the run finishes",
+    "holds back the class's toJSON, and the run finishes",
     () => {
       const run = swept(
         main(
           "class Record {",
-          '  key = "";',
+          '  toJSON(): string { return ""; }',
           "  latest(): this { return this; }",
           "  save(): string { return JSON.stringify(this.latest()); }",
           "}",
@@ -97,7 +97,7 @@ describe("a value of the polymorphic `this` type reaching a serializer", () => {
         ),
       );
       expect(retained(run)).toEqual([
-        "Record.key main.ts:4:42 serialization-contract: passed to JSON.stringify",
+        "Record.toJSON main.ts:4:42 serialization-contract: passed to JSON.stringify",
       ]);
     },
     LOAD_TIMEOUT,
@@ -110,10 +110,10 @@ describe("each value an argument can be, read alone by every detector", () => {
     () => {
       const run = swept(
         main(
-          "class Left { id = 1; }",
-          "class Right { id = 1; }",
-          "class First { id = 1; }",
-          "class Second { id = 1; }",
+          "class Left { toJSON(): number { return 1; } }",
+          "class Right { toJSON(): number { return 1; } }",
+          "class First { toJSON(): number { return 1; } }",
+          "class Second { toJSON(): number { return 1; } }",
           "declare const flag: boolean;",
           "declare const maybe: First | undefined;",
           "JSON.stringify(flag ? new Left() : new Right());",
@@ -127,12 +127,12 @@ describe("each value an argument can be, read alone by every detector", () => {
   );
 
   it(
-    "holds back the members of a subclass a conditional's union reduces into its base",
+    "holds back the toJSON of a subclass a conditional's union reduces into its base",
     () => {
       const run = swept(
         main(
-          "class Base { id = 1; }",
-          "class Derived extends Base { extra = 2; }",
+          "class Base { toJSON(): number { return 1; } }",
+          "class Derived extends Base { override toJSON(): number { return 2; } }",
           "declare const flag: boolean;",
           "JSON.stringify(flag ? new Base() : new Derived());",
           "function relay(value: unknown): void { JSON.stringify(value); }",
@@ -140,10 +140,10 @@ describe("each value an argument can be, read alone by every detector", () => {
         ),
       );
       expect(retained(run)).toEqual([
-        "Base.id main.ts:4:23 serialization-contract: passed to JSON.stringify",
-        "Base.id main.ts:6:14 serialization-contract: passed to relay",
-        "Derived.extra main.ts:4:36 serialization-contract: passed to JSON.stringify",
-        "Derived.extra main.ts:6:27 serialization-contract: passed to relay",
+        "Base.toJSON main.ts:4:16 serialization-contract: passed to JSON.stringify",
+        "Base.toJSON main.ts:6:7 serialization-contract: passed to relay",
+        "Derived.toJSON main.ts:4:16 serialization-contract: passed to JSON.stringify",
+        "Derived.toJSON main.ts:6:7 serialization-contract: passed to relay",
       ]);
     },
     LOAD_TIMEOUT,
@@ -154,8 +154,8 @@ describe("each value an argument can be, read alone by every detector", () => {
     () => {
       const run = swept(
         main(
-          "class Cast { id = 1; }",
-          "class Checked { id = 1; }",
+          "class Cast { toJSON(): number { return 1; } }",
+          "class Checked { toJSON(): number { return 1; } }",
           "JSON.stringify(new Cast() as unknown);",
           "JSON.stringify(new Checked() satisfies object);",
         ),

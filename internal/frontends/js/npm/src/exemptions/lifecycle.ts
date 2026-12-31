@@ -51,18 +51,18 @@ export interface Evidence {
    * held back at the same places share one list.
    */
   readonly sites?: readonly Position[];
-  /**
-   * The component file, below the target root, whose markup holds the evidence. The
-   * record holds only while that file is live.
-   */
+  /** The declaration or the file that writes the evidence. The record holds only while it is live. */
   readonly whileLive?: string;
   /**
    * The interface methods the retained member implements, and whether its body is empty.
    * The record holds only while one of them is called through its interface.
    */
   readonly implementing?: Implementing;
-  /** Whether the record holds only where a write the mode counts stores into the declaration. */
-  readonly whileWritten?: true;
+  /**
+   * Present where the record holds nothing live, but says that a value of the declaration's
+   * type goes where nobody can tell who converts it, which caps a finding about it.
+   */
+  readonly erased?: true;
   /**
    * Whether the record is the open retention's (references-ts.41): it holds nothing live,
    * settles against nothing, and the findings stage withholds its member's own finding as
@@ -78,6 +78,8 @@ export interface Evidence {
 export interface DetectorInput<Brand> {
   readonly project: ProjectView<Brand>;
   readonly held: Inventory;
+  /** The references of the project's declarations to each other. */
+  readonly references: readonly Reference[];
   /** The project's own calls, classes and parameters, walked once for every detector. */
   readonly sites: ProjectSites;
   readonly targetRoot: string;
@@ -155,8 +157,6 @@ interface ProjectRecords {
 interface Settling {
   /** Every reference of the run, a loaded consumer's included. */
   readonly references: readonly Reference[];
-  /** The declarations a write the mode counts stores into. */
-  readonly written: ReadonlySet<string>;
   readonly mode: Mode;
 }
 
@@ -172,20 +172,13 @@ interface Settled {
 }
 
 /**
- * Every project's records settled against the run, in three steps. A record that holds
- * only while written holds where a write the mode counts stores into its declaration.
- * A record whose member implements only interface methods nothing calls is dropped,
+ * Every project's records settled against the run, in two steps. A record whose member implements only interface methods nothing calls is dropped,
  * unless every implementation of such a method is empty. Under a production mode a
  * record whose evidence a test file writes holds nothing, and is a test reference to its
  * declaration, as a reference the test file wrote would be: one from each test-support file
  * and one from the first other test file, since a runner runs all of those alike.
  */
 export function settle(projects: readonly ProjectRecords[], run: Settling): readonly Settled[] {
-  const written = projects.map((one) =>
-    one.records.flatMap(({ whileWritten, ...record }) =>
-      whileWritten === undefined || run.written.has(record.id) ? [record] : [],
-    ),
-  );
   const methods = new Set(
     projects.flatMap((one) =>
       one.held.symbols.filter((symbol) => symbol.kind === "interface-method").map((one) => one.id),
@@ -193,14 +186,14 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
   );
   const called = new Set(run.references.map((reference) => reference.to));
   const bodies = new Map<string, boolean>();
-  for (const record of written.flat()) {
+  for (const record of projects.flatMap((one) => one.records)) {
     for (const method of record.implementing?.methods ?? []) {
       bodies.set(method, (bodies.get(method) ?? true) && record.implementing?.empty === true);
     }
   }
   const uncalled = (method: string): boolean =>
     methods.has(method) && !called.has(method) && bodies.get(method) !== true;
-  return projects.map((project, index) => {
+  return projects.map((project) => {
     const files = new Map(
       project.held.symbols
         .filter((symbol) => symbol.kind === "file")
@@ -220,7 +213,7 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
       return found;
     };
     const tested: Reference[] = [];
-    for (const record of written[index] ?? []) {
+    for (const record of project.records) {
       const implemented = record.implementing?.methods ?? [];
       if (implemented.length > 0 && implemented.every(uncalled)) {
         references.push(

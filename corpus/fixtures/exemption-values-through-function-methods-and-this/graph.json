@@ -214,13 +214,6 @@
         "reason": "file-declaration"
       },
       {
-        "from": "ts://@example/target/src/main.ts#Record.key",
-        "to": "ts://@example/target/src/main.ts#",
-        "kind": "requires",
-        "tier": "caller",
-        "reason": "file-declaration"
-      },
-      {
         "from": "ts://@example/target/src/main.ts#Record.latest",
         "to": "ts://@example/target/src/main.ts#",
         "kind": "requires",
@@ -241,6 +234,21 @@
         "use": "call",
         "tier": "caller",
         "reason": "reference"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#Record.save",
+        "to": "ts://@example/target/src/main.ts#Record.toJSON",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "serialization-contract"
+      },
+      {
+        "from": "ts://@example/target/src/main.ts#Record.toJSON",
+        "to": "ts://@example/target/src/main.ts#",
+        "kind": "requires",
+        "tier": "caller",
+        "reason": "file-declaration"
       },
       {
         "from": "ts://@example/target/src/main.ts#install",
@@ -388,16 +396,6 @@
           "used",
           "escaped"
         ]
-      },
-      {
-        "ref": "ts://@example/target/src/main.ts#Record.key",
-        "reason": "serialization-contract",
-        "tier": "exemption",
-        "caller": "observed",
-        "gives": [
-          "reached",
-          "used"
-        ]
       }
     ],
     "candidates": [
@@ -510,14 +508,6 @@
         "code": "DS1102"
       },
       {
-        "ref": "ts://@example/target/src/main.ts#Record.key",
-        "code": "DS1003"
-      },
-      {
-        "ref": "ts://@example/target/src/main.ts#Record.key",
-        "code": "DS1102"
-      },
-      {
         "ref": "ts://@example/target/src/main.ts#Record.latest",
         "code": "DS1003"
       },
@@ -531,6 +521,14 @@
       },
       {
         "ref": "ts://@example/target/src/main.ts#Record.save",
+        "code": "DS1102"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#Record.toJSON",
+        "code": "DS1003"
+      },
+      {
+        "ref": "ts://@example/target/src/main.ts#Record.toJSON",
         "code": "DS1102"
       },
       {
@@ -555,7 +553,7 @@
       "ts://@example/target/src/main.ts#ByCall.connectedCallback",
       "ts://@example/target/src/main.ts#ByRight.connectedCallback",
       "ts://@example/target/src/main.ts#ByWrapper.connectedCallback",
-      "ts://@example/target/src/main.ts#Record.key"
+      "ts://@example/target/src/main.ts#Record.toJSON"
     ],
     "dead": [
       "ts://@example/target/src/main.ts#ByLeft.connectedCallback"

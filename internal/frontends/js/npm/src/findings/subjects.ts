@@ -358,6 +358,7 @@ export function evidenceRows(input: EmitterInput): ReadonlyMap<string, readonly 
       .map((symbol) => symbol.id),
     "unwritten-run-path",
   );
+  add(input.files.erased ?? [], "erased-value");
   const expected = input.files.expectedErrors ?? new Set<string>();
   add(
     union.symbols.filter(({ position }) => expected.has(lineKey(position))).map(({ id }) => id),

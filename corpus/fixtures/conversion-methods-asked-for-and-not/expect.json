@@ -1,0 +1,117 @@
+{
+  "name": "conversion-methods-asked-for-and-not",
+  "description": "The runtime calls a value's toJSON where the value is serialized and its toString, toLocaleString, valueOf or [Symbol.toPrimitive] where the value is made into text or a number, and at no other place. So a conversion method is live where a value of its class goes to a place that asks for it, also inside a list or through a parameter typed unknown of a function the program declares, and is reported when no such place exists, however often the value is stored, counted or converted the other way, or when only a function nobody calls holds such a place.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Sent.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Sent.toString",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Shown.toJSON",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Shown.toString",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Added.valueOf",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Added.toLocaleString",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Kept.toJSON",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Kept.toString",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Handed.toJSON",
+      "report": "none",
+      "retained_by": [
+        "serialization-contract"
+      ]
+    },
+    {
+      "symbol": "Handed.toString",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Idle.toJSON",
+      "report": "DS1003",
+      "confidence": "probable",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reachability"
+    },
+    {
+      "symbol": "never",
+      "report": "DS1002",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Sent.toJSON",
+      "dead": "Kept.toJSON",
+      "reason": {
+        "exemption": "serialization-contract"
+      }
+    },
+    {
+      "live": "Shown.toString",
+      "dead": "Kept.toString",
+      "reason": {
+        "exemption": "serialization-contract"
+      }
+    }
+  ]
+}

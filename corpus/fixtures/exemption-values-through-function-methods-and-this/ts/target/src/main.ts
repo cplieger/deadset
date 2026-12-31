@@ -23,7 +23,9 @@ export class ByRight extends HTMLElement {
 }
 
 export class Record {
-  key = "";
+  toJSON(): string {
+    return "";
+  }
   latest(): this {
     return this;
   }

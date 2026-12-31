@@ -24,7 +24,7 @@
       "file": "target/src/main.ts",
       "line": 22
     },
-    "Record.key": {
+    "Record.toJSON": {
       "file": "target/src/main.ts",
       "line": 26
     }

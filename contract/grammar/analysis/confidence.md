@@ -1,6 +1,6 @@
 # Confidence
 
-Rules `confidence.1` to `confidence.39` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
+Rules `confidence.1` to `confidence.40` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
 
 ## The reachability class
 
@@ -113,3 +113,7 @@ Rules `confidence.1` to `confidence.39` of [the analysis](../analysis.md). A rul
 ## A declaration whose types must fail
 
 **confidence.39** A TypeScript declaration whose name is on the line that an `@ts-expect-error` comment covers has the reachability class `possible` under every code but `DS1004`, because the compiler fails on the comment once the line holds no error, so the declaration checks the types and deleting it deletes the check. The comment is on a line of its own, a line comment or the last line of a block comment, and the line it covers is the next one that is neither blank nor opened by `//`. An import binding keeps its class: the comment lets the import load a module without types, and an unread binding checks nothing.
+
+## A method that only a conversion calls, of a value whose type is lost
+
+**confidence.40** A finding about a conversion method of a TypeScript class, interface or object type, `toJSON`, `toString`, `toLocaleString`, `valueOf` or `[Symbol.toPrimitive]`, has the reachability class `possible` where a value of the type goes to a place typed `any`, `unknown`, `object` or `{}`, because whoever holds the value there may convert it and no type says so. A parameter of a function of the target that its function only tests, by `typeof`, `instanceof`, a comparison, `void` or a condition, takes nothing out of sight.

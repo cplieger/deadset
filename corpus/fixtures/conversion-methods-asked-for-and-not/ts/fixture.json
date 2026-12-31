@@ -1,0 +1,52 @@
+{
+  "symbols": {
+    "Sent.toJSON": {
+      "file": "target/main.ts",
+      "line": 9
+    },
+    "Sent.toString": {
+      "file": "target/main.ts",
+      "line": 13
+    },
+    "Shown.toJSON": {
+      "file": "target/main.ts",
+      "line": 26
+    },
+    "Shown.toString": {
+      "file": "target/main.ts",
+      "line": 30
+    },
+    "Added.valueOf": {
+      "file": "target/main.ts",
+      "line": 43
+    },
+    "Added.toLocaleString": {
+      "file": "target/main.ts",
+      "line": 47
+    },
+    "Kept.toJSON": {
+      "file": "target/main.ts",
+      "line": 56
+    },
+    "Kept.toString": {
+      "file": "target/main.ts",
+      "line": 60
+    },
+    "Handed.toJSON": {
+      "file": "target/main.ts",
+      "line": 73
+    },
+    "Handed.toString": {
+      "file": "target/main.ts",
+      "line": 77
+    },
+    "Idle.toJSON": {
+      "file": "target/main.ts",
+      "line": 86
+    },
+    "never": {
+      "file": "target/main.ts",
+      "line": 91
+    }
+  }
+}

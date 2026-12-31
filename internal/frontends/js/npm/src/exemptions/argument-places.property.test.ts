@@ -441,8 +441,8 @@ function checkerOracle(cases: readonly Case[]): ReadonlyMap<Case, boolean> {
 
 /**
  * The violations of the property over `cases`: every case the checker accepts is called
- * through every sink and form, each with its own class, and the run's retained members are
- * read against the oracle.
+ * through every sink and form, each with its own class, and the conversion methods the run
+ * retains are read against the oracle.
  */
 function violations(cases: readonly Case[]): readonly string[] {
   const oracle = checkerOracle(cases);
@@ -483,7 +483,7 @@ function violations(cases: readonly Case[]): readonly string[] {
         const name = `C${String(written.length)}`;
         written.push({ name, one, sink, form, reached });
         lines.push(
-          `class ${name} { id = 1; toString(): string { return ""; } } ${callOf(form, calleeName(one, sink), one.args(name))}`,
+          `class ${name} { toJSON(): number { return 1; } toString(): string { return ""; } } ${callOf(form, calleeName(one, sink), one.args(name))}`,
         );
       }
     }
@@ -524,18 +524,20 @@ function violations(cases: readonly Case[]): readonly string[] {
       if (!accepted.has(at)) {
         return [];
       }
-      const id = held.has(`${name}.id`);
-      const converted = held.has(`${name}.toString`);
+      const serialized = held.has(`${name}.toJSON`);
+      const shown = held.has(`${name}.toString`);
       const label = `${form} ${sink} ${one.label}`;
+      // A function outside the program may convert what its leading `object` place takes too.
+      const handed = reached || (one.lead && sink.startsWith("outside"));
       const errors: string[] = [];
-      if (reached && !id) {
-        errors.push(`${label}: id reported dead`);
+      if (handed && !serialized) {
+        errors.push(`${label}: toJSON reported dead`);
       }
-      if (!reached && id && !one.unknownLength) {
-        errors.push(`${label}: id held back, which the checker binds elsewhere`);
+      if (!handed && serialized && !one.unknownLength) {
+        errors.push(`${label}: toJSON held back, which the checker binds elsewhere`);
       }
-      if (converted !== (id && sink.startsWith("outside"))) {
-        errors.push(`${label}: toString ${converted ? "held back" : "reported dead"}`);
+      if (shown !== (serialized && sink.startsWith("outside"))) {
+        errors.push(`${label}: toString ${shown ? "held back" : "reported dead"}`);
       }
       return errors;
     });
@@ -545,8 +547,9 @@ function violations(cases: readonly Case[]): readonly string[] {
 }
 
 /**
- * Property: a class passed to a call is held back exactly where the checker binds it to
- * the parameter a destination reads, for every way the arguments are written, every way
+ * Property: the `toJSON` of a class passed to a call is held back exactly where the checker
+ * binds the value to a parameter a serializer reads, and its `toString` where that is
+ * outside the program, for every way the arguments are written, every way
  * the callee declares the parameter and every way the call reaches it. Where a spread of
  * unknown length comes at or before the class, the class may be held back where the
  * checker binds it elsewhere, never the reverse. The oracle is the checker's resolved signature of the
@@ -603,8 +606,8 @@ const MAPPED_FORMS = ["direct", "call", "apply", "bind"] as const;
  * The violations of the mapped-type property: a class with a private member is passed to a
  * place typed by a mapped type over `T`, of an outside callee whatever its result names or
  * of a project function that serializes it, through every form of a call and after zero
- * or one string argument. Every member of the value is held back wherever the checker
- * accepts the call, because the value at that place reaches a serializer at run time.
+ * or one string argument. The value's `toJSON` is held back wherever the checker accepts
+ * the call, because the value at that place reaches a serializer at run time.
  */
 function mappedViolations(): readonly string[] {
   const deep = "type Deep<T> = { [K in keyof T]?: Deep<T[K]> };";
@@ -642,7 +645,9 @@ function mappedViolations(): readonly string[] {
           const name = `M${String(written.length)}`;
           const args = [...(place === 0 ? [] : ['"s"']), `new ${name}()`].join(", ");
           written.push({ name, kind, label: `${form} ${sink} ${kind}@${String(place)}` });
-          calls.push(`class ${name} { private secret = 1; id = 2; } ${callOf(form, callee, args)}`);
+          calls.push(
+            `class ${name} { private secret = 1; id = 2; toJSON(): number { return this.secret; } } ${callOf(form, callee, args)}`,
+          );
         }
       }
     }
@@ -685,9 +690,9 @@ function mappedViolations(): readonly string[] {
     );
     return written.flatMap(({ name, label }, at) =>
       accepted.has(at)
-        ? ["id", "secret"].flatMap((member) =>
-            held.has(`${name}.${member}`) ? [] : [`${label}: ${member} reported dead`],
-          )
+        ? held.has(`${name}.toJSON`)
+          ? []
+          : [`${label}: toJSON reported dead`]
         : [],
     );
   } finally {
@@ -696,7 +701,7 @@ function mappedViolations(): readonly string[] {
 }
 
 describe("a value passed to a place typed by a mapped type over a type parameter", () => {
-  it("holds back every member of the value, whatever the mapping keeps and the result names", () => {
+  it("holds back the value's toJSON, whatever the mapping keeps and the result names", () => {
     expect(mappedViolations()).toEqual([]);
   }, 600_000);
 });
