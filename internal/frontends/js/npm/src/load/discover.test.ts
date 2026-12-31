@@ -616,6 +616,23 @@ describe("a project's errors", () => {
     expect(errors.map((one) => one.code)).toEqual([5023, 1005, 2322]);
   });
 
+  it.each([5023, 5025])(
+    "leave a project loaded whose configuration names an option the compiler does not know (TS%i)",
+    (code) => {
+      const errors = projectErrors({
+        configParsing: [diagnostic(code, DiagnosticCategory.Error)],
+        syntactic: [],
+        semantic: [],
+        unplaced: [],
+        locate: () => undefined,
+      });
+
+      expect(errors.load).toEqual([]);
+      expect(errors.unreadable).toBe(false);
+      expect(errors.unknown.map((one) => one.diagnostic.code)).toEqual([code]);
+    },
+  );
+
   it("leave a project whose configuration carries only a warning loaded, and check its files", () => {
     const errors = projectErrors({
       configParsing: [warning],

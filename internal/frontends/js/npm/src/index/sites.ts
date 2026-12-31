@@ -9,6 +9,7 @@ import {
   isArrayLiteralExpression,
   isAsExpression,
   isBinaryExpression,
+  isTemplateExpression,
   isCallExpression,
   isDecorator,
   isDeleteExpression,
@@ -40,6 +41,7 @@ import {
   isVoidExpression,
   SyntaxKind,
   type Identifier,
+  type NewExpression,
   type Node,
   type ObjectBindingPattern,
   type ParameterDeclaration,
@@ -317,6 +319,16 @@ interface ModuleURLAt extends ModuleURL {
   readonly from: string;
 }
 
+/** One path of the file's own directory and literals an expression writes (references-ts.46). */
+interface ModulePathAt {
+  /** The path below the file's own directory. */
+  readonly path: string;
+  /** What the path is the first argument of the construction of, a worker perhaps, as {@link WorkerSite} names it. */
+  readonly constructor: Pick<WorkerSite, "constructor" | "holder"> | undefined;
+  readonly at: Node;
+  readonly from: string;
+}
+
 /** One worker a call starts by a literal address (references-ts.2), and the declaration whose code starts it. */
 interface WorkerSite {
   readonly address: string;
@@ -391,6 +403,7 @@ export interface FileSites {
   readonly wholes: readonly WholeRead[];
   readonly dynamics: readonly DynamicSite[];
   readonly urls: readonly ModuleURLAt[];
+  readonly paths: readonly ModulePathAt[];
   readonly workers: readonly WorkerSite[];
   readonly loadCalls: readonly LoadCall[];
   readonly decorated: readonly Decorated[];
@@ -442,6 +455,38 @@ function moduleURLOf(node: Node): ModuleURL | undefined {
   return undefined;
 }
 
+/** The path below the file's own directory one expression writes, where it writes one. */
+function modulePathOf(node: Node): Omit<ModulePathAt, "at" | "from"> | undefined {
+  if (!isCallExpression(node) && !isTemplateExpression(node) && !isBinaryExpression(node)) {
+    return undefined;
+  }
+  const value = writtenValue(node);
+  if (value.kind !== "directory") {
+    return undefined;
+  }
+  const { parent } = node;
+  const constructor =
+    isNewExpression(parent) && parent.arguments?.[0] === node
+      ? writtenName(parent.expression)
+      : undefined;
+  return {
+    path: value.segments.join("/"),
+    constructor:
+      constructor === undefined
+        ? undefined
+        : { constructor, holder: holderOf(parent as NewExpression) },
+  };
+}
+
+/** The namespace a constructor is read through, as `threads` in `new threads.Worker(...)`. */
+function holderOf(node: NewExpression): Identifier | undefined {
+  const callee = parenthesesRemoved(node.expression);
+  const holder = isPropertyAccessExpression(callee)
+    ? parenthesesRemoved(callee.expression)
+    : undefined;
+  return holder !== undefined && isIdentifier(holder) ? holder : undefined;
+}
+
 /** The constructors whose first argument addresses a worker. */
 export const WORKER_CONSTRUCTORS: ReadonlySet<string> = new Set(["Worker", "SharedWorker"]);
 
@@ -483,15 +528,11 @@ function workerOf(node: Node): Omit<WorkerSite, "from"> | undefined {
     ) {
       return undefined;
     }
-    const callee = parenthesesRemoved(node.expression);
-    const holder = isPropertyAccessExpression(callee)
-      ? parenthesesRemoved(callee.expression)
-      : undefined;
     return {
       address: text,
       ownDirectory,
       constructor,
-      holder: holder !== undefined && isIdentifier(holder) ? holder : undefined,
+      holder: holderOf(node),
       evaluated: evaluatesCode(options),
       at: node,
     };
@@ -721,6 +762,7 @@ export function sitesOf(
   const dynamics: DynamicSite[] = [];
   const spelled: SpelledSite[] = [];
   const urls: ModuleURLAt[] = [];
+  const paths: ModulePathAt[] = [];
   const workers: WorkerSite[] = [];
   const loadCalls: LoadCall[] = [];
   const decorated: Decorated[] = [];
@@ -867,6 +909,10 @@ export function sitesOf(
     if (url !== undefined) {
       urls.push({ ...url, from: enclosing });
     }
+    const path = modulePathOf(node);
+    if (path !== undefined) {
+      paths.push({ ...path, at: node, from: enclosing });
+    }
     const worker = workerOf(node);
     if (worker !== undefined) {
       workers.push({ ...worker, from: enclosing });
@@ -907,6 +953,7 @@ export function sitesOf(
     wholes,
     dynamics,
     urls,
+    paths,
     workers,
     loadCalls,
     decorated,

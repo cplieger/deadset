@@ -142,6 +142,60 @@ describe("what one project's files need", () => {
   );
 
   it(
+    "holds the type package of an import installed under a name of the manifest's own, wherever the link to it leads",
+    () => {
+      const store = "node_modules/.store/node_modules/@types/real";
+      const needs = projectNeedsOf(
+        {
+          "package.json": JSON.stringify({
+            devDependencies: {
+              renamed: "npm:real@1.0.0",
+              "@types/renamed": "npm:@types/real@1.2.3",
+            },
+          }),
+          "node_modules/renamed/package.json": JSON.stringify({ name: "real", main: "index.js" }),
+          "node_modules/renamed/index.js": "module.exports = 1;\n",
+          [`${store}/package.json`]: JSON.stringify({ name: "@types/real", types: "index.d.ts" }),
+          [`${store}/index.d.ts`]: "declare const one: number;\nexport default one;\n",
+          "src/main.ts": 'import one from "renamed";\nexport const two = one;\n',
+        },
+        { "node_modules/@types/renamed": store },
+      );
+
+      expect(needs.at).toEqual({ "src/main.ts": ["@types/real", "@types/renamed", "renamed"] });
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "holds the type package of a global that a package it hands on declares, and of none a type package it names does",
+    () => {
+      const typed = (name: string, text: string): Readonly<Record<string, string>> => ({
+        [`node_modules/${name}/package.json`]: JSON.stringify({ name, types: "index.d.ts" }),
+        [`node_modules/${name}/index.d.ts`]: text,
+      });
+      const needs = projectNeedsOf({
+        "tsconfig.json":
+          '{ "compilerOptions": { "module": "nodenext", "target": "es2023", "strict": true, "noEmit": true }, "include": ["src"] }\n',
+        ...typed("@types/runtime", '/// <reference types="runtime-types" />\n'),
+        ...typed(
+          "runtime-types",
+          '/// <reference types="host" />\ndeclare const Runtime: { serve(): void };\n',
+        ),
+        ...typed("@types/host", "declare const Host: { stop(): void };\n"),
+        "src/main.ts": "Runtime.serve();\n",
+        "src/other.ts": "Host.stop();\n",
+      });
+
+      expect(needs.at).toEqual({
+        "src/main.ts": ["@types/runtime"],
+        "src/other.ts": ["@types/host"],
+      });
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
     "holds no package for a relative import or a global augmentation",
     () => {
       const main = [

@@ -1,0 +1,24 @@
+{
+  "name": "@example/told",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The word idle in a description is no use of idle.",
+  "type": "module",
+  "main": "./src/main.ts",
+  "workspaces": ["packages/*"],
+  "devDependencies": {
+    "@example/changelog": "1.0.0",
+    "hooker": "1.0.0",
+    "idle": "1.0.0",
+    "keyed": "1.0.0",
+    "lifted": "1.0.0",
+    "plugin-9": "1.0.0",
+    "preset-shared": "1.0.0",
+    "runtime-kit": "1.0.0",
+    "sizer": "1.0.0",
+    "tidy-staged": "1.0.0"
+  },
+  "hooker": {
+    "pre-commit": "tidy-staged --quiet"
+  }
+}

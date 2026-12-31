@@ -3,5 +3,5 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./lib/index.js"
+  "main": "./lib/bundle.js"
 }

@@ -286,6 +286,39 @@ describe("workflowCommands, the workflow run steps", () => {
   });
 });
 
+describe("workflowCommands, the repository's own actions", () => {
+  it("reads the steps of each action a workflow or such an action uses by path, and of no other", () => {
+    const files = new Map([
+      [
+        "/repo/.github/workflows/ci.yml",
+        "steps: [{ uses: ./.github/actions/measure }]\n# uses: ./.github/actions/idle\n",
+      ],
+      [
+        "/repo/.github/actions/measure/action.yml",
+        "runs:\n  steps:\n    - uses: './tools/setup' # first\n    - run: measure --all\n      working-directory: bench\n",
+      ],
+      ["/repo/tools/setup/action.yaml", "runs:\n  steps:\n    - run: setup\n"],
+      ["/repo/.github/actions/idle/action.yml", "runs:\n  steps:\n    - run: idle\n"],
+    ]);
+    const host: Host = {
+      ...hostWith(""),
+      readFile: (path) => {
+        const text = files.get(path);
+        if (text === undefined) {
+          throw new Error(`${path}: absent`);
+        }
+        return text;
+      },
+      kindOf: (path) => (files.has(path) ? "file" : "absent"),
+    };
+
+    expect(workflowCommands(host, "/repo")).toEqual([
+      { text: "measure --all", dir: "/repo/bench" },
+      { text: "setup", dir: "/repo" },
+    ]);
+  });
+});
+
 describe("workflowCommands, the YAML structures a workflow file writes", () => {
   it.each([
     [

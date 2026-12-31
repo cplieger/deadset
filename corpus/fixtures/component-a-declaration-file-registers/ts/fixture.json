@@ -1,0 +1,32 @@
+{
+  "symbols": {
+    "LogoFile": {
+      "file": "target/src/parts/IconLogo.vue",
+      "line": 1
+    },
+    "MenuFile": {
+      "file": "target/src/parts/MainMenu.vue",
+      "line": 1
+    },
+    "IdleFile": {
+      "file": "target/src/parts/IdlePanel.vue",
+      "line": 1
+    },
+    "formatDay": {
+      "file": "target/src/helpers/days.ts",
+      "line": 1
+    },
+    "formatYear": {
+      "file": "target/src/helpers/days.ts",
+      "line": 5
+    },
+    "EmptyFile": {
+      "file": "target/src/environment.d.ts",
+      "line": 1
+    },
+    "SideFile": {
+      "file": "target/src/parts/SideBar.vue",
+      "line": 1
+    }
+  }
+}

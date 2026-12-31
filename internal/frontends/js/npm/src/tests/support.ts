@@ -95,7 +95,7 @@ export interface TestEvidence {
 }
 
 /** Whether a specifier names a test runner or a test library. */
-function namesTestPackage(specifier: string): boolean {
+export function namesTestPackage(specifier: string): boolean {
   const name = specifier.startsWith("node:") ? specifier : packageOfSpecifier(specifier);
   return (
     name !== undefined &&

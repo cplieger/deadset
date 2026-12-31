@@ -92,6 +92,28 @@ describe("what one project's compiler configuration needs", () => {
   );
 
   it(
+    "holds the package a path of a configuration, or of a local one it extends, leads into",
+    () => {
+      const files = {
+        "node_modules/shapes/extra.d.ts": "declare const shape: number;\n",
+        "node_modules/@scope/more/index.d.ts": "declare const more: number;\n",
+        "configs/base.json": '{ "files": ["../node_modules/@scope/more/index.d.ts"] }\n',
+        "tsconfig.json": tsconfig(
+          {},
+          {
+            extends: "./configs/base.json",
+            include: ["src", "node_modules/shapes/extra.d.ts"],
+          },
+        ),
+        ...MAIN,
+      };
+
+      expect(needsOf(files).at).toEqual({ "tsconfig.json": ["@scope/more", "shapes"] });
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
     "reads the extends of a configuration written with comments and trailing commas, as the compiler does",
     () => {
       const files = {
@@ -135,10 +157,7 @@ describe("what the configuration files a tool loads need", () => {
 
       expect(needsOf(files)).toEqual({
         uses: { "vite.config.ts:1:8": ["vite-plugin"], "": ["babel-preset", "eslint-plugin"] },
-        at: {
-          "vite.config.ts": ["vite-plugin"],
-          "package.json": ["babel-preset", "eslint-plugin"],
-        },
+        at: { "package.json": ["babel-preset", "eslint-plugin", "vite-plugin"] },
       });
     },
     LOAD_TIMEOUT,

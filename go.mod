@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/cplieger/go/filesafe v1.3.0-dev.24
-	github.com/cplieger/go/textsafe v1.2.0-dev.4
+	github.com/cplieger/go/textsafe/v2 v2.0.0-dev.2
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	golang.org/x/mod v0.44.0
 	golang.org/x/tools v0.54.0

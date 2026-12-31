@@ -1,0 +1,35 @@
+{
+  "name": "bundled-entry-with-no-named-input",
+  "description": "A library whose manifest names build output, while no compiler configuration writes it and no configuration file names its input. The target reads back by name to the package's source: past the directory a build adds for a format and without what follows the first dot, to the nearest file of the name. So the entry's file is no finding and what it exports is published API, while a file of the same name further down that nothing imports stays a certain finding. The manifest itself is no entry with a source, so the package has no note.",
+  "languages": ["ts"],
+  "target_kind": "library",
+  "min_confidence": "possible",
+  "rules": ["roots.18"],
+  "expect": [
+    { "symbol": "IndexFile", "report": "none" },
+    {
+      "symbol": "Start",
+      "report": "DS1001",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function"
+    },
+    {
+      "symbol": "PartFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "Part",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ],
+  "witnesses": [
+    { "live": "IndexFile", "dead": "Part", "reason": { "root_class": "manifest-entry" } }
+  ]
+}

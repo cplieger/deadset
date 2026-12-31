@@ -56,7 +56,7 @@ After:
 
 How to fix it: Delete the file, or root it if a tool loads it by name. The finding's fixability is `deletable`.
 
-The rule: A source file that no import from live code reaches, that no root names, and in which no declared cross-language edge names a declaration: an import counts where it is written in a file a root, a live declaration or such an import keeps, or in a live declaration, so a file only dead code imports is reported, under reachability. An import written in a loaded consumer reaches a file of the target as an import written in the target does. An edge's side names a declaration as a root names one, so a file holding a declaration an edge names is evaluated with the edge rather than reported: whether that declaration is dead is the edge evaluation's to say, and the merge resolves it against the paired side.
+The rule: A source file that no import from live code reaches, that no root names, and in which no declared cross-language edge names a declaration: an import counts where it is written in a file a root, a live declaration or such an import keeps, or in a live declaration, so a file only dead code imports is reported, under reachability. An import written in a loaded consumer reaches a file of the target as an import written in the target does. An edge's side names a declaration as a root names one, so a file holding a declaration an edge names is evaluated with the edge rather than reported: whether that declaration is dead is the edge evaluation's to say, and the merge resolves it against the paired side. A `package.json` that a compiler configuration lists is the package manager's to read, and is never reported.
 
 What lowers its confidence:
 
@@ -65,4 +65,6 @@ What lowers its confidence:
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.35`](../../contract/grammar/analysis/confidence.md)): A file of a package one of whose command strings may run a file whose path no word of it writes.
+- `possible` ([`confidence.36`](../../contract/grammar/analysis/confidence.md)): A file of a package one of whose manifest entries reads back to no source file.
+- `possible` ([`confidence.38`](../../contract/grammar/analysis/confidence.md)): A file that a line of a shell script, of a task runner's or a container's file or of a page of the target runs.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.

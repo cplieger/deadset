@@ -5,11 +5,15 @@
  */
 
 import {
+  isExportDeclaration,
   isModuleBlock,
   isModuleDeclaration,
+  isNamedExports,
   isSourceFile,
+  isStringLiteral,
   SyntaxKind,
   type Node,
+  type SourceFile,
 } from "@typescript/native/ast";
 import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
 import { isParameterProperty, nodeKey, type Inventory } from "./inventory.ts";
@@ -73,13 +77,18 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
   const steps = new Map<number, TSSymbol | undefined>();
   const chains = new Map<number, readonly ChainTarget[]>();
 
-  const declarationsOf = (symbol: TSSymbol): string[] => {
+  /** The declarations of the inventory one symbol's own handles name, each once. */
+  const handledBy = (symbol: TSSymbol): { ids: string[]; augmentations: Node[] } => {
     const ids: string[] = [];
+    const augmentations: Node[] = [];
     for (const handle of canonicalDeclarations(symbol)) {
       if (!ownFiles.has(handle.path)) {
         continue;
       }
       const node = project.declarationAt(handle)?.node;
+      if (node !== undefined && !isSourceFile(node) && isModuleBlock(node.parent)) {
+        augmentations.push(node);
+      }
       const id =
         node === undefined ? undefined : held.declarations.get(nodeKey(node.getSourceFile(), node));
       // A parameter property's node declares the parameter too, whose reads are no member's.
@@ -91,7 +100,50 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
         ids.push(id);
       }
     }
+    return { ids, augmentations };
+  };
+
+  const augmented = new Map<Node, readonly string[]>();
+  /**
+   * The re-exports one declaration of a module augmentation goes through. The checker merges
+   * the declaration into what the augmented module's export of that name stands for and puts
+   * the merged symbol into the export table, so no symbol leads to the re-export any more.
+   */
+  const reexportsOf = (declaration: Node): readonly string[] => {
+    const known = augmented.get(declaration);
+    if (known !== undefined) {
+      return known;
+    }
+    const ids: string[] = [];
+    const module = declaration.parent.parent;
+    const name = (declaration as { readonly name?: { readonly text?: string } }).name?.text;
+    if (isModuleDeclaration(module) && isStringLiteral(module.name) && name !== undefined) {
+      const target = project.symbolsAt([project.handle(module.name)])[0];
+      const specifiers = (target?.declarations ?? []).flatMap((handle) => {
+        const file = ownFiles.has(handle.path) ? project.declarationAt(handle)?.node : undefined;
+        return file !== undefined && isSourceFile(file) ? reexported(file, name) : [];
+      });
+      for (const first of project.symbolsAt(specifiers.map((one) => project.handle(one)))) {
+        const walked = new Set<number>();
+        for (
+          let at = first;
+          at !== undefined && (at.flags & SymbolFlags.Alias) !== 0 && !walked.has(at.id);
+          at = stepOf(at)
+        ) {
+          walked.add(at.id);
+          ids.push(...handledBy(at).ids);
+        }
+      }
+    }
+    augmented.set(declaration, ids);
     return ids;
+  };
+
+  const declarationsOf = (symbol: TSSymbol): string[] => {
+    const { ids, augmentations } = handledBy(symbol);
+    return augmentations.length === 0
+      ? ids
+      : [...new Set([...ids, ...augmentations.flatMap((one) => reexportsOf(one))])];
   };
 
   /**
@@ -291,6 +343,19 @@ export function aliasChains<Brand>(project: ProjectView<Brand>, held: Inventory)
     namespaceOf,
     undeclared,
   };
+}
+
+/** The names of a module's export specifiers that export `name`. */
+function reexported(file: SourceFile, name: string): readonly Node[] {
+  return file.statements.flatMap((statement) =>
+    isExportDeclaration(statement) &&
+    statement.exportClause !== undefined &&
+    isNamedExports(statement.exportClause)
+      ? statement.exportClause.elements
+          .map((element) => element.name)
+          .filter((one) => one.text === name)
+      : [],
+  );
 }
 
 /**

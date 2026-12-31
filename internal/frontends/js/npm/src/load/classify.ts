@@ -21,6 +21,7 @@ import {
 import { missingModule, pathsOf, type ModuleContext } from "./expected-module.ts";
 import { FailureExit, failureLine, type Failure } from "../failure.ts";
 import type { ProgramPlan, RunPlan } from "./plan.ts";
+import { repeatedBy } from "./repeated.ts";
 import { JAVASCRIPT_FILE } from "../javascript-file.ts";
 import { readSpecifiers, type UnresolvedSpecifier } from "./specifiers.ts";
 import { ownErrors } from "./workspace-run.ts";
@@ -33,7 +34,12 @@ type Failed =
       readonly errors: readonly [LocatedDiagnostic, ...LocatedDiagnostic[]];
       readonly unreadable: boolean;
     }
-  | { readonly kind: "setup"; readonly failures: readonly [Failure, ...Failure[]] }
+  | {
+      readonly kind: "setup";
+      readonly failures: readonly [Failure, ...Failure[]];
+      /** The project of a target, whose files' references count where the configuration is dropped. */
+      readonly project?: ProjectView<unknown>;
+    }
   /** The snapshot opened no project for it. */
   | { readonly kind: "unopened" };
 
@@ -45,9 +51,10 @@ const POLICY: Readonly<Record<Origin, Readonly<Record<Failed["kind"], "drop" | "
   consumer: { load: "end", setup: "end", unopened: "end" },
 };
 
-/** One library an analyzed configuration names that the compiler cannot find. */
-export interface LibraryUnfound {
+/** One library or option an analyzed configuration names that the compiler does not have. */
+export interface Unfound {
   readonly configFile: string;
+  readonly what: "library" | "option";
   /** The compiler's error, rendered as a dropped configuration's is. */
   readonly error: string;
 }
@@ -74,10 +81,15 @@ interface Consumed<Brand> {
 /** Every opened project of a run that may be read, and what the run notes about the others. */
 export interface Classified {
   readonly analyzed: readonly Analyzed<unknown>[];
+  /**
+   * The projects read for what their files use alone, in configuration order: those a setup
+   * failure dropped, and those of the loose files.
+   */
+  readonly unjudged: readonly Pick<Analyzed<unknown>, "plan" | "project">[];
   readonly consumed: readonly Consumed<unknown>[];
   /** The derived configurations dropped, discovery's first, then in configuration order. */
   readonly notBuilt: readonly NotBuilt[];
-  readonly librariesUnfound: readonly LibraryUnfound[];
+  readonly unfound: readonly Unfound[];
   /** The unresolved specifiers of every analyzed project, each once, in configuration order. */
   readonly unresolvedSpecifiers: readonly UnresolvedSpecifier[];
 }
@@ -140,6 +152,25 @@ function nonEmpty<T>(items: readonly T[]): readonly [T, ...T[]] | undefined {
   return first === undefined ? undefined : [first, ...rest];
 }
 
+/**
+ * One target project with the target's files as its own: a file outside the target root that a
+ * program reaches is none, so no position below the root names it, and neither is a file of an
+ * installed package that the configuration names by its path.
+ */
+function targetOwned<Brand>(
+  { root, workspace }: RunPlan,
+  view: ProjectView<Brand>,
+): ProjectView<Brand> {
+  return ownedAs(view, (file, external) => {
+    const below = relativePath(root, file);
+    return (
+      below !== undefined &&
+      !`/${below}`.includes("/node_modules/") &&
+      (workspace === undefined ? !external : workspace.ownFile(file, external))
+    );
+  });
+}
+
 /** One target project read for what keeps it from being analyzed, or the skips it is analyzed with. */
 function classifyTarget<Brand>(
   engine: Engine,
@@ -147,28 +178,22 @@ function classifyTarget<Brand>(
   run: RunPlan,
   plan: ProgramPlan,
   view: ProjectView<Brand>,
-  unfound: LibraryUnfound[],
+  unfound: Unfound[],
 ): Failed | Analyzed<Brand> {
   const { workspace, root } = run;
+  const referenceOnly =
+    workspace === undefined
+      ? () => false
+      : workspace.referenceOnly(plan.configFile, view.rootFiles);
+  const project = targetOwned(run, view);
   const unbuildable = workspace?.unbuildable(plan.configFile);
   if (unbuildable !== undefined) {
     return {
       kind: "setup",
       failures: [{ failureClass: "workspace-member-without-source", detail: unbuildable }],
+      project,
     };
   }
-  const referenceOnly =
-    workspace === undefined
-      ? () => false
-      : workspace.referenceOnly(plan.configFile, view.rootFiles);
-  // A file outside the target root that a program reaches is no file of the target's, so no
-  // position below the root names it.
-  const project = ownedAs(
-    view,
-    (file, external) =>
-      relativePath(root, file) !== undefined &&
-      (workspace === undefined ? !external : workspace.ownFile(file, external)),
-  );
   const raw = projectErrors(diagnosticsOf(project));
   const load = nonEmpty(raw.load);
   if (load !== undefined) {
@@ -196,14 +221,17 @@ function classifyTarget<Brand>(
       ),
     );
   if (failures !== undefined) {
-    return { kind: "setup", failures };
+    return { kind: "setup", failures, project };
   }
   const display = (path: string): string => relativePath(root, path) ?? path;
   unfound.push(
-    ...raw.unfound.map((one) => ({
-      configFile: plan.configFile,
-      error: renderDiagnostic(one, display),
-    })),
+    ...(["library", "option"] as const).flatMap((what) =>
+      (what === "library" ? raw.unfound : raw.unknown).map((one) => ({
+        configFile: plan.configFile,
+        what,
+        error: renderDiagnostic(one, display),
+      })),
+    ),
   );
   const missingGlobal = raw.unfound.find(
     ({ diagnostic }) => diagnostic.code === MISSING_GLOBAL_TYPE,
@@ -357,25 +385,40 @@ export function classify(
 ): Classified {
   const { root } = run;
   const notBuilt: NotBuilt[] = [...run.discovery.notBuilt];
-  const librariesUnfound: LibraryUnfound[] = [];
+  const unfound: Unfound[] = [];
   const analyzed: Analyzed<unknown>[] = [];
+  const unjudged: Pick<Analyzed<unknown>, "plan" | "project">[] = [];
   const consumed: Consumed<unknown>[] = [];
   const ended = new Map<Failed["kind"], { plan: ProgramPlan; failed: Failed }[]>();
-  const unopened = run.plans.filter((plan) => !views.has(plan.configFile));
+  const [loose, judged] = [true, false].map((one) =>
+    run.plans.filter((plan) => (plan.loose === true) === one),
+  ) as [ProgramPlan[], ProgramPlan[]];
+  const unopened = judged.filter((plan) => !views.has(plan.configFile));
+  const repeated = repeatedBy(judged);
+  const answers = new Map<ProgramPlan, Failed | Analyzed<unknown> | Consumed<unknown>>();
+  // A configuration that repeats another is read only where none of those it repeats is.
+  for (const plan of [
+    ...judged.filter((one) => !repeated.has(one)),
+    ...judged.filter((one) => repeated.has(one)),
+  ]) {
+    const view = views.get(plan.configFile);
+    const read = repeated.get(plan)?.some((one) => {
+      const answer = answers.get(one);
+      return answer !== undefined && !("kind" in answer);
+    });
+    if (view !== undefined && read !== true) {
+      answers.set(
+        plan,
+        plan.consumer === undefined
+          ? classifyTarget(engine, host, run, plan, view, unfound)
+          : classifyConsumer(engine, host, run, plan, plan.consumer, view),
+      );
+    }
+  }
   const outcomes = [
-    ...run.plans.flatMap((plan) => {
-      const view = views.get(plan.configFile);
-      return view === undefined
-        ? []
-        : [
-            {
-              plan,
-              outcome:
-                plan.consumer === undefined
-                  ? classifyTarget(engine, host, run, plan, view, librariesUnfound)
-                  : classifyConsumer(engine, host, run, plan, plan.consumer, view),
-            },
-          ];
+    ...judged.flatMap((plan) => {
+      const outcome = answers.get(plan);
+      return outcome === undefined ? [] : [{ plan, outcome }];
     }),
     ...unopened.map((plan) => ({ plan, outcome: { kind: "unopened" } as const })),
   ];
@@ -395,6 +438,15 @@ export function classify(
         error: droppedBy(outcome, root),
         ...droppedFailures(outcome, plan, root),
       });
+      if (outcome.kind === "setup" && outcome.project !== undefined) {
+        unjudged.push({ plan, project: outcome.project });
+      }
+    }
+  }
+  for (const plan of loose) {
+    const view = views.get(plan.configFile);
+    if (view !== undefined) {
+      unjudged.push({ plan, project: targetOwned(run, view) });
     }
   }
   for (const kind of ["unopened", "setup", "load"] as const) {
@@ -429,5 +481,5 @@ export function classify(
         }),
     ).values(),
   ];
-  return { analyzed, consumed, notBuilt, librariesUnfound, unresolvedSpecifiers };
+  return { analyzed, unjudged, consumed, notBuilt, unfound, unresolvedSpecifiers };
 }

@@ -1,0 +1,2 @@
+[tasks.watch]
+run = "watchexec -- 'node tools/watch.ts'"

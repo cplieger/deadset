@@ -127,28 +127,47 @@ export function diagnosticErrors(sets: {
  */
 const NO_INPUTS = 18003;
 
+/**
+ * The codes of an option the compiler does not know, the second with a guess at the one meant:
+ * one another version of the compiler has, which this one leaves out and reads the rest.
+ */
+const UNKNOWN_OPTION: ReadonlySet<number> = new Set([5023, 5025]);
+
 /** Why one open project cannot be analyzed as it stands, split by whether it loaded at all. */
 interface ProjectErrors {
-  /** The configuration's own errors and the errors in no file the table reads as a load failure. */
+  /**
+   * The configuration's own errors but for an {@link UNKNOWN_OPTION}, and the errors in no file
+   * the table reads as a load failure.
+   */
   readonly load: readonly LocatedDiagnostic[];
-  /** Whether the compiler cannot read the configuration: a parse error other than {@link NO_INPUTS}. */
+  /** Whether the compiler cannot read the configuration: such an error other than {@link NO_INPUTS}. */
   readonly unreadable: boolean;
   /** The errors in the files of a project that loaded. */
   readonly check: readonly LocatedDiagnostic[];
   /** The libraries the configuration names that the compiler cannot find, of a project that loaded. */
   readonly unfound: readonly LocatedDiagnostic[];
+  /** The options the configuration names that the compiler does not know, of a project that loaded. */
+  readonly unknown: readonly LocatedDiagnostic[];
 }
 
 /** The errors one open project carries, each located in the file it names. */
 export function projectErrors(sets: ProjectDiagnostics): ProjectErrors {
   const unplaced = (kind: DiagnosticClass): readonly Diagnostic[] =>
     sets.unplaced.filter((diagnostic) => classOf(diagnostic, false) === kind);
-  const parsing = sets.configParsing.filter(isError);
+  const errors = sets.configParsing.filter(isError);
+  const parsing = errors.filter(({ code }) => !UNKNOWN_OPTION.has(code));
   const load = [...parsing, ...unplaced("load")];
   return {
     load: locatedIn(load, sets.locate),
     unreadable: parsing.some(({ code }) => code !== NO_INPUTS),
     check: load.length > 0 ? [] : locatedIn(diagnosticErrors(sets), sets.locate),
     unfound: load.length > 0 ? [] : locatedIn(unplaced("unfound-library"), sets.locate),
+    unknown:
+      load.length > 0
+        ? []
+        : locatedIn(
+            errors.filter(({ code }) => UNKNOWN_OPTION.has(code)),
+            sets.locate,
+          ),
   };
 }

@@ -11,7 +11,7 @@ import type { ProjectView } from "./session.ts";
 import { OUTPUT_EXTENSIONS } from "./extensions.ts";
 
 /** The one character a subpath pattern of a manifest's `exports` holds. */
-const SUBPATH_WILDCARD = "*";
+export const SUBPATH_WILDCARD = "*";
 
 /** The extension a source file's name drops when the project writes it out. */
 const SOURCE_EXTENSION = /\.[cm]?[jt]sx?$/u;
@@ -20,7 +20,7 @@ const SOURCE_EXTENSION = /\.[cm]?[jt]sx?$/u;
  * Whether one path is what a subpath pattern stands for: the text before the
  * wildcard, any run of characters including the solidus, then the text after it.
  */
-function matchesSubpath(pattern: string, path: string): boolean {
+export function matchesSubpath(pattern: string, path: string): boolean {
   const at = pattern.indexOf(SUBPATH_WILDCARD);
   const before = pattern.slice(0, at);
   const after = pattern.slice(at + SUBPATH_WILDCARD.length);

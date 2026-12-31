@@ -1,0 +1,29 @@
+{
+  "name": "unjudged-files-count-as-users",
+  "description": "A TypeScript file no configuration lists and a file only a dropped configuration holds are judged by nothing, and what they use is used. A script no configuration lists calls one method of a class, and a file beside a configuration that cannot be built, since it imports output the package does not have yet, imports one function. The script also starts a file by its path. Neither the method nor the function nor that file is a finding, while a method and a function nothing uses are, and so is no declaration of the two files.",
+  "languages": ["ts"],
+  "target_kind": "application",
+  "rules": ["program.40"],
+  "expect": [
+    { "symbol": "Counter.reset", "report": "none" },
+    {
+      "symbol": "Counter.peek",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method"
+    },
+    { "symbol": "label", "report": "none" },
+    { "symbol": "JobFile", "report": "none" },
+    {
+      "symbol": "plain",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function"
+    }
+  ],
+  "witnesses": [
+    { "live": "label", "dead": "plain", "reason": { "root_class": "consumer" } }
+  ]
+}

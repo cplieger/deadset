@@ -392,6 +392,7 @@ func (f *encodingFlow) opaqueParameters(fn *types.Func) []sinkParameter {
 			strict:  strict,
 			emits:   true,
 			opaque:  true,
+			prints:  keys == 0,
 		}})
 	}
 	return found

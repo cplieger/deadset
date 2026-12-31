@@ -56,17 +56,17 @@ func TestStaleMessageNamesWhatTheDeclarationReports(t *testing.T) {
 		would []Finding
 		want  string
 	}{
-		{name: "beside", site: site, would: would, want: "inline directive for DS1101 and DS1103 on R matches no current finding, and its declaration reports " +
+		{name: "beside", site: site, would: would, want: "correct the inline directive for DS1101 and DS1103 on R, which matches no current finding, and its declaration reports " +
 			"DS1102 at certain; DS1102 at certain, withheld by severity allow; DS1102 at possible, withheld by analysis.min_confidence; and DS1201 at certain"},
-		{name: "one-beside", site: site[:1], would: would[:1], want: "inline directive for DS1103 on R matches no current finding, and its declaration reports DS1102 at possible, withheld by analysis.min_confidence"},
-		{name: "held", site: site[:1], would: held, want: "inline directive for DS1103 on R matches no current finding, and its declaration reports DS1102 at probable, withheld by a type error"},
-		{name: "nothing-beside", site: site[:1], would: would[6:], want: "inline directive for DS1103 on R matches no current finding"},
-		{name: "bound-to-nothing", site: []Record{{Code: "DS1101", Mechanism: Baseline}}, would: would, want: "baseline row for DS1101 on R matches no current finding"},
-		{name: "file", site: []Record{{Code: "DS1602", Mechanism: Ignore}}, would: would, want: "ignore entry for DS1602 on R matches no current finding, because DS1602 reports a file, " +
+		{name: "one-beside", site: site[:1], would: would[:1], want: "correct the inline directive for DS1103 on R, which matches no current finding, and its declaration reports DS1102 at possible, withheld by analysis.min_confidence"},
+		{name: "held", site: site[:1], would: held, want: "correct the inline directive for DS1103 on R, which matches no current finding, and its declaration reports DS1102 at probable, withheld by a type error"},
+		{name: "nothing-beside", site: site[:1], would: would[6:], want: "remove the inline directive for DS1103 on R, which matches no current finding"},
+		{name: "bound-to-nothing", site: []Record{{Code: "DS1101", Mechanism: Baseline}}, would: would, want: "remove the baseline row for DS1101 on R, which matches no current finding"},
+		{name: "file", site: []Record{{Code: "DS1602", Mechanism: Ignore}}, would: would, want: "remove the ignore entry for DS1602 on R, which matches no current finding, because DS1602 reports a file, " +
 			"which no suppression can name; fix what the finding names or set the severity of DS1602 instead"},
-		{name: "dependency-inline", site: []Record{{Code: "DS1701", Mechanism: Inline}, {Code: "DS1702", Mechanism: Inline}}, would: would, want: "inline directive for DS1701 and DS1702 on R matches no current finding, " +
+		{name: "dependency-inline", site: []Record{{Code: "DS1701", Mechanism: Inline}, {Code: "DS1702", Mechanism: Inline}}, would: would, want: "remove the inline directive for DS1701 and DS1702 on R, which matches no current finding, " +
 			"because DS1701 and DS1702 each report a dependency row, which only an ignore entry or a baseline row can name"},
-		{name: "fixed", site: []Record{{Code: vocab.StaleSuppression, Mechanism: Ignore}}, would: nil, want: "ignore entry for DS9003 on R matches no current finding, because DS9003 reports a record of deadset's own configuration, " +
+		{name: "fixed", site: []Record{{Code: vocab.StaleSuppression, Mechanism: Ignore}}, would: nil, want: "remove the ignore entry for DS9003 on R, which matches no current finding, because DS9003 reports a record of deadset's own configuration, " +
 			"which no suppression can name; fix what the finding names instead"},
 	} {
 		if got := StaleMessage(c.site, "R", c.would, Decide(nil, nil, &noDials)); got != c.want {
@@ -106,7 +106,7 @@ func TestStaleMessageNamesTheRecordThatMatchesAFindingBeside(t *testing.T) {
 		t.Fatalf("Decide = %v, want %v", ledger.Verdicts, want)
 	}
 	sites := staleSites(StaleRecords(records, ledger))
-	want := "inline directive for DS1002 on R matches no current finding, and its declaration reports " +
+	want := "correct the inline directive for DS1002 on R, which matches no current finding, and its declaration reports " +
 		"DS1001 at certain, withheld by an inline directive; DS1101 at certain, withheld by an ignore entry; " +
 		"DS1102 at certain, withheld by a baseline row; DS1104 at certain, withheld by severity allow; and DS1301 at possible"
 	if len(sites) != 1 {

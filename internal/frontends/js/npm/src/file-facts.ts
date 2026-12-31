@@ -59,6 +59,10 @@ export interface FileFacts {
    * which may run a file whose path no word of it writes (`roots.13`).
    */
   readonly unwrittenRuns?: ReadonlySet<string>;
+  /** The files, by path, of each package one of whose entries reads back to no source. */
+  readonly unsourced?: ReadonlySet<string>;
+  /** The files, by path, that a line of some text of the target runs. */
+  readonly writtenRuns?: ReadonlySet<string>;
 }
 
 /** The line of the last character of one text, counted from one; an empty text is one line. */
@@ -103,9 +107,13 @@ export function sourceTree(host: Host, targetRoot: string): readonly TreeFile[] 
   });
 }
 
-/** Whether one file changes what the program sees by being included in it. */
+/**
+ * Whether one file changes what the program sees by being included in it, or is a manifest a
+ * configuration lists, which the package manager reads.
+ */
 function actsByInclusion(file: SourceFile): boolean {
   return (
+    file.fileName.endsWith("/package.json") ||
     file.referencedFiles.length > 0 ||
     file.typeReferenceDirectives.length > 0 ||
     file.libReferenceDirectives.length > 0 ||
@@ -116,11 +124,13 @@ function actsByInclusion(file: SourceFile): boolean {
 
 /**
  * The paths below the target root of one project's own files the program holds by
- * inclusion, in the order the program holds them, each once.
+ * inclusion, in the order the program holds them, each once. A file its generator left empty
+ * is one: it holds nothing its class could retain it by.
  */
 export function heldByInclusion<Brand>(
   project: ProjectView<Brand>,
   targetRoot: string,
+  generated: Pick<ReadonlyMap<string, unknown>, "has"> = new Map(),
 ): readonly string[] {
   const held = new Set<string>();
   const add = (fileName: string): void => {
@@ -130,7 +140,10 @@ export function heldByInclusion<Brand>(
     }
   };
   for (const file of project.ownSourceFiles()) {
-    if (actsByInclusion(file)) {
+    const empty =
+      file.statements.length === 0 &&
+      generated.has(relativePath(targetRoot, file.fileName) ?? file.fileName);
+    if (empty || actsByInclusion(file)) {
       add(file.fileName);
     }
     for (const reference of file.referencedFiles) {

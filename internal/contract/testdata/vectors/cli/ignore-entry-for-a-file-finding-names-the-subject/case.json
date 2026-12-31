@@ -8,7 +8,7 @@
     "report": "valid",
     "finding_paths": ["src/orphan.ts", "src/orphan.ts"],
     "stdout_contains": [
-      "ignore entry for DS1602 on ts://@example/files/src/orphan.ts# matches no current finding, because DS1602 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1602 instead"
+      "remove the ignore entry for DS1602 on ts://@example/files/src/orphan.ts#, which matches no current finding, because DS1602 reports a file, which no suppression can name; fix what the finding names or set the severity of DS1602 instead"
     ]
   }
 }

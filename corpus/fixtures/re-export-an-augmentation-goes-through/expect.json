@@ -1,0 +1,32 @@
+{
+  "name": "re-export-an-augmentation-goes-through",
+  "description": "A library publishes an interface through a chain of re-exports, and a test augments the interface through the module that re-exports it, which merges the two. The re-export is still published, as its sibling is, and is no finding. An interface no re-export carries is one.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "library",
+  "rules": [
+    "references-ts.7"
+  ],
+  "expect": [
+    {
+      "symbol": "RulesExport",
+      "report": "none"
+    },
+    {
+      "symbol": "BuiltExport",
+      "report": "none"
+    },
+    {
+      "symbol": "Rules",
+      "report": "none"
+    },
+    {
+      "symbol": "Spare",
+      "report": "DS1201",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "interface"
+    }
+  ]
+}

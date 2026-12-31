@@ -426,13 +426,19 @@ func isAbstract(fn *types.Func) bool {
 // result the other way round.
 func (s *storedTypes) linkImplementations(readings *facts.Readings, named []*types.Named) {
 	methods := slices.SortedFunc(maps.Keys(s.abstract), func(a, b *types.Func) int { return cmp.Compare(a.Pos(), b.Pos()) })
+	having := make(map[string][]*types.Named) // the types with a method of each name
+	for _, t := range named {
+		for m := range types.NewMethodSet(types.NewPointer(t)).Methods() {
+			having[m.Obj().Name()] = append(having[m.Obj().Name()], t)
+		}
+	}
 	w := &storeWalk{storedTypes: s}
 	for _, method := range methods {
 		iface, isInterface := method.Signature().Recv().Type().Underlying().(*types.Interface)
 		if !method.Pos().IsValid() || !isInterface {
 			continue
 		}
-		for _, t := range named {
+		for _, t := range having[method.Name()] {
 			if impl, implements := implementation(readings, t, iface, method); implements {
 				w.implements(method, impl)
 			}
@@ -652,11 +658,16 @@ func (s *storedTypes) onlyInTests(node storeNode) []testValue {
 	if found, known := s.testOnly[node]; known {
 		return found
 	}
+	all, produced := s.reaching(node, true), s.reaching(node, false)
+	if len(all) == len(produced) { // tests only add to what the program stores
+		s.testOnly[node] = nil
+		return nil
+	}
 	wanted := make(map[string]bool)
-	for _, t := range s.reaching(node, true) {
+	for _, t := range all {
 		wanted[s.spell(t)] = true
 	}
-	for _, t := range s.reaching(node, false) {
+	for _, t := range produced {
 		delete(wanted, s.spell(t))
 	}
 	var found []testValue

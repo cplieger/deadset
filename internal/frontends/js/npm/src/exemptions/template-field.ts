@@ -235,6 +235,44 @@ function namesOf(text: string, delimiters: TemplateDelimiters): readonly Named[]
   }
 }
 
+/** What the markup of one component file may use of what a tool registers by name. */
+interface MarkupNames {
+  /** Each element's name and each name an `is` binding writes, as the framework registers it. */
+  readonly components: ReadonlySet<string>;
+  /** Each identifier of an expression. */
+  readonly values: ReadonlySet<string>;
+}
+
+/** An attribute that holds an expression, by its text: a Vue binding, or a value in braces. */
+const EXPRESSION = /^(?:[:@#{]|v-)|\{/u;
+
+/**
+ * The names the markup of one component file may use a registered component or a global by. A
+ * tag written with hyphens stands for the name in Pascal case, `app-logo` for `AppLogo`:
+ * https://vuejs.org/guide/components/registration.html#component-name-casing,
+ * https://vuejs.org/guide/essentials/component-basics.html#dynamic-components
+ */
+export function markupNames(text: string, extension: string): MarkupNames {
+  const { markup, tags } = readComponent(text, extension);
+  const named = markup
+    .filter((one) => /^(?::|v-bind:)?is=/u.test(one.action))
+    .flatMap((one) => one.text.match(/[\w-]+/gu) ?? []);
+  return {
+    components: new Set(
+      [...tags, ...named].map((name) =>
+        name.includes("-")
+          ? name.replace(/(?:^|-)(\w)/gu, (_, first: string) => first.toUpperCase())
+          : name,
+      ),
+    ),
+    values: new Set(
+      markup
+        .filter((one) => EXPRESSION.test(one.action))
+        .flatMap((one) => identifiersOf(one.text, true).map(({ name }) => name)),
+    ),
+  };
+}
+
 /** Every identifier the markup of one component file writes in an action. */
 function markupNamesOf(file: TemplateFile): readonly Named[] {
   return readComponent(file.text, extensionOf(file.path)).markup.flatMap((one) =>

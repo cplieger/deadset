@@ -1,0 +1,14 @@
+{
+  "symbols": {
+    "Changelog": { "file": "target/package.json", "line": 10 },
+    "Hooker": { "file": "target/package.json", "line": 11 },
+    "Idle": { "file": "target/package.json", "line": 12 },
+    "Keyed": { "file": "target/package.json", "line": 13 },
+    "Lifted": { "file": "target/package.json", "line": 14 },
+    "Plugin": { "file": "target/package.json", "line": 15 },
+    "Preset": { "file": "target/package.json", "line": 16 },
+    "Quoted": { "file": "target/package.json", "line": 17 },
+    "Sizer": { "file": "target/package.json", "line": 18 },
+    "TidyStaged": { "file": "target/package.json", "line": 19 }
+  }
+}

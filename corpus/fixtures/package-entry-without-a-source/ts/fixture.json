@@ -1,0 +1,10 @@
+{
+  "symbols": {
+    "MainFile": { "file": "target/src/main.ts", "line": 1 },
+    "Start": { "file": "target/src/main.ts", "line": 2 },
+    "Step": { "file": "target/src/main.ts", "line": 5 },
+    "UnusedFile": { "file": "target/src/unused.ts", "line": 1 },
+    "Read": { "file": "target/src/unused.ts", "line": 5 },
+    "Unread": { "file": "target/src/unused.ts", "line": 2 }
+  }
+}

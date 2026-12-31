@@ -352,7 +352,7 @@ func TestComputeKeepsTheSourceSiteOfAFactATestFileAlsoCarries(t *testing.T) {
 var relationWords = []string{
 	"satisfies", "passed", "scanned", "converted", "decoded", "formatted",
 	"implements", "declares", "declared", "named", "exported", "looked", "asserts", "returned",
-	"deleting",
+	"stored", "sent", "deleting",
 }
 
 // fixtureArchives names every txtar archive of the package's testdata, which is

@@ -135,7 +135,9 @@ function entryOf(host: Host, dir: string): string {
 
 /**
  * Every global name and ambient module one installed type package declares: in its entry
- * file and each file a `/// <reference path>` of a file read reaches, inside the package.
+ * file and each file a `/// <reference path>` of a file read reaches, inside the package, and
+ * in the same files of a package it hands on by a `/// <reference types>`, as `@types/bun`
+ * hands on `bun-types`. A type package so named is installed for itself, and is not read.
  */
 function packageDeclarations(host: Host, dir: string, parse: ParseFile): PackageDeclarations {
   const known = READ.get(host) ?? new Map<string, PackageDeclarations>();
@@ -147,9 +149,10 @@ function packageDeclarations(host: Host, dir: string, parse: ParseFile): Package
   const globals: string[] = [];
   const modules: string[] = [];
   const seen = new Set<string>();
-  const pending = [entryOf(host, dir)];
-  for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
-    if (seen.has(path) || !path.startsWith(`${dir}/`)) {
+  const pending = [{ path: entryOf(host, dir), within: dir }];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const { path, within } = next;
+    if (seen.has(path) || !path.startsWith(`${within}/`)) {
       continue;
     }
     seen.add(path);
@@ -162,7 +165,15 @@ function packageDeclarations(host: Host, dir: string, parse: ParseFile): Package
     const file = parse(path, text);
     fileDeclarations(file, globals, modules);
     for (const reference of file.referencedFiles) {
-      pending.push(resolvePath(dirnamePath(path), reference.fileName));
+      pending.push({ path: resolvePath(dirnamePath(path), reference.fileName), within });
+    }
+    for (const { fileName: name } of file.typeReferenceDirectives) {
+      const handedOn = ancestors(host.realPath(within))
+        .map((above) => joinPath(above, "node_modules", name))
+        .find((one) => manifestAt(host, one) !== undefined);
+      if (handedOn !== undefined) {
+        pending.push({ path: entryOf(host, handedOn), within: handedOn });
+      }
     }
   }
   const found = { globals, modules };

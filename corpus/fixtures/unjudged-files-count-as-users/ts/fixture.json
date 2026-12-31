@@ -1,0 +1,9 @@
+{
+  "symbols": {
+    "Counter.reset": { "file": "target/src/counter.ts", "line": 7 },
+    "Counter.peek": { "file": "target/src/counter.ts", "line": 11 },
+    "JobFile": { "file": "target/src/job.ts", "line": 1 },
+    "label": { "file": "target/src/labels.ts", "line": 2 },
+    "plain": { "file": "target/src/labels.ts", "line": 6 }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "files-of-an-installed-package",
+  "description": "A configuration names files of installed packages by their paths, one it maps a module to and one it includes, so the compiler counts them as the project's own. They are the packages' code all the same, and nothing in them is a finding. A path into a package needs the package. Neither is the manifest, which the configuration lists as well.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "rules": [
+    "program.41"
+  ],
+  "expect": [
+    {
+      "symbol": "Shapes",
+      "report": "none"
+    },
+    {
+      "symbol": "Idle",
+      "report": "DS1701",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "dependency",
+      "details": {
+        "dependency_class": "dev-dependency"
+      }
+    }
+  ]
+}

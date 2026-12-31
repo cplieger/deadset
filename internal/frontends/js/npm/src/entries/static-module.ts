@@ -49,6 +49,7 @@ import {
   isMetaProperty,
   isAssignmentOperator,
   isBinaryExpression,
+  isTemplateExpression,
   isParenthesizedExpression,
   isPostfixUnaryExpression,
   isPrefixUnaryExpression,
@@ -278,22 +279,87 @@ function keyOf(name: Node): string | undefined {
   return undefined;
 }
 
-/** Whether one expression is the module's own directory: a free `__dirname`, or `import.meta.dirname`. */
-function isOwnDirectory(node: Node): boolean {
-  const held = unwrapped(node);
-  if (isIdentifier(held)) {
-    return held.text === "__dirname" && declarationOf(held) === undefined;
-  }
+/** Whether one expression is a member of `import.meta`. */
+function isImportMeta(node: Node, member: string): boolean {
   return (
-    isPropertyAccessExpression(held) &&
-    isMetaProperty(held.expression) &&
-    held.expression.keywordToken === SyntaxKind.ImportKeyword &&
-    held.name.text === "dirname"
+    isPropertyAccessExpression(node) &&
+    isMetaProperty(node.expression) &&
+    node.expression.keywordToken === SyntaxKind.ImportKeyword &&
+    node.name.text === member
   );
 }
 
-/** The literal segments a `resolve` or `join` call of the module's own directory writes, or undefined. */
+/** The one argument of a call of a function of that name, through any qualifier, or undefined. */
+function argumentOf(node: Node, name: string): Node | undefined {
+  if (!isCallExpression(node)) {
+    return undefined;
+  }
+  const callee = unwrapped(node.expression);
+  const called = isPropertyAccessExpression(callee) ? callee.name : callee;
+  const [first, ...rest] = node.arguments;
+  return isIdentifier(called) && called.text === name && rest.length === 0 && first !== undefined
+    ? unwrapped(first)
+    : undefined;
+}
+
+/** The value a name holds where the file writes it once at its top level, and the node itself otherwise. */
+function heldValue(node: Node): Node {
+  const held = unwrapped(node);
+  const value = isIdentifier(held)
+    ? topLevelValue(declarationOf(held), held.getSourceFile())
+    : undefined;
+  return value === undefined ? held : unwrapped(value);
+}
+
+/** Whether one expression is the module's own file: a free `__filename`, `import.meta.filename`, or the path of `import.meta.url`. */
+function isOwnFile(node: Node): boolean {
+  const held = heldValue(node);
+  const url = argumentOf(held, "fileURLToPath");
+  return (
+    (isIdentifier(held) && held.text === "__filename" && declarationOf(held) === undefined) ||
+    isImportMeta(held, "filename") ||
+    (url !== undefined && isImportMeta(url, "url"))
+  );
+}
+
+/**
+ * Whether one expression is the module's own directory: a free `__dirname`,
+ * `import.meta.dirname`, the `dirname` of the module's own file, or a name the file gives one
+ * of them once at its top level.
+ */
+function isOwnDirectory(node: Node): boolean {
+  const held = heldValue(node);
+  const file = argumentOf(held, "dirname");
+  return (
+    (isIdentifier(held) && held.text === "__dirname" && declarationOf(held) === undefined) ||
+    isImportMeta(held, "dirname") ||
+    (file !== undefined && isOwnFile(file))
+  );
+}
+
+/**
+ * The literal segments one expression writes below the module's own directory: the arguments
+ * of a `resolve` or `join` call after it, or the text after it in a template or a `+`.
+ */
 function directorySegments(node: Node): readonly string[] | undefined {
+  if (isTemplateExpression(node)) {
+    const [span, ...others] = node.templateSpans;
+    return span !== undefined &&
+      others.length === 0 &&
+      node.head.text === "" &&
+      span.literal.text.startsWith("/") &&
+      isOwnDirectory(span.expression)
+      ? [span.literal.text.slice(1)]
+      : undefined;
+  }
+  if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.PlusToken) {
+    const text = unwrapped(node.right);
+    return (isStringLiteral(text) || isNoSubstitutionTemplateLiteral(text)) &&
+      text.text.startsWith("/") &&
+      isOwnDirectory(node.left)
+      ? [text.text.slice(1)]
+      : undefined;
+  }
   if (!isCallExpression(node)) {
     return undefined;
   }

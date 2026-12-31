@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/resolve"
 )
@@ -28,15 +29,26 @@ func (f *encodingFlow) encodedBy(pkg *types.Package) (reach, bool) {
 	return encoded, encoded.fields
 }
 
+// printedBy is what one package outside the program may print, and false where its own
+// imports name no package that prints.
+func (f *encodingFlow) printedBy(pkg *types.Package) (reach, bool) {
+	if pkg == nil || f.own[pkg.Path()] || namedDestination(pkg.Path()) {
+		return reach{}, false
+	}
+	prints := slices.ContainsFunc(f.imports[pkg.Path()], func(path string) bool { return destinations[path].prints != nil })
+	return reach{prints: prints}, prints
+}
+
 // encodedOutside is the type arguments of one instantiated generic of a package that
-// encodes ([encodingFlow.encodedBy]), each bound to a type parameter whose values the
-// generic never hands back ([encodingFlow.handedBack]).
-func (f *encodingFlow) encodedOutside(info *types.Info, id *ast.Ident) (arrival, bool) {
+// encodes ([encodingFlow.encodedBy]) or may print ([encodingFlow.printedBy]), each bound
+// to a type parameter whose values the generic never hands back
+// ([encodingFlow.handedBack]).
+func (f *encodingFlow) encodedOutside(info *types.Info, id *ast.Ident, by func(*types.Package) (reach, bool)) (arrival, bool) {
 	object := info.Uses[id]
 	if object == nil {
 		return arrival{}, false
 	}
-	encoded, encodes := f.encodedBy(object.Pkg())
+	encoded, encodes := by(object.Pkg())
 	if !encodes {
 		return arrival{}, false
 	}
@@ -229,6 +241,22 @@ func parameterType(sig *types.Signature, at int) types.Type {
 	return t
 }
 
+// handStored reads the values one literal, assignment or send puts into a place an
+// outside package declares.
+func (r *declarationReader) handStored(n ast.Node) {
+	switch n := n.(type) {
+	case *ast.CompositeLit:
+		r.handFields(n)
+	case *ast.AssignStmt:
+		r.handAssigned(n)
+	case *ast.SendStmt:
+		to, isChan := r.info.TypeOf(n.Chan).Underlying().(*types.Chan)
+		if holder := resolveObject(r.info, n.Chan); isChan && holder != nil {
+			r.hand(n.Value, to.Elem(), holder, "sent to ")
+		}
+	}
+}
+
 // handFields reads the values one literal of a struct type stores in its fields, where
 // a package that encodes declares the type.
 func (r *declarationReader) handFields(lit *ast.CompositeLit) {
@@ -266,8 +294,8 @@ func (r *declarationReader) handAssigned(assign *ast.AssignStmt) {
 	for i, lhs := range assign.Lhs {
 		switch place := ast.Unparen(lhs).(type) {
 		case *ast.IndexExpr:
-			if len(assign.Lhs) == len(assign.Rhs) && isFuncMap(r.info.TypeOf(place.X)) {
-				r.handTemplate(assign.Rhs[i])
+			if len(assign.Lhs) == len(assign.Rhs) {
+				r.handElement(place, assign.Rhs[i])
 			}
 		case *ast.SelectorExpr:
 			field := selectedField(r.info, place)
@@ -278,6 +306,20 @@ func (r *declarationReader) handAssigned(assign *ast.AssignStmt) {
 			default:
 				r.handResult(assign.Rhs[0], i, field)
 			}
+		}
+	}
+}
+
+// handElement is [declarationReader.hand] for one element of a map or a list a field
+// holds, or a function put into a template's map.
+func (r *declarationReader) handElement(place *ast.IndexExpr, value ast.Expr) {
+	if isFuncMap(r.info.TypeOf(place.X)) {
+		r.handTemplate(value)
+		return
+	}
+	if sel, isSelector := ast.Unparen(place.X).(*ast.SelectorExpr); isSelector {
+		if field := selectedField(r.info, sel); field != nil {
+			r.hand(value, r.info.TypeOf(place), field, "stored in ")
 		}
 	}
 }
@@ -311,12 +353,16 @@ func (r *declarationReader) handTemplate(value ast.Expr) {
 // is an empty interface. Every other place states a type of its own, which the
 // conversion or the type argument it takes already tells.
 func (r *declarationReader) hand(value ast.Expr, t types.Type, holder types.Object, how string) {
+	if printed, prints := r.flow.printedBy(holder.Pkg()); prints && erasesTheType(t) {
+		d := destination{detail: how + holder.Pkg().Path() + "." + holder.Name(), reach: printed}
+		r.flow.readArgument(r.info, r.enclosing, value, &d, crossingArgument)
+	}
 	encoded, encodes := r.flow.encodedBy(holder.Pkg())
 	if !encodes {
 		return
 	}
 	d := destination{detail: how + holder.Pkg().Path() + "." + holder.Name(), reach: encoded}
-	switch erased := isEmptyInterface(t); {
+	switch erased := erasesTheType(t); {
 	case erased:
 		r.flow.readArgument(r.info, r.enclosing, value, &d, crossingArgument)
 		r.flow.readArgument(r.info, r.enclosing, value, &d, erasedFunction)

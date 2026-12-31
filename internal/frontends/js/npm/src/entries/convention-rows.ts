@@ -447,11 +447,11 @@ export const CONVENTION_ROWS: readonly ConventionRow[] = [
     entries: [],
     moves: [],
     packageKeys: [{ key: "parser", files: ESLINTRC }],
-    prefixedNames: [
-      { property: "plugins", files: ESLINTRC, prefix: "eslint-plugin" },
-      { property: "extends", files: ESLINTRC, prefix: "eslint-plugin", marker: "plugin:" },
-      { property: "extends", files: ESLINTRC, prefix: "eslint-config" },
-    ],
+    prefixedNames: ["", "overrides."].flatMap((at) => [
+      { property: `${at}plugins`, files: ESLINTRC, prefix: "eslint-plugin" },
+      { property: `${at}extends`, files: ESLINTRC, prefix: "eslint-plugin", marker: "plugin:" },
+      { property: `${at}extends`, files: ESLINTRC, prefix: "eslint-config" },
+    ]),
   },
   {
     name: "eslint",

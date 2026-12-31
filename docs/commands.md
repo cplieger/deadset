@@ -8,6 +8,7 @@ This page lists what deadset reads, what it runs and what it writes. It is for a
 | --- | --- |
 | `deadset analyze` | Runs the front end of every language in scope, decides every finding over the one graph they send, prints the result and exits with the verdict |
 | `deadset explain <ref>` | Analyzes as `analyze` does, then prints why the declarations one public ref names are live or dead, and the findings about them |
+| `deadset print-kept` | Analyzes as `analyze` does, then lists what the run keeps and why |
 | `deadset print-config` | Prints the resolved configuration as JSON and the source of every setting |
 | `deadset print-languages` | Prints, as JSON, the languages a run puts in scope |
 | `deadset version` | Prints the deadset version and the contract version it implements, one to a line |
@@ -30,6 +31,24 @@ findings: none
 ```
 
 `answer` is `live` when a declaration carrying the ref holds a fact from a caller or an exemption, and `dead` otherwise. Each declaration carrying the ref gets a `declaration` line, its configurations and the facts it holds, then the path that gives it its strongest fact, from the declaration back to the root, exemption or record it starts at. A `step` names the edge's reason and the ref it comes from, in whatever language. `crossing edge-side` in it marks a link of `deadset-edges.json`. A `finding` line names each finding the report lists about the ref, and a `withheld` line each one a dial or a record keeps out of the report, with what keeps it out. A ref no declaration of the run carries ends the run with exit code 2 and lists the refs that contain it.
+
+## Listing everything a run keeps
+
+`deadset print-kept` takes the options of `explain` and prints one line for each thing, so `grep` finds all of one kind:
+
+```text
+configuration linux-amd64
+root main.go:5:6 function go://example.com/app#main: main
+kept store.go:12:2 field go://example.com/app#row.ID: encoding-reflection
+withheld go://example.com/app#legacy: DS1002, certain, by an ignore entry
+```
+
+| Line | What it names |
+| --- | --- |
+| `configuration` | A configuration the run read, or could not build |
+| `root` | A declaration that is live without a reference, and the rule that says so |
+| `kept` | A declaration an exemption or a record keeps, whether or not something uses it too, and which one |
+| `withheld` | A finding the report leaves out, its code, its confidence and what leaves it out |
 
 ## Flags of analyze
 
@@ -109,7 +128,7 @@ Every front end sends its graph of what it read, and deadset decides every findi
 
 Standard output carries the `text`, `json`, `github` and `template` formats, in the order `--formats` lists them. The `sarif` format is written to the file `--sarif` names. The `text` format ends with a line that counts the findings `--min-confidence` left out, when it left any out.
 
-Standard error names each configuration that does not build, because code that only it compiles is not checked. It carries the summary line and, when a finding fails the run, one remediation line for each kind of thing the failing findings are about, counting those `reporters.max_findings` leaves out of the list: a declaration, a part of one, an import, a file, a dependency or a configuration record. Each line names the change that removes such a finding and the suppressions that can name it. A file or a configuration record has none, so its line offers no inline directive or `deadset-ignore.json` entry. It also names each language left out because its front end found no program, the count of stale suppressions when there are any, and the verdict when `--exit-code=off` hid it. What the worker printed is shown only when the run fails.
+Standard error names each configuration that does not build, because code that only it compiles is not checked. It names an entry of each `package.json` that leads to no source file as well, because deadset then calls no file of that package unused with certainty: `ts.entry_files` can name the source. It carries the summary line and, when a finding fails the run, one remediation line for each kind of thing the failing findings are about, counting those `reporters.max_findings` leaves out of the list: a declaration, a part of one, an import, a file, a dependency or a configuration record. Each line names the change that removes such a finding and the suppressions that can name it. A file or a configuration record has none, so its line offers no inline directive or `deadset-ignore.json` entry. It also names each language left out because its front end found no program, the count of stale suppressions when there are any, and the verdict when `--exit-code=off` hid it. What the worker printed is shown only when the run fails.
 
 A run that ends with exit code 3 then prints exactly one class line. It opens with `setup failure: <class>:` for a cause in the project, or with `run failure: <class>:` for a cause in the environment or a front end, and names what failed and the fix. Each further failure follows on its own line as `<class>: <detail>`, with no prefix. A front end that fails for a cause deadset has no class for is `run failure: frontend-failed`, and any other error deadset has no class for is `run failure: product-fault`. An interrupt or a termination signal stops the front ends and ends the run with `run failure: interrupted-run`.
 
@@ -128,4 +147,4 @@ A stale suppression fails the run whatever its severity. A run that ends with 2 
 
 ## Versions
 
-`deadset version` prints the version of the build and the contract version it implements, 8.11.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
+`deadset version` prints the version of the build and the contract version it implements, 8.21.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.

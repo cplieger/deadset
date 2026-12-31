@@ -1487,7 +1487,7 @@ export function projectParts<Brand>(
     statementsOf(file.statements);
 
     // One batch per file resolves every name a parameter or a local is read through.
-    const asked: Identifier[] = [];
+    const asked: (readonly Identifier[])[] = [];
     const readers = new Map<SignatureNode, { names: ParameterName[]; uses: Identifier[] }>();
     for (const signature of [
       ...walk.declared.map((one) => one.signature),
@@ -1498,17 +1498,20 @@ export function projectParts<Brand>(
       const spelled = new Set(names.map((one) => one.name.text));
       const uses = identifiersNaming(signature, spelled).filter((use) => !declaredNames.has(use));
       readers.set(signature, { names, uses });
-      asked.push(...names.map((one) => one.name), ...uses);
+      asked.push(
+        names.map((one) => one.name),
+        uses,
+      );
     }
     const caught = walk.catches.map(({ clause, name }) =>
       identifiersNaming(clause.block, new Set([name.text])),
     );
     walk.catches.forEach(({ name }, at) => {
-      asked.push(name, ...(caught[at] ?? []));
+      asked.push([name], caught[at] ?? []);
     });
     const stores = walk.blocks.map((block) => localsOf(block));
     for (const store of stores) {
-      asked.push(...store.flatMap((local) => [local.name, ...local.uses]));
+      asked.push(store.flatMap((local) => [local.name, ...local.uses]));
     }
     const loopVariables = walk.loops.map(({ loop, holder }) => {
       const list = loop.initializer as VariableDeclarationList;
@@ -1517,7 +1520,7 @@ export function projectParts<Brand>(
         .flatMap((declaration) => boundNames(declaration.name))
         .filter((name) => !declaredUnread(name));
       const uses = identifiersNaming(loop.statement, new Set(names.map((one) => one.text)));
-      asked.push(...names, ...uses);
+      asked.push(names, uses);
       return { names, uses, holder };
     });
     const measured = lengthReads(file);
@@ -1526,11 +1529,11 @@ export function projectParts<Brand>(
       const name = (node as { readonly name?: Node }).name;
       return name !== undefined && isIdentifier(name) && measuredNames.has(name.text) ? [name] : [];
     });
-    asked.push(...measured, ...named);
+    asked.push(measured, named);
     const owners = walk.declared.flatMap(({ node }) =>
       isMethodDeclaration(node) ? classNames(node.parent) : [],
     );
-    asked.push(...owners);
+    asked.push(owners);
     const bindings = fileId === undefined ? [] : importBindings(file);
     const bound = new Set<Node>(bindings);
     const bindingUses =
@@ -1539,8 +1542,8 @@ export function projectParts<Brand>(
         : identifiersNaming(file, new Set(bindings.map((one) => one.text))).filter(
             (use) => !bound.has(use),
           );
-    asked.push(...bindings, ...bindingUses);
-    const ids = resolvedIds(project, [...new Set(asked)]);
+    asked.push(bindings, bindingUses);
+    const ids = resolvedIds(project, [...new Set(asked.flat())]);
     const implicit = bindings.length === 0 ? new Set<string>() : implicitReads(file, jsx);
     for (const binding of bindings) {
       const fileRef = fileId === undefined ? undefined : refs.get(fileId);

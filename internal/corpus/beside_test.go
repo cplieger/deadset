@@ -36,7 +36,7 @@ func TestBesideOfReadsTheEntriesTheStaleMessageWrites(t *testing.T) {
 			{Code: "DS1403", Confidence: "certain", Withheld: "an inline directive"},
 		}},
 		{name: "none", message: suppress.StaleMessage(site, "go://x#f", nil, none), want: []Beside{}},
-		{name: "no-confidence", message: "inline directive for DS1001 matches no current finding, and its declaration reports DS1002", want: []Beside{}},
+		{name: "no-confidence", message: "correct the inline directive for DS1001, which matches no current finding, and its declaration reports DS1002", want: []Beside{}},
 		{name: "no-and", message: "x, and its declaration reports DS1002 at certain; DS1102 at possible", want: []Beside{}},
 	} {
 		if got := besideOf(c.message); !slices.Equal(got, c.want) {

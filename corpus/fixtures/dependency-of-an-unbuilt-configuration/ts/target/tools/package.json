@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "ghost-lib": "1.0.0"
+    "ghost-lib": "1.0.0",
+    "idle-lib": "1.0.0"
   }
 }

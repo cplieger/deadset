@@ -1,0 +1,101 @@
+A command that puts values into the hands of a module that prints: in a field of a struct
+of the module, by assignment and in a literal, in a map or a list such a field holds, also
+in one the module made, into a channel
+of the module, and as a type argument. The printing calls a method of two of them. Another
+module only holds what it is given.
+
+-- go.mod --
+module example.com/printed
+
+go 1.27.0
+
+require (
+	example.com/holder v0.0.0
+	example.com/host v0.0.0
+)
+
+replace (
+	example.com/holder => ./holder
+	example.com/host => ./host
+)
+-- holder/go.mod --
+module example.com/holder
+
+go 1.27.0
+-- holder/holder.go --
+package holder
+
+type Slot struct{ Value any }
+-- host/go.mod --
+module example.com/host
+
+go 1.27.0
+-- host/host.go --
+package host
+
+import "fmt"
+
+type Event struct {
+	Data any
+	Tags map[string]any
+	List []any
+}
+
+var Queue = make(chan any, 1)
+
+func New() *Event { return &Event{Tags: map[string]any{}} }
+
+func Send(e *Event) { fmt.Println(*e) }
+
+func Drain() { fmt.Println(<-Queue) }
+
+func Dump[T any](v T) { fmt.Println(v) }
+-- main.go --
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"example.com/holder"
+	"example.com/host"
+)
+
+type assigned struct{ N int }
+
+func (a assigned) String() string { return "assigned" }
+
+func (a assigned) Unused() string { return "never" }
+
+type literal struct{ N int }
+
+type listed struct{ n int }
+
+type indexed struct{ N int }
+
+type appended struct{ N int }
+
+type sent struct{ N int }
+
+type generic struct{ N int }
+
+func (g *generic) Format(fmt.State, rune) {}
+
+type kept struct{ N int }
+
+func main() {
+	n := len(os.Args)
+	e := &host.Event{}
+	e.Data = assigned{N: n}
+	host.Send(e)
+	host.Send(&host.Event{Data: literal{N: n}, Tags: map[string]any{"a": listed{n: n}}})
+	made := host.New()
+	made.Tags["k"] = indexed{N: n}
+	made.List = append(made.List, appended{N: n})
+	host.Send(made)
+	host.Queue <- sent{N: n}
+	host.Drain()
+	host.Dump(&generic{N: n})
+	slot := holder.Slot{Value: kept{N: n}}
+	println(slot.Value != nil)
+}

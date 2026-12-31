@@ -50,10 +50,12 @@ export interface Configuration {
   /** The consumer the configuration loads, for one whose origin is `consumer`. */
   readonly consumer?: LoadedConsumer | undefined;
   /**
-   * The configuration of a program the run forms for JavaScript files, which no file holds,
-   * so `configFile` is a free path the snapshot alone holds it at.
+   * The configuration of a program the run forms for files no configuration lists, which no
+   * file holds, so `configFile` is a free path the snapshot alone holds it at.
    */
   readonly written?: Readonly<Record<string, unknown>> | undefined;
+  /** Whether its program is one of loose files, read for what they use and judged by nothing. */
+  readonly loose?: true;
 }
 
 /** Whether the run analyzes one configuration as the target's. */

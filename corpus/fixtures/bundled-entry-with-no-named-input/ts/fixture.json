@@ -1,0 +1,8 @@
+{
+  "symbols": {
+    "IndexFile": { "file": "target/src/index.ts", "line": 1 },
+    "Start": { "file": "target/src/index.ts", "line": 2 },
+    "PartFile": { "file": "target/src/parts/index.ts", "line": 1 },
+    "Part": { "file": "target/src/parts/index.ts", "line": 2 }
+  }
+}

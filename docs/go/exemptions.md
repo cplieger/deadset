@@ -4,7 +4,7 @@ An exemption is a named reason for which deadset-go keeps a symbol the reference
 
 ## Reading the retained set
 
-`deadset-go print-retained` lists every symbol an exemption held back, with its position and the class that held it. Each entry also carries one clause of detail naming the relation and the thing it relates to, and the source site the evidence was found at. That answers why a symbol was not reported. If the symbol is in the retained set, the class named beside it is the reason.
+`deadset print-kept` lists every symbol an exemption keeps, with its position and the class that keeps it. That answers why a symbol was not reported.
 
 Every finding a report carries names in `retained_by` the classes that retained its subject, where any did.
 
@@ -24,7 +24,7 @@ Two classes read files and retain nothing until the project configures them: `an
 
 ## Evidence in a test file does not hold for production
 
-A report is built from a production analysis, which counts no reference a test file made. An exemption whose evidence is in a test file does not hold there either. A test that marshals a value or compares one makes no member of that value live for production. Such evidence counts as a test reference, so a member nothing in production references is reported as `DS1102`. The same holds where production code prints or encodes a variable or a field and only a test puts such a value into it. `print-retained --mode=plain` counts every reference and every piece of evidence, which is the wider set, and a symbol the report names may be held back in it.
+A report is built from a production analysis, which counts no reference a test file made. An exemption whose evidence is in a test file does not hold there either. A test that marshals a value or compares one makes no member of that value live for production. Such evidence counts as a test reference, so a member nothing in production references is reported as `DS1102`. The same holds where production code prints or encodes a variable or a field and only a test puts such a value into it.
 
 ## What leaves the analysis is fully reachable
 
