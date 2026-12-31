@@ -61,7 +61,10 @@ describe("the conversion methods of a program", () => {
         const ran = new Set(/^RAN (.*)$/mu.exec(stdout)?.[1]?.split(","));
         expect(ran.size, stderr).toBeGreaterThan(0);
         const dead = Object.keys(fates).filter((method) => fates[method] === "dead");
-        expect(dead.filter((method) => ran.has(method.split(".")[0] ?? ""))).toEqual([]);
+        // A program names what ran by its class, or by the class and the method.
+        const converted = (method: string): boolean =>
+          ran.has(method) || ran.has(method.split(".")[0] ?? "");
+        expect(dead.filter(converted)).toEqual([]);
         expect(
           Object.keys(fates).filter((method) => NEVER.test(method) && !dead.includes(method)),
         ).toEqual([]);

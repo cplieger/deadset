@@ -38,6 +38,7 @@ import {
   isNewExpression,
   isNonNullExpression,
   isObjectLiteralExpression,
+  isParameterDeclaration,
   isParenthesizedExpression,
   isPrefixUnaryExpression,
   isPropertyAccessExpression,
@@ -214,8 +215,6 @@ const NONE: ReadonlySet<Name> = new Set();
 
 const PARAMETER = "parameter ";
 
-const parameterName = (type: Type): Name => `${PARAMETER}${String(type.id)}`;
-
 function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming {
   const { queries } = project;
   const own = project.ownPaths();
@@ -238,6 +237,9 @@ function naming<Brand>(project: ProjectView<Brand>, chains: AliasChains): Naming
       }
     }
   };
+  /** A type parameter's name, by its symbol: the checker copies the one of a method that answers `this`. */
+  const parameterName = (type: Type): Name =>
+    `${PARAMETER}${String(queries.symbolOfType(type)?.id ?? type.id)}`;
   const symbolNames = (symbol: TSSymbol): readonly Name[] => {
     const ids = chains.declarationsOf(symbol);
     return ids.length > 0 ? ids : [`symbol ${String(symbol.id)}`];
@@ -648,7 +650,10 @@ interface Places {
   readonly compared: readonly Placed[];
   /** The places typed by their context, but for a call's arguments. */
   readonly typed: readonly Placed[];
-  /** What `Object.assign` copies from, each beside what it copies into. */
+  /**
+   * What goes where another node says the type: what `Object.assign` copies from, beside what
+   * it copies into, and a default no type is written for, beside the name it is given.
+   */
   readonly copied: readonly Placed[];
   /** What a `for…of` over a target declared elsewhere iterates, each beside that target. */
   readonly iterated: readonly Placed[];
@@ -745,10 +750,13 @@ function placedBy(node: Node): readonly Expression[] {
     : handedOn(node);
 }
 
-/** The parts one expression is made of by its type: the elements of a list, the branches of a choice. */
+/**
+ * The parts one expression is made of by its type: the elements of a list, a spread one by
+ * the list it spreads, and the branches of a choice.
+ */
 function unitedBy(node: Node): readonly Expression[] {
   if (isArrayLiteralExpression(node)) {
-    return node.elements.filter((one) => !isSpreadElement(one));
+    return node.elements.map((one) => (isSpreadElement(one) ? one.expression : one));
   }
   return isConditionalExpression(node)
     ? [node.whenTrue, node.whenFalse]
@@ -759,6 +767,15 @@ function unitedBy(node: Node): readonly Expression[] {
 
 /** The name a declaration is written with, where it has one. */
 const nameIn = (node: Node): Node | undefined => (node as { readonly name?: Node }).name;
+
+/** The default of a parameter or of a name in a pattern that writes no type, and that name. */
+function defaultOf(node: Node): readonly [Expression | undefined, Node?] {
+  return isParameterDeclaration(node) && node.type === undefined
+    ? [node.initializer, node.name]
+    : isShorthandPropertyAssignment(node)
+      ? [node.objectAssignmentInitializer, node.name]
+      : [undefined];
+}
 
 /** What a function that writes no result type answers and yields, where it does so more than once. */
 function answersOf(fn: Node): readonly Expression[] {
@@ -864,6 +881,10 @@ function placesOf<Brand>(
       found.converted.push(...at(convertedBy(node)));
       found.typed.push(...at(placedBy(node)));
       found.united.push(...at(unitedBy(node), node));
+      const [value, name] = defaultOf(node);
+      if (value !== undefined) {
+        found.copied.push(...at([value], name));
+      }
       const answers = answersOf(node);
       if (answers.length > 0) {
         found.answered.push(...at(answers, nameIn(node) ?? node));
@@ -1192,8 +1213,11 @@ function takenIn<Brand>(
     const whole = unions[at];
     const listed = one.other !== undefined && isArrayLiteralExpression(one.other);
     const element = listed && whole !== undefined ? queries.typeArguments(whole)[0] : whole;
+    const parts = isSpreadElement(one.value.parent) ? queries.typeArguments(type) : [type];
     if (element !== undefined) {
-      add("erased", types.relate(type, element), "", one);
+      for (const part of parts) {
+        add("erased", types.relate(part, element), "", one);
+      }
     }
   });
   /** What the functions of a type answer, and what their promises and generators hold. */
@@ -1424,6 +1448,9 @@ function closure(start: Iterable<Name>, next: (name: Name) => Iterable<Name>): R
   return found;
 }
 
+/** How many places may use one method before others used by the same places are recorded by it. */
+const MANY = 64;
+
 /** The uses of the conversion methods of one project's declarations. */
 function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
   const { project, held, targetRoot } = input;
@@ -1540,6 +1567,7 @@ function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
     read.set(symbol, uses);
     return uses;
   };
+  const alike = new Map<string, string>();
   const used = methods.flatMap((symbol): readonly Evidence[] => {
     // What uses the method a class overrides uses the class's own by the override.
     const above = symbol.static
@@ -1548,17 +1576,18 @@ function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
           const one = declaring.get(`${id} ${called(symbol)}`);
           return one === undefined || one === symbol ? [] : [usesOf(one)];
         });
-    return [...usesOf(symbol)].flatMap(([key, { detail, at, within: whileLive }]) =>
-      above.some((one) => one.has(key))
-        ? []
-        : [
-            {
-              id: symbol.id,
-              detail,
-              site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
-              whileLive,
-            },
-          ],
+    const uses = [...usesOf(symbol)].filter(([key]) => !above.some((one) => one.has(key)));
+    // Many methods that very many places use alike are recorded by the first of them.
+    const all = uses.length > MANY ? uses.map(([key]) => key).join("\n") : "";
+    const first = alike.get(all);
+    alike.set(all, first ?? symbol.id);
+    return (all !== "" && first !== undefined ? uses.slice(0, 1) : uses).map(
+      ([, { detail, at, within: whileLive }]) => ({
+        id: symbol.id,
+        detail,
+        site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
+        whileLive: all === "" ? whileLive : (first ?? whileLive),
+      }),
     );
   });
   const live = new Set(used.map((one) => one.id));
