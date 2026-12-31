@@ -124,11 +124,13 @@ function actsByInclusion(file: SourceFile): boolean {
 
 /**
  * The paths below the target root of one project's own files the program holds by
- * inclusion, in the order the program holds them, each once.
+ * inclusion, in the order the program holds them, each once. A file its generator left empty
+ * is one: it holds nothing its class could retain it by.
  */
 export function heldByInclusion<Brand>(
   project: ProjectView<Brand>,
   targetRoot: string,
+  generated: Pick<ReadonlyMap<string, unknown>, "has"> = new Map(),
 ): readonly string[] {
   const held = new Set<string>();
   const add = (fileName: string): void => {
@@ -138,7 +140,10 @@ export function heldByInclusion<Brand>(
     }
   };
   for (const file of project.ownSourceFiles()) {
-    if (actsByInclusion(file)) {
+    const empty =
+      file.statements.length === 0 &&
+      generated.has(relativePath(targetRoot, file.fileName) ?? file.fileName);
+    if (empty || actsByInclusion(file)) {
       add(file.fileName);
     }
     for (const reference of file.referencedFiles) {

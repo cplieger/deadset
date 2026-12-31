@@ -807,7 +807,7 @@ export function readEmitterRun(
         accessors: accessorsOf(project, read.held),
         needs: needsOf(engine, host, targetRoot, project, read.held, read.sources),
         implementations: implementations(project, read.held),
-        heldByInclusion: heldByInclusion(project, targetRoot),
+        heldByInclusion: heldByInclusion(project, targetRoot, read.generated),
         generated: read.generated,
         inOperands: inOperandNames(project, targetRoot, testFiles),
         directives: inlineDirectives(project, read.held, targetRoot, parts.imports).filter(

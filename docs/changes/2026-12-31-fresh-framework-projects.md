@@ -4,7 +4,7 @@ A project that a generator such as `create-next-app` or `create-nuxt` has just w
 
 ## What is different
 
-**Code**
+### Code
 
 - An interface in `declare module "a-package" { ... }` is in use when it extends an interface of the package. `Register` of TanStack Router and `Future` of Remix are examples.
 - A component is in use when the markup of another component names it and a generated `components.d.ts` lists it, as Nuxt and `unplugin-vue-components` write one. The same is true of a function that only markup calls and that such a file declares as a global.
@@ -12,7 +12,7 @@ A project that a generator such as `create-next-app` or `create-nuxt` has just w
 - A generated file that declares nothing is no finding.
 - A file is a `possible` finding when a shell script, a task runner's file, a `Dockerfile` or a page such as the README has a line that runs it, such as `node scripts/build.ts`.
 
-**Packages**
+### Packages
 
 - A stylesheet uses the package it names in `@import`, `@use`, `@forward`, `@plugin` or `@reference`. The style block of a component and the scripts of an HTML file count too.
 - A path that starts with `node_modules/` in a `tsconfig.json`, a stylesheet or an HTML file uses the package.

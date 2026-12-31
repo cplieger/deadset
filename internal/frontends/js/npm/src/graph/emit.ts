@@ -949,15 +949,8 @@ export function graphTransfer(
     addRoot(at, "caller", ["reached"], artifacts.reasons.get(at) ?? "");
   }
   // A file a program holds by inclusion acts on every file of the program with no import
-  // naming it, so it is evaluated (DS1602); its declarations are judged as any others. A
-  // generated file that holds no declaration, which its class would retain, is evaluated too.
-  const generated =
-    input.config.analysis.generated_files === "include" ? undefined : input.files.generated;
-  const holding = new Set(
-    graph.symbols.filter((one) => one.kind !== "file").map((one) => one.position.path),
-  );
-  const empty = [...(generated?.keys() ?? [])].filter((path) => !holding.has(path));
-  for (const path of new Set([...input.files.heldByInclusion, ...empty])) {
+  // naming it, so it is evaluated (DS1602); its declarations are judged as any others.
+  for (const path of input.files.heldByInclusion) {
     const at = fileAt.get(path);
     if (at !== undefined) {
       addRoot(at, "caller", ["evaluated"], "held-by-inclusion");

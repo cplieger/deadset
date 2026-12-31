@@ -92,9 +92,9 @@ interface OutsideMerges {
   readonly interfaces: ReadonlySet<string>;
   /**
    * Each such interface with every interface, namespace and block between it and the global
-   * scope or the module: the outside declaration names it wherever a value is typed by it. Where every
-   * outside declaration is a package's, not the compiler's library, and declares no member,
-   * each member it declares as well: such an interface is a slot the package reads by type,
+   * scope or the module: the outside declaration names it wherever a value is typed by it. Where such
+   * an interface is global and every outside declaration is a package's, not the compiler's
+   * library, and declares no member, each member it declares as well: such an interface is a slot the package reads by type,
    * as `keyof` does, in declarations the analysis does not walk.
    */
   readonly kept: readonly string[];
@@ -154,9 +154,10 @@ export function mergedOutsideInterfaces<Brand>(
       return;
     }
     interfaces.add(id);
-    const members = outside.every(empty)
-      ? held.symbols.filter((one) => one.parent === id).map((one) => one.id)
-      : [];
+    const members =
+      holders?.(id).global === true && outside.every(empty)
+        ? held.symbols.filter((one) => one.parent === id).map((one) => one.id)
+        : [];
     for (const one of [id, ...(holders?.(id).ids ?? []), ...members]) {
       kept.add(one);
     }
