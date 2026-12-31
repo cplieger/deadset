@@ -190,6 +190,23 @@ describe("dependenciesOf", () => {
     ]);
   });
 
+  it("needs a dependency an HTML file loads by a path or by an import of an inline script, and none its text only names", () => {
+    const host: Host = {
+      ...hostWith({
+        "/repo/package.json":
+          '{ "devDependencies": { "by-path": "1", "by-import": "1", "by-class": "1", "by-word": "1" } }',
+        "/repo/page.html":
+          '<script src="../node_modules/by-path/dist.js"></script><script type="module">import { one } from "by-import/one.js";</script><p class="by-class">by-word</p>',
+      }),
+      readDirectory: (path) => (path === "/repo" ? [{ name: "page.html", directory: false }] : []),
+    };
+
+    expect(used(dependenciesOf(host, "/repo", readWorkflows(host, "/repo"), []))).toEqual([
+      "package.json by-import",
+      "package.json by-path",
+    ]);
+  });
+
   it("uses each declared peer of a needed or run dependency, optional or not, through the peers of that peer, and no peer only unneeded dependencies name", () => {
     const host = hostWith({
       "/repo/package.json": JSON.stringify({

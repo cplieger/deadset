@@ -39,6 +39,7 @@ import {
   type OutsideModule,
   type ParseFile,
 } from "./entries/configuration-files.ts";
+import { filesBelow } from "./fs/tree.ts";
 import type { Host } from "./host.ts";
 import { declarationBindings } from "./import-bindings.ts";
 import { nodeKey, type Inventory } from "./inventory.ts";
@@ -233,18 +234,21 @@ function typePackages(name: string, programPackages: ReadonlySet<string>): reado
   return [typed, named];
 }
 
+/** The text of one file, or none where it cannot be read. */
+function textOf(host: Host, path: string): string {
+  try {
+    return host.readFile(path);
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The strings the `extends` member of one compiler configuration file holds, read as the
  * compiler reads the file, comments and trailing commas allowed; none where it cannot be read.
  */
 function extendsOf(host: Host, path: string, parse: ParseFile): readonly string[] {
-  let text: string;
-  try {
-    text = host.readFile(path);
-  } catch {
-    return [];
-  }
-  const [statement] = parse(path, text).statements;
+  const [statement] = parse(path, textOf(host, path)).statements;
   const document =
     statement !== undefined && isExpressionStatement(statement) ? statement.expression : undefined;
   const object = objectLiteralOf(document);
@@ -264,8 +268,9 @@ function extendsOf(host: Host, path: string, parse: ParseFile): readonly string[
 
 /**
  * The packages the compiler configuration of one project names: its type packages,
- * its JSX import source, the helper library it imports, its plugins, and every
- * package a configuration file it extends through is read from.
+ * its JSX import source, the helper library it imports, its plugins, every package a
+ * configuration file it extends through is read from, and every one such a file names a
+ * path into.
  */
 function configurationPackages(
   host: Host,
@@ -309,6 +314,7 @@ function configurationPackages(
       continue;
     }
     seen.add(file);
+    namesIn(textOf(host, file)).loaded.forEach(add);
     for (const entry of extendsOf(host, file, parse)) {
       if (cannotStartPackageName(entry)) {
         const local = resolvePath(dirnamePath(file), entry);
@@ -414,7 +420,8 @@ export function projectNeeds<Brand>(
   const quoted = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {
     const declared = new Set(declaredFrom(dirnamePath(file.fileName)));
-    quoted.set(file.fileName, new Set(quotedNames(file.text).filter((one) => declared.has(one))));
+    const names = Object.values(namesIn(file.text)).flat();
+    quoted.set(file.fileName, new Set(names.filter((one) => declared.has(one))));
     const inFile = (owners: readonly string[], named: Iterable<string>): void => {
       use(owners, named, file.fileName);
     };
@@ -490,18 +497,29 @@ function typeAliasesFrom(
   });
 }
 
+/** A package's name as a specifier or a path writes it. */
+const PACKAGE_NAME = String.raw`(?:@[\w.~-]+\/)?[\w.~-]+`;
+
+/** A package a text loads, by an import or a path into the installed package, or quotes. */
+const NAMED_PACKAGE = new RegExp(
+  String.raw`(?:(?:\b(?:from|import|require)\s*\(?\s*\\?["'\x60]|\bnode_modules\/)(?<loaded>${PACKAGE_NAME})|["'\x60](?!node_modules\/)(?<quoted>${PACKAGE_NAME}))(?=["'\x60/\\])`,
+  "gu",
+);
+
 /**
- * Each package name a text holds in quotation marks, alone or before a path below the package:
- * text that is evaluated or written into a file, and a load by a name the code computes, need
- * the package though no import names it. A name that is a plain word, as `ws` is, counts only
- * where the text imports it.
+ * The package names one text holds: those it loads and those it quotes otherwise. Text that is
+ * evaluated or written into a file, and a load by a name the code computes, need a package
+ * though no import names it, but a quoted plain word, as `ws` is, is no such name.
  */
-function quotedNames(text: string): readonly string[] {
-  const quoted =
-    /(\b(?:from|import|require)\s*\(?\s*\\?)?["'`]((?:@[\w.~-]+\/)?[\w.~-]+)(?=["'`/\\])/gu;
-  return [...text.matchAll(quoted)].flatMap(([, imports, name]) =>
-    name !== undefined && (imports !== undefined || /[@/-]/u.test(name)) ? [name] : [],
-  );
+function namesIn(text: string): {
+  readonly loaded: readonly string[];
+  readonly quoted: readonly string[];
+} {
+  const groups = [...text.matchAll(NAMED_PACKAGE)].map(({ groups }) => groups);
+  return {
+    loaded: groups.flatMap((group) => group?.["loaded"] ?? []),
+    quoted: groups.flatMap((group) => group?.["quoted"] ?? []).filter((one) => /[@/-]/u.test(one)),
+  };
 }
 
 /**
@@ -1228,6 +1246,14 @@ export function dependenciesOf(
             holders.set(key, held);
           }
         }
+      }
+    }
+  }
+  for (const below of filesBelow(host, root, (name) => name.endsWith(".html"))) {
+    for (const one of namesIn(textOf(host, joinPath(root, below))).loaded) {
+      for (const dependency of nearestDeclaring(byName.get(one) ?? [], below)) {
+        needed.add(declarationKey(dependency));
+        live.add(declarationKey(dependency));
       }
     }
   }
