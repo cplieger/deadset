@@ -1,0 +1,24 @@
+{
+  "symbols": {
+    "Circle.render": {
+      "file": "target/main.ts",
+      "line": 3
+    },
+    "Circle.area": {
+      "file": "target/main.ts",
+      "line": 7
+    },
+    "Square.render": {
+      "file": "target/main.ts",
+      "line": 16
+    },
+    "Factory.make": {
+      "file": "target/main.ts",
+      "line": 23
+    },
+    "Factory.spare": {
+      "file": "target/main.ts",
+      "line": 27
+    }
+  }
+}

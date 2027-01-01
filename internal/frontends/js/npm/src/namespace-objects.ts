@@ -106,7 +106,7 @@ function isLiteralText(node: Node): boolean {
 }
 
 /** The outermost expression one node is, through the parentheses written around it. */
-function parenthesized(node: Node): Node {
+export function parenthesized(node: Node): Node {
   let at = node;
   while (isParenthesizedExpression(at.parent)) {
     at = at.parent;

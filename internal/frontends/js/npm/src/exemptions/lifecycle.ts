@@ -60,7 +60,8 @@ export interface Evidence {
   readonly implementing?: Implementing;
   /**
    * Present where the record holds nothing live, but says that a value of the declaration's
-   * type goes where nobody can tell who converts it, which caps a finding about it.
+   * type goes where nobody can tell who converts it or calls it by name, which caps a
+   * finding about it.
    */
   readonly erased?: true;
   /**
@@ -89,6 +90,8 @@ export interface DetectorInput<Brand> {
   readonly ts: ResolvedConfig["ts"];
   /** The absolute path of each declared consumer, whose modules are part of the analysis. */
   readonly consumers: readonly string[];
+  /** The names read of a value whose type has no member of the name, as of one typed `any`. */
+  readonly spoken: ReadonlySet<string>;
   /** The declarations code outside the analysis is given: what an entry exports, what a library publishes. */
   readonly roots: ReadonlySet<string>;
   /** The project's generated files, by path below the target root, each with what decided it. */
@@ -145,6 +148,9 @@ export function detect<Brand>(
   });
 }
 
+/** How many of the uncalled methods one record implements are named as what keeps its declaration. */
+const NAMED = 64;
+
 /** One project's records, and what decides which of them hold. */
 interface ProjectRecords {
   readonly records: readonly Exemption[];
@@ -174,27 +180,31 @@ interface Settled {
 }
 
 /**
- * Every project's records settled against the run, in two steps. A record whose member implements only interface methods nothing calls is dropped,
- * unless every implementation of such a method is empty. Under a production mode a
+ * Every project's records settled against the run, in two steps. A record whose member
+ * implements only methods nothing calls, an interface's or a class's, is dropped, unless
+ * every implementation of such a method of an interface is empty. Under a production mode a
  * record whose evidence a test file writes holds nothing, and is a test reference to its
  * declaration, as a reference the test file wrote would be: one from each test-support file
  * and one from the first other test file, since a runner runs all of those alike.
  */
 export function settle(projects: readonly ProjectRecords[], run: Settling): readonly Settled[] {
-  const methods = new Set(
-    projects.flatMap((one) =>
-      one.held.symbols.filter((symbol) => symbol.kind === "interface-method").map((one) => one.id),
-    ),
+  const kindOf = new Map(
+    projects.flatMap((one) => one.held.symbols.map(({ id, kind }) => [id, kind] as const)),
   );
   const called = new Set(run.references.map((reference) => reference.to));
   const bodies = new Map<string, boolean>();
   for (const record of projects.flatMap((one) => one.records)) {
-    for (const method of record.implementing?.methods ?? []) {
+    for (const method of record.erased === true ? [] : (record.implementing?.methods ?? [])) {
       bodies.set(method, (bodies.get(method) ?? true) && record.implementing?.empty === true);
     }
   }
-  const uncalled = (method: string): boolean =>
-    methods.has(method) && !called.has(method) && bodies.get(method) !== true;
+  const uncalled = (method: string): boolean => {
+    const kind = kindOf.get(method);
+    return (
+      !called.has(method) &&
+      (kind === "method" || (kind === "interface-method" && bodies.get(method) !== true))
+    );
+  };
   return projects.map((project) => {
     const files = new Map(
       project.held.symbols
@@ -218,8 +228,13 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
     for (const record of project.records) {
       const implemented = record.implementing?.methods ?? [];
       if (implemented.length > 0 && implemented.every(uncalled)) {
+        // What else calls a class's own method, as a framework does, calls it on that class alone.
+        const named =
+          record.erased === true
+            ? []
+            : implemented.filter((method) => kindOf.get(method) !== "method").slice(0, NAMED);
         references.push(
-          ...implemented.map((method): Reference => ({
+          ...named.map((method): Reference => ({
             from: method,
             to: record.id,
             position: record.site,
@@ -228,6 +243,10 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
             test: false,
           })),
         );
+        continue;
+      }
+      if (record.erased === true) {
+        kept.push(record);
         continue;
       }
       const { production, tests } = placesOf(record);

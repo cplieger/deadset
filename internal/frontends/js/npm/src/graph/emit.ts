@@ -16,7 +16,7 @@ import { neverBuilt } from "../findings/non-code-artifacts.ts";
 import { evidenceRows, subjectsOf, writeShaped } from "../findings/subjects.ts";
 import { positionKey, type Position } from "../position.ts";
 import { renderRef } from "../ref.ts";
-import { entersByExports, PUBLISHING, runnerCalls, type RootKind } from "../roots/root-set.ts";
+import { runnerCalls, runOnly } from "../roots/root-set.ts";
 import { insideSkipped } from "../type-errors.ts";
 import { isPartKind, type SuppressionRecord } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
@@ -608,15 +608,6 @@ function moduleOf(ref: string | undefined): string {
       ?.split("/") ?? [];
   const first = segments[0] ?? "";
   return first.startsWith("@") ? `${first}/${segments[1] ?? ""}` : first;
-}
-
-/**
- * Whether a root kind holds its declaration without code the analysis does not see naming
- * it: one that runs its file, and the reach of an entry file's exported types, which the
- * code loading the entry may name only through that export.
- */
-function runOnly(kind: RootKind): boolean {
-  return !entersByExports(kind) && !PUBLISHING.has(kind) && kind !== "test-reach";
 }
 
 function sortKeyed<T>(records: Map<string, T>): T[] {

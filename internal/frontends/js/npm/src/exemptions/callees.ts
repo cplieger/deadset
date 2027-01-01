@@ -295,10 +295,14 @@ export interface Callees {
   serializer(node: CallExpression | NewExpression): string | undefined;
   /** Whether a call or a `new` expression runs code outside the analysis. */
   outside(node: CallExpression | NewExpression): boolean;
+  /** Whether that code is a library's, not the language's own. */
+  library(node: CallExpression | NewExpression): boolean;
   /** The function a call runs, as a record names it. */
   name(node: CallExpression | NewExpression): string;
-  /** The generic signature a call or a `new` expression instantiates, where it is one. */
-  generic(node: CallExpression | NewExpression): Signature | undefined;
+  /** Each type parameter of the generic a call or a `new` expression runs, beside what it is given. */
+  given(
+    node: CallExpression | NewExpression,
+  ): readonly (readonly [parameter: Type, argument: Type])[];
   /** The value a call through `call`, `apply` or `bind` gives the function as `this`. */
   receiver(call: CallExpression): Expression | undefined;
   /** Each value a call or a `new` expression hands on; none where the checker resolves no signature. */
@@ -424,6 +428,18 @@ export function calleesOf<Brand>(
                 ];
           });
         });
+  const outside = (node: CallExpression | NewExpression): boolean => {
+    if (isCallExpression(node)) {
+      const target = calleeOf(node);
+      return target !== undefined && isOutside(target, calledDeclarations(node, target));
+    }
+    const name = nameOf(node.expression);
+    let [symbol] = name === undefined ? [] : project.symbolsAt([project.handle(name)]);
+    if (symbol !== undefined && (symbol.flags & SymbolFlags.Alias) !== 0) {
+      symbol = queries.aliased(symbol);
+    }
+    return symbol !== undefined && isOutside(symbol, canonicalDeclarations(symbol));
+  };
   return {
     serializer: (node) => {
       const target = isCallExpression(node) ? calleeOf(node) : undefined;
@@ -431,17 +447,15 @@ export function calleesOf<Brand>(
         target === undefined ? undefined : serializers.find((one) => names(one, target, chains));
       return entry === undefined ? undefined : spelledEntry(entry.entry, held);
     },
-    outside: (node) => {
-      if (isCallExpression(node)) {
-        const target = calleeOf(node);
-        return target !== undefined && isOutside(target, calledDeclarations(node, target));
-      }
-      const name = nameOf(node.expression);
-      let [symbol] = name === undefined ? [] : project.symbolsAt([project.handle(name)]);
-      if (symbol !== undefined && (symbol.flags & SymbolFlags.Alias) !== 0) {
-        symbol = queries.aliased(symbol);
-      }
-      return symbol !== undefined && isOutside(symbol, canonicalDeclarations(symbol));
+    outside,
+    library: (node) => {
+      const [one] = isCallExpression(node) ? bindings.of(node) : (constructions.get(node) ?? []);
+      const path = one?.signature.declaration?.path;
+      return (
+        path !== undefined &&
+        project.program.getSourceFileMetadata(path)?.isDefaultLibrary !== true &&
+        outside(node)
+      );
     },
     name: (node) => {
       const target = isCallExpression(node) ? calleeOf(node) : undefined;
@@ -453,9 +467,20 @@ export function calleesOf<Brand>(
           .replace(/\s+/gu, "")
       );
     },
-    generic: (node) => {
+    given: (node) => {
       const [one] = isCallExpression(node) ? bindings.of(node) : (constructions.get(node) ?? []);
-      return (one?.declared?.typeParameters ?? []).length > 0 ? one?.declared : undefined;
+      const typed = one?.declared?.typeParameters ?? [];
+      if (one?.declared === undefined || typed.length === 0) {
+        return [];
+      }
+      const given = queries.argumentsOf(one.signature);
+      return queries
+        .signaturePartsOf(one.declared)
+        .filter((part) => typed.includes(part.id))
+        .flatMap((parameter, at) => {
+          const argument = given[at];
+          return argument === undefined ? [] : [[parameter, argument] as const];
+        });
     },
     receiver: (call) => {
       const through = invocation(call);

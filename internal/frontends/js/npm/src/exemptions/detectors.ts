@@ -39,6 +39,7 @@ interface DetectedProject<Brand> {
   readonly project: ProjectView<Brand>;
   readonly held: Inventory;
   readonly references: readonly Reference[];
+  readonly spoken: ReadonlySet<string>;
   readonly roots: ReadonlySet<string>;
   /** The project's generated files, by path below the target root, each with what decided it. */
   readonly generated: ReadonlyMap<string, GeneratedFact>;
@@ -65,12 +66,13 @@ export function detection(
   // The open retention asks the checker nothing, so it stands outside the failure scope a
   // detector's walk has: it holds wherever its class runs, whether or not the walk finishes.
   const open = detectors.has("serialization-contract") && !disabled.has("serialization-contract");
-  return ({ project, held, references, roots, generated }) => [
+  return ({ project, held, references, spoken, roots, generated }) => [
     ...detect(
       {
         project,
         held,
         references,
+        spoken,
         roots,
         targetRoot,
         templates,

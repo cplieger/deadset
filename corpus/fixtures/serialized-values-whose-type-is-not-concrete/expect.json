@@ -48,6 +48,7 @@
       "symbol": "Boxed.id",
       "report": "none",
       "retained_by": [
+        "interface-satisfaction",
         "serialization-contract"
       ]
     },

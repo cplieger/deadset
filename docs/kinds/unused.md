@@ -54,7 +54,7 @@ What lowers its confidence:
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
-- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them.
+- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them, or a member of a class with such values whose name the program reads of a value it knows no such member of.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1002 unused-unexported
@@ -96,7 +96,7 @@ What lowers its confidence:
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
-- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them.
+- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them, or a member of a class with such values whose name the program reads of a value it knows no such member of.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1003 unused-member
@@ -141,7 +141,7 @@ What lowers its confidence:
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
-- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them.
+- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them, or a member of a class with such values whose name the program reads of a value it knows no such member of.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1004 unused-import
@@ -222,7 +222,7 @@ What lowers its confidence:
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
-- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them.
+- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them, or a member of a class with such values whose name the program reads of a value it knows no such member of.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.
 
 ## DS1006 unused-type-parameter
@@ -261,5 +261,5 @@ What lowers its confidence:
 - `probable` ([`confidence.25`](../../contract/grammar/analysis/confidence.md)): A TypeScript declaration found dead under reachability alone, or a file only dead code imports, while ts.roots_complete is not true.
 - `probable` ([`confidence.26`](../../contract/grammar/analysis/confidence.md)): A finding the roots cap applies to, in a configuration that compiles a load by a computed path.
 - `possible` ([`confidence.39`](../../contract/grammar/analysis/confidence.md)): A declaration on the line an @ts-expect-error comment covers, whose deletion deletes a check of the types.
-- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them.
+- `possible` ([`confidence.40`](../../contract/grammar/analysis/confidence.md)): A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them, or a member of a class with such values whose name the program reads of a value it knows no such member of.
 - A finding about a member of a dead component carries no higher confidence than the component's root members.

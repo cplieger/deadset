@@ -5,6 +5,7 @@
  */
 
 import {
+  isElementAccessExpression,
   isExportDeclaration,
   isIdentifier,
   isImportDeclaration,
@@ -12,8 +13,9 @@ import {
   type Node,
   type ObjectBindingPattern,
   type SourceFile,
+  isPropertyAccessExpression,
 } from "@typescript/native/ast";
-import { SymbolFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
+import { SymbolFlags, TypeFlags, type Symbol as TSSymbol } from "@typescript/native/sync";
 import type { AliasChains, ChainTarget } from "../alias-chain.ts";
 import { amdPath, amdPlatform } from "../amd.ts";
 import { BY_NAME, nameText, type destructuring } from "../destructuring.ts";
@@ -36,6 +38,7 @@ import {
   judged,
   judgedProperty,
   NONE,
+  parenthesized,
   PASSES,
   valueAt,
   type Judgement,
@@ -60,6 +63,22 @@ import { computedKeyNames, keyedUses } from "../symbol-keys.ts";
 import type { PropertyTables } from "../query.ts";
 import { storedValue, type Sink, type Target } from "./sink.ts";
 import { canonicalDeclarations } from "../canonical-order.ts";
+
+/** Records a name no symbol answers, where the value it is read of has no type that tells it. */
+function speak<Brand>(pass: Pass<Brand>, name: Node): void {
+  const { parent } = parenthesized(name);
+  const object =
+    isPropertyAccessExpression(parent) || isElementAccessExpression(parent)
+      ? parent.expression
+      : undefined;
+  if (object === undefined || object === name) {
+    return;
+  }
+  const flags = pass.project.queries.typeAt(object)?.flags ?? TypeFlags.Any;
+  if ((flags & (TypeFlags.Any | TypeFlags.Unknown)) !== 0) {
+    pass.spoken.add(nameText(name) ?? "");
+  }
+}
 
 /** One walked file of the side, its sites, and what the pass read of it before the batch. */
 interface WalkedFile extends FileSites {
@@ -96,6 +115,8 @@ export interface Pass<Brand> {
   readonly possiblyLoaded: Set<string>;
   /** The files a path of a file's own directory names, whose exports some loader may read. */
   readonly addressed: Set<string>;
+  /** The names read of a value whose type tells no member, as of one typed `any`. */
+  readonly spoken: Set<string>;
   /** The target's root, which a file of another program is named below. */
   readonly targetRoot: string;
   readonly declaredIn: (moduleId: string) => readonly InventorySymbol[];
@@ -723,6 +744,7 @@ const patterns: ReferenceSource = {
     destructured.resolve(reads).forEach((symbol, index) => {
       const read = reads[index];
       if (symbol === undefined || read === undefined) {
+        pass.spoken.add(read?.name ?? "");
         return;
       }
       if (symbol === BY_NAME) {
@@ -798,10 +820,14 @@ const names: ReferenceSource = {
       const through = site.through === undefined ? undefined : answered.get(site.through);
       const receiver = through === undefined ? undefined : chains.namespaceOf(through);
       if (site.through !== undefined && receiver === undefined) {
+        if (answered.get(site.node) === undefined) {
+          speak(pass, site.node);
+        }
         continue;
       }
       const symbol = symbolFor(pass, site, answered);
       if (symbol === undefined) {
+        speak(pass, site.node);
         if (receiver !== undefined) {
           wholeUses.push({ namespace: receiver, at: site.node, from: site.from });
         }
@@ -873,7 +899,13 @@ function symbolFor<Brand>(
   if (site.shorthand !== undefined) {
     return shorthandValue(site.shorthand);
   }
-  return answered.get(site.node) ?? project.resolvedSymbolAt(project.handle(site.node));
+  const { parent } = site.node;
+  const found = answered.get(site.node);
+  // The name of a member is no name in scope: one the checker finds none for is a member of
+  // a value whose type is lost.
+  return found !== undefined || (isPropertyAccessExpression(parent) && parent.name === site.node)
+    ? found
+    : project.resolvedSymbolAt(project.handle(site.node));
 }
 
 /** Every per-file source, in the order the pass asks their nodes. */
