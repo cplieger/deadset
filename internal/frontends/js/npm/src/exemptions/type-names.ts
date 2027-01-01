@@ -75,10 +75,8 @@ export interface Naming {
   relate(source: Type, target: Type, at: Node): ReadonlySet<Name>;
   /** The comparisons a value of each class of the program is met in, by the class. */
   readonly given: ReadonlyMap<Name, readonly Pair[]>;
-  /** The shapes of the places that take values under each name. */
+  /** The types of the places that take values under each name, a generic as it is declared. */
   readonly under: ReadonlyMap<Name, ReadonlySet<Type>>;
-  /** The one type that stands for every type with the members of an object type. */
-  shape(type: Type): Type;
   /** The types of the places that take a value whose own type says nothing. */
   readonly regained: ReadonlyMap<number, Type>;
   /** The types that stand for a type parameter: those given where it is asked for. */
@@ -116,7 +114,6 @@ export function naming<Brand>(
   const pairs = new Map<string, Pair>();
   const ofClass = new Map<Name, Pair[]>();
   const under = new Map<Name, Set<Type>>();
-  const shapes = new Map<number, Type>();
   const regained = new Map<number, Type>();
   const standing = new Map<Name, Map<number, Type>>();
   const spellings = new Map<number, Spelled>();
@@ -185,19 +182,6 @@ export function naming<Brand>(
     chains.declarationsOf(symbol).length > 0 ||
     !symbol.declarations.some(({ path }) => own.has(path));
   const isList = (type: Type): boolean => type.isTupleType() || queries.isArray(type);
-
-  // The types made of one declaration have its members, whatever they are given for its type
-  // parameters. The members of a mapped type are those of what it is given.
-  const shape = (type: Type): Type => {
-    const symbol = queries.symbolOfType(type);
-    const mapped = type.isObjectType() && (type.objectFlags & ObjectFlags.Mapped) !== 0;
-    if (symbol === undefined || mapped) {
-      return type;
-    }
-    const known = shapes.get(symbol.id) ?? type;
-    shapes.set(symbol.id, known);
-    return known;
-  };
 
   /** The names a type's own symbol gives it, and the types it is spelled from besides, read once. */
   const spelled = (type: Type): Spelled => {
@@ -455,7 +439,7 @@ export function naming<Brand>(
     }
     if (target.isObjectType() && !isList(target)) {
       for (const name of spelled(target).own) {
-        under.set(name, (under.get(name) ?? new Set<Type>()).add(shape(target)));
+        under.set(name, (under.get(name) ?? new Set<Type>()).add(queries.targetOf(target)));
       }
     }
     if (holds.size > is.size) {
@@ -581,7 +565,6 @@ export function naming<Brand>(
     erases,
     given: ofClass,
     under,
-    shape,
     regained,
     standing: (parameter) => standing.get(parameterName(parameter))?.values() ?? [],
     handing,

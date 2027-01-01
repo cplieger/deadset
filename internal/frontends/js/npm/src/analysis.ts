@@ -144,7 +144,7 @@ interface ProjectsRead<Answer> {
 /**
  * Reads every project the load phase analyzes through `stage`, which enumerates and roots one
  * if it reads it, and each declared consumer's project for its references to the target,
- * in the same snapshot. A type error in an own file skips the unit holding it.
+ * one after the other. A type error in an own file skips the unit holding it.
  */
 function readProjects<Answer>(
   engine: Engine,
@@ -195,50 +195,56 @@ function readProjects<Answer>(
         conventions,
         workflows,
       });
-    const answers = classified.analyzed.map(({ plan: planned, project, skips, referenceOnly }) => {
-      const read = (): ProjectRead => {
-        const held = inventory(project, host, targetRoot);
-        const own = sourceFilesOf(project, targetRoot);
-        const sources = sourcesOf(own);
-        const rooted = rootSet(project, held, targetRoot, { ...options, sources, skips });
-        const generated = generatedFilesOf(own, sources.generated);
-        return {
-          configuration: planned.id,
-          configFile: project.configFile,
-          held,
-          rooted,
-          typeErrorSkips: skips.map((one) => one.record),
-          skipped: skippedUnits(skips, absoluteRoot),
-          referenceOnly: project
-            .ownSourceFiles()
-            .filter((file) => referenceOnly(file.fileName))
-            .flatMap((file) => relativePath(absoluteRoot, file.fileName) ?? []),
-          generated,
-          sources,
+    const answers = classified.analyzed.map(({ plan: planned, within, skips, referenceOnly }) =>
+      within((project) => {
+        const read = (): ProjectRead => {
+          const held = inventory(project, host, targetRoot);
+          const own = sourceFilesOf(project, targetRoot);
+          const sources = sourcesOf(own);
+          const rooted = rootSet(project, held, targetRoot, { ...options, sources, skips });
+          const generated = generatedFilesOf(own, sources.generated);
+          return {
+            configuration: planned.id,
+            configFile: project.configFile,
+            held,
+            rooted,
+            typeErrorSkips: skips.map((one) => one.record),
+            skipped: skippedUnits(skips, absoluteRoot),
+            referenceOnly: project
+              .ownSourceFiles()
+              .filter((file) => referenceOnly(file.fileName))
+              .flatMap((file) => relativePath(absoluteRoot, file.fileName) ?? []),
+            generated,
+            sources,
+            formedForNode: formedForNode(planned),
+          };
+        };
+        for (const file of project.ownSourceFiles()) {
+          heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
+        }
+        return stage(project, { configuration: planned.id, read });
+      }),
+    );
+    const judged = new Set(heldFiles);
+    const unjudged = classified.unjudged.map(({ plan: planned, within }) =>
+      within((project) => {
+        for (const file of project.ownSourceFiles()) {
+          heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
+        }
+        const read = {
+          held: inventory(project, host, targetRoot),
+          sources: sourcesOf(sourceFilesOf(project, targetRoot)),
           formedForNode: formedForNode(planned),
         };
-      };
-      for (const file of project.ownSourceFiles()) {
-        heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
-      }
-      return stage(project, { configuration: planned.id, read });
-    });
-    const judged = new Set(heldFiles);
-    const unjudged = classified.unjudged.map(({ plan: planned, project }) => {
-      for (const file of project.ownSourceFiles()) {
-        heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
-      }
-      const read = {
-        held: inventory(project, host, targetRoot),
-        sources: sourcesOf(sourceFilesOf(project, targetRoot)),
-        formedForNode: formedForNode(planned),
-      };
-      return uses(project, read, (path) => judged.has(path));
-    });
+        return uses(project, read, (path) => judged.has(path));
+      }),
+    );
     const consumed = new Map<string, Reference>();
-    for (const { project, consumer } of classified.consumed) {
+    for (const { within, consumer } of classified.consumed) {
       const side = { id: consumer.id, root: consumer.path };
-      const read = consumerReferences(project, host, targetRoot, side, config, parse);
+      const read = within((project) =>
+        consumerReferences(project, host, targetRoot, side, config, parse),
+      );
       for (const reference of read.references) {
         consumed.set(referenceKey(reference), reference);
       }

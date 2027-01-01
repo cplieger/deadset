@@ -20,6 +20,7 @@ const NEVER: Readonly<Record<string, readonly string[]>> = {
     "User03.rename",
   ],
   "plain-javascript": ["Metrics01.teardown"],
+  "stubs-guards-and-generics": ["Both07.[Symbol.asyncDispose]", "Fake01.spare", "Impl02.spare"],
   "texts-and-tables": ["C01.unused"],
 };
 

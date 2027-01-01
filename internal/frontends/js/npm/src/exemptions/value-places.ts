@@ -72,6 +72,7 @@ import {
 } from "@typescript/native/ast";
 import {
   SignatureKind,
+  SymbolFlags,
   TypeFlags,
   type Signature,
   type Symbol as TSSymbol,
@@ -194,7 +195,7 @@ interface Places {
   /** The objects a name put together picks a member of, each beside the access. */
   readonly picked: readonly Placed[];
   /** The values the language calls a method of by itself. */
-  readonly called: readonly (Placed & { readonly methods: readonly string[] })[];
+  readonly called: readonly (Placed<Node> & { readonly methods: readonly string[] })[];
   /** The methods that answer an iterator, whose own methods the language calls. */
   readonly iterating: readonly Placed<Node>[];
   /** The places that take any value and say nothing of it. */
@@ -362,8 +363,8 @@ function isAsync(fn: FunctionLikeDeclaration | undefined): boolean {
 /** The values a node makes the language call a method of, each with the names it calls. */
 function languageCalls(
   node: Node,
-): readonly { readonly value: Expression; readonly methods: readonly string[] }[] {
-  const calls = (value: Expression | undefined, ...methods: readonly string[]) =>
+): readonly { readonly value: Node; readonly methods: readonly string[] }[] {
+  const calls = (value: Node | undefined, ...methods: readonly string[]) =>
     value === undefined ? [] : [{ value, methods }];
   if (isYieldExpression(node)) {
     return node.asteriskToken === undefined
@@ -379,14 +380,18 @@ function languageCalls(
   if (isAwaitExpression(node)) {
     return calls(node.expression, "then");
   }
-  if (isVariableDeclaration(node)) {
-    const flags = node.parent.flags;
-    return [
-      ...(isArrayBindingPattern(node.name) ? calls(node.initializer, ITERATOR) : []),
-      ...((flags & NodeFlags.Using) === 0
-        ? []
-        : calls(node.initializer, "[Symbol.dispose]", "[Symbol.asyncDispose]")),
-    ];
+  if (isArrayBindingPattern(node)) {
+    return calls(node, ITERATOR);
+  }
+  if (isVariableDeclaration(node) && (node.parent.flags & NodeFlags.Using) !== 0) {
+    // `await using` carries the flags of both `using` and `const`.
+    const waits = (node.parent.flags & NodeFlags.Const) !== 0;
+    // The name a loop declares has the type of the element it is given.
+    return calls(
+      node.initializer ?? node.name,
+      "[Symbol.dispose]",
+      ...(waits ? ["[Symbol.asyncDispose]"] : []),
+    );
   }
   if (isBinaryExpression(node)) {
     return node.operatorToken.kind === SyntaxKind.InstanceOfKeyword
@@ -498,7 +503,7 @@ function placesOf<Brand>(
     answered: [] as Placed[],
     shown: [] as Placed<Node>[],
     picked: [] as Placed[],
-    called: [] as (Placed & { readonly methods: readonly string[] })[],
+    called: [] as (Placed<Node> & { readonly methods: readonly string[] })[],
     iterating: [] as Placed<Node>[],
     untyped: [] as Placed[],
     calls: [] as { readonly node: CallExpression; readonly within: string }[],
@@ -1187,10 +1192,24 @@ function regainedTypes<Brand>(
       .filter((node) => callees.library(node)),
   );
   const own = project.ownPaths();
+  const typesIn = (type: Type, counts: (property: TSSymbol) => boolean): readonly Type[] =>
+    queries
+      .typesOfSymbols(queries.propertiesOf(type).filter(counts))
+      .filter((one) => one !== undefined);
   const isOwn = ({ declarations }: TSSymbol): boolean =>
     declarations.some(({ path }) => own.has(path));
+  // The types of a library lead to each other without an end, so only what the one that is
+  // named holds is read, and what its methods answer at their calls.
+  const isHeld = ({ declarations, flags }: TSSymbol): boolean =>
+    (flags & SymbolFlags.Property) !== 0 &&
+    declarations.every(
+      ({ path }) => project.program.getSourceFileMetadata(path)?.isDefaultLibrary !== true,
+    );
   const found = new Set<Type>();
-  const pending = [...types.regained.values(), ...answers.filter((type) => type !== undefined)];
+  const pending = [
+    ...[...types.regained.values()].flatMap((type) => [type, ...typesIn(type, isHeld)]),
+    ...answers.filter((type) => type !== undefined),
+  ];
   const seen = new Set<number>();
   for (let type = pending.pop(); type !== undefined; type = pending.pop()) {
     if (seen.has(type.id) || seen.size > OPENED) {
@@ -1204,16 +1223,15 @@ function regainedTypes<Brand>(
       // the generic itself with other arguments, without an end.
       pending.push(queries.targetOf(type), ...queries.typeArguments(type));
     } else if (type.isObjectType()) {
-      // What the methods of a library's type answer is made of what the type is given.
-      const properties = queries.typesOfSymbols(queries.propertiesOf(type).filter(isOwn));
       const results = queries
         .signaturesOf(type, SignatureKind.Call)
         .map((signature) => queries.returnTypeOf(signature));
-      found.add(types.shape(type));
+      found.add(type);
       pending.push(
         ...queries.typeArguments(type),
         ...queries.aliasArgumentsOf(type),
-        ...[...properties, ...results].filter((one) => one !== undefined),
+        ...typesIn(type, isOwn),
+        ...results.filter((one) => one !== undefined),
       );
     } else {
       pending.push(

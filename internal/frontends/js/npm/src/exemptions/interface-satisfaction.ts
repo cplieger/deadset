@@ -27,7 +27,7 @@ import { emptyImplementation } from "../findings/implementations.ts";
 import { renderPosition } from "../position.ts";
 import { installedGlobals } from "./installed-globals.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
-import { staticSide, type Name, type Pair } from "./type-names.ts";
+import { PARAMETER, staticSide, type Name, type Pair } from "./type-names.ts";
 import { closure, flowOf, type Taken } from "./value-places.ts";
 
 /** One class the inventory holds, by its declaration. */
@@ -52,6 +52,9 @@ interface Answering {
   readonly empty: boolean;
 }
 
+/** Whether the value of a member is called. */
+type Callable = "yes" | "maybe" | "never";
+
 /** A member a type asks for. */
 interface Asked {
   /** The declarations a call through the type names. */
@@ -64,6 +67,13 @@ interface Asks {
   readonly all: ReadonlyMap<string, Asked>;
   /** The members a value of the type cannot be without. */
   readonly needed: readonly (readonly [string, Asked])[];
+}
+
+/** The types a value under one name comes to stand under. */
+interface Further {
+  readonly all: ReadonlySet<Type>;
+  /** Those it reaches without standing for a type parameter on the way, which stands for many types. */
+  readonly plain: ReadonlySet<Type>;
 }
 
 /** What holds one member. */
@@ -218,36 +228,38 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     return known;
   };
 
-  const callable = new Map<number, boolean>();
-  /** Whether the value of a member may be called: its type has a call, or does not say. */
-  const isCallable = (property: TSSymbol): boolean => {
+  const callable = new Map<number, Callable>();
+  /** Whether the value of a member is called: its type has a call, leaves it open, or has none. */
+  const callOf = (property: TSSymbol): Callable => {
     let known = callable.get(property.id);
     if (known === undefined) {
       const type = queries.typeOfSymbol(property);
+      const parts = type === undefined ? [] : queries.constituents(type);
+      const calls = (one: Type): boolean =>
+        one.isObjectType()
+          ? queries.signaturesOf(one, SignatureKind.Call).length > 0 ||
+            queries.symbolOfType(one)?.name === "Function"
+          : (one.flags & TypeFlags.Primitive) === 0;
       known =
-        type === undefined ||
-        queries
-          .constituents(type)
-          .some(
-            (one) =>
-              (one.flags & TypeFlags.Primitive) === 0 &&
-              (!one.isObjectType() ||
-                queries.signaturesOf(one, SignatureKind.Call).length > 0 ||
-                queries.symbolOfType(one)?.name === "Function"),
-          );
+        type === undefined || parts.some(calls)
+          ? "yes"
+          : parts.some((one) => types.erases(one))
+            ? "maybe"
+            : "never";
       callable.set(property.id, known);
     }
     return known;
   };
   /** Whether a member of a class is what a type asks for: nobody calls a method where data is asked for. */
   const answers = (member: Answering | undefined, { property }: Asked): member is Answering =>
-    member !== undefined && (!member.method || isCallable(property));
+    member !== undefined && (!member.method || callOf(property) !== "never");
   /** Whether a side of a class has every member a type needs. */
   const fits = (side: Side, type: Type): boolean => {
     const answering = answeringOf(side);
     return asksOf(type).needed.every(([name, asked]) => answers(answering.get(name), asked));
   };
 
+  const doubted = new Set<string>();
   const holdings = new Map<string, Holding>();
   /** The methods of the further types of every member, by its name. */
   const further = new Map<string, Set<string>>();
@@ -256,6 +268,11 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     for (const [name, asked] of asksOf(type).all) {
       const member = answering.get(name);
       if (!answers(member, asked)) {
+        continue;
+      }
+      // A method given as `{}` runs only where the program finds out that it is a function.
+      if (member.method && callOf(asked.property) === "maybe") {
+        member.ids.forEach((id) => doubted.add(id));
         continue;
       }
       const methods = asked.ids;
@@ -311,6 +328,17 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     }
   };
 
+  /** Notes the members a type asks for of a class that lacks others, as a stub taken back as the whole does. */
+  const doubt = (side: Side, type: Type): void => {
+    const answering = answeringOf(side);
+    for (const [name, asked] of asksOf(type).all) {
+      const member = answering.get(name);
+      if (answers(member, asked)) {
+        member.ids.forEach((id) => doubted.add(id));
+      }
+    }
+  };
+
   typesAt(
     project,
     clauses.map((clause) => clause.entry),
@@ -326,22 +354,18 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     }
   });
 
-  const reached = new Map<Name, ReadonlySet<Type>>();
+  let reached = new Map<Name, Further>();
   /** The types of the places a value under a name goes to, and on from there. */
-  const typesFrom = (name: Name): ReadonlySet<Type> => {
+  const typesFrom = (name: Name): Further => {
     let known = reached.get(name);
     if (known === undefined) {
-      const names = new Set([name]);
-      const all = new Set<Type>();
-      for (const one of names) {
-        for (const type of types.under.get(one) ?? []) {
-          all.add(type);
-        }
-        for (const next of types.edges.get(one) ?? []) {
-          names.add(next);
-        }
-      }
-      known = all;
+      const typesOf = (names: Iterable<Name>): ReadonlySet<Type> =>
+        new Set([...names].flatMap((one) => [...(types.under.get(one) ?? [])]));
+      const next = (one: Name): Iterable<Name> => types.edges.get(one) ?? [];
+      known = {
+        all: typesOf(closure([name], next)),
+        plain: typesOf(closure([name], (one) => (one.startsWith(PARAMETER) ? [] : next(one)))),
+      };
       reached.set(name, known);
     }
     return known;
@@ -349,6 +373,8 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
   for (const side of sides) {
     const { owner } = side;
     const met = new Map<Type, Map<string, Node>>();
+    // Classes alike reach each other's types, so what one reaches is let go before the next.
+    reached = new Map<Name, Further>();
     for (const pair of types.given.get(side.name) ?? []) {
       const places = placesOf(pair);
       // Where a class stands for its base by extending it alone, its members override.
@@ -356,12 +382,19 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
       // A value that is what its place asks for goes on only to what it is too: a type
       // parameter stands for many types, and an interface is narrowed to each of its kinds.
       // A stub given by an assertion, or as a part of a type, goes wherever its place leads.
-      const target = types.shape(pair.target);
+      const target = queries.targetOf(pair.target);
       const honest =
         !target.isObjectType() || (asksOf(target).needed.length > 0 && fits(side, target));
       for (const name of types.top(pair.target)) {
-        for (const type of typesFrom(name)) {
-          if ((extending && isExtended(side, type)) || (honest && !fits(side, type))) {
+        const { all, plain } = typesFrom(name);
+        for (const type of all) {
+          if (extending && isExtended(side, type)) {
+            continue;
+          }
+          if (honest && !fits(side, type)) {
+            if (plain.has(type)) {
+              doubt(side, type);
+            }
             continue;
           }
           const known = met.get(type) ?? new Map<string, Node>();
@@ -432,6 +465,15 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     seen.forEach((one) => kept.add(one));
     return false;
   };
+  /** The types a lost value is given back under, by the names of their members. */
+  const returned = new Map<string, Type[]>();
+  for (const type of regained) {
+    for (const name of asksOf(type).all.keys()) {
+      const asking = returned.get(name) ?? [];
+      asking.push(type);
+      returned.set(name, asking);
+    }
+  }
   const byName = sides.flatMap((side): Evidence[] => {
     const { owner, name } = side;
     const members = [...answeringOf(side).values()].flatMap(({ ids }) => ids);
@@ -442,9 +484,17 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     // back under each type it fits. What the class itself is given to makes its values.
     const lost = isLoose(name) || isLoose(staticSide(owner.id));
     if (lost && side.type !== undefined) {
-      for (const type of regained) {
-        if (fits(side, type) && !isExtended(side, type)) {
+      const back = new Set(
+        [...answeringOf(side).keys()].flatMap((member) => returned.get(member) ?? []),
+      );
+      for (const type of back) {
+        if (isExtended(side, type)) {
+          continue;
+        }
+        if (fits(side, type)) {
           satisfy(side, type, [owner.name]);
+        } else {
+          doubt(side, type);
         }
       }
     }
@@ -459,7 +509,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
           site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
           whileLive: within,
         })),
-        ...(any || (lost && input.spoken.has(member))
+        ...(any || doubted.has(id) || (lost && input.spoken.has(member))
           ? [{ id, detail: "called by a name no type tells", site, erased: true as const }]
           : []),
       ];

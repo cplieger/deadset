@@ -31,11 +31,13 @@ function unjudged(files: Readonly<Record<string, string>>, analysis: object = {}
     scopeForDir(host, root),
     resolve({ repository: { text: JSON.stringify(document), label: "deadset.json" } }).config,
     ({ classified }) =>
-      classified.unjudged.map(({ project }) =>
-        project
-          .ownSourceFiles()
-          .map((file) => file.fileName.slice(root.length + 1))
-          .sort(),
+      classified.unjudged.map(({ within }) =>
+        within((project) =>
+          project
+            .ownSourceFiles()
+            .map((file) => file.fileName.slice(root.length + 1))
+            .sort(),
+        ),
       ),
   ).result;
 }
