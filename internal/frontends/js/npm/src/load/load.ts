@@ -3,7 +3,7 @@ import type { Host } from "../host.ts";
 import { resolvePath } from "../paths.ts";
 import type { Scope } from "../scope.ts";
 import { openSession, type Engine } from "../session.ts";
-import { classify, type Classified } from "./classify.ts";
+import { classify, targetOwned, type Classified } from "./classify.ts";
 import { planRun, programBuilds, type RunPlan } from "./plan.ts";
 
 /** The run as the load phase opens it, valid only inside the reader it is handed to. */
@@ -24,8 +24,10 @@ export interface LoadedRun<Result> extends Omit<OpenedRun, "runFiles"> {
 }
 
 /**
- * Plans the run, opens every configuration in one snapshot of one client, classifies every
- * project, and hands the analyzed and the consumer projects to `read` while the client answers.
+ * Plans the run, parses the files of every configuration in one snapshot of one client,
+ * classifies every project, and hands the analyzed and the consumer projects to `read` while
+ * the client answers. Each is classified and read in a snapshot of its own, so a run holds
+ * what the compiler works out for one configuration at a time.
  * A run that cannot be analyzed ends with one {@link FailureExit} before `read` is called.
  */
 export function loadRun<Result>(
@@ -41,12 +43,6 @@ export function loadRun<Result>(
     plan.plans.map((one) => one.configFile),
     { programs: programBuilds(host, plan.plans) },
     (session) => {
-      const classified = classify(
-        engine,
-        host,
-        plan,
-        new Map(session.views.map((view) => [view.configFile, view])),
-      );
       const formed = new Set(
         plan.plans.filter((one) => one.written !== undefined).map((one) => one.configFile),
       );
@@ -58,6 +54,23 @@ export function loadRun<Result>(
               .ownSourceFiles()
               .map((file) => resolvePath(host.workingDirectory(), file.fileName)),
           ),
+      );
+      // A file asked for here is one object in every later snapshot of the session, so what
+      // classification says of a node holds where the project is read.
+      const consumers = new Set(
+        plan.plans.filter((one) => one.consumer !== undefined).map((one) => one.configFile),
+      );
+      for (const view of session.views) {
+        if (!consumers.has(view.configFile)) {
+          targetOwned(plan, view).ownSourceFiles();
+        }
+      }
+      const classified = classify(
+        engine,
+        host,
+        plan,
+        new Set(session.views.map((view) => view.configFile)),
+        session.apart,
       );
       return {
         plan,

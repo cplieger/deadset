@@ -496,10 +496,10 @@ function sessionKinds(): {
   const files: string[] = [];
   const engine: Engine = {
     ...real,
-    createSnapshot: (openProjects, createPrograms, configurations) => {
+    createSnapshot: (openProjects, createPrograms, configurations, base) => {
       opened.written = configurations?.size ?? 0;
       opened.built = createPrograms?.length ?? 0;
-      const snapshot = real.createSnapshot(openProjects, createPrograms, configurations);
+      const snapshot = real.createSnapshot(openProjects, createPrograms, configurations, base);
       files.splice(
         0,
         files.length,
@@ -819,9 +819,9 @@ describe("a target in no workspace", () => {
     let built = 0;
     const engine: Engine = {
       ...real,
-      createSnapshot: (openProjects, createPrograms) => {
+      createSnapshot: (openProjects, createPrograms, configurations, base) => {
         built += createPrograms?.length ?? 0;
-        return real.createSnapshot(openProjects, createPrograms);
+        return real.createSnapshot(openProjects, createPrograms, configurations, base);
       },
       createModuleResolver: (options, entries) => {
         resolvers += 1;
@@ -887,10 +887,10 @@ describe("a configuration that imports a workspace package, in a run that reads 
     const sent = { written: 0, built: 0, empty: 0 };
     const engine: Engine = {
       ...real,
-      createSnapshot: (openProjects, createPrograms, configurations) => {
+      createSnapshot: (openProjects, createPrograms, configurations, base) => {
         sent.written += configurations?.size ?? 0;
         sent.built += createPrograms?.length ?? 0;
-        return real.createSnapshot(openProjects, createPrograms, configurations);
+        return real.createSnapshot(openProjects, createPrograms, configurations, base);
       },
       batch: (questions) => {
         sent.empty += questions.length === 0 ? 1 : 0;
@@ -1030,8 +1030,8 @@ describe("a configuration that imports a workspace package, in a run that reads 
     const resolvers: ReturnType<Engine["createModuleResolver"]>[] = [];
     const engine: Engine = {
       ...real,
-      createSnapshot: (openProjects, createPrograms, configurations) => {
-        const snapshot = real.createSnapshot(openProjects, createPrograms, configurations);
+      createSnapshot: (openProjects, createPrograms, configurations, base) => {
+        const snapshot = real.createSnapshot(openProjects, createPrograms, configurations, base);
         snapshots.push(snapshot);
         return snapshot;
       },

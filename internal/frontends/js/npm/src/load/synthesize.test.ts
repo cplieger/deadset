@@ -59,18 +59,20 @@ function formatsOf(root: string) {
     scopeForDir(host, root),
     configOf(),
     ({ classified }) =>
-      classified.analyzed.map(({ plan, project }) => ({
-        module: plan.options.module,
-        moduleResolution: plan.options.moduleResolution,
-        formats: Object.fromEntries(
-          project
-            .ownSourceFiles()
-            .map((file) => [
-              file.fileName.slice(root.length + 1),
-              project.program.getSourceFileMetadata(file.fileName)?.impliedNodeFormat,
-            ]),
-        ),
-      })),
+      classified.analyzed.map(({ plan, within }) =>
+        within((project) => ({
+          module: plan.options.module,
+          moduleResolution: plan.options.moduleResolution,
+          formats: Object.fromEntries(
+            project
+              .ownSourceFiles()
+              .map((file) => [
+                file.fileName.slice(root.length + 1),
+                project.program.getSourceFileMetadata(file.fileName)?.impliedNodeFormat,
+              ]),
+          ),
+        })),
+      ),
   ).result;
   return only;
 }
@@ -232,7 +234,8 @@ describe("the programs a run forms for JavaScript files", () => {
         host,
         scope,
         configOf(),
-        ({ classified }) => classified.consumed.map(({ project }) => project.configFile),
+        ({ classified }) =>
+          classified.consumed.map(({ within }) => within((project) => project.configFile)),
       );
 
       expect(loaded.result).toEqual([join(root, "consumer", "jsconfig.deadset-ts.json")]);
@@ -386,8 +389,10 @@ describe("the programs a run forms for JavaScript files", () => {
         scopeForDir(host, join(root, "target")),
         configOf(),
         ({ classified }) =>
-          classified.analyzed.flatMap(({ project }) =>
-            project.ownSourceFiles().map((file) => file.fileName.slice(root.length + 1)),
+          classified.analyzed.flatMap(({ within }) =>
+            within((project) =>
+              project.ownSourceFiles().map((file) => file.fileName.slice(root.length + 1)),
+            ),
           ),
       );
 
