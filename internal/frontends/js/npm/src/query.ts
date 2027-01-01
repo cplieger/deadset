@@ -368,6 +368,27 @@ export function queriesOf(
     }
   };
 
+  /**
+   * A question asked once per subject and index. The client gives one object per type, symbol
+   * and signature and remembers only some of the answers about it, none of those asked here.
+   */
+  const once = <In extends object, Out, Index extends number>(
+    question: (subject: In, index: Index) => Out,
+  ): ((subject: In, index?: Index) => Out) => {
+    const kept = new WeakMap<In, Out[]>();
+    return (subject, index = 0 as Index) => {
+      let answers = kept.get(subject);
+      if (answers === undefined) {
+        answers = [];
+        kept.set(subject, answers);
+      }
+      if (!(index in answers)) {
+        answers[index] = question(subject, index);
+      }
+      return answers[index] as Out;
+    };
+  };
+
   /** {@link many} for a question that takes one item, a run's questions in one round trip. */
   const each = <In, Out>(
     accessor: string,
@@ -388,9 +409,12 @@ export function queriesOf(
       one("getShorthandAssignmentValueSymbol", node, () =>
         checker.getShorthandAssignmentValueSymbol(node),
       ),
-    immediateAliased: (symbol) =>
+    immediateAliased: once((symbol) =>
       one("getImmediateAliasedSymbol", symbol, () => checker.getImmediateAliasedSymbol(symbol)),
-    aliased: (symbol) => one("getAliasedSymbol", symbol, () => checker.getAliasedSymbol(symbol)),
+    ),
+    aliased: once((symbol) =>
+      one("getAliasedSymbol", symbol, () => checker.getAliasedSymbol(symbol)),
+    ),
     resolveName: (name, meaning, location, excludeGlobals) =>
       one("resolveName", location ?? `the name ${name}`, () =>
         checker.resolveName(name, meaning, location, excludeGlobals),
@@ -420,12 +444,13 @@ export function queriesOf(
       canonicalSymbols(one("getPropertiesOfType", type, () => checker.getPropertiesOfType(type))),
     indexInfosOf: (type) =>
       one("getIndexInfosOfType", type, () => checker.getIndexInfosOfType(type)),
-    typeArguments: (type) =>
+    typeArguments: once((type) =>
       type.isTypeReference()
         ? one("getTypeArguments", type, () => checker.getTypeArguments(type))
         : [],
+    ),
     nonNullable: (type) => one("getNonNullableType", type, () => checker.getNonNullableType(type)),
-    isArray: (type) => one("isArrayType", type, () => checker.isArrayType(type)),
+    isArray: once((type) => one("isArrayType", type, () => checker.isArrayType(type))),
     assignableEach: (pairs, cap = DEFAULT_BATCH_CAP) =>
       each(
         "isTypeAssignableTo",
@@ -450,8 +475,9 @@ export function queriesOf(
       type.isTypeReference() ? one("getTarget", type, () => type.getTarget()) : type,
     constraintOf: (type) =>
       type.isTypeParameter() ? one("getConstraint", type, () => type.getConstraint()) : undefined,
-    baseConstraintOf: (type) =>
+    baseConstraintOf: once((type) =>
       one("getBaseConstraintOfType", type, () => checker.getBaseConstraintOfType(type)),
+    ),
     indexedAccessOf: (type) =>
       type.isIndexedAccessType()
         ? {
@@ -465,7 +491,7 @@ export function queriesOf(
         ? []
         : one("getParts", type, () => parts().filter((part) => part !== undefined));
     },
-    signaturePartsOf: (signature) =>
+    signaturePartsOf: once((signature) =>
       one("getSignatureParts", A_SIGNATURE, () => {
         const self =
           signature.thisParameter === undefined ? undefined : signature.getThisParameter();
@@ -475,6 +501,7 @@ export function queriesOf(
           checker.getTypePredicateOfSignature(signature)?.type,
         ].filter((part) => part !== undefined);
       }),
+    ),
     symbolOfType: (type) => one("getSymbol", type, () => type.getSymbol()),
     aliasSymbolOf: (type) => one("getAliasSymbol", type, () => type.getAliasSymbol()),
     aliasArgumentsOf: (type) =>
@@ -484,7 +511,7 @@ export function queriesOf(
         .length === 0
         ? []
         : one("getAliasTypeArguments", type, () => type.getAliasTypeArguments()),
-    signaturesOf: (type, kind) =>
+    signaturesOf: once((type, kind) =>
       one("getSignaturesOfType", type, () => {
         try {
           return checker.getSignaturesOfType(type, kind);
@@ -498,14 +525,17 @@ export function queriesOf(
           throw error;
         }
       }),
-    resolvedSignature: (node) =>
+    ),
+    resolvedSignature: once((node) =>
       one("getResolvedSignature", node, () => checker.getResolvedSignature(node)),
+    ),
     resolvedSignatures: (nodes, cap = DEFAULT_BATCH_CAP) =>
       each("getResolvedSignature", nodes, cap, itself, (node) =>
         checker.getResolvedSignature.gen(node),
       ),
-    parameterType: (signature, index) =>
+    parameterType: once((signature, index) =>
       one("getParameterType", A_SIGNATURE, () => checker.getParameterType(signature, index)),
+    ),
     genericOf: (signature) =>
       signature.target === undefined
         ? undefined
@@ -514,10 +544,11 @@ export function queriesOf(
       one("getTypeArgumentsForResolvedSignature", A_SIGNATURE, () =>
         checker.getTypeArgumentsForResolvedSignature(signature),
       ),
-    typeAtPosition: (signature, index) =>
+    typeAtPosition: once((signature, index) =>
       one("getTypeParameterAtPosition", A_SIGNATURE, () =>
         signature.getTypeParameterAtPosition(index),
       ),
+    ),
     restTypeOf: (signature) =>
       signature.hasRestParameter
         ? one("getTypeOfSymbol", A_SIGNATURE, () => {
@@ -533,10 +564,11 @@ export function queriesOf(
       one("getSignatureFromDeclaration", declaration, () =>
         checker.getSignatureFromDeclaration(declaration),
       ),
-    returnTypeOf: (signature) =>
+    returnTypeOf: once((signature) =>
       one("getReturnTypeOfSignature", A_SIGNATURE, () =>
         checker.getReturnTypeOfSignature(signature),
       ),
+    ),
     typeToString: (type) => one("typeToString", type, () => checker.typeToString(type)),
     overFiles,
   };
