@@ -1,0 +1,34 @@
+{
+  "name": "method-named-by-a-text-beside-its-class",
+  "description": "A call is handed a class's prototype and then, as a property key, a text that is the name of one of its methods, as a decorator applied by hand is. It may read the method by that name, so the method is kept. A method only a label beside the class names is unused.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Pages.home",
+      "report": "none",
+      "retained_by": [
+        "reflective-lookup"
+      ]
+    },
+    {
+      "symbol": "Pages.about",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Pages.home",
+      "dead": "Pages.about",
+      "reason": {
+        "exemption": "reflective-lookup"
+      }
+    }
+  ]
+}

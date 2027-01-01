@@ -11,6 +11,10 @@
  * the global one only: a local declaration of that name is a different object. An
  * element access through a receiver whose type declares a string index signature, and is
  * not `any`, reads that signature and holds nothing back.
+ *
+ * A call that hands over a value and then, as a property key, a string may read the member
+ * of that name off the value, as a decorator applied by hand does, so the member of the
+ * value's type is held back too.
  */
 
 import {
@@ -19,15 +23,18 @@ import {
   isIdentifier,
   isNoSubstitutionTemplateLiteral,
   isPropertyAccessExpression,
+  isSpreadElement,
   isStringLiteral,
   type Node,
   type SourceFile,
 } from "@typescript/native/ast";
+import { TypeFlags } from "@typescript/native/sync";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
+import { aliasChains } from "../alias-chain.ts";
 import { readsAMapping } from "../element-access.ts";
 import { memberNames } from "../member-names.ts";
 import { renderPosition } from "../position.ts";
-import { parenthesesRemoved } from "../unwrap.ts";
+import { parenthesesRemoved, unwrapped } from "../unwrap.ts";
 
 /** The `Reflect` methods whose second argument is a property key. */
 const REFLECT_KEYED: ReadonlySet<string> = new Set(["get", "set", "has"]);
@@ -103,9 +110,7 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
   const { project, held, targetRoot } = input;
   const files = project.ownSourceFiles();
   const lookups = files.flatMap(lookupsOf);
-  if (lookups.length === 0) {
-    return [];
-  }
+  const members = memberNames(files, held);
 
   // Whether each written `Reflect` is the global one, asked in one batch: a name
   // declared only in the project's own files shadows it, and an augmentation of the
@@ -141,8 +146,7 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
     }
   });
 
-  const members = memberNames(files, held);
-  const found: Evidence[] = [];
+  const found: Evidence[] = namedByKey(input, members, new Set(lookups.map(({ key }) => key)));
   for (const lookup of lookups) {
     if (lookup.reflect !== undefined && !global.has(lookup.reflect)) {
       continue;
@@ -156,4 +160,54 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
     }
   }
   return found;
+}
+
+/**
+ * The members of a value's type a call names by the text it is handed after the value,
+ * where that text goes to a parameter declared with a property key's type: one that takes
+ * a string and a symbol, which a label's does not.
+ */
+function namedByKey<Brand>(
+  { project, held, sites, targetRoot }: DetectorInput<Brand>,
+  members: ReadonlyMap<string, unknown>,
+  lookedUp: ReadonlySet<Node>,
+): Evidence[] {
+  const { queries } = project;
+  const named = sites.calls.flatMap(({ call }) =>
+    call.arguments.flatMap((text, at) => {
+      const value = call.arguments[at - 1];
+      const name = literalText(text);
+      return value !== undefined &&
+        !call.arguments.slice(0, at).some(isSpreadElement) &&
+        name !== undefined &&
+        members.has(name) &&
+        !lookedUp.has(text)
+        ? [{ call, at, text, name, value: unwrapped(value) }]
+        : [];
+    }),
+  );
+  const signatures = queries.resolvedSignatures(named.map(({ call }) => call));
+  const keyed = named.filter((one, at) => {
+    const signature = signatures[at];
+    if (signature === undefined) {
+      return false;
+    }
+    // The call fixes a type parameter to the text itself, so the declaration is asked.
+    const declared = queries.typeAtPosition(queries.genericOf(signature) ?? signature, one.at);
+    const taken = queries.constituents(queries.constraintOf(declared) ?? declared);
+    return [TypeFlags.String, TypeFlags.ESSymbol].every((kind) =>
+      taken.some(({ flags }) => (flags & kind) !== 0),
+    );
+  });
+  const types = queries.typesAt(keyed.map(({ value }) => value));
+  const chains = keyed.length === 0 ? undefined : aliasChains(project, held);
+  return keyed.flatMap(({ text, name }, at) => {
+    const type = types[at];
+    const site = renderPosition(text.getSourceFile(), targetRoot, text.getStart());
+    return (type === undefined ? [] : queries.constituents(type))
+      .flatMap((one) => queries.propertiesOf(one))
+      .filter((property) => property.name === name)
+      .flatMap((property) => chains?.declarationsOf(property) ?? [])
+      .map((id) => ({ id, detail: `named by the key ${JSON.stringify(name)}`, site }));
+  });
 }

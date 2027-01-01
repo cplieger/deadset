@@ -95,17 +95,46 @@ describe("an element access with a literal key", () => {
   });
 });
 
-describe("a keyed call on an object other than Reflect", () => {
-  it("holds back nothing, though a global declared outside the project spells the call alike", () => {
+describe("a text a call is handed after a value", () => {
+  const registry = {
+    "node_modules/registry/package.json": '{ "name": "registry", "types": "./index.d.ts" }\n',
+    "node_modules/registry/index.d.ts": [
+      "export declare function get(target: object, key: string | symbol): unknown;",
+      "export declare function emit(event: string | symbol, ...rest: unknown[]): void;",
+      "export declare function label(target: object, text: string): void;",
+      "",
+    ].join("\n"),
+  };
+
+  it("holds back the member of the value's type it names, where it goes to a property key", () => {
     expect(
       lookedUp({
-        "node_modules/registry/package.json": '{ "name": "registry", "types": "./index.d.ts" }\n',
-        "node_modules/registry/index.d.ts":
-          "export {};\ndeclare global {\n  const Registry: { get(target: object, key: string): unknown };\n}\n",
+        ...registry,
         "main.ts": [
-          'import "registry";',
+          'import { get } from "registry";',
           'import { Server } from "./server.js";',
-          'Registry.get(new Server(), "restart");',
+          "function own<K extends PropertyKey>(target: unknown, key: K): unknown {",
+          "  return get(target as object, key as string);",
+          "}",
+          'own(Server.prototype as unknown, "restart");',
+          "",
+        ].join("\n"),
+      }),
+    ).toEqual(['Server.restart main.ts:6:34 named by the key "restart"']);
+  });
+
+  it("holds back nothing for a label, an event's name before the value, or a value without the member", () => {
+    expect(
+      lookedUp({
+        ...registry,
+        "main.ts": [
+          'import { emit, get, label } from "registry";',
+          'import { Server } from "./server.js";',
+          'console.log(new Server(), "restart");',
+          'new WeakMap<object, string>().set(new Server(), "restart");',
+          'label(new Server(), "restart");',
+          'emit("restart", new Server());',
+          'get({ port: 1 }, "restart");',
           "",
         ].join("\n"),
       }),
