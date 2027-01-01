@@ -93,6 +93,15 @@ export function entersByExports(kind: RootKind): boolean {
   );
 }
 
+/**
+ * Whether a root kind holds its declaration without code the analysis does not see naming
+ * it: one that runs its file, and the reach of an entry file's exported types, which the
+ * code loading the entry may name only through that export.
+ */
+export function runOnly(kind: RootKind): boolean {
+  return !entersByExports(kind) && !PUBLISHING.has(kind) && kind !== "test-reach";
+}
+
 /** One declaration the analysis keeps live under reachability, and why. */
 export interface Root {
   /** The identifier of the declaration, as the inventory spells it. */

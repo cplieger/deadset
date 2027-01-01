@@ -1,0 +1,83 @@
+{
+  "name": "method-reached-by-shape",
+  "description": "A class need not name an interface to be used through one: a value of it stands under every type it goes to a place of, alone or as a part of an object, a list, a map or a function's answer that is handed over, and from there under each type that place's value is handed to. So the method such a type has is live on each class that comes to stand under it, a type written in place and a mapped type included, and the method of a class that never does is reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Literal.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Partly.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Held.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Listed.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Kept.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Mapped.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Answered.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Handed.print",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Never.print",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Listed.print",
+      "dead": "Never.print",
+      "reason": {
+        "exemption": "interface-satisfaction"
+      }
+    }
+  ]
+}

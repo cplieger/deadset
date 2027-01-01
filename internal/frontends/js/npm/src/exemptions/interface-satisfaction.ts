@@ -1,224 +1,163 @@
 /**
- * The interface-satisfaction class: a member is held back when a value of its class
- * reaches a position typed as an interface, a class it does not extend, or an alias's
- * object type that requires the member: an `implements` entry, a typed initializer, an
- * assignment, an argument, a return, an array element, an object property or an `as` or
- * `satisfies` operand. `this` is a value of its class; a type parameter reaches its
- * constraint. A class installed as a global reaches the type the global constructs,
- * assignable or not, because a stub answers only what its caller uses. The contextual
- * lookup has no batch form, so it is asked only of a value of a target class.
+ * The interface-satisfaction class: a member is held back when a value of its class comes
+ * to stand under an interface, a class it does not extend or an object type that has the
+ * member: by an `implements` entry, or by any place the value goes to, alone or within
+ * another value, and from there to the next (value-places.ts). A class installed as a
+ * global reaches the type the global constructs, assignable or not, because a stub
+ * answers only what its caller uses.
  */
 
 import {
-  isCallExpression,
+  isClassDeclaration,
+  isExpressionWithTypeArguments,
   isHeritageClause,
-  isNewExpression,
-  isTypeLiteralNode,
   SyntaxKind,
   type ClassLikeDeclaration,
-  type Expression,
   type Node,
 } from "@typescript/native/ast";
-import { SymbolFlags, type Type } from "@typescript/native/sync";
-import { aliasChains } from "../alias-chain.ts";
+import {
+  SignatureKind,
+  SymbolFlags,
+  TypeFlags,
+  type Symbol as TSSymbol,
+  type Type,
+} from "@typescript/native/sync";
+import { memberComponent, typesAt } from "../class-members.ts";
 import { emptyImplementation } from "../findings/implementations.ts";
+import { renderPosition } from "../position.ts";
 import { installedGlobals } from "./installed-globals.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
-import { renderPosition } from "../position.ts";
-import type { ProjectSites } from "./sites.ts";
+import { staticSide, type Name, type Pair } from "./type-names.ts";
+import { closure, flowOf, type Taken } from "./value-places.ts";
 
 /** One class the inventory holds, by its declaration. */
 interface ClassAt {
   readonly id: string;
-  /** The name node, whose type is the class's instance type. */
+  /** The name node, whose type is the class's instance type, or the declaration without one. */
   readonly name: Node;
-  /** Whether the class declares type parameters, so its values carry instantiations of it. */
-  readonly generic: boolean;
   readonly node: ClassLikeDeclaration;
 }
 
-/** One value that flows into a position the checker types from its context. */
-interface Flow {
-  readonly value: Expression;
-  /** The class `this` stands for, where the value is `this`. */
-  readonly self: ClassAt | undefined;
-}
-
-/** One entry of a class's `implements` clause. */
-interface Clause {
+/** One side of a class: its instances, or the class itself, by the name its values go by. */
+interface Side {
   readonly owner: ClassAt;
-  readonly entry: Node;
+  readonly name: Name;
+  readonly type: Type | undefined;
 }
 
 /** A class member answering an interface member: its declarations, and whether it is empty. */
 interface Answering {
   readonly ids: readonly string[];
+  readonly method: boolean;
   readonly empty: boolean;
 }
 
-/** One class type reaching one interface type, and the places it does. */
-interface Pair {
-  readonly owner: ClassAt;
-  readonly source: Type;
-  readonly target: Type;
+/** A member a type asks for. */
+interface Asked {
+  /** The declarations a call through the type names. */
+  readonly ids: readonly string[];
+  readonly property: TSSymbol;
+}
+
+/** What a type asks for, by the name of each member. */
+interface Asks {
+  readonly all: ReadonlyMap<string, Asked>;
+  /** The members a value of the type cannot be without. */
+  readonly needed: readonly (readonly [string, Asked])[];
+}
+
+/** What holds one member. */
+interface Holding {
+  /** A record for each type that asks for it and each place, up to {@link MANY}. */
+  readonly records: Map<string, Evidence>;
+  /** The name it is called by. */
   readonly name: string;
-  readonly sites: Node[];
-  /** The global the class is installed as, which holds the members without assignability. */
-  installed?: string;
-}
-
-/** Whether a type alias names one type: the client's type object carries the alias it was written through. */
-function aliased(type: Type): boolean {
-  return (type as { readonly aliasSymbol?: unknown }).aliasSymbol !== undefined;
-}
-
-/** What one project's sites hold that this class reads. */
-interface Walked {
-  readonly classes: readonly ClassAt[];
-  readonly clauses: readonly Clause[];
-  readonly flows: readonly Flow[];
+  /** The first place of each file a further type stands at. */
+  readonly sites: Map<string, Node>;
+  empty: boolean;
 }
 
 /**
- * The named classes, the `implements` entries and the flowing values of one project's own
- * files, a value `this` standing for the class it is an instance of.
+ * How many records one member has of its own. Classes alike that go through one generic
+ * stand under each other's types, so their records would grow with the square of their number.
+ * The further types of every member of one name are then read as one.
  */
-function walked(sites: ProjectSites): Walked {
-  const classes = sites.classes.flatMap(({ id, node }) =>
-    node.name === undefined
-      ? []
-      : [{ id, name: node.name, generic: node.typeParameters !== undefined, node }],
-  );
-  const byId = new Map(classes.map((owner) => [owner.id, owner]));
-  return {
-    classes,
-    clauses: classes.flatMap((owner) =>
-      (owner.node.heritageClauses ?? []).flatMap((clause) =>
-        isHeritageClause(clause) && clause.token === SyntaxKind.ImplementsKeyword
-          ? clause.types.map((entry) => ({ owner, entry }))
-          : [],
-      ),
-    ),
-    flows: sites.flows.map((flow) => ({
-      value: flow.value,
-      self: flow.self === undefined ? undefined : byId.get(flow.self),
-    })),
-  };
+const MANY = 64;
+
+/** A member whose name an expression makes, which only that expression's readers can spell. */
+const COMPUTED = /^\[.*\(/u;
+
+/** What a class extends. */
+function extendedBy(node: ClassLikeDeclaration): Node | undefined {
+  const [base] =
+    node.heritageClauses?.find(
+      (one) => isHeritageClause(one) && one.token === SyntaxKind.ExtendsKeyword,
+    )?.types ?? [];
+  return base !== undefined && isExpressionWithTypeArguments(base) ? base.expression : base;
+}
+
+/** How many comparisons are read for the places one of their parts is met in, at most. */
+const BUDGET = 4096;
+
+/** The places values of a comparison's source are handed over at, the first of each file. */
+function placesOf(pair: Pair): ReadonlyMap<string, Node> {
+  const found = new Map<string, Node>();
+  const seen = new Set([pair]);
+  for (const one of seen) {
+    for (const [file, node] of one.at) {
+      if (!found.has(file)) {
+        found.set(file, node);
+      }
+    }
+    for (const larger of seen.size < BUDGET ? one.within : []) {
+      seen.add(larger);
+    }
+  }
+  return found;
 }
 
 /**
- * The interface-satisfaction detector: for each class type that reaches an interface
- * type it is assignable to, the class's members whose names the interface's members
- * carry, each recorded at the place the value flows.
+ * The interface-satisfaction detector: for each type a value of a class comes to stand
+ * under, the class's members whose names the type's members carry, each recorded at the
+ * place the value leaves its class's own type.
  */
 export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
-  const { project, held, targetRoot } = input;
-  const queries = project.queries;
-  const chains = aliasChains(project, held);
-  const { classes, clauses, flows } = walked(input.sites);
+  const { project, held, targetRoot, sites } = input;
+  const { queries } = project;
+  const classes = sites.classes.flatMap(({ id, node }): ClassAt[] =>
+    node.name === undefined && !isClassDeclaration(node)
+      ? []
+      : [{ id, name: node.name ?? node, node }],
+  );
   if (classes.length === 0) {
     return [];
   }
-
-  // One list, so the batches are capped runs of the whole project rather than of a
-  // file: a class's name, an `implements` entry and a value are each one question.
-  const asked = [
-    ...classes.map((owner) => owner.name),
-    ...clauses.map((clause) => clause.entry),
-    ...flows.filter((flow) => flow.self === undefined).map((flow) => flow.value),
-  ];
-  const typeAt = new Map<Node, Type>();
-  queries.typesAt(asked).forEach((type, index) => {
-    const node = asked[index];
-    if (type !== undefined && node !== undefined) {
-      typeAt.set(node, type);
-    }
+  const { chains, types, taken, loose, regained, onward, leads } = flowOf(input);
+  const byId = new Map(held.symbols.map((symbol) => [symbol.id, symbol]));
+  const clauses = classes.flatMap((owner) =>
+    (owner.node.heritageClauses ?? []).flatMap((clause) =>
+      isHeritageClause(clause) && clause.token === SyntaxKind.ImplementsKeyword
+        ? clause.types.map((entry) => ({ owner, entry }))
+        : [],
+    ),
+  );
+  const instances = typesAt(
+    project,
+    classes.map((owner) => owner.name),
+  );
+  const sides = classes.flatMap((owner, at): Side[] => {
+    const type = instances[at];
+    const symbol = type === undefined ? undefined : queries.symbolOfType(type);
+    return [
+      { owner, name: owner.id, type },
+      {
+        owner,
+        name: staticSide(owner.id),
+        type: symbol === undefined ? undefined : queries.typeOfSymbol(symbol),
+      },
+    ];
   });
-
-  const classOfType = new Map<number, ClassAt>();
-  const instanceOf = new Map<string, Type>();
-  for (const owner of classes) {
-    const type = typeAt.get(owner.name);
-    if (type !== undefined) {
-      classOfType.set(type.id, owner);
-      instanceOf.set(owner.id, type);
-    }
-  }
-  const instantiates = classes.some((owner) => owner.generic);
-
-  const constituents = new Map<number, readonly Type[]>();
-  const partsOf = (type: Type): readonly Type[] => {
-    if (!type.isUnionType() && !type.isIntersectionType()) {
-      return [type];
-    }
-    let parts = constituents.get(type.id);
-    if (parts === undefined) {
-      parts = queries.constituents(type);
-      constituents.set(type.id, parts);
-    }
-    return parts;
-  };
-
-  const targets = new Map<number, ClassAt | undefined>();
-  /** The classes of the target one value's type is an instance of, with the instance type. */
-  const classesOf = (type: Type): readonly { owner: ClassAt; type: Type }[] =>
-    partsOf(type).flatMap((part) => {
-      const direct = classOfType.get(part.id);
-      if (direct !== undefined) {
-        return [{ owner: direct, type: part }];
-      }
-      if (!instantiates || !part.isTypeReference()) {
-        return [];
-      }
-      if (!targets.has(part.id)) {
-        targets.set(part.id, classOfType.get(queries.targetOf(part).id));
-      }
-      const generic = targets.get(part.id);
-      return generic === undefined ? [] : [{ owner: generic, type: part }];
-    });
-
-  const interfaceNames = new Map<string, { name: string; ofClass: boolean } | undefined>();
-  /**
-   * The interface types one position's type is or holds, each with the interface's name:
-   * an interface, a class, which a class can implement as an interface, or an object type
-   * literal a type alias names, directly or as a constituent of an intersection the alias
-   * names.
-   */
-  const interfacesOf = (type: Type): readonly { type: Type; name: string; ofClass: boolean }[] =>
-    partsOf(type).flatMap((part): readonly { type: Type; name: string; ofClass: boolean }[] => {
-      if (part.isTypeParameter()) {
-        const constraint = queries.constraintOf(part);
-        return constraint === undefined ? [] : interfacesOf(constraint);
-      }
-      const named = aliased(part) ? part : aliased(type) ? type : undefined;
-      const key = `${String(part.id)}:${String(named?.id ?? "")}`;
-      if (!interfaceNames.has(key)) {
-        const symbol = part.isObjectType() ? queries.symbolOfType(part) : undefined;
-        const flags = symbol?.flags ?? 0;
-        const name =
-          (flags & (SymbolFlags.Interface | SymbolFlags.Class)) !== 0
-            ? symbol?.name
-            : (flags & SymbolFlags.TypeLiteral) !== 0 &&
-                named !== undefined &&
-                symbol?.declarations.some((handle) => {
-                  const node = project.declarationAt(handle)?.node;
-                  return node !== undefined && isTypeLiteralNode(node);
-                }) === true
-              ? queries.typeToString(named)
-              : undefined;
-        interfaceNames.set(
-          key,
-          name === undefined
-            ? undefined
-            : {
-                name,
-                ofClass: (flags & SymbolFlags.Interface) === 0 && (flags & SymbolFlags.Class) !== 0,
-              },
-        );
-      }
-      const known = interfaceNames.get(key);
-      return known === undefined ? [] : [{ type: part, ...known }];
-    });
+  const instanceOf = new Map(sides.map((side) => [side.name, side]));
 
   const lineage = new Map<number, ReadonlySet<number>>();
   /** The generic targets of one class type and of every class it extends. */
@@ -227,7 +166,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     if (known === undefined) {
       const found = new Set<number>();
       const pending = [type];
-      for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+      for (const next of pending) {
         const id = next.isObjectType() ? queries.targetOf(next).id : next.id;
         if (!found.has(id)) {
           found.add(id);
@@ -239,149 +178,327 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     }
     return known;
   };
-  /**
-   * Whether a class type reaching a position can satisfy it as an interface: always for
-   * an interface, and for a class only where the class neither is nor extends it, since
-   * an extending class's members are read as overrides.
-   */
-  const satisfies = (source: Type, reached: { type: Type; ofClass: boolean }): boolean =>
-    !reached.ofClass ||
-    (reached.type.id !== source.id &&
-      !lineageOf(source).has(
-        reached.type.isObjectType() ? queries.targetOf(reached.type).id : reached.type.id,
-      ));
 
-  /**
-   * The type an argument's parameter declares in the generic signature a call
-   * instantiates, which is a type parameter where the argument is a type argument's value:
-   * the contextual type of such an argument is the instantiation, not the parameter.
-   */
-  const genericPosition = (value: Expression): Type | undefined => {
-    const call = value.parent;
-    if (!isCallExpression(call) && !isNewExpression(call)) {
-      return undefined;
-    }
-    const at = (call.arguments ?? []).findIndex((argument) => argument === value);
-    const resolved = at < 0 ? undefined : queries.resolvedSignature(call);
-    const generic = resolved === undefined ? undefined : queries.genericOf(resolved);
-    return generic === undefined ? undefined : queries.typeAtPosition(generic, at);
-  };
-
-  const pairs = new Map<string, Pair>();
-  const reach = (owner: ClassAt, source: Type, target: Type, name: string, site: Node): Pair => {
-    const key = `${String(source.id)}:${String(target.id)}`;
-    let pair = pairs.get(key);
-    if (pair === undefined) {
-      pair = { owner, source, target, name, sites: [site] };
-      pairs.set(key, pair);
-    } else {
-      pair.sites.push(site);
-    }
-    return pair;
-  };
-
-  for (const clause of clauses) {
-    const source = instanceOf.get(clause.owner.id);
-    const target = typeAt.get(clause.entry);
-    if (source === undefined || target === undefined) {
-      continue;
-    }
-    for (const reached of interfacesOf(target)) {
-      if (satisfies(source, reached)) {
-        reach(clause.owner, source, reached.type, reached.name, clause.entry);
-      }
-    }
-  }
-
-  // The positions of every flow carrying a class are asked for at once.
-  const carrying = flows.flatMap((flow) => {
-    const self = flow.self === undefined ? undefined : instanceOf.get(flow.self.id);
-    const valueType = typeAt.get(flow.value);
-    const sources =
-      flow.self !== undefined && self !== undefined
-        ? [{ owner: flow.self, type: self }]
-        : valueType === undefined
-          ? []
-          : classesOf(valueType);
-    return sources.length === 0 ? [] : [{ flow, sources }];
-  });
-  const positions = queries.contextualTypes(carrying.map((one) => one.flow.value));
-  carrying.forEach(({ flow, sources }, index) => {
-    const position = positions[index];
-    for (const type of [position, genericPosition(flow.value)]) {
-      for (const reached of type === undefined ? [] : interfacesOf(type)) {
-        for (const source of sources) {
-          if (satisfies(source.type, reached)) {
-            reach(source.owner, source.type, reached.type, reached.name, flow.value);
-          }
-        }
-      }
-    }
-  });
-
-  const byId = new Map(classes.map((owner) => [owner.id, owner]));
-  for (const one of installedGlobals(project, held, chains, input.sites)) {
-    const owner = byId.get(one.id);
-    const source = instanceOf.get(one.id);
-    if (owner === undefined || source === undefined) {
-      continue;
-    }
-    for (const instance of one.instances) {
-      reach(owner, source, instance, one.global, one.site).installed = one.global;
-    }
-  }
-
-  const required = new Map<number, ReadonlyMap<string, readonly string[]>>();
-  const members = new Map<string, ReadonlyMap<string, Answering>>();
-  const found: Evidence[] = [];
-  const asking = [...pairs.values()].filter((pair) => pair.installed === undefined);
-  const assignable = new Set(
-    queries.assignableEach(asking).flatMap((answer, index) => (answer ? [asking[index]] : [])),
-  );
-  for (const pair of pairs.values()) {
-    if (pair.installed === undefined && !assignable.has(pair)) {
-      continue;
-    }
-    let names = required.get(pair.target.id);
-    if (names === undefined) {
-      names = new Map(
+  const required = new Map<number, Asks>();
+  const asksOf = (type: Type): Asks => {
+    let known = required.get(type.id);
+    if (known === undefined) {
+      const all = new Map(
         queries
-          .propertiesOf(pair.target)
-          .map((property) => [property.escapedName, chains.declarationsOf(property)]),
+          .propertiesOf(type)
+          .map((property): [string, Asked] => [
+            property.escapedName,
+            { ids: chains.declarationsOf(property), property },
+          ]),
       );
-      required.set(pair.target.id, names);
+      const needed = [...all].filter(
+        ([, { property }]) => (property.flags & SymbolFlags.Optional) === 0,
+      );
+      known = { all, needed };
+      required.set(type.id, known);
     }
-    let answering = members.get(pair.owner.id);
-    if (answering === undefined) {
-      const instance = instanceOf.get(pair.owner.id) ?? pair.source;
-      answering = new Map(
-        queries.propertiesOf(instance).map((property) => [
+    return known;
+  };
+  const members = new Map<Side, ReadonlyMap<string, Answering>>();
+  const answeringOf = (side: Side): ReadonlyMap<string, Answering> => {
+    let known = members.get(side);
+    if (known === undefined) {
+      known = new Map(
+        (side.type === undefined ? [] : queries.propertiesOf(side.type)).map((property) => [
           property.escapedName,
           {
             ids: chains.declarationsOf(property),
+            method: (property.flags & SymbolFlags.Method) !== 0,
             empty: emptyImplementation(project, property),
           },
         ]),
       );
-      members.set(pair.owner.id, answering);
+      members.set(side, known);
     }
-    const detail =
-      pair.installed === undefined
-        ? `satisfies ${pair.name}`
-        : `installed as the global ${pair.installed}`;
-    for (const [name, methods] of names) {
+    return known;
+  };
+
+  const callable = new Map<number, boolean>();
+  /** Whether the value of a member may be called: its type has a call, or does not say. */
+  const isCallable = (property: TSSymbol): boolean => {
+    let known = callable.get(property.id);
+    if (known === undefined) {
+      const type = queries.typeOfSymbol(property);
+      known =
+        type === undefined ||
+        queries
+          .constituents(type)
+          .some(
+            (one) =>
+              (one.flags & TypeFlags.Primitive) === 0 &&
+              (!one.isObjectType() ||
+                queries.signaturesOf(one, SignatureKind.Call).length > 0 ||
+                queries.symbolOfType(one)?.name === "Function"),
+          );
+      callable.set(property.id, known);
+    }
+    return known;
+  };
+  /** Whether a member of a class is what a type asks for: nobody calls a method where data is asked for. */
+  const answers = (member: Answering | undefined, { property }: Asked): member is Answering =>
+    member !== undefined && (!member.method || isCallable(property));
+  /** Whether a side of a class has every member a type needs. */
+  const fits = (side: Side, type: Type): boolean => {
+    const answering = answeringOf(side);
+    return asksOf(type).needed.every(([name, asked]) => answers(answering.get(name), asked));
+  };
+
+  const holdings = new Map<string, Holding>();
+  /** The methods of the further types of every member, by its name. */
+  const further = new Map<string, Set<string>>();
+  const hold = (side: Side, type: Type, detail: () => string, at: Iterable<Node>): void => {
+    const answering = answeringOf(side);
+    for (const [name, asked] of asksOf(type).all) {
       const member = answering.get(name);
-      for (const id of member?.ids ?? []) {
-        for (const site of pair.sites) {
-          found.push({
-            id,
-            detail,
-            site: renderPosition(site.getSourceFile(), targetRoot, site.getStart()),
-            implementing: { methods, empty: member?.empty ?? false },
-          });
+      if (!answers(member, asked)) {
+        continue;
+      }
+      const methods = asked.ids;
+      for (const id of member.ids) {
+        // A type that is the class's own names the member itself.
+        if (methods.includes(id)) {
+          continue;
+        }
+        const { empty } = member;
+        const holding = holdings.get(id) ?? {
+          records: new Map<string, Evidence>(),
+          name,
+          sites: new Map<string, Node>(),
+          empty,
+        };
+        holdings.set(id, holding);
+        for (const node of at) {
+          const { fileName } = node.getSourceFile();
+          if (holding.records.size >= MANY) {
+            further.set(name, further.get(name) ?? new Set<string>());
+            methods.forEach((method) => further.get(name)?.add(method));
+            holding.sites.set(fileName, holding.sites.get(fileName) ?? node);
+            holding.empty &&= empty;
+            continue;
+          }
+          const key = `${methods.join()}\u0000${fileName}\u0000${String(node.pos)}`;
+          if (!holding.records.has(key)) {
+            holding.records.set(key, {
+              id,
+              detail: detail(),
+              site: renderPosition(node.getSourceFile(), targetRoot, node.getStart()),
+              implementing: { methods, empty },
+            });
+          }
         }
       }
     }
+  };
+  /** Whether a type is one a side's class extends, an interface merged into it included. */
+  const isExtended = (side: Side, type: Type): boolean =>
+    side.type !== undefined &&
+    type.isObjectType() &&
+    lineageOf(side.type).has(queries.targetOf(type).id);
+  /** Holds what a type asks of a class, unless the class extends it and overrides by that. */
+  const satisfy = (side: Side, type: Type, at: Iterable<Node>): void => {
+    const symbol = queries.symbolOfType(type);
+    const flags = symbol?.flags ?? 0;
+    const isClass = (flags & SymbolFlags.Class) !== 0 && (flags & SymbolFlags.Interface) === 0;
+    if (side.type !== undefined && !(isClass && isExtended(side, type))) {
+      const named = (flags & (SymbolFlags.Interface | SymbolFlags.Class)) !== 0;
+      const name = (): string => (named ? symbol?.name : undefined) ?? queries.typeToString(type);
+      hold(side, type, () => `satisfies ${name()}`, at);
+    }
+  };
+
+  typesAt(
+    project,
+    clauses.map((clause) => clause.entry),
+  ).forEach((type, at) => {
+    const clause = clauses[at];
+    for (const part of type === undefined || clause === undefined
+      ? []
+      : queries.constituents(type)) {
+      const side = clause === undefined ? undefined : instanceOf.get(clause.owner.id);
+      if (clause !== undefined && side !== undefined) {
+        satisfy(side, part, [clause.entry]);
+      }
+    }
+  });
+
+  const reached = new Map<Name, ReadonlySet<Type>>();
+  /** The types of the places a value under a name goes to, and on from there. */
+  const typesFrom = (name: Name): ReadonlySet<Type> => {
+    let known = reached.get(name);
+    if (known === undefined) {
+      const names = new Set([name]);
+      const all = new Set<Type>();
+      for (const one of names) {
+        for (const type of types.under.get(one) ?? []) {
+          all.add(type);
+        }
+        for (const next of types.edges.get(one) ?? []) {
+          names.add(next);
+        }
+      }
+      known = all;
+      reached.set(name, known);
+    }
+    return known;
+  };
+  for (const side of sides) {
+    const { owner } = side;
+    const met = new Map<Type, Map<string, Node>>();
+    for (const pair of types.given.get(side.name) ?? []) {
+      const places = placesOf(pair);
+      // Where a class stands for its base by extending it alone, its members override.
+      const extending = [...places.values()].every((node) => node === owner.name);
+      // A value that is what its place asks for goes on only to what it is too: a type
+      // parameter stands for many types, and an interface is narrowed to each of its kinds.
+      // A stub given by an assertion, or as a part of a type, goes wherever its place leads.
+      const target = types.shape(pair.target);
+      const honest =
+        !target.isObjectType() || (asksOf(target).needed.length > 0 && fits(side, target));
+      for (const name of types.top(pair.target)) {
+        for (const type of typesFrom(name)) {
+          if ((extending && isExtended(side, type)) || (honest && !fits(side, type))) {
+            continue;
+          }
+          const known = met.get(type) ?? new Map<string, Node>();
+          for (const [file, node] of places) {
+            known.set(file, known.get(file) ?? node);
+          }
+          met.set(type, known);
+        }
+      }
+    }
+    for (const [type, at] of met) {
+      satisfy(side, type, [...at.values()]);
+    }
   }
-  return found;
+
+  for (const one of installedGlobals(project, held, chains, sites)) {
+    const side = instanceOf.get(one.id);
+    for (const instance of side === undefined ? [] : one.instances) {
+      if (side !== undefined) {
+        hold(side, instance, () => `installed as the global ${one.global}`, [one.site]);
+      }
+    }
+  }
+  /** The name a member is called by. */
+  const nameOf = (id: string): string => {
+    const symbol = byId.get(id);
+    return (symbol === undefined ? "" : (memberComponent(symbol, byId) ?? "")).replace(
+      /:static$/u,
+      "",
+    );
+  };
+  const calls = new Map<Name, Taken[]>();
+  const picked = new Set<Name>();
+  for (const one of taken) {
+    for (const name of one.names) {
+      if (one.how === "named") {
+        picked.add(name);
+      } else if (one.how.startsWith("call ")) {
+        calls.set(name, [...(calls.get(name) ?? []), one]);
+      }
+    }
+  }
+  const bases = typesAt(
+    project,
+    classes.flatMap(({ node }) => extendedBy(node) ?? []),
+  );
+  let next = 0;
+  const unknownBase = new Set(
+    classes.flatMap(({ id, node }) => {
+      const base = extendedBy(node) === undefined ? undefined : bases[next++];
+      return base !== undefined && types.erases(base) ? [id] : [];
+    }),
+  );
+  const kept = new Set<Name>();
+  /** Whether a value under a name, or one that holds it, goes where anybody may call it by name. */
+  const isLoose = (name: Name): boolean => {
+    const seen = new Set([name]);
+    for (const one of seen) {
+      if (loose.has(one)) {
+        return true;
+      }
+      for (const next of [...onward(one), ...leads(one)]) {
+        if (!kept.has(next)) {
+          seen.add(next);
+        }
+      }
+    }
+    seen.forEach((one) => kept.add(one));
+    return false;
+  };
+  const byName = sides.flatMap((side): Evidence[] => {
+    const { owner, name } = side;
+    const members = [...answeringOf(side).values()].flatMap(({ ids }) => ids);
+    const site = renderPosition(owner.name.getSourceFile(), targetRoot, owner.name.getStart());
+    const is = [...closure([name], onward)];
+    const called = is.flatMap((one) => calls.get(one) ?? []);
+    // Whoever has a value whose type is lost calls its methods by name alone, and has it
+    // back under each type it fits. What the class itself is given to makes its values.
+    const lost = isLoose(name) || isLoose(staticSide(owner.id));
+    if (lost && side.type !== undefined) {
+      for (const type of regained) {
+        if (fits(side, type) && !isExtended(side, type)) {
+          satisfy(side, type, [owner.name]);
+        }
+      }
+    }
+    const any = unknownBase.has(owner.id) || is.some((one) => picked.has(one));
+    return members.flatMap((id): Evidence[] => {
+      const member = nameOf(id);
+      const uses = called.filter(({ how }) => how === `call ${member}`);
+      return [
+        ...uses.map(({ at, detail, within }) => ({
+          id,
+          detail,
+          site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
+          whileLive: within,
+        })),
+        ...(any || (lost && input.spoken.has(member))
+          ? [{ id, detail: "called by a name no type tells", site, erased: true as const }]
+          : []),
+      ];
+    });
+  });
+  // The members of an interface a name picks, and those whose own name an expression makes.
+  const unnamed = held.symbols.flatMap((symbol): Evidence[] =>
+    (picked.has(symbol.parent) && byId.get(symbol.parent)?.kind === "interface") ||
+    COMPUTED.test(memberComponent(symbol, byId) ?? "")
+      ? [
+          {
+            id: symbol.id,
+            detail: "called by a name no type tells",
+            site: symbol.position,
+            erased: true as const,
+          },
+        ]
+      : [],
+  );
+  const named = new Map([...further].map(([name, methods]) => [name, [...methods]] as const));
+  const satisfying = [...holdings].flatMap(([id, { records, name, sites: at, empty }]) => {
+    const places = [...at.values()].map((node) =>
+      renderPosition(node.getSourceFile(), targetRoot, node.getStart()),
+    );
+    const [site] = places;
+    return [
+      ...records.values(),
+      ...(site === undefined
+        ? []
+        : [
+            {
+              id,
+              detail: "satisfies further types",
+              site,
+              sites: places,
+              implementing: { methods: named.get(name) ?? [], empty },
+            },
+          ]),
+    ];
+  });
+  return [...satisfying, ...byName, ...unnamed];
 }

@@ -1,0 +1,40 @@
+{
+  "symbols": {
+    "Literal.print": {
+      "file": "target/main.ts",
+      "line": 8
+    },
+    "Partly.print": {
+      "file": "target/main.ts",
+      "line": 19
+    },
+    "Held.print": {
+      "file": "target/main.ts",
+      "line": 30
+    },
+    "Listed.print": {
+      "file": "target/main.ts",
+      "line": 43
+    },
+    "Kept.print": {
+      "file": "target/main.ts",
+      "line": 56
+    },
+    "Mapped.print": {
+      "file": "target/main.ts",
+      "line": 71
+    },
+    "Answered.print": {
+      "file": "target/main.ts",
+      "line": 84
+    },
+    "Handed.print": {
+      "file": "target/main.ts",
+      "line": 97
+    },
+    "Never.print": {
+      "file": "target/main.ts",
+      "line": 119
+    }
+  }
+}

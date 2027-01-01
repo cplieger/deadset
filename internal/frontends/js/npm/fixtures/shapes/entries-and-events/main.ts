@@ -1,0 +1,11 @@
+import { seen } from "./ran.ts";
+import { run as run0 } from "./c01.ts";
+import { run as run1 } from "./c02.ts";
+import { run as run2 } from "./c03.ts";
+import { run as run3 } from "./c04.ts";
+import { run as run4 } from "./c05.ts";
+
+for (const run of [run0, run1, run2, run3, run4]) {
+  await run();
+}
+console.log(`RAN ${[...seen].join(",")}`);

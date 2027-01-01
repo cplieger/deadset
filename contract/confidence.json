@@ -326,7 +326,7 @@
       "class": "possible",
       "languages": ["ts"],
       "codes": ["DS1001", "DS1002", "DS1003", "DS1005", "DS1006", "DS1101", "DS1102", "DS1103", "DS1104", "DS1201", "DS1202", "DS1203", "DS1301", "DS1501", "DS1502", "DS1503"],
-      "description": "A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them."
+      "description": "A conversion method, toJSON or toString among them, of a type whose values go where the type any, unknown, object or {} hides who converts them, or a member of a class with such values whose name the program reads of a value it knows no such member of."
     }
   ]
 }

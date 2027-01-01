@@ -53,7 +53,7 @@ import { isComponentFile, type Position } from "./position.ts";
 import type { TypeErrorSkip } from "./type-errors.ts";
 import { skippedUnits, type SkippedUnit } from "./type-errors.ts";
 import { references, type Reference } from "./references.ts";
-import { rootSet, type Roots, type HeldScripts } from "./roots/root-set.ts";
+import { rootSet, runOnly, type Roots, type HeldScripts } from "./roots/root-set.ts";
 import type { Scope } from "./scope.ts";
 import { decodedMembers } from "./exemptions/decoded-members.ts";
 import { outsideTestReferences, testFilesAt, type OutsideTest } from "./tests/outside.ts";
@@ -495,7 +495,12 @@ function readRun<Extra>(
       project,
       held: projectRead.held,
       references: resolved.references,
-      roots: new Set(projectRead.rooted.liveUnderReachability.map((root) => root.id)),
+      spoken: resolved.spoken,
+      roots: new Set(
+        projectRead.rooted.liveUnderReachability
+          .filter((root) => !runOnly(root.kind))
+          .map((root) => root.id),
+      ),
       generated: projectRead.generated,
     });
     const components = project.ownSourceFiles().filter(isComponentFile);
@@ -561,6 +566,7 @@ function readRun<Extra>(
           project,
           held,
           references: made.references,
+          spoken: made.spoken,
           roots: new Set(),
           generated: new Map(),
         })

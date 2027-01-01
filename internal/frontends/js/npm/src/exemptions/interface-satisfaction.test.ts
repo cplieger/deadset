@@ -233,24 +233,31 @@ describe("a class whose own `this` reaches an interface", () => {
       ],
       "Plain",
     ],
-  ])("holds back nothing where `this` in %s stands for another value", (_, members, use) => {
-    const swept = sweepWritten(
-      written([
-        "class Plain {",
-        "  label(): string {",
-        '    return "plain";',
-        "  }",
-        "",
-        ...members.map((line) => (line === "" ? "" : `  ${line}`)),
-        "}",
-        "",
-        `console.log(${use});`,
-      ]),
-    );
+  ])(
+    "holds back nothing of an instance where `this` in %s stands for another value",
+    (_, members, use) => {
+      const swept = sweepWritten(
+        written([
+          "class Plain {",
+          "  label(): string {",
+          '    return "plain";',
+          "  }",
+          "",
+          ...members.map((line) => (line === "" ? "" : `  ${line}`)),
+          "}",
+          "",
+          `console.log(${use});`,
+        ]),
+      );
 
-    expect(swept.retained).toEqual([]);
-    expect(swept.dead).toContain("Plain.label");
-  });
+      // The class itself has a `label` of its own there, which the call runs.
+      const itself = members.some((line) => line.startsWith("static label"));
+      expect(swept.retained.map((record) => record.replace(/ \d+$/u, ""))).toEqual(
+        itself ? ["Plain.label satisfies Named"] : [],
+      );
+      expect(swept.dead).toContain("Plain.label");
+    },
+  );
 });
 
 describe("a class value reaching an interface through a typed position", () => {
@@ -345,7 +352,7 @@ describe("a class value reaching an interface through a typed position", () => {
     });
   });
 
-  it("reaches an object type a type alias names, and an intersection of one with an interface, and no mapped type an alias names", () => {
+  it("reaches an object type a type alias names, and an intersection of one with an interface, and a mapped type by the members it has", () => {
     expect(
       sweepWritten({
         "main.ts": [
@@ -374,7 +381,7 @@ describe("a class value reaching an interface through a typed position", () => {
         "Square.kind satisfies Shape 4",
         "Square.area satisfies Shape 4",
         "Label.tag satisfies Tagged 16",
-        "Label.name satisfies TaggedShape 16",
+        "Label.name satisfies { name: string; } 16",
       ],
       dead: ["Shape.area", "TaggedShape.name", "Square.spare", "Label.idle"],
     });

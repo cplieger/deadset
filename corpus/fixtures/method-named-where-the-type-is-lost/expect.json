@@ -1,0 +1,59 @@
+{
+  "name": "method-named-where-the-type-is-lost",
+  "description": "A method called on a value typed any names no declaration, so the finding about a method of that name is only possible where a value of its class has lost its type, and certain for a class whose values keep theirs and for a method whose name nobody reads so. A class handed over as a value stands under the type of the place with its static methods.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Circle.render",
+      "report": "DS1003",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Circle.area",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Square.render",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Factory.make",
+      "report": "none",
+      "retained_by": [
+        "interface-satisfaction"
+      ]
+    },
+    {
+      "symbol": "Factory.spare",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Factory.make",
+      "dead": "Factory.spare",
+      "reason": {
+        "exemption": "interface-satisfaction"
+      }
+    }
+  ]
+}

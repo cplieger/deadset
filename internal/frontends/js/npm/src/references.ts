@@ -150,6 +150,8 @@ export interface References {
   readonly possiblyLoaded: readonly string[];
   /** The files a path of a file's own directory names (references-ts.46). */
   readonly addressed: readonly string[];
+  /** The names read of a value whose type has no member of the name, as of one typed `any`. */
+  readonly spoken: ReadonlySet<string>;
 }
 
 /** How one run resolves references. */
@@ -450,6 +452,7 @@ export function references<Brand>(
     formedForNode: options.formedForNode === true,
     possiblyLoaded: new Set(),
     addressed: new Set(),
+    spoken: new Set(),
     targetRoot,
     declaredIn,
     exportsRead,
@@ -534,5 +537,6 @@ export function references<Brand>(
     unseenLoads: pass.unseenLoads,
     possiblyLoaded: [...pass.possiblyLoaded].sort(bytewise),
     addressed: [...pass.addressed].sort(bytewise),
+    spoken: pass.spoken,
   };
 }
