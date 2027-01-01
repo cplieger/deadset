@@ -20,6 +20,7 @@ import { carriersOf, NO_CARRIERS, type Carriers } from "./exposure.ts";
 import { deprecatedDeclarations } from "./deprecation.ts";
 import { moduleIdentity, type LoadedConsumer, type NotBuilt } from "./load/discover.ts";
 import type { Unfound } from "./load/classify.ts";
+import { builtKey } from "./load/joined.ts";
 import { loadRun, type LoadedRun } from "./load/load.ts";
 import type { AppliedConvention } from "./entries/conventions.ts";
 import { readSources, type SourceFacts } from "./entries/sources.ts";
@@ -200,19 +201,9 @@ function readProjects<Answer>(
         conventions,
         workflows,
       });
-    const answers = readings.map(({ members, within }) =>
+    const answers = readings.map(({ members, within, joined }) =>
       within((opened) => {
-        const project: typeof opened =
-          members.length === 1
-            ? opened
-            : {
-                ...opened,
-                joined: members.map((one) => ({
-                  configFile: one.plan.configFile,
-                  options: { ...one.plan.options },
-                  files: [...one.extent.own],
-                })),
-              };
+        const project: typeof opened = joined === undefined ? opened : { ...opened, joined };
         const skips = [
           ...new Map(
             members
@@ -262,17 +253,26 @@ function readProjects<Answer>(
       }),
     );
     const judged = new Set(heldFiles);
-    const unjudged = classified.unjudged.map(({ plan: planned, within }) =>
-      within((project) => {
-        for (const file of project.ownSourceFiles()) {
-          heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
+    const readUnder = new Map<string, ReadonlySet<string>>();
+    const unjudged = classified.unjudged.flatMap(({ plan: planned, within }) =>
+      within((project): UnjudgedUses[] => {
+        const files = project
+          .ownSourceFiles()
+          .map((file) => relativePath(absoluteRoot, file.fileName) ?? file.fileName);
+        files.forEach((path) => heldFiles.add(path));
+        const key = builtKey(planned);
+        const before = readUnder.get(key) ?? new Set();
+        // What its files use was read where a built configuration, or one before it, holds them.
+        if (files.every((path) => judged.has(path) || before.has(path))) {
+          return [];
         }
+        readUnder.set(key, before.union(new Set(files)));
         const read = {
           held: inventory(project, host, targetRoot),
           sources: sourcesOf(sourceFilesOf(project, targetRoot)),
           formedForNode: formedForNode(planned),
         };
-        return uses(project, read, (path) => judged.has(path));
+        return [uses(project, read, (path) => judged.has(path))];
       }),
     );
     const consumed = new Map<string, Reference>();

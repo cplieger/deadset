@@ -10,7 +10,7 @@ import type { Host } from "../host.ts";
 import { isRecord } from "../json-document.ts";
 import { dirnamePath } from "../paths.ts";
 import { isComponentFile } from "../position.ts";
-import type { Engine, ProgramBuild, ProjectView, Within } from "../session.ts";
+import type { CompiledFor, Engine, ProgramBuild, ProjectView, Within } from "../session.ts";
 import { bytewise } from "../text/compare.ts";
 import type { CompilerOptions, ProgramPlan } from "./plan.ts";
 import { installedPackage } from "./module-lookup.ts";
@@ -74,6 +74,8 @@ interface Member {
 export interface Reading<One> {
   readonly members: readonly [One, ...One[]];
   readonly within: Within;
+  /** What the program stands for, where it is one over several configurations. */
+  readonly joined?: readonly CompiledFor[];
 }
 
 /** What is known of the members of one program while it is put together. */
@@ -135,7 +137,12 @@ export function readingsOf<One extends Member>(
     if (members.length > 1) {
       const within = opened(members[0].plan.configFile, programOver(engine, group));
       if (within((project) => compilesAlike(extentOf(project), group))) {
-        return [{ members, within }];
+        const joined = members.map(({ plan, extent }) => ({
+          configFile: plan.configFile,
+          options: { ...(builtWith(plan) ?? plan.options) },
+          files: [...extent.own],
+        }));
+        return [{ members, within, joined }];
       }
     }
     return members.map((one) => ({ members: [one], within: one.within }));
@@ -187,12 +194,22 @@ function keyOf(
   }
   const dir = dirnamePath(plan.configFile);
   return JSON.stringify([
-    optionsKey({ ...plan, options: { ...options, paths: {} }, build: { kind: "project" } }),
+    keyUnder({ ...options, paths: {} }, plan),
     extent.open,
     (options.types ?? []).map(
       (name) => installedPackage(host, dir, `@types/${name}`) ?? installedPackage(host, dir, name),
     ),
   ]);
+}
+
+/** The options one configuration is built with and its references, as one text; its name where they are its own. */
+export function builtKey(plan: ProgramPlan): string {
+  const options = builtWith(plan);
+  return options === undefined ? plan.configFile : keyUnder(options, plan);
+}
+
+function keyUnder(options: CompilerOptions, plan: ProgramPlan): string {
+  return optionsKey({ ...plan, options, build: { kind: "project" } });
 }
 
 /** What a written configuration may state beside the options of its plan for it to be joined. */
@@ -201,7 +218,7 @@ const STATED: ReadonlySet<string> = new Set([...OUTPUT_OPTIONS, "allowJs", "path
 /** The options one configuration is built with, or nothing where a written one states others. */
 function builtWith({ build, options }: ProgramPlan): CompilerOptions | undefined {
   if (build.kind === "program") {
-    return { ...options, ...build.params.compilerOptions } as CompilerOptions;
+    return build.params.compilerOptions as CompilerOptions;
   }
   const stated = build.kind === "configuration" ? build.value["compilerOptions"] : undefined;
   if (!isRecord(stated)) {

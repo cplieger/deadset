@@ -7,16 +7,19 @@ import { relativePath } from "../paths.ts";
 import { resolve } from "../resolve.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
+import type { Analyzed } from "./classify.ts";
+import type { Reading } from "./joined.ts";
 import { loadRun } from "./load.ts";
 
 /** The bound on one case, which opens the compiler over a written tree. */
 const LOAD_TIMEOUT = 60_000;
 
-/** The configurations each program of a run over the written files is read for, by path. */
-function readings(
+/** What `read` answers of each program of a run over the written files, with the tree's root. */
+function eachReading<Answer>(
   files: Readonly<Record<string, string>>,
-  configured = '{ "target": { "kind": "application" } }',
-): readonly (readonly string[])[] {
+  configured: string,
+  read: (reading: Reading<Analyzed>, root: string) => Answer,
+): readonly Answer[] {
   const root = writeProject(files);
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
@@ -28,11 +31,18 @@ function readings(
     host,
     scopeForDir(host, root),
     config,
-    (opened) =>
-      opened.readings.map(({ members }) =>
-        members.map(({ plan }) => relativePath(root, plan.configFile) ?? plan.configFile),
-      ),
+    (opened) => opened.readings.map((reading) => read(reading, root)),
   ).result;
+}
+
+/** The configurations each program of a run over the written files is read for, by path. */
+function readings(
+  files: Readonly<Record<string, string>>,
+  configured = '{ "target": { "kind": "application" } }',
+): readonly (readonly string[])[] {
+  return eachReading(files, configured, ({ members }, root) =>
+    members.map(({ plan }) => relativePath(root, plan.configFile) ?? plan.configFile),
+  );
 }
 
 /** What a run over the written files finds, and the configurations each of its programs is read for. */
@@ -158,6 +168,44 @@ describe("configurations under the same options", () => {
           ...both("b"),
         }),
       ).toEqual([["a/tsconfig.json"], ["b/tsconfig.json"], ["tsconfig.json"]]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "are asked with the options each is built with, a workspace's without its output directory",
+    () => {
+      const manifest = (
+        name: string,
+        dependencies: Readonly<Record<string, string>> = {},
+      ): string =>
+        JSON.stringify({
+          name,
+          version: "1.0.0",
+          type: "module",
+          exports: "./index.ts",
+          dependencies,
+        });
+      const member = (dir: string): Readonly<Record<string, string>> => ({
+        [`${dir}/package.json`]: manifest(`@example/${dir}`, { "@example/shared": "*" }),
+        [`${dir}/index.ts`]: 'import { used } from "@example/shared";\n\nconsole.log(used);\n',
+        [`${dir}/tsconfig.json`]: configuration({ outDir: "dist" }),
+      });
+      const built = eachReading(
+        {
+          "package.json":
+            '{ "name": "@example/root", "private": true, "type": "module", "workspaces": ["*"] }\n',
+          "tsconfig.json": configuration({ noImplicitReturns: true }),
+          "shared/package.json": manifest("@example/shared"),
+          "shared/index.ts": "export const used = 1;\n",
+          ...member("one"),
+          ...member("two"),
+        },
+        '{ "target": { "kind": "application" } }',
+        ({ joined }) => joined?.map(({ options }) => options.outDir),
+      );
+
+      expect(built).toContainEqual([undefined, undefined]);
     },
     LOAD_TIMEOUT,
   );
