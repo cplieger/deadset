@@ -1,0 +1,42 @@
+{
+  "name": "method-named-by-a-text-beside-its-class",
+  "description": "A function the target does not declare is handed a class's prototype and, beside it, a text that is the name of one of its methods, as a decorator applied by hand is. It may read the method by that name, so the method is kept. A method no text beside the class names is unused, and so is one that a text names in a call of a function of the target, whose body shows what it does with the text.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "Pages.home",
+      "report": "none",
+      "retained_by": [
+        "reflective-lookup"
+      ]
+    },
+    {
+      "symbol": "Pages.about",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Pages.archive",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Pages.home",
+      "dead": "Pages.about",
+      "reason": {
+        "exemption": "reflective-lookup"
+      }
+    }
+  ]
+}

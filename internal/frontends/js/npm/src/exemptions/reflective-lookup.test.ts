@@ -95,17 +95,39 @@ describe("an element access with a literal key", () => {
   });
 });
 
-describe("a keyed call on an object other than Reflect", () => {
-  it("holds back nothing, though a global declared outside the project spells the call alike", () => {
+describe("a text a call is handed beside a value", () => {
+  const registry = {
+    "node_modules/registry/package.json": '{ "name": "registry", "types": "./index.d.ts" }\n',
+    "node_modules/registry/index.d.ts":
+      "export declare function get(target: object, key: string): unknown;\n",
+  };
+
+  it("holds back the member of the value's type it names, where the function is none of the target's", () => {
     expect(
       lookedUp({
-        "node_modules/registry/package.json": '{ "name": "registry", "types": "./index.d.ts" }\n',
-        "node_modules/registry/index.d.ts":
-          "export {};\ndeclare global {\n  const Registry: { get(target: object, key: string): unknown };\n}\n",
+        ...registry,
         "main.ts": [
-          'import "registry";',
+          'import { get } from "registry";',
           'import { Server } from "./server.js";',
-          'Registry.get(new Server(), "restart");',
+          'get(Server.prototype, "restart");',
+          "",
+        ].join("\n"),
+      }),
+    ).toEqual(['Server.restart main.ts:3:23 named by "restart" beside its object']);
+  });
+
+  it("holds back nothing where the value has no such member, or the target declares the function", () => {
+    expect(
+      lookedUp({
+        ...registry,
+        "main.ts": [
+          'import { get } from "registry";',
+          'import { Server } from "./server.js";',
+          "function log(text: string, server: Server): void {",
+          "  console.log(text, server);",
+          "}",
+          'get({ port: 1 }, "restart");',
+          'log("restart", new Server());',
           "",
         ].join("\n"),
       }),

@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "Pages.home": {
+      "file": "target/main.ts",
+      "line": 2
+    },
+    "Pages.about": {
+      "file": "target/main.ts",
+      "line": 6
+    },
+    "Pages.archive": {
+      "file": "target/main.ts",
+      "line": 10
+    }
+  }
+}
