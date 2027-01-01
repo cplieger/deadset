@@ -95,39 +95,43 @@ describe("an element access with a literal key", () => {
   });
 });
 
-describe("a text a call is handed beside a value", () => {
+describe("a text a call is handed after a value", () => {
   const registry = {
     "node_modules/registry/package.json": '{ "name": "registry", "types": "./index.d.ts" }\n',
-    "node_modules/registry/index.d.ts":
-      "export declare function get(target: object, key: string): unknown;\n",
+    "node_modules/registry/index.d.ts": [
+      "export declare function get(target: object, key: string | symbol): unknown;",
+      "export declare function emit(event: string | symbol, ...rest: unknown[]): void;",
+      "export declare function label(target: object, text: string): void;",
+      "",
+    ].join("\n"),
   };
 
-  it("holds back the member of the value's type it names, where the function is none of the target's", () => {
+  it("holds back the member of the value's type it names, where it goes to a property key", () => {
     expect(
       lookedUp({
         ...registry,
         "main.ts": [
           'import { get } from "registry";',
           'import { Server } from "./server.js";',
-          'get(Server.prototype, "restart");',
+          "const own: { (target: object, key: string | symbol): unknown } = get;",
+          'own(Server.prototype as unknown, "restart");',
           "",
         ].join("\n"),
       }),
-    ).toEqual(['Server.restart main.ts:3:23 named by "restart" beside its object']);
+    ).toEqual(['Server.restart main.ts:4:34 named by the key "restart"']);
   });
 
-  it("holds back nothing where the value has no such member, or the target declares the function", () => {
+  it("holds back nothing for a label, an event's name before the value, or a value without the member", () => {
     expect(
       lookedUp({
         ...registry,
         "main.ts": [
-          'import { get } from "registry";',
+          'import { emit, get, label } from "registry";',
           'import { Server } from "./server.js";',
-          "function log(text: string, server: Server): void {",
-          "  console.log(text, server);",
-          "}",
+          'console.log("restart", new Server());',
+          'label(new Server(), "restart");',
+          'emit("restart", new Server());',
           'get({ port: 1 }, "restart");',
-          'log("restart", new Server());',
           "",
         ].join("\n"),
       }),

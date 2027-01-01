@@ -12,9 +12,9 @@
  * element access through a receiver whose type declares a string index signature, and is
  * not `any`, reads that signature and holds nothing back.
  *
- * A call that is handed a string beside a value may read the member of that name off the
- * value, as a decorator applied by hand does, so the member of the value's type is held
- * back too.
+ * A call that hands over a value and then, as a property key, a string may read the member
+ * of that name off the value, as a decorator applied by hand does, so the member of the
+ * value's type is held back too.
  */
 
 import {
@@ -28,12 +28,13 @@ import {
   type Node,
   type SourceFile,
 } from "@typescript/native/ast";
+import { TypeFlags } from "@typescript/native/sync";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { aliasChains } from "../alias-chain.ts";
 import { readsAMapping } from "../element-access.ts";
 import { memberNames } from "../member-names.ts";
 import { renderPosition } from "../position.ts";
-import { parenthesesRemoved } from "../unwrap.ts";
+import { parenthesesRemoved, unwrapped } from "../unwrap.ts";
 
 /** The `Reflect` methods whose second argument is a property key. */
 const REFLECT_KEYED: ReadonlySet<string> = new Set(["get", "set", "has"]);
@@ -145,7 +146,7 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
     }
   });
 
-  const found: Evidence[] = namedBeside(input, members, new Set(lookups.map(({ key }) => key)));
+  const found: Evidence[] = namedByKey(input, members, new Set(lookups.map(({ key }) => key)));
   for (const lookup of lookups) {
     if (lookup.reflect !== undefined && !global.has(lookup.reflect)) {
       continue;
@@ -161,42 +162,47 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
   return found;
 }
 
-/** The members of a value's type a call names by a text it is handed beside the value, recorded at the text. */
-function namedBeside<Brand>(
+/**
+ * The members of a value's type a call names by the text it is handed after the value,
+ * where that text goes to a parameter of a property key's type: one that takes a string
+ * and a symbol, which a label or an event's text does not.
+ */
+function namedByKey<Brand>(
   { project, held, sites, targetRoot }: DetectorInput<Brand>,
   members: ReadonlyMap<string, unknown>,
   lookedUp: ReadonlySet<Node>,
 ): Evidence[] {
-  const named = sites.calls.flatMap(({ call }) => {
-    const handed = call.arguments.filter((one) => !isSpreadElement(one));
-    const values = handed.filter((one) => literalText(one) === undefined);
-    return values.length === 0
-      ? []
-      : handed.flatMap((text) => {
-          const name = literalText(text);
-          return name !== undefined && members.has(name) && !lookedUp.has(text)
-            ? [{ call, text, name, values }]
-            : [];
-        });
-  });
   const { queries } = project;
-  const own = project.ownPaths();
-  // A function of the target shows in its body what it does with a name.
-  const signatures = queries.resolvedSignatures(named.map(({ call }) => call));
-  const asked = named.filter((_one, at) => {
-    const declaration = signatures[at]?.declaration;
-    return declaration === undefined || !own.has(declaration.path);
+  const named = sites.calls.flatMap(({ call }) =>
+    call.arguments.flatMap((text, at) => {
+      const value = call.arguments[at - 1];
+      const name = literalText(text);
+      return value !== undefined &&
+        !isSpreadElement(value) &&
+        name !== undefined &&
+        members.has(name) &&
+        !lookedUp.has(text)
+        ? [{ text, name, value: unwrapped(value) }]
+        : [];
+    }),
+  );
+  const parameters = queries.contextualTypes(named.map(({ text }) => text));
+  const keyed = named.filter((_one, at) => {
+    const parameter = parameters[at];
+    return (
+      parameter !== undefined &&
+      queries.constituents(parameter).some(({ flags }) => (flags & TypeFlags.ESSymbol) !== 0)
+    );
   });
-  const types = queries.typesAt(asked.flatMap(({ values }) => values)).values();
-  const chains = asked.length === 0 ? undefined : aliasChains(project, held);
-  return asked.flatMap(({ text, name, values }) => {
+  const types = queries.typesAt(keyed.map(({ value }) => value));
+  const chains = keyed.length === 0 ? undefined : aliasChains(project, held);
+  return keyed.flatMap(({ text, name }, at) => {
+    const type = types[at];
     const site = renderPosition(text.getSourceFile(), targetRoot, text.getStart());
-    return values
-      .flatMap(() => types.next().value ?? [])
-      .flatMap((type) => queries.constituents(type))
-      .flatMap((type) => queries.propertiesOf(type))
+    return (type === undefined ? [] : queries.constituents(type))
+      .flatMap((one) => queries.propertiesOf(one))
       .filter((property) => property.name === name)
       .flatMap((property) => chains?.declarationsOf(property) ?? [])
-      .map((id) => ({ id, detail: `named by ${JSON.stringify(name)} beside its object`, site }));
+      .map((id) => ({ id, detail: `named by the key ${JSON.stringify(name)}`, site }));
   });
 }
