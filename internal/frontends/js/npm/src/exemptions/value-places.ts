@@ -780,16 +780,16 @@ function converts(type: Type): boolean {
   return (type.flags & (TypeFlags.Primitive | TypeFlags.Any | TypeFlags.Unknown) & ~nothing) !== 0;
 }
 
-/** Every place one project's values go to, read for what it does with the names they go by. */
+/** Every place one project's values go to, each read for what it does once one of its names is met. */
 function takenIn<Brand>(
   input: DetectorInput<Brand>,
   places: Places,
   callees: Callees,
   types: Naming,
-): readonly Taken[] {
+  take: (one: Taken) => void,
+): void {
   const { project } = input;
   const { queries } = project;
-  const taken: Taken[] = [];
   const add = (
     how: How,
     named: ReadonlySet<Name>,
@@ -797,13 +797,11 @@ function takenIn<Brand>(
     { value: at, within }: Placed<Node>,
   ): void => {
     if (named.size > 0) {
-      taken.push({ how, names: named, detail, at, within });
+      take({ how, names: named, detail, at, within });
     }
   };
-  const read = (
-    placed: readonly Placed<Node>[],
-    each: (type: Type, placed: Placed<Node>, at: number, node: Node) => void,
-  ): void => {
+  type Each = (type: Type, placed: Placed<Node>, at: number, node: Node) => void;
+  const readNow = (placed: readonly Placed<Node>[], each: Each): void => {
     const nodes = placed.flatMap((one, at) =>
       [one.value, ...besides(one.value)].map((node) => ({ node, one, at })),
     );
@@ -815,6 +813,21 @@ function takenIn<Brand>(
       if (type !== undefined && found !== undefined) {
         each(type, found.one, found.at, found.node);
       }
+    });
+  };
+  const read = (
+    placed: readonly Placed<Node>[],
+    each: Each,
+    goes: (at: number) => {
+      readonly as?: Type | undefined;
+      readonly to?: readonly (Type | undefined)[];
+    } = () => ({}),
+  ): void => {
+    readNow(placed, (type, one, at, node) => {
+      const { as = type, to = [] } = goes(at);
+      types.later(as, to, () => {
+        each(type, one, at, node);
+      });
     });
   };
   const isPrimitive = (type: Type | undefined): boolean =>
@@ -846,37 +859,49 @@ function takenIn<Brand>(
     add("erased", types.names(type), "", one);
   });
   const into = beside(places.copied);
-  read(places.copied, (type, one, at) => {
-    const target = into[at];
-    if (target !== undefined) {
-      add("erased", types.relate(type, target, one.value), "", one);
-    }
-  });
-  const targets = beside(places.iterated);
-  read(places.iterated, (type, one, at) => {
-    const target = targets[at];
-    // An iterable hands on what its type arguments name, whichever of them it is.
-    const elements = queries.constituents(type).flatMap((part) => queries.typeArguments(part));
-    if (target === undefined || elements.length === 0) {
-      add("erased", types.names(type), "", one);
-      return;
-    }
-    for (const element of elements) {
-      add("erased", types.relate(element, target, one.value), "", one);
-    }
-  });
-  const unions = beside(places.united);
-  read(places.united, (type, one, at) => {
-    const whole = unions[at];
-    const listed = one.other !== undefined && isArrayLiteralExpression(one.other);
-    const element = listed && whole !== undefined ? queries.typeArguments(whole)[0] : whole;
-    const parts = isSpreadElement(one.value.parent) ? queries.typeArguments(type) : [type];
-    if (element !== undefined) {
-      for (const part of parts) {
-        add("erased", types.relate(part, element, one.value), "", one);
+  read(
+    places.copied,
+    (type, one, at) => {
+      const target = into[at];
+      if (target !== undefined) {
+        add("erased", types.relate(type, target, one.value), "", one);
       }
-    }
-  });
+    },
+    (at) => ({ to: [into[at]] }),
+  );
+  const targets = beside(places.iterated);
+  read(
+    places.iterated,
+    (type, one, at) => {
+      const target = targets[at];
+      // An iterable hands on what its type arguments name, whichever of them it is.
+      const elements = queries.constituents(type).flatMap((part) => queries.typeArguments(part));
+      if (target === undefined || elements.length === 0) {
+        add("erased", types.names(type), "", one);
+        return;
+      }
+      for (const element of elements) {
+        add("erased", types.relate(element, target, one.value), "", one);
+      }
+    },
+    (at) => ({ to: [targets[at]] }),
+  );
+  const unions = beside(places.united);
+  read(
+    places.united,
+    (type, one, at) => {
+      const whole = unions[at];
+      const listed = one.other !== undefined && isArrayLiteralExpression(one.other);
+      const element = listed && whole !== undefined ? queries.typeArguments(whole)[0] : whole;
+      const parts = isSpreadElement(one.value.parent) ? queries.typeArguments(type) : [type];
+      if (element !== undefined) {
+        for (const part of parts) {
+          add("erased", types.relate(part, element, one.value), "", one);
+        }
+      }
+    },
+    (at) => ({ to: [unions[at]] }),
+  );
   /** What the functions of a type answer, and what their promises and generators hold. */
   const answersIn = (type: Type | undefined): readonly Type[] =>
     (type === undefined ? [] : queries.signaturesOf(type, SignatureKind.Call)).flatMap(
@@ -888,18 +913,23 @@ function takenIn<Brand>(
       },
     );
   const functions = beside(places.answered);
-  read(places.answered, (type, one, at) => {
-    for (const result of answersIn(functions[at])) {
-      add("erased", types.relate(type, result, one.value), "", one);
-    }
-  });
+  read(
+    places.answered,
+    (type, one, at) => {
+      for (const result of answersIn(functions[at])) {
+        add("erased", types.relate(type, result, one.value), "", one);
+      }
+    },
+    (at) => ({ to: [functions[at]] }),
+  );
   read(places.shown, (type, one) => {
     for (const part of [type, ...answersIn(type)]) {
       add("erased", types.names(part), "", one);
     }
   });
   const members = beside(places.picked);
-  read(places.picked, (type, one, at, node) => {
+  // A name may pick a member of an interface that no class in question comes near.
+  readNow(places.picked, (type, one, at, node) => {
     const member = members[at];
     // An assertion on the object says what the key may be, and the object is what it was.
     if (node !== one.value || (member !== undefined && types.erases(member))) {
@@ -924,13 +954,17 @@ function takenIn<Brand>(
   const whole = queries.contextualTypes(literals.flatMap((literal) => literal ?? []));
   let next = 0;
   const around = literals.map((literal) => (literal === undefined ? undefined : whole[next++]));
-  read(places.typed, (type, one, at) => {
-    const context = contexts[at];
-    const outer = around[at];
-    if (context !== undefined && (outer === undefined || !types.erases(outer))) {
-      add("erased", types.relate(type, context, one.value), "", one);
-    }
-  });
+  read(
+    places.typed,
+    (type, one, at) => {
+      const context = contexts[at];
+      const outer = around[at];
+      if (context !== undefined && (outer === undefined || !types.erases(outer))) {
+        add("erased", types.relate(type, context, one.value), "", one);
+      }
+    },
+    (at) => ({ to: [contexts[at]] }),
+  );
 
   const loosely = new Map<Node, boolean>();
   /** Whether the checker finds no type for what a call answers. */
@@ -954,57 +988,64 @@ function takenIn<Brand>(
       }),
     ),
   );
-  read(passed, (valued, one, at, from) => {
-    const { node, argument } = passed[at] ?? {};
-    if (node === undefined) {
-      return;
-    }
-    // Of a list that is spread, the call says which part of it the place is given.
-    if (argument?.given !== undefined && from !== one.value) {
-      return;
-    }
-    const type = argument?.given ?? valued;
-    const callee = callees.name(node);
-    const serializer = callees.serializer(node);
-    if (serializer !== undefined) {
-      add("serialized", types.names(type), `passed to ${serializer}`, one);
-      return;
-    }
-    if (callees.outside(node)) {
-      if (TEXT_FUNCTIONS.has(callee)) {
-        add("text", types.top(type), `passed to ${callee}`, one);
-      } else {
-        const { how, names } = leftOutside(types, project, type, argument, one.value);
-        add(how, names, `passed to ${callee}`, one);
-        // What the language hands back with no type is handed back out of sight.
-        if (names.size < types.names(type).size && answersLoosely(node)) {
-          add("erased", types.names(type), "", one);
-        }
-        if (callee === REFLECTED && argument?.place === 0) {
-          add("named", types.top(type), "", one);
-        }
+  read(
+    passed,
+    (valued, one, at, from) => {
+      const { node, argument } = passed[at] ?? {};
+      if (node === undefined) {
+        return;
       }
-      return;
-    }
-    const declared = argument?.declared;
-    const meant = parameterAt(project, argument?.signature, argument?.place ?? 0);
-    const [taking] = meant?.behind === true ? typesAt(project, [meant.name]) : [];
-    if (taking !== undefined && !types.erases(taking)) {
-      add("erased", types.relate(type, taking, one.value), "", one);
-    }
-    const hidden = taking !== undefined && types.erases(taking);
-    if (declared !== undefined && !types.erases(declared) && !hidden) {
-      add("erased", types.relate(type, declared, one.value), "", one);
-      // A type argument the call writes may say less than the value it is given.
-      if (argument?.instantiated !== undefined && argument.instantiated.id !== declared.id) {
-        add("erased", types.relate(type, argument.instantiated, one.value), "", one);
+      // Of a list that is spread, the call says which part of it the place is given.
+      if (argument?.given !== undefined && from !== one.value) {
+        return;
       }
-      return;
-    }
-    for (const how of fate(argument?.signature, argument?.place ?? 0)) {
-      add(how, how === "text" ? types.top(type) : types.names(type), `passed to ${callee}`, one);
-    }
-  });
+      const type = argument?.given ?? valued;
+      const callee = callees.name(node);
+      const serializer = callees.serializer(node);
+      if (serializer !== undefined) {
+        add("serialized", types.names(type), `passed to ${serializer}`, one);
+        return;
+      }
+      if (callees.outside(node)) {
+        if (TEXT_FUNCTIONS.has(callee)) {
+          add("text", types.top(type), `passed to ${callee}`, one);
+        } else {
+          const { how, names } = leftOutside(types, project, type, argument, one.value);
+          add(how, names, `passed to ${callee}`, one);
+          // What the language hands back with no type is handed back out of sight.
+          if (names.size < types.names(type).size && answersLoosely(node)) {
+            add("erased", types.names(type), "", one);
+          }
+          if (callee === REFLECTED && argument?.place === 0) {
+            add("named", types.top(type), "", one);
+          }
+        }
+        return;
+      }
+      const declared = argument?.declared;
+      const meant = parameterAt(project, argument?.signature, argument?.place ?? 0);
+      const [taking] = meant?.behind === true ? typesAt(project, [meant.name]) : [];
+      if (taking !== undefined && !types.erases(taking)) {
+        add("erased", types.relate(type, taking, one.value), "", one);
+      }
+      const hidden = taking !== undefined && types.erases(taking);
+      if (declared !== undefined && !types.erases(declared) && !hidden) {
+        add("erased", types.relate(type, declared, one.value), "", one);
+        // A type argument the call writes may say less than the value it is given.
+        if (argument?.instantiated !== undefined && argument.instantiated.id !== declared.id) {
+          add("erased", types.relate(type, argument.instantiated, one.value), "", one);
+        }
+        return;
+      }
+      for (const how of fate(argument?.signature, argument?.place ?? 0)) {
+        add(how, how === "text" ? types.top(type) : types.names(type), `passed to ${callee}`, one);
+      }
+    },
+    (at) => ({
+      as: passed[at]?.argument?.given,
+      to: [passed[at]?.argument?.declared, passed[at]?.argument?.instantiated],
+    }),
+  );
   // What each generic the program makes or is answered stands for inside the generic.
   const generics = [...places.calls, ...places.made].flatMap(({ node, within }) => {
     const generic = callees.generic(node);
@@ -1014,14 +1055,20 @@ function takenIn<Brand>(
       ? []
       : [{ value: node, within, generic }];
   });
-  read(generics, (type, one, at) => {
+  const answerOf = (at: number): Type | undefined => {
     const generic = generics[at]?.generic;
-    const answer = generic === undefined ? undefined : queries.returnTypeOf(generic);
-    types.names(type);
-    if (answer !== undefined && !types.erases(answer)) {
-      add("erased", types.relate(type, answer, one.value), "", one);
-    }
-  });
+    return generic === undefined ? undefined : queries.returnTypeOf(generic);
+  };
+  read(
+    generics,
+    (type, one, at) => {
+      const answer = answerOf(at);
+      if (answer !== undefined && !types.erases(answer)) {
+        add("erased", types.relate(type, answer, one.value), "", one);
+      }
+    },
+    (at) => ({ to: [answerOf(at)] }),
+  );
   // The object a function is called on through `call`, `apply` or `bind`.
   read(
     places.calls.flatMap(({ node: call, within }) => {
@@ -1052,7 +1099,6 @@ function takenIn<Brand>(
       texts === true ? (method === LOCAL ? "local" : "text") : (`call ${method}` as const);
     add(how, types.top(type), `converted by ${method}`, one);
   });
-  return taken;
 }
 
 /**
@@ -1149,8 +1195,13 @@ export function closure(
   return found;
 }
 
-/** How the values of one project go from place to place, read once for every detector that asks. */
+/**
+ * How the values of one project go from place to place, read once for every detector that
+ * asks, and only as far as the names it asks for lead.
+ */
 interface Flow {
+  /** Reads every place a value under one of the names, or one that holds it, comes to. */
+  readonly reach: (names: Iterable<Name>) => void;
   readonly chains: AliasChains;
   readonly types: Naming;
   readonly taken: readonly Taken[];
@@ -1163,7 +1214,7 @@ interface Flow {
   /** The names of what is given where nobody can tell who calls a method of it by name. */
   readonly loose: ReadonlySet<Name>;
   /** The types a value whose type was lost is given back under. */
-  readonly regained: readonly Type[];
+  readonly regained: () => readonly Type[];
   /** The names values under one can go by next. */
   readonly onward: (name: Name) => Iterable<Name>;
   /** The names of what holds a value under one. */
@@ -1261,47 +1312,74 @@ export function flowOf<Brand>(input: DetectorInput<Brand>): Flow {
   );
   const classes = new Set(input.sites.classes.map((one) => one.id));
   const types = naming(project, chains, classes);
-  const taken = takenIn(input, places, callees, types);
-  const lost = new Set(taken.flatMap((one) => (one.how === "erased" ? [...one.names] : [])));
+  const taken: Taken[] = [];
+  const lost = new Set<Name>();
+  const loose = new Set<Name>();
+  takenIn(input, places, callees, types, (one) => {
+    taken.push(one);
+    const isLost = one.how === "erased";
+    const isLoose =
+      isLost || (one.how === "outside" && !one.detail.startsWith("passed to console."));
+    for (const name of isLoose ? one.names : []) {
+      loose.add(name);
+      if (isLost) {
+        lost.add(name);
+      }
+    }
+  });
   const bases = new Map<Name, readonly Name[]>();
+  const derived = new Map<Name, Name[]>();
   const named = [...places.types];
   typesAt(
     project,
     named.map(([, node]) => node),
   ).forEach((type, at) => {
     const [id, node] = named[at] ?? [];
-    if (type !== undefined && id !== undefined && node !== undefined) {
-      const extended = project.queries.baseTypes(type);
-      bases.set(id, [...extended.flatMap((base) => [...types.top(base)])]);
-      for (const base of extended) {
-        types.relate(type, base, node).forEach((name) => lost.add(name));
-      }
+    if (type === undefined || id === undefined || node === undefined) {
+      return;
     }
-  });
-  const loose = new Set([
-    ...lost,
-    ...taken.flatMap(({ how, names, detail }) =>
-      how === "outside" && !detail.startsWith("passed to console.") ? [...names] : [],
-    ),
-  ]);
-  const derived = new Map<Name, Name[]>();
-  for (const [id, of] of bases) {
-    for (const base of of) {
+    const extended = project.queries.baseTypes(type);
+    const above = extended.flatMap((base) => [...types.top(base)]);
+    bases.set(id, above);
+    for (const base of above) {
       const extending = derived.get(base) ?? [];
       extending.push(id);
       derived.set(base, extending);
     }
-  }
+    types.later(type, extended, () => {
+      for (const name of extended.flatMap((base) => [...types.relate(type, base, node)])) {
+        lost.add(name);
+        loose.add(name);
+      }
+    });
+  });
   const holding = holders(held, input.references);
-  const within = new Map<Name, Name[]>();
-  for (const [whole, parts] of types.wholes) {
-    for (const part of parts) {
-      const wholes = within.get(part) ?? [];
-      wholes.push(whole);
-      within.set(part, wholes);
-    }
-  }
+  const onward = (name: Name): Iterable<Name> => [
+    ...(types.edges.get(name) ?? []),
+    ...(bases.get(name) ?? []),
+  ];
+  const leads = (name: Name): Iterable<Name> => [...holding(name), ...types.within(name)];
+  const parents = new Map(held.symbols.map((symbol) => [symbol.id, symbol.parent]));
+  const met = new Set<Name>();
+  let regained: readonly Type[] | undefined;
   const flow: Flow = {
+    reach: (names) => {
+      for (const name of names) {
+        met.add(name);
+      }
+      // What is read of one name may lead on from another that was met before.
+      for (let more = true; more;) {
+        more = false;
+        for (const name of met) {
+          more = types.meet(name) || more;
+          // A type that answers a value, or extends one that does, is compared for it too.
+          const around = [...(derived.get(name) ?? []), parents.get(name) ?? name];
+          for (const next of [...onward(name), ...leads(name), ...around]) {
+            met.add(next);
+          }
+        }
+      }
+    },
     chains,
     types,
     taken,
@@ -1309,9 +1387,9 @@ export function flowOf<Brand>(input: DetectorInput<Brand>): Flow {
     derived,
     lost,
     loose,
-    regained: regainedTypes(input, places, callees, types),
-    onward: (name) => [...(types.edges.get(name) ?? []), ...(bases.get(name) ?? [])],
-    leads: (name) => [...holding(name), ...(within.get(name) ?? [])],
+    regained: () => (regained ??= regainedTypes(input, places, callees, types)),
+    onward,
+    leads,
   };
   FLOWS.set(input.sites, flow);
   return flow;

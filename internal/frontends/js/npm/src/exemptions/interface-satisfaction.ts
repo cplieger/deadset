@@ -142,7 +142,8 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
   if (classes.length === 0) {
     return [];
   }
-  const { chains, types, taken, loose, regained, onward, leads } = flowOf(input);
+  const { reach, chains, types, taken, loose, regained, onward, leads } = flowOf(input);
+  reach(classes.flatMap(({ id }) => [id, staticSide(id)]));
   const byId = new Map(held.symbols.map((symbol) => [symbol.id, symbol]));
   const clauses = classes.flatMap((owner) =>
     (owner.node.heritageClauses ?? []).flatMap((clause) =>
@@ -475,15 +476,21 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     seen.forEach((one) => kept.add(one));
     return false;
   };
+  let returned: Map<string, Type[]> | undefined;
   /** The types a lost value is given back under, by the names of their members. */
-  const returned = new Map<string, Type[]>();
-  for (const type of regained) {
-    for (const name of asksOf(type).all.keys()) {
-      const asking = returned.get(name) ?? [];
-      asking.push(type);
-      returned.set(name, asking);
+  const returnedBy = (): ReadonlyMap<string, readonly Type[]> => {
+    if (returned === undefined) {
+      returned = new Map();
+      for (const type of regained()) {
+        for (const name of asksOf(type).all.keys()) {
+          const asking = returned.get(name) ?? [];
+          asking.push(type);
+          returned.set(name, asking);
+        }
+      }
     }
-  }
+    return returned;
+  };
   const byName = sides.flatMap((side): Evidence[] => {
     const { owner, name } = side;
     const members = [...answeringOf(side).values()].flatMap(({ ids }) => ids);
@@ -495,7 +502,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     const lost = isLoose(name) || isLoose(staticSide(owner.id));
     if (lost && side.type !== undefined) {
       const back = new Set(
-        [...answeringOf(side).keys()].flatMap((member) => returned.get(member) ?? []),
+        [...answeringOf(side).keys()].flatMap((member) => returnedBy().get(member) ?? []),
       );
       for (const type of back) {
         if (isExtended(side, type)) {

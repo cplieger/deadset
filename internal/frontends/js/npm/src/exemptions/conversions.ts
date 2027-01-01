@@ -1,7 +1,7 @@
 /**
  * The uses of a conversion method that no line names: `toJSON`, `toString` and their kin,
  * which the language or a serializer calls on a value. No value is followed. Every place a
- * value goes to is read once, with the type the value has and the type the place expects,
+ * value that can have one goes to is read once, with the type the value has and the type the place expects,
  * each as the names it is spelled by. A conversion uses the methods of what the value's
  * names stand for. Where a name gives way to another, values under the second can be the
  * first's, and where it gives way to `any`, `unknown`, `object` or `{}`, nobody can say who
@@ -12,7 +12,7 @@ import { memberComponent } from "../class-members.ts";
 import type { InventorySymbol } from "../inventory.ts";
 import { renderPosition } from "../position.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
-import { SERIALIZED, LOCAL, isConversion, type Name, NONE } from "./type-names.ts";
+import { SERIALIZED, LOCAL, isConversion, type Name, NONE, staticSide } from "./type-names.ts";
 import { type How, type Taken, closure, flowOf } from "./value-places.ts";
 
 /** What the uses of the conversion methods of one project come to. */
@@ -37,7 +37,8 @@ function convertedIn<Brand>(input: DetectorInput<Brand>): Converted {
   if (methods.length === 0) {
     return { used: [], erased: NONE };
   }
-  const { taken, bases, derived, lost, onward, leads } = flowOf(input);
+  const { reach, taken, bases, derived, lost, onward, leads } = flowOf(input);
+  reach(methods.flatMap(({ id, parent }) => [id, parent, staticSide(parent)]));
   const byName = new Map<Name, Taken[]>();
   for (const one of taken) {
     for (const name of one.how === "erased" ? [] : one.names) {

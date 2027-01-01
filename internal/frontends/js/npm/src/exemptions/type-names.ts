@@ -79,11 +79,24 @@ export interface Naming {
   readonly under: ReadonlyMap<Name, ReadonlySet<Type>>;
   /** The types of the places that take a value whose own type says nothing. */
   readonly regained: ReadonlyMap<number, Type>;
+  /**
+   * Puts off reading a value of `type` that goes to `places` until a name of one of them is
+   * met: a function takes what its place hands it. What a program does with a value that
+   * no method in question can be a part of is never read.
+   */
+  later(type: Type, places: readonly (Type | undefined)[], read: () => void): void;
+  /** Reads what was put off until a value under `name` is met; whether there was any. */
+  meet(name: Name): boolean;
   /** The types that stand for a type parameter: those given where it is asked for. */
   standing(parameter: Type): Iterable<Type>;
   readonly edges: ReadonlyMap<Name, ReadonlySet<Name>>;
-  /** What each type that was given to a place holds, by the name the type goes by there. */
-  readonly wholes: ReadonlyMap<Name, ReadonlySet<Name>>;
+  /** The names of the types given to a place that hold a value under a name. */
+  within(name: Name): readonly Name[];
+}
+
+/** What is put off until one of several names is met. */
+interface Reading {
+  read: (() => void) | undefined;
 }
 
 /** The names a type gives itself, and the types it is spelled from. */
@@ -117,7 +130,10 @@ export function naming<Brand>(
   const regained = new Map<number, Type>();
   const standing = new Map<Name, Map<number, Type>>();
   const spellings = new Map<number, Spelled>();
-  const wholes = new Map<Name, ReadonlySet<Name>>();
+  const wholes = new Set<Name>();
+  const within = new Map<Name, Name[]>();
+  const waiting = new Map<Name, Reading[]>();
+  const hiding = new Map<number, boolean>();
 
   const edge = (from: Iterable<Name>, to: Iterable<Name>): void => {
     const targets = [...to];
@@ -338,12 +354,42 @@ export function naming<Brand>(
 
   /** Whether a type says nothing of a part of it. */
   const hides = (type: Type): boolean => {
-    let open = false;
-    read(type, (one) => {
-      open ||= erases(one);
-      return spelled(one);
-    });
-    return open;
+    let known = hiding.get(type.id);
+    if (known === undefined) {
+      let open = false;
+      read(type, (one) => {
+        open ||= erases(one);
+        return spelled(one);
+      });
+      known = open;
+      hiding.set(type.id, known);
+    }
+    return known;
+  };
+
+  const later = (type: Type, places: readonly (Type | undefined)[], read: () => void): void => {
+    // What is taken back from a value of no type is asked for by every class.
+    if (hides(type)) {
+      read();
+      return;
+    }
+    const reading: Reading = { read };
+    const met = [type, ...places].flatMap((one) => (one === undefined ? [] : [...names(one)]));
+    for (const name of new Set(met)) {
+      const known = waiting.get(name) ?? [];
+      known.push(reading);
+      waiting.set(name, known);
+    }
+  };
+  const meet = (name: Name): boolean => {
+    const readings = waiting.get(name);
+    waiting.delete(name);
+    for (const reading of readings ?? []) {
+      const { read } = reading;
+      reading.read = undefined;
+      read?.();
+    }
+    return readings !== undefined;
   };
 
   /** Whether one type is left out of a comparison: it is no object, or the other says all it says. */
@@ -444,7 +490,12 @@ export function naming<Brand>(
     }
     if (holds.size > is.size) {
       const itself = `whole ${String(source.id)}`;
-      wholes.set(itself, holds);
+      for (const part of wholes.has(itself) ? [] : holds) {
+        const known = within.get(part) ?? [];
+        known.push(itself);
+        within.set(part, known);
+      }
+      wholes.add(itself);
       edge([itself], top(target));
     }
     if (target.isTypeParameter()) {
@@ -566,7 +617,13 @@ export function naming<Brand>(
     given: ofClass,
     under,
     regained,
-    standing: (parameter) => standing.get(parameterName(parameter))?.values() ?? [],
+    later,
+    meet,
+    standing: (parameter) => {
+      const name = parameterName(parameter);
+      meet(name);
+      return standing.get(name)?.values() ?? [];
+    },
     handing,
     leavesOpen: (type) =>
       erases(type) || (isList(type) && queries.typeArguments(type).some((one) => erases(one))),
@@ -581,6 +638,6 @@ export function naming<Brand>(
     parameter: parameterName,
     relate: (source, target, at) => relate(source, target, 0, at),
     edges,
-    wholes,
+    within: (name) => within.get(name) ?? [],
   };
 }
