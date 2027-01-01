@@ -277,6 +277,42 @@ describe("the run lifetime", () => {
     expect(recorded.closes, "the client is released once").toBe(1);
   });
 
+  it("opens a configuration apart in a snapshot of its own, with the files already read, and disposes it before the next", () => {
+    const { engine, recorded } = recordingEngine(openEngine({ collectTiming: false }));
+    const configFiles = targetConfigFiles(
+      discoverProjects(engine, HOST, scopeForDir(HOST, TWO_PROJECTS)),
+    );
+
+    openSession(engine, configFiles, {}, ({ views, apart }) => {
+      const files = views.map((view) => view.ownSourceFiles());
+      configFiles.forEach((configFile, at) => {
+        apart(configFile)((project) => {
+          expect(project.configFile).toBe(configFile);
+          expect(recorded.opened.at(-1), "the snapshot holds it alone").toEqual([configFile]);
+          expect(recorded.snapshotsOpened - recorded.disposals, "no other stays open").toBe(2);
+          expect(project.ownSourceFiles()[0], "a file is the object it was").toBe(files[at]?.[0]);
+        });
+        expect(recorded.snapshotsOpened - recorded.disposals).toBe(1);
+      });
+    });
+
+    expect(recorded.disposals, "every snapshot is disposed").toBe(3);
+  });
+
+  it("reads the only configuration of a session in the session's snapshot", () => {
+    const { engine, recorded } = recordingEngine(openEngine({ collectTiming: false }));
+    const [only = ""] = targetConfigFiles(
+      discoverProjects(engine, HOST, scopeForDir(HOST, TWO_PROJECTS)),
+    );
+
+    const named = openSession(engine, [only], {}, ({ apart }) =>
+      apart(only)((project) => project.configFile),
+    );
+
+    expect(named).toBe(only);
+    expect(recorded.snapshotsOpened).toBe(1);
+  });
+
   it("visits the projects in the order the configurations are named, and answers in it", () => {
     const engine = openEngine({ collectTiming: false });
     const [first, second] = targetConfigFiles(

@@ -556,10 +556,22 @@ export type ProgramBuild =
   /** A configuration only the snapshot holds, at a path no file has. */
   | { readonly kind: "configuration"; readonly file: string; readonly text: string };
 
-/** One open snapshot's projects, valid only while the session that handed it out runs. */
+/** Reads one project while the compiler holds it open, and answers with nothing of it. */
+export type Within = <Result>(use: (project: ProjectView<unknown>) => Result) => Result;
+
+/** One session's projects, valid only while it runs. */
 interface OpenedSession {
-  /** One view per configuration the snapshot opened a project for, in the order named. */
+  /**
+   * One view per configuration the snapshot opened a project for, in the order named. What
+   * a question to one makes the compiler work out is kept to the end of the session.
+   */
   readonly views: readonly ProjectView<unknown>[];
+  /**
+   * Opens one configuration of {@link views} in a snapshot of its own while `use` runs, so
+   * what the compiler works out for it is released before the next. The files are those
+   * the session's snapshot has parsed.
+   */
+  readonly apart: (configFile: string) => Within;
 }
 
 /** How one session opens its configurations. */
@@ -596,7 +608,7 @@ function projectsOf(
 
 /**
  * Opens every project the compiler configurations name in one never updated snapshot of one
- * client, and hands them to `use` while the client answers; the snapshot and the client are
+ * client, and hands them to `use` while the client answers; every snapshot and the client are
  * then released. A configuration `options.programs` describes is built as that program, or
  * opened from the configuration it writes. One the snapshot holds nothing for has no view.
  */
@@ -607,12 +619,15 @@ export function openSession<Result>(
   use: (opened: OpenedSession) => Result,
 ): Result {
   const programs = options.programs ?? new Map<string, ProgramBuild>();
-  try {
+  const open = <Answer>(
+    opening: readonly string[],
+    read: (views: readonly ProjectView<unknown>[]) => Answer,
+  ): Answer => {
     const built: string[] = [];
     const params: CreateSnapshotProgramParams[] = [];
     const written = new Map<string, string>();
     const texts = new Map<string, string>();
-    for (const configFile of configFiles) {
+    for (const configFile of opening) {
       const program = programs.get(configFile);
       if (program?.kind === "program") {
         built.push(configFile);
@@ -623,23 +638,39 @@ export function openSession<Result>(
       }
     }
     const snapshot = engine.createSnapshot(
-      [...configFiles.filter((configFile) => !programs.has(configFile)), ...written.keys()],
+      [...opening.filter((configFile) => !programs.has(configFile)), ...written.keys()],
       params.length === 0 ? undefined : params,
       texts,
     );
     try {
       const opened = projectsOf(snapshot, built, written);
       const views: ProjectView<unknown>[] = [];
-      for (const configFile of configFiles) {
+      for (const configFile of opening) {
         const project = opened.get(configFile);
         if (project !== undefined) {
           views.push(viewOf(project, configFile, engine));
         }
       }
-      return use({ views });
+      return read(views);
     } finally {
       snapshot.dispose();
     }
+  };
+  try {
+    return open(configFiles, (views) =>
+      use({
+        views,
+        apart: (configFile) => (read) => {
+          const only = ([view]: readonly ProjectView<unknown>[]) => {
+            if (view === undefined) {
+              throw new Error(`${configFile} opened no project`);
+            }
+            return read(view);
+          };
+          return configFiles.length === 1 ? only(views) : open([configFile], only);
+        },
+      }),
+    );
   } finally {
     engine.close();
   }
