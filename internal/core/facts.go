@@ -21,7 +21,6 @@ var (
 	factEvaluated = slices.Index(facts, graph.FactEvaluated)
 	factTestWhole = slices.Index(facts, graph.FactTestWhole)
 	factUsed      = slices.Index(facts, graph.FactUsed)
-	factHeld      = slices.Index(facts, graph.FactHeld)
 )
 
 func setOf(fs []graph.Fact) factSet {
@@ -41,6 +40,7 @@ var tiers = graph.Tiers()
 var (
 	tierCaller    = tierOf(graph.TierCaller)
 	tierExemption = tierOf(graph.TierExemption)
+	tierQuestion  = tierOf(graph.TierQuestion)
 	tierMark      = tierOf(graph.TierMark)
 	none          = tierOf("")
 )

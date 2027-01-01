@@ -1,4 +1,4 @@
 {
-  "contract_version": "8.30.0",
+  "contract_version": "8.31.0",
   "target": { "kind": { "go": "application" } }
 }

@@ -580,7 +580,7 @@ func TestABuilderCopiesWhatItKeeps(t *testing.T) {
 			t.Fatal(err)
 		}
 		*f.edges[i].From.Node = 1 - *f.edges[i].From.Node
-		f.edges[i].Gives[0] = FactHeld
+		f.edges[i].Gives[0] = FactGenerated
 	}
 	for i := range f.roots {
 		counts.Roots++
@@ -588,7 +588,7 @@ func TestABuilderCopiesWhatItKeeps(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	f.roots[0].Gives[0] = FactHeld
+	f.roots[0].Gives[0] = FactGenerated
 	for i := range f.candidates {
 		counts.Candidates++
 		if err := fb.Candidate(&f.candidates[i]); err != nil {

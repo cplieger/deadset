@@ -206,11 +206,10 @@ const (
 	factPassed    Fact = "passed"
 	FactUsed      Fact = "used"
 	FactGenerated Fact = "generated"
-	FactHeld      Fact = "held"
 )
 
 // allFacts lists every fact.
-var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, FactTestWhole, factPassed, FactUsed, FactGenerated, FactHeld}
+var allFacts = []Fact{FactReached, FactTest, FactEvaluated, factEscaped, FactWhole, FactTestWhole, factPassed, FactUsed, FactGenerated}
 
 // Facts is every fact in graph.md's order, the order a reader numbers them in.
 func Facts() []Fact { return slices.Clone(allFacts) }
@@ -222,11 +221,13 @@ type Tier string
 const (
 	TierCaller    Tier = "caller"
 	TierExemption Tier = "exemption"
-	TierMark      Tier = "mark"
+	// TierQuestion is what only an answer the analysis does not have could give.
+	TierQuestion Tier = "question"
+	TierMark     Tier = "mark"
 )
 
 // allTiers lists every tier, strongest first.
-var allTiers = []Tier{TierCaller, TierExemption, TierMark}
+var allTiers = []Tier{TierCaller, TierExemption, TierQuestion, TierMark}
 
 // Tiers is every tier, strongest first.
 func Tiers() []Tier { return slices.Clone(allTiers) }

@@ -131,7 +131,7 @@ func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
 func (r *Result) unmarkedSubgraph(sg subgraph) subgraph {
 	in := make([]bool, r.n())
 	for i := range in {
-		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierExemption))
+		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierQuestion))
 	}
 	return subgraph{in: in, admitted: sg.admitted}
 }
@@ -188,7 +188,7 @@ func (r *Result) namedByTests(sg subgraph) []int {
 	reached := r.reachedUnits()
 	var out []int
 	for i := range r.n() {
-		named := r.tier[i*nfacts+factTest] <= tierExemption || i < r.nreal && r.c.nodes[i].flags&flagTestNamed != 0
+		named := r.tier[i*nfacts+factTest] <= tierQuestion || i < r.nreal && r.c.nodes[i].flags&flagTestNamed != 0
 		if r.Test(i) || !named || reached[unitOf(r.Ref(i).Value)] {
 			continue
 		}
@@ -247,8 +247,8 @@ var noCaller = func() map[string]bool {
 	return out
 }()
 
-// reachesUnit reports whether node n holds a production fact in the
-// unmarked view that a seed with a caller starts.
+// reachesUnit reports whether node n holds a production fact that a seed with a caller
+// starts and no answer alone gives.
 func (r *Result) reachesUnit(n int) bool {
 	for f := range nfacts {
 		if f == factTest || f == factTestWhole || r.tier[n*nfacts+f] > tierExemption {
