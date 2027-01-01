@@ -6,7 +6,7 @@ a helper only it calls, with a directive.
   "symbols": {
     "helper": { "file": "target/main.go", "line": 6 },
     "broken": { "file": "target/main.go", "line": 9 },
-    "BrokenError": { "file": "target/main.go", "line": 9 }
+    "BrokenError": { "file": "target/main.go", "line": 10 }
   }
 }
 -- target/go.mod --
@@ -22,4 +22,6 @@ func main() {}
 func helper() int { return 1 }
 
 // broken holds a type error.
-func broken() int { return helper() + missing() }
+func broken() int {
+	return helper() + missing()
+}

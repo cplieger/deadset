@@ -167,7 +167,8 @@ func witnessRefs(t *testing.T, sites map[string][]siteNode, manifest *corpus.Man
 }
 
 // carries reports whether an explanation carries a witness reason: a root is
-// the reason of the seed it starts at, at tier caller; an exemption the
+// the reason of the seed it starts at, at tier caller, or question for a type
+// error's; an exemption the
 // reason of that seed or of an edge it follows, at tier exemption; a boundary
 // role the role of an endpoint one of its steps crosses.
 func carries(steps []core.Step, reason corpus.WitnessReason) bool {
@@ -177,7 +178,7 @@ func carries(steps []core.Step, reason corpus.WitnessReason) bool {
 	seed := steps[len(steps)-1]
 	switch {
 	case reason.Root != "":
-		return seed.Seed && seed.Reason == reason.Root && seed.Tier == graph.TierCaller
+		return seed.Seed && seed.Reason == reason.Root && (seed.Tier == graph.TierCaller || seed.Tier == graph.TierQuestion)
 	case reason.Exemption != "":
 		return slices.ContainsFunc(steps, func(s core.Step) bool { return s.Reason == reason.Exemption && s.Tier == graph.TierExemption })
 	}
