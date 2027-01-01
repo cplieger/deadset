@@ -259,7 +259,17 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     return asksOf(type).needed.every(([name, asked]) => answers(answering.get(name), asked));
   };
 
-  const doubted = new Set<string>();
+  /** Each member a type may ask for, with the methods that would call it, or too many to name. */
+  const doubted = new Map<string, Set<string> | "many">();
+  const doubtMember = (member: Answering, { ids }: Asked): void => {
+    for (const id of member.ids) {
+      const methods = doubted.get(id) ?? new Set<string>();
+      if (methods !== "many") {
+        ids.forEach((method) => methods.add(method));
+      }
+      doubted.set(id, methods === "many" || methods.size > MANY ? "many" : methods);
+    }
+  };
   const holdings = new Map<string, Holding>();
   /** The methods of the further types of every member, by its name. */
   const further = new Map<string, Set<string>>();
@@ -272,7 +282,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
       }
       // A method given as `{}` runs only where the program finds out that it is a function.
       if (member.method && callOf(asked.property) === "maybe") {
-        member.ids.forEach((id) => doubted.add(id));
+        doubtMember(member, asked);
         continue;
       }
       const methods = asked.ids;
@@ -334,7 +344,7 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
     for (const [name, asked] of asksOf(type).all) {
       const member = answering.get(name);
       if (answers(member, asked)) {
-        member.ids.forEach((id) => doubted.add(id));
+        doubtMember(member, asked);
       }
     }
   };
@@ -498,9 +508,11 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
         }
       }
     }
+    const byNobody = { detail: "called by a name no type tells", site, erased: true } as const;
     const any = unknownBase.has(owner.id) || is.some((one) => picked.has(one));
     return members.flatMap((id): Evidence[] => {
       const member = nameOf(id);
+      const doubt = doubted.get(id);
       const uses = called.filter(({ how }) => how === `call ${member}`);
       return [
         ...uses.map(({ at, detail, within }) => ({
@@ -509,8 +521,11 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
           site: renderPosition(at.getSourceFile(), targetRoot, at.getStart()),
           whileLive: within,
         })),
-        ...(any || doubted.has(id) || (lost && input.spoken.has(member))
-          ? [{ id, detail: "called by a name no type tells", site, erased: true as const }]
+        ...(any || doubted.get(id) === "many" || (lost && input.spoken.has(member))
+          ? [{ ...byNobody, id }]
+          : []),
+        ...(doubt instanceof Set
+          ? [{ ...byNobody, id, implementing: { methods: [...doubt], empty: false } }]
           : []),
       ];
     });

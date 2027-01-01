@@ -194,7 +194,7 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
   const called = new Set(run.references.map((reference) => reference.to));
   const bodies = new Map<string, boolean>();
   for (const record of projects.flatMap((one) => one.records)) {
-    for (const method of record.implementing?.methods ?? []) {
+    for (const method of record.erased === true ? [] : (record.implementing?.methods ?? [])) {
       bodies.set(method, (bodies.get(method) ?? true) && record.implementing?.empty === true);
     }
   }
@@ -228,8 +228,13 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
     for (const record of project.records) {
       const implemented = record.implementing?.methods ?? [];
       if (implemented.length > 0 && implemented.every(uncalled)) {
+        // What else calls a class's own method, as a framework does, calls it on that class alone.
+        const named =
+          record.erased === true
+            ? []
+            : implemented.filter((method) => kindOf.get(method) !== "method").slice(0, NAMED);
         references.push(
-          ...implemented.slice(0, NAMED).map((method): Reference => ({
+          ...named.map((method): Reference => ({
             from: method,
             to: record.id,
             position: record.site,
@@ -238,6 +243,10 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
             test: false,
           })),
         );
+        continue;
+      }
+      if (record.erased === true) {
+        kept.push(record);
         continue;
       }
       const { production, tests } = placesOf(record);

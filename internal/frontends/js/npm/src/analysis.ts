@@ -624,9 +624,7 @@ function readRun<Extra>(
   );
   const settled = settle(
     withOutside.map((one) => ({
-      records: one.evidence.filter(
-        (record) => record.open === undefined && record.erased === undefined,
-      ),
+      records: one.evidence.filter((record) => record.open === undefined),
       held: one.projectRead.held,
       testFiles: new Set(one.testFiles),
       support,
@@ -638,7 +636,7 @@ function readRun<Extra>(
   );
   const answers = withOutside.map((one, index): SweptProject<Extra> => {
     const { projectRead } = one;
-    const exempt = settled[index]?.records ?? [];
+    const records = settled[index]?.records ?? [];
     const made = [...one.references, ...(settled[index]?.references ?? [])];
     const held = new Set(projectRead.held.symbols.map((symbol) => symbol.position.path));
     const supportFiles = [...support].filter((path) => held.has(path)).sort(bytewise);
@@ -665,9 +663,9 @@ function readRun<Extra>(
     return {
       configFile: projectRead.configFile,
       configured,
-      exempt,
+      exempt: records.filter((record) => record.erased === undefined),
       opened: one.evidence.filter((record) => record.open !== undefined),
-      erased: one.evidence.flatMap((record) => (record.erased === undefined ? [] : [record.id])),
+      erased: records.flatMap((record) => (record.erased === undefined ? [] : [record.id])),
       uncertain: [
         ...projectRead.held.tableHeld,
         ...projectRead.rooted.commandHeld,
