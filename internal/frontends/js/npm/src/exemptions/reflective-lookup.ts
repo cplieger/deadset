@@ -164,8 +164,8 @@ export function reflectiveLookup<Brand>(input: DetectorInput<Brand>): readonly E
 
 /**
  * The members of a value's type a call names by the text it is handed after the value,
- * where that text goes to a parameter of a property key's type: one that takes a string
- * and a symbol, which a label or an event's text does not.
+ * where that text goes to a parameter declared with a property key's type: one that takes
+ * a string and a symbol, which a label's does not.
  */
 function namedByKey<Brand>(
   { project, held, sites, targetRoot }: DetectorInput<Brand>,
@@ -178,20 +178,25 @@ function namedByKey<Brand>(
       const value = call.arguments[at - 1];
       const name = literalText(text);
       return value !== undefined &&
-        !isSpreadElement(value) &&
+        !call.arguments.slice(0, at).some(isSpreadElement) &&
         name !== undefined &&
         members.has(name) &&
         !lookedUp.has(text)
-        ? [{ text, name, value: unwrapped(value) }]
+        ? [{ call, at, text, name, value: unwrapped(value) }]
         : [];
     }),
   );
-  const parameters = queries.contextualTypes(named.map(({ text }) => text));
-  const keyed = named.filter((_one, at) => {
-    const parameter = parameters[at];
-    return (
-      parameter !== undefined &&
-      queries.constituents(parameter).some(({ flags }) => (flags & TypeFlags.ESSymbol) !== 0)
+  const signatures = queries.resolvedSignatures(named.map(({ call }) => call));
+  const keyed = named.filter((one, at) => {
+    const signature = signatures[at];
+    if (signature === undefined) {
+      return false;
+    }
+    // The call fixes a type parameter to the text itself, so the declaration is asked.
+    const declared = queries.typeAtPosition(queries.genericOf(signature) ?? signature, one.at);
+    const taken = queries.constituents(queries.constraintOf(declared) ?? declared);
+    return [TypeFlags.String, TypeFlags.ESSymbol].every((kind) =>
+      taken.some(({ flags }) => (flags & kind) !== 0),
     );
   });
   const types = queries.typesAt(keyed.map(({ value }) => value));

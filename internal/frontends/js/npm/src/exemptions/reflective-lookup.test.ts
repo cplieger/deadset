@@ -113,12 +113,14 @@ describe("a text a call is handed after a value", () => {
         "main.ts": [
           'import { get } from "registry";',
           'import { Server } from "./server.js";',
-          "const own: { (target: object, key: string | symbol): unknown } = get;",
+          "function own<K extends PropertyKey>(target: unknown, key: K): unknown {",
+          "  return get(target as object, key as string);",
+          "}",
           'own(Server.prototype as unknown, "restart");',
           "",
         ].join("\n"),
       }),
-    ).toEqual(['Server.restart main.ts:4:34 named by the key "restart"']);
+    ).toEqual(['Server.restart main.ts:6:34 named by the key "restart"']);
   });
 
   it("holds back nothing for a label, an event's name before the value, or a value without the member", () => {
@@ -128,7 +130,8 @@ describe("a text a call is handed after a value", () => {
         "main.ts": [
           'import { emit, get, label } from "registry";',
           'import { Server } from "./server.js";',
-          'console.log("restart", new Server());',
+          'console.log(new Server(), "restart");',
+          'new WeakMap<object, string>().set(new Server(), "restart");',
           'label(new Server(), "restart");',
           'emit("restart", new Server());',
           'get({ port: 1 }, "restart");',
