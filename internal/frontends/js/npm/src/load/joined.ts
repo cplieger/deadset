@@ -30,11 +30,15 @@ export interface Extent {
   readonly components: boolean;
   /** Every specifier an own file imports by. */
   readonly imports: ReadonlySet<string>;
+  /** What the imports of each own file resolve to, in their order, as one text. */
+  readonly links: ReadonlyMap<string, string>;
 }
 
 /** What one project holds, its own files the target's. */
 export function extentOf<Brand>(project: ProjectView<Brand>): Extent {
   const own = project.ownSourceFiles();
+  const imports = own.map((file) => file.imports.filter(isStringLiteralLikeNode));
+  const resolved = project.resolvedFileNames(imports.flat()).values();
   return {
     roots: project.rootFiles,
     own: new Set(own.map((file) => file.fileName)),
@@ -49,8 +53,12 @@ export function extentOf<Brand>(project: ProjectView<Brand>): Extent {
       .map((file) => file.fileName)
       .sort(bytewise),
     components: own.some(isComponentFile),
-    imports: new Set(
-      own.flatMap((file) => file.imports.filter(isStringLiteralLikeNode).map(({ text }) => text)),
+    imports: new Set(imports.flat().map(({ text }) => text)),
+    links: new Map(
+      own.map((file, at) => [
+        file.fileName,
+        (imports[at] ?? []).map(() => resolved.next().value ?? "").join("\u0000"),
+      ]),
     ),
   };
 }
@@ -84,7 +92,8 @@ interface Group<One> {
  * same type packages and the same files that declare something for every file, where `paths`
  * sends each specifier one of them imports to one place, and where the program over all of them
  * holds no more files than the largest configuration of the run, so joining them asks for no
- * more memory than the run needs anyway.
+ * more memory than the run needs anyway. A program that then reads anything otherwise than its
+ * members do, as one that writes its output elsewhere may, is not used.
  */
 export function readingsOf<One extends Member>(
   engine: Engine,
@@ -121,16 +130,30 @@ export function readingsOf<One extends Member>(
     group.imports.forEach((name) => into.imports.add(name));
     group.paths.forEach((targets, name) => into.paths.set(name, targets));
   }
-  return groups.map((group) => {
-    const [first] = group.members;
-    return {
-      members: group.members,
-      within:
-        group.members.length === 1
-          ? first.within
-          : opened(first.plan.configFile, programOver(engine, group)),
-    };
+  return groups.flatMap((group): Reading<One>[] => {
+    const { members } = group;
+    if (members.length > 1) {
+      const within = opened(members[0].plan.configFile, programOver(engine, group));
+      if (within((project) => compilesAlike(extentOf(project), group))) {
+        return [{ members, within }];
+      }
+    }
+    return members.map((one) => ({ members: [one], within: one.within }));
   });
+}
+
+/** Whether one program holds the files its members' own hold, and resolves their imports alike. */
+function compilesAlike(
+  { files, links }: Extent,
+  group: Pick<Group<Member>, "files" | "members">,
+): boolean {
+  return (
+    files.length === group.files.size &&
+    files.every((file) => group.files.has(file)) &&
+    group.members.every(({ extent }) =>
+      [...extent.links].every(([file, to]) => links.get(file) === to),
+    )
+  );
 }
 
 /** Whether each specifier `one` maps goes to the same place in `other`, or is none of its imports. */

@@ -35,6 +35,25 @@ function readings(
   ).result;
 }
 
+/** What a run over the written files finds, and the configurations each of its programs is read for. */
+function findings(files: Readonly<Record<string, string>>): {
+  readonly configurations: readonly (readonly string[])[];
+  readonly names: readonly string[];
+} {
+  const root = writeProject(files);
+  onTestFinished(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { read, report } = readRunOf(root, {
+    document: '{ "target": { "kind": "application" } }',
+    minConfidence: "possible",
+  });
+  return {
+    configurations: read.configured.map((one) => one.configurations.map(({ id }) => id)),
+    names: report.findings.map((one) => one.symbol.name),
+  };
+}
+
 /** One configuration, with options of its own beside those every one here has. */
 const configuration = (
   options: Readonly<Record<string, unknown>> = {},
@@ -113,6 +132,54 @@ describe("configurations under the same options", () => {
       expect(readings({ ...shared, ...importing, "b/tsconfig.json": elsewhere })).toContainEqual([
         "c/tsconfig.json",
       ]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "are read apart where a package import names what each of them writes",
+    () => {
+      const both = (dir: string): Readonly<Record<string, string>> => ({
+        [`${dir}/main.ts`]: 'import { run } from "#impl";\n\nrun();\n',
+        [`${dir}/impl.ts`]: "export function run(): void {}\n",
+        [`${dir}/tsconfig.json`]: configuration({ rootDir: ".", outDir: "../dist" }),
+      });
+
+      expect(
+        readings({
+          ...TREE,
+          "package.json":
+            '{ "name": "@example/target", "private": true, "type": "module", "imports": { "#impl": "./dist/impl.js" } }\n',
+          "tsconfig.json": configuration({ noImplicitReturns: true }, ["lib", "big"]),
+          ...Object.fromEntries(
+            ["1", "2", "3", "4"].map((name) => [`big/${name}.ts`, "export {};\n"]),
+          ),
+          ...both("a"),
+          ...both("b"),
+        }),
+      ).toEqual([["a/tsconfig.json"], ["b/tsconfig.json"], ["tsconfig.json"]]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "each enter the file they write a manifest's entry from",
+    () => {
+      const found = findings({
+        ...TREE,
+        "package.json":
+          '{ "name": "@example/target", "private": true, "type": "module", "main": "./dist/start.js" }\n',
+        "tsconfig.json": configuration({ noImplicitReturns: true }, ["lib", "b/main.ts"]),
+        "a/start.ts": "export const variantA = 1;\n",
+        "b/start.ts": "export const variantB = 2;\n",
+        "a/tsconfig.json": configuration({ outDir: "../dist" }, ["start.ts"]),
+        "b/tsconfig.json": configuration({ outDir: "../dist" }, ["start.ts"]),
+      });
+
+      expect(found.configurations).toContainEqual(["a/tsconfig.json", "b/tsconfig.json"]);
+      expect(
+        found.names.filter((name) => name.includes("start") || name.includes("variant")),
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -208,6 +275,30 @@ describe("configurations under the same options", () => {
           }),
         ),
       ).toEqual([["tsconfig.json"], ["a/tsconfig.json"], ["b/tsconfig.json"]]);
+    },
+    LOAD_TIMEOUT,
+  );
+});
+
+describe("two type errors on one line", () => {
+  it(
+    "each keep the function they stand in",
+    () => {
+      expect(
+        findings({
+          "package.json": '{ "name": "@example/target", "private": true, "main": "main.ts" }\n',
+          "tsconfig.json": configuration(),
+          "main.ts": [
+            "export {};",
+            "function first() {",
+            '  const x: number = "bad"; return x; } function second() { const y: number = "bad";',
+            "  return y;",
+            "}",
+            "function third() {}",
+            "",
+          ].join("\n"),
+        }).names,
+      ).toEqual(["third"]);
     },
     LOAD_TIMEOUT,
   );

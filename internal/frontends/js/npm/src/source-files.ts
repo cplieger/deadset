@@ -53,14 +53,15 @@ export interface SourceFiles {
   namedAsOutput(outputDir: string, path: string): readonly SourceFile[];
 }
 
-/** The first own file of the paths given that the project holds, or none. */
+/** The first own file of the paths given that the project, or one configuration of it, holds, or none. */
 function heldAt(
   byName: ReadonlyMap<string, SourceFile>,
   paths: readonly string[],
+  within?: ReadonlySet<string>,
 ): readonly SourceFile[] {
   for (const candidate of paths) {
     const file = byName.get(candidate);
-    if (file !== undefined) {
+    if (file !== undefined && within?.has(candidate) !== false) {
       return [file];
     }
   }
@@ -107,12 +108,17 @@ export function sourceFilesOf<Brand>(project: ProjectView<Brand>, targetRoot: st
 
   const layouts = compiledFor(project).map(layoutOf);
 
-  /** The source paths one written path may stand for, the path itself first. */
-  const candidates = (path: string, by: readonly Layout[] = layouts): readonly string[] => [
+  /** The source paths one written path may stand for in one configuration, the path itself first. */
+  const candidates = (
+    path: string,
+    { outDir, declarationDir, sourceDir }: Layout,
+  ): readonly string[] => [
     path,
-    ...by.flatMap(({ outDir, declarationDir, sourceDir }) =>
-      emittedFrom(path, { outDir, declarationDir, sourceDirs: [sourceDir] }),
-    ),
+    ...emittedFrom(path, { outDir, declarationDir, sourceDirs: [sourceDir] }),
+  ];
+  /** The files the configurations read a path back to, each its own. */
+  const heldByEach = (read: (layout: Layout) => readonly string[]): readonly SourceFile[] => [
+    ...new Set(layouts.flatMap((layout) => heldAt(byName, read(layout), layout.files))),
   ];
 
   return {
@@ -134,22 +140,21 @@ export function sourceFilesOf<Brand>(project: ProjectView<Brand>, targetRoot: st
                   joinPath(dir, below.replace(SOURCE_EXTENSION, extension)),
                 ),
           )
-          .filter((path) => heldAt(byName, candidates(path, [layout]))[0] === file);
+          .filter((path) => heldAt(byName, candidates(path, layout), layout.files)[0] === file);
       });
       return [...new Set(written)];
     },
     namedAsOutput: (outputDir, path) =>
-      heldAt(
-        byName,
-        layouts.flatMap(({ sourceDir }) =>
-          emittedFrom(path, { outDir: outputDir, sourceDirs: [sourceDir] }),
-        ),
+      heldByEach(({ sourceDir }) =>
+        emittedFrom(path, { outDir: outputDir, sourceDirs: [sourceDir] }),
       ),
     named: (path) => {
       if (!path.includes(SUBPATH_WILDCARD)) {
-        return heldAt(byName, candidates(path));
+        return heldByEach((layout) => candidates(path, layout));
       }
-      const patterns = candidates(path).filter((candidate) => candidate.includes(SUBPATH_WILDCARD));
+      const patterns = layouts
+        .flatMap((layout) => candidates(path, layout))
+        .filter((candidate) => candidate.includes(SUBPATH_WILDCARD));
       return [...byName.values()].filter((file) =>
         patterns.some((pattern) => matchesSubpath(pattern, file.fileName)),
       );

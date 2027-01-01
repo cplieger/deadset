@@ -217,7 +217,9 @@ function readProjects<Answer>(
           ...new Map(
             members
               .flatMap((one) => one.skips)
-              .map((one) => [JSON.stringify(one.record), one] as const),
+              .map(
+                (one) => [JSON.stringify([one.record, one.unit.pos, one.unit.end]), one] as const,
+              ),
           ).values(),
         ];
         const referenceOnly = (file: string): boolean =>
