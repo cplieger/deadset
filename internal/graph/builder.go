@@ -196,6 +196,8 @@ func (b *Builder) Report(item *ReportItem) error {
 		return b.refuse("report", "before the coverage, %d of %d chunks", b.chunks, b.total)
 	case item.members() != 1:
 		return b.refuse("report", "%d members set, want one", item.members())
+	case item.Evidence != nil && !slices.Contains(allEvidence, item.Evidence.As):
+		return b.refuse("report", "the evidence of %s as %q", item.Evidence.Ref, item.Evidence.As)
 	}
 	b.reported = append(b.reported, cloneReportItem(item))
 	return nil

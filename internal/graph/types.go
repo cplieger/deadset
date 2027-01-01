@@ -655,8 +655,11 @@ type EvidenceAs string
 const (
 	EvidenceKept     EvidenceAs = "kept"
 	EvidenceTested   EvidenceAs = "tested"
-	EvidenceWithheld EvidenceAs = "withheld"
+	evidenceWithheld EvidenceAs = "withheld"
 )
+
+// allEvidence lists everything an exemption does.
+var allEvidence = []EvidenceAs{EvidenceKept, EvidenceTested, evidenceWithheld}
 
 // Place is one place of a file, its path relative to the target root.
 type Place struct {
