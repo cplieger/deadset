@@ -31,6 +31,7 @@ import {
   resolvePath,
   startsRelativePath,
 } from "../paths.ts";
+import { emittedAs } from "../load/emit-map.ts";
 import type { Position } from "../position.ts";
 import { unwrapped } from "../unwrap.ts";
 import { rewrittenGlobExpression, type Glob } from "../text/glob.ts";
@@ -59,52 +60,37 @@ function writtenParts(node: Node): readonly (string | undefined)[] {
     : [undefined];
 }
 
-/** The extension a source file is loaded by once it is compiled, besides its own. */
-const COMPILED: Readonly<Record<string, string>> = { ts: "js", tsx: "js", mts: "mjs", cts: "cjs" };
-
-/** Every way a path may name one file: by its own name, by its compiled one, and by neither's extension. */
+/**
+ * Every way a path may name one file: by its own name, by the one it is compiled to, by
+ * neither's extension, and by the folder it is the index of.
+ */
 function spellings(path: string): readonly string[] {
-  const [whole, extension = ""] = /\.([cm]?[jt]sx?)$/u.exec(path) ?? [];
-  if (whole === undefined) {
-    return [path];
-  }
-  const bare = path.slice(0, -whole.length);
-  const compiled = COMPILED[extension];
-  return [
-    path,
-    bare,
-    bare.replace(/\/?index$/u, ""),
-    ...(compiled === undefined ? [] : [`${bare}.${compiled}`]),
-  ];
+  const bare = path.replace(/\.(?:[cm]?[jt]sx?|json)$/u, "");
+  const index = /^(?:(.*)\/)?index$/su.exec(bare);
+  const folder = index?.[1] ?? "";
+  return [path, bare, ...emittedAs(path), ...(index === null ? [] : [folder, `${folder}/`])];
 }
 
 /**
- * Whether a path written of `parts` names a file, each computed part standing for any text, as
- * a bundler's context module reads it. None where the path starts with no relative text, or
- * names the files of `dir` itself or of a directory that holds it by no part of their names,
- * which would name every sibling.
+ * Whether a path `written` with a NUL for each computed part names a file, each such part
+ * standing for any text, as a bundler's context module reads it. None where the path starts with
+ * no relative text, where a step up may undo a computed part, or where it names the files of
+ * `dir` itself or of a directory that holds it by no part of their names, which would name
+ * every sibling.
  */
-function namedBy(
-  dir: string,
-  prefix: string,
-  parts: readonly (string | undefined)[],
-): ((fileName: string) => boolean) | undefined {
+function namedBy(dir: string, written: string): ((fileName: string) => boolean) | undefined {
+  const [prefix = ""] = written.split("\0", 1);
   const slash = prefix.lastIndexOf("/") + 1;
-  if (!startsRelativePath(prefix) || slash === 0) {
+  const rest = written.slice(slash);
+  if (!startsRelativePath(prefix) || slash === 0 || /(?:^|\/)\.{1,2}(?:\/|$)/u.test(rest)) {
     return undefined;
   }
   const folder = resolvePath(dir, prefix.slice(0, slash));
   const holds = folder === dir || relativePath(folder, dir) !== undefined;
-  if (holds && slash === prefix.length) {
+  if (holds && rest.startsWith("\0")) {
     return undefined;
   }
-  // A query or a fragment says how a file is loaded, not which.
-  const [path = ""] = parts
-    .map((part) => part ?? "\0")
-    .join("")
-    .slice(slash)
-    .split(/[?#]/u);
-  const pattern = new RegExp(`^${path.split("\0").map(RegExp.escape).join(".*")}$`, "su");
+  const pattern = new RegExp(`^${rest.split("\0").map(RegExp.escape).join(".*")}$`, "su");
   return (fileName) => {
     const below = relativePath(folder, fileName);
     return below !== undefined && spellings(below).some((one) => pattern.test(one));
@@ -285,9 +271,14 @@ export function computedLoadsOf(
     if (namesPackage(prefix)) {
       return [];
     }
-    const names = prefix === undefined ? undefined : namedBy(dir, prefix, parts);
-    const files =
-      names === undefined ? [] : others.filter((candidate) => names(candidate.file.fileName));
+    // A query or a fragment says how a file is loaded, not which, but to Node.js's `require`.
+    const written = parts.map((part) => part ?? "\0").join("");
+    const names = [
+      ...new Set([written.replace(/[?#].*$/su, ""), ...(require === undefined ? [] : [written])]),
+    ].map((path) => namedBy(dir, path));
+    const files = others.filter((candidate) =>
+      names.some((named) => named?.(candidate.file.fileName)),
+    );
     return [
       {
         call,
@@ -295,7 +286,7 @@ export function computedLoadsOf(
         require,
         amd: false,
         files,
-        resolved: names !== undefined,
+        resolved: names.every((named) => named !== undefined),
         asset: false,
         eager: false,
       },
