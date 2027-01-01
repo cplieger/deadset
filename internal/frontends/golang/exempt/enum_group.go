@@ -578,5 +578,5 @@ func (s *enumGroupScan) render(site *egSite) (Exemption, error) {
 // published reports whether one package variant of the target is an importable
 // package of a library, whose exported declarations code outside the program can use.
 func (s *enumGroupScan) published(p *packages.Package) bool {
-	return s.in.Options.PublishedAPI && load.Published(p.PkgPath, p.Name == mainPackage)
+	return s.in.Options.PublishedAPI && load.Published(p.PkgPath, p.Name == mainPackage || load.ExternalTest(p))
 }

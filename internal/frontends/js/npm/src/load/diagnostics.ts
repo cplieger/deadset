@@ -25,7 +25,30 @@ interface DiagnosticRow {
 }
 
 /** The code of a global type the checker finds in no library the program holds. */
-export const MISSING_GLOBAL_TYPE = 2318;
+const MISSING_GLOBAL_TYPE = 2318;
+
+/**
+ * The global types the checker looks up before it types anything
+ * (https://github.com/microsoft/typescript-go/blob/89d5d5b2849a0db0957065889ca58536fa6d2e4a/internal/checker/checker.go).
+ * It asks for any other, as `AsyncDisposable`, only where a feature of the language needs it.
+ */
+const BASIC_TYPES: ReadonlySet<string> = new Set([
+  "Array",
+  "Boolean",
+  "CallableFunction",
+  "Function",
+  "IArguments",
+  "NewableFunction",
+  "Number",
+  "Object",
+  "RegExp",
+  "String",
+]);
+
+/** Whether the program holds no library that declares a type every value is typed by. */
+export function lacksBasicType({ code, text }: Pick<Diagnostic, "code" | "text">): boolean {
+  return code === MISSING_GLOBAL_TYPE && BASIC_TYPES.has(/'([^']+)'/u.exec(text)?.[1] ?? "");
+}
 
 /**
  * What each error diagnostic does, first matching row first. In no file: an unfound type library

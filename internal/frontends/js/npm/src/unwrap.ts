@@ -261,3 +261,8 @@ function declaresVar(body: Node, name: string): boolean {
   body.forEachChild(visit);
   return found;
 }
+
+/** Whether an expression is written `null` or `undefined`, which `==` compares and never converts. */
+export function isNothing(node: Node): boolean {
+  return node.kind === SyntaxKind.NullKeyword || (isIdentifier(node) && node.text === "undefined");
+}

@@ -10,8 +10,6 @@ import {
   isClassDeclaration,
   isClassExpression,
   isExpressionWithTypeArguments,
-  isPropertyAccessExpression,
-  isQualifiedName,
   SyntaxKind,
   type HeritageClauseElement,
   type Node,
@@ -19,33 +17,26 @@ import {
 } from "@typescript/native/ast";
 import { memberComponent } from "./class-members.ts";
 import { nodeKey, type InventorySymbol } from "./inventory.ts";
-import { SymbolFlags, type Symbol as TSSymbol, type Type } from "@typescript/native/sync";
+import { SymbolFlags, type Type } from "@typescript/native/sync";
 import { keyName } from "./property-keys.ts";
 import { nameComponent } from "./ref.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import type { ProjectView } from "./session.ts";
 
-const CLASS_DECLARATIONS: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.ClassDeclaration,
-  SyntaxKind.ClassExpression,
-]);
-
 /** The member kinds a subclass overrides. */
 const OVERRIDABLE: ReadonlySet<string> = new Set(["method", "class-member"]);
 
-/** The node naming the class one `extends` entry names. */
-function extendedName(entry: HeritageClauseElement): Node {
-  if (isExpressionWithTypeArguments(entry)) {
-    return isPropertyAccessExpression(entry.expression) ? entry.expression.name : entry.expression;
-  }
-  return isQualifiedName(entry.typeName) ? entry.typeName.right : entry.typeName;
-}
-
-/** One class whose `extends` clause names a class, with the name node and its file. */
+/** One class with an `extends` clause, the clause's entry and the class's file. */
 interface Extending {
   readonly node: Node;
   readonly file: SourceFile;
-  readonly base: Node;
+  readonly base: HeritageClauseElement;
+}
+
+/** What a class takes from a class declared outside the target: its instances' type and its own. */
+interface OutsideBase {
+  readonly instance: Type;
+  readonly statics: Type | undefined;
 }
 
 /**
@@ -66,7 +57,7 @@ export const overrides: ReadRule = {
           );
           const base = clause?.types[0];
           if (base !== undefined) {
-            extending.push({ node, file, base: extendedName(base) });
+            extending.push({ node, file, base });
           }
         }
       },
@@ -96,38 +87,44 @@ export const overrides: ReadRule = {
           members.set(symbol.parent, own);
         }
         const bases = new Map<string, readonly string[]>();
-        const outsideBases = new Map<string, TSSymbol>();
+        const outsideBases = new Map<string, readonly OutsideBase[]>();
         const fileOf = new Map(classes.map((one) => [one.id, one.file]));
         const own = project.ownPaths();
-        const symbols = project.symbolsAt(classes.map((one) => project.handle(one.base)));
+        const { queries } = project;
+        // The type says what the clause extends however it is written: by a name, a variable
+        // that holds a class, a member, or a call, whose class may be one of several.
+        const instances = queries.typesAt(classes.map((one) => one.base));
+        const constructors = queries.typesAt(
+          classes.map(({ base }) => (isExpressionWithTypeArguments(base) ? base.expression : base)),
+        );
         classes.forEach(({ id }, index) => {
-          const symbol = symbols[index];
-          if (symbol === undefined) {
-            return;
+          const inTarget = new Set<string>();
+          const outside: OutsideBase[] = [];
+          const pending = instances[index] === undefined ? [] : [instances[index]];
+          const met = new Set<Type>();
+          for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+            if (met.has(next)) {
+              continue;
+            }
+            met.add(next);
+            const symbol = queries.symbolOfType(next);
+            const held = (symbol === undefined ? [] : chains.chainOf(symbol))
+              .map((target) => target.id)
+              .filter((target) => byId.get(target)?.kind === "class" && target !== id);
+            held.forEach((one) => inTarget.add(one));
+            if (next.isIntersectionType() || next.isUnionType()) {
+              pending.push(...queries.constituents(next));
+            } else if (held.length > 0) {
+              continue;
+            } else if (symbol?.declarations.some((handle) => !own.has(handle.path)) === true) {
+              outside.push({ instance: next, statics: constructors[index] });
+            } else {
+              // An interface of the target stands for what it extends.
+              pending.push(...queries.baseTypes(queries.targetOf(next)));
+            }
           }
-          const inTarget = chains
-            .chainOf(symbol)
-            .map((target) => target.id)
-            .filter((target) => byId.get(target)?.kind === "class" && target !== id);
-          bases.set(id, inTarget);
-          const declared =
-            (symbol.flags & SymbolFlags.Alias) === 0 ? symbol : project.queries.aliased(symbol);
-          if (
-            inTarget.length === 0 &&
-            (((declared.flags & SymbolFlags.Class) !== 0 &&
-              // The target's augmentation of an outside class merges an interface into it,
-              // so only a class declaration says where the class is.
-              declared.declarations.some(
-                (handle) => CLASS_DECLARATIONS.has(handle.kind) && !own.has(handle.path),
-              )) ||
-              ((declared.flags & SymbolFlags.Interface) !== 0 &&
-                declared.declarations.some(
-                  (handle) =>
-                    handle.kind === SyntaxKind.VariableDeclaration && !own.has(handle.path),
-                )))
-          ) {
-            outsideBases.set(id, declared);
-          }
+          bases.set(id, [...inTarget]);
+          outsideBases.set(id, outside);
         });
 
         /** The nearest member of one component the class or a class it extends declares. */
@@ -185,20 +182,18 @@ export const overrides: ReadRule = {
 function outsideMemberNames<Brand>(
   project: ProjectView<Brand>,
   bases: ReadonlyMap<string, readonly string[]>,
-  outsideBases: ReadonlyMap<string, TSSymbol>,
+  outsideBases: ReadonlyMap<string, readonly OutsideBase[]>,
 ): ReadonlyMap<string, ReadonlySet<string>> {
   const direct = new Map<string, ReadonlySet<string>>();
   const error = errorType(project);
-  for (const [classId, base] of outsideBases) {
-    const instance = project.queries.declaredTypeOf(base);
-    const statics = project.queries.typeOfSymbol(base);
-    const components = [
+  for (const [classId, outside] of outsideBases) {
+    const components = outside.flatMap(({ instance, statics }) => [
       ...namesOf(project, instance).map(nameComponent),
       ...(reaches(project, instance, error) ? ["toString"] : []),
       ...(statics === undefined ? [] : namesOf(project, statics)).map(
         (name) => `${nameComponent(name)}:static`,
       ),
-    ];
+    ]);
     if (components.length > 0) {
       direct.set(classId, new Set(components));
     }

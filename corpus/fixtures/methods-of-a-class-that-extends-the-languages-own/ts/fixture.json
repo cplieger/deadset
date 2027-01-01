@@ -1,0 +1,28 @@
+{
+  "symbols": {
+    "Fault.code": {
+      "file": "target/main.ts",
+      "line": 2
+    },
+    "Fault.toString": {
+      "file": "target/main.ts",
+      "line": 6
+    },
+    "Fault.detail": {
+      "file": "target/main.ts",
+      "line": 10
+    },
+    "Table.get": {
+      "file": "target/main.ts",
+      "line": 16
+    },
+    "Table.total": {
+      "file": "target/main.ts",
+      "line": 20
+    },
+    "Table.average": {
+      "file": "target/main.ts",
+      "line": 24
+    }
+  }
+}

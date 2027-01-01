@@ -153,8 +153,8 @@ func (d hiddenDraw) analyzedWith(t *testing.T, piped bool) (findings map[string]
 // what hiding it does ([program.6]): the run never fails; it reports the same
 // findings as over the tree without the pipe; where a note names the pipe, a
 // finding about a declaration of its directory's package may be possible instead,
-// and one about any other exported declaration of the target too; and where none
-// does, every class is the same. Its full count is 12 trees ([draws.Seeds]).
+// and one about a file nothing imports or any other exported declaration of the
+// target too; and where none does, every class is the same. Its full count is 12 trees ([draws.Seeds]).
 func TestAnalyzeReportsAroundAHiddenEntryAsWithoutIt(t *testing.T) {
 	t.Parallel()
 	for seed := range draws.Seeds(12, draws.Loading) {
@@ -170,7 +170,8 @@ func TestAnalyzeReportsAroundAHiddenEntryAsWithoutIt(t *testing.T) {
 			for key, class := range got {
 				was := removed[key]
 				inside := path.Dir(strings.SplitN(key, " ", 3)[1]) == d.pipe
-				lowered := noted && class == vocab.Possible && (inside || exported[key])
+				unimported := strings.HasPrefix(key, string(vocab.FileNeverImported)+" ")
+				lowered := noted && class == vocab.Possible && (inside || unimported || exported[key])
 				if class != was && !lowered {
 					t.Errorf("analyze over %v, the pipe noted %t, reported %s at %s, want %s as without the pipe", d, noted, key, class, was)
 				}

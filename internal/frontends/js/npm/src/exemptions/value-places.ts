@@ -89,7 +89,7 @@ import { relativePath } from "../paths.ts";
 import { isComponentFile } from "../position.ts";
 import type { Reference } from "../references.ts";
 import type { ProjectView } from "../session.ts";
-import { parenthesesRemoved } from "../unwrap.ts";
+import { isNothing, parenthesesRemoved } from "../unwrap.ts";
 import { calleesOf, type Argument, type Callees } from "./callees.ts";
 import type { DetectorInput } from "./lifecycle.ts";
 import type { ProjectSites } from "./sites.ts";
@@ -142,11 +142,6 @@ const IDENTITY: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.EqualsEqualsEqualsToken,
   SyntaxKind.ExclamationEqualsEqualsToken,
 ]);
-
-/** Whether an expression is written `null` or `undefined`, which `==` compares and never converts. */
-function isNothing(node: Node): boolean {
-  return node.kind === SyntaxKind.NullKeyword || (isIdentifier(node) && node.text === "undefined");
-}
 
 /**
  * `text` calls the textual methods but `toLocaleString`, `local` that one too, `serialized`

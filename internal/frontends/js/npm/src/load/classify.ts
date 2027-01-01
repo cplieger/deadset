@@ -6,7 +6,7 @@ import { diagnosticsOf, ownedAs, type Engine, type ProjectView, type Within } fr
 import { skipAt, type Skip } from "../type-errors.ts";
 import {
   classOf,
-  MISSING_GLOBAL_TYPE,
+  lacksBasicType,
   projectErrors,
   renderDiagnostic,
   type LocatedDiagnostic,
@@ -232,11 +232,9 @@ function classifyTarget<Brand>(
       })),
     ),
   );
-  const missingGlobal = raw.unfound.find(
-    ({ diagnostic }) => diagnostic.code === MISSING_GLOBAL_TYPE,
-  );
-  // The checker types every use of a missing global against nothing and places no error in
-  // a file, so every file of the project is skipped whole.
+  const missingGlobal = raw.unfound.find(({ diagnostic }) => lacksBasicType(diagnostic));
+  // The checker types every value against nothing and places no error in a file, so every
+  // file of the project is skipped whole.
   const skips =
     missingGlobal === undefined
       ? reading.skips

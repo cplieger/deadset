@@ -1,0 +1,36 @@
+{
+  "symbols": {
+    "Square.name": {
+      "file": "target/main.ts",
+      "line": 20
+    },
+    "Circle.name": {
+      "file": "target/main.ts",
+      "line": 34
+    },
+    "Ledger.set": {
+      "file": "target/main.ts",
+      "line": 47
+    },
+    "Refusal.toString": {
+      "file": "target/main.ts",
+      "line": 60
+    },
+    "Square.corners": {
+      "file": "target/main.ts",
+      "line": 24
+    },
+    "Circle.radius": {
+      "file": "target/main.ts",
+      "line": 38
+    },
+    "Ledger.average": {
+      "file": "target/main.ts",
+      "line": 52
+    },
+    "Refusal.reason": {
+      "file": "target/main.ts",
+      "line": 64
+    }
+  }
+}

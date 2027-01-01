@@ -131,7 +131,7 @@ import { inWithBody } from "./namespace-objects.ts";
 import type { ProjectView } from "./session.ts";
 import { signatureOf, type SignatureNode } from "./signatures.ts";
 import { spellsNoBinding } from "./spelled-names.ts";
-import { parenthesesRemoved } from "./unwrap.ts";
+import { parenthesesRemoved, isNothing } from "./unwrap.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
 /** The subject kind of each part this module reads. */
@@ -2106,6 +2106,12 @@ function isPlainWrite(use: Identifier): boolean {
   );
 }
 
+/** Whether a write only lets go of what a local held, so the value can be collected before the scope ends. */
+function letsGo(target: Identifier): boolean {
+  const parent = outerParent(target);
+  return isPlainWrite(target) && isBinaryExpression(parent) && isNothing(parent.right);
+}
+
 /**
  * What a path from one point reaches, one bit per target: for a judged local, the one bit
  * is a read before the next write; for a flow's statements, each statement has its own.
@@ -2574,7 +2580,9 @@ function deadStores(
     }
     const escape = local.outlives && handledOutside(block, scope);
     found.push(
-      ...deadWrites(block, local, uses, escape, ends).map((target) => ({ local, target })),
+      ...deadWrites(block, local, uses, escape, ends)
+        .filter((target) => !letsGo(target))
+        .map((target) => ({ local, target })),
     );
   }
   return found;
