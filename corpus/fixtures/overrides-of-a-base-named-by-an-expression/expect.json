@@ -1,0 +1,66 @@
+{
+  "name": "overrides-of-a-base-named-by-an-expression",
+  "description": "A class extends what the type of its extends expression says, whether the clause names a class, a variable that holds one, a member or a call. A member that overrides one of that base is called through it, by the base of the target or by the code outside the target that holds the value, so it is used. A member that overrides nothing and that nothing names is unused.",
+  "languages": ["ts"],
+  "target_kind": "application",
+  "rules": ["references-ts.9", "references-ts.10"],
+  "expect": [
+    {
+      "symbol": "Square.name",
+      "report": "none"
+    },
+    {
+      "symbol": "Circle.name",
+      "report": "none"
+    },
+    {
+      "symbol": "Ledger.set",
+      "report": "none"
+    },
+    {
+      "symbol": "Refusal.toString",
+      "report": "none"
+    },
+    {
+      "symbol": "Square.corners",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Circle.radius",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Ledger.average",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Refusal.reason",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Square.name",
+      "dead": "Square.corners",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}

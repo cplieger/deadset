@@ -1,0 +1,54 @@
+{
+  "name": "methods-of-a-class-that-extends-the-languages-own",
+  "description": "A class that extends a class of the language, as Error or Map, and inherits its constructor is made by the target all the same. The language calls the methods the class overrides and no other, so a method nothing calls is reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "rules": [
+    "references-ts.9"
+  ],
+  "expect": [
+    {
+      "symbol": "Fault.code",
+      "report": "none"
+    },
+    {
+      "symbol": "Fault.toString",
+      "report": "none"
+    },
+    {
+      "symbol": "Table.get",
+      "report": "none"
+    },
+    {
+      "symbol": "Table.total",
+      "report": "none"
+    },
+    {
+      "symbol": "Fault.detail",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Table.average",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "Fault.code",
+      "dead": "Fault.detail",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}

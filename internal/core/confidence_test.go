@@ -190,38 +190,30 @@ func TestATypeATestNamesInATestUsedFileIsPossible(t *testing.T) {
 	}
 }
 
-// A node an exemption holds splits no ceiling component: two dead roots that
-// share it take the lower root's confidence.
-func TestTheInheritedCeilingJoinsAcrossAnExemption(t *testing.T) {
+// Two dead roots share a component, and with it the lower root's confidence, where the
+// node both reference is dead. A node an exemption or a caller holds joins nothing.
+func TestTheComponentCapEndsAtALiveNode(t *testing.T) {
 	t.Parallel()
-	f := newTF("go", "example.com/m/a", "linux-amd64")
-	outer := f.node(pkgA + "#outer")
-	shared := f.node(pkgA + "#Embedded")
-	other := f.node(pkgA + "#other")
-	f.root(shared, graph.TierExemption, graph.FactUsed)
-	f.edge(outer, shared)
-	f.edge(other, shared)
-	f.capNode(outer, "possible")
-	f.cand(outer, "DS1002")
-	f.cand(other, "DS1002")
-	got := confidences(solve(t, f))
-	if got["outer"] != vocab.Possible || got["other"] != vocab.Possible {
-		t.Errorf("confidences %v, want both possible", got)
-	}
-	g := newTF("go", "example.com/m/a", "linux-amd64")
-	outer = g.node(pkgA + "#outer")
-	shared = g.node(pkgA + "#Embedded")
-	other = g.node(pkgA + "#other")
-	main := g.node(pkgA + "#main")
-	g.root(main, graph.TierCaller, graph.FactReached)
-	g.edge(main, shared)
-	g.edge(outer, shared)
-	g.edge(other, shared)
-	g.capNode(outer, "possible")
-	g.cand(outer, "DS1002")
-	g.cand(other, "DS1002")
-	if got := confidences(solve(t, g)); got["other"] != vocab.Certain {
-		t.Errorf("a real caller of the shared node leaves other at %q, want certain", got["other"])
+	for held, want := range map[graph.Tier]vocab.Class{
+		"":                  vocab.Possible,
+		graph.TierExemption: vocab.Certain,
+		graph.TierCaller:    vocab.Certain,
+	} {
+		f := newTF("go", "example.com/m/a", "linux-amd64")
+		outer := f.node(pkgA + "#outer")
+		shared := f.node(pkgA + "#Embedded")
+		other := f.node(pkgA + "#other")
+		if held != "" {
+			f.root(shared, held, graph.FactUsed)
+		}
+		f.edge(outer, shared)
+		f.edge(other, shared)
+		f.capNode(outer, "possible")
+		f.cand(outer, "DS1002")
+		f.cand(other, "DS1002")
+		if got := confidences(solve(t, f)); got["outer"] != vocab.Possible || got["other"] != want {
+			t.Errorf("shared held at %q: confidences %v, want outer possible and other %q", held, got, want)
+		}
 	}
 }
 

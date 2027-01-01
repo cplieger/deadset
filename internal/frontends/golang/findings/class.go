@@ -3,6 +3,7 @@ package findings
 import (
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
@@ -16,12 +17,15 @@ const mainPackageName = "main"
 // unseen reports whether code the run does not analyze may name one
 // declaration, which its `unseen` cap row tells the core: unread code beside it
 // or a command every configuration declaring it leaves unread, an importable
-// package of an application no build links in a run declaring no consumer, and,
+// package of an application no build links in a run declaring no consumer, for a
+// file, a module or code the run does not analyze that may import its package, and,
 // for an exported production declaration that is no type parameter, a left-out
 // package it reaches, a dropped module that may name it through what the
 // published API does not hide, or the consumers a library run leaves undeclared.
 func (in *pass) unseen(symbol *inventory.Symbol) bool {
 	switch {
+	case symbol.Kind == inventory.KindFile:
+		return in.unanalysedImports(symbol)
 	case in.unreadBeside(symbol), in.unlinkedApplicationPackage(symbol):
 		return true
 	case !symbol.Exported, in.typeParameterSubject(symbol), symbol.InTestFile:
@@ -74,8 +78,8 @@ func (in *pass) leftOutReaches(symbol *inventory.Symbol) bool {
 }
 
 // Unseen is every production declaration of the inventory code the run
-// does not analyze may name ([pass.unseen]). A file or a package is no
-// declaration.
+// does not analyze may name, and every file such code may import the package of
+// ([pass.unseen]).
 func Unseen(in *Input) (map[inventory.SymbolID]bool, error) {
 	a, err := classesOf(in)
 	if err != nil {
@@ -84,10 +88,7 @@ func Unseen(in *Input) (map[inventory.SymbolID]bool, error) {
 	unseen := make(map[inventory.SymbolID]bool)
 	for i := range in.Merged.Symbols {
 		symbol := &in.Merged.Symbols[i]
-		if symbol.Kind == inventory.KindFile || symbol.Kind == inventory.KindPackage {
-			continue
-		}
-		if !symbol.InTestFile && !symbol.TestSupport && a.unseen(symbol) {
+		if symbol.Kind != inventory.KindPackage && !symbol.InTestFile && !symbol.TestSupport && a.unseen(symbol) {
 			unseen[symbol.ID] = true
 		}
 	}
@@ -147,10 +148,10 @@ func (in *pass) unanalysedImporters(symbol *inventory.Symbol) []load.Importer {
 	for _, module := range modules {
 		candidates = append(candidates, load.Importer{Path: module})
 	}
-	main := in.mains[in.packageOf(symbol)]
+	closed := in.unimportable(symbol)
 	var importers []load.Importer
 	for _, from := range candidates {
-		if load.ImportableFrom(symbol.PkgPath, from, main) && !slices.Contains(importers, from) {
+		if load.ImportableFrom(symbol.PkgPath, from, closed) && !slices.Contains(importers, from) {
 			importers = append(importers, from)
 		}
 	}
@@ -182,7 +183,13 @@ func (in *pass) publishedAPI(symbol *inventory.Symbol) bool {
 // not under an internal tree, which for a target analyzed alone is every internal
 // package.
 func (in *pass) importable(symbol *inventory.Symbol) bool {
-	return load.Published(symbol.PkgPath, in.mains[in.packageOf(symbol)])
+	return load.Published(symbol.PkgPath, in.unimportable(symbol))
+}
+
+// unimportable reports whether nothing imports the package declaring symbol: a main
+// package or an external test package.
+func (in *pass) unimportable(symbol *inventory.Symbol) bool {
+	return in.mains[in.packageOf(symbol)] || symbol.InTestFile && strings.HasSuffix(symbol.PkgPath, "_test")
 }
 
 // consumersLoaded reports whether the configuration declares the consumer set

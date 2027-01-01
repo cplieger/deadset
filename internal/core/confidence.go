@@ -48,7 +48,7 @@ func (c *Core) RootsCap(language string, complete bool) {
 func (r *Result) confidence(out []Finding) {
 	sg := r.deletionSubgraph(out)
 	comps, of := r.componentsOf(sg)
-	ceiling, ceilingOf := r.componentsOf(r.ceilingSubgraph(sg))
+	unmarked, unmarkedOf := r.componentsOf(r.unmarkedSubgraph(sg))
 	own := r.testUsed(sg)
 	g3 := r.exposure()
 	hasIn := r.referenced()
@@ -75,7 +75,7 @@ func (r *Result) confidence(out []Finding) {
 		r.place(f, k.node, comps, of)
 	}
 	r.capComponents(out, shared, comps, of)
-	r.capComponents(out, shared, ceiling, ceilingOf)
+	r.capComponents(out, shared, unmarked, unmarkedOf)
 	keepShared(out, shared)
 }
 
@@ -126,12 +126,12 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 // test-whole, which says how test code reads it, in the marked view.
 func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
 
-// ceilingSubgraph adds to sg every production node that holds facts but none
-// at tier caller: an exemption splits no ceiling component.
-func (r *Result) ceilingSubgraph(sg subgraph) subgraph {
+// unmarkedSubgraph adds to sg every production node only a mark holds, so a
+// directive changes no confidence, its own subject's included.
+func (r *Result) unmarkedSubgraph(sg subgraph) subgraph {
 	in := make([]bool, r.n())
 	for i := range in {
-		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierCaller))
+		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierExemption))
 	}
 	return subgraph{in: in, admitted: sg.admitted}
 }

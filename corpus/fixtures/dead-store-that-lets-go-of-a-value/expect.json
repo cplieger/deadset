@@ -1,0 +1,31 @@
+{
+  "name": "dead-store-that-lets-go-of-a-value",
+  "description": "An assignment of null or undefined to a local that the program reads elsewhere lets go of the value the local held, which can then be collected while the scope lasts, so it is no dead store. A store of any other value that nothing reads is one.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "expect": [
+    {
+      "symbol": "HeldLetGo",
+      "report": "none"
+    },
+    {
+      "symbol": "LastLetGo",
+      "report": "none"
+    },
+    {
+      "symbol": "LabelStored",
+      "report": "DS1404",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "store",
+      "details": {
+        "overlap": [
+          "eslint no-useless-assignment",
+          "@typescript-eslint/no-unused-vars"
+        ]
+      }
+    }
+  ]
+}

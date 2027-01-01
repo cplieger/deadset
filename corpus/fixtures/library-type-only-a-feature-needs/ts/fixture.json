@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "Lease.asyncDispose": {
+      "file": "target/main.ts",
+      "line": 10
+    },
+    "Lease.extend": {
+      "file": "target/main.ts",
+      "line": 14
+    }
+  }
+}

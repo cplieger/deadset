@@ -5,13 +5,20 @@ import (
 	"strings"
 
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
+	"golang.org/x/tools/go/packages"
 )
 
+// ExternalTest reports whether a package is the one a directory's `package x_test`
+// files form, which nothing imports. A package of other files may end in `_test` too.
+func ExternalTest(p *packages.Package) bool {
+	return p.ForTest != "" && p.PkgPath == p.ForTest+"_test"
+}
+
 // Published reports whether a program outside the module can import the package at
-// pkgPath: not a main package, not an external test package, and not below an
-// internal element.
-func Published(pkgPath string, main bool) bool {
-	return !main && !strings.HasSuffix(pkgPath, "_test") && !slices.Contains(strings.Split(pkgPath, "/"), "internal")
+// pkgPath: not one nothing imports, a main package or an external test package, and
+// not below an internal element.
+func Published(pkgPath string, closed bool) bool {
+	return !closed && !slices.Contains(strings.Split(pkgPath, "/"), "internal")
 }
 
 // Importer is code the run does not analyze that may import a package of the
@@ -29,11 +36,11 @@ type Importer struct {
 // parent or lies above or below it, since the module's tree may hold such a
 // package. Code of any path may import every package but a main or an external
 // test package.
-func ImportableFrom(pkgPath string, from Importer, main bool) bool {
+func ImportableFrom(pkgPath string, from Importer, closed bool) bool {
 	switch {
-	case main || strings.HasSuffix(pkgPath, "_test"):
+	case closed:
 		return false
-	case from.Path == "" || Published(pkgPath, main):
+	case from.Path == "" || Published(pkgPath, closed):
 		return true
 	}
 	elements, last := strings.Split(pkgPath, "/"), 0

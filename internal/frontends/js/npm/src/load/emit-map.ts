@@ -18,6 +18,15 @@ const EMITTED: readonly { readonly emitted: string; readonly sources: readonly s
   { emitted: ".cjs", sources: [".cts"] },
 ];
 
+/** Every name the compiler may give what it compiles of one source path, in its own directory. */
+export function emittedAs(path: string): readonly string[] {
+  return EMITTED.flatMap(({ emitted, sources }) =>
+    sources
+      .filter((source) => path.endsWith(source))
+      .map((source) => `${path.slice(0, -source.length)}${emitted}`),
+  );
+}
+
 /** Where one compiler configuration writes its output, and the directories it writes it from. */
 export interface EmitLayout {
   /** The directory every output is written below, absolute. */
