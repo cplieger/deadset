@@ -1,0 +1,12 @@
+{
+ "last": {
+  "commit": "86e92e817ce09d5a05afd272e6d8d948876554a0",
+  "date": "2027-01-01T04:32:48Z",
+  "guard_behind": null,
+  "run_url": "https://github.com/cplieger/deadset/actions/runs/53088928104",
+  "runner": "ubuntu-26.04"
+ },
+ "scenarios": {},
+ "schema": 1,
+ "series": "dev"
+}

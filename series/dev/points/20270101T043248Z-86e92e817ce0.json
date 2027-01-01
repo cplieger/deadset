@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "repo": "cplieger/deadset",
+ "series": "dev",
+ "ref": "dev",
+ "commit": "86e92e817ce09d5a05afd272e6d8d948876554a0",
+ "date": "2027-01-01T04:32:48Z",
+ "runner": "ubuntu-26.04",
+ "runs": 1,
+ "run_id": "53088928104",
+ "run_url": "https://github.com/cplieger/deadset/actions/runs/53088928104",
+ "units": [
+  {
+   "scenario": "own-repository",
+   "scale": "x1",
+   "engine": "go",
+   "width": "all",
+   "seconds": 48.4
+  },
+  {
+   "scenario": "own-repository",
+   "scale": "x1",
+   "engine": "ts",
+   "width": "all",
+   "seconds": 66.6
+  }
+ ],
+ "cells": [
+{"scenario":"own-repository","scale":"x1","engine":"go","width":"all","window":"run","metric":"cpu_ms","kind":"time","value":25389,"reps":[[25528,25389,25382]],"cpu_models":["INTEL(R) XEON(R) PLATINUM 8573C"]},
+{"scenario":"own-repository","scale":"x1","engine":"go","width":"all","window":"run","metric":"rss_mb","kind":"time","value":1155,"reps":[[1104,1155,1181]],"cpu_models":["INTEL(R) XEON(R) PLATINUM 8573C"]},
+{"scenario":"own-repository","scale":"x1","engine":"ts","width":"all","window":"run","metric":"cpu_ms","kind":"time","value":85596,"reps":[[85596]],"cpu_models":["INTEL(R) XEON(R) PLATINUM 8573C"]},
+{"scenario":"own-repository","scale":"x1","engine":"ts","width":"all","window":"run","metric":"rss_mb","kind":"time","value":1404,"reps":[[1404]],"cpu_models":["INTEL(R) XEON(R) PLATINUM 8573C"]}
+ ]
+}
