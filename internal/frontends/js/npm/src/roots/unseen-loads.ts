@@ -42,32 +42,73 @@ export interface UnseenLoad {
   readonly position: Position;
 }
 
-/** The literal text a computed path starts with: a template's head, or a concatenation's first literal. */
-function leadingLiteral(node: Node): string | undefined {
+/** The texts a computed path is written of, in their order, with nothing where a part is computed. */
+function writtenParts(node: Node): readonly (string | undefined)[] {
   const at = unwrapped(node);
+  if (isStringLiteral(at) || isNoSubstitutionTemplateLiteral(at)) {
+    return [at.text];
+  }
   if (isTemplateExpression(at)) {
-    return at.head.text;
+    return [
+      at.head.text,
+      ...at.templateSpans.flatMap((span) => [...writtenParts(span.expression), span.literal.text]),
+    ];
   }
-  if (isBinaryExpression(at) && at.operatorToken.kind === SyntaxKind.PlusToken) {
-    const left = unwrapped(at.left);
-    return isStringLiteral(left) || isNoSubstitutionTemplateLiteral(left)
-      ? left.text
-      : leadingLiteral(at.left);
+  return isBinaryExpression(at) && at.operatorToken.kind === SyntaxKind.PlusToken
+    ? [...writtenParts(at.left), ...writtenParts(at.right)]
+    : [undefined];
+}
+
+/** The extension a source file is loaded by once it is compiled, besides its own. */
+const COMPILED: Readonly<Record<string, string>> = { ts: "js", tsx: "js", mts: "mjs", cts: "cjs" };
+
+/** Every way a path may name one file: by its own name, by its compiled one, and by neither's extension. */
+function spellings(path: string): readonly string[] {
+  const [whole, extension = ""] = /\.([cm]?[jt]sx?)$/u.exec(path) ?? [];
+  if (whole === undefined) {
+    return [path];
   }
-  return undefined;
+  const bare = path.slice(0, -whole.length);
+  const compiled = COMPILED[extension];
+  return [
+    path,
+    bare,
+    bare.replace(/\/?index$/u, ""),
+    ...(compiled === undefined ? [] : [`${bare}.${compiled}`]),
+  ];
 }
 
 /**
- * The directory below `dir` a computed load's leading literal names, every file of which
- * the load reaches, or none where it names a package, `dir` itself or a directory holding
- * it, each of which would name every sibling.
+ * Whether a path written of `parts` names a file, each computed part standing for any text, as
+ * a bundler's context module reads it. None where the path starts with no relative text, or
+ * names the files of `dir` itself or of a directory that holds it by no part of their names,
+ * which would name every sibling.
  */
-function computedLoadDirectory(dir: string, prefix: string): string | undefined {
-  if (!startsRelativePath(prefix) || !prefix.endsWith("/")) {
+function namedBy(
+  dir: string,
+  prefix: string,
+  parts: readonly (string | undefined)[],
+): ((fileName: string) => boolean) | undefined {
+  const slash = prefix.lastIndexOf("/") + 1;
+  if (!startsRelativePath(prefix) || slash === 0) {
     return undefined;
   }
-  const target = resolvePath(dir, prefix);
-  return target === dir || relativePath(target, dir) !== undefined ? undefined : target;
+  const folder = resolvePath(dir, prefix.slice(0, slash));
+  const holds = folder === dir || relativePath(folder, dir) !== undefined;
+  if (holds && slash === prefix.length) {
+    return undefined;
+  }
+  // A query or a fragment says how a file is loaded, not which.
+  const [path = ""] = parts
+    .map((part) => part ?? "\0")
+    .join("")
+    .slice(slash)
+    .split(/[?#]/u);
+  const pattern = new RegExp(`^${path.split("\0").map(RegExp.escape).join(".*")}$`, "su");
+  return (fileName) => {
+    const below = relativePath(folder, fileName);
+    return below !== undefined && spellings(below).some((one) => pattern.test(one));
+  };
 }
 
 /** One `import()`, `require()` or `import.meta.glob()` call, and the declaration whose code writes it. */
@@ -181,10 +222,9 @@ function globbed(
 
 /**
  * The computed loads among one file's load calls, each loading the `candidates` but the
- * file itself: an `import()` or `require()` whose path starts with a relative literal naming
- * a directory below the file's loads every candidate below it, as a bundler's context module
- * reads it, and an `import.meta.glob` every candidate its globs match ({@link globbed}). A
- * call of a computed path that names no such directory and no package is an unresolved load,
+ * file itself: an `import()` or `require()` every candidate its path may name ({@link
+ * namedBy}), and an `import.meta.glob` every candidate its globs match ({@link globbed}). A
+ * call of a computed path that names no such files and no package is an unresolved load,
  * and so is an AMD call one of whose dependencies names no path ({@link amdUnresolved}).
  */
 export function computedLoadsOf(
@@ -239,15 +279,15 @@ export function computedLoadsOf(
     if (!mayNamePath(argument)) {
       return [];
     }
-    const prefix = leadingLiteral(argument);
+    const parts = writtenParts(argument);
+    const open = parts.indexOf(undefined);
+    const prefix = parts.slice(0, open < 0 ? parts.length : open).join("") || undefined;
     if (namesPackage(prefix)) {
       return [];
     }
-    const target = prefix === undefined ? undefined : computedLoadDirectory(dir, prefix);
+    const names = prefix === undefined ? undefined : namedBy(dir, prefix, parts);
     const files =
-      target === undefined
-        ? []
-        : others.filter((candidate) => relativePath(target, candidate.file.fileName) !== undefined);
+      names === undefined ? [] : others.filter((candidate) => names(candidate.file.fileName));
     return [
       {
         call,
@@ -255,7 +295,7 @@ export function computedLoadsOf(
         require,
         amd: false,
         files,
-        resolved: target !== undefined,
+        resolved: names !== undefined,
         asset: false,
         eager: false,
       },

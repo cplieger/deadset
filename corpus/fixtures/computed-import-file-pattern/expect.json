@@ -1,0 +1,79 @@
+{
+  "name": "computed-import-file-pattern",
+  "description": "A load whose path is a template or a concatenation with written texts after its first computed part loads each source file whose path fits those texts, by its own name or by the name it is compiled to, as a bundler's context module loads them. In the calling file's own directory the path names files where it writes a part of their names. A file that does not fit is loaded by nothing and is reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "rules": [
+    "roots.22"
+  ],
+  "expect": [
+    {
+      "symbol": "clock",
+      "report": "none"
+    },
+    {
+      "symbol": "greeting",
+      "report": "none"
+    },
+    {
+      "symbol": "panel",
+      "report": "none"
+    },
+    {
+      "symbol": "plugged",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "draft",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "notes",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "PluggedFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "DraftFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    },
+    {
+      "symbol": "NotesFile",
+      "report": "DS1602",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "file"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "clock",
+      "dead": "plugged",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}
