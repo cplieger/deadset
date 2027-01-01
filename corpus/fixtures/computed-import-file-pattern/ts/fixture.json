@@ -1,0 +1,40 @@
+{
+  "symbols": {
+    "clock": {
+      "file": "target/src/plug-clock.ts",
+      "line": 1
+    },
+    "plugged": {
+      "file": "target/src/plugged.ts",
+      "line": 2
+    },
+    "greeting": {
+      "file": "target/src/locales/en.ts",
+      "line": 1
+    },
+    "draft": {
+      "file": "target/src/locales/draft.mts",
+      "line": 2
+    },
+    "panel": {
+      "file": "target/src/views/home/panel.ts",
+      "line": 1
+    },
+    "notes": {
+      "file": "target/src/views/home/notes.ts",
+      "line": 2
+    },
+    "PluggedFile": {
+      "file": "target/src/plugged.ts",
+      "line": 1
+    },
+    "DraftFile": {
+      "file": "target/src/locales/draft.mts",
+      "line": 1
+    },
+    "NotesFile": {
+      "file": "target/src/views/home/notes.ts",
+      "line": 1
+    }
+  }
+}

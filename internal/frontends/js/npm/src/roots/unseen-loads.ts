@@ -31,6 +31,7 @@ import {
   resolvePath,
   startsRelativePath,
 } from "../paths.ts";
+import { emittedAs } from "../load/emit-map.ts";
 import type { Position } from "../position.ts";
 import { unwrapped } from "../unwrap.ts";
 import { rewrittenGlobExpression, type Glob } from "../text/glob.ts";
@@ -42,32 +43,58 @@ export interface UnseenLoad {
   readonly position: Position;
 }
 
-/** The literal text a computed path starts with: a template's head, or a concatenation's first literal. */
-function leadingLiteral(node: Node): string | undefined {
+/** The texts a computed path is written of, in their order, with nothing where a part is computed. */
+function writtenParts(node: Node): readonly (string | undefined)[] {
   const at = unwrapped(node);
+  if (isStringLiteral(at) || isNoSubstitutionTemplateLiteral(at)) {
+    return [at.text];
+  }
   if (isTemplateExpression(at)) {
-    return at.head.text;
+    return [
+      at.head.text,
+      ...at.templateSpans.flatMap((span) => [...writtenParts(span.expression), span.literal.text]),
+    ];
   }
-  if (isBinaryExpression(at) && at.operatorToken.kind === SyntaxKind.PlusToken) {
-    const left = unwrapped(at.left);
-    return isStringLiteral(left) || isNoSubstitutionTemplateLiteral(left)
-      ? left.text
-      : leadingLiteral(at.left);
-  }
-  return undefined;
+  return isBinaryExpression(at) && at.operatorToken.kind === SyntaxKind.PlusToken
+    ? [...writtenParts(at.left), ...writtenParts(at.right)]
+    : [undefined];
 }
 
 /**
- * The directory below `dir` a computed load's leading literal names, every file of which
- * the load reaches, or none where it names a package, `dir` itself or a directory holding
- * it, each of which would name every sibling.
+ * Every way a path may name one file: by its own name, by the one it is compiled to, by
+ * neither's extension, and by the folder it is the index of.
  */
-function computedLoadDirectory(dir: string, prefix: string): string | undefined {
-  if (!startsRelativePath(prefix) || !prefix.endsWith("/")) {
+function spellings(path: string): readonly string[] {
+  const bare = path.replace(/\.(?:[cm]?[jt]sx?|json)$/u, "");
+  const index = /^(?:(.*)\/)?index$/su.exec(bare);
+  const folder = index?.[1] ?? "";
+  return [path, bare, ...emittedAs(path), ...(index === null ? [] : [folder, `${folder}/`])];
+}
+
+/**
+ * Whether a path `written` with a NUL for each computed part names a file, each such part
+ * standing for any text, as a bundler's context module reads it. None where the path starts with
+ * no relative text, where a step up may undo a computed part, or where it names the files of
+ * `dir` itself or of a directory that holds it by no part of their names, which would name
+ * every sibling.
+ */
+function namedBy(dir: string, written: string): ((fileName: string) => boolean) | undefined {
+  const [prefix = ""] = written.split("\0", 1);
+  const slash = prefix.lastIndexOf("/") + 1;
+  const rest = written.slice(slash);
+  if (!startsRelativePath(prefix) || slash === 0 || /(?:^|\/)\.{1,2}(?:\/|$)/u.test(rest)) {
     return undefined;
   }
-  const target = resolvePath(dir, prefix);
-  return target === dir || relativePath(target, dir) !== undefined ? undefined : target;
+  const folder = resolvePath(dir, prefix.slice(0, slash));
+  const holds = folder === dir || relativePath(folder, dir) !== undefined;
+  if (holds && rest.startsWith("\0")) {
+    return undefined;
+  }
+  const pattern = new RegExp(`^${rest.split("\0").map(RegExp.escape).join(".*")}$`, "su");
+  return (fileName) => {
+    const below = relativePath(folder, fileName);
+    return below !== undefined && spellings(below).some((one) => pattern.test(one));
+  };
 }
 
 /** One `import()`, `require()` or `import.meta.glob()` call, and the declaration whose code writes it. */
@@ -181,10 +208,9 @@ function globbed(
 
 /**
  * The computed loads among one file's load calls, each loading the `candidates` but the
- * file itself: an `import()` or `require()` whose path starts with a relative literal naming
- * a directory below the file's loads every candidate below it, as a bundler's context module
- * reads it, and an `import.meta.glob` every candidate its globs match ({@link globbed}). A
- * call of a computed path that names no such directory and no package is an unresolved load,
+ * file itself: an `import()` or `require()` every candidate its path may name ({@link
+ * namedBy}), and an `import.meta.glob` every candidate its globs match ({@link globbed}). A
+ * call of a computed path that names no such files and no package is an unresolved load,
  * and so is an AMD call one of whose dependencies names no path ({@link amdUnresolved}).
  */
 export function computedLoadsOf(
@@ -239,15 +265,20 @@ export function computedLoadsOf(
     if (!mayNamePath(argument)) {
       return [];
     }
-    const prefix = leadingLiteral(argument);
+    const parts = writtenParts(argument);
+    const open = parts.indexOf(undefined);
+    const prefix = parts.slice(0, open < 0 ? parts.length : open).join("") || undefined;
     if (namesPackage(prefix)) {
       return [];
     }
-    const target = prefix === undefined ? undefined : computedLoadDirectory(dir, prefix);
-    const files =
-      target === undefined
-        ? []
-        : others.filter((candidate) => relativePath(target, candidate.file.fileName) !== undefined);
+    // A query or a fragment says how a file is loaded, not which, but to Node.js's `require`.
+    const written = parts.map((part) => part ?? "\0").join("");
+    const names = [
+      ...new Set([written.replace(/[?#].*$/su, ""), ...(require === undefined ? [] : [written])]),
+    ].map((path) => namedBy(dir, path));
+    const files = others.filter((candidate) =>
+      names.some((named) => named?.(candidate.file.fileName)),
+    );
     return [
       {
         call,
@@ -255,7 +286,7 @@ export function computedLoadsOf(
         require,
         amd: false,
         files,
-        resolved: target !== undefined,
+        resolved: names.every((named) => named !== undefined),
         asset: false,
         eager: false,
       },
