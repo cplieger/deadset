@@ -130,8 +130,7 @@
         "test-whole",
         "passed",
         "used",
-        "generated",
-        "held"
+        "generated"
       ]
     },
     "tier": {
@@ -139,6 +138,7 @@
       "enum": [
         "caller",
         "exemption",
+        "question",
         "mark"
       ]
     },

@@ -58,8 +58,12 @@ type Result struct {
 	csrAttr  []int
 	refOf    []int
 	exposed  []bool
-	csrTo    []int
-	csrOff   []int
+	// asked marks each node a question or a lost reading names, and undecided each an
+	// answer could change; built on first use.
+	asked     []bool
+	undecided []bool
+	csrTo     []int
+	csrOff    []int
 	// with is, per edge that waits on further declarations, the nodes that
 	// stand for each, and waiting is, per node among them, the adjacency
 	// entries of those edges.
@@ -110,7 +114,7 @@ func (r *Result) index() {
 		r.refOf[i] = c.nodes[i].ref
 		r.refIndex[c.nodes[i].ref] = append(r.refIndex[c.nodes[i].ref], i)
 	}
-	r.exposed = make([]bool, len(c.nodes))
+	r.exposed, r.asked = make([]bool, len(c.nodes)), make([]bool, len(c.nodes))
 	for _, rt := range c.roots {
 		if rt.hypothetical {
 			r.exposed[rt.node] = true
@@ -475,17 +479,16 @@ func (r *Result) seedRoots() {
 	}
 }
 
-// seed lists every seed: the observed roots, the questions' holds, the exact
-// marks, the lost readings' holds, the edges-file holds and the configured
-// roots, in the fixed order.
+// seed lists every seed: the observed roots, what the questions' answers could use,
+// the exact marks, what the lost readings could, the edges-file holds and the
+// configured roots, in the fixed order.
 func (r *Result) seed() {
 	c := r.c
-	held := factSet(1 << factHeld)
-	exemption := tierExemption
 	r.seedRoots()
 	for i, q := range c.questions {
 		for _, n := range r.questionNodes(&q) {
-			r.addSeed(n, held, exemption, q.reason, seedQuestion, i)
+			r.asked[n] = true
+			r.addSeed(n, callerFacts, tierQuestion, q.reason, seedQuestion, i)
 		}
 	}
 	// A mark makes its symbol live under both relations (suppression.md
@@ -534,7 +537,7 @@ func (r *Result) sortSeeds() {
 	})
 }
 
-// questionNodes is every node a question holds.
+// questionNodes is every node a question's answer could use.
 func (r *Result) questionNodes(q *question) []int {
 	c := r.c
 	if q.scope == graph.ScopeNodes {
@@ -572,7 +575,8 @@ func (r *Result) lostReadings() {
 	reason := c.intern(graph.Text("lost-reading"))
 	for i := range c.nodes {
 		if r.lost[c.frags[c.nodes[i].frag].language] {
-			r.addSeed(i, 1<<factHeld, tierExemption, reason, seedLostReading, 0)
+			r.asked[i] = true
+			r.addSeed(i, callerFacts, tierQuestion, reason, seedLostReading, 0)
 		}
 	}
 }

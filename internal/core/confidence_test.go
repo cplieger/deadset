@@ -169,6 +169,33 @@ func TestTopLevelCallOfATestUsedFileIsPossible(t *testing.T) {
 	}
 }
 
+// A file only tests use stays one where an answer might call another declaration of it:
+// what may be called lifts no cap.
+func TestAnAskedNeighbourLiftsNoTestOnlyCap(t *testing.T) {
+	t.Parallel()
+	const app = "ts://@example/app/"
+	for _, called := range []bool{false, true} {
+		f := newTF("ts", "@example/app", "tsconfig.json")
+		load := f.node(app + "support.ts#load")
+		other := f.node(app + "support.ts#other")
+		test := f.node(app+"a.test.ts#testLoad", inTest)
+		f.root(test, graph.TierCaller, graph.FactTest)
+		f.edge(test, load, when(graph.FactTest), gives(graph.FactTest))
+		f.question(other)
+		want := vocab.Possible
+		if called {
+			f.root(other, graph.TierCaller, graph.FactReached)
+			want = vocab.Certain
+		}
+		f.cand(load, "DS1102")
+		for _, fd := range solve(t, f).Findings() {
+			if !fd.Published || fd.Confidence != want {
+				t.Errorf("neighbour called %t: published %t at %q, want %q", called, fd.Published, fd.Confidence, want)
+			}
+		}
+	}
+}
+
 // A type a test names in a file only tests use is possible too, though the
 // naming keeps no type; one of a file production code reaches keeps its class.
 func TestATypeATestNamesInATestUsedFileIsPossible(t *testing.T) {

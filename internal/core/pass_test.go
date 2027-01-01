@@ -210,30 +210,61 @@ func TestATestReachesNoFurtherThroughAReferenceAnotherFragmentStates(t *testing.
 	}
 }
 
-// A question holds what it names and that node's callees, live in both
-// views, and counts no use for them.
-func TestAQuestionHoldsWithoutAUse(t *testing.T) {
+// A question's answer could use what the question names and, over every kind of edge,
+// what that reaches, so none of it is reported as dead. What keeps the rest is no
+// answer's to give.
+func TestAQuestionKeepsWhatItsAnswerCouldReach(t *testing.T) {
 	t.Parallel()
-	a := newTF("go", "example.com/m/a", "linux-amd64")
-	b := newTF("go", "example.com/m/b", "linux-amd64")
-	asked := a.node(pkgA + "#Asked")
+	a := newTF("ts", "a.ts", "default")
+	asked := a.node("ts://a.ts#Options")
+	method := a.node("ts://a.ts#Options.create")
+	exported := a.node("ts://a.ts#exported")
+	dead := a.node("ts://a.ts#dead")
 	a.question(asked)
-	exported := b.node(pkgB + "#Exported")
-	local := b.node(pkgB + "#local")
-	b.root(local, graph.TierCaller, graph.FactReached)
-	b.edge(local, exported)
-	a.remote(asked, b, pkgB+"#Exported")
+	a.edge(asked, method, tier(graph.TierExemption), when(graph.FactReached), gives(graph.FactReached, graph.FactUsed))
+	a.edge(asked, exported, when(graph.FactUsed), gives(graph.FactReached, graph.FactWhole))
 	a.cand(asked, "DS1002")
-	b.cand(exported, "DS1501")
-	r := solve(t, a, b)
-	if holding(r, pkgB+"#Exported", graph.FactHeld) != graph.TierExemption {
-		t.Fatal("a question's hold does not reach the callee")
+	a.cand(method, "DS1003")
+	a.cand(exported, "DS1001")
+	a.cand(dead, "DS1002")
+	r := solve(t, a)
+	if got := holding(r, "ts://a.ts#Options.create", graph.FactUsed); got != graph.TierQuestion {
+		t.Errorf("the method a question's answer could reach holds used at %q, want %q", got, graph.TierQuestion)
 	}
-	if p, m := published(t, r, "DS1002", pkgA+"#Asked"); p || m {
-		t.Error("a held declaration is reported")
+	for ref, code := range map[string]string{"#Options": "DS1002", "#Options.create": "DS1003", "#exported": "DS1001"} {
+		if p, m := published(t, r, code, "ts://a.ts"+ref); p || m {
+			t.Errorf("%s of %s is reported, which a question's answer could use", code, ref)
+		}
 	}
-	if p, _ := published(t, r, "DS1501", pkgB+"#Exported"); p {
-		t.Error("an export another package names is reported as unnecessarily exported")
+	if p, _ := published(t, r, "DS1002", "ts://a.ts#dead"); !p {
+		t.Error("a declaration no answer could reach is not reported")
+	}
+}
+
+// A narrowing finding holds where no answer could be a use from outside: one whose only
+// further user is a neighbour a question names is reported, one with such a user in
+// another package is not.
+func TestAnAnswerDecidesOnlyTheUsesItCouldGive(t *testing.T) {
+	t.Parallel()
+	for _, outside := range []bool{false, true} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		b := newTF("go", "example.com/m/b", "linux-amd64")
+		exported := a.node(pkgA + "#Exported")
+		a.cand(exported, "DS1501")
+		main := a.node(pkgA + "#main")
+		a.root(main, graph.TierCaller, graph.FactReached)
+		a.edge(main, exported)
+		if outside {
+			b.question(b.node(pkgB + "#Asked"))
+			b.remote(0, a, pkgA+"#Exported")
+		} else {
+			near := a.node(pkgA + "#near")
+			a.question(near)
+			a.edge(near, exported)
+		}
+		if p, _ := published(t, solve(t, a, b), "DS1501", pkgA+"#Exported"); p == outside {
+			t.Errorf("used by an asked declaration of another package %t: DS1501 published %t", outside, p)
+		}
 	}
 }
 

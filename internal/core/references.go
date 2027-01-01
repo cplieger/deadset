@@ -31,7 +31,7 @@ type refUses struct {
 type refIndex struct {
 	decls map[declaration]int
 	// unseen is every public ref code the analysis does not see may use: one
-	// an exemption or a convention holds. A record's hold and a configured
+	// an exemption, a convention or a question holds. A record's hold and a configured
 	// root say that a declaration stays, not that anything reads it.
 	unseen map[int]bool
 	// held is every declaration a live reference, a root or a record reaches
@@ -75,7 +75,7 @@ func (r *Result) references() *refIndex {
 			continue
 		}
 		x.held[declaration{r.refOf[s.node], r.writtenAt(s.node)}] = true
-		if s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierExemption {
+		if s.kind != seedMark && s.kind != seedUserRoot && s.gives.has(factUsed) && s.tier <= tierQuestion {
 			x.unseen[r.refOf[s.node]] = true
 		}
 	}
@@ -306,12 +306,12 @@ func (r *Result) referencePredicate(k *cand, p *graph.Predicate, x *refIndex) bo
 	if p.Op == graph.OpHasUse {
 		return x.written[declaration{r.refOf[k.node], r.writtenAt(k.node)}] && (u.deadReads == 0 || u.liveWrites > 0)
 	}
-	if x.unseen[r.refOf[k.node]] || r.asked(k.node, tierExemption) {
+	if x.unseen[r.refOf[k.node]] {
 		return false
 	}
 	switch p.Op {
 	case graph.OpNoUse:
-		return u.reads == 0 && r.production(r.fate(k.node), tierMark)
+		return u.reads == 0 && r.kept(k.node, false)
 	case graph.OpNoOutsideUse:
 		return r.usedInside(k.node, x) && u.inside(p.Module)
 	default:
@@ -322,7 +322,21 @@ func (r *Result) referencePredicate(k *cand, p *graph.Predicate, x *refIndex) bo
 // usedInside reports whether node n is live in the marked view through a
 // reference of its own, one of production code where n is.
 func (r *Result) usedInside(n int, x *refIndex) bool {
-	return x.held[declaration{r.refOf[n], r.writtenAt(n)}] && !r.dead(n, tierMark) && (r.Test(n) || !r.testOnly(n, tierMark))
+	return x.held[declaration{r.refOf[n], r.writtenAt(n)}] && r.kept(n, r.Test(n))
+}
+
+// kept reports whether node n's declaration holds in the marked view, whatever the
+// answers to the run's questions are, a production fact, or test where byTests counts it.
+// A fact held at question may be a mark's as well, which its tier no longer says, so it
+// counts as an answer's.
+func (r *Result) kept(n int, byTests bool) bool {
+	at := r.fate(n) * nfacts
+	for f := range nfacts {
+		if t := r.tier[at+f]; t <= tierMark && t != tierQuestion && (f != factTest && f != factTestWhole || f == factTest && byTests) {
+			return true
+		}
+	}
+	return false
 }
 
 // keptByTest reports whether every production fact node n holds starts at a

@@ -5,7 +5,7 @@
       {
         "ref": "go://example.com/target#broken",
         "reason": "type-error",
-        "tier": "caller",
+        "tier": "question",
         "caller": "observed",
         "gives": [
           "reached"

@@ -55,7 +55,7 @@
       {
         "ref": "go://example.com/target/broken#Missing",
         "reason": "type-error",
-        "tier": "caller",
+        "tier": "question",
         "caller": "observed",
         "gives": [
           "reached"

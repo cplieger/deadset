@@ -1,0 +1,32 @@
+{
+  "symbols": {
+    "MainFile": {
+      "file": "target/main.ts",
+      "line": 1
+    },
+    "Config.create": {
+      "file": "target/sample.ts",
+      "line": 6
+    },
+    "Config.spare": {
+      "file": "target/sample.ts",
+      "line": 10
+    },
+    "Sample": {
+      "file": "target/sample.ts",
+      "line": 14
+    },
+    "near": {
+      "file": "target/shared.ts",
+      "line": 1
+    },
+    "shared": {
+      "file": "target/shared.ts",
+      "line": 5
+    },
+    "sampled": {
+      "file": "target/sampled.ts",
+      "line": 1
+    }
+  }
+}

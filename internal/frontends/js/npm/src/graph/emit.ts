@@ -42,15 +42,7 @@ type GraphRecord = { readonly type: string } & Record<string, RecordValue>;
 
 /** The facts an edge or a root names, as graph.md spells them. */
 type Fact =
-  | "reached"
-  | "test"
-  | "evaluated"
-  | "escaped"
-  | "whole"
-  | "test-whole"
-  | "passed"
-  | "used"
-  | "held";
+  "reached" | "test" | "evaluated" | "escaped" | "whole" | "test-whole" | "passed" | "used";
 
 /** What the emitter reads beside the analysis: each file's text, below the target root. */
 interface Sources {
@@ -187,24 +179,21 @@ interface Firing {
 
 /**
  * The firings of one reference by what it reads (references-ts.3 to .5): every reference
- * passes on production and test reach and the hold of a question; a whole read also gives
+ * passes on production and test reach; a whole read also gives
  * `whole`, or `test-whole` from test code, which reaches what the target exports; a re-export that passes a namespace on
  * gives `passed` where its source passes on (`escaped` or `passed`) and `whole` where its
  * source is used by code the analysis does not see.
  */
 function firingsOf(reads: Edge["reads"]): readonly Firing[] {
-  const held: Firing = { when: ["held"], gives: ["held"] };
   if (reads === "whole") {
     return [
       { when: ["reached"], gives: ["reached", "whole"] },
       { when: ["test"], gives: ["test", "test-whole"] },
-      held,
     ];
   }
   const plain: readonly Firing[] = [
     { when: ["reached"], gives: ["reached"] },
     { when: ["test"], gives: ["test"] },
-    held,
   ];
   if (reads === "none") {
     return plain;
@@ -804,7 +793,7 @@ export function graphTransfer(
   };
   const addRoot = (
     at: number,
-    tier: "caller" | "exemption" | "mark",
+    tier: "caller" | "exemption" | "question" | "mark",
     gives: readonly Fact[],
     reason: string,
   ): void => {
@@ -907,7 +896,7 @@ export function graphTransfer(
   // what its top level needs: the file is evaluated, a fact no reference passes on.
   for (const [at, symbol] of graph.symbols.entries()) {
     const file = symbol.kind === "file" ? undefined : fileAt.get(symbol.position.path);
-    for (const fact of file === undefined ? [] : (["reached", "used", "held"] as const)) {
+    for (const fact of file === undefined ? [] : (["reached", "used"] as const)) {
       addEdge(
         at,
         file ?? OUTSIDE,
@@ -941,7 +930,7 @@ export function graphTransfer(
       }
       const firings: readonly Firing[] = test
         ? [{ when: ["test"], gives: ["test"] }]
-        : (["reached", "used", "held"] as const).map((fact) => ({
+        : (["reached", "used"] as const).map((fact) => ({
             when: [fact],
             gives: ["evaluated"],
           }));
@@ -970,7 +959,8 @@ export function graphTransfer(
     const runs = runOnly(rooted.kind) && graph.symbols[rooted.at]?.kind !== "file";
     addRoot(
       rooted.at,
-      "caller",
+      // Part of the body is unread, so what it uses is a question, not a use the run sees.
+      rooted.kind === "type-error" ? "question" : "caller",
       namesACaller(rooted.kind)
         ? runs
           ? ["reached", "escaped"]

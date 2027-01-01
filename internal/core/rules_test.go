@@ -233,6 +233,127 @@ func TestAQuestionWithholdsWriteOnly(t *testing.T) {
 	}
 }
 
+// A read only an asked declaration makes decides DS1301, and a write only it makes is no
+// write, so neither is reported, and a record of either is dormant.
+func TestAnAskedReaderDecidesWriteOnly(t *testing.T) {
+	t.Parallel()
+	for _, u := range []graph.Use{graph.UseRead, graph.UseWrite} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		main := a.node(pkgA + "#main")
+		asked := a.node(pkgA + "#asked")
+		v := a.node(pkgA + "#v")
+		a.root(main, graph.TierCaller, graph.FactReached)
+		if u == graph.UseRead {
+			a.edge(main, v, use(graph.UseWrite))
+		}
+		a.edge(asked, v, use(u))
+		a.question(asked)
+		a.cand(v, "DS1301")
+		r := solve(t, a)
+		if p, _ := published(t, r, "DS1301", pkgA+"#v"); p {
+			t.Errorf("a %s by an asked declaration: DS1301 published", u)
+		}
+		if !r.Held("DS1301", pkgA+"#v") {
+			t.Errorf("a %s by an asked declaration: a record of DS1301 is not dormant", u)
+		}
+	}
+}
+
+// Under reference counting too, what only an answer could keep live is no subject: a
+// write by an asked declaration leaves the variable dead where the answer is no.
+func TestAnAskedWriterKeepsNoWriteOnlySubject(t *testing.T) {
+	t.Parallel()
+	for _, rooted := range []bool{false, true} {
+		a := newTF("go", "example.com/m/a", "linux-amd64")
+		writer := a.node(pkgA + "#writer")
+		v := a.node(pkgA + "#v")
+		a.edge(writer, v, use(graph.UseWrite))
+		a.question(writer)
+		if rooted {
+			a.root(writer, graph.TierCaller, graph.FactReached)
+		}
+		i := a.cand(v, "DS1301")
+		for j := range a.cands[i].Condition {
+			a.cands[i].Condition[j].References = true
+		}
+		if p, _ := published(t, solve(t, a), "DS1301", pkgA+"#v"); p != rooted {
+			t.Errorf("writer called %t: DS1301 published %t", rooted, p)
+		}
+	}
+}
+
+// A narrowing finding needs a use of production code: what a test reads whole may turn
+// out to be used by tests alone.
+func TestNoOutsideUseNeedsAProductionFact(t *testing.T) {
+	t.Parallel()
+	a := newTF("ts", "a.ts", "default")
+	exported := a.node("ts://a.ts#exported")
+	a.cand(exported, "DS1501")
+	whole := a.node("ts://a.ts#whole")
+	a.root(whole, graph.TierCaller, graph.FactReached)
+	a.edge(whole, exported, when(graph.FactReached), gives(graph.FactTestWhole))
+	for name, gave := range map[string]graph.Fact{"tests": graph.FactTest, "code": graph.FactReached} {
+		asked := a.node("ts://a.ts#" + name)
+		a.question(asked)
+		a.edge(asked, exported, when(graph.FactReached), gives(gave))
+	}
+	if p, _ := published(t, solve(t, a), "DS1501", "ts://a.ts#exported"); p {
+		t.Error("an export one answer makes test code's alone is reported")
+	}
+}
+
+// A record is dormant where answers could make its finding, even where every answer
+// together does not.
+func TestARecordIsDormantWhereAnswersCouldMakeItsFinding(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	v := a.node(pkgA + "#v")
+	a.cand(v, "DS1102")
+	byTest := a.node(pkgA+"#TestV", inTest)
+	byCode := a.node(pkgA + "#code")
+	a.question(byTest)
+	a.question(byCode)
+	a.edge(byTest, v, when(graph.FactReached), gives(graph.FactTest))
+	a.edge(byCode, v)
+	r := solve(t, a)
+	if p, _ := published(t, r, "DS1102", pkgA+"#v"); p || !r.Held("DS1102", pkgA+"#v") {
+		t.Errorf("published %t, dormant %t, want no finding and a dormant record", p, r.Held("DS1102", pkgA+"#v"))
+	}
+}
+
+// A record about a test is dormant while an answer could bring what the test calls to life.
+func TestARecordOfATestWaitsForItsTarget(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	old := a.node(pkgA + "#Old")
+	test := a.node(pkgA+"#TestOld", inTest)
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, old, when(graph.FactTest), gives(graph.FactTest))
+	a.cand(test, "DS1103", "target", pkgA+"#Old")
+	a.question(old)
+	r := solve(t, a)
+	if p, _ := published(t, r, "DS1103", pkgA+"#TestOld"); p || !r.Held("DS1103", pkgA+"#TestOld") {
+		t.Errorf("published %t, dormant %t, want no finding and a dormant record", p, r.Held("DS1103", pkgA+"#TestOld"))
+	}
+}
+
+// What a front end decided inside test code stands whether or not an answer reaches it.
+func TestAPartOfAskedTestCodeIsReported(t *testing.T) {
+	t.Parallel()
+	for _, asked := range []bool{false, true} {
+		a := newTF("ts", "a.ts", "default")
+		helper := a.node("ts://a.ts#helper", inTest)
+		i := a.cand(helper, "DS1401", "ref", "ts://a.ts#helper.given")
+		a.cands[i].Subject.Part = &graph.Span{Path: a.n("a.ts"), Start: 1, End: 2, Line: 1, EndLine: 1, Column: 2}
+		if asked {
+			a.question(helper)
+		}
+		if p, _ := published(t, solve(t, a), "DS1401", "ts://a.ts#helper"); p != asked {
+			t.Errorf("asked %t: DS1401 published %t", asked, p)
+		}
+	}
+}
+
 // DS1301 counts a call through a variable as a read, and needs a subject
 // production code holds.
 func TestWriteOnlyReadsEveryUseButAWrite(t *testing.T) {

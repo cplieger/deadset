@@ -1,0 +1,63 @@
+{
+  "name": "held-text-decides-only-what-its-file-could-use",
+  "description": "A command string names a file inside a command substitution, so the file may run and what it exports may be read. Everything that run could reach is kept: a class only a decorator names, the method an interface of a dependency needs of it, and a function of another file only that method calls. What it could not change is reported as anywhere else: a method of the class nothing calls, and an export only its own file uses, though the held file reaches it too.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "notes": [
+    {
+      "kind": "unread-command",
+      "path": "."
+    }
+  ],
+  "expect": [
+    {
+      "symbol": "MainFile",
+      "report": "none"
+    },
+    {
+      "symbol": "Config.create",
+      "report": "none"
+    },
+    {
+      "symbol": "Config.spare",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Sample",
+      "report": "none"
+    },
+    {
+      "symbol": "near",
+      "report": "DS1503",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "details": {
+        "narrower_visibility": "file"
+      }
+    },
+    {
+      "symbol": "shared",
+      "report": "none"
+    },
+    {
+      "symbol": "sampled",
+      "report": "none"
+    }
+  ],
+  "witnesses": [
+    {
+      "live": "MainFile",
+      "dead": "Config.spare",
+      "reason": {
+        "root_class": "manifest-entry"
+      }
+    }
+  ]
+}

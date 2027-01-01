@@ -12,7 +12,12 @@ import (
 )
 
 // keptAs is the word a line of print-kept opens with, by the tier of its reason.
-var keptAs = map[graph.Tier]string{graph.TierCaller: "root", graph.TierExemption: "kept", graph.TierMark: "kept"}
+func keptAs(tier graph.Tier) string {
+	if tier == graph.TierCaller {
+		return "root"
+	}
+	return string(graph.EvidenceKept)
+}
 
 // bindPrintKept binds the print-kept verb, which analyzes the target as analyze does and
 // lists what the run read and what it keeps without a reference.
@@ -67,7 +72,7 @@ func keptList(result *run.Result) string {
 		if spans := res.Spans(one.Node); len(spans) > 0 {
 			at = fmt.Sprintf(" %s:%d:%d", spans[0].Path, spans[0].Line, spans[0].Column)
 		}
-		once(fmt.Sprintf("%s%s %s %s: %s\n", keptAs[one.Tier], at, res.Kind(one.Node), res.Ref(one.Node).Value, one.Reason))
+		once(fmt.Sprintf("%s%s %s %s: %s\n", keptAs(one.Tier), at, res.Kind(one.Node), res.Ref(one.Node).Value, one.Reason))
 	}
 	for i := range result.Evidence {
 		one := &result.Evidence[i]

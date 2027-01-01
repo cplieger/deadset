@@ -9,7 +9,7 @@ import (
 )
 
 // live reports whether node n holds a fact at tier limit or stronger:
-// tierExemption is the unmarked view, tierMark the marked one.
+// tierQuestion is the unmarked view, tierMark the marked one.
 func (r *Result) live(n int, limit uint8) bool {
 	for f := range nfacts {
 		if r.tier[n*nfacts+f] <= limit {
@@ -87,16 +87,16 @@ func (r *Result) Refs() []graph.Str {
 }
 
 // Live reports whether ref is live in the unmarked view: some node carrying
-// it holds a fact at tier exemption or stronger. A ref no node carries is
+// it holds a fact at tier question or stronger. A ref no node carries is
 // not live.
 func (r *Result) Live(ref graph.Str) bool {
-	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return !r.dead(n, tierExemption) })
+	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return !r.dead(n, tierQuestion) })
 }
 
 // InUse reports whether ref is live in the unmarked view, or is published API that code
 // outside the run may use.
 func (r *Result) InUse(ref graph.Str) bool {
-	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return r.exposed[n] || !r.dead(n, tierExemption) })
+	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return r.exposed[n] || !r.dead(n, tierQuestion) })
 }
 
 // Holding is one fact a node holds, at its tier.
@@ -117,7 +117,7 @@ func (r *Result) Holds(n int) []Holding {
 }
 
 // Kept is one reason node Node is live without a reference: a root at tier caller, an
-// exemption or a held question at tier exemption, a record at tier mark.
+// exemption at tier exemption, a question at tier question, a record at tier mark.
 type Kept struct {
 	Reason string
 	Tier   graph.Tier
@@ -202,7 +202,7 @@ func (r *Result) Explain(n int) []Step {
 // code's in the unmarked view before a test's, or -1 where it holds none.
 func (r *Result) strongest(n int) int {
 	best, bt := -1, none
-	production := r.production(n, tierExemption)
+	production := r.production(n, tierQuestion)
 	for f := range nfacts {
 		if production && (f == factTest || f == factTestWhole) {
 			continue
@@ -227,7 +227,7 @@ func (r *Result) Retainers(n int) []string {
 	}
 	for k, to := range r.csrTo {
 		if to == n {
-			if src := r.sourceOf(k); r.fired(src, k, tierExemption) {
+			if src := r.sourceOf(k); r.fired(src, k, tierQuestion) {
 				out = append(out, r.c.str[r.c.edges[r.csrAttr[k]].reason].Value)
 			}
 		}

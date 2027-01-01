@@ -171,27 +171,55 @@ func (r *Result) Marks() []Mark {
 	return out
 }
 
-// Held reports whether a question or a lost reading holds a node carrying
-// ref that has a candidate of code, or any held node for a part code, whose
-// parts an unread body may hold: a gap in the analysis, so a record of that
-// code on it is dormant, where a record of a code no candidate of the node
-// carries can never match.
+// Held reports whether a record of code on ref is dormant rather than stale, because
+// the analysis has a gap there: a question or a lost reading names a node of ref that
+// has a candidate of code, or any node of ref for a part code, whose parts an unread
+// body may hold, or an answer could change what a candidate of code about ref reads.
 func (r *Result) Held(code, ref string) bool {
 	part := vocab.Code(code).Subject() == vocab.SubjectPart
 	for _, n := range r.Nodes(graph.Text(ref)) {
-		if r.tier[n*nfacts+factHeld] > tierExemption {
-			continue
-		}
-		if part {
+		asked := r.asked[n]
+		if asked && part {
 			return true
 		}
 		for i := range r.c.cands {
-			if k := &r.c.cands[i]; k.node == n && r.c.str[k.code].Value == code {
+			if k := &r.c.cands[i]; k.node == n && r.c.str[k.code].Value == code && (asked || r.couldChange(n)) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// couldChange reports whether an answer could change what a condition about node n's
+// declaration reads: one of its nodes holds a fact only a question gives, a use of one
+// counts only with it, or one is a test whose every target an answer could bring to life.
+func (r *Result) couldChange(n int) bool {
+	if r.undecided == nil {
+		r.undecided = r.perDeclaration(r.unsettled())
+	}
+	return r.undecided[n]
+}
+
+// unsettled is every node an answer itself touches, as couldChange states.
+func (r *Result) unsettled() []bool {
+	touched := make([]bool, r.n())
+	for i, t := range r.tier {
+		touched[i/nfacts] = touched[i/nfacts] || t == tierQuestion
+	}
+	for src := range r.n() {
+		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
+			if to := r.csrTo[i]; !touched[to] {
+				touched[to] = r.fired(src, i, tierQuestion) && !r.fired(src, i, tierExemption)
+			}
+		}
+	}
+	for i := range r.c.cands {
+		if k := &r.c.cands[i]; r.c.str[k.code].Value == testOfDeadCode && !touched[k.node] {
+			touched[k.node] = r.targetsDead(k, tierExemption) && !r.targetsDead(k, tierQuestion)
+		}
+	}
+	return touched
 }
 
 // Unread reports whether a question over its language's target or the run

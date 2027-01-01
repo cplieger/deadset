@@ -30,7 +30,7 @@ declaration: go function at main.go:5:6
 findings: none
 ```
 
-`answer` is `live` when a declaration carrying the ref holds a fact from a caller or an exemption, and `dead` otherwise. Each declaration carrying the ref gets a `declaration` line, its configurations and the facts it holds, then the path that gives it its strongest fact, from the declaration back to the root, exemption or record it starts at. A `step` names the edge's reason and the ref it comes from, in whatever language. `crossing edge-side` in it marks a link of `deadset-edges.json`. A `finding` line names each finding the report lists about the ref, and a `withheld` line each one a dial or a record keeps out of the report, with what keeps it out. A `kept` line names an exemption that keeps the declaration, the evidence it rests on and where that is written. A `tested` line names one whose evidence only a test file writes. A ref no declaration of the run carries ends the run with exit code 2 and lists the refs that contain it.
+`answer` is `live` when a declaration carrying the ref holds a fact from a caller, an exemption or an open question, and `dead` otherwise. A fact held at `question` is one only an answer the analysis does not have could give, such as what a command does with a file it names. Each declaration carrying the ref gets a `declaration` line, its configurations and the facts it holds, then the path that gives it its strongest fact, from the declaration back to the root, exemption or record it starts at. A `step` names the edge's reason and the ref it comes from, in whatever language. `crossing edge-side` in it marks a link of `deadset-edges.json`. A `finding` line names each finding the report lists about the ref, and a `withheld` line each one a dial or a record keeps out of the report, with what keeps it out. A `kept` line names an exemption that keeps the declaration, the evidence it rests on and where that is written. A `tested` line names one whose evidence only a test file writes. A ref no declaration of the run carries ends the run with exit code 2 and lists the refs that contain it.
 
 ## Listing everything a run keeps
 
@@ -148,4 +148,4 @@ A stale suppression fails the run whatever its severity. A run that ends with 2 
 
 ## Versions
 
-`deadset version` prints the version of the build and the contract version it implements, 8.30.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
+`deadset version` prints the version of the build and the contract version it implements, 8.31.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.

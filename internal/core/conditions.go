@@ -27,11 +27,16 @@ type useCounts struct {
 	outsideModule int
 }
 
+// noUses is the counts of a ref no in-edge uses.
+func noUses() useCounts {
+	return useCounts{byUse: make([]int, len(uses)), written: make([]int, len(uses))}
+}
+
 // useIndex is the use counts of every ref a condition reads, per view, and
 // per view the nodes of those refs a live in-edge reaches themselves.
 type useIndex struct {
-	refs    map[int]*[2]useCounts
-	reached [2]map[int]bool
+	refs    map[int]*[3]useCounts
+	reached [3]map[int]bool
 }
 
 // testOfDeadCode is DS1103's code, and detailTarget and detailSupport the
@@ -43,14 +48,14 @@ const (
 	detailSupport  = "support"
 )
 
-// views is the two views a condition is read in: unmarked, then marked.
-var views = [2]uint8{tierExemption, tierMark}
+// views is the views a condition is read in: with no question answered by a use, with
+// every one answered so, and with the marks as well. Each predicate holds more or less as
+// more is live, so one that holds in the first two holds whatever the answers are.
+var views = [3]uint8{tierExemption, tierQuestion, tierMark}
 
 // fired reports whether adjacency entry i is a use in the view: the source
-// holds, at the view's tier or stronger, a fact the edge fires on other than
-// held, and every fact its when names, and each declaration its with names is
-// live there. A held source counts no use, so a
-// question's hold never makes a candidate look referenced. A library's
+// holds, at the view's tier or stronger, a fact the edge fires on and every
+// fact its when names, and each declaration its with names is live there. A library's
 // published API uses what it references, as an outside caller reaches it.
 func (r *Result) fired(src, i int, limit uint8) bool {
 	e := &r.c.edges[r.csrAttr[i]]
@@ -66,7 +71,7 @@ func (r *Result) fired(src, i int, limit uint8) bool {
 		}
 	}
 	for f := range nfacts {
-		if f != factHeld && e.fires.has(f) && (e.when == 0 || e.when.has(f)) && r.tier[src*nfacts+f] <= limit {
+		if e.fires.has(f) && (e.when == 0 || e.when.has(f)) && r.tier[src*nfacts+f] <= limit {
 			return true
 		}
 	}
@@ -79,8 +84,9 @@ func (r *Result) apiReach(src int, e *edge) bool {
 	return src < r.nreal && r.exposed[src] && !e.synthetic && callerFires(e)
 }
 
-// callerFacts are the facts an outside caller of a published API gives what
-// it calls: it reaches it and uses its value.
+// callerFacts are the facts a caller the analysis does not see gives what it calls, one
+// outside a published API or one a question's answer could name: it reaches it and uses
+// its value.
 var callerFacts = factSet(1<<factReached | 1<<factUsed)
 
 // callerFires reports whether edge e fires from a node an outside caller
@@ -93,7 +99,7 @@ func callerFires(e *edge) bool {
 // the front ends wrote: a synthetic link is no use. Counts are per ref, so
 // a use of any occurrence counts for all of them.
 func (r *Result) counts(need map[int]bool) *useIndex {
-	out := &useIndex{refs: map[int]*[2]useCounts{}, reached: [2]map[int]bool{{}, {}}}
+	out := &useIndex{refs: map[int]*[3]useCounts{}, reached: [3]map[int]bool{{}, {}, {}}}
 	if len(need) == 0 {
 		return out
 	}
@@ -117,7 +123,7 @@ func (r *Result) countEntry(src, i int, need map[int]bool, out *useIndex) {
 	}
 	c := out.refs[r.refOf[to]]
 	if c == nil {
-		c = &[2]useCounts{{byUse: make([]int, len(uses)), written: make([]int, len(uses))}, {byUse: make([]int, len(uses)), written: make([]int, len(uses))}}
+		c = &[3]useCounts{noUses(), noUses(), noUses()}
 		out.refs[r.refOf[to]] = c
 	}
 	for v, limit := range views {
@@ -167,7 +173,8 @@ type Finding struct {
 	Component int
 	Line      uint32
 	Column    uint32
-	// Published is the unmarked view's answer: every predicate holds.
+	// Published is the unmarked view's answer: every predicate holds, whatever the
+	// answers to the run's questions are.
 	Published bool
 	// Marked is the marked view's answer: a mark binding the candidate, or
 	// one holding its subject, withholds it there.
@@ -215,7 +222,7 @@ func (r *Result) Findings() []Finding {
 	complete := r.completeLanguages()
 	bound := r.markBound()
 	refs := r.references()
-	out := make([]Finding, len(c.cands))
+	out, waits := make([]Finding, len(c.cands)), make([]bool, len(c.cands))
 	for i := range c.cands {
 		k := &c.cands[i]
 		f := r.finding(i)
@@ -225,8 +232,10 @@ func (r *Result) Findings() []Finding {
 		if r.byReferences(k) {
 			f.Published = r.holdsByReferences(k, refs, complete)
 		} else {
-			f.Published = r.holds(k, 0, counts, complete)
-			marked = func() bool { return r.holds(k, 1, counts, complete) }
+			alone := r.holds(k, 0, counts, complete)
+			f.Published = alone && r.holds(k, 1, counts, complete)
+			waits[i] = alone && !f.Published
+			marked = func() bool { return r.holds(k, 2, counts, complete) }
 		}
 		f.Falls = f.Published && r.fallsWithOwner(k)
 		f.Marked = f.Published && !f.Falls && !bound[i] && marked()
@@ -238,7 +247,7 @@ func (r *Result) Findings() []Finding {
 		out[i].Referenced = referenced[n]
 		out[i].TestOnly = r.testOnly(r.fate(n), tierMark)
 	}
-	r.testsOfDeadCode(out)
+	r.testsOfDeadCode(out, waits)
 	r.usedByDeadTests(out)
 	r.narrowingYields(out)
 	heads := r.fold(out)
@@ -353,15 +362,13 @@ func (r *Result) writtenAt(n int) span {
 
 // testsOfDeadCode withholds, in each view that publishes a DS1103 finding,
 // the node's dead-code findings and its parts' findings: the test of dead
-// code stands for them. A test one of whose targets a question or a lost
-// reading holds waits on that answer, so the view withholds the same.
-func (r *Result) testsOfDeadCode(out []Finding) {
+// code stands for them, and so does one that waits on an answer.
+func (r *Result) testsOfDeadCode(out []Finding, waits []bool) {
 	published, marked := map[int]bool{}, map[int]bool{}
 	for i := range out {
 		if out[i].Code == testOfDeadCode {
-			k := &r.c.cands[out[i].Candidate]
-			published[out[i].Node] = published[out[i].Node] || out[i].Published || r.targetAsked(k, tierExemption)
-			marked[out[i].Node] = marked[out[i].Node] || out[i].Marked || r.targetAsked(k, tierMark)
+			published[out[i].Node] = published[out[i].Node] || out[i].Published || waits[i]
+			marked[out[i].Node] = marked[out[i].Node] || out[i].Marked || waits[i]
 		}
 	}
 	for i := range out {
@@ -584,7 +591,7 @@ func (r *Result) pairedSide(n int) bool {
 // holds reports whether every predicate of candidate k's condition holds in
 // view v.
 func (r *Result) holds(k *cand, v int, counts *useIndex, complete map[int]bool) bool {
-	uc := useCounts{byUse: make([]int, len(uses)), written: make([]int, len(uses))}
+	uc := noUses()
 	if p := counts.refs[r.refOf[k.node]]; p != nil {
 		uc = p[v]
 	}
@@ -649,7 +656,8 @@ func (r *Result) predicate(k *cand, p *graph.Predicate, limit uint8, uc *useCoun
 	case graph.OpCallersComplete:
 		return !r.exposedRef(k.node) && complete[c.frags[c.nodes[k.node].frag].language]
 	case graph.OpAlways:
-		return !r.Test(k.node) || !r.dead(k.node, limit)
+		// An answer that reaches the test code leaves what its front end decided as it is.
+		return !r.Test(k.node) || !r.dead(k.node, max(limit, tierQuestion))
 	default:
 		return true
 	}
@@ -662,7 +670,7 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 	if p.Op == graph.OpHasUse {
 		return uc.writes(p.Uses) > 0
 	}
-	if r.unseenUse(k.node, limit) || r.asked(k.node, limit) {
+	if r.unseenUse(k.node, limit) {
 		return false
 	}
 	switch p.Op {
@@ -679,7 +687,8 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 			outside = uc.outsideModule
 		}
 		// Test code that tests reach is live in the run counting test references.
-		return outside == 0 && !r.dead(k.node, limit) && (r.Test(k.node) || !r.testOnly(k.node, limit))
+		at := r.fate(k.node)
+		return outside == 0 && (r.production(at, limit) || r.Test(k.node) && r.tier[at*nfacts+factTest] <= limit)
 	default:
 		reads, drops := uc.count([]graph.Use{graph.UseCall, graph.UseOther}), uc.count([]graph.Use{graph.UseDiscardResult})
 		if p.Result != nil {
@@ -693,12 +702,6 @@ func (r *Result) usePredicate(k *cand, p *graph.Predicate, limit uint8, uc *useC
 // analysis does not see uses it, in any way and from anywhere.
 func (r *Result) unseenUse(n int, limit uint8) bool {
 	return r.tier[r.fate(n)*nfacts+factUsed] <= limit
-}
-
-// asked reports whether a question or a lost reading holds n's ref in the
-// view: its answer could be a use, so no use predicate but has-use holds.
-func (r *Result) asked(n int, limit uint8) bool {
-	return r.tier[r.fate(n)*nfacts+factHeld] <= limit
 }
 
 // drop counts one live call in-edge dropping each result index of discards.
@@ -774,23 +777,6 @@ func (r *Result) tested(k *cand, ref int) []int {
 // production fact in the view.
 func (r *Result) anyProduction(ns []int, limit uint8) bool {
 	return slices.ContainsFunc(ns, func(n int) bool { return r.production(r.fate(n), limit) })
-}
-
-// targetAsked reports whether a question or a lost reading holds, in the
-// view, a node one of DS1103 candidate k's targets names.
-func (r *Result) targetAsked(k *cand, limit uint8) bool {
-	c := r.c
-	for _, d := range c.details[k.detailAt : k.detailAt+k.detailN] {
-		if c.str[d.key].Value != detailTarget {
-			continue
-		}
-		for _, n := range r.tested(k, d.value) {
-			if r.asked(n, limit) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // liveSupport is the ref of each test-support declaration a test with a live target
