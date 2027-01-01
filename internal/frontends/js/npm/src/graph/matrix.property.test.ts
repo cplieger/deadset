@@ -88,7 +88,7 @@ function reference(from: InventorySymbol, to: InventorySymbol, at: number): Refe
 function configured(drawn: DrawnConfiguration, index: number): Configured {
   const fn = (at: number): InventorySymbol => FUNCTIONS[at] ?? MAIN;
   return {
-    configuration: `c${String(index)}`,
+    configurations: [{ id: `c${String(index)}`, configFile: `/c${String(index)}/tsconfig.json` }],
     symbols: [FILE, MAIN, ...drawn.held.map(fn)],
     references: [
       ...drawn.fromMain.map((to, at) => reference(MAIN, fn(to), at)),

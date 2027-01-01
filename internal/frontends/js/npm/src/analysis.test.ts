@@ -278,7 +278,7 @@ describe("the test code of a run", () => {
     expect(
       analysis.configured.map(
         (one) =>
-          `${one.configuration}: ${one.testFiles.join(" ")}; ${(one.supportFiles ?? []).join(" ")}`,
+          `${one.configurations.map(({ id }) => id).join()}: ${one.testFiles.join(" ")}; ${(one.supportFiles ?? []).join(" ")}`,
       ),
     ).toEqual([
       "app: src/lib.test.ts scripts/outside.test.ts src/alpha-fixture.ts src/zeta-fixture.ts; src/alpha-fixture.ts src/zeta-fixture.ts",

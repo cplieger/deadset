@@ -10,10 +10,20 @@ import { byPosition } from "../position.ts";
 import type { Reference } from "../references.ts";
 import type { Root } from "../roots/root-set.ts";
 
-/** What the passes answered for one configuration of the run. */
+/** One configuration a project was read for. */
+export interface HeldFor {
+  /** The name discovery gives it. */
+  readonly id: string;
+  /** Its compiler configuration file, absolute. */
+  readonly configFile: string;
+  /** The files it compiles, by path below the target root; every one of the project's where absent. */
+  readonly paths?: ReadonlySet<string> | undefined;
+}
+
+/** What the passes answered for one project of the run. */
 export interface Configured {
-  /** The name discovery gives the configuration's project. */
-  readonly configuration: string;
+  /** The configurations the project was read for, one unless several were joined. */
+  readonly configurations: readonly HeldFor[];
   readonly symbols: readonly InventorySymbol[];
   readonly references: readonly Reference[];
   readonly roots: readonly Root[];
@@ -79,6 +89,15 @@ export function referenceKey(reference: Reference): string {
   ].join("\u0000");
 }
 
+/** The configurations of one project that compile a file, and all of them for one that none does. */
+export function heldFor(
+  { configurations }: Pick<Configured, "configurations">,
+  path: string,
+): readonly string[] {
+  const holding = configurations.filter((one) => one.paths?.has(path) !== false);
+  return (holding.length === 0 ? configurations : holding).map((one) => one.id);
+}
+
 /**
  * Indexes what the passes answered for each configuration of one run, in the run's order.
  * A declaration is keyed by its rendered position, with the fields of the first
@@ -89,9 +108,9 @@ export function referenceKey(reference: Reference): string {
  */
 export function matrixOf(per: readonly Configured[]): Matrix {
   const symbols: InventorySymbol[] = [];
-  const holders = new Map<string, string[]>();
+  const holders = new Map<string, readonly string[]>();
   const references: Reference[] = [];
-  const makers: string[][] = [];
+  const makers: (readonly string[])[] = [];
   const firstSeen = new Map<string, { readonly index: number; readonly places: number[] }>();
   const judged = new Set<string>();
   const unjudged = new Set<string>();
@@ -103,12 +122,19 @@ export function matrixOf(per: readonly Configured[]): Matrix {
       }
     }
     const referenceOnly = new Set(one.referenceOnly);
+    const known = new Map<string, readonly string[]>();
+    const at = (path: string): readonly string[] => {
+      const holding = known.get(path) ?? heldFor(one, path);
+      known.set(path, holding);
+      return holding;
+    };
     for (const symbol of one.symbols) {
       const held = holders.get(symbol.id);
+      const holding = at(symbol.position.path);
       if (held === undefined) {
-        holders.set(symbol.id, [one.configuration]);
-      } else if (!held.includes(one.configuration)) {
-        held.push(one.configuration);
+        holders.set(symbol.id, holding);
+      } else {
+        holders.set(symbol.id, [...new Set([...held, ...holding])]);
       }
       if (referenceOnly.has(symbol.position.path)) {
         if (swept(symbol.kind)) {
@@ -124,10 +150,7 @@ export function matrixOf(per: readonly Configured[]): Matrix {
       const seen = firstSeen.get(key);
       if (seen !== undefined && seen.index !== index) {
         for (const place of seen.places) {
-          const making = makers[place];
-          if (making !== undefined && !making.includes(one.configuration)) {
-            making.push(one.configuration);
-          }
+          makers[place] = [...new Set([...(makers[place] ?? []), ...at(reference.position.path)])];
         }
         continue;
       }
@@ -137,7 +160,7 @@ export function matrixOf(per: readonly Configured[]): Matrix {
       }
       places.push(references.length);
       references.push(reference);
-      makers.push([one.configuration]);
+      makers.push(at(reference.position.path));
     }
   });
   for (const id of judged) {
@@ -147,7 +170,7 @@ export function matrixOf(per: readonly Configured[]): Matrix {
   const testUsed = new Set(per.flatMap((one) => one.testUsedFiles ?? []));
 
   return {
-    configurations: per.map((one) => one.configuration),
+    configurations: per.flatMap((one) => one.configurations.map(({ id }) => id)),
     union: graphOf(
       symbols,
       references,

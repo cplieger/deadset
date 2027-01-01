@@ -82,7 +82,7 @@ export function joinedTests(
       return {
         ...plan,
         build: {
-          kind: "program",
+          ...build,
           params: { ...build.params, rootFiles: [...(build.params.rootFiles ?? []), ...files] },
         },
       };

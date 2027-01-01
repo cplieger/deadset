@@ -55,7 +55,7 @@ import {
 import type { DependencySection, Module } from "./ref.ts";
 import type { SpanPosition } from "./position.ts";
 import { inWithBody } from "./namespace-objects.ts";
-import type { Handle, ProjectView } from "./session.ts";
+import { compiledFor, type Handle, type ProjectView } from "./session.ts";
 import { sourceFilesOf, type SourceFiles } from "./source-files.ts";
 import { configurationChain, loadsUnnamed, moduleKeys, toolTexts } from "./tool-configuration.ts";
 import { manifestCommands, nodemonTexts } from "./roots/manifest.ts";
@@ -395,13 +395,14 @@ export function projectNeeds<Brand>(
     }
     return names;
   };
-  const configDir = dirnamePath(project.configFile);
-  const aliased = typeAliasesFrom(host, configDir, root).filter(
-    ([, name]) => !declaredFrom(configDir).includes(name),
-  );
-  const options = project.program.getCompilerOptions() as Readonly<Record<string, unknown>>;
-  const packages = configurationPackages(host, project.configFile, options, programPackages, parse);
-  const automatic = automaticTypes(host, project.configFile, options, parse);
+  const configurations = compiledFor(project);
+  const aliased = configurations.flatMap(({ configFile }) => {
+    const configDir = dirnamePath(configFile);
+    return typeAliasesFrom(host, configDir, root).filter(
+      ([, name]) => !declaredFrom(configDir).includes(name),
+    );
+  });
+  const automatic = automaticTypes(host, configurations, parse);
   const uses = new Map<string, Set<string>>();
   const at = new Map<string, Map<string, Set<string>>>();
   const use = (owners: readonly string[], packages: Iterable<string>, path: string): void => {
@@ -424,7 +425,13 @@ export function projectNeeds<Brand>(
       }
     }
   };
-  use([PROJECT_OWNER], packages, project.configFile);
+  for (const { configFile, options } of configurations) {
+    use(
+      [PROJECT_OWNER],
+      configurationPackages(host, configFile, options, programPackages, parse),
+      configFile,
+    );
+  }
 
   const written = new Map<string, ReadonlySet<string>>();
   for (const file of project.ownSourceFiles()) {

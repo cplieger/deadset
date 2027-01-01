@@ -105,7 +105,7 @@ deadset is a command, and its interface is its verbs, the JSON report and the ex
 - `print-languages` prints the languages a run puts in scope, as JSON, without analyzing anything.
 - The run exits 0 when nothing fails it and 1 for a failing finding or a stale suppression. It exits 2 on a usage error or a `--fix` flag, and 3 when it cannot produce an answer.
 
-The report follows version 8.27.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the output files and the exit codes.
+The report follows version 8.28.0 of the [deadset contract](contract/). [Commands and configuration](docs/commands.md) lists the flags, the configuration sources, the output files and the exit codes.
 
 ## Measured accuracy
 
@@ -124,7 +124,7 @@ Every finding at the default was `certain`, so that column is also the measured 
 
 ## Related projects
 
-deadset implements version 8.27.0 of the [deadset contract](contract/), which defines the issue codes, the report schema and the exit codes. [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) are the separate analyzers earlier releases ran.
+deadset implements version 8.28.0 of the [deadset contract](contract/), which defines the issue codes, the report schema and the exit codes. [deadset-go](https://github.com/cplieger/deadset-go) and [deadset-ts](https://github.com/cplieger/deadset-ts) are the separate analyzers earlier releases ran.
 
 ## Documentation
 

@@ -304,6 +304,8 @@ export interface Handle<Brand> {
 export interface ProjectView<Brand> {
   /** The compiler configuration file this project was opened from. */
   readonly configFile: string;
+  /** The configurations the project was joined of, where it is one program over several. */
+  readonly joined?: readonly CompiledFor[];
   /** The project's program, whose walk is local to this process. */
   readonly program: Program;
   /**
@@ -567,6 +569,26 @@ export function diagnosticsOf<Brand>(project: ProjectView<Brand>): ProjectDiagno
   };
 }
 
+/** One configuration a project is read for: its options, and the target's files it compiles. */
+export interface CompiledFor {
+  readonly configFile: string;
+  readonly options: ReturnType<Program["getCompilerOptions"]> & Readonly<Record<string, unknown>>;
+  readonly files: readonly string[];
+}
+
+/** The configurations one project is read for: those joined into it, or its own alone. */
+export function compiledFor<Brand>(project: ProjectView<Brand>): readonly CompiledFor[] {
+  return (
+    project.joined ?? [
+      {
+        configFile: project.configFile,
+        options: { ...project.program.getCompilerOptions() },
+        files: project.ownSourceFiles().map((file) => file.fileName),
+      },
+    ]
+  );
+}
+
 /** How a snapshot builds one configuration other than by opening the project it names. */
 export type ProgramBuild =
   | { readonly kind: "program"; readonly params: CreateSnapshotProgramParams }
@@ -586,9 +608,9 @@ interface OpenedSession {
   /**
    * Opens one configuration of {@link views} in a snapshot of its own while `use` runs, so
    * what the compiler works out for it is released before the next. Its files are those the
-   * session's snapshot has read.
+   * session's snapshot has read. `build` opens a program of its own under that name instead.
    */
-  readonly apart: (configFile: string) => Within;
+  readonly apart: (configFile: string, build?: ProgramBuild) => Within;
 }
 
 /** How one session opens its configurations. */
@@ -640,13 +662,14 @@ export function openSession<Result>(
     opening: readonly string[],
     read: (views: readonly ProjectView<unknown>[], snapshot: Snapshot) => Answer,
     base?: Snapshot,
+    builds = programs,
   ): Answer => {
     const built: string[] = [];
     const params: CreateSnapshotProgramParams[] = [];
     const written = new Map<string, string>();
     const texts = new Map<string, string>();
     for (const configFile of opening) {
-      const program = programs.get(configFile);
+      const program = builds.get(configFile);
       if (program?.kind === "program") {
         built.push(configFile);
         params.push(program.params);
@@ -656,7 +679,7 @@ export function openSession<Result>(
       }
     }
     const snapshot = engine.createSnapshot(
-      [...opening.filter((configFile) => !programs.has(configFile)), ...written.keys()],
+      [...opening.filter((configFile) => !builds.has(configFile)), ...written.keys()],
       params.length === 0 ? undefined : params,
       texts,
       base,
@@ -679,13 +702,16 @@ export function openSession<Result>(
     return open(configFiles, (views, snapshot) =>
       use({
         views,
-        apart: (configFile) => (read) => {
+        apart: (configFile, build) => (read) => {
           const only = ([view]: readonly ProjectView<unknown>[]) => {
             if (view === undefined) {
               throw new Error(`${configFile} opened no project`);
             }
             return read(view);
           };
+          if (build !== undefined) {
+            return open([configFile], only, snapshot, new Map([[configFile, build]]));
+          }
           return configFiles.length === 1 ? only(views) : open([configFile], only, snapshot);
         },
       }),
