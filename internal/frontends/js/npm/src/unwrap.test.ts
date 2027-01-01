@@ -25,6 +25,7 @@ const SHAPES: readonly string[] = [
   "exemptions/sites.ts resetsThis",
   "exemptions/value-places.ts besides",
   "exemptions/value-places.ts handsOn",
+  "exemptions/value-places.ts isData",
   "exemptions/value-places.ts languageCalls",
   "exemptions/value-places.ts literalAround",
   "exemptions/value-places.ts takenIn.listed",
