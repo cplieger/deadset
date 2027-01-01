@@ -44,12 +44,14 @@ export interface Engine {
    * Opens one snapshot holding every project named and every program described, the
    * programs in the order given in the snapshot's operation. A project named in
    * `configurations` is opened from that configuration text, which the snapshot alone
-   * holds.
+   * holds. A snapshot with a `base` has its files and its configurations as the base read
+   * them, whatever is written to the disk since, and works out every type anew.
    */
   createSnapshot(
     openProjects: readonly string[],
     createPrograms?: readonly CreateSnapshotProgramParams[],
     configurations?: ReadonlyMap<string, string>,
+    base?: Snapshot,
   ): Snapshot;
   /**
    * Whether the snapshots read component files. A described program reads none, because
@@ -212,10 +214,24 @@ export function openEngine(options: EngineOptions): Engine {
     },
     parseConfigJson: (json, configFile) =>
       api.parseJsonConfigFileContent(json, { configFileName: configFile }),
-    createSnapshot: (openProjects, createPrograms, configurations = new Map()) =>
-      api.createSnapshot({
+    createSnapshot: (openProjects, createPrograms, configurations = new Map(), base) => {
+      const opening = {
         openProjects: [...openProjects],
         ...(createPrograms === undefined ? {} : { createPrograms: [...createPrograms] }),
+      };
+      if (base !== undefined) {
+        // A project the base holds open would bring the types it has worked out.
+        const files = base.update({
+          closeProjects: base.getProjects().flatMap((project) => project.configFileName ?? []),
+        });
+        try {
+          return files.update(opening);
+        } finally {
+          files.dispose();
+        }
+      }
+      return api.createSnapshot({
+        ...opening,
         ...(components === undefined
           ? configurations.size === 0
             ? {}
@@ -244,7 +260,8 @@ export function openEngine(options: EngineOptions): Engine {
                 configurations,
               ),
             }),
-      }),
+      });
+    },
     readsComponents: mapper !== undefined,
     // Entries, not a resolveModuleName callback: this fallback resolves with the importing
     // file's project-reference options, which the compiler never passes to a callback.
@@ -568,8 +585,8 @@ interface OpenedSession {
   readonly views: readonly ProjectView<unknown>[];
   /**
    * Opens one configuration of {@link views} in a snapshot of its own while `use` runs, so
-   * what the compiler works out for it is released before the next. The files are those
-   * the session's snapshot has parsed.
+   * what the compiler works out for it is released before the next. Its files are those the
+   * session's snapshot has read.
    */
   readonly apart: (configFile: string) => Within;
 }
@@ -621,7 +638,8 @@ export function openSession<Result>(
   const programs = options.programs ?? new Map<string, ProgramBuild>();
   const open = <Answer>(
     opening: readonly string[],
-    read: (views: readonly ProjectView<unknown>[]) => Answer,
+    read: (views: readonly ProjectView<unknown>[], snapshot: Snapshot) => Answer,
+    base?: Snapshot,
   ): Answer => {
     const built: string[] = [];
     const params: CreateSnapshotProgramParams[] = [];
@@ -641,6 +659,7 @@ export function openSession<Result>(
       [...opening.filter((configFile) => !programs.has(configFile)), ...written.keys()],
       params.length === 0 ? undefined : params,
       texts,
+      base,
     );
     try {
       const opened = projectsOf(snapshot, built, written);
@@ -651,13 +670,13 @@ export function openSession<Result>(
           views.push(viewOf(project, configFile, engine));
         }
       }
-      return read(views);
+      return read(views, snapshot);
     } finally {
       snapshot.dispose();
     }
   };
   try {
-    return open(configFiles, (views) =>
+    return open(configFiles, (views, snapshot) =>
       use({
         views,
         apart: (configFile) => (read) => {
@@ -667,7 +686,7 @@ export function openSession<Result>(
             }
             return read(view);
           };
-          return configFiles.length === 1 ? only(views) : open([configFile], only);
+          return configFiles.length === 1 ? only(views) : open([configFile], only, snapshot);
         },
       }),
     );

@@ -55,8 +55,8 @@ export function loadRun<Result>(
               .map((file) => resolvePath(host.workingDirectory(), file.fileName)),
           ),
       );
-      // A file the session's snapshot has read is one object in every later snapshot of the
-      // session, so what classification says of a node holds where the project is read.
+      // A file asked for here is one object in every later snapshot of the session, so what
+      // classification says of a node holds where the project is read.
       const consumers = new Set(
         plan.plans.filter((one) => one.consumer !== undefined).map((one) => one.configFile),
       );

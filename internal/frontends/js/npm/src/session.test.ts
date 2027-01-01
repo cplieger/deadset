@@ -43,10 +43,10 @@ function recordingEngine(real: Engine): { engine: Engine; recorded: Recorded } {
   const engine: Engine = {
     parseConfigFile: (file) => real.parseConfigFile(file),
     parseConfigJson: (json, configFile) => real.parseConfigJson(json, configFile),
-    createSnapshot: (openProjects, createPrograms, configurations) => {
+    createSnapshot: (openProjects, createPrograms, configurations, base) => {
       recorded.snapshotsOpened += 1;
       recorded.opened.push([...openProjects]);
-      const snapshot = real.createSnapshot(openProjects, createPrograms, configurations);
+      const snapshot = real.createSnapshot(openProjects, createPrograms, configurations, base);
       return Object.create(snapshot, {
         dispose: {
           value: () => {
@@ -297,6 +297,32 @@ describe("the run lifetime", () => {
     });
 
     expect(recorded.disposals, "every snapshot is disposed").toBe(3);
+  });
+
+  it("opens a configuration apart as the session first read it, whatever is saved meanwhile", () => {
+    const root = writeProject({
+      "a/tsconfig.json": '{ "files": ["a.ts"] }',
+      "a/a.ts": "export const first = 1;\n",
+      "b/tsconfig.json": '{ "files": ["b.ts"] }',
+      "b/b.ts": "export const other = 1;\n",
+    });
+    const configFiles = [join(root, "a", "tsconfig.json"), join(root, "b", "tsconfig.json")];
+    try {
+      openSession(openEngine({ collectTiming: false }), configFiles, {}, ({ views, apart }) => {
+        const read = views.flatMap((view) => view.ownSourceFiles());
+        writeFileSync(join(root, "a", "a.ts"), "export const second = 2;\n");
+        rmSync(join(root, "b"), { recursive: true });
+
+        const again = configFiles.flatMap((configFile) =>
+          apart(configFile)((project) => project.ownSourceFiles()),
+        );
+
+        expect(again.map((file) => file.text)).toEqual(read.map((file) => file.text));
+        expect(again.every((file, at) => file === read[at])).toBe(true);
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("reads the only configuration of a session in the session's snapshot", () => {
