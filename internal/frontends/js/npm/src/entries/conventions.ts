@@ -1049,14 +1049,18 @@ export function conventionEntries(
   files: SourceFiles,
 ): readonly ConventionEntry[] {
   const found = new Map<string, ConventionEntry>();
+  const named = (conventions.globs.length === 0 ? [] : [...files.byName.values()]).map((file) => ({
+    file,
+    names: [file.fileName, ...files.writtenAs(file)],
+  }));
   for (const glob of conventions.globs) {
-    for (const file of files.byName.values()) {
-      const matched = [file.fileName, ...files.writtenAs(file)].some((name) => {
-        const path = relativePath(glob.dir, name);
+    // Every name is absolute and normalized, so what it starts with says where it is.
+    const above = `${normalizePath(glob.dir)}/`.replace("//", "/");
+    for (const { file, names } of named) {
+      const matched = names.some((name) => {
+        const path = name.startsWith(above) ? name.slice(above.length) : "";
         return (
-          path !== undefined &&
-          glob.expression.test(path) &&
-          !glob.excludes.some((one) => one.test(path))
+          path !== "" && glob.expression.test(path) && !glob.excludes.some((one) => one.test(path))
         );
       });
       if (matched) {

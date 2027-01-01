@@ -9,6 +9,7 @@ import { isStringLiteralLikeNode } from "@typescript/native/ast";
 import type { Host } from "../host.ts";
 import { isRecord } from "../json-document.ts";
 import { dirnamePath } from "../paths.ts";
+import { isComponentFile } from "../position.ts";
 import type { Engine, ProgramBuild, ProjectView, Within } from "../session.ts";
 import { bytewise } from "../text/compare.ts";
 import type { CompilerOptions, ProgramPlan } from "./plan.ts";
@@ -25,6 +26,8 @@ export interface Extent {
   readonly files: readonly string[];
   /** The own files that declare something every file of the program sees, in name order. */
   readonly open: readonly string[];
+  /** Whether an own file is a component file, which only a project opened from a configuration reads. */
+  readonly components: boolean;
   /** Every specifier an own file imports by. */
   readonly imports: ReadonlySet<string>;
 }
@@ -45,6 +48,7 @@ export function extentOf<Brand>(project: ProjectView<Brand>): Extent {
       )
       .map((file) => file.fileName)
       .sort(bytewise),
+    components: own.some(isComponentFile),
     imports: new Set(
       own.flatMap((file) => file.imports.filter(isStringLiteralLikeNode).map(({ text }) => text)),
     ),
@@ -155,7 +159,7 @@ function keyOf(
   options: CompilerOptions,
   extent: Extent,
 ): string | undefined {
-  if (plan.origin !== "derived" || plan.written !== undefined) {
+  if (plan.origin !== "derived" || plan.written !== undefined || extent.components) {
     return undefined;
   }
   const dir = dirnamePath(plan.configFile);

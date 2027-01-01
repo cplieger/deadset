@@ -72,6 +72,8 @@ interface Layout {
   readonly outDir: string | undefined;
   readonly declarationDir: string | undefined;
   readonly sourceDir: string;
+  /** The files it compiles. */
+  readonly files: ReadonlySet<string>;
 }
 
 function layoutOf({ configFile, options, files }: CompiledFor): Layout {
@@ -82,6 +84,7 @@ function layoutOf({ configFile, options, files }: CompiledFor): Layout {
     outDir: at(options.outDir),
     declarationDir: at(options.declarationDir),
     sourceDir: at(options.rootDir) ?? commonDirectory(files),
+    files: new Set(files),
   };
 }
 
@@ -105,10 +108,10 @@ export function sourceFilesOf<Brand>(project: ProjectView<Brand>, targetRoot: st
   const layouts = compiledFor(project).map(layoutOf);
 
   /** The source paths one written path may stand for, the path itself first. */
-  const candidates = (path: string): readonly string[] => [
+  const candidates = (path: string, by: readonly Layout[] = layouts): readonly string[] => [
     path,
-    ...layouts.flatMap(({ sourceDir, ...dirs }) =>
-      emittedFrom(path, { ...dirs, sourceDirs: [sourceDir] }),
+    ...by.flatMap(({ outDir, declarationDir, sourceDir }) =>
+      emittedFrom(path, { outDir, declarationDir, sourceDirs: [sourceDir] }),
     ),
   ];
 
@@ -119,17 +122,21 @@ export function sourceFilesOf<Brand>(project: ProjectView<Brand>, targetRoot: st
       ...new Set(layouts.flatMap(({ outDir, declarationDir }) => [outDir, declarationDir])),
     ].filter((dir) => dir !== undefined),
     writtenAs: (file) => {
-      const written = layouts.flatMap(({ outDir, declarationDir, sourceDir }) => {
-        const below = relativePath(sourceDir, file.fileName);
-        return [outDir, declarationDir].flatMap((dir) =>
-          dir === undefined || below === undefined
-            ? []
-            : OUTPUT_EXTENSIONS.map((extension) =>
-                joinPath(dir, below.replace(SOURCE_EXTENSION, extension)),
-              ),
-        );
+      const written = layouts.flatMap((layout) => {
+        const below = layout.files.has(file.fileName)
+          ? relativePath(layout.sourceDir, file.fileName)
+          : undefined;
+        return [layout.outDir, layout.declarationDir]
+          .flatMap((dir) =>
+            dir === undefined || below === undefined
+              ? []
+              : OUTPUT_EXTENSIONS.map((extension) =>
+                  joinPath(dir, below.replace(SOURCE_EXTENSION, extension)),
+                ),
+          )
+          .filter((path) => heldAt(byName, candidates(path, [layout]))[0] === file);
       });
-      return [...new Set(written)].filter((path) => heldAt(byName, candidates(path))[0] === file);
+      return [...new Set(written)];
     },
     namedAsOutput: (outputDir, path) =>
       heldAt(
