@@ -181,6 +181,8 @@ export interface Queries {
   parameterType(signature: Signature, index: number): Type | undefined;
   /** The generic signature an instantiated one instantiates; none for another signature. */
   genericOf(signature: Signature): Signature | undefined;
+  /** What a call gives each type parameter of the signature it resolved to, in their order. */
+  argumentsOf(signature: Signature): readonly Type[];
   /** The type of the parameter an argument at one position binds, a rest element's included. */
   typeAtPosition(signature: Signature, index: number): Type;
   /**
@@ -508,6 +510,10 @@ export function queriesOf(
       signature.target === undefined
         ? undefined
         : one("getTarget", A_SIGNATURE, () => signature.getTarget()),
+    argumentsOf: (signature) =>
+      one("getTypeArgumentsForResolvedSignature", A_SIGNATURE, () =>
+        checker.getTypeArgumentsForResolvedSignature(signature),
+      ),
     typeAtPosition: (signature, index) =>
       one("getTypeParameterAtPosition", A_SIGNATURE, () =>
         signature.getTypeParameterAtPosition(index),

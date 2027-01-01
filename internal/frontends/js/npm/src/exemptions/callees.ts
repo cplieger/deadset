@@ -299,8 +299,10 @@ export interface Callees {
   library(node: CallExpression | NewExpression): boolean;
   /** The function a call runs, as a record names it. */
   name(node: CallExpression | NewExpression): string;
-  /** The generic signature a call or a `new` expression instantiates, where it is one. */
-  generic(node: CallExpression | NewExpression): Signature | undefined;
+  /** Each type parameter of the generic a call or a `new` expression runs, beside what it is given. */
+  given(
+    node: CallExpression | NewExpression,
+  ): readonly (readonly [parameter: Type, argument: Type])[];
   /** The value a call through `call`, `apply` or `bind` gives the function as `this`. */
   receiver(call: CallExpression): Expression | undefined;
   /** Each value a call or a `new` expression hands on; none where the checker resolves no signature. */
@@ -465,9 +467,20 @@ export function calleesOf<Brand>(
           .replace(/\s+/gu, "")
       );
     },
-    generic: (node) => {
+    given: (node) => {
       const [one] = isCallExpression(node) ? bindings.of(node) : (constructions.get(node) ?? []);
-      return (one?.declared?.typeParameters ?? []).length > 0 ? one?.declared : undefined;
+      const typed = one?.declared?.typeParameters ?? [];
+      if (one?.declared === undefined || typed.length === 0) {
+        return [];
+      }
+      const given = queries.argumentsOf(one.signature);
+      return queries
+        .signaturePartsOf(one.declared)
+        .filter((part) => typed.includes(part.id))
+        .flatMap((parameter, at) => {
+          const argument = given[at];
+          return argument === undefined ? [] : [[parameter, argument] as const];
+        });
     },
     receiver: (call) => {
       const through = invocation(call);

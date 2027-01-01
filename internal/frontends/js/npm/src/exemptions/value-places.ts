@@ -10,6 +10,7 @@ import {
   isArrowFunction,
   isAsExpression,
   isBinaryExpression,
+  isBlock,
   isBindingElement,
   isCallExpression,
   isClassDeclaration,
@@ -60,6 +61,8 @@ import {
   type CallExpression,
   type Expression,
   type FunctionLikeDeclaration,
+  type ArrowFunction,
+  type FunctionExpression,
   type NewExpression,
   type Node,
   isArrayBindingPattern,
@@ -413,11 +416,8 @@ function languageCalls(
   return isAsync(fn) ? calls(answer, "then") : [];
 }
 
-/** What a function that writes no result type answers and yields, where it does so more than once. */
-function answersOf(fn: Node): readonly Expression[] {
-  if (!isFunctionLikeDeclaration(fn) || fn.type !== undefined || fn.body === undefined) {
-    return [];
-  }
+/** What a function answers and yields by a statement of its own. */
+function returnedBy(fn: FunctionLikeDeclaration): readonly Expression[] {
   const found: Expression[] = [];
   const visit = (node: Node): void => {
     if ((isReturnStatement(node) || isYieldExpression(node)) && node.expression !== undefined) {
@@ -427,7 +427,13 @@ function answersOf(fn: Node): readonly Expression[] {
       node.forEachChild(visit);
     }
   };
-  fn.body.forEachChild(visit);
+  fn.body?.forEachChild(visit);
+  return found;
+}
+
+/** What a function that writes no result type answers and yields, where it does so more than once. */
+function answersOf(fn: Node): readonly Expression[] {
+  const found = isFunctionLikeDeclaration(fn) && fn.type === undefined ? returnedBy(fn) : [];
   return found.length > 1 ? found : [];
 }
 
@@ -780,6 +786,31 @@ function converts(type: Type): boolean {
   return (type.flags & (TypeFlags.Primitive | TypeFlags.Any | TypeFlags.Unknown) & ~nothing) !== 0;
 }
 
+/** Whether an expression is written of texts, numbers, and lists and tables of them alone. */
+function isData(node: Node): boolean {
+  return (
+    isStringLiteralLikeNode(node) ||
+    isNumericLiteral(node) ||
+    isTemplateExpression(node) ||
+    node.kind === SyntaxKind.TrueKeyword ||
+    node.kind === SyntaxKind.FalseKeyword ||
+    node.kind === SyntaxKind.NullKeyword ||
+    (isPrefixUnaryExpression(node) && isData(node.operand)) ||
+    (isArrayLiteralExpression(node) && node.elements.every(isData)) ||
+    (isObjectLiteralExpression(node) &&
+      node.properties.every((one) => isPropertyAssignment(one) && isData(one.initializer)))
+  );
+}
+
+/** Whether a function is written in place and says no type itself: what it answers is read where it does. */
+function isUntyped(node: Node): node is ArrowFunction | FunctionExpression {
+  return (
+    (isArrowFunction(node) || isFunctionExpression(node)) &&
+    node.type === undefined &&
+    node.parameters.every((one) => one.type === undefined && one.initializer === undefined)
+  );
+}
+
 /** Every place one project's values go to, each read for what it does once one of its names is met. */
 function takenIn<Brand>(
   input: DetectorInput<Brand>,
@@ -801,9 +832,16 @@ function takenIn<Brand>(
     }
   };
   type Each = (type: Type, placed: Placed<Node>, at: number, node: Node) => void;
+  const isCalled = (type: Type | undefined): boolean =>
+    type !== undefined &&
+    queries
+      .constituents(type)
+      .some((one) => queries.signaturesOf(one, SignatureKind.Call).length > 0);
   const readNow = (placed: readonly Placed<Node>[], each: Each): void => {
     const nodes = placed.flatMap((one, at) =>
-      [one.value, ...besides(one.value)].map((node) => ({ node, one, at })),
+      [one.value, ...besides(one.value)]
+        .filter((node) => !isData(node))
+        .map((node) => ({ node, one, at })),
     );
     typesAt(
       project,
@@ -821,10 +859,19 @@ function takenIn<Brand>(
     goes: (at: number) => {
       readonly as?: Type | undefined;
       readonly to?: readonly (Type | undefined)[];
+      /** Whether all that a function given there takes and answers is typed by the place alone. */
+      readonly called?: () => boolean;
     } = () => ({}),
   ): void => {
     readNow(placed, (type, one, at, node) => {
-      const { as = type, to = [] } = goes(at);
+      const { as = type, to = [], called } = goes(at);
+      if (
+        isUntyped(node) &&
+        to.some(isCalled) &&
+        ((isBlock(node.body) && returnedBy(node).length === 0) || called?.() === true)
+      ) {
+        return;
+      }
       types.later(as, to, () => {
         each(type, one, at, node);
       });
@@ -963,7 +1010,7 @@ function takenIn<Brand>(
         add("erased", types.relate(type, context, one.value), "", one);
       }
     },
-    (at) => ({ to: [contexts[at]] }),
+    (at) => ({ to: [contexts[at]], called: () => true }),
   );
 
   const loosely = new Map<Node, boolean>();
@@ -1030,10 +1077,10 @@ function takenIn<Brand>(
       }
       const hidden = taking !== undefined && types.erases(taking);
       if (declared !== undefined && !types.erases(declared) && !hidden) {
-        add("erased", types.relate(type, declared, one.value), "", one);
-        // A type argument the call writes may say less than the value it is given.
-        if (argument?.instantiated !== undefined && argument.instantiated.id !== declared.id) {
-          add("erased", types.relate(type, argument.instantiated, one.value), "", one);
+        const place = argument?.instantiated ?? declared;
+        add("erased", types.relate(type, place, one.value), "", one);
+        if (place.id !== declared.id) {
+          types.enter(type, declared, one.value);
         }
         return;
       }
@@ -1041,33 +1088,33 @@ function takenIn<Brand>(
         add(how, how === "text" ? types.top(type) : types.names(type), `passed to ${callee}`, one);
       }
     },
-    (at) => ({
-      as: passed[at]?.argument?.given,
-      to: [passed[at]?.argument?.declared, passed[at]?.argument?.instantiated],
-    }),
+    (at) => {
+      const { node, argument } = passed[at] ?? {};
+      return {
+        as: argument?.given,
+        to: [argument?.declared, argument?.instantiated],
+        // A generic of the program and a library's may keep what the function answers.
+        called: () =>
+          node !== undefined &&
+          (callees.outside(node)
+            ? !callees.library(node)
+            : argument?.declared?.id === argument?.instantiated?.id),
+      };
+    },
   );
-  // What each generic the program makes or is answered stands for inside the generic.
-  const generics = [...places.calls, ...places.made].flatMap(({ node, within }) => {
-    const generic = callees.generic(node);
-    // A class that writes no constructor has none to name the file by.
-    const path = generic?.declaration?.path;
-    return generic === undefined || (path !== undefined && !project.ownPaths().has(path))
-      ? []
-      : [{ value: node, within, generic }];
-  });
-  const answerOf = (at: number): Type | undefined => {
-    const generic = generics[at]?.generic;
-    return generic === undefined ? undefined : queries.returnTypeOf(generic);
-  };
-  read(
-    generics,
-    (type, one, at) => {
-      const answer = answerOf(at);
-      if (answer !== undefined && !types.erases(answer)) {
-        add("erased", types.relate(type, answer, one.value), "", one);
+  // What each generic the program makes or calls stands for inside the generic.
+  const generics = [...places.calls, ...places.made].filter(({ node }) => !callees.outside(node));
+  readNow(
+    generics.map(({ node: value, within }) => ({ value, within })),
+    (type, { value }, at, asked) => {
+      const call = generics[at]?.node;
+      types.names(type);
+      for (const [parameter, argument] of call === undefined || asked !== call
+        ? []
+        : callees.given(call)) {
+        types.give(parameter, argument, value);
       }
     },
-    (at) => ({ to: [answerOf(at)] }),
   );
   // The object a function is called on through `call`, `apply` or `bind`.
   read(
@@ -1125,7 +1172,6 @@ function leftOutside<Brand>(
     return { how: "outside", names: types.names(type) };
   }
   const { queries } = project;
-  types.relate(type, declared, at);
   const left = types.relate(type, instantiated, at);
   const result = queries.returnTypeOf(signature);
   const back =
