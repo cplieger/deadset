@@ -66,7 +66,7 @@ A fact is one reason a node is live. A node holds each fact at a tier.
 | `used` | code the analysis does not see uses it |
 | `generated` | only the generated-file exemption holds it |
 
-The tiers, strongest first, are `caller`, `exemption`, `question` and `mark`. The unmarked view of a run is every fact held at `question` or stronger; the marked view adds `mark`. A fact held at `question` is one only the answer to a question, or a lost reading, could give. A suppression record is stale or dormant by comparing the two views.
+The tiers, strongest first, are `caller`, `exemption`, `question` and `mark`. The unmarked view of a run is every fact held at `question` or stronger; the marked view adds `mark`. A fact held at `question` is one only the answer to a question, or a lost reading, could give. A root of the class `type-error` is at `question` too: part of the body it stands for is unread. A suppression record is stale or dormant by comparing the two views.
 
 ## Edges
 

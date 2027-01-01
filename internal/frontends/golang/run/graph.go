@@ -735,6 +735,12 @@ func (e *emission) rootOf(kind roots.RootKind, s *inventory.Symbol, fo *fragOut,
 		root.Caller, root.Gives = graph.CallerHypothetical, nil
 	case roots.RootTest:
 		root.Gives = []graph.Fact{graph.FactTest}
+	case roots.RootTypeError:
+		// Part of the body is unread, so what it uses is a question, not a use the run sees.
+		root.Tier = graph.TierQuestion
+		if s.InTestFile {
+			root.Gives = []graph.Fact{graph.FactTest}
+		}
 	default:
 		// A test file's blank declaration or init runs with its tests alone.
 		if s.InTestFile {

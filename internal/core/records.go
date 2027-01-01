@@ -192,24 +192,34 @@ func (r *Result) Held(code, ref string) bool {
 }
 
 // couldChange reports whether an answer could change what a condition about node n's
-// declaration reads: one of its nodes holds a fact only a question gives, or a use of one
-// counts only with it.
+// declaration reads: one of its nodes holds a fact only a question gives, a use of one
+// counts only with it, or one is a test whose every target an answer could bring to life.
 func (r *Result) couldChange(n int) bool {
 	if r.undecided == nil {
-		touched := make([]bool, r.n())
-		for i, t := range r.tier {
-			touched[i/nfacts] = touched[i/nfacts] || t == tierQuestion
-		}
-		for src := range r.n() {
-			for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
-				if to := r.csrTo[i]; !touched[to] {
-					touched[to] = r.fired(src, i, tierQuestion) && !r.fired(src, i, tierExemption)
-				}
-			}
-		}
-		r.undecided = r.perDeclaration(touched)
+		r.undecided = r.perDeclaration(r.unsettled())
 	}
 	return r.undecided[n]
+}
+
+// unsettled is every node an answer itself touches, as couldChange states.
+func (r *Result) unsettled() []bool {
+	touched := make([]bool, r.n())
+	for i, t := range r.tier {
+		touched[i/nfacts] = touched[i/nfacts] || t == tierQuestion
+	}
+	for src := range r.n() {
+		for i := r.csrOff[src]; i < r.csrOff[src+1]; i++ {
+			if to := r.csrTo[i]; !touched[to] {
+				touched[to] = r.fired(src, i, tierQuestion) && !r.fired(src, i, tierExemption)
+			}
+		}
+	}
+	for i := range r.c.cands {
+		if k := &r.c.cands[i]; r.c.str[k.code].Value == testOfDeadCode && !touched[k.node] {
+			touched[k.node] = r.targetsDead(k, tierExemption) && !r.targetsDead(k, tierQuestion)
+		}
+	}
+	return touched
 }
 
 // Unread reports whether a question over its language's target or the run

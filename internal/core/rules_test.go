@@ -321,6 +321,22 @@ func TestARecordIsDormantWhereAnswersCouldMakeItsFinding(t *testing.T) {
 	}
 }
 
+// A record about a test is dormant while an answer could bring what the test calls to life.
+func TestARecordOfATestWaitsForItsTarget(t *testing.T) {
+	t.Parallel()
+	a := newTF("go", "example.com/m/a", "linux-amd64")
+	old := a.node(pkgA + "#Old")
+	test := a.node(pkgA+"#TestOld", inTest)
+	a.root(test, graph.TierCaller, graph.FactTest)
+	a.edge(test, old, when(graph.FactTest), gives(graph.FactTest))
+	a.cand(test, "DS1103", "target", pkgA+"#Old")
+	a.question(old)
+	r := solve(t, a)
+	if p, _ := published(t, r, "DS1103", pkgA+"#TestOld"); p || !r.Held("DS1103", pkgA+"#TestOld") {
+		t.Errorf("published %t, dormant %t, want no finding and a dormant record", p, r.Held("DS1103", pkgA+"#TestOld"))
+	}
+}
+
 // What a front end decided inside test code stands whether or not an answer reaches it.
 func TestAPartOfAskedTestCodeIsReported(t *testing.T) {
 	t.Parallel()

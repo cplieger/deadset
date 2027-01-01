@@ -38,7 +38,7 @@
       {
         "ref": "go://example.com/app#broken",
         "reason": "type-error",
-        "tier": "caller",
+        "tier": "question",
         "caller": "observed",
         "gives": [
           "reached"
@@ -56,7 +56,7 @@
       {
         "ref": "go://example.com/app#panel.count",
         "reason": "type-error",
-        "tier": "caller",
+        "tier": "question",
         "caller": "observed",
         "gives": [
           "reached"

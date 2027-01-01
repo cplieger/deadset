@@ -793,7 +793,7 @@ export function graphTransfer(
   };
   const addRoot = (
     at: number,
-    tier: "caller" | "exemption" | "mark",
+    tier: "caller" | "exemption" | "question" | "mark",
     gives: readonly Fact[],
     reason: string,
   ): void => {
@@ -959,7 +959,8 @@ export function graphTransfer(
     const runs = runOnly(rooted.kind) && graph.symbols[rooted.at]?.kind !== "file";
     addRoot(
       rooted.at,
-      "caller",
+      // Part of the body is unread, so what it uses is a question, not a use the run sees.
+      rooted.kind === "type-error" ? "question" : "caller",
       namesACaller(rooted.kind)
         ? runs
           ? ["reached", "escaped"]

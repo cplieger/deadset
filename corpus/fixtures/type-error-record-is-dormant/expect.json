@@ -1,0 +1,23 @@
+{
+  "name": "type-error-record-is-dormant",
+  "description": "A function nothing calls holds a type error, so what it uses is known in part alone. The function it calls is not reported, and the directive on that function is neither in effect nor stale: once the error is repaired, the finding it records can come back.",
+  "languages": [
+    "go",
+    "ts"
+  ],
+  "target_kind": "application",
+  "suppressions_in_effect": 0,
+  "type_error_skips": [
+    "BrokenError"
+  ],
+  "expect": [
+    {
+      "symbol": "helper",
+      "report": "none"
+    },
+    {
+      "symbol": "broken",
+      "report": "none"
+    }
+  ]
+}
