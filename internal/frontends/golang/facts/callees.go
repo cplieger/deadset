@@ -103,7 +103,7 @@ func calleesOf(pkgs []*packages.Package, pos *inventory.Positions, library bool)
 		if p.TypesInfo == nil {
 			continue
 		}
-		w := &calleeWalk{c: c, info: p.TypesInfo, published: library && load.Published(p.PkgPath, p.Name == mainPackage)}
+		w := &calleeWalk{c: c, info: p.TypesInfo, published: library && load.Published(p.PkgPath, p.Name == mainPackage || load.ExternalTest(p))}
 		for _, f := range p.Syntax {
 			w.test = pos.InTestFile(f.Pos())
 			ast.PreorderStack(f, nil, w.visit)
@@ -123,7 +123,7 @@ func calleesOf(pkgs []*packages.Package, pos *inventory.Positions, library bool)
 // outside a library that names it.
 func (c *Callees) calledElsewhere(fn *types.Func, library bool) bool {
 	return c.valued[c.pos.Offset(fn.Pos())] || fn.Signature().Recv() != nil && c.abstract[fn.Name()] ||
-		library && fn.Exported() && load.Published(fn.Pkg().Path(), fn.Pkg().Name() == mainPackage)
+		library && fn.Exported() && !c.pos.InTestFile(fn.Pos()) && load.Published(fn.Pkg().Path(), fn.Pkg().Name() == mainPackage)
 }
 
 // Of is every function one call reaches, and whether it may also reach a function

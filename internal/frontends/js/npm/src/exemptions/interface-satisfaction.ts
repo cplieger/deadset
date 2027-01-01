@@ -309,13 +309,15 @@ export function interfaceSatisfaction<Brand>(input: DetectorInput<Brand>): reado
             holding.empty &&= empty;
             continue;
           }
-          const key = `${methods.join()}\u0000${fileName}\u0000${String(node.pos)}`;
+          const key = [side.owner.id, methods.join(), fileName, String(node.pos)].join("\u0000");
           if (!holding.records.has(key)) {
             holding.records.set(key, {
               id,
               detail: detail(),
               site: renderPosition(node.getSourceFile(), targetRoot, node.getStart()),
               implementing: { methods, empty },
+              // A class nothing makes a value of hands none over.
+              whileLive: side.owner.id,
             });
           }
         }

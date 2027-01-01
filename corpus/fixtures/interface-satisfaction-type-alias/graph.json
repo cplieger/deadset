@@ -45,6 +45,22 @@
         "reason": "reference"
       },
       {
+        "from": "ts://@example/target/main.ts#Square",
+        "to": "ts://@example/target/main.ts#Square.area",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
+        "from": "ts://@example/target/main.ts#Square",
+        "to": "ts://@example/target/main.ts#Square.kind",
+        "kind": "runtime",
+        "use": "other",
+        "tier": "exemption",
+        "reason": "interface-satisfaction"
+      },
+      {
         "from": "ts://@example/target/main.ts#Square.area",
         "to": "ts://@example/target/main.ts#",
         "kind": "requires",
@@ -130,26 +146,6 @@
           "reached",
           "used",
           "escaped"
-        ]
-      },
-      {
-        "ref": "ts://@example/target/main.ts#Square.area",
-        "reason": "interface-satisfaction",
-        "tier": "exemption",
-        "caller": "observed",
-        "gives": [
-          "reached",
-          "used"
-        ]
-      },
-      {
-        "ref": "ts://@example/target/main.ts#Square.kind",
-        "reason": "interface-satisfaction",
-        "tier": "exemption",
-        "caller": "observed",
-        "gives": [
-          "reached",
-          "used"
         ]
       },
       {

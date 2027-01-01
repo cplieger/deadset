@@ -1,0 +1,59 @@
+The Go rendering: a library module with one published package and one package
+under internal, both in directories whose names end in _test, and a third one that
+only a test file imports. Nothing imports anything outside the standard library,
+so the rendering loads with no network access.
+
+-- fixture.json --
+{
+  "symbols": {
+    "Start": { "file": "target/health_test/health.go", "line": 7 },
+    "Probe": { "file": "target/internal/probe_test/probe.go", "line": 5 },
+    "Stop": { "file": "target/internal/probe_test/probe.go", "line": 8 },
+    "Equal": { "file": "target/internal/assert_test/assert.go", "line": 7 }
+  }
+}
+-- target/go.mod --
+module example.com/target
+
+go 1.27.0
+-- target/health_test/health.go --
+// Package health_test is published: no file of it is a test file.
+package health_test
+
+import "example.com/target/internal/probe_test"
+
+// Start is called by nothing in the library.
+func Start() int { return probe_test.Probe() }
+-- target/internal/probe_test/helper_test.go --
+package probe_test_test
+
+import (
+	"testing"
+
+	"example.com/target/internal/assert_test"
+	"example.com/target/internal/probe_test"
+)
+
+func TestProbe(t *testing.T) { assert_test.Equal(t, probe_test.Probe(), 1) }
+-- target/internal/assert_test/assert.go --
+// Package assert_test helps the tests and is no test file itself.
+package assert_test
+
+import "testing"
+
+// Equal is called by a test alone.
+func Equal(t *testing.T, got, want int) {
+	t.Helper()
+	if got != want {
+		t.Errorf("got %d, want %d", got, want)
+	}
+}
+-- target/internal/probe_test/probe.go --
+// Package probe_test is internal to the library.
+package probe_test
+
+// Probe is called by the published package.
+func Probe() int { return 1 }
+
+// Stop is called by nothing.
+func Stop() int { return 2 }

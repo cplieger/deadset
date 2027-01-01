@@ -4,7 +4,8 @@
  * target has every member of the parameter type it is checked against read, nested
  * literals included. An `as` expression over an object no file of the project declares, and
  * a `new` through an unimplemented construct signature, hand the target a value the
- * outside code holds, so every member of the type it is given is read.
+ * outside code holds, so every member of the type it is given is read. A class the target
+ * writes makes its own values, its constructor inherited from outside or not.
  */
 
 import {
@@ -28,6 +29,7 @@ import {
   isSatisfiesExpression,
   isTypeReferenceNode,
   isVariableDeclaration,
+  NodeFlags,
   type CallExpression,
   type Expression,
   type NewExpression,
@@ -327,6 +329,17 @@ export const unimplementedCallees: ReadRule = {
           );
         }
 
+        /** Whether `new` is called on a class a file of the project writes, whoever wrote its constructor. */
+        function madeHere(type: Type | undefined): boolean {
+          const symbol = type === undefined ? undefined : queries.symbolOfType(type);
+          return declarationsOf(symbol).some(
+            (node) =>
+              (isClassDeclaration(node) || isClassExpression(node)) &&
+              own.has(node.getSourceFile().fileName) &&
+              (node.flags & NodeFlags.Ambient) === 0,
+          );
+        }
+
         /** The reads of every member of each target type an outside value is handed over as. */
         function handedOver(): void {
           const operandTypes = queries.typesAt(asserted.map((one) => one.operand));
@@ -335,11 +348,12 @@ export const unimplementedCallees: ReadRule = {
             return type !== undefined && outsideValue(type);
           });
           const newTypes = queries.typesAt(constructed.map((one) => one.call));
+          const classTypes = queries.typesAt(constructed.map((one) => one.call.expression));
           // A construct signature whose declared result is one of its type parameters names no
           // type the target declares, so only a result the signature itself names is handed over.
           const fromConstructors: HandedOver[] = constructed
             .filter((one, at) => {
-              if (!ownObject(newTypes[at]) || standsFor(one)) {
+              if (!ownObject(newTypes[at]) || madeHere(classTypes[at]) || standsFor(one)) {
                 return false;
               }
               const signature = queries.resolvedSignature(one.call);

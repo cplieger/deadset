@@ -162,6 +162,27 @@ describe("a value the target receives from code it cannot see", () => {
     expect(found.filter((one) => one.includes("Shown."))).toEqual([]);
   });
 
+  it("has every member of a class read where code outside the target makes its values", () => {
+    const found = treeFindings({
+      "node_modules/hooks/package.json": '{ "name": "hooks", "types": "./index.d.ts" }',
+      "node_modules/hooks/index.d.ts":
+        "export declare function wrap<T extends object>(ctor: new () => T): new () => T;\n",
+      "main.ts": [
+        'import { wrap } from "hooks";',
+        "class Job { onReady(): void {} }",
+        "class Plain { onReady(): void {} }",
+        "const Wrapped: new () => Job = wrap(Job);",
+        "const Same = Plain;",
+        "console.log(new Wrapped(), new Same());",
+        "",
+      ].join("\n"),
+    });
+
+    expect(found.filter((one) => one.includes("onReady"))).toEqual([
+      expect.stringContaining("Plain.onReady"),
+    ]);
+  });
+
   it("leaves a member of a type an assertion over a decoded value gives it unread", () => {
     const found = treeFindings({
       "main.ts": [

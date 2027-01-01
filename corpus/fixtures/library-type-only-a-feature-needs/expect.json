@@ -1,0 +1,34 @@
+{
+  "name": "library-type-only-a-feature-needs",
+  "description": "A configuration whose libraries lack a global type that only a feature of the language needs, as `await using` needs AsyncDisposable, is analyzed like any other: the method the feature calls is live, and a method nothing calls is reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "application",
+  "rules": [
+    "setup-failures.1"
+  ],
+  "expect": [
+    {
+      "symbol": "Lease.asyncDispose",
+      "report": "none"
+    },
+    {
+      "symbol": "Lease.extend",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    }
+  ],
+  "witnesses": [
+    {
+      "reason": {
+        "exemption": "interface-satisfaction"
+      },
+      "live": "Lease.asyncDispose",
+      "dead": "Lease.extend"
+    }
+  ]
+}

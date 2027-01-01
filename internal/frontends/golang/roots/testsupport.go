@@ -18,10 +18,6 @@ import (
 // no file-name pattern makes.
 const TestSupportRule = "test-support"
 
-// testPackageSuffix ends the import path of an external test package, which
-// nothing imports.
-const testPackageSuffix = "_test"
-
 // The users a package's import or reference is written in, beside the packages of
 // the target: a test file, and a consumer's file that is not a test file. Neither
 // names a package.
@@ -98,7 +94,7 @@ func ClassifyTestSupport(r *load.Result, symbols []inventory.Symbol, roots []Roo
 // supportCandidate reports whether one package of the main module could be test
 // support: a non-main, non-test package, under an internal tree for a library.
 func supportCandidate(p *packages.Package, library bool) bool {
-	return p.ForTest == "" && p.Name != mainPackage && !strings.HasSuffix(p.PkgPath, testPackageSuffix) &&
+	return p.ForTest == "" && p.Name != mainPackage &&
 		(!library || slices.Contains(strings.Split(p.PkgPath, "/"), internalElement))
 }
 

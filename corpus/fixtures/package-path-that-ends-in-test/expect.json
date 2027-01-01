@@ -1,0 +1,35 @@
+{
+  "name": "package-path-that-ends-in-test",
+  "description": "A library whose published package lies in a directory named health_test. Its files are no test files, so other programs can import it as any other package, and a function of it that nothing here calls is reported at possible. A function of the package in internal/probe_test, which only the library can import, is reported at certain. A helper in internal/assert_test that only a test calls is test support and is not reported.",
+  "languages": [
+    "go"
+  ],
+  "target_kind": "library",
+  "min_confidence": "possible",
+  "expect": [
+    {
+      "symbol": "Start",
+      "report": "DS1001",
+      "confidence": "possible",
+      "reachability_class": "possible",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Probe",
+      "report": "none"
+    },
+    {
+      "symbol": "Stop",
+      "report": "DS1101",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "function",
+      "liveness_relation": "reference-counting"
+    },
+    {
+      "symbol": "Equal",
+      "report": "none"
+    }
+  ]
+}
