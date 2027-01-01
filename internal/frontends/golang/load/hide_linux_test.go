@@ -399,16 +399,16 @@ func TestDiscoverReadsNoDirectiveOfAModuleFileNoLoadUses(t *testing.T) {
 
 // TestDiscoverWalksEachDirectoryOnceHoweverLinksSpellIt pins, within a minute,
 // that the scan memoises every directory by device and inode: a graph of symbolic
-// links two wide and twenty deep, 2^20 paths to its last directory, inside the
-// module and behind a link out of it, leaves Discover within two seconds of its
-// time on the same directories without the links, and hides nothing. With a pipe
+// links two wide and thirty deep, 2^30 paths to its last directory, inside the
+// module and behind a link out of it, is walked in that time, which no scan of
+// each path is, and hides nothing. With a pipe
 // in the last directory, the run hides it at its own path and through each of the
 // two links to that directory, one link deep, and nothing behind the link out.
 func TestDiscoverWalksEachDirectoryOnceHoweverLinksSpellIt(t *testing.T) {
 	stableToolchain(t)
 	deadline.Row(t, time.Minute, "the scan walked a directory once per path to it", func(t *testing.T) {
-		const depth = 20
-		discovered := func(links, pipe bool) (time.Duration, *Topology) {
+		const depth = 30
+		discovered := func(pipe bool) *Topology {
 			root := writeTree(t, map[string]string{
 				"go.mod":  "module example.com/a\n\ngo 1.22\n",
 				"main.go": "package main\n\nfunc main() {}\n",
@@ -417,7 +417,7 @@ func TestDiscoverWalksEachDirectoryOnceHoweverLinksSpellIt(t *testing.T) {
 			for _, dag := range []string{filepath.Join(root, "dag"), outside} {
 				for i := range depth + 1 {
 					mkdir(t, filepath.Join(dag, fmt.Sprintf("L%d", i)))
-					if links && i < depth {
+					if i < depth {
 						for j := range 2 {
 							linkTo(fmt.Sprintf("../L%d", i+1))(t, filepath.Join(dag, fmt.Sprintf("L%d", i), fmt.Sprintf("s%d", j)))
 						}
@@ -429,25 +429,21 @@ func TestDiscoverWalksEachDirectoryOnceHoweverLinksSpellIt(t *testing.T) {
 				}
 			}
 			linkTo(filepath.Join(outside, "L0"))(t, filepath.Join(root, "out"))
-			start := time.Now()
 			top, err := Discover(deadline.Context(t), scope.Document{Target: scope.Module{Path: root}})
 			if err != nil {
 				t.Fatalf("Discover(a module holding a graph of links) = _, %v, want no error", err)
 			}
-			return time.Since(start), top
+			return top
 		}
-		without, _ := discovered(false, false)
-		if with, top := discovered(true, false); with > without+2*time.Second || len(top.hidden) != 0 {
-			t.Errorf("Discover(a module holding a graph of 2^%d paths) took %v and hid %v, want within two seconds of its %v without the links, hiding nothing",
-				depth, with, top.hidden, without)
+		if top := discovered(false); len(top.hidden) != 0 {
+			t.Errorf("Discover(a module holding a graph of 2^%d paths) hid %v, want nothing", depth, top.hidden)
 		}
-		took, top := discovered(true, true)
+		top := discovered(true)
 		last, before := filepath.Join(top.Root, "dag", fmt.Sprintf("L%d", depth)), filepath.Join(top.Root, "dag", fmt.Sprintf("L%d", depth-1))
 		want := []string{filepath.Join(last, "x.go"), filepath.Join(before, "s0", "x.go"), filepath.Join(before, "s1", "x.go")}
 		slices.Sort(want)
-		if got := hiddenPaths(top); took > without+2*time.Second || !slices.Equal(got, want) {
-			t.Errorf("Discover(a module holding a graph of 2^%d paths to a pipe) took %v and hid %q, want within two seconds of %v and %q",
-				depth, took, got, without, want)
+		if got := hiddenPaths(top); !slices.Equal(got, want) {
+			t.Errorf("Discover(a module holding a graph of 2^%d paths to a pipe) hid %q, want %q", depth, got, want)
 		}
 	})
 }
