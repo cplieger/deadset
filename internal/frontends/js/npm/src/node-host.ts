@@ -18,12 +18,12 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DirectoryEntry, Host, PathKind, TemporaryDirectory } from "./host.ts";
-import { PRODUCT } from "./product.ts";
+import { PRODUCT, UNNUMBERED } from "./product.ts";
 
 /** The name the manifest of this package declares. */
 const PACKAGE_NAME = `@cplieger/${PRODUCT}`;
 
-/** The identity a worker without the file prepack writes names, which no host's equals. */
+/** The identity a worker that was never packed names, which no host's equals. */
 const UNBUILT = "unbuilt";
 
 /**
@@ -31,7 +31,7 @@ const UNBUILT = "unbuilt";
  * cannot be read or parsed is not one that declares this package, so the walk
  * passes it and the failure is the search's.
  */
-function manifestAt(path: string): { name?: unknown } | undefined {
+function manifestAt(path: string): { name?: unknown; version?: unknown } | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
@@ -60,13 +60,19 @@ function packageRoot(): string {
 }
 
 /**
- * The build identity the package's `src/build-id.json` names, which `prepack` writes;
- * a checkout that was never packed has none and names {@link UNBUILT}.
+ * The build identity of this package: the version a release gave it, which may be written
+ * after the pack, else the commit `src/build-id.json` names, which `prepack` writes. A
+ * checkout that was never packed has neither and names {@link UNBUILT}.
  */
 export function buildIdentity(): string {
+  const root = packageRoot();
+  const version = manifestAt(join(root, "package.json"))?.version;
+  if (typeof version === "string" && version !== UNNUMBERED) {
+    return version;
+  }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(join(packageRoot(), "src", "build-id.json"), "utf8"));
+    parsed = JSON.parse(readFileSync(join(root, "src", "build-id.json"), "utf8"));
   } catch {
     return UNBUILT;
   }

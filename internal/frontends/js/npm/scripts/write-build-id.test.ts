@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildId, commitDigits, PLACEHOLDER } from "./write-build-id.ts";
+import { buildId, commitDigits } from "./write-build-id.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
@@ -9,35 +9,14 @@ function checkout(dirty: boolean) {
 
 describe("buildId", () => {
   it.each([
-    ["a release version on a clean tree", "2.0.0-dev.63", false, "2.0.0-dev.63"],
-    [
-      "a release version on the tree its version edit dirtied",
-      "2.0.0-dev.63",
-      true,
-      "2.0.0-dev.63",
-    ],
-    ["the placeholder on a clean tree", PLACEHOLDER, false, `devel+${SHA}`],
-    ["the placeholder on a dirty tree", PLACEHOLDER, true, `devel+${SHA}+dirty`],
-  ])("names %s", (_name, version, dirty, want) => {
-    expect(buildId(version, checkout(dirty))).toBe(want);
+    ["a clean tree", false, `devel+${SHA}`],
+    ["a dirty tree", true, `devel+${SHA}+dirty`],
+  ])("names %s", (_name, dirty, want) => {
+    expect(buildId(checkout(dirty))).toBe(want);
   });
 
   it("names the 12-digit commit a pseudo-version stamps when told to", () => {
-    expect(buildId(PLACEHOLDER, checkout(false), commitDigits("12"))).toBe(
-      `devel+${SHA.slice(0, 12)}`,
-    );
-  });
-
-  it("reads no checkout for a release version", () => {
-    const unread = {
-      head: () => {
-        throw new Error("read");
-      },
-      dirty: () => {
-        throw new Error("read");
-      },
-    };
-    expect(buildId("1.0.0", unread)).toBe("1.0.0");
+    expect(buildId(checkout(false), commitDigits("12"))).toBe(`devel+${SHA.slice(0, 12)}`);
   });
 });
 

@@ -72,8 +72,7 @@ func TestInstalledPairs(t *testing.T) {
 	run(ctx, t, src, nil, "git", "tag", "--no-sign", releaseTag)
 	release := pair{host: filepath.Join(work, "release", "deadset")}
 	run(ctx, t, src, nil, "go", "build", "-o", release.host, "./cmd/deadset")
-	run(ctx, t, pkg, nil, "npm", "version", "--no-git-tag-version", strings.TrimPrefix(releaseTag, "v"))
-	release.bin = installWorker(ctx, t, pkg, filepath.Join(work, "release"), nil)
+	release.bin = installNumbered(ctx, t, pkg, filepath.Join(work, "release"), strings.TrimPrefix(releaseTag, "v"))
 
 	target := writeTarget(t)
 	for _, c := range []struct {
@@ -172,12 +171,35 @@ func installPseudoVersion(ctx context.Context, t *testing.T, src, dir string) st
 // into a prefix under dir, and returns the prefix's bin directory.
 func installWorker(ctx context.Context, t *testing.T, pkg, dir string, env []string) string {
 	t.Helper()
+	return install(ctx, t, pack(ctx, t, pkg, dir, env), dir)
+}
+
+// installNumbered packs the worker at pkg, gives the package version only
+// then, as a release does, and installs it as installWorker does.
+func installNumbered(ctx context.Context, t *testing.T, pkg, dir, version string) string {
+	t.Helper()
+	run(ctx, t, dir, nil, "tar", "-xzf", pack(ctx, t, pkg, dir, nil))
+	packed := filepath.Join(dir, "package")
+	run(ctx, t, packed, nil, "npm", "version", "--no-git-tag-version", version)
+	return install(ctx, t, pack(ctx, t, packed, dir, nil, "--ignore-scripts"), dir)
+}
+
+// pack packs the npm package at pkg with env into dir, and returns the path
+// of the tarball.
+func pack(ctx context.Context, t *testing.T, pkg, dir string, env []string, args ...string) string {
+	t.Helper()
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	packed := strings.TrimSpace(output(ctx, t, pkg, env, "npm", "pack", "--silent", "--pack-destination", dir))
+	packed := strings.TrimSpace(output(ctx, t, pkg, env, "npm", append([]string{"pack", "--silent", "--pack-destination", dir}, args...)...))
 	lines := strings.Split(packed, "\n")
-	tarball := filepath.Join(dir, lines[len(lines)-1])
+	return filepath.Join(dir, lines[len(lines)-1])
+}
+
+// install installs the tarball into a prefix under dir, and returns the
+// prefix's bin directory.
+func install(ctx context.Context, t *testing.T, tarball, dir string) string {
+	t.Helper()
 	prefix := filepath.Join(dir, "prefix")
 	run(ctx, t, dir, nil, "npm", "install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", tarball)
 	return filepath.Join(prefix, "bin")
