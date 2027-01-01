@@ -48,6 +48,7 @@ func (c *Core) RootsCap(language string, complete bool) {
 func (r *Result) confidence(out []Finding) {
 	sg := r.deletionSubgraph(out)
 	comps, of := r.componentsOf(sg)
+	unmarked, unmarkedOf := r.componentsOf(r.unmarkedSubgraph(sg))
 	own := r.testUsed(sg)
 	g3 := r.exposure()
 	hasIn := r.referenced()
@@ -74,6 +75,7 @@ func (r *Result) confidence(out []Finding) {
 		r.place(f, k.node, comps, of)
 	}
 	r.capComponents(out, shared, comps, of)
+	r.capComponents(out, shared, unmarked, unmarkedOf)
 	keepShared(out, shared)
 }
 
@@ -123,6 +125,16 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 // productionLive reports whether node n holds a fact other than test and
 // test-whole, which says how test code reads it, in the marked view.
 func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
+
+// unmarkedSubgraph adds to sg every production node only a mark holds, so a
+// directive changes no confidence, its own subject's included.
+func (r *Result) unmarkedSubgraph(sg subgraph) subgraph {
+	in := make([]bool, r.n())
+	for i := range in {
+		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierExemption))
+	}
+	return subgraph{in: in, admitted: sg.admitted}
+}
 
 // testsOwn reports whether a DS1103 candidate's test tests a node of own:
 // a test of production code only tests use is no surer than that code.

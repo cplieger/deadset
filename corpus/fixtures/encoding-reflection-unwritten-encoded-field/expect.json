@@ -120,7 +120,7 @@
     {
       "symbol": "counter.Mode",
       "report": "DS1003",
-      "confidence": "possible",
+      "confidence": "certain",
       "reachability_class": "certain",
       "symbol_kind": "field"
     },

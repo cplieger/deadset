@@ -283,12 +283,7 @@ func TestAMethodATypeHasByPromotionIsCalledThroughTheEmbeddedField(t *testing.T)
 			t.Parallel()
 			about := findingsAbout(t, archiveModule(t, "exempt-ledger/"+c.archive+".txtar"))
 			wantNoFinding(t, about, c.why, "go://example.com/app#"+c.method)
-			// The walk reaching selfish through outer.W caps its field at possible.
-			switch c.archive {
-			case "promoted-text-marshaler-map-key":
-			case "promoted-on-a-field-type":
-				wantFinding(t, about, "go://example.com/app#selfish.Z", vocab.UnusedMember, vocab.Possible)
-			default:
+			if c.archive != "promoted-text-marshaler-map-key" {
 				wantFinding(t, about, "go://example.com/app#selfish.Z", vocab.UnusedMember, vocab.Certain)
 			}
 		})
