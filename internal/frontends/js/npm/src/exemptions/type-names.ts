@@ -110,13 +110,17 @@ interface Reading {
 interface Spelled {
   readonly own: readonly Name[];
   readonly from: readonly Type[];
-  /** Whether what it is spelled from is a library's making, or not worked out yet. */
-  readonly opened?: boolean;
+  /** Who made what it is spelled from, where a library did or the checker has not worked it out. */
+  readonly maker?: number;
 }
+
+/** The maker of what the checker has not worked out. */
+const NOBODY = 0;
 
 /**
  * How many types a library makes, or the checker has not worked out, are opened one inside
- * the other. A mocking library's types lead to ever new ones, each of a part of the last.
+ * the other, none of them in one of the same making: a mocking library's types lead to ever
+ * new ones, each of a part of the last.
  */
 const OPENED = 3;
 
@@ -244,7 +248,7 @@ export function naming<Brand>(
       return { own: aliased, from: queries.constituents(type) };
     }
     if (!type.isObjectType()) {
-      return { own: aliased, from: queries.partsOf(type), opened: true };
+      return { own: aliased, from: queries.partsOf(type), maker: NOBODY };
     }
     if (isList(type)) {
       return { own: aliased, from: queries.typeArguments(type) };
@@ -261,7 +265,7 @@ export function naming<Brand>(
     ];
     if ((type.objectFlags & ObjectFlags.Mapped) !== 0) {
       const from = [...queries.partsOf(type), ...queries.aliasArgumentsOf(type)];
-      return { own: itself, from, opened: true };
+      return { own: itself, from, maker: symbol?.id ?? NOBODY };
     }
     const properties = queries.propertiesOf(type);
     // The class itself goes by its declaration too, and its values by it alone.
@@ -281,7 +285,9 @@ export function naming<Brand>(
             ...[queries.returnTypeOf(signature)].filter((one) => one !== undefined),
           ]),
       ],
-      opened: symbol?.declarations.some(({ path }) => own.has(path)) === false,
+      ...(symbol === undefined || symbol.declarations.some(({ path }) => own.has(path))
+        ? {}
+        : { maker: symbol.id }),
     };
   };
   /** The declarations of a conversion method an object type with no name declares. */
@@ -310,15 +316,16 @@ export function naming<Brand>(
   const read = (start: Type, next: (type: Type) => Spelled): ReadonlySet<Name> => {
     const found = new Set<Name>();
     const seen = new Set([start.id]);
-    const pending = [{ type: start, inside: 0 }];
+    const pending: { type: Type; inside: readonly number[] }[] = [{ type: start, inside: [] }];
     for (const { type, inside } of pending) {
-      const { own: named, from, opened = false } = next(type);
+      const { own: named, from, maker } = next(type);
       named.forEach((name) => found.add(name));
-      const deep = opened ? inside + 1 : inside;
-      for (const one of deep > OPENED ? [] : from) {
+      const within = maker === undefined ? inside : [...inside, maker];
+      const again = maker !== undefined && maker !== NOBODY && inside.includes(maker);
+      for (const one of again || within.length > OPENED ? [] : from) {
         if (!seen.has(one.id) && seen.size < BUDGET) {
           seen.add(one.id);
-          pending.push({ type: one, inside: deep });
+          pending.push({ type: one, inside: within });
         }
       }
     }
@@ -339,10 +346,10 @@ export function naming<Brand>(
         if (one.isUnionType() || one.isIntersectionType()) {
           return { own: [], from: queries.constituents(one) };
         }
-        const { own: named, from, opened = false } = spelled(one);
+        const { own: named, from, maker } = spelled(one);
         // A type not worked out yet, as `Awaited<T>` or `T[K]`, is what it is made of.
         const inside = !one.isObjectType() || isList(one);
-        return { own: named, from: inside ? from : [], opened };
+        return { own: named, from: inside ? from : [], ...(maker === undefined ? {} : { maker }) };
       });
       topNames.set(type.id, known);
     }
@@ -455,6 +462,13 @@ export function naming<Brand>(
     parts: readonly (readonly [Type, Type])[],
     depth: number,
   ): ReadonlySet<Name> => joined(parts.map(([from, to]) => relate(from, to, depth + 1)));
+  /** Whether a type has each member another cannot be without, by its name. */
+  const hasMembers = (source: Type, target: Type): boolean => {
+    const has = new Set(queries.propertiesOf(source).map((one) => one.escapedName));
+    return queries
+      .propertiesOf(target)
+      .every((one) => has.has(one.escapedName) || (one.flags & SymbolFlags.Optional) !== 0);
+  };
   /** What a value of a type is, and what holds all that is in it, goes on under other names. */
   const lead = (type: Type, to: ReadonlySet<Name>): void => {
     const [is, holds] = [top(type), names(type)];
@@ -499,9 +513,13 @@ export function naming<Brand>(
         same !== undefined || places.length < 2
           ? []
           : queries.assignableEach(places.map((one) => ({ source, target: one })));
-      const met = same === undefined ? places.filter((_one, at) => fits[at] !== false) : [same];
+      const accepted =
+        same === undefined ? places.filter((_one, at) => fits[at] !== false) : [same];
+      // The test takes no arm that names a type parameter of its own, so the members decide.
+      const alike =
+        accepted.length > 0 ? accepted : places.filter((one) => hasMembers(source, one));
       return lostBeside(
-        (met.length === 0 ? places : met).map((one) => [source, one] as const),
+        (alike.length === 0 ? places : alike).map((one) => [source, one] as const),
         depth,
       );
     }
