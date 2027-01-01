@@ -178,6 +178,8 @@ type requestRecord struct {
 // endRequestRecord closes the request.
 type endRequestRecord struct {
 	Type string `json:"type"`
+	// Evidence asks for what each exemption rests on ([Input]).
+	Evidence bool `json:"evidence,omitzero"`
 }
 
 // records maps each record type to a new value of its Go type.

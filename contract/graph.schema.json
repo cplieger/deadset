@@ -608,6 +608,78 @@
         "key"
       ]
     },
+    "report_evidence": {
+      "description": "One declaration an exemption class speaks for, and the evidence it was found by.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "The public ref of the declaration, that of the declaration enclosing it for a constant a function body declares.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "The declaration's kind.",
+          "type": "string",
+          "minLength": 1
+        },
+        "class": {
+          "description": "The exemption class.",
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "description": "One clause naming the evidence.",
+          "type": "string"
+        },
+        "at": {
+          "description": "Where the declaration is written.",
+          "$ref": "#/$defs/report_place"
+        },
+        "site": {
+          "description": "Where the evidence is written, absent where the class has no such place.",
+          "$ref": "#/$defs/report_place"
+        },
+        "test": {
+          "description": "Whether a test file writes the evidence, which then counts as a test reference.",
+          "const": true
+        }
+      },
+      "required": [
+        "ref",
+        "kind",
+        "class",
+        "detail",
+        "at"
+      ]
+    },
+    "report_place": {
+      "description": "One place of a file.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "The file, relative to the target root, a loaded consumer's below its module path.",
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "description": "The line, from 1.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "description": "The column, from 1.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column"
+      ]
+    },
     "report_target": {
       "description": "What a front end states of the target.",
       "type": "object",
@@ -1448,6 +1520,10 @@
         "unmatched_declaration": {
           "description": "One configured declaration that named no declaration the front end read, which the host reports under DS9006.",
           "$ref": "#/$defs/report_unmatched_declaration"
+        },
+        "evidence": {
+          "description": "What one exemption rests on, sent only where the request asks for it, which no report holds.",
+          "$ref": "#/$defs/report_evidence"
         }
       },
       "required": [
@@ -1513,6 +1589,11 @@
           "required": [
             "unmatched_declaration"
           ]
+        },
+        {
+          "required": [
+            "evidence"
+          ]
         }
       ]
     },
@@ -1577,6 +1658,10 @@
         "type": {
           "description": "The record type.",
           "const": "end-request"
+        },
+        "evidence": {
+          "description": "Whether the host asks for what each exemption rests on, one `evidence` entry per record.",
+          "type": "boolean"
         }
       },
       "required": [

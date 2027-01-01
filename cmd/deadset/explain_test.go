@@ -58,6 +58,24 @@ func TestExplainNamesWhatWithholdsAFinding(t *testing.T) {
 	}
 }
 
+// What an exemption rests on is named with its place, a test file's evidence apart.
+func TestExplainNamesTheEvidenceOfAnExemption(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{
+		"row.go":      "package main\n\nimport \"encoding/json\"\n\ntype row struct{ ID, Note int }\n\nfunc init() { _, _ = json.Marshal(row{ID: 1, Note: 2}) }\n\ntype shown struct{ Name string }\n",
+		"row_test.go": "package main\n\nimport (\n\t\"encoding/json\"\n\t\"testing\"\n)\n\nfunc TestShown(t *testing.T) { _, _ = json.Marshal(shown{Name: \"a\"}) }\n",
+	})
+	for ref, want := range map[string]string{
+		"row.ID":     "exemption: encoding-reflection, passed to encoding/json.Marshal at row.go:7:35\n",
+		"shown.Name": "test evidence: encoding-reflection, passed to encoding/json.Marshal at row_test.go:8:52\n",
+	} {
+		got := explainWith(t, &command{frontEnds: goOnly}, dir, "go://example.com/app#"+ref)
+		if got.code != vocab.ExitClean || !strings.Contains(got.stdout, want) {
+			t.Errorf("exit %d, stdout %q, want %q", got.code, got.stdout, want)
+		}
+	}
+}
+
 // A ref no declaration carries is refused with the refs that contain it, and
 // explain takes exactly one argument.
 func TestExplainRefusesARefNoDeclarationCarries(t *testing.T) {

@@ -45,7 +45,7 @@ func (e *explainFlags) explain(ctx context.Context, stdout, stderr io.Writer) (i
 	// The cap only shortens the list, so lifting it lists every finding
 	// about the symbol without changing what is decided.
 	resolved.Config.Reporters.MaxFindings = 0
-	result, err := e.run(ctx, stderr, &run.Request{Resolved: resolved, Root: root}, e.scopePath)
+	result, err := e.run(ctx, stderr, &run.Request{Resolved: resolved, Root: root, Evidence: true}, e.scopePath)
 	if err != nil {
 		return 0, err
 	}
@@ -97,6 +97,15 @@ func explanation(result *run.Result, symbol string, nodes []int) string {
 	fmt.Fprintf(&text, "answer: %s\n", answer)
 	for _, n := range nodes {
 		writeDeclaration(&text, res, n)
+	}
+	for i := range result.Evidence {
+		if one := &result.Evidence[i]; one.Ref == symbol {
+			as := "exemption"
+			if one.Test {
+				as = "test evidence"
+			}
+			fmt.Fprintf(&text, "%s: %s\n", as, evidence(one))
+		}
 	}
 	findings := 0
 	for i := range result.Report.Findings {

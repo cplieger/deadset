@@ -107,7 +107,7 @@ func inputOf(req *Request, planned *plan.Plan, language vocab.Language) (*fronte
 	if err != nil {
 		return nil, err
 	}
-	return &frontend.Input{Root: planned.Scope.Target.Path, Scope: encoded, Config: split}, nil
+	return &frontend.Input{Root: planned.Scope.Target.Path, Scope: encoded, Config: split, Evidence: req.Evidence}, nil
 }
 
 // narrow plans the run again without the languages a front end found no

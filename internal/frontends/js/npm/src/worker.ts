@@ -21,10 +21,14 @@ import { parseScope, scopeForDir } from "./scope.ts";
 import { openEngine, type Engine, type EngineOptions } from "./session.ts";
 import { UsageError } from "./usage.ts";
 
-/** The documents one request carries, each the text the host would write to a file. */
+/**
+ * The documents one request carries, each the text the host would write to a file, and
+ * whether the host asks for what each exemption rests on.
+ */
 interface Request {
   readonly scope: string;
   readonly config: string;
+  readonly evidence: boolean;
 }
 
 /**
@@ -50,7 +54,7 @@ export async function readRequest(input: AsyncIterable<Uint8Array>): Promise<Req
   const reader = new FrameReader();
   const texts = new Map<string, string[]>();
   const totals = new Map<string, number>();
-  const state = { ended: false };
+  const state = { ended: false, evidence: false };
   const take = (payload: Uint8Array): void => {
     const record = decodeRecord(payload);
     if (state.ended) {
@@ -58,6 +62,7 @@ export async function readRequest(input: AsyncIterable<Uint8Array>): Promise<Req
     }
     if (record.type === "end-request") {
       state.ended = true;
+      state.evidence = record["evidence"] === true;
       return;
     }
     if (record.type !== "request") {
@@ -107,7 +112,7 @@ export async function readRequest(input: AsyncIterable<Uint8Array>): Promise<Req
     }
     return held.join("");
   });
-  return { scope: joined[0] ?? "", config: joined[1] ?? "" };
+  return { scope: joined[0] ?? "", config: joined[1] ?? "", evidence: state.evidence };
 }
 
 /**
@@ -142,6 +147,7 @@ function analyzeRequest(
         kind: kindOf(config.target.kind),
         identity: moduleIdentity(host, scope.target),
         root: resolvePath(root, target),
+        evidence: request.evidence,
       },
     );
     return { payloads, lines: diagnostics(analysis.run, resolvePath(root, target)) };

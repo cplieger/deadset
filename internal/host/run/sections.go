@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"maps"
 	"path"
 	"slices"
@@ -29,6 +30,23 @@ func (s *solved) sections() *report.Input {
 	in.Loaded = firstPerID(in.Loaded, func(c *report.LoadedConsumer) string { return c.ID })
 	in.Unavailable = firstPerID(in.Unavailable, func(c *report.UnavailableConsumer) string { return c.ID })
 	return in
+}
+
+// evidence is what each exemption of the run rests on, as the front ends stated it, in
+// the order of the declarations' places.
+func (s *solved) evidence() []graph.Evidence {
+	var out []graph.Evidence
+	for _, g := range s.graphs {
+		for i := range g.reported {
+			if one := g.reported[i].Evidence; one != nil {
+				out = append(out, *one)
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b graph.Evidence) int {
+		return cmp.Or(strings.Compare(a.At.Path, b.At.Path), cmp.Compare(a.At.Line, b.At.Line), cmp.Compare(a.At.Column, b.At.Column), strings.Compare(a.Ref, b.Ref), strings.Compare(a.Class, b.Class))
+	})
+	return out
 }
 
 // add files one run-section entry a front end stated under its section.

@@ -316,6 +316,8 @@ export interface RunGraph {
   readonly matrix: Matrix;
   /** Every exemption record the detectors found, each once. */
   readonly exempt: readonly Exemption[];
+  /** The records only a test file's evidence speaks for, which hold nothing. */
+  readonly tested: readonly Exemption[];
   /** The declarations of the run whose use the analysis cannot tell, each once. */
   readonly uncertain: readonly string[];
   /** Each of {@link uncertain}, both ends of a guessed reference, and all those reach. */
@@ -323,6 +325,8 @@ export interface RunGraph {
   readonly mode: Mode;
   /** The data members the open retention holds back, whose own findings the transfer withholds. */
   readonly opened: ReadonlySet<string>;
+  /** The open retention's records, each once. */
+  readonly open: readonly Exemption[];
   /** The component files the run holds, by path below the target root. */
   readonly componentFiles: ReadonlySet<string>;
   /** The lines of the units type errors skipped, on which the run reports nothing. */
@@ -341,6 +345,7 @@ interface ComponentWarning {
 interface SweptProject<Extra> {
   readonly configured: Configured;
   readonly exempt: readonly Exemption[];
+  readonly tested: readonly Exemption[];
   /**
    * The open retention's records, one per data member, which hold nothing live: the
    * findings stage withholds each member's own finding.
@@ -390,6 +395,7 @@ interface ReadProject<Extra> {
 interface ReadRun<Extra> {
   readonly matrix: Matrix;
   readonly exempt: readonly Exemption[];
+  readonly tested: readonly Exemption[];
   /** Every project's open retention records. */
   readonly opened: readonly Exemption[];
   /** The declarations of the run whose use the analysis cannot tell, each once. */
@@ -697,6 +703,7 @@ function readRun<Extra>(
     return {
       configured,
       exempt: records.filter((record) => record.erased === undefined),
+      tested: settled[index]?.tested ?? [],
       opened: one.evidence.filter((record) => record.open !== undefined),
       erased: records.flatMap((record) => (record.erased === undefined ? [] : [record.id])),
       uncertain: [
@@ -731,6 +738,7 @@ function readRun<Extra>(
   return {
     matrix: matrixOf(projects.map((one) => one.configured)),
     exempt: exemptionsOf(projects.flatMap((one) => one.exempt)),
+    tested: exemptionsOf(projects.flatMap((one) => one.tested)),
     opened: projects.flatMap((one) => one.opened),
     uncertain: [
       ...new Set([
@@ -768,10 +776,12 @@ function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
   return {
     matrix: read.matrix,
     exempt: read.exempt,
+    tested: read.tested,
     uncertain,
     held: new Set(reached(graph, [...uncertain, ...guessed], false)),
     mode,
     opened: new Set(read.opened.map((record) => record.id)),
+    open: exemptionsOf(read.opened),
     componentFiles: new Set(read.projects.flatMap((one) => one.componentFiles)),
     skipped: read.projects.flatMap((one) => one.skipped),
   };

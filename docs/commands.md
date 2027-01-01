@@ -39,7 +39,7 @@ findings: none
 ```text
 configuration linux-amd64
 root main.go:5:6 function go://example.com/app#main: main
-kept store.go:12:2 field go://example.com/app#row.ID: encoding-reflection
+kept store.go:12:2 field go://example.com/app#row.ID: encoding-reflection, passed to encoding/json.Marshal at store.go:30:9
 withheld go://example.com/app#legacy: DS1002, certain, by an ignore entry
 ```
 
@@ -47,7 +47,8 @@ withheld go://example.com/app#legacy: DS1002, certain, by an ignore entry
 | --- | --- |
 | `configuration` | A configuration the run read, or could not build |
 | `root` | A declaration that is live without a reference, and the rule that says so |
-| `kept` | A declaration an exemption or a record keeps, whether or not something uses it too, and which one |
+| `kept` | A declaration an exemption or a record keeps, whether or not something uses it too, and which one. An exemption names its evidence and where that is written |
+| `tested` | A declaration an exemption would keep, but only a test file writes the evidence, so the report counts it as used by tests |
 | `withheld` | A finding the report leaves out, its code, its confidence and what leaves it out |
 
 ## Flags of analyze
@@ -147,4 +148,4 @@ A stale suppression fails the run whatever its severity. A run that ends with 2 
 
 ## Versions
 
-`deadset version` prints the version of the build and the contract version it implements, 8.29.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.
+`deadset version` prints the version of the build and the contract version it implements, 8.30.0. The test suite checks the binary against the contract files under [`contract/`](../contract/) and uses [rapid](https://pkg.go.dev/pgregory.net/rapid) for property tests. Neither is part of the binary.

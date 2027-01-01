@@ -177,6 +177,8 @@ interface Settled {
    * reference to each declaration whose evidence a test file writes.
    */
   readonly references: readonly Reference[];
+  /** The records whose evidence a test file writes, which hold nothing under a production mode. */
+  readonly tested: readonly Exemption[];
 }
 
 /**
@@ -225,6 +227,7 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
       return found;
     };
     const tested: Reference[] = [];
+    const spoken: Exemption[] = [];
     for (const record of project.records) {
       const implemented = record.implementing?.methods ?? [];
       if (implemented.length > 0 && implemented.every(uncalled)) {
@@ -250,7 +253,9 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
         continue;
       }
       const { production, tests } = placesOf(record);
+      const { sites: _sites, ...one } = record;
       for (const position of tests) {
+        spoken.push({ ...one, site: position });
         const from = files.get(position.path);
         if (from !== undefined) {
           tested.push({
@@ -265,11 +270,14 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
         }
       }
       if (production !== undefined) {
-        const { sites: _sites, ...one } = record;
         kept.push({ ...one, site: production });
       }
     }
-    return { records: exemptionsOf(kept), references: [...references, ...tested] };
+    return {
+      records: exemptionsOf(kept),
+      references: [...references, ...tested],
+      tested: exemptionsOf(spoken),
+    };
   });
 }
 

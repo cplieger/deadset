@@ -13,6 +13,7 @@ import (
 	"github.com/cplieger/deadset/v2/internal/core"
 	"github.com/cplieger/deadset/v2/internal/documents"
 	"github.com/cplieger/deadset/v2/internal/frontend"
+	"github.com/cplieger/deadset/v2/internal/graph"
 	"github.com/cplieger/deadset/v2/internal/host/suppress"
 	"github.com/cplieger/deadset/v2/internal/plan"
 	"github.com/cplieger/deadset/v2/internal/report"
@@ -43,6 +44,9 @@ type Request struct {
 	// BaselineWrite asks the run to write the baseline document the run's
 	// findings are: the rows of the private fixpoint over the core.
 	BaselineWrite bool
+
+	// Evidence asks for what each exemption rests on, which Result then holds.
+	Evidence bool
 }
 
 // Result is a finished run: its report, and what the run left out.
@@ -61,6 +65,10 @@ type Result struct {
 	// Unlisted is every finding the core published that a dial or a record
 	// keeps out of Report, in the core's candidate order.
 	Unlisted []Unlisted
+
+	// Evidence is what each exemption rests on, by place, where the request asks
+	// for it.
+	Evidence []graph.Evidence
 
 	// Omitted is every language the run left out because its front end
 	// found no program of it, in the order they ran.
@@ -123,7 +131,7 @@ func Analyze(ctx context.Context, req *Request) (*Result, error) {
 			return nil, err
 		}
 	}
-	return &Result{Report: r, Failing: failing, Unlisted: unlisted, Omitted: omitted, Core: s.res}, nil
+	return &Result{Report: r, Failing: failing, Unlisted: unlisted, Omitted: omitted, Core: s.res, Evidence: s.evidence()}, nil
 }
 
 // Plan is the plan [Analyze] makes over resolved and declared before it runs

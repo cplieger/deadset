@@ -8,7 +8,7 @@ import type { RunAnalysis } from "../analysis.ts";
 import { displayName } from "../inventory.ts";
 import type { kindOf } from "../config.ts";
 import { dirnamePath, normalizePath, relativePath } from "../paths.ts";
-import { positionKey } from "../position.ts";
+import { positionKey, type Position } from "../position.ts";
 import { heldFor } from "./matrix.ts";
 import { bytewise } from "../text/compare.ts";
 import type { RecordValue } from "./frame.ts";
@@ -19,6 +19,8 @@ export interface StatedTarget {
   readonly identity: string;
   /** The target root, absolute. */
   readonly root: string;
+  /** Whether the host asks for what each exemption rests on. */
+  readonly evidence?: boolean;
 }
 
 type ReportRecord = { readonly type: string } & Record<string, RecordValue>;
@@ -156,6 +158,34 @@ function unanswered(analysis: RunAnalysis): ReportRecord[] {
   });
 }
 
+/** What each exemption of the run rests on, and what a test file's evidence speaks for. */
+function evidence({ input }: RunAnalysis): ReportRecord[] {
+  const { matrix, exempt, open, tested } = input.run;
+  const declared = new Map(matrix.union.symbols.map((symbol) => [symbol.id, symbol]));
+  const place = ({ path, line, column }: Position): RecordValue => ({ path, line, column });
+  return [exempt, open, tested].flatMap((records) =>
+    records.flatMap((record) => {
+      const symbol = declared.get(record.id);
+      return symbol === undefined
+        ? []
+        : [
+            {
+              type: "report",
+              evidence: {
+                ref: symbol.ref,
+                kind: symbol.kind,
+                class: record.class,
+                detail: record.detail,
+                at: place(symbol.position),
+                site: place(record.site),
+                ...(records === tested ? { test: true } : {}),
+              },
+            },
+          ];
+    }),
+  );
+}
+
 /** Every `report` record of the run, in the order the report's sections are. */
 export function reportRecords(analysis: RunAnalysis, target: StatedTarget): ReportRecord[] {
   const { run } = analysis;
@@ -204,5 +234,6 @@ export function reportRecords(analysis: RunAnalysis, target: StatedTarget): Repo
       type: "report",
       unmatched_declaration: { ref: one.ref, name: displayName(one.ref), key: one.key },
     })),
+    ...(target.evidence === true ? evidence(analysis) : []),
   ];
 }

@@ -173,6 +173,8 @@ type Finding struct {
 	// one holding its subject, withholds it there.
 	Marked bool
 	Root   bool
+	// Falls reports a member whose container's finding stands for its own.
+	Falls bool
 	// Referenced reports an edge from another node that uses the subject:
 	// only dead code or tests reach it, where Published holds.
 	Referenced bool
@@ -217,16 +219,17 @@ func (r *Result) Findings() []Finding {
 	for i := range c.cands {
 		k := &c.cands[i]
 		f := r.finding(i)
+		f.Falls = r.fallsWithOwner(k)
 		if r.byReferences(k) {
 			// What records keep live is counted before a record withholds the
 			// finding, so the one that does is in effect.
 			f.Published = r.holdsByReferences(k, refs, complete)
-			f.Marked = f.Published && !bound[i] && !r.fallsWithOwner(k) && !r.keptByTest(k.node)
+			f.Marked = f.Published && !bound[i] && !f.Falls && !r.keptByTest(k.node)
 			out[i] = f
 			continue
 		}
 		f.Published = r.holds(k, 0, counts, complete)
-		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !r.fallsWithOwner(k)
+		f.Marked = f.Published && !bound[i] && r.holds(k, 1, counts, complete) && !f.Falls
 		out[i] = f
 	}
 	referenced := r.referenced()

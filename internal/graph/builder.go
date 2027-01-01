@@ -966,6 +966,9 @@ func cloneReportItem(item *ReportItem) ReportItem {
 	c.Target, c.Loaded, c.Unavailable, c.ExcludedByCgo = clonePtr(c.Target), clonePtr(c.Loaded), clonePtr(c.Unavailable), clonePtr(c.ExcludedByCgo)
 	c.TestFileRule, c.TypeErrorSkip, c.Note, c.Question, c.Convention = clonePtr(c.TestFileRule), clonePtr(c.TypeErrorSkip), clonePtr(c.Note), clonePtr(c.Question), clonePtr(c.Convention)
 	c.Unmatched = clonePtr(c.Unmatched)
+	if c.Evidence = clonePtr(c.Evidence); c.Evidence != nil {
+		c.Evidence.Site = clonePtr(c.Evidence.Site)
+	}
 	if c.Configuration = clonePtr(c.Configuration); c.Configuration != nil {
 		c.Configuration.Platform = clonePlatform(c.Configuration.Platform)
 	}

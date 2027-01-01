@@ -3,9 +3,13 @@ package run
 import (
 	"errors"
 	"fmt"
+	"go/token"
+	"path"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -125,7 +129,49 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 		notes[i].Path = findings.ReportedPath(notes[i].Path)
 		items = append(items, graph.ReportItem{Note: &notes[i]})
 	}
+	if f.req.Evidence {
+		items = append(items, f.evidence()...)
+	}
 	return items, nil
+}
+
+// evidence is what each exemption that holds a declaration rests on, and what a test
+// file's evidence speaks for. A constant of a function body goes by the declaration
+// enclosing it.
+func (f *Findings) evidence() []graph.ReportItem {
+	var items []graph.ReportItem
+	add := func(e *exempt.Exemption, kind string, at token.Position, test bool) {
+		one := &graph.Evidence{Ref: f.Refs[e.ID], Kind: kind, Class: e.Class, Detail: e.Detail, At: placeOf(at), Test: test}
+		if e.Site.Filename != "" {
+			site := placeOf(e.Site)
+			site.Path = path.Join(e.Consumer, site.Path)
+			one.Site = &site
+		}
+		items = append(items, graph.ReportItem{Evidence: one})
+	}
+	declared := make(map[inventory.SymbolID]*inventory.Symbol, len(f.Merged.Symbols))
+	for i := range f.Merged.Symbols {
+		declared[f.Merged.Symbols[i].ID] = &f.Merged.Symbols[i]
+	}
+	each := func(list []exempt.Exemption, test bool) {
+		for i := range list {
+			// One with a confidence holds nothing: it lowers a finding, which is listed.
+			if s := declared[list[i].ID]; s != nil && list[i].Confidence == "" {
+				add(&list[i], s.Kind.String(), s.Pos, test)
+			}
+		}
+	}
+	each(f.Exemptions, false)
+	each(f.testEvidence, true)
+	for i := range f.Locals {
+		add(&f.Locals[i].Exemption, "constant", f.Locals[i].At, false)
+	}
+	return items
+}
+
+// placeOf is at as the graph states a place.
+func placeOf(at token.Position) graph.Place {
+	return graph.Place{Path: findings.ReportedPath(at.Filename), Line: at.Line, Column: at.Column}
 }
 
 // consumersFromRoot is every consumer the load answered, at its directory

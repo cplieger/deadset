@@ -17,10 +17,11 @@ import (
 // componentPrefix opens every component identifier the report mints.
 const componentPrefix = Product + "/c-"
 
-// What keeps a finding out of the report where no record claims it: a record
-// that holds its subject in the marked view, or one that withholds a root of
-// its component.
+// What keeps a finding out of the report where no record claims it: the finding of the
+// declaration its subject is a member of, a record that holds its subject in the marked
+// view, or one that withholds a root of its component.
 const (
+	standsForMember  suppress.Withholding = "the finding of what it is declared in"
 	heldByRecord     suppress.Withholding = "a record holding its subject"
 	withheldWithRoot suppress.Withholding = "a record withholding its component's root"
 )
@@ -52,6 +53,8 @@ func (s *solved) publish() (*report.Report, []vocab.Subject, []Unlisted, error) 
 		by := ledger.Withholding(w)
 		switch {
 		case by != "":
+		case f.Falls:
+			by = standsForMember
 		case !f.Marked:
 			by = heldByRecord
 		default:
