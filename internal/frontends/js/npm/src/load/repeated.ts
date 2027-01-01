@@ -4,10 +4,11 @@
  * is compiled the same way there.
  */
 
-import type { ProgramPlan } from "./plan.ts";
+import { resolvePath } from "../paths.ts";
+import type { CompilerOptions, ProgramPlan } from "./plan.ts";
 
 /** The options that decide what the compiler writes, or which errors it reports of unused code. */
-const OUTPUT_OPTIONS: ReadonlySet<string> = new Set([
+export const OUTPUT_OPTIONS: ReadonlySet<string> = new Set([
   "composite",
   "configFilePath",
   "declaration",
@@ -26,6 +27,7 @@ const OUTPUT_OPTIONS: ReadonlySet<string> = new Set([
   "noUnusedParameters",
   "outDir",
   "outFile",
+  "pathsBasePath",
   "removeComments",
   "rootDir",
   "skipDefaultLibCheck",
@@ -74,11 +76,25 @@ export function repeatedBy(
   return found;
 }
 
+/** The `paths` of one configuration's options, each target by the place it names. */
+export function absolutePaths(
+  options: CompilerOptions,
+): Readonly<Record<string, readonly string[]>> {
+  const base: unknown = Reflect.get(options, "pathsBasePath");
+  return Object.fromEntries(
+    Object.entries(options.paths ?? {}).map(([name, targets]) => [
+      name,
+      targets.map((target) => resolvePath(typeof base === "string" ? base : "/", target)),
+    ]),
+  );
+}
+
 /** One plan's options and references that decide what the compiler reads and how, as one text. */
-function optionsKey(plan: ProgramPlan): string {
+export function optionsKey(plan: ProgramPlan): string {
   const { build } = plan;
   const built = build.kind === "program" ? build.params.compilerOptions : plan.options;
-  const options = Object.entries(built as Readonly<Record<string, unknown>>)
+  const mapped = Object.entries(absolutePaths(plan.options));
+  const options = Object.entries({ ...built, paths: mapped } as Readonly<Record<string, unknown>>)
     .filter(([name, value]) => !OUTPUT_OPTIONS.has(name) && value !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : 1));
   return JSON.stringify([build.kind, options, plan.parsed.projectReferences ?? []]);

@@ -21,6 +21,7 @@ import {
 import { missingModule, pathsOf, type ModuleContext } from "./expected-module.ts";
 import { FailureExit, failureLine, type Failure } from "../failure.ts";
 import type { ProgramPlan, RunPlan } from "./plan.ts";
+import { extentOf, type Extent } from "./joined.ts";
 import { repeatedBy } from "./repeated.ts";
 import { JAVASCRIPT_FILE } from "../javascript-file.ts";
 import { readSpecifiers, type UnresolvedSpecifier } from "./specifiers.ts";
@@ -60,10 +61,11 @@ export interface Unfound {
 }
 
 /** One target project the run analyzes, as classification leaves it. */
-interface Analyzed {
+export interface Analyzed {
   readonly plan: ProgramPlan;
   /** Reads the project, its own files the target's. */
   readonly within: Within;
+  readonly extent: Extent;
   /** Every type error of its own files, with the unit it skips. */
   readonly skips: readonly Skip[];
   /** Whether it holds one file only for the references that file makes. */
@@ -250,7 +252,12 @@ function classifyTarget<Brand>(
             unit: file,
           })),
         ];
-  return { skips, referenceOnly, unresolved: specifiers.unresolved };
+  return {
+    extent: extentOf(project),
+    skips,
+    referenceOnly,
+    unresolved: specifiers.unresolved,
+  };
 }
 
 /**

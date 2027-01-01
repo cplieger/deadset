@@ -3,13 +3,16 @@ import type { Host } from "../host.ts";
 import { resolvePath } from "../paths.ts";
 import type { Scope } from "../scope.ts";
 import { openSession, type Engine } from "../session.ts";
-import { classify, targetOwned, type Classified } from "./classify.ts";
+import { classify, targetOwned, type Analyzed, type Classified } from "./classify.ts";
+import { readingsOf, type Reading } from "./joined.ts";
 import { planRun, programBuilds, type RunPlan } from "./plan.ts";
 
 /** The run as the load phase opens it, valid only inside the reader it is handed to. */
 interface OpenedRun {
   readonly plan: RunPlan;
   readonly classified: Classified;
+  /** The analyzed configurations as they are read, several alike as one program. */
+  readonly readings: readonly Reading<Analyzed>[];
   /**
    * Every file a configuration read from a file holds, absolute, so a file another
    * configuration compiles is no outside file. A program the run forms resolves no emitted
@@ -19,7 +22,7 @@ interface OpenedRun {
 }
 
 /** What one loaded run answered, beside its plan and its classification. */
-export interface LoadedRun<Result> extends Omit<OpenedRun, "runFiles"> {
+export interface LoadedRun<Result> extends Omit<OpenedRun, "readings" | "runFiles"> {
   readonly result: Result;
 }
 
@@ -75,7 +78,18 @@ export function loadRun<Result>(
       return {
         plan,
         classified,
-        result: read({ plan, classified, runFiles }),
+        result: read({
+          plan,
+          classified,
+          readings: readingsOf(
+            engine,
+            host,
+            classified.analyzed,
+            (configFile, build) => (use) =>
+              session.apart(configFile, build)((view) => use(targetOwned(plan, view))),
+          ),
+          runFiles,
+        }),
       };
     },
   );

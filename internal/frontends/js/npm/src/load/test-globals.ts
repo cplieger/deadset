@@ -185,7 +185,7 @@ export function testGlobals(
         : {
             ...plan,
             build: {
-              kind: "program",
+              ...build,
               params: {
                 ...build.params,
                 compilerOptions: {

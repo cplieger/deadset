@@ -7,7 +7,7 @@
 import type { SourceFile } from "@typescript/native/ast";
 import { commonDirectory, emittedFrom } from "./load/emit-map.ts";
 import { dirnamePath, joinPath, relativePath, resolvePath } from "./paths.ts";
-import type { ProjectView } from "./session.ts";
+import { compiledFor, type CompiledFor, type ProjectView } from "./session.ts";
 import { OUTPUT_EXTENSIONS } from "./extensions.ts";
 
 /** The one character a subpath pattern of a manifest's `exports` holds. */
@@ -67,23 +67,21 @@ function heldAt(
   return [];
 }
 
-/** Where one project writes its output, and the directory it writes it from, absolute. */
-function layoutOf<Brand>(
-  project: ProjectView<Brand>,
-  fileNames: readonly string[],
-): {
+/** Where one configuration writes its output, and the directory it writes it from, absolute. */
+interface Layout {
   readonly outDir: string | undefined;
   readonly declarationDir: string | undefined;
   readonly sourceDir: string;
-} {
-  const options = project.program.getCompilerOptions();
-  const configDir = dirnamePath(project.configFile);
+}
+
+function layoutOf({ configFile, options, files }: CompiledFor): Layout {
+  const configDir = dirnamePath(configFile);
   const at = (option: string | undefined): string | undefined =>
     option === undefined ? undefined : resolvePath(configDir, option);
   return {
     outDir: at(options.outDir),
     declarationDir: at(options.declarationDir),
-    sourceDir: at(options.rootDir) ?? commonDirectory(fileNames),
+    sourceDir: at(options.rootDir) ?? commonDirectory(files),
   };
 }
 
@@ -104,32 +102,42 @@ export function sourceFilesOf<Brand>(project: ProjectView<Brand>, targetRoot: st
     }
   }
 
-  const { outDir, declarationDir, sourceDir } = layoutOf(project, [...byName.keys()]);
-  const layout = { outDir, declarationDir, sourceDirs: [sourceDir] };
+  const layouts = compiledFor(project).map(layoutOf);
 
   /** The source paths one written path may stand for, the path itself first. */
-  const candidates = (path: string): readonly string[] => [path, ...emittedFrom(path, layout)];
+  const candidates = (path: string): readonly string[] => [
+    path,
+    ...layouts.flatMap(({ sourceDir, ...dirs }) =>
+      emittedFrom(path, { ...dirs, sourceDirs: [sourceDir] }),
+    ),
+  ];
 
   return {
     byPath,
     byName,
-    outputDirs: [...new Set([outDir, declarationDir])].filter((dir) => dir !== undefined),
+    outputDirs: [
+      ...new Set(layouts.flatMap(({ outDir, declarationDir }) => [outDir, declarationDir])),
+    ].filter((dir) => dir !== undefined),
     writtenAs: (file) => {
-      const below = relativePath(sourceDir, file.fileName);
-      if (below === undefined) {
-        return [];
-      }
-      const written = [outDir, declarationDir].flatMap((dir) =>
-        dir === undefined
-          ? []
-          : OUTPUT_EXTENSIONS.map((extension) =>
-              joinPath(dir, below.replace(SOURCE_EXTENSION, extension)),
-            ),
-      );
+      const written = layouts.flatMap(({ outDir, declarationDir, sourceDir }) => {
+        const below = relativePath(sourceDir, file.fileName);
+        return [outDir, declarationDir].flatMap((dir) =>
+          dir === undefined || below === undefined
+            ? []
+            : OUTPUT_EXTENSIONS.map((extension) =>
+                joinPath(dir, below.replace(SOURCE_EXTENSION, extension)),
+              ),
+        );
+      });
       return [...new Set(written)].filter((path) => heldAt(byName, candidates(path))[0] === file);
     },
     namedAsOutput: (outputDir, path) =>
-      heldAt(byName, emittedFrom(path, { outDir: outputDir, sourceDirs: [sourceDir] })),
+      heldAt(
+        byName,
+        layouts.flatMap(({ sourceDir }) =>
+          emittedFrom(path, { outDir: outputDir, sourceDirs: [sourceDir] }),
+        ),
+      ),
     named: (path) => {
       if (!path.includes(SUBPATH_WILDCARD)) {
         return heldAt(byName, candidates(path));

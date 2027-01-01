@@ -39,7 +39,14 @@ import { intraFunctionFacts, projectParts, type ProjectParts } from "./intra-fun
 import { type Inventory } from "./inventory.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { readManifest, type ManifestEntry } from "./roots/manifest.ts";
-import { matrixOf, referenceKey, type Configured, type Matrix } from "./graph/matrix.ts";
+import {
+  heldFor,
+  matrixOf,
+  referenceKey,
+  type Configured,
+  type HeldFor,
+  type Matrix,
+} from "./graph/matrix.ts";
 import { OUTSIDE, type Graph } from "./graph/union.ts";
 import {
   ancestors,
@@ -85,9 +92,8 @@ import { globExpression } from "./text/glob.ts";
 
 /** What every stage after the root set reads of one project. */
 interface ProjectRead {
-  readonly configuration: string;
-  /** The compiler configuration file the project was opened from, absolute. */
-  readonly configFile: string;
+  /** The configurations the project is read for. */
+  readonly configurations: readonly HeldFor[];
   readonly held: Inventory;
   readonly rooted: Roots;
   /**
@@ -109,7 +115,6 @@ interface ProjectRead {
 
 /** One target project the run analyzes, as its stage is handed it. */
 interface OpenedProject {
-  readonly configuration: string;
   /** Enumerates and roots the project; called only inside the stage it was handed to. */
   readonly read: () => ProjectRead;
 }
@@ -162,7 +167,7 @@ function readProjects<Answer>(
   const absoluteRoot = resolvePath(host.workingDirectory(), targetRoot);
   const testPatterns = config.ts.test_files.map(globExpression);
   const parse = (fileName: string, text: string) => engine.parseSourceFile(fileName, text);
-  return loadRun(engine, host, scope, config, ({ plan, classified, runFiles }) => {
+  return loadRun(engine, host, scope, config, ({ plan, classified, readings, runFiles }) => {
     const { packages, conventions } = plan;
     const workflows = readWorkflows(host, targetRoot);
     const options = {
@@ -195,8 +200,28 @@ function readProjects<Answer>(
         conventions,
         workflows,
       });
-    const answers = classified.analyzed.map(({ plan: planned, within, skips, referenceOnly }) =>
-      within((project) => {
+    const answers = readings.map(({ members, within }) =>
+      within((opened) => {
+        const project: typeof opened =
+          members.length === 1
+            ? opened
+            : {
+                ...opened,
+                joined: members.map((one) => ({
+                  configFile: one.plan.configFile,
+                  options: { ...one.plan.options },
+                  files: [...one.extent.own],
+                })),
+              };
+        const skips = [
+          ...new Map(
+            members
+              .flatMap((one) => one.skips)
+              .map((one) => [JSON.stringify(one.record), one] as const),
+          ).values(),
+        ];
+        const referenceOnly = (file: string): boolean =>
+          members.every((one) => !one.extent.own.has(file) || one.referenceOnly(file));
         const read = (): ProjectRead => {
           const held = inventory(project, host, targetRoot);
           const own = sourceFilesOf(project, targetRoot);
@@ -204,8 +229,17 @@ function readProjects<Answer>(
           const rooted = rootSet(project, held, targetRoot, { ...options, sources, skips });
           const generated = generatedFilesOf(own, sources.generated);
           return {
-            configuration: planned.id,
-            configFile: project.configFile,
+            configurations: members.map((one) => ({
+              id: one.plan.id,
+              configFile: one.plan.configFile,
+              ...(members.length === 1
+                ? {}
+                : {
+                    paths: new Set(
+                      [...one.extent.own].flatMap((file) => relativePath(absoluteRoot, file) ?? []),
+                    ),
+                  }),
+            })),
             held,
             rooted,
             typeErrorSkips: skips.map((one) => one.record),
@@ -216,13 +250,13 @@ function readProjects<Answer>(
               .flatMap((file) => relativePath(absoluteRoot, file.fileName) ?? []),
             generated,
             sources,
-            formedForNode: formedForNode(planned),
+            formedForNode: formedForNode(members[0].plan),
           };
         };
         for (const file of project.ownSourceFiles()) {
           heldFiles.add(relativePath(absoluteRoot, file.fileName) ?? file.fileName);
         }
-        return stage(project, { configuration: planned.id, read });
+        return stage(project, { read });
       }),
     );
     const judged = new Set(heldFiles);
@@ -303,7 +337,6 @@ interface ComponentWarning {
 
 /** What the sweep of one run reads of each project, beside what a caller's stage adds. */
 interface SweptProject<Extra> {
-  readonly configFile: string;
   readonly configured: Configured;
   readonly exempt: readonly Exemption[];
   /**
@@ -543,10 +576,9 @@ function readRun<Extra>(
         projectRead,
         resolved.references,
         testFiles,
-        resolved.unseenLoads.map((position) => ({
-          configuration: projectRead.configuration,
-          position,
-        })),
+        resolved.unseenLoads.flatMap((position) =>
+          heldFor(projectRead, position.path).map((configuration) => ({ configuration, position })),
+        ),
       ),
     };
   };
@@ -642,7 +674,7 @@ function readRun<Extra>(
     const supportFiles = [...support].filter((path) => held.has(path)).sort(bytewise);
     const testUsedFiles = [...testUsed].filter((path) => held.has(path)).sort(bytewise);
     const configured: Configured = {
-      configuration: projectRead.configuration,
+      configurations: projectRead.configurations,
       symbols: projectRead.held.symbols,
       references: made,
       roots: projectRead.rooted.liveUnderReachability,
@@ -661,7 +693,6 @@ function readRun<Extra>(
         : { dependents: projectRead.held.dependents }),
     };
     return {
-      configFile: projectRead.configFile,
       configured,
       exempt: records.filter((record) => record.erased === undefined),
       opened: one.evidence.filter((record) => record.open !== undefined),
@@ -1124,10 +1155,9 @@ export function runAnalysis(
 /** What a report states about one read run beside its findings. */
 function runFactsOf(config: ResolvedConfig, read: ReadRun<EmitterExtra>): RunFacts {
   return {
-    projects: read.projects.map((one) => ({
-      id: one.configured.configuration,
-      configFile: one.configFile,
-    })),
+    projects: read.projects.flatMap((one) =>
+      one.configured.configurations.map(({ id, configFile }) => ({ id, configFile })),
+    ),
     testFileRules: testFileRulesOf(
       config.ts.test_files,
       read.projects.flatMap((one) => one.configured.testFiles),
@@ -1150,7 +1180,13 @@ function runFactsOf(config: ResolvedConfig, read: ReadRun<EmitterExtra>): RunFac
     conventionsApplied: read.conventionsApplied,
     unmappedEntries: unmappedEverywhere(read.projects),
     heldScripts: read.projects.flatMap((one) =>
-      one.heldScripts.map((held) => ({ ...held, configFile: one.configFile })),
+      one.configured.configurations.flatMap(({ configFile, paths }) =>
+        one.heldScripts.map((held) => ({
+          ...held,
+          files: held.files.filter((file) => paths?.has(file) !== false),
+          configFile,
+        })),
+      ),
     ),
     unseenLoads: read.projects.flatMap((one) => one.extra.unseenLoads),
     generated: new Map(read.projects.flatMap((one) => [...one.extra.generated])),

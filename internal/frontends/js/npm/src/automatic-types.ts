@@ -28,6 +28,7 @@ import {
 import type { ParseFile } from "./entries/configuration-files.ts";
 import type { Host } from "./host.ts";
 import { ancestors, dirnamePath, joinPath, resolvePath } from "./paths.ts";
+import type { CompiledFor } from "./session.ts";
 import { entriesOf } from "./fs/tree.ts";
 import { manifestAt } from "./fs/manifest.ts";
 
@@ -40,8 +41,6 @@ export interface AutomaticTypes {
   /** Per ambient module name, the packages that declare it. */
   readonly modules: ReadonlyMap<string, readonly string[]>;
 }
-
-const NONE: AutomaticTypes = { globals: new Map(), modules: new Map() };
 
 /** What one installed type package declares, by its directory. */
 interface PackageDeclarations {
@@ -182,20 +181,16 @@ function packageDeclarations(host: Host, dir: string, parse: ParseFile): Package
 }
 
 /**
- * What the `@types` packages a compiler before version 6 would include for one
- * configuration declare: none where its options list `types`, else every package of each
- * `node_modules/@types` directory at or above the configuration's directory, the nearest
- * holding a name winning.
+ * What the `@types` packages a compiler before version 6 would include for the configurations
+ * one project is read for declare: none of one whose options list `types`, else every package
+ * of each `node_modules/@types` directory at or above the configuration's directory, the
+ * nearest holding a name winning.
  */
 export function automaticTypes(
   host: Host,
-  configFile: string,
-  options: Readonly<Record<string, unknown>>,
+  configurations: readonly CompiledFor[],
   parse: ParseFile,
 ): AutomaticTypes {
-  if (options["types"] !== undefined) {
-    return NONE;
-  }
   const globals = new Map<string, string[]>();
   const modules = new Map<string, string[]>();
   const add = (into: Map<string, string[]>, name: string, named: string): void => {
@@ -204,21 +199,23 @@ export function automaticTypes(
       into.set(name, [...held, named]);
     }
   };
-  const read = new Set<string>();
-  for (const root of typeRoots(configFile, options)) {
-    for (const entry of entriesOf(host, root)) {
-      if (read.has(entry.name) || host.kindOf(joinPath(root, entry.name)) !== "directory") {
-        continue;
+  for (const { configFile, options } of configurations) {
+    const read = new Set<string>();
+    for (const root of options.types === undefined ? typeRoots(configFile, options) : []) {
+      for (const entry of entriesOf(host, root)) {
+        if (read.has(entry.name) || host.kindOf(joinPath(root, entry.name)) !== "directory") {
+          continue;
+        }
+        read.add(entry.name);
+        const named = `@types/${entry.name}`;
+        const found = packageDeclarations(host, joinPath(root, entry.name), parse);
+        found.globals.forEach((name) => {
+          add(globals, name, named);
+        });
+        found.modules.forEach((name) => {
+          add(modules, name, named);
+        });
       }
-      read.add(entry.name);
-      const named = `@types/${entry.name}`;
-      const found = packageDeclarations(host, joinPath(root, entry.name), parse);
-      found.globals.forEach((name) => {
-        add(globals, name, named);
-      });
-      found.modules.forEach((name) => {
-        add(modules, name, named);
-      });
     }
   }
   return { globals, modules };

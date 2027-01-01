@@ -9,6 +9,7 @@ import { displayName } from "../inventory.ts";
 import type { kindOf } from "../config.ts";
 import { dirnamePath, normalizePath, relativePath } from "../paths.ts";
 import { positionKey } from "../position.ts";
+import { heldFor } from "./matrix.ts";
 import { bytewise } from "../text/compare.ts";
 import type { RecordValue } from "./frame.ts";
 
@@ -115,13 +116,17 @@ function notes(analysis: RunAnalysis, root: string): ReportRecord[] {
  * strings may name a file, and each place a name may stand for whatever bears it.
  */
 function unanswered(analysis: RunAnalysis): ReportRecord[] {
-  const held = analysis.input.run.held;
+  const live = analysis.input.run.held;
   const { run } = analysis;
   return run.projects.flatMap((project) => {
-    const configured = analysis.configured.find((one) => one.configuration === project.id);
+    const configured = analysis.configured.find((one) =>
+      one.configurations.some(({ id }) => id === project.id),
+    );
+    const held = (path: string): boolean =>
+      configured !== undefined && heldFor(configured, path).includes(project.id);
     const spelled = new Set(
       (configured?.references ?? [])
-        .filter((one) => one.guessed === true)
+        .filter((one) => one.guessed === true && held(one.position.path))
         .map((one) => positionKey(one.position)),
     );
     const questions =
@@ -134,7 +139,9 @@ function unanswered(analysis: RunAnalysis): ReportRecord[] {
       return [];
     }
     const declarations = new Set(
-      (configured?.symbols ?? []).map((one) => one.id).filter((id) => held.has(id)),
+      (configured?.symbols ?? [])
+        .filter((one) => live.has(one.id) && held(one.position.path))
+        .map((one) => one.id),
     );
     return [
       {

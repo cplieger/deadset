@@ -1,6 +1,6 @@
 # The build matrix
 
-Rules `matrix.1` to `matrix.7` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
+Rules `matrix.1` to `matrix.8` of [the analysis](../analysis.md). A rule is cited by its id, which is never reused for another rule.
 
 ## The derived Go matrix
 
@@ -21,3 +21,7 @@ Rules `matrix.1` to `matrix.7` of [the analysis](../analysis.md). A rule is cite
 ## A TypeScript configuration that repeats another
 
 **matrix.7** A TypeScript configuration the run derives is not read where the run analyzes another derived one that lists every file it lists, under the same options and the same project references, the options aside that say what the compiler writes and where or that only add errors about unused code. The other compiles each of its files in the same way, so nothing it holds would change a finding. Of two that list the same files one is read. The report names the configurations that were read, and a finding only those. A configuration the configuration document or a scope declares is always read.
+
+## TypeScript configurations read as one program
+
+**matrix.8** TypeScript configurations the run derives are compiled as one program over the files of them all where each file is then compiled as each of those configurations compiles it. That holds where they have the same options, the same project references, the same installed type packages and the same own files that declare something another file sees, a script, a `declare global` block or a `declare module` block. The options `matrix.7` leaves aside are left aside here too. It holds further where `paths` sends each specifier a file of theirs imports to one place, whichever of them maps it, a target compared by the place it names. A configuration the run forms for files no configuration lists is compiled by itself. A program so joined holds no more files than the largest configuration of the run does, so that the run needs no more memory for it. The report names each of the configurations, and a finding those of them that compile the file its subject is in.

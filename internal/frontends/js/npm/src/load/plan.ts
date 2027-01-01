@@ -1,4 +1,4 @@
-import type { CreateSnapshotProgramParams } from "@typescript/native/sync";
+import type { CreateSnapshotProgramParams, ModuleResolutionEntry } from "@typescript/native/sync";
 import type { PartialConfig } from "../config.ts";
 import {
   readConventions,
@@ -59,7 +59,12 @@ export type CompilerOptions = Parsed["options"];
 export type Build =
   /** The project the compiler opens for the configuration as it stands. */
   | { readonly kind: "project" }
-  | { readonly kind: "program"; readonly params: CreateSnapshotProgramParams }
+  | {
+      readonly kind: "program";
+      readonly params: CreateSnapshotProgramParams;
+      /** The imports its module resolver answers. */
+      readonly entries: readonly ModuleResolutionEntry[];
+    }
   /** A configuration only the snapshot holds, which extends the one it stands for. */
   | { readonly kind: "configuration"; readonly value: Readonly<Record<string, unknown>> };
 

@@ -480,6 +480,7 @@ export function workspacePrograms(
     programs.set(reading.configFile, {
       kind: "program",
       params: programOf(engine, reading).params,
+      entries: reading.entries,
     });
     if (one !== undefined) {
       unread.set(reading.configFile, one.reason);
