@@ -196,6 +196,8 @@ func (b *Builder) Report(item *ReportItem) error {
 		return b.refuse("report", "before the coverage, %d of %d chunks", b.chunks, b.total)
 	case item.members() != 1:
 		return b.refuse("report", "%d members set, want one", item.members())
+	case item.Evidence != nil && !slices.Contains(allEvidence, item.Evidence.As):
+		return b.refuse("report", "the evidence of %s as %q", item.Evidence.Ref, item.Evidence.As)
 	}
 	b.reported = append(b.reported, cloneReportItem(item))
 	return nil
@@ -966,6 +968,9 @@ func cloneReportItem(item *ReportItem) ReportItem {
 	c.Target, c.Loaded, c.Unavailable, c.ExcludedByCgo = clonePtr(c.Target), clonePtr(c.Loaded), clonePtr(c.Unavailable), clonePtr(c.ExcludedByCgo)
 	c.TestFileRule, c.TypeErrorSkip, c.Note, c.Question, c.Convention = clonePtr(c.TestFileRule), clonePtr(c.TypeErrorSkip), clonePtr(c.Note), clonePtr(c.Question), clonePtr(c.Convention)
 	c.Unmatched = clonePtr(c.Unmatched)
+	if c.Evidence = clonePtr(c.Evidence); c.Evidence != nil {
+		c.Evidence.Site, c.Evidence.While = clonePtr(c.Evidence.Site), slices.Clone(c.Evidence.While)
+	}
 	if c.Configuration = clonePtr(c.Configuration); c.Configuration != nil {
 		c.Configuration.Platform = clonePlatform(c.Configuration.Platform)
 	}

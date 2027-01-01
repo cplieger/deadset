@@ -36,6 +36,9 @@ type Request struct {
 	Scope      scope.Document
 	Config     config.Config
 	ScopeNamed bool
+
+	// Evidence asks for what each exemption rests on ([graph.Evidence]).
+	Evidence bool
 }
 
 // Loaded is the load stage: the scope, the matrix the target builds, one load and

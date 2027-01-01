@@ -251,7 +251,7 @@ func writeRequest(stdin io.WriteCloser, in *Input) error {
 			}
 		}
 	}
-	err := enc.write(&endRequestRecord{Type: "end-request"})
+	err := enc.write(&endRequestRecord{Type: "end-request", Evidence: in.Evidence})
 	return errors.Join(err, stdin.Close())
 }
 

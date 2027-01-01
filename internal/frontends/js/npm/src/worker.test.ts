@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { EXIT_FAILURE } from "./contract/contract.generated.ts";
+import { EXIT_CLEAN, EXIT_FAILURE } from "./contract/contract.generated.ts";
 import { decodeRecord, encodeRecord, frame, FrameReader, type RecordValue } from "./graph/frame.ts";
 import { nodeHost } from "./node-host.ts";
 import { readRequest, worker } from "./worker.ts";
@@ -31,11 +31,11 @@ describe("readRequest", () => {
         chunk("scope", "{", 0, 2),
         chunk("scope", "}", 1, 2),
         chunk("config", "c", 0, 1),
-        END,
+        { ...END, evidence: true },
       ]),
     );
 
-    expect(request).toEqual({ scope: "{}", config: "c" });
+    expect(request).toEqual({ scope: "{}", config: "c", evidence: true });
   });
 
   it.each([
@@ -98,6 +98,49 @@ describe("worker", () => {
       /^run failure: product-fault: .*before end-request/u,
     );
     expect(records).toHaveLength(2);
+  });
+
+  it("states what an exemption rests on where the request asks for it, and only there", async () => {
+    const root = writeProject({
+      "package.json": '{ "name": "@example/app", "bin": "./cli.js" }\n',
+      "tsconfig.json": '{ "files": ["cli.ts"] }\n',
+      "cli.ts":
+        "class Box {\n  toJSON(): number {\n    return 1;\n  }\n}\nconsole.log(JSON.stringify(new Box()));\n",
+    });
+    const evidence = async (end: Sent): Promise<unknown[]> => {
+      const written: Uint8Array[] = [];
+      const code = await worker(
+        streamOf([
+          chunk("scope", "", 0, 1),
+          chunk("config", '{ "target": { "kind": "application" } }', 0, 1),
+          end,
+        ]),
+        { write: (bytes) => Promise.resolve(void written.push(bytes)), diagnose: () => undefined },
+        { ...nodeHost(), workingDirectory: () => root },
+        "2.0.0-dev.999",
+      );
+      expect(code).toBe(EXIT_CLEAN);
+      const reader = new FrameReader();
+      return written
+        .flatMap((bytes) => reader.push(bytes))
+        .map(decodeRecord)
+        .flatMap((record) => (record["evidence"] === undefined ? [] : [record["evidence"]]));
+    };
+
+    expect(await evidence(END)).toEqual([]);
+    expect(await evidence({ ...END, evidence: true })).toEqual([
+      {
+        ref: "ts://@example/app/cli.ts#Box.toJSON",
+        kind: "method",
+        class: "serialization-contract",
+        detail: "passed to JSON.stringify",
+        at: { path: "cli.ts", line: 2, column: 3 },
+        site: { path: "cli.ts", line: 6, column: 28 },
+        as: "kept",
+        while: ["ts://@example/app/cli.ts#"],
+      },
+    ]);
+    rmSync(root, { recursive: true, force: true });
   });
 
   it("ends a run in which the machine refused a read, naming the file", async () => {

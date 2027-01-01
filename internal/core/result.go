@@ -93,6 +93,12 @@ func (r *Result) Live(ref graph.Str) bool {
 	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return !r.dead(n, tierExemption) })
 }
 
+// InUse reports whether ref is live in the unmarked view, or is published API that code
+// outside the run may use.
+func (r *Result) InUse(ref graph.Str) bool {
+	return slices.ContainsFunc(r.Nodes(ref), func(n int) bool { return r.exposed[n] || !r.dead(n, tierExemption) })
+}
+
 // Holding is one fact a node holds, at its tier.
 type Holding struct {
 	Fact graph.Fact

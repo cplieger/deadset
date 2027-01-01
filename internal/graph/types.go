@@ -618,6 +618,7 @@ type ReportItem struct {
 	Question      *report.UnansweredQuestion    `json:"unanswered_question,omitempty"`
 	Convention    *report.ConventionApplied     `json:"convention_applied,omitempty"`
 	Unmatched     *UnmatchedDeclaration         `json:"unmatched_declaration,omitempty"`
+	Evidence      *Evidence                     `json:"evidence,omitempty"`
 }
 
 // UnmatchedDeclaration is a configured declaration that named no declaration
@@ -627,6 +628,44 @@ type UnmatchedDeclaration struct {
 	Ref  string    `json:"ref"`
 	Name string    `json:"name"`
 	Key  vocab.Key `json:"key"`
+}
+
+// Evidence is one declaration an exemption class speaks for and what it was found by,
+// which a front end states only where its input asks for it.
+type Evidence struct {
+	Ref   string `json:"ref"`
+	Kind  string `json:"kind"`
+	Class string `json:"class"`
+	// Detail is one clause naming the evidence.
+	Detail string `json:"detail"`
+	At     Place  `json:"at"`
+	// Site is where the evidence is written, nil where the class has no such place.
+	Site *Place     `json:"site,omitempty"`
+	As   EvidenceAs `json:"as"`
+	// While is the public refs the exemption holds only beside: each is live, or the
+	// exemption keeps nothing.
+	While []string `json:"while,omitempty"`
+}
+
+// EvidenceAs is what an exemption does with a declaration.
+type EvidenceAs string
+
+// An exemption keeps its declaration, or would but that only a test file writes the
+// evidence, which counts as a test reference, or withholds what is found of it.
+const (
+	EvidenceKept     EvidenceAs = "kept"
+	EvidenceTested   EvidenceAs = "tested"
+	evidenceWithheld EvidenceAs = "withheld"
+)
+
+// allEvidence lists everything an exemption does.
+var allEvidence = []EvidenceAs{EvidenceKept, EvidenceTested, evidenceWithheld}
+
+// Place is one place of a file, its path relative to the target root.
+type Place struct {
+	Path   string `json:"path"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
 }
 
 // ReportTarget is what a front end states of the target: the name it
@@ -641,7 +680,7 @@ func (r *ReportItem) members() int {
 	n := 0
 	for _, set := range []bool{
 		r.Target != nil, r.Configuration != nil, r.NotBuilt != nil, r.Loaded != nil, r.Unavailable != nil, r.ExcludedByCgo != nil,
-		r.TestFileRule != nil, r.TypeErrorSkip != nil, r.Note != nil, r.Question != nil, r.Convention != nil, r.Unmatched != nil,
+		r.TestFileRule != nil, r.TypeErrorSkip != nil, r.Note != nil, r.Question != nil, r.Convention != nil, r.Unmatched != nil, r.Evidence != nil,
 	} {
 		if set {
 			n++

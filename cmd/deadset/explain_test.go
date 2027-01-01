@@ -58,6 +58,39 @@ func TestExplainNamesWhatWithholdsAFinding(t *testing.T) {
 	}
 }
 
+// What an exemption rests on is named with its place, a test file's evidence apart.
+func TestExplainNamesTheEvidenceOfAnExemption(t *testing.T) {
+	t.Parallel()
+	dir := programAt(t, map[string]string{
+		"row.go":      "package main\n\nimport \"encoding/json\"\n\ntype row struct{ ID, Note int }\n\nfunc init() { _, _ = json.Marshal(row{ID: 1, Note: 2}) }\n\ntype shown struct{ Name string }\n",
+		"row_test.go": "package main\n\nimport (\n\t\"encoding/json\"\n\t\"testing\"\n)\n\nfunc TestShown(t *testing.T) { _, _ = json.Marshal(shown{Name: \"a\"}) }\n",
+	})
+	for ref, want := range map[string]string{
+		"row.ID":     "kept: field at row.go:5:18, encoding-reflection, passed to encoding/json.Marshal at row.go:7:35\n",
+		"shown.Name": "tested: field at row.go:9:20, encoding-reflection, passed to encoding/json.Marshal at row_test.go:8:52\n",
+	} {
+		got := explainWith(t, &command{frontEnds: goOnly}, dir, "go://example.com/app#"+ref)
+		if got.code != vocab.ExitClean || !strings.Contains(got.stdout, want) {
+			t.Errorf("exit %d, stdout %q, want %q", got.code, got.stdout, want)
+		}
+	}
+}
+
+// An exemption whose holder is dead keeps nothing, so no evidence is named for it.
+func TestExplainNamesNoEvidenceOfADeadHolder(t *testing.T) {
+	t.Parallel()
+	body := "() int {\n\tconst (\n\t\tfirst = iota\n\t\tsecond = iota\n\t)\n\treturn second\n}\n"
+	dir := programAt(t, map[string]string{
+		"group.go": "package main\n\nfunc init() { _ = lives() }\n\nfunc lives" + body + "\nfunc dead" + body,
+	})
+	for ref, named := range map[string]bool{"lives": true, "dead": false} {
+		got := explainWith(t, &command{frontEnds: goOnly}, dir, "go://example.com/app#"+ref)
+		if got.code != vocab.ExitClean || strings.Contains(got.stdout, "kept: constant at group.go:") != named {
+			t.Errorf("%s: exit %d, stdout %q, want evidence of its constant: %t", ref, got.code, got.stdout, named)
+		}
+	}
+}
+
 // A ref no declaration carries is refused with the refs that contain it, and
 // explain takes exactly one argument.
 func TestExplainRefusesARefNoDeclarationCarries(t *testing.T) {

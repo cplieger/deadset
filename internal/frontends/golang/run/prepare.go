@@ -43,6 +43,9 @@ type Prepared struct {
 	// does not hold and the sweep counts as test references.
 	testEvidence []exempt.Exemption
 
+	// testLocals is the constants of function bodies only a test file's evidence speaks for.
+	testLocals []exempt.RetainedLocal
+
 	// unread is every entry of the tree some configuration's rule N could not
 	// read ([exempt.Computed.Unread]), each once.
 	unread []string
@@ -123,6 +126,7 @@ func (p *Prepared) add(computed *exempt.Computed) {
 		p.filled[computed.Filled[i].ID] = true
 	}
 	p.Locals = append(p.Locals, computed.Locals...)
+	p.testLocals = append(p.testLocals, computed.TestLocals...)
 	for _, id := range computed.Arriving {
 		p.arriving[id] = true
 	}

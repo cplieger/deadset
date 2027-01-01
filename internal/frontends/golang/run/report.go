@@ -1,11 +1,16 @@
 package run
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"go/token"
+	"path"
 	"strings"
 
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/exempt"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/findings"
+	"github.com/cplieger/deadset/v2/internal/frontends/golang/inventory"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/load"
 	"github.com/cplieger/deadset/v2/internal/frontends/golang/scope"
 	"github.com/cplieger/deadset/v2/internal/graph"
@@ -125,7 +130,62 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 		notes[i].Path = findings.ReportedPath(notes[i].Path)
 		items = append(items, graph.ReportItem{Note: &notes[i]})
 	}
+	if f.req.Evidence {
+		items = append(items, f.evidence()...)
+	}
 	return items, nil
+}
+
+// evidence is what each exemption of the run rests on, and what a test file's evidence
+// speaks for. A constant of a function body goes by the declaration enclosing it, and
+// holds while that is live.
+func (f *Findings) evidence() []graph.ReportItem {
+	declared := make(map[inventory.SymbolID]*inventory.Symbol, len(f.Merged.Symbols))
+	for i := range f.Merged.Symbols {
+		declared[f.Merged.Symbols[i].ID] = &f.Merged.Symbols[i]
+	}
+	var items []graph.ReportItem
+	for _, set := range []struct {
+		as     graph.EvidenceAs
+		found  []exempt.Exemption
+		locals []exempt.RetainedLocal
+	}{{graph.EvidenceKept, f.Exemptions, f.Locals}, {graph.EvidenceTested, f.testEvidence, f.testLocals}} {
+		for i := range set.found {
+			e := &set.found[i]
+			// One with a confidence holds nothing: it lowers a finding, which is listed.
+			if s := declared[e.ID]; s != nil && e.Confidence == "" {
+				at := graph.Place{Path: findings.ReportedPath(s.File), Line: cmp.Or(s.Line, s.Pos.Line), Column: max(s.Pos.Column, 1)}
+				items = append(items, f.evidenceOf(e, set.as, s.Kind, at, append([]inventory.SymbolID{e.Holder}, e.CoHolders...)...))
+			}
+		}
+		for i := range set.locals {
+			l := &set.locals[i]
+			items = append(items, f.evidenceOf(&l.Exemption, set.as, inventory.KindConst, placeOf(l.At), l.ID))
+		}
+	}
+	return items
+}
+
+// evidenceOf is exemption e of a declaration of a kind at a place, which holds only
+// while every declaration of while that the run knows is live.
+func (f *Findings) evidenceOf(e *exempt.Exemption, as graph.EvidenceAs, kind inventory.SymbolKind, at graph.Place, while ...inventory.SymbolID) graph.ReportItem {
+	one := &graph.Evidence{Ref: f.Refs[e.ID], Kind: kind.String(), Class: e.Class, Detail: e.Detail, At: at, As: as}
+	if e.Site.Filename != "" {
+		site := placeOf(e.Site)
+		site.Path = path.Join(e.Consumer, site.Path)
+		one.Site = &site
+	}
+	for _, holder := range while {
+		if ref := f.Refs[holder]; ref != "" {
+			one.While = append(one.While, ref)
+		}
+	}
+	return graph.ReportItem{Evidence: one}
+}
+
+// placeOf is at as the graph states a place.
+func placeOf(at token.Position) graph.Place {
+	return graph.Place{Path: findings.ReportedPath(at.Filename), Line: at.Line, Column: at.Column}
 }
 
 // consumersFromRoot is every consumer the load answered, at its directory

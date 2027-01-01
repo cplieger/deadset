@@ -21,7 +21,7 @@ import (
 // leaves a program that builds and does the same (the Contract's enum-group
 // class). It decides over the production files and again over every file.
 func EnumGroupDetector(in *Program) ([]Exemption, error) {
-	in.locals, in.arriving = nil, nil
+	in.locals, in.testLocals, in.arriving = nil, nil, nil
 	s := newEnumGroupScan(in)
 	if len(s.consts) == 0 {
 		return nil, nil
@@ -544,7 +544,9 @@ func (s *enumGroupScan) exemptions(production, full map[*egConst]*egRetained) ([
 		}
 		e.Class, e.Detail = string(vocab.EnumGroup), r.detail
 		if c.local {
-			s.local(c, &e)
+			if err := s.local(c, &e); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		e.ID = c.id
@@ -553,18 +555,24 @@ func (s *enumGroupScan) exemptions(production, full map[*egConst]*egRetained) ([
 	return found, nil
 }
 
-// local keeps the retention of one constant a function body declares, where the
-// run's mode holds its evidence.
-func (s *enumGroupScan) local(c *egConst, e *Exemption) {
-	if !holdsInMode(e, s.in.Mode) {
-		return
-	}
+// local keeps the retention of one constant a function body declares, apart where the
+// run's mode does not hold its evidence.
+func (s *enumGroupScan) local(c *egConst, e *Exemption) error {
 	holder, held := s.in.Resolve.Holder(c.at)
 	if !held {
-		return
+		return nil
+	}
+	declared, err := s.in.evidence(c.at)
+	if err != nil {
+		return err
 	}
 	e.ID = holder
-	s.in.locals = append(s.in.locals, RetainedLocal{Exemption: *e, Declared: s.in.offsetOf(c.at)})
+	to := &s.in.locals
+	if !holdsInMode(e, s.in.Mode) {
+		to = &s.in.testLocals
+	}
+	*to = append(*to, RetainedLocal{Exemption: *e, Declared: s.in.offsetOf(c.at), At: declared.Site})
+	return nil
 }
 
 // render is the exemption one site records, without its symbol.

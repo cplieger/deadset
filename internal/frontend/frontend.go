@@ -25,6 +25,10 @@ type Input struct {
 	// Scope is the scope document the front end reads, and Config its
 	// configuration, each encoded as the host would write it to a file.
 	Scope, Config []byte
+
+	// Evidence asks the front end to state what each exemption rests on
+	// ([graph.Evidence]), which a report does not hold.
+	Evidence bool
 }
 
 // Registry is every front end the host runs, at most one per language.

@@ -171,6 +171,9 @@ describe("the records the run settles", () => {
       `${method.id} ${member.id} false`,
       `${testSource.id} ${tested.id} true`,
     ]);
+    expect(only?.tested.map((one) => `${one.id} ${one.site.path}`)).toEqual([
+      `${tested.id} src/a.test.ts`,
+    ]);
   });
 
   it("keeps what a called method and a mode with no production split hold", () => {

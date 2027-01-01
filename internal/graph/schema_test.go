@@ -142,6 +142,7 @@ func TestTheGraphSchemaNamesTheGoVocabularies(t *testing.T) {
 		{"caller", enumAt(record("root"), "properties", "caller"), str(allCallers)},
 		{"hazard", enumAt(record("node"), "properties", "hazards", "items"), str(allHazards)},
 		{"predicate", sortedStrings(enumAt(record("candidate"), "properties", "condition", "items", "properties", "op")), conditionOps()},
+		{"evidence", enumAt(defs["report_evidence"].(map[string]any), "properties", "as"), str(allEvidence)},
 		{"state", enumAt(defs["coverage_entry"].(map[string]any), "properties", "state"), str(allStates)},
 	}
 	for _, c := range cases {
