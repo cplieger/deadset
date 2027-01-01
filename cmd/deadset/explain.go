@@ -100,11 +100,7 @@ func explanation(result *run.Result, symbol string, nodes []int) string {
 	}
 	for i := range result.Evidence {
 		if one := &result.Evidence[i]; one.Ref == symbol {
-			as := "exemption"
-			if one.Test {
-				as = "test evidence"
-			}
-			fmt.Fprintf(&text, "%s: %s\n", as, evidence(one))
+			fmt.Fprintf(&text, "%s: %s at %s:%d:%d, %s\n", one.As, one.Kind, one.At.Path, one.At.Line, one.At.Column, evidence(one))
 		}
 	}
 	findings := 0

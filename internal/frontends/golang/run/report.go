@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/token"
@@ -135,17 +136,22 @@ func (f *Findings) reportItems() ([]graph.ReportItem, error) {
 	return items, nil
 }
 
-// evidence is what each exemption that holds a declaration rests on, and what a test
-// file's evidence speaks for. A constant of a function body goes by the declaration
-// enclosing it.
+// evidence is what each exemption of the run rests on, and what a test file's evidence
+// speaks for. A constant of a function body goes by the declaration enclosing it, and
+// holds while that is live.
 func (f *Findings) evidence() []graph.ReportItem {
 	var items []graph.ReportItem
-	add := func(e *exempt.Exemption, kind string, at token.Position, test bool) {
-		one := &graph.Evidence{Ref: f.Refs[e.ID], Kind: kind, Class: e.Class, Detail: e.Detail, At: placeOf(at), Test: test}
+	add := func(e *exempt.Exemption, as graph.EvidenceAs, kind inventory.SymbolKind, at graph.Place, while ...inventory.SymbolID) {
+		one := &graph.Evidence{Ref: f.Refs[e.ID], Kind: kind.String(), Class: e.Class, Detail: e.Detail, At: at, As: as}
 		if e.Site.Filename != "" {
 			site := placeOf(e.Site)
 			site.Path = path.Join(e.Consumer, site.Path)
 			one.Site = &site
+		}
+		for _, holder := range while {
+			if ref := f.Refs[holder]; ref != "" {
+				one.While = append(one.While, ref)
+			}
 		}
 		items = append(items, graph.ReportItem{Evidence: one})
 	}
@@ -153,19 +159,25 @@ func (f *Findings) evidence() []graph.ReportItem {
 	for i := range f.Merged.Symbols {
 		declared[f.Merged.Symbols[i].ID] = &f.Merged.Symbols[i]
 	}
-	each := func(list []exempt.Exemption, test bool) {
+	each := func(list []exempt.Exemption, as graph.EvidenceAs) {
 		for i := range list {
+			e := &list[i]
 			// One with a confidence holds nothing: it lowers a finding, which is listed.
-			if s := declared[list[i].ID]; s != nil && list[i].Confidence == "" {
-				add(&list[i], s.Kind.String(), s.Pos, test)
+			if s := declared[e.ID]; s != nil && e.Confidence == "" {
+				at := graph.Place{Path: findings.ReportedPath(s.File), Line: cmp.Or(s.Line, s.Pos.Line), Column: max(s.Pos.Column, 1)}
+				add(e, as, s.Kind, at, append([]inventory.SymbolID{e.Holder}, e.CoHolders...)...)
 			}
 		}
 	}
-	each(f.Exemptions, false)
-	each(f.testEvidence, true)
-	for i := range f.Locals {
-		add(&f.Locals[i].Exemption, "constant", f.Locals[i].At, false)
+	each(f.Exemptions, graph.EvidenceKept)
+	each(f.testEvidence, graph.EvidenceTested)
+	locals := func(list []exempt.RetainedLocal, as graph.EvidenceAs) {
+		for i := range list {
+			add(&list[i].Exemption, as, inventory.KindConst, placeOf(list[i].At), list[i].ID)
+		}
 	}
+	locals(f.Locals, graph.EvidenceKept)
+	locals(f.testLocals, graph.EvidenceTested)
 	return items
 }
 

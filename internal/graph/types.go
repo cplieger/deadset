@@ -640,10 +640,23 @@ type Evidence struct {
 	Detail string `json:"detail"`
 	At     Place  `json:"at"`
 	// Site is where the evidence is written, nil where the class has no such place.
-	Site *Place `json:"site,omitempty"`
-	// Test reports evidence a test file writes, which counts as a test reference.
-	Test bool `json:"test,omitzero"`
+	Site *Place     `json:"site,omitempty"`
+	As   EvidenceAs `json:"as"`
+	// While is the public refs the exemption holds only beside: each is live, or the
+	// exemption keeps nothing.
+	While []string `json:"while,omitempty"`
 }
+
+// EvidenceAs is what an exemption does with a declaration.
+type EvidenceAs string
+
+// An exemption keeps its declaration, or would but that only a test file writes the
+// evidence, which counts as a test reference, or withholds what is found of it.
+const (
+	EvidenceKept     EvidenceAs = "kept"
+	EvidenceTested   EvidenceAs = "tested"
+	EvidenceWithheld EvidenceAs = "withheld"
+)
 
 // Place is one place of a file, its path relative to the target root.
 type Place struct {

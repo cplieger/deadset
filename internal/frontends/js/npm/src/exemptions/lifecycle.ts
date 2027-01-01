@@ -177,7 +177,7 @@ interface Settled {
    * reference to each declaration whose evidence a test file writes.
    */
   readonly references: readonly Reference[];
-  /** The records whose evidence a test file writes, which hold nothing under a production mode. */
+  /** The records whose evidence a test file writes, one for each place, which hold nothing. */
   readonly tested: readonly Exemption[];
 }
 
@@ -276,7 +276,7 @@ export function settle(projects: readonly ProjectRecords[], run: Settling): read
     return {
       records: exemptionsOf(kept),
       references: [...references, ...tested],
-      tested: exemptionsOf(spoken),
+      tested: spoken,
     };
   });
 }

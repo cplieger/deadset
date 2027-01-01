@@ -136,6 +136,8 @@ describe("worker", () => {
         detail: "passed to JSON.stringify",
         at: { path: "cli.ts", line: 2, column: 3 },
         site: { path: "cli.ts", line: 6, column: 28 },
+        as: "kept",
+        while: ["ts://@example/app/cli.ts#"],
       },
     ]);
     rmSync(root, { recursive: true, force: true });

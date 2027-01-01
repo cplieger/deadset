@@ -127,6 +127,8 @@ interface OpenedProject {
 interface UnjudgedUses {
   /** Their references to declarations the run judges, each held by no declaration. */
   readonly references: readonly Reference[];
+  /** The exemption records some of those references stand for, a test file's apart. */
+  readonly stated: Readonly<Record<"kept" | "tested", readonly Exemption[]>>;
   readonly testFiles: readonly string[];
   readonly imports: ReadonlyMap<string, readonly string[]>;
   readonly needs: ReturnType<typeof projectNeeds>;
@@ -316,8 +318,8 @@ export interface RunGraph {
   readonly matrix: Matrix;
   /** Every exemption record the detectors found, each once. */
   readonly exempt: readonly Exemption[];
-  /** The records only a test file's evidence speaks for, which hold nothing. */
-  readonly tested: readonly Exemption[];
+  /** The records as their evidence is stated, by what each does, one for each place found. */
+  readonly stated: Readonly<Record<"kept" | "tested" | "withheld", readonly Exemption[]>>;
   /** The declarations of the run whose use the analysis cannot tell, each once. */
   readonly uncertain: readonly string[];
   /** Each of {@link uncertain}, both ends of a guessed reference, and all those reach. */
@@ -325,8 +327,6 @@ export interface RunGraph {
   readonly mode: Mode;
   /** The data members the open retention holds back, whose own findings the transfer withholds. */
   readonly opened: ReadonlySet<string>;
-  /** The open retention's records, each once. */
-  readonly open: readonly Exemption[];
   /** The component files the run holds, by path below the target root. */
   readonly componentFiles: ReadonlySet<string>;
   /** The lines of the units type errors skipped, on which the run reports nothing. */
@@ -603,32 +603,35 @@ function readRun<Extra>(
     const counts = (at: Position, to: string): boolean =>
       !judges(at.path) && judges(paths.get(to) ?? to.replace(/:1:1$/u, ""));
     const made = references(project, held, targetRoot, { testFile, directories, formedForNode });
+    const exempt = detect({
+      project,
+      held,
+      references: made.references,
+      spoken: made.spoken,
+      roots: new Set(),
+      generated: new Map(),
+    }).filter(
+      (one) => one.open === undefined && one.erased === undefined && counts(one.site, one.id),
+    );
     return {
       references: [
         ...made.references
           .filter((one) => counts(one.position, one.to))
           .map((one): Reference => ({ ...one, unheld: true })),
-        ...detect({
-          project,
-          held,
-          references: made.references,
-          spoken: made.spoken,
-          roots: new Set(),
-          generated: new Map(),
-        })
-          .filter(
-            (one) => one.open === undefined && one.erased === undefined && counts(one.site, one.id),
-          )
-          .map((one): Reference => ({
-            from: `${one.site.path}#`,
-            to: one.id,
-            position: one.site,
-            use: "read",
-            resolution: "syntax",
-            test: tests.has(one.site.path),
-            unheld: true,
-          })),
+        ...exempt.map((one): Reference => ({
+          from: `${one.site.path}#`,
+          to: one.id,
+          position: one.site,
+          use: "read",
+          resolution: "syntax",
+          test: tests.has(one.site.path),
+          unheld: true,
+        })),
       ],
+      stated: {
+        kept: exempt.filter((one) => !tests.has(one.site.path)),
+        tested: exempt.filter((one) => tests.has(one.site.path)),
+      },
       testFiles,
       imports: importsOf(project, targetRoot),
       needs: needsOf(engine, host, targetRoot, project, held, sources),
@@ -738,7 +741,7 @@ function readRun<Extra>(
   return {
     matrix: matrixOf(projects.map((one) => one.configured)),
     exempt: exemptionsOf(projects.flatMap((one) => one.exempt)),
-    tested: exemptionsOf(projects.flatMap((one) => one.tested)),
+    tested: projects.flatMap((one) => one.tested),
     opened: projects.flatMap((one) => one.opened),
     uncertain: [
       ...new Set([
@@ -776,12 +779,15 @@ function runGraphOf<Extra>(read: ReadRun<Extra>, mode: Mode): RunGraph {
   return {
     matrix: read.matrix,
     exempt: read.exempt,
-    tested: read.tested,
+    stated: {
+      kept: [...read.exempt, ...read.unjudged.flatMap((one) => one.stated.kept)],
+      tested: [...read.tested, ...read.unjudged.flatMap((one) => one.stated.tested)],
+      withheld: read.opened,
+    },
     uncertain,
     held: new Set(reached(graph, [...uncertain, ...guessed], false)),
     mode,
     opened: new Set(read.opened.map((record) => record.id)),
-    open: exemptionsOf(read.opened),
     componentFiles: new Set(read.projects.flatMap((one) => one.componentFiles)),
     skipped: read.projects.flatMap((one) => one.skipped),
   };

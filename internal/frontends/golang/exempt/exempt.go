@@ -272,7 +272,7 @@ type Program struct {
 
 	// locals is every constant a function body declares that the enum-group
 	// class retains under the run's mode ([Computed.Locals]).
-	locals []RetainedLocal
+	locals, testLocals []RetainedLocal
 
 	// arriving is every member the enum-group class reports no retention for
 	// whose type's values may arrive other than by a member's name
@@ -348,6 +348,10 @@ type Computed struct {
 	// is named by the declaration enclosing it.
 	Locals []RetainedLocal
 
+	// TestLocals is those only a test file's evidence speaks for under a production
+	// run, which retains none of them.
+	TestLocals []RetainedLocal
+
 	// Arriving is every member of an enumerated type whose values may arise other
 	// than by a member's name, which a finding about the member says.
 	Arriving []inventory.SymbolID
@@ -409,7 +413,7 @@ func Compute(in *Program, detectors map[vocab.Exemption]Detector) (Computed, err
 	for _, set := range [][]Exemption{found, evidence, filled} {
 		slices.SortStableFunc(set, byEvidence)
 	}
-	return Computed{Held: firstPerFact(found), TestEvidence: firstPerFact(evidence), Filled: firstPerFact(filled), Locals: in.locals, Arriving: in.arriving, Unread: in.unreadEntries()}, nil
+	return Computed{Held: firstPerFact(found), TestEvidence: firstPerFact(evidence), Filled: firstPerFact(filled), Locals: in.locals, TestLocals: in.testLocals, Arriving: in.arriving, Unread: in.unreadEntries()}, nil
 }
 
 // recordSet is which part of [Computed] one record of a class goes to, if any.

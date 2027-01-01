@@ -640,9 +640,22 @@
           "description": "Where the evidence is written, absent where the class has no such place.",
           "$ref": "#/$defs/report_place"
         },
-        "test": {
-          "description": "Whether a test file writes the evidence, which then counts as a test reference.",
-          "const": true
+        "as": {
+          "description": "What the exemption does: it keeps the declaration, or would but that only a test file writes the evidence, which counts as a test reference, or it withholds what is found of the declaration.",
+          "enum": [
+            "kept",
+            "tested",
+            "withheld"
+          ]
+        },
+        "while": {
+          "description": "The public refs the exemption holds only beside: where one is dead, it keeps nothing.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -650,7 +663,8 @@
         "kind",
         "class",
         "detail",
-        "at"
+        "at",
+        "as"
       ]
     },
     "report_place": {

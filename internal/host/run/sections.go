@@ -33,12 +33,13 @@ func (s *solved) sections() *report.Input {
 }
 
 // evidence is what each exemption of the run rests on, as the front ends stated it, in
-// the order of the declarations' places.
+// the order of the declarations' places. One whose holder is dead keeps nothing and is
+// left out.
 func (s *solved) evidence() []graph.Evidence {
 	var out []graph.Evidence
 	for _, g := range s.graphs {
 		for i := range g.reported {
-			if one := g.reported[i].Evidence; one != nil {
+			if one := g.reported[i].Evidence; one != nil && !slices.ContainsFunc(one.While, func(ref string) bool { return !s.res.InUse(graph.Bytes(ref)) }) {
 				out = append(out, *one)
 			}
 		}

@@ -11,6 +11,7 @@ import { dirnamePath, normalizePath, relativePath } from "../paths.ts";
 import { positionKey, type Position } from "../position.ts";
 import { heldFor } from "./matrix.ts";
 import { bytewise } from "../text/compare.ts";
+import { exemptionsOf } from "../exemptions/lifecycle.ts";
 import type { RecordValue } from "./frame.ts";
 
 /** What the report names the target by, which the analysis does not carry. */
@@ -158,14 +159,15 @@ function unanswered(analysis: RunAnalysis): ReportRecord[] {
   });
 }
 
-/** What each exemption of the run rests on, and what a test file's evidence speaks for. */
+/** What each exemption of the run rests on, and what it does with its declaration. */
 function evidence({ input }: RunAnalysis): ReportRecord[] {
-  const { matrix, exempt, open, tested } = input.run;
+  const { matrix, stated } = input.run;
   const declared = new Map(matrix.union.symbols.map((symbol) => [symbol.id, symbol]));
   const place = ({ path, line, column }: Position): RecordValue => ({ path, line, column });
-  return [exempt, open, tested].flatMap((records) =>
-    records.flatMap((record) => {
+  return (["kept", "tested", "withheld"] as const).flatMap((as) =>
+    exemptionsOf(stated[as]).flatMap((record) => {
       const symbol = declared.get(record.id);
+      const holder = record.whileLive === undefined ? undefined : declared.get(record.whileLive);
       return symbol === undefined
         ? []
         : [
@@ -178,7 +180,8 @@ function evidence({ input }: RunAnalysis): ReportRecord[] {
                 detail: record.detail,
                 at: place(symbol.position),
                 site: place(record.site),
-                ...(records === tested ? { test: true } : {}),
+                as,
+                ...(holder === undefined ? {} : { while: [holder.ref] }),
               },
             },
           ];

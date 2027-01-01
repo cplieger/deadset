@@ -71,11 +71,7 @@ func keptList(result *run.Result) string {
 	}
 	for i := range result.Evidence {
 		one := &result.Evidence[i]
-		as := "kept"
-		if one.Test {
-			as = "tested"
-		}
-		once(fmt.Sprintf("%s %s:%d:%d %s %s: %s\n", as, one.At.Path, one.At.Line, one.At.Column, one.Kind, one.Ref, evidence(one)))
+		once(fmt.Sprintf("%s %s:%d:%d %s %s: %s\n", one.As, one.At.Path, one.At.Line, one.At.Column, one.Kind, one.Ref, evidence(one)))
 	}
 	for _, one := range result.Unlisted {
 		fmt.Fprintf(&text, "withheld %s: %s, %s, by %s\n", one.Ref, one.Code, one.Confidence, one.By)
