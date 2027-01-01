@@ -12,6 +12,7 @@ const NEVER: Readonly<Record<string, readonly string[]>> = {
   "never-called": [
     "Conn08.ping",
     "Dot06.draw",
+    "HttpError05.toResponse",
     "Req10.timeout",
     "Runner01.halt",
     "Runner02.halt",

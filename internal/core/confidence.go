@@ -48,7 +48,6 @@ func (c *Core) RootsCap(language string, complete bool) {
 func (r *Result) confidence(out []Finding) {
 	sg := r.deletionSubgraph(out)
 	comps, of := r.componentsOf(sg)
-	ceiling, ceilingOf := r.componentsOf(r.ceilingSubgraph(sg))
 	own := r.testUsed(sg)
 	g3 := r.exposure()
 	hasIn := r.referenced()
@@ -75,7 +74,6 @@ func (r *Result) confidence(out []Finding) {
 		r.place(f, k.node, comps, of)
 	}
 	r.capComponents(out, shared, comps, of)
-	r.capComponents(out, shared, ceiling, ceilingOf)
 	keepShared(out, shared)
 }
 
@@ -125,16 +123,6 @@ func (r *Result) deletionSubgraph(out []Finding) subgraph {
 // productionLive reports whether node n holds a fact other than test and
 // test-whole, which says how test code reads it, in the marked view.
 func (r *Result) productionLive(n int) bool { return r.production(n, tierMark) }
-
-// ceilingSubgraph adds to sg every production node that holds facts but none
-// at tier caller: an exemption splits no ceiling component.
-func (r *Result) ceilingSubgraph(sg subgraph) subgraph {
-	in := make([]bool, r.n())
-	for i := range in {
-		in[i] = sg.in[i] || (!r.Test(i) && r.live(i, tierMark) && !r.live(i, tierCaller))
-	}
-	return subgraph{in: in, admitted: sg.admitted}
-}
 
 // testsOwn reports whether a DS1103 candidate's test tests a node of own:
 // a test of production code only tests use is no surer than that code.
