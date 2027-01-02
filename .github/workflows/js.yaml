@@ -57,11 +57,12 @@ jobs:
               1) run=true ;;
               *) echo "git diff failed with status $status" >&2; exit "$status" ;;
             esac
-            # The release rehearsal reads what decides the packed build identity.
+            # The installed pairs read what decides the build each half names.
             status=0
             git diff --quiet "$BASE" HEAD -- internal/frontends/js/npm/package.json \
-              internal/frontends/js/npm/scripts .github/workflows/release.yaml \
-              tools/release/check-pack.sh '.github/workflows/js.yaml' || status=$?
+              internal/frontends/js/npm/scripts internal/frontends/js/npm/src/node-host.ts \
+              internal/frontends/js/npm/src/product.ts .github/workflows/release.yaml \
+              tools/release '.github/workflows/js.yaml' || status=$?
             case "$status" in
               0) pack=false ;;
               1) pack=true ;;
@@ -72,7 +73,7 @@ jobs:
           echo "pack=$pack" >> "$GITHUB_OUTPUT"
 
       - name: Setup Go
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' || steps.changed.outputs.pack == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -121,7 +122,7 @@ jobs:
           DEADSET_TS_BUILD: unbuilt
         run: go test -count=1 -timeout 60m -run '^(TestCorpus|TestHarness)$' . ./internal/corpus
 
-      - name: Rehearse the release pack
+      - name: Test the host and the worker as they are installed
         if: steps.changed.outputs.pack == 'true'
         working-directory: .
-        run: tools/release/check-pack.sh
+        run: go test -count=1 ./tools/release

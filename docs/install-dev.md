@@ -20,13 +20,13 @@ cd -
 go install "github.com/cplieger/deadset/v2/cmd/deadset@$tag"
 ```
 
-`npm pack` writes the version into the package as the worker's build, and `go install` of the tag stamps the same version on the host. The host of a target with no JavaScript or TypeScript never starts the worker, so it runs without one.
+The worker names the version of its package as its build, and `go install` of the tag stamps the same version on the host. The host of a target with no JavaScript or TypeScript never starts the worker, so it runs without one.
 
 ## Check the pair
 
 ```sh
 deadset version
-cat "$(npm root --global)/@cplieger/deadset-ts/src/build-id.json"
+npm ls --global @cplieger/deadset-ts
 ```
 
-The first prints `deadset` and the tag without its `v`, and the second the build the worker names, `{"build":"<the tag without its v>"}`. A run on a JavaScript or TypeScript target that ends with `frontend-version` means the two were built from different tags: install both again from one tag.
+The first prints `deadset` and the tag without its `v`, and the second the package with the same version. A run on a JavaScript or TypeScript target that ends with `frontend-version` means the two were built from different tags: install both again from one tag.

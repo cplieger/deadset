@@ -1,6 +1,14 @@
 import { CONTRACT_VERSION } from "./contract/contract.generated.ts";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -71,20 +79,29 @@ describe("the emitted tree", () => {
     }
   });
 
-  it("reads the build identity prepack wrote at the package root above the emitted file", () => {
+  it("names the commit prepack wrote, and the version once a release gave the package one", () => {
     const root = mkdtempSync(join(tmpdir(), "deadset-ts-walk-"));
     try {
       emitInto(root);
       copyFileSync(join(ROOT, "package.json"), join(root, "package.json"));
       mkdirSync(join(root, "src"));
-      writeFileSync(join(root, "src", "build-id.json"), '{"build":"2.0.0-dev.999"}\n');
+      writeFileSync(join(root, "src", "build-id.json"), '{"build":"devel+0123"}\n');
       const probe = writeProbe(root);
 
       // From a working directory with no manifest above it, so the package the walk
       // finds is the one above the emitted file and not the one the caller stood in.
       const ran = spawnSync(process.execPath, [probe], { cwd: tmpdir() });
 
-      expect(ran.stdout.toString(), ran.stderr.toString()).toBe("2.0.0-dev.999");
+      expect(ran.stdout.toString(), ran.stderr.toString()).toBe("devel+0123");
+
+      const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as object;
+      writeFileSync(
+        join(root, "package.json"),
+        JSON.stringify({ ...manifest, version: "2.0.0-dev.999" }),
+      );
+      const numbered = spawnSync(process.execPath, [probe], { cwd: tmpdir() });
+
+      expect(numbered.stdout.toString(), numbered.stderr.toString()).toBe("2.0.0-dev.999");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

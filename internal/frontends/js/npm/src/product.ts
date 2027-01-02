@@ -10,3 +10,6 @@ export const PRODUCT = LANGUAGE_ROWS[LANGUAGE].analyzer;
 export function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** The version in this tree, which names no release. */
+export const UNNUMBERED = "0.0.0-devel";
