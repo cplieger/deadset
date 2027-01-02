@@ -1,0 +1,34 @@
+{
+  "name": "type-test-declarations-are-checks",
+  "description": "The compiler runs a test of types, so a declaration at its top level is a check though nothing names it: an exported constant whose type has to have a name, a constant whose annotation has to fit and a type that has to resolve are not reported, and neither is the `export` of a constant only its own file names. An exported constant of an ordinary test that nothing names is reported.",
+  "languages": [
+    "ts"
+  ],
+  "target_kind": "library",
+  "expect": [
+    {
+      "symbol": "Named",
+      "report": "none"
+    },
+    {
+      "symbol": "Assigned",
+      "report": "none"
+    },
+    {
+      "symbol": "Resolved",
+      "report": "none"
+    },
+    {
+      "symbol": "Compared",
+      "report": "none"
+    },
+    {
+      "symbol": "Spare",
+      "report": "DS1001",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "variable",
+      "liveness_relation": "reference-counting"
+    }
+  ]
+}

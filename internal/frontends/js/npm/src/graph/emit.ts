@@ -16,7 +16,7 @@ import { neverBuilt } from "../findings/non-code-artifacts.ts";
 import { evidenceRows, subjectsOf, writeShaped } from "../findings/subjects.ts";
 import { positionKey, type Position } from "../position.ts";
 import { renderRef } from "../ref.ts";
-import { runnerCalls, runOnly } from "../roots/root-set.ts";
+import { runnerCalls, runOnly, typeTest } from "../roots/root-set.ts";
 import { insideSkipped } from "../type-errors.ts";
 import { isPartKind, type SuppressionRecord } from "../suppression/records.ts";
 import { edgeWithheldBy } from "../tests/file-class.ts";
@@ -319,15 +319,16 @@ function deadCodeOf(graph: Graph, at: number, shapes: Shapes): string {
 
 /**
  * The roots a test runner holds in a run that counts test references (`sweep.ts`
- * `reachedWithTheTests`): each test file that is no test-support file, and every export of
- * one the runner calls.
+ * `reachedWithTheTests`): each test file that is no test-support file, every export of
+ * one the runner calls, and every declaration at the top level of a type test.
  */
 function runnerRoots(graph: Graph): readonly { readonly at: number; readonly kind: string }[] {
   return graph.symbols.flatMap((symbol, at) => {
-    const exported = symbol.exported && graph.symbols[graph.parent[at] ?? OUTSIDE]?.kind === "file";
+    const top = graph.symbols[graph.parent[at] ?? OUTSIDE]?.kind === "file";
     return graph.test[at] === true &&
       graph.support[at] !== true &&
-      (symbol.kind === "file" || (exported && runnerCalls(symbol)))
+      (symbol.kind === "file" ||
+        (top && (typeTest(symbol) || (symbol.exported && runnerCalls(symbol)))))
       ? [{ at, kind: "test-runner" }]
       : [];
   });
