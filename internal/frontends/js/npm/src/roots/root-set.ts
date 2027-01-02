@@ -789,14 +789,7 @@ export function typeTest(symbol: InventorySymbol): boolean {
   return TYPE_TEST.test(symbol.position.path);
 }
 
-/**
- * Whether a test runner calls or reads one export of a test file: a function, or any export
- * of a manual mock or a test of types.
- */
+/** Whether a test runner calls or reads one export of a test file: a function, or any export of a manual mock. */
 export function runnerCalls(symbol: InventorySymbol): boolean {
-  return (
-    symbol.kind === "function" ||
-    symbol.position.path.split("/").includes(MANUAL_MOCKS) ||
-    typeTest(symbol)
-  );
+  return symbol.kind === "function" || symbol.position.path.split("/").includes(MANUAL_MOCKS);
 }

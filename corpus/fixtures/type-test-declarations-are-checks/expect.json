@@ -1,10 +1,10 @@
 {
   "name": "type-test-declarations-are-checks",
-  "description": "The compiler runs a test of types, so a declaration at its top level is a check though nothing names it: an exported constant whose type has to have a name, a constant whose annotation has to fit and a type that has to resolve are not reported, and neither is the `export` of a constant only its own file names. An exported constant of an ordinary test that nothing names is reported.",
+  "description": "The compiler runs a test of types, so a declaration at its top level is a check though nothing names it: an exported constant whose type has to have a name, a constant whose annotation has to fit and a type that has to resolve are not reported, and neither is the `export` of a constant only its own file names. The compiler hands such a constant to nobody, so a method of its class that nothing calls is reported, and so is an exported constant of an ordinary test that nothing names.",
   "languages": [
     "ts"
   ],
-  "target_kind": "library",
+  "target_kind": "application",
   "expect": [
     {
       "symbol": "Named",
@@ -23,6 +23,14 @@
       "report": "none"
     },
     {
+      "symbol": "Unread",
+      "report": "DS1003",
+      "confidence": "certain",
+      "reachability_class": "certain",
+      "symbol_kind": "method",
+      "liveness_relation": "reference-counting"
+    },
+    {
       "symbol": "Spare",
       "report": "DS1001",
       "confidence": "certain",
@@ -30,5 +38,6 @@
       "symbol_kind": "variable",
       "liveness_relation": "reference-counting"
     }
-  ]
+  ],
+  "witnesses": [{ "live": "Named", "dead": "Spare", "reason": { "root_class": "test-runner" } }]
 }

@@ -8,7 +8,7 @@
 import { CODE } from "../contract/contract.generated.ts";
 import type { InventorySymbol, SymbolKind } from "../inventory.ts";
 import { OUTSIDE } from "../graph/union.ts";
-import { entersByExports, runnerCalls, type RootKind } from "../roots/root-set.ts";
+import { entersByExports, runnerCalls, typeTest, type RootKind } from "../roots/root-set.ts";
 import { exposedTypes, exposes } from "../exposure.ts";
 import { declarationKey } from "../ref.ts";
 import type { EmitterInput } from "./emitter.ts";
@@ -34,7 +34,8 @@ function entersByName(kinds: ReadonlySet<RootKind> | undefined): boolean {
 
 /**
  * Whether the roots of a declaration's file enter it by name: a test runner's root
- * enters only an export the runner calls, so another export of a test file is judged.
+ * enters only an export the runner calls or the compiler checks, so another export of a
+ * test file is judged.
  */
 function fileEntersByName(
   kinds: ReadonlySet<RootKind> | undefined,
@@ -44,7 +45,8 @@ function fileEntersByName(
     (kind) => entersByExports(kind) && !PER_NAME.has(kind),
   );
   return (
-    entering.some((kind) => kind !== "test-runner") || (entering.length > 0 && runnerCalls(symbol))
+    entering.some((kind) => kind !== "test-runner") ||
+    (entering.length > 0 && (runnerCalls(symbol) || typeTest(symbol)))
   );
 }
 

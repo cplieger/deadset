@@ -1,4 +1,4 @@
-import { make } from "./index.ts";
+import { Box, make } from "./index.ts";
 
 declare function same<T>(value: T): void;
 
@@ -12,3 +12,5 @@ type Resolved = ReturnType<typeof make>;
 export const compared = make(3);
 
 same<{ value: number }>(compared);
+
+export const box: Box = new Box();
