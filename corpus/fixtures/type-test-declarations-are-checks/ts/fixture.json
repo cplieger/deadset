@@ -1,0 +1,10 @@
+{
+  "symbols": {
+    "Named": { "file": "target/src/make.test-d.ts", "line": 6 },
+    "Assigned": { "file": "target/src/make.test-d.ts", "line": 8 },
+    "Resolved": { "file": "target/src/make.test-d.ts", "line": 10 },
+    "Compared": { "file": "target/src/make.test-d.ts", "line": 12 },
+    "Unread": { "file": "target/src/index.ts", "line": 9 },
+    "Spare": { "file": "target/src/make.test.ts", "line": 4 }
+  }
+}
