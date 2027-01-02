@@ -775,18 +775,19 @@ function exportTables<Brand>(
  */
 const MANUAL_MOCKS = "__mocks__";
 
-/**
- * A test of types, by the names Vitest's type check and tsd look for:
- * https://vitest.dev/config/typecheck, https://github.com/tsdjs/tsd#test-directory
- */
-const TYPE_TEST = /(?:^|\/)test-d\/|\.(?:test|spec)-d\.[cm]?[jt]sx?$/u;
+/** How a test of types is named: https://vitest.dev/config/typecheck */
+const TYPE_TEST = /\.(?:test|spec)-d\.[cm]?[jt]sx?$/u;
+
+/** The directory tsd reads tests of types from: https://github.com/tsdjs/tsd#test-directory */
+const TYPE_TESTS = "test-d";
 
 /**
  * Whether one symbol is in a test of types, which the compiler alone runs, so a declaration
  * there is a check whether or not anything names it (tests.4).
  */
 export function typeTest(symbol: InventorySymbol): boolean {
-  return TYPE_TEST.test(symbol.position.path);
+  const { path } = symbol.position;
+  return TYPE_TEST.test(path) || path.split("/").includes(TYPE_TESTS);
 }
 
 /** Whether a test runner calls or reads one export of a test file: a function, or any export of a manual mock. */
